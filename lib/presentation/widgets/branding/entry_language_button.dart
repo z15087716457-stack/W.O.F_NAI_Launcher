@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/app_language.dart';
 import '../../../core/utils/localization_extension.dart';
-import '../../providers/locale_provider.dart';
+import '../../../data/providers/locale_provider.dart';
 
 /// A shared language picker for login and bootstrap, also used without Windows
 /// chrome. Language names remain readable even if the current UI is unfamiliar.

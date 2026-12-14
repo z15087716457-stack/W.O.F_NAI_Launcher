@@ -3,7 +3,9 @@ import { realpath } from 'node:fs/promises';
 import { dirname, resolve, relative, isAbsolute } from 'node:path';
 
 const modes = new Set(['auto', 'ask', 'readonly', 'bypass']);
-const reads = new Set(['read', 'grep', 'find', 'ls', 'studio_context', 'text_context', 'studio_search', 'session_history', 'ask_user', 'image_read', 'wiki_query', 'tag_query', 'tag_related', 'block_query', 'settings_read', 'generation_prepare', 'gallery_query', 'generation_cancel', 'tool_search', 'codemode']);
+const reads = new Set([
+  'board_list', 'board_get_card', 'game_read', 'game_check',
+  'read', 'grep', 'find', 'ls', 'studio_context', 'text_context', 'studio_search', 'session_history', 'ask_user', 'image_read', 'wiki_query', 'tag_query', 'tag_related', 'block_query', 'settings_read', 'generation_prepare', 'gallery_query', 'generation_cancel', 'tool_search', 'codemode']);
 const readActions = {
   agent_manage: new Set(['read', 'list', 'status']),
   prompt_set: new Set(['read']),
@@ -25,7 +27,10 @@ const readActions = {
   schedule_event: new Set(['list']),
   deck_manage: new Set(['get']),
 };
-const edits = new Set(['write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage', 'board_agent', 'story_board', 'persona_manage', 'lorebook_manage', 'lorebook_group_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage', 'schedule_event', 'roll_check', 'deck_manage', 'story_stage']);
+const edits = new Set([
+  'board_set_card', 'board_patch_state', 'board_commit_scene', 'board_reorder', 'board_remove_card',
+  'game_edit', 'game_trial', 'game_art', 'game_delegate', 'game_undo',
+  'write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage', 'board_agent', 'story_board', 'persona_manage', 'lorebook_manage', 'lorebook_group_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage', 'schedule_event', 'roll_check', 'deck_manage', 'story_stage']);
 const destructive = /(?:^|_)(?:delete|delete_empty|move|move_file|remove)(?:$|_)/;
 
 export async function canonical(path) {
@@ -39,7 +44,7 @@ export async function canonical(path) {
   }
 }
 
-export function createNaiPermissions({ cwd, mode = 'auto', labels = {}, redact = value => value }) {
+export function createNaiPermissions({ cwd, writing = false, mode = 'auto', labels = {}, redact = value => value }) {
   if (!modes.has(mode)) throw new Error('Invalid permission mode');
   let current = mode, revision = 0;
   const approved = new Set(), pending = new Set();
@@ -90,6 +95,8 @@ export function createNaiPermissions({ cwd, mode = 'auto', labels = {}, redact =
           for (const controller of pending) controller.abort();
         });
         pi.on('tool_call', async (event, ctx) => {
+          // Writing tools already pass through Dart's write modes and chapter review.
+          if (writing && event.toolName.startsWith('novel_')) return;
           const startRevision = revision;
           let kind;
           try { kind = await classify(event); }

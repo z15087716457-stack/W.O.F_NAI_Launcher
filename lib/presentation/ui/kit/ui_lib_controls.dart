@@ -19,8 +19,14 @@ enum UiBtnSize {
 }
 
 enum UiBtnTone {
+  /// 保证深浅插画上的文字可读。
+  media,
+
   /// 抬起底 + 描边。
   normal,
+
+  /// 与当前纸色反差最大的单色操作。
+  solid,
 
   /// 品牌蓝实心。
   primary,
@@ -77,6 +83,16 @@ class UiBtn extends StatelessWidget {
       onTap: onTap,
       builder: (context, hover) {
         final (bg, border, fg) = switch (tone) {
+          UiBtnTone.media => (
+            hover ? const Color(0xE42F3237) : const Color(0xA6090B0E),
+            hover ? Colors.white60 : Colors.white24,
+            const Color(0xFFF8F4EB),
+          ),
+          UiBtnTone.solid => (
+            hover ? Color.lerp(c.ink, c.page, .12)! : c.ink,
+            c.ink,
+            c.page,
+          ),
           UiBtnTone.primary => (
             hover ? Color.lerp(c.brand, Colors.black, .08)! : c.brand,
             c.brand,
@@ -132,6 +148,9 @@ class UiBtn extends StatelessWidget {
 }
 
 enum UiIconBoxTone {
+  /// 用于封面、场景背景上的操作。
+  media,
+
   /// 透明底、次要色。
   plain,
 
@@ -177,7 +196,9 @@ class UiIconBox extends StatelessWidget {
           height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: on
+            color: tone == UiIconBoxTone.media
+                ? (hover ? Colors.black54 : Colors.black12)
+                : on
                 ? c.accent.withValues(alpha: .10)
                 : hover
                 ? c.hover
@@ -193,7 +214,13 @@ class UiIconBox extends StatelessWidget {
             glyph,
             size: glyphSize,
             filled: filled,
-            color: color ?? (on ? c.accent : (hover ? c.ink : c.muted)),
+            color:
+                color ??
+                (tone == UiIconBoxTone.media
+                    ? Colors.white
+                    : on
+                    ? c.accent
+                    : (hover ? c.ink : c.muted)),
           ),
         );
       },
@@ -375,13 +402,16 @@ class UiFilterChip extends StatelessWidget {
               if (showCheck && selected)
                 UiGlyph(UiGlyphs.check, size: 13, strokeWidth: 2.4, color: fg),
               if (leading != null) leading!,
-              Text(
-                label,
-                maxLines: 1,
-                style: UiText.sans(
-                  12,
-                  weight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: fg,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(
+                    12,
+                    weight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: fg,
+                  ),
                 ),
               ),
               if (count != null)
@@ -612,3 +642,82 @@ InputDecoration uiBareDecoration({String? hintText, TextStyle? hintStyle}) =>
       errorBorder: InputBorder.none,
       focusedErrorBorder: InputBorder.none,
     );
+
+/// 标题始终可用键盘操作，收起后不构建隐藏的表单或预览。
+class UiDisclosure extends StatefulWidget {
+  const UiDisclosure({
+    super.key,
+    required this.label,
+    required this.child,
+    this.initiallyExpanded = false,
+    this.summary,
+  });
+
+  final String label;
+  final String? summary;
+  final bool initiallyExpanded;
+  final Widget child;
+
+  @override
+  State<UiDisclosure> createState() => _UiDisclosureState();
+}
+
+class _UiDisclosureState extends State<UiDisclosure> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          expanded: _expanded,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              foregroundColor: c.ink,
+              minimumSize: const Size(0, 34),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+            onPressed: () => setState(() => _expanded = !_expanded),
+            child: Row(
+              spacing: 8,
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.label,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(
+                      13,
+                      weight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                ),
+                if (widget.summary case final summary?)
+                  Flexible(
+                    child: Text(
+                      summary,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(11.5, color: c.muted),
+                    ),
+                  ),
+                const Spacer(),
+                Icon(
+                  _expanded ? Icons.expand_less : Icons.expand_more,
+                  size: 17,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_expanded)
+          Padding(padding: const EdgeInsets.only(top: 8), child: widget.child),
+      ],
+    );
+  }
+}

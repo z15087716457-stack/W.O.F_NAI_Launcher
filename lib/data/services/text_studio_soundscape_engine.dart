@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../core/services/desktop_app_shutdown_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../models/text_studio/text_studio_models.dart';
+import '../models/game_project.dart';
 import 'text_studio_storage_service.dart';
 
 /// 底层音频混音后端契约（生产环境走 SoLoud 四总线，测试环境自动走无声替身）。
@@ -74,7 +75,7 @@ abstract class TextSoundscapeBackend {
   void setSuspended(bool suspended);
 
   /// 设定集独立试听通道：不干扰故事声场快照，且在离开故事主会话时仍可正常手动试听。
-  Future<void> playPreview({
+  Future<Duration?> playPreview({
     required String sourcePath,
     required bool isFilePath,
     required bool loop,
@@ -175,12 +176,12 @@ class NoopTextSoundscapeBackend implements TextSoundscapeBackend {
   void setSuspended(bool suspended) {}
 
   @override
-  Future<void> playPreview({
+  Future<Duration?> playPreview({
     required String sourcePath,
     required bool isFilePath,
     required bool loop,
     double volume = 0.85,
-  }) async {}
+  }) async => null;
 
   @override
   Future<void> stopPreview({int fadeMs = 180}) async {}
@@ -256,6 +257,29 @@ class _BusSlot {
 /// - 全局主输出启用广播级 Soft Limiter，开放叠轨绝不削波；
 /// - 温和软上限 6 轨持续声层（超限时平滑淡出最早一轨）。
 class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
+  /// Independent handles share the source cache and audition bus. Ambient
+  /// loops in a game must not overwrite the current RP's mixer state.
+  Future<StartTrack?> loadGameTrack(GameTrack track, String path) async {
+    if (!await ensureInitialized()) return null;
+    final source = await _loadSource(path, isFilePath: true);
+    final slot = _previewBus;
+    if (source == null || _disposed || slot == null) return null;
+    final gain = switch (track) {
+      GameTrack.music => _bgmVolume,
+      GameTrack.atmosphere => _ambVolume,
+      GameTrack.effect => _sfxVolume,
+      GameTrack.voice => _voiceVolume,
+    };
+    return () {
+      final handle = slot.bus.play(source, volume: gain, looping: track.loop);
+      return () {
+        if (!_disposed && SoLoud.instance.getIsValidVoiceHandle(handle)) {
+          unawaited(SoLoud.instance.stop(handle));
+        }
+      };
+    };
+  }
+
   static const int maxCachedSources = 44;
   static const double _duckMultiplier = 0.46;
 
@@ -296,21 +320,13 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   final List<Timer> _pendingStopTimers = [];
   Timer? _suspendPauseTimer;
 
-  double get _effectiveBgmBusGain =>
-      (_muted || _suspended)
-          ? 0.0
-          : (_bgmVolume * (_voiceDucking ? _duckMultiplier : 1.0)).clamp(
-              0.0,
-              1.0,
-            );
+  double get _effectiveBgmBusGain => (_muted || _suspended)
+      ? 0.0
+      : (_bgmVolume * (_voiceDucking ? _duckMultiplier : 1.0)).clamp(0.0, 1.0);
 
-  double get _effectiveAmbBusGain =>
-      (_muted || _suspended)
-          ? 0.0
-          : (_ambVolume * (_voiceDucking ? _duckMultiplier : 1.0)).clamp(
-              0.0,
-              1.0,
-            );
+  double get _effectiveAmbBusGain => (_muted || _suspended)
+      ? 0.0
+      : (_ambVolume * (_voiceDucking ? _duckMultiplier : 1.0)).clamp(0.0, 1.0);
 
   double get _effectiveSfxBusGain =>
       (_muted || _suspended) ? 0.0 : _sfxVolume.clamp(0.0, 1.0);
@@ -362,7 +378,10 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
       return true;
     } catch (e, s) {
       _initFailed = true;
-      AppLogger.w('SoLoud init unavailable, falling back to silent: $e', 'Soundscape');
+      AppLogger.w(
+        'SoLoud init unavailable, falling back to silent: $e',
+        'Soundscape',
+      );
       AppLogger.d('$s', 'Soundscape');
       return false;
     } finally {
@@ -402,28 +421,29 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
           case TextAudioFilter.none:
             break;
           case TextAudioFilter.muffled:
+            bus.filters.biquadResonantFilter.type(soundHandle: handle).value =
+                0.0; // LOWPASS
             bus.filters.biquadResonantFilter
-                .type(soundHandle: handle)
-                .value = 0.0; // LOWPASS
+                    .frequency(soundHandle: handle)
+                    .value =
+                420.0;
             bus.filters.biquadResonantFilter
-                .frequency(soundHandle: handle)
-                .value = 420.0;
-            bus.filters.biquadResonantFilter
-                .resonance(soundHandle: handle)
-                .value = 1.15;
+                    .resonance(soundHandle: handle)
+                    .value =
+                1.15;
           case TextAudioFilter.radio:
+            bus.filters.biquadResonantFilter.type(soundHandle: handle).value =
+                2.0; // BANDPASS
             bus.filters.biquadResonantFilter
-                .type(soundHandle: handle)
-                .value = 2.0; // BANDPASS
+                    .frequency(soundHandle: handle)
+                    .value =
+                1650.0;
             bus.filters.biquadResonantFilter
-                .frequency(soundHandle: handle)
-                .value = 1650.0;
-            bus.filters.biquadResonantFilter
-                .resonance(soundHandle: handle)
-                .value = 2.1;
-            bus.filters.lofiFilter
-                .samplerate(soundHandle: handle)
-                .value = 8200.0;
+                    .resonance(soundHandle: handle)
+                    .value =
+                2.1;
+            bus.filters.lofiFilter.samplerate(soundHandle: handle).value =
+                8200.0;
             bus.filters.lofiFilter.bitdepth(soundHandle: handle).value = 7.5;
             bus.filters.lofiFilter.wet(soundHandle: handle).value = 0.32;
           case TextAudioFilter.echo:
@@ -455,7 +475,10 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     });
   }
 
-  Future<AudioSource?> _loadSource(String path, {required bool isFilePath}) async {
+  Future<AudioSource?> _loadSource(
+    String path, {
+    required bool isFilePath,
+  }) async {
     _drainRetiredSources();
     final cacheKey = '${isFilePath ? "file" : "asset"}:$path';
     final loadEpoch = _currentFileEpoch(path, isFilePath: isFilePath);
@@ -511,9 +534,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
       if (src == null) continue;
       if (src.handles.isNotEmpty) continue;
       _sourceCache.remove(key);
-      unawaited(
-        soloud.disposeSource(src).catchError((_) {}),
-      );
+      unawaited(soloud.disposeSource(src).catchError((_) {}));
     }
   }
 
@@ -570,7 +591,8 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
 
     final gen = ++_bgmGen;
     final source = await _loadSource(sourcePath, isFilePath: isFilePath);
-    if (source == null || _disposed || _bgmGen != gen) return;
+    if (_disposed || _bgmGen != gen) return;
+    if (source == null) return stopBgm(fadeMs: bgm.fadeMs);
 
     final slot = _bgmBus;
     if (slot == null) return;
@@ -624,7 +646,10 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final fade = Duration(milliseconds: fadeMs.clamp(60, 6000));
     try {
       soloud.fadeVolume(voice.handle, 0.0, fade);
-      soloud.scheduleStop(voice.handle, fade + const Duration(milliseconds: 50));
+      soloud.scheduleStop(
+        voice.handle,
+        fade + const Duration(milliseconds: 50),
+      );
     } catch (_) {
       try {
         await soloud.stop(voice.handle);
@@ -733,7 +758,10 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final fade = Duration(milliseconds: fadeMs.clamp(50, 4000));
     try {
       soloud.fadeVolume(voice.handle, 0.0, fade);
-      soloud.scheduleStop(voice.handle, fade + const Duration(milliseconds: 40));
+      soloud.scheduleStop(
+        voice.handle,
+        fade + const Duration(milliseconds: 40),
+      );
     } catch (_) {
       try {
         await soloud.stop(voice.handle);
@@ -823,13 +851,21 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   @override
   void setAmbBusVolume(double volume) {
     _ambVolume = volume.clamp(0.0, 1.0);
-    _fadeGroup(_ambBuses, _effectiveAmbBusGain, const Duration(milliseconds: 90));
+    _fadeGroup(
+      _ambBuses,
+      _effectiveAmbBusGain,
+      const Duration(milliseconds: 90),
+    );
   }
 
   @override
   void setSfxBusVolume(double volume) {
     _sfxVolume = volume.clamp(0.0, 1.0);
-    _fadeGroup(_sfxBuses, _effectiveSfxBusGain, const Duration(milliseconds: 90));
+    _fadeGroup(
+      _sfxBuses,
+      _effectiveSfxBusGain,
+      const Duration(milliseconds: 90),
+    );
   }
 
   @override
@@ -854,29 +890,33 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   }
 
   @override
-  Future<void> playPreview({
+  Future<Duration?> playPreview({
     required String sourcePath,
     required bool isFilePath,
     required bool loop,
     double volume = 0.85,
   }) async {
-    if (_muted) return;
-    if (!await ensureInitialized()) return;
+    if (_muted) return null;
+    if (!await ensureInitialized()) return null;
     await stopPreview(fadeMs: 80);
     final gen = ++_previewGen;
     final source = await _loadSource(sourcePath, isFilePath: isFilePath);
-    if (source == null || _disposed || _muted || _previewGen != gen) return;
+    if (source == null || _disposed || _muted || _previewGen != gen) {
+      return null;
+    }
     final slot = _previewBus;
-    if (slot == null) return;
+    if (slot == null) return null;
     try {
       final handle = slot.bus.play(
         source,
-        volume: volume.clamp(0.02, 2.0),
+        volume: volume.clamp(0.0, 2.0),
         looping: loop,
       );
       _previewHandle = handle;
+      return SoLoud.instance.getLength(source);
     } catch (e) {
       AppLogger.w('Failed to play preview "$sourcePath": $e', 'Soundscape');
+      return null;
     }
   }
 
@@ -949,7 +989,8 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     required bool isFilePath,
     required bool isAmb,
   }) async {
-    final key = '${isFilePath ? "file" : "asset"}:$sourcePath|${isAmb ? "amb" : "sfx"}';
+    final key =
+        '${isFilePath ? "file" : "asset"}:$sourcePath|${isAmb ? "amb" : "sfx"}';
     final cached = _normGainCache[key];
     if (cached != null) return cached;
     final pending = _normGainPending[key];
@@ -1003,7 +1044,10 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         }
         return gainDb;
       } catch (e) {
-        AppLogger.d('Auto-normalize measure skipped for "$sourcePath": $e', 'Soundscape');
+        AppLogger.d(
+          'Auto-normalize measure skipped for "$sourcePath": $e',
+          'Soundscape',
+        );
         return 0.0;
       } finally {
         if ((_globalNormEpoch + (_normKeyEpoch[key] ?? 0)) == startEpoch) {
@@ -1324,12 +1368,9 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     _lastAutoSfxAt = null;
   }
 
-  Future<String?> _resolveCustomEntryFilePath(
-    TextCustomAudioEntry entry, {
-    String? storyId,
-  }) async {
+  Future<String?> resolveAudioPath(String fileName, {String? storyId}) async {
     if (_storage == null) return null;
-    final worldRef = TextWorldAssetRef.parseWorldRef(entry.fileName);
+    final worldRef = TextWorldAssetRef.parseWorldRef(fileName);
     if (worldRef != null) {
       var dirPath = _worldAudioDirCache[worldRef.groupId];
       if (dirPath == null) {
@@ -1339,7 +1380,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       }
       return p.join(dirPath, worldRef.fileName);
     }
-    final generalFile = TextWorldAssetRef.parseGeneralRef(entry.fileName);
+    final generalFile = TextWorldAssetRef.parseGeneralRef(fileName);
     if (generalFile != null) {
       var dirPath = _generalAudioDirCache;
       if (dirPath == null) {
@@ -1357,7 +1398,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       dirPath = dir.path;
       _storyAudioDirCache[sid] = dirPath;
     }
-    return p.join(dirPath, entry.fileName);
+    return p.join(dirPath, fileName);
   }
 
   Future<({String path, bool isFile, double gainMultiplier})?> _resolvePlayable(
@@ -1401,7 +1442,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
         }
       }
       if (match == null) return null;
-      final filePath = await _resolveCustomEntryFilePath(match);
+      final filePath = await resolveAudioPath(match.fileName);
       if (filePath == null) return null;
       final gain = await combineGain(
         userGainMultiplier: match.gainMultiplier,
@@ -1409,11 +1450,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
         sourcePath: filePath,
         isFilePath: true,
       );
-      return (
-        path: filePath,
-        isFile: true,
-        gainMultiplier: gain,
-      );
+      return (path: filePath, isFile: true, gainMultiplier: gain);
     }
     final spec = isAmb
         ? TextSoundscapeCatalog.findAmb(resolvedId)
@@ -1440,11 +1477,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
           sourcePath: fullPath,
           isFilePath: true,
         );
-        return (
-          path: fullPath,
-          isFile: true,
-          gainMultiplier: gain,
-        );
+        return (path: fullPath, isFile: true, gainMultiplier: gain);
       }
     }
     final gain = await combineGain(
@@ -1476,7 +1509,8 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       isAmb: false,
       isBgm: true,
     );
-    if (playable == null || !mounted) return;
+    if (!mounted) return;
+    if (playable == null) return stopBgm(fadeMs: fadeMs);
 
     final bgm = TextSoundBgmState(
       id: resolved,
@@ -1530,10 +1564,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
       return;
     }
     final epoch = ++_previewEpoch;
-    final filePath = await _resolveCustomEntryFilePath(
-      entry,
-      storyId: storyId,
-    );
+    final filePath = await resolveAudioPath(entry.fileName, storyId: storyId);
     if (filePath == null || !mounted || _previewEpoch != epoch) return;
 
     final normDb = entry.autoNormalize
@@ -1550,23 +1581,15 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
         : (entry.isSfx ? state.sfxVolume : state.ambVolume);
     final vol =
         (busVol * (entry.isSfx ? 0.90 : 0.72) * entry.gainMultiplier * normMult)
-            .clamp(0.04, 2.0);
-    _previewAutoClearTimer?.cancel();
-    state = state.copyWith(previewingId: previewKey);
-    await _backend.playPreview(
-      sourcePath: filePath,
-      isFilePath: true,
+            .clamp(0.0, 2.0);
+    await _preview(
+      epoch,
+      previewKey,
+      filePath,
+      isFile: true,
       loop: !entry.isSfx,
       volume: vol,
     );
-    if (!mounted || _previewEpoch != epoch) return;
-    if (entry.isSfx) {
-      _previewAutoClearTimer = Timer(const Duration(milliseconds: 1400), () {
-        if (mounted && state.previewingId == previewKey) {
-          state = state.copyWith(clearPreviewingId: true);
-        }
-      });
-    }
   }
 
   /// 设定集「基础声库」独立试听内置 72 轨（实时应用用户替换文件与单轨增益微调）。
@@ -1611,23 +1634,61 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     final busVol = spec.isAmbience ? state.ambVolume : state.sfxVolume;
     final gain = ov?.gainMultiplier ?? 1.0;
     final vol = (busVol * (spec.isAmbience ? 0.70 : 0.90) * gain * normMult)
-        .clamp(0.04, 2.0);
-    _previewAutoClearTimer?.cancel();
-    state = state.copyWith(previewingId: spec.id);
-    await _backend.playPreview(
-      sourcePath: sourcePath,
-      isFilePath: isFile,
+        .clamp(0.0, 2.0);
+    await _preview(
+      epoch,
+      spec.id,
+      sourcePath,
+      isFile: isFile,
       loop: spec.isAmbience,
       volume: vol,
     );
-    if (!mounted || _previewEpoch != epoch) return;
-    if (!spec.isAmbience) {
-      _previewAutoClearTimer = Timer(const Duration(milliseconds: 1400), () {
-        if (mounted && state.previewingId == spec.id) {
+  }
+
+  Future<void> _preview(
+    int epoch,
+    String id,
+    String source, {
+    required bool isFile,
+    required bool loop,
+    required double volume,
+  }) async {
+    _previewAutoClearTimer?.cancel();
+    final length = await _backend.playPreview(
+      sourcePath: source,
+      isFilePath: isFile,
+      loop: loop,
+      volume: volume,
+    );
+    if (!mounted || epoch != _previewEpoch) return;
+    if (length == null) {
+      state = state.copyWith(clearPreviewingId: true);
+      return;
+    }
+    state = state.copyWith(previewingId: id, previewDuration: length);
+    if (!loop) {
+      _previewAutoClearTimer = Timer(length, () {
+        if (mounted && state.previewingId == id) {
           state = state.copyWith(clearPreviewingId: true);
         }
       });
     }
+  }
+
+  /// The inspector samples user tracks only when selected or auditioned.
+  Future<List<int>> soundPeaks(String file, {String? storyId}) async {
+    final path = await resolveAudioPath(file, storyId: storyId);
+    if (path == null || !await File(path).exists()) return const [];
+    final samples = await SoLoud.instance.readSamplesFromFile(
+      path,
+      128,
+      average: true,
+    );
+    final peak = samples.fold<double>(0, (high, s) => math.max(high, s.abs()));
+    if (peak == 0) return const [];
+    return [
+      for (final s in samples) (100 * math.pow(s.abs() / peak, .65)).round(),
+    ];
   }
 
   Future<void> setAmbLayer(
@@ -1689,8 +1750,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     if (!mounted) return;
     final v = volume.clamp(0.0, 1.0);
     final next = [
-      for (final l in state.activeLayers)
-        l.id == id ? l.copyWith(vol: v) : l,
+      for (final l in state.activeLayers) l.id == id ? l.copyWith(vol: v) : l,
     ];
     state = state.copyWith(activeLayers: List.unmodifiable(next));
     await _backend.updateAmbLayerVolume(id, v);

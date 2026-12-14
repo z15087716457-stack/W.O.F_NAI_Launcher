@@ -151,10 +151,11 @@ void main() {
           find.byType(_Retained, skipOffstage: false).evaluate().single,
           same(canvas),
         );
-        expect(find.byKey(const Key('gen-history')), findsOneWidget);
+        final history = find.byKey(Key(width < 1000 ? 'gen-history-strip' : 'gen-history'));
+        expect(history, findsOneWidget);
         final pane = tester.getRect(find.byType(AgentPanel));
         expect(
-          tester.getRect(find.byKey(const Key('gen-history'))).right,
+          tester.getRect(history).right,
           lessThanOrEqualTo(pane.left),
         );
         expect(pane.right, lessThanOrEqualTo(width));

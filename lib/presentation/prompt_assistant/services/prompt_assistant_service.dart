@@ -10,7 +10,7 @@ import '../models/prompt_assistant_models.dart';
 import '../models/prompt_task_definitions.dart';
 import '../providers/model_request_history_provider.dart';
 import '../providers/provider_connection_health_provider.dart';
-import '../../providers/locale_provider.dart';
+import '../../../data/providers/locale_provider.dart';
 import '../providers/prompt_assistant_config_provider.dart';
 import 'provider_adapters/prompt_assistant_adapter.dart';
 import 'prompt_assistant_api_client.dart';

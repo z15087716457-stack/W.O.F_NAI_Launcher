@@ -32,7 +32,10 @@ void main() {
       focusY: focusY,
       focusScale: focusScale,
     );
-    if (popover) await tapKey(t, 'gen-display');
+    if (popover) {
+      await tapKey(t, 'gen-display');
+      await tapKey(t, 'gen-channel-details');
+    }
   };
 
   ChannelSettings fixed(ChannelTheme th) =>

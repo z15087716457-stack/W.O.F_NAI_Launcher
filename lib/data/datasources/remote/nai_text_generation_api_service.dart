@@ -10,7 +10,7 @@ import '../../../core/constants/api_constants.dart';
 import '../../../core/network/proxy_service.dart';
 import '../../../core/storage/secure_storage_service.dart';
 import '../../../core/utils/app_logger.dart';
-import '../../../presentation/providers/proxy_settings_provider.dart';
+import '../../providers/proxy_settings_provider.dart';
 import '../../models/text_studio/text_studio_models.dart';
 
 /// 单次流式输出片段（正文与思考过程严格分离，绝不污染正文）。

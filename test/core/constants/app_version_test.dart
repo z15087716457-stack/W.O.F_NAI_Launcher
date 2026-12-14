@@ -47,7 +47,7 @@ void main() {
 
   test('current pubspec version displays without build metadata', () async {
     final declared = RegExp(
-      r'^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$',
+      r'^version:\s*(\d+\.\d+\.\d+(?:-[\w.]+)?)\+(\d+)\s*$',
       multiLine: true,
     ).firstMatch(File('pubspec.yaml').readAsStringSync());
     expect(declared, isNotNull);
@@ -55,12 +55,13 @@ void main() {
     final build = declared.group(2)!;
     for (final value in [name, '$name+$build']) {
       await version(value, build);
-      expect(AppVersion.versionName, name);
+      expect(AppVersion.versionName, isNot(contains('+')));
+      expect(AppVersion.versionName, AppVersion.formatDisplayVersion(name));
       expect(AppVersion.fullVersion, '$name+$build');
       expect(AppVersion.buildNumber, build);
       expect(
         AppVersion.getDisplayName('W.O.F NAI Studio'),
-        'W.O.F NAI Studio $name',
+        'W.O.F NAI Studio ${AppVersion.versionName}',
       );
     }
   });

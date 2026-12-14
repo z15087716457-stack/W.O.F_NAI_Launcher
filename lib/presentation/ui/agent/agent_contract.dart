@@ -68,6 +68,8 @@ class AgentViewData {
     this.localActionRevision = 0,
     this.externalConnected = false,
     this.externalNotice,
+    this.projectBound = false,
+    this.concealReplies = false,
     this.welcomeTitle,
     this.welcomeSubtitle,
   });
@@ -120,6 +122,8 @@ class AgentViewData {
   final String? externalNotice;
 
   /// 可选欢迎页主/副标题覆写（文本 Agent 等非生图场景使用；null = 默认生图 Agent 文案）。
+  final bool projectBound;
+  final bool concealReplies;
   final String? welcomeTitle;
   final String? welcomeSubtitle;
 
@@ -1037,10 +1041,14 @@ final class AgentApproval extends AgentPending {
     required this.tool,
     required this.preview,
     required this.options,
+    this.operation,
   });
 
   /// 工具名（去前缀，同 [AgentStep.tool]）。
   final String tool;
+
+  /// 从已脱敏的预览中提取的操作和目标，仅帮助快速辨认，不代替原文。
+  final ({String action, String target})? operation;
 
   /// 已隐去敏感信息的参数原文。
   final String preview;
@@ -1713,10 +1721,13 @@ class AgentActions {
 
 enum AgentMemoryTarget { global, chatPrefix, workspace, skills, quick }
 
+enum AgentWorkRole { general, image, author, archivist, designer, gm }
+
 /// 转接层提供的可选显示与平台交互。
 @immutable
 class AgentSlots {
   const AgentSlots({
+    this.workRole = AgentWorkRole.general,
     this.headerMark,
     this.scopedBanner,
     this.draftCard,
@@ -1726,6 +1737,8 @@ class AgentSlots {
     this.dropTarget,
     this.imageDrag,
   });
+
+  final AgentWorkRole workRole;
 
   /// The status mark subscribes independently of the conversation panel.
   final Widget? headerMark;

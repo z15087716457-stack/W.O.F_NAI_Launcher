@@ -77,7 +77,7 @@ const lorebookItemSchema = Type.Object({
 export const textDomainTools = [
   {
     name: 'persona_manage',
-    description: 'Manage the Character & Entity Library (list, get, create, update, delete, set_default, bind_story, mount_story, unmount_story). Supports both characters (`kind="character"`, usable as player protagonist via `bind_story` for `{{user}}` or cast members via `mount_story`) and props/entities (`kind="entity"`, mounted via `mount_story`), plus optional dialogue tone (`say_tone`), subtitle hint (`sub_hint`), and visual prompt (`visual_prompt`).',
+    description: 'Manage characters and entities. For thirdParty, bind_story sets the player character ({{user}}), mount_story adds cast or props. Supports dialogue styling and visual prompts.',
     parameters: Type.Object({
       action: E(['list', 'get', 'create', 'update', 'delete', 'set_default', 'bind_story', 'mount_story', 'unmount_story']),
       id: Type.Optional(Type.String({ minLength: 1 })),
@@ -88,6 +88,7 @@ export const textDomainTools = [
       summary: Type.Optional(Type.String({ maxLength: 200 })),
       description: Type.Optional(Type.String({ maxLength: 6000 })),
       pov_hint: Type.Optional(Type.String({ maxLength: 200 })),
+      speech_style: Type.Optional(Type.String({ description: 'How the character speaks. say_tone is a display color.' })),
       say_tone: Type.Optional(Type.String({ maxLength: 24 })),
       sub_hint: Type.Optional(Type.String({ maxLength: 80 })),
       visual_prompt: Type.Optional(Type.String({ maxLength: 2000 })),
@@ -96,7 +97,7 @@ export const textDomainTools = [
   },
   {
     name: 'lorebook_manage',
-    description: 'List, read, create, batch_create, update, toggle, delete, batch_move, set_categories, or analyze Story Codex (Lorebook) entries across story-exclusive entries (`story_id`), World & Setting Packs (`group_id`), and the General Asset Pool (`scope="unassigned"` or `story_id: null, group_id: null`). Category is a free-form custom label per story, pack, or General Asset Pool (empty string = uncategorized). Optional icon / category_icons picks a crisp glyph from the shared icon library (e.g. person, groups, torii, city, castle, landscape, wave, clock, key, sword, parchment, compass, lantern, cat, anomaly, skull, dossier, shield, book, planet, chip). Supports trigger_mode (keyword/constant/manual), secondary_keys + selective_logic, regex/whole-word/case-sensitive, priority, sticky/cooldown/delay, recursion flags, and highlight_in_prose.',
+    description: 'Manage entries, triggers and categories by story_id, group_id (shared pack) or unassigned (general pool). Empty category means uncategorized. Choose icon and category_icons such as parchment, compass or lantern.',
     parameters: Type.Object({
       action: E(['list', 'read', 'create', 'batch_create', 'update', 'toggle', 'delete', 'batch_move', 'set_categories', 'analyze']),
       id: Type.Optional(Type.String({ minLength: 1 })),
@@ -132,7 +133,7 @@ export const textDomainTools = [
   },
   {
     name: 'lorebook_group_manage',
-    description: 'Manage reusable World & Setting Packs (full projects and lightweight lorebooks: list, create, update, delete) and attach_story / detach_story so multiple stories can mount shared packs cleanly.',
+    description: 'Manage reusable setting projects or lightweight lorebooks and attach or detach them from stories.',
     parameters: Type.Object({
       action: E(['list', 'create', 'update', 'delete', 'attach_story', 'detach_story']),
       id: Type.Optional(Type.String({ minLength: 1 })),
@@ -143,7 +144,7 @@ export const textDomainTools = [
   },
   {
     name: 'scenario_manage',
-    description: 'List, read, create, update, delete, or start_story from playable Scenario templates (supports supported_engines and optional thirdParty board_blueprint). When calling start_story, ALWAYS pass engine ("officialNai" or "thirdParty") matching the user\'s choice (engine is locked at story creation) and optionally model_id/provider_id from text_context.available_models.',
+    description: 'Manage playable opening templates. For start_story specify the chosen engine and model from text_context.available_models. Only thirdParty supports board_blueprint.',
     parameters: Type.Object({
       action: E(['list', 'read', 'create', 'update', 'delete', 'start_story']),
       id: Type.Optional(Type.String({ minLength: 1 })),
@@ -173,7 +174,7 @@ export const textDomainTools = [
   },
   {
     name: 'story_setup_update',
-    description: 'Patch a story\'s metadata, workspace folder_id, same-engine model selection, or engine-specific parameters. Requires expected_version from a fresh text_context call. Engine is locked at birth (cannot switch officialNai <-> thirdParty). Official NovelAI strictly aligns with official features (ATTG genre/tags, memory, authors_note, sampling params, stop_sequences). Third-party Pi supports memory (background), authors_note (director note), persona_id, system_prompt, system_prompt_prefix, prompt_modules (modular static preset capsules pinned above System for KV cache), dual-pool suggestions (up to 4 do + 4 say), reasoning_effort, keep_thinking_history, and auto_compaction_enabled (default on).',
+    description: 'Patch story metadata, folder, same-engine model or settings. Pass text_context.active_story.story_version as expected_version. Use official sampling and ATTG for officialNai, cast, modules and up to 4 action + 4 dialogue suggestions for thirdParty.',
     parameters: Type.Object({
       story_id: Type.Optional(Type.String({ minLength: 1 })),
       expected_version: Type.String({ minLength: 1 }),
@@ -208,7 +209,7 @@ export const textDomainTools = [
   },
   {
     name: 'story_blocks_manage',
-    description: 'Manage local stories, workspace folders, and story prose blocks: create_story (optionally inside folder_id), select_story, delete_story, fork_story (parallel timeline branch inheriting folder_id & cloning blocks, lorebooks, board, and Pi session leaf), workspace folder management (list_folders, create_folder, update_folder, delete_folder [safely returns stories to root], assign_folder [move story into folder_id or null for root]), read_blocks, append_block, edit_block (prefer as_branch=true to keep original branch), add_branch, or rewind.',
+    description: 'Manage stories, folders and prose. Set engine at creation. fork_story branches the timeline. Null folder_id means root. append_block, edit_block, add_branch and rewind require expected_version from text_context.active_story.story_version. Optional for delete_story. Prefer as_branch=true on edit.',
     parameters: Type.Object({
       action: E([
         'create_story',
@@ -254,7 +255,7 @@ export const textDomainTools = [
   },
   {
     name: 'preset_manage',
-    description: 'List, create, update, delete, or apply dual-engine presets: Official NovelAI sampling presets (engine="officialNai": default, strict_gm, creative, custom) and Third-Party Pi style presets (engine="thirdParty": pi_balanced, pi_deep_rp, custom with system_prompt_prefix, keep_thinking_history, auto_compaction_enabled/threshold, reasoning_effort). Applying a preset requires matching the active story engine.',
+    description: 'Manage officialNai sampling presets or thirdParty style and prompt modules. Apply only to a story with the same engine.',
     parameters: Type.Object({
       action: E(['list', 'create', 'update', 'delete', 'apply']),
       id: Type.Optional(Type.String({ minLength: 1 })),
@@ -277,10 +278,17 @@ export const textDomainTools = [
   },
   {
     name: 'board_agent',
-    description: 'Delegate Dynamic Story Board design, card updates, SVG props, interactive HTML/Canvas micro-scenes, and layout sorting to the target thirdParty story\'s persistent Board & Scene Craft subagent (shares the exact same per-story craft session as the Story GM and Forge sidebar). Preferred for rich visual components or multi-card board redesigns.',
+    description: 'Delegate layout, cards, SVG or interactive scenes to the persistent thirdParty board designer. For a specific scene include its id and action. pinned controls inclusion in context.',
     parameters: Type.Object({
       story_id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
       message: Type.String({ minLength: 1, maxLength: 6000 }),
+      scene: Type.Optional(Type.Object({
+        id: Type.String({ minLength: 1, maxLength: 80 }),
+        action: E(['create', 'edit']),
+        title: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
+        initial_state: Type.Optional(Type.Record(Type.String(), Type.Any())),
+        pinned: Type.Optional(Type.Boolean()),
+      }, { additionalProperties: false })),
     }, { additionalProperties: false }),
   },
   storyBoardToolDefinition,
@@ -297,7 +305,7 @@ export function textTools(execute, extraToolNames = []) {
   return [
     tool(
       'text_context',
-      'Read current Text Studio state: active story metadata (including locked engine officialNai/thirdParty, model_id, provider_id, story_version, board_cards summary or NAI ATTG/memory/authors_note, attached_lore_group_ids), engine-accurate context token breakdown, available_models list, stories list, workspace folders, shared lorebook_groups, and paginated story blocks. Always call before writing.',
+      'Inspect a story before editing. Returns engine, model, story_version, settings, board, context usage, available_models, folders, lore packs and paginated blocks by scope.',
       Type.Object({
         scope: Type.Optional(E(['summary', 'active_story', 'full'])),
         story_id: Type.Optional(Type.String({ minLength: 1 })),
@@ -311,7 +319,7 @@ export function textTools(execute, extraToolNames = []) {
     ...(extraToolNames.includes('ask_user') ? [
       tool(
         'ask_user',
-        'Ask one to three concise questions when inputs/preferences are missing (e.g. officialNai vs thirdParty engine, genre, tone). Options are optional and free text is always available. Wait for this tool result; do not repeat questions as queued chat or ask routine implementation approval.',
+        'Ask for missing input such as engine or model. Free text is always available. Wait for the answer without repeating the question or asking routine approval.',
         Type.Object({
           questions: Type.Array(Type.Object({
             id: Type.String(),

@@ -160,8 +160,11 @@ class UiSwitch extends StatelessWidget {
     required this.value,
     this.width = 28,
     this.height = 16,
+    this.activeColor,
+    this.thumbColor,
   });
   final bool value;
+  final Color? activeColor, thumbColor;
   final double width;
   final double height;
 
@@ -175,7 +178,7 @@ class UiSwitch extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: value ? c.accent : c.strong,
+        color: value ? (activeColor ?? c.accent) : c.strong,
         borderRadius: BorderRadius.circular(height / 2),
       ),
       child: AnimatedAlign(
@@ -187,7 +190,7 @@ class UiSwitch extends StatelessWidget {
           height: height - 4,
           margin: const EdgeInsets.symmetric(horizontal: 2),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: thumbColor ?? Colors.white,
             shape: BoxShape.circle,
             boxShadow: height > 16
                 ? const [

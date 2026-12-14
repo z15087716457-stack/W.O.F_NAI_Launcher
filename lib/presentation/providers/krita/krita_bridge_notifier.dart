@@ -12,14 +12,10 @@ import '../../../core/krita/bridge_agent_service.dart';
 import '../../../core/krita/krita_bridge_models.dart';
 import '../nai_agent/nai_agent_external_bridge.dart';
 import '../../../core/utils/app_logger.dart';
-import '../../../data/datasources/remote/nai_image_generation_api_service.dart';
 import '../image_generation_provider.dart';
-import '../image_save_settings_provider.dart';
-import '../pill_roll_coordinator.dart';
 import 'krita_bridge_service.dart';
 import 'bridge_draft_snapshot.dart';
 import 'bridge_draft_writer.dart';
-import '../auth_provider.dart';
 
 import '../character_prompt_provider.dart';
 import '../prompt_token_counter_provider.dart';
@@ -29,7 +25,8 @@ final kritaBridgeServerFactoryProvider = Provider<KritaBridgeServerFactory>(
   (ref) =>
       () => KritaBridgeServer(),
 );
-typedef KritaBridgeEnabledPersister = FutureOr<void> Function(bool enabled);
+typedef KritaBridgeEnabledPersister =
+    FutureOr<void> Function(KritaBridgeState state);
 typedef KritaBridgeServiceFactory =
     KritaBridgeMessageService Function(KritaBridgeServer server);
 
@@ -37,7 +34,8 @@ enum KritaBridgeStatus { disabled, starting, listening, connected, error }
 
 class KritaBridgeState {
   const KritaBridgeState({
-    this.enabled = false,
+    this.agentEnabled = false,
+    this.kritaEnabled = false,
     this.status = KritaBridgeStatus.disabled,
     this.port,
     this.secret,
@@ -48,7 +46,9 @@ class KritaBridgeState {
     this.session = const BridgeSession(),
   });
 
-  final bool enabled;
+  final bool agentEnabled;
+  final bool kritaEnabled;
+  bool get enabled => agentEnabled || kritaEnabled;
   final KritaBridgeStatus status;
   final int? port;
   final String? secret;
@@ -65,7 +65,8 @@ class KritaBridgeState {
   bool get isBridgeGenerating => activeRequestId != null;
 
   KritaBridgeState copyWith({
-    bool? enabled,
+    bool? agentEnabled,
+    bool? kritaEnabled,
     KritaBridgeStatus? status,
     int? port,
     String? secret,
@@ -80,7 +81,8 @@ class KritaBridgeState {
     BridgeSession? session,
   }) {
     return KritaBridgeState(
-      enabled: enabled ?? this.enabled,
+      agentEnabled: agentEnabled ?? this.agentEnabled,
+      kritaEnabled: kritaEnabled ?? this.kritaEnabled,
       status: status ?? this.status,
       port: clearSession ? null : (port ?? this.port),
       secret: clearSession ? null : (secret ?? this.secret),
@@ -129,22 +131,36 @@ class KritaBridgeNotifier extends StateNotifier<KritaBridgeState> {
 
   KritaBridgeServer? get server => _server;
 
-  Future<void> setEnabled(bool enabled) async {
-    if (enabled) {
-      await enable();
-    } else {
-      await disable();
-    }
-  }
+  Future<void> setEnabled(bool value) =>
+      enable(krita: value, agent: state.agentEnabled);
 
-  Future<void> enable({bool persist = true}) async {
+  Future<void> setAgentEnabled(bool value) =>
+      enable(krita: state.kritaEnabled, agent: value);
+
+  Future<void> enable({
+    bool persist = true,
+    bool krita = true,
+    bool agent = true,
+  }) async {
+    if (!krita && !agent) return disable(persist: persist);
     if (state.isActive || state.status == KritaBridgeStatus.starting) {
+      if (krita == state.kritaEnabled && agent == state.agentEnabled) return;
+      state = state.copyWith(kritaEnabled: krita, agentEnabled: agent);
+      final server = _server;
+      if (server != null) {
+        server.allowKrita = krita;
+        server.allowAgent = agent;
+        if (!agent) await server.disconnectAgents();
+        if (!krita) await server.disconnectKind(BridgeClientKind.krita);
+      }
+      if (persist && mounted) await _persistEnabled?.call(state);
       return;
     }
 
     final operation = ++_operation;
     state = state.copyWith(
-      enabled: true,
+      kritaEnabled: krita,
+      agentEnabled: agent,
       status: KritaBridgeStatus.starting,
       clearSession: true,
       clearError: true,
@@ -159,11 +175,15 @@ class KritaBridgeNotifier extends StateNotifier<KritaBridgeState> {
     if (!_ownsOperation(operation)) return;
     final server = _serverFactory();
     server.agentToolsEnabled = agentServiceFactory != null;
+    server.allowKrita = state.kritaEnabled;
+    server.allowAgent = state.agentEnabled;
     var registered = false;
     try {
       AppLogger.i('Enabling Krita bridge', _logTag);
       await server.start(preferredPort: 0);
       if (!_ownsOperation(operation)) return;
+      server.allowKrita = state.kritaEnabled;
+      server.allowAgent = state.agentEnabled;
       _server = server;
       registered = true;
       _service = _serviceFactory?.call(server);
@@ -226,15 +246,14 @@ class KritaBridgeNotifier extends StateNotifier<KritaBridgeState> {
           clearConnectedClientLabel: !connected,
         );
       });
-      state = KritaBridgeState(
-        enabled: true,
+      state = state.copyWith(
         status: KritaBridgeStatus.listening,
         port: server.port,
         secret: server.secret,
         discoveryFilePath: server.discoveryFile.path,
       );
       if (persist) {
-        await _persistEnabled?.call(true);
+        await _persistEnabled?.call(state);
       }
       if (!_ownsOperation(operation)) return;
       AppLogger.i('Krita bridge enabled on port ${server.port}', _logTag);
@@ -249,7 +268,6 @@ class KritaBridgeNotifier extends StateNotifier<KritaBridgeState> {
       AppLogger.e('Failed to enable Krita bridge', error, null, _logTag);
       if (!_ownsOperation(operation)) return;
       state = KritaBridgeState(
-        enabled: false,
         status: KritaBridgeStatus.error,
         errorMessage: error.toString(),
       );
@@ -295,7 +313,7 @@ class KritaBridgeNotifier extends StateNotifier<KritaBridgeState> {
       await closing;
     }
     if (!_ownsOperation(operation)) return;
-    if (persist) await _persistEnabled?.call(false);
+    if (persist) await _persistEnabled?.call(state);
     AppLogger.i('Krita bridge disabled', _logTag);
   }
 
@@ -333,11 +351,16 @@ class KritaBridgeNotifier extends StateNotifier<KritaBridgeState> {
       return;
     }
 
+    final previous = state;
     final closing = disable(persist: false);
     final operation = _operation;
     await closing;
     if (!_ownsOperation(operation)) return;
-    await enable(persist: false);
+    await enable(
+      persist: false,
+      krita: previous.kritaEnabled,
+      agent: previous.agentEnabled,
+    );
     AppLogger.i('Krita bridge session regenerated', _logTag);
   }
 
@@ -355,34 +378,18 @@ class KritaBridgeNotifier extends StateNotifier<KritaBridgeState> {
   }
 }
 
-final kritaBridgePromptPreparerProvider = Provider<KritaBridgeParamsPreparer>(
-  (ref) =>
-      (params, overrides) => ref
-          .read(imageGenerationNotifierProvider.notifier)
-          .preparePromptParams(
-            params,
-            useParamsCharacters:
-                overrides.containsKey('characters') ||
-                overrides['clear_characters'] == true,
-            useParamsQualityPreset:
-                overrides.containsKey('quality_preset') ||
-                overrides.containsKey('quality_toggle'),
-            useParamsUcPreset: overrides.containsKey('uc_preset'),
-          ),
-);
-
 final kritaBridgeNotifierProvider =
     StateNotifierProvider<KritaBridgeNotifier, KritaBridgeState>((ref) {
       final box = Hive.box(StorageKeys.settingsBox);
       final notifier = KritaBridgeNotifier(
         agentServiceFactory: (server) => NaiAgentExternalBridge(ref, server),
         serverFactory: ref.read(kritaBridgeServerFactoryProvider),
-        persistEnabled: (enabled) =>
-            box.put(StorageKeys.kritaBridgeEnabled, enabled),
+        persistEnabled: (state) => box.putAll({
+          StorageKeys.kritaBridgeEnabled: state.kritaEnabled,
+          StorageKeys.agentBridgeEnabled: state.agentEnabled,
+        }),
         serviceFactory: (server) => KritaBridgeService(
           isAgentRequest: () => server.currentClient?.isAgent ?? false,
-          requesterName: () => server.currentClient?.name ?? 'External Agent',
-          readAccountIdentity: () => ref.read(authNotifierProvider).accountId,
           isRequestAlive: () => server.session.clients.any(
             (c) => c.id == server.currentClient?.id,
           ),
@@ -392,12 +399,6 @@ final kritaBridgeNotifierProvider =
               backupBridgeDraft(server.discoveryFile.parent, draft),
           readBilling: (params) => readBridgeBilling(ref, params),
           readBaseParams: () => ref.read(generationParamsNotifierProvider),
-          prepareParams: ref.read(kritaBridgePromptPreparerProvider),
-          // P2.5：桥接生成受理后重 roll 随机块实例（逐张重抽）
-          onGenerationEnqueued: () =>
-              ref.read(pillRollCoordinatorProvider).rollAllLanesAndSync(),
-          readPromptSnapshot: (params) =>
-              (prompt: params.prompt, negativePrompt: params.negativePrompt),
           // AI 接管扩展：set_params → GenerationParamsNotifier setters。
           // seed_lock 是协议兼容派生值：有值即固定，无独立锁标志
           readSeedLock: () =>
@@ -437,35 +438,18 @@ final kritaBridgeNotifierProvider =
           send: server.send,
           isUiGenerating: () =>
               ref.read(imageGenerationNotifierProvider).isGenerating,
-          generateStream: (request) {
-            final apiService = ref.read(naiImageGenerationApiServiceProvider);
-            return apiService.generateImageStream(request.params);
-          },
-          generateFallback: (request) async {
-            final apiService = ref.read(naiImageGenerationApiServiceProvider);
-            return apiService.generateImageArtifactsCancellable(
-              request.params,
-              onProgress: (_, __) {},
-            );
-          },
-          registerExternalImage: (image, {required params, addToDisplay}) => ref
-              .read(imageGenerationNotifierProvider.notifier)
-              .registerExternalImage(
-                image,
-                params: params,
-                saveToLocal: ref
-                    .read(imageSaveSettingsNotifierProvider)
-                    .autoSave,
-                addToDisplay: addToDisplay ?? false,
-              ),
-          cancelGeneration: () =>
-              ref.read(naiImageGenerationApiServiceProvider).cancelGeneration(),
         ),
       );
       final enabled =
           box.get(StorageKeys.kritaBridgeEnabled, defaultValue: false) as bool;
-      if (enabled) {
-        unawaited(notifier.enable(persist: false));
+      // The old shared switch enabled both clients. Preserve it until first change.
+      final agent =
+          box.get(StorageKeys.agentBridgeEnabled, defaultValue: enabled)
+              as bool;
+      if (enabled || agent) {
+        unawaited(
+          notifier.enable(persist: false, krita: enabled, agent: agent),
+        );
       }
       ref.onDispose(() {
         unawaited(notifier.close());

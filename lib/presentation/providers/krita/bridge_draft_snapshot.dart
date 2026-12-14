@@ -12,7 +12,7 @@ import '../../../core/utils/max_enhance_utils.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/models/prompt_block/pill_document.dart';
 import '../../../data/models/user/user_subscription.dart';
-import '../auth_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../character_prompt_provider.dart';
 import '../image_generation_provider.dart';
 import '../generation/image_workflow_controller.dart';

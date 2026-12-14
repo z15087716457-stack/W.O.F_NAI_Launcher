@@ -195,7 +195,7 @@ void main() {
       final gallery = container.read(localGalleryNotifierProvider.notifier);
       expect(trashCount('0'), findsOneWidget);
       final pendingPaths = records.take(2).map((r) => r.path).toList();
-      await pool.addAll(pendingPaths);
+      await tester.runAsync(() => pool.addAll(pendingPaths));
       await _settle(tester);
       expect(trashCount('2'), findsOneWidget);
       final beforeTitle = tester.getTopLeft(
@@ -354,7 +354,7 @@ void main() {
   });
 
   testWidgets(
-    'R2 gallery bulk undo/redo never runs while search text is focused',
+    'gallery shortcuts respect search focus and reuse opens only the selected image',
     (tester) async {
       final bulk = _RecordingBulkOperations();
       final container = await _pumpScreen(
@@ -406,6 +406,13 @@ void main() {
       await key(LogicalKeyboardKey.keyZ, shift: true);
       expect(controller.text, 'blue eyes');
       expect(bulk.calls, isEmpty);
+      await type('');
+      await _settle(tester);
+      final target = records.first;
+      container.read(localGalleryFocusNotifierProvider.notifier).focus(target.path);
+      await key(LogicalKeyboardKey.keyR);
+      await _settle(tester);
+      expect(find.byType(ImageDestinationDialog), findsNothing);
       FocusManager.instance.primaryFocus!.unfocus();
       await tester.pump();
       tester
@@ -418,6 +425,15 @@ void main() {
       await key(LogicalKeyboardKey.keyY);
       await _settle(tester);
       expect(bulk.calls, ['undo', 'redo']);
+      expect(container.read(localGalleryFocusNotifierProvider), target.path);
+      await key(LogicalKeyboardKey.keyR);
+      await _settle(tester, rounds: 20);
+      final dialog = find.byType(ImageDestinationDialog);
+      expect(tester.widget<ImageDestinationDialog>(dialog).fileName, 'image_0.png');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(container.read(localGalleryFocusNotifierProvider), target.path);
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
       await tester.pump(const Duration(minutes: 1));

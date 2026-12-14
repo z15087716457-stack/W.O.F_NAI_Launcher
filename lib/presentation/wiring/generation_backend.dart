@@ -9,7 +9,7 @@ import 'package:nai_launcher/core/utils/app_support_directory.dart';
 import '../../core/services/anlas_calculator.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/prompt_block/pill_document.dart';
-import '../providers/auth_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import '../providers/character_prompt_provider.dart';
 import '../providers/cost_estimate_provider.dart';
 import '../providers/subscription_provider.dart';

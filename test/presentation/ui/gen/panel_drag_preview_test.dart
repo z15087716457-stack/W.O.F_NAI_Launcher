@@ -154,7 +154,7 @@ void main() {
         await g.moveBy(const Offset(300, 0));
         await t.pump();
         final line = previewPainter(t, key)!.position;
-        expect(line, keepHistory ? 430 : 540);
+        expect(line, keepHistory ? 560 : 540);
         expect(t.getRect(find.byKey(const Key('gen-left'))), old);
         await g.up();
         await t.pumpAndSettle();
@@ -177,6 +177,11 @@ void main() {
             editor: (_, __) => const SizedBox(height: 50),
           ),
         );
+        if (keepHistory) {
+          expect(find.byKey(const Key('gen-history-strip')), findsOneWidget);
+          await tapKey(t, 'gen-history-expand');
+          expect(rec.calls.where((c) => c.startsWith('onLayoutChanged')), isEmpty);
+        }
         const key = 'gen-history-resize';
         final g = await beginDividerDrag(t, key);
         await g.moveBy(const Offset(-190, 0));

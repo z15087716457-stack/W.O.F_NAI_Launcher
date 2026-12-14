@@ -139,9 +139,9 @@ final cooccurrenceSettingsProvider =
 );
 
 typedef _$CooccurrenceSettings = Notifier<bool>;
-String _$imagesPerRequestHash() => r'1100f132419f744de697cc84ea53fe27a258abbd';
+String _$imagesPerRequestHash() => r'9faf0d72d954b0a9da48e36eadeb2fddebe2c1f9';
 
-/// 每次请求生成图片数量设置 Notifier（1-4张）
+/// 每次请求生成图片数量设置 Notifier（1-6张，受当前分辨率上限约束）
 ///
 /// Copied from [ImagesPerRequest].
 @ProviderFor(ImagesPerRequest)

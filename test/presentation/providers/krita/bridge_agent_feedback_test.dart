@@ -30,7 +30,7 @@ KritaBridgeState session(
   bool connected = false,
   String secret = 'secret',
 }) => KritaBridgeState(
-  enabled: true,
+  agentEnabled: true,
   secret: secret,
   session: BridgeSession(
     clients: connected ? [agent] : [],

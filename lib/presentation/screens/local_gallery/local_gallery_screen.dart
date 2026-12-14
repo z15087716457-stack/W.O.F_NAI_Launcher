@@ -17,6 +17,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/storage_keys.dart';
 import '../../../core/shortcuts/default_shortcuts.dart';
+import '../../../core/shortcuts/shortcut_config.dart';
+import '../../providers/shortcuts_provider.dart';
+import '../../ui/viewer/viewer_contract.dart' show ViewerCommand;
+import '../../wiring/image_viewer_mapping.dart' show viewerKeysOf;
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/file_explorer_utils.dart';
 import '../../../core/utils/gallery_path_utils.dart';
@@ -295,13 +299,15 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
       ),
     );
 
+    final reuse = ref.watch(shortcutConfigNotifierProvider.select((config) =>
+        viewerKeysOf(config.valueOrNull ?? ShortcutConfig.createDefault())[ViewerCommand.reuse]?.firstOrNull));
     return PageShortcuts(
       contextType: ShortcutContext.gallery,
       shortcuts: _shortcuts,
       child: KeyboardListener(
         focusNode: _shortcutsFocusNode,
         autofocus: true,
-        onKeyEvent: (event) => _handleKeyEvent(event, bulkOpState),
+        onKeyEvent: (event) => _handleKeyEvent(event, bulkOpState, reuse),
         child: Scaffold(
           backgroundColor: theme.colorScheme.surface,
           body: LayoutBuilder(
@@ -365,6 +371,7 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
                                 SizedBox(
                                   width: galleryInspectorWidth,
                                   child: GalleryInspectorPanel(
+                                    reuseShortcut: reuse,
                                     onRestore:
                                         ref.watch(
                                               localGalleryNotifierProvider
@@ -675,10 +682,14 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
       ref.read(localGallerySelectionNotifierProvider.notifier).exit();
       await ref.read(localGalleryNotifierProvider.notifier).reloadTimeline();
       if (mounted) {
-        AppToast.success(
-          context,
-          l.localGallery_trashDeletedForever(removed.length),
-        );
+        if (removed.length < paths.toSet().length) {
+          AppToast.warning(context, l.localGallery_trashSkipped);
+        } else {
+          AppToast.success(
+            context,
+            l.localGallery_trashDeletedForever(removed.length),
+          );
+        }
       }
     } catch (error) {
       if (mounted) AppToast.error(context, l.common_error);
@@ -986,8 +997,24 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     }
   }
 
-  void _handleKeyEvent(KeyEvent event, BulkOperationState bulkOpState) {
+  Future<void> _reuseFocused() async {
+    final path = ref.read(localGalleryFocusNotifierProvider);
+    if (path == null) return;
+    final gallery = ref.read(localGalleryNotifierProvider.notifier);
+    final record = gallery.cachedRecord(path) ?? (await gallery.loadRecords([path])).firstOrNull;
+    if (mounted && record != null && ref.read(localGalleryFocusNotifierProvider) == path) {
+      await _handleImageAction(record, LocalImageContextAction.sendToTextToImage);
+    }
+  }
+
+  void _handleKeyEvent(KeyEvent event, BulkOperationState bulkOpState, SingleActivator? reuse) {
     if (event is! KeyDownEvent || hasEditableTextFocus) return;
+
+    if (reuse != null && reuse.accepts(event, HardwareKeyboard.instance) &&
+        ref.read(localGalleryNotifierProvider).browseScope != GalleryBrowseScope.trash) {
+      unawaited(_reuseFocused());
+      return;
+    }
 
     final isCtrlPressed = HardwareKeyboard.instance.isPrimaryPressed;
     if (!isCtrlPressed) return;

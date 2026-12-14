@@ -4,34 +4,46 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
 import '../agent/agent_mark.dart';
-import '../kit/ui_block_pill.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_studio_dialog.dart';
-import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import 'text_codex_icons.dart';
 import 'text_studio_character_workbench.dart';
 import 'text_studio_codex_assets_views.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_engine_badge.dart';
-import 'text_studio_v2_dialogs.dart';
-import 'text_studio_widgets.dart';
 
-enum _CodexBucketKind { personas, story, sharedGroup, unassigned }
+import '../../../data/models/game_project.dart';
+import '../kit/ui_anchored_menu.dart';
+import '../kit/ui_glyph.dart';
+import '../kit/ui_inputs.dart';
+import '../kit/ui_lib_controls.dart';
+import '../kit/ui_menu.dart';
+import '../world/world_desk.dart';
+import '../work_library/jacket.dart';
 
-enum _PersonaLibraryFilter { all, characters, entities, withSprites, activeStory }
+enum _CodexBucketKind { personas, sharedGroup, unassigned }
 
-/// 故事设定库（3.1 独立资产库）：
-/// 左侧按「全局资产库（角色与实体库 / 通用素材库）+ 世界与设定包（可自定义排序与文件夹收纳、支持轻量世界书与完整设定项目两级）」组织，
-/// 与故事工坊会话记录生命周期彻底解耦，删会话绝不删库。
+enum _PersonaLibraryFilter {
+  all,
+  characters,
+  entities,
+  withSprites,
+  activeStory,
+}
+
+/// Shared books and cast use the same editors as the workshop.
+/// They remain available independently of individual play sessions.
 class TextStudioCodexPage extends StatefulWidget {
   const TextStudioCodexPage({
     super.key,
     required this.data,
     required this.actions,
+    this.charactersOnly = false,
   });
 
+  final bool charactersOnly;
   final TextStudioViewData data;
   final TextStudioActions actions;
 
@@ -47,20 +59,15 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
   String? _draggingPackId;
   String? _draggingFolderId;
   _PersonaLibraryFilter _personaFilter = _PersonaLibraryFilter.all;
-  bool _dossierExpanded = true;
-  String? _categoryFilter;
-  LorebookTriggerMode? _triggerFilter;
-  final _searchCtrl = TextEditingController();
-  final _personaSearchCtrl = TextEditingController();
-  final _memoryCtrl = TextEditingController();
-  final _authorsNoteCtrl = TextEditingController();
-  String? _syncedStoryId;
-  String _lastSyncedMemory = '';
-  String _lastSyncedAuthorsNote = '';
+
+  String _bookQuery = "";
+  String _personaQuery = '';
+  TextPersona? _newPersona;
 
   @override
   void initState() {
     super.initState();
+    if (widget.charactersOnly) _bucketKind = _CodexBucketKind.personas;
     _consumeJumpTarget();
     _ensureValidSelection();
   }
@@ -68,14 +75,20 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
   @override
   void didUpdateWidget(covariant TextStudioCodexPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.charactersOnly != widget.charactersOnly) {
+      _editingPersonaId = null;
+      _selectedId = null;
+      _bucketKind = widget.charactersOnly
+          ? _CodexBucketKind.personas
+          : _CodexBucketKind.sharedGroup;
+    }
     if (widget.data.initialCodexPersonaId != null &&
         widget.data.initialCodexPersonaId !=
             oldWidget.data.initialCodexPersonaId) {
       _consumeJumpTarget();
     }
     if (widget.data.initialCodexSection != null &&
-        widget.data.initialCodexSection !=
-            oldWidget.data.initialCodexSection) {
+        widget.data.initialCodexSection != oldWidget.data.initialCodexSection) {
       _consumeSectionJump();
     }
     _ensureValidSelection();
@@ -130,9 +143,10 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         _bucketKind = _CodexBucketKind.unassigned;
         _selectedId = null;
         _editingPersonaId = null;
-        _subTab = desiredTab == CodexSubTab.characters
-            ? CodexSubTab.audio
-            : desiredTab;
+        if (desiredTab == CodexSubTab.characters) {
+          _bucketKind = _CodexBucketKind.personas;
+        }
+        _subTab = desiredTab;
       }
     } else if (parts.length == 2 && parts[0] == 'general') {
       _bucketKind = _CodexBucketKind.unassigned;
@@ -168,711 +182,794 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     });
   }
 
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    _personaSearchCtrl.dispose();
-    _memoryCtrl.dispose();
-    _authorsNoteCtrl.dispose();
-    super.dispose();
+  List<TextLorebookEntry> _entriesForBucket(_CodexBucketKind kind, String? id) {
+    return switch (kind) {
+      _CodexBucketKind.personas => const [],
+
+      _CodexBucketKind.sharedGroup =>
+        widget.data.lorebooks
+            .where((e) => e.storyId == null && e.groupId == id)
+            .toList(),
+      _CodexBucketKind.unassigned =>
+        widget.data.lorebooks.where((e) => e.isUnassigned).toList(),
+    };
+  }
+
+  void _createAndOpenCharacter() {
+    final draft = widget.actions.onBeginPersona!();
+    setState(() {
+      _newPersona = draft;
+      _editingPersonaId = draft.id;
+      _personaQuery = '';
+      _personaFilter = _PersonaLibraryFilter.all;
+    });
   }
 
   void _ensureValidSelection() {
-    final groups = widget.data.lorebookGroups;
-    if (_bucketKind == _CodexBucketKind.story) {
-      // 3.1 设定库彻底独立于故事会话，自动落到独立设定包或通用素材库
-      if (groups.isNotEmpty) {
-        _bucketKind = _CodexBucketKind.sharedGroup;
-        _selectedId = groups.first.id;
-      } else {
-        _bucketKind = _CodexBucketKind.unassigned;
-        _selectedId = null;
-        _subTab = CodexSubTab.audio;
-      }
-    } else if (_bucketKind == _CodexBucketKind.sharedGroup) {
-      if (!groups.any((g) => g.id == _selectedId)) {
-        if (groups.isNotEmpty) {
-          _selectedId = groups.first.id;
-        } else {
-          _bucketKind = _CodexBucketKind.unassigned;
-          _selectedId = null;
-          _subTab = CodexSubTab.audio;
-        }
-      }
+    if (_selectedId != null &&
+        !widget.data.lorebookGroups.any((g) => g.id == _selectedId)) {
+      _selectedId = null;
     }
-    if (_editingPersonaId != null &&
+    if (_newPersona?.id != _editingPersonaId) _newPersona = null;
+    if (_newPersona == null &&
+        _editingPersonaId != null &&
         !widget.data.personas.any((p) => p.id == _editingPersonaId)) {
       _editingPersonaId = null;
     }
-    _syncDossierControllers();
   }
 
-  void _syncDossierControllers() {
-    if (_bucketKind != _CodexBucketKind.story) return;
-    final story = widget.data.stories
-        .where((s) => s.id == _selectedId)
-        .firstOrNull;
-    if (story == null) return;
-    if (_syncedStoryId != story.id) {
-      _syncedStoryId = story.id;
-      _lastSyncedMemory = story.memory;
-      _lastSyncedAuthorsNote = story.authorsNote;
-      _memoryCtrl.text = story.memory;
-      _authorsNoteCtrl.text = story.authorsNote;
-    } else {
-      if (story.memory != _lastSyncedMemory) {
-        _lastSyncedMemory = story.memory;
-        if (_memoryCtrl.text != story.memory) {
-          _memoryCtrl.text = story.memory;
-        }
-      }
-      if (story.authorsNote != _lastSyncedAuthorsNote) {
-        _lastSyncedAuthorsNote = story.authorsNote;
-        if (_authorsNoteCtrl.text != story.authorsNote) {
-          _authorsNoteCtrl.text = story.authorsNote;
-        }
-      }
-    }
-  }
+  void _openBook([TextLorebookGroup? group]) => setState(() {
+    _bucketKind = _CodexBucketKind.sharedGroup;
+    _selectedId = group?.id;
+    _editingPersonaId = null;
+    _subTab = CodexSubTab.lore;
+  });
 
-  List<TextLorebookEntry> _entriesForBucket(
-    _CodexBucketKind kind,
-    String? id,
-  ) {
-    return switch (kind) {
-      _CodexBucketKind.personas => const [],
-      _CodexBucketKind.story => widget.data.lorebooks
-          .where((e) => e.storyId == id)
-          .toList(),
-      _CodexBucketKind.sharedGroup => widget.data.lorebooks
-          .where((e) => e.storyId == null && e.groupId == id)
-          .toList(),
-      _CodexBucketKind.unassigned => widget.data.lorebooks
-          .where((e) => e.isUnassigned)
-          .toList(),
-    };
-  }
-
-  Future<void> _createAndOpenCharacter() async {
-    final created = widget.actions.onCreatePersona?.call(
-      name: '新角色',
-      kind: TextPersonaKind.character,
-      summary: '',
-      description: '',
-      povHint: '',
-      isDefault: false,
-    );
-    if (created != null) {
-      setState(() {
-        _bucketKind = _CodexBucketKind.personas;
-        _editingPersonaId = created.id;
-      });
+  void _openCast([String? id]) {
+    if (widget.actions.onOpenCharacterLibrary case final open?) {
+      open(id);
       return;
     }
-    await _openPersonaEditor();
+    setState(() {
+      _bucketKind = _CodexBucketKind.personas;
+      _editingPersonaId = id;
+      _selectedId = null;
+    });
   }
 
-  Future<void> _openPersonaEditor({TextPersona? existing}) async {
-    if (existing != null) {
-      setState(() {
-        _bucketKind = _CodexBucketKind.personas;
-        _editingPersonaId = existing.id;
-      });
-      return;
-    }
-    final result = await showDialog<TextPersona>(
-      context: context,
-      builder: (_) => TextStudioPersonaEditorDialog(initial: existing),
-    );
-    if (result == null) return;
-    widget.actions.onCreatePersona?.call(
-      name: result.name,
-      summary: result.summary,
-      description: result.description,
-      povHint: result.povHint,
-      isDefault: result.isDefault,
-    );
-  }
+  void _general(CodexSubTab tab) => setState(() {
+    _bucketKind = _CodexBucketKind.unassigned;
+    _subTab = tab;
+    _selectedId = null;
+  });
 
-  List<String> _effectiveCategoriesForCurrentBucket(
-    List<TextLorebookEntry> bucketEntries,
-  ) {
-    final defined = switch (_bucketKind) {
-      _CodexBucketKind.story =>
-        widget.data.stories
-            .where((s) => s.id == _selectedId)
-            .firstOrNull
-            ?.lorebookCategories ??
-            LorebookCategories.defaultCategories,
-      _CodexBucketKind.sharedGroup =>
-        widget.data.lorebookGroups
-            .where((g) => g.id == _selectedId)
-            .firstOrNull
-            ?.lorebookCategories ??
-            LorebookCategories.defaultCategories,
-      _CodexBucketKind.unassigned =>
-        widget.data.generalAssets.lorebookCategories,
-      _ => LorebookCategories.defaultCategories,
-    };
-    return LorebookCategories.effectiveCategories(
-      defined: defined,
-      entries: bucketEntries,
-    );
-  }
-
-  Map<String, String> _categoryIconsForCurrentBucket() => switch (_bucketKind) {
-    _CodexBucketKind.story =>
-      widget.data.stories
-              .where((s) => s.id == _selectedId)
-              .firstOrNull
-              ?.lorebookCategoryIcons ??
-          const {},
-    _CodexBucketKind.sharedGroup =>
-      widget.data.lorebookGroups
-              .where((g) => g.id == _selectedId)
-              .firstOrNull
-              ?.lorebookCategoryIcons ??
-          const {},
-    _CodexBucketKind.unassigned =>
-      widget.data.generalAssets.lorebookCategoryIcons,
-    _ => const {},
-  };
-
-  Future<void> _openManageCategoriesDialog({
-    required String scopeTitle,
-    required List<String> categories,
-    required List<TextLorebookEntry> bucketEntries,
-    String? storyId,
-    String? groupId,
+  Future<void> _edit({
+    TextLorebookGroup? group,
+    bool folder = false,
+    TextCodexFolder? existing,
   }) async {
-    final counts = <String, int>{};
-    for (final e in bucketEntries) {
-      if (e.category.isNotEmpty) {
-        counts[e.category] = (counts[e.category] ?? 0) + 1;
-      }
-    }
-    final result = await showDialog<LoreCategoriesEditResult>(
-      context: context,
-      builder: (_) => TextStudioLoreCategoriesDialog(
-        scopeTitle: scopeTitle,
-        initialCategories: categories,
-        initialCategoryIcons: _categoryIconsForCurrentBucket(),
-        entryCounts: counts,
-      ),
-    );
-    if (result == null) return;
-    widget.actions.onUpdateLorebookCategories?.call(
-      storyId: storyId,
-      groupId: groupId,
-      categories: result.categories,
-      categoryIcons: result.categoryIcons,
-      renames: result.renames,
-      deleted: result.deleted,
-    );
-    if (_categoryFilter != null && _categoryFilter!.isNotEmpty) {
-      if (result.renames.containsKey(_categoryFilter)) {
-        setState(() => _categoryFilter = result.renames[_categoryFilter]);
-      } else if (result.deleted.contains(_categoryFilter) ||
-          !result.categories.contains(_categoryFilter)) {
-        setState(() => _categoryFilter = null);
-      }
-    }
-  }
-
-  Future<void> _openEntryEditor({TextLorebookEntry? existing}) async {
-    final selectedStory = _bucketKind == _CodexBucketKind.story
-        ? widget.data.stories.where((s) => s.id == _selectedId).firstOrNull
-        : null;
-    final bucketEntries = _entriesForBucket(_bucketKind, _selectedId);
-    final availableCategories = _effectiveCategoriesForCurrentBucket(
-      bucketEntries,
-    );
-    final isOfficialNai = selectedStory?.isOfficialEngine == true;
-    final result = await showDialog<TextLorebookEntry>(
-      context: context,
-      builder: (_) => TextStudioLorebookEditorDialog(
-        initialEntry: existing,
-        defaultStoryId: _bucketKind == _CodexBucketKind.story
-            ? _selectedId
-            : null,
-        defaultGroupId: _bucketKind == _CodexBucketKind.sharedGroup
-            ? _selectedId
-            : null,
-        availableCategories: availableCategories,
-        categoryIcons: _categoryIconsForCurrentBucket(),
-        isOfficialNai: isOfficialNai,
-        onConvertToPersona:
-            !isOfficialNai &&
-                existing != null &&
-                widget.actions.onConvertLoreToPersona != null
-            ? () => widget.actions.onConvertLoreToPersona!(existing.id)
-            : null,
-      ),
-    );
-    if (result == null) return;
-    if (existing != null) {
-      widget.actions.onUpdateLorebook(result);
-    } else if (widget.actions.onAddLorebookEntry != null) {
-      widget.actions.onAddLorebookEntry!(result);
-    } else {
-      widget.actions.onAddLorebook(
-        name: result.name,
-        keys: result.keys,
-        content: result.content,
-        storyId: result.storyId,
-        groupId: result.groupId,
-      );
-    }
-  }
-
-  Future<void> _openCreatePackDialog({
-    TextCodexPackKind initialKind = TextCodexPackKind.project,
-    String? folderId,
-  }) async {
-    final c = context.ui;
     final l = context.l10n;
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    var kind = initialKind;
-    final ok = await showDialog<bool>(
+    var name = existing?.name ?? group?.name ?? '',
+        desc = group?.description ?? '';
+    bool media = group?.isFullProject ?? false;
+    final ok = await showStudioDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialog) => Dialog(
-          backgroundColor: c.raised,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: c.border),
-          ),
-          child: SizedBox(
-            width: 420,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+      builder: (context) => StatefulBuilder(
+        builder: (ctx, refresh) {
+          void submit() {
+            if (name.trim().isNotEmpty) Navigator.pop(ctx, true);
+          }
+
+          return StudioDialogFrame(
+            title: folder
+                ? (existing == null ? l.gwShelfFolder : l.common_rename)
+                : group == null
+                ? l.gwWorldNew
+                : l.common_edit,
+            glyph: folder ? UiGlyphs.folder : UiGlyphs.book,
+            body: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
+                spacing: 14,
+                children: [
+                  StudioField(
+                    label: folder ? l.gwShelfFolderName : l.gwWorldBookTitle,
+                    child: StudioTextField(
+                      key: const Key('codex-name'),
+                      initialValue: name,
+                      autofocus: true,
+                      onChanged: (s) => refresh(() => name = s),
+                      onSubmitted: (_) => submit(),
+                    ),
+                  ),
+                  if (!folder) ...[
+                    StudioField(
+                      label: l.gwShelfDescription,
+                      child: StudioTextField(
+                        initialValue: desc,
+                        onChanged: (s) => desc = s,
+                        maxLines: 4,
+                        minLines: 2,
+                      ),
+                    ),
+                    if (group == null &&
+                        widget.actions.onCreateCodexPack != null)
+                      Row(
+                        spacing: 14,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 3,
+                              children: [
+                                Text(
+                                  l.gwShelfPack,
+                                  style: UiText.sans(
+                                    13,
+                                    weight: FontWeight.w600,
+                                    color: ctx.ui.ink,
+                                  ),
+                                ),
+                                Text(
+                                  l.gwShelfExtra,
+                                  style: UiText.sans(12, color: ctx.ui.muted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          UiPressable(
+                            onTap: () => refresh(() => media = !media),
+                            builder: (ctx, _) => UiSwitch(value: media),
+                          ),
+                        ],
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              StudioDialogBtn(
+                label: l.common_cancel,
+                onPressed: () => Navigator.pop(ctx),
+              ),
+              StudioDialogBtn(
+                key: const Key('codex-save'),
+                label: l.common_save,
+                tone: StudioDialogBtnTone.primary,
+                onPressed: name.trim().isEmpty ? null : submit,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    final title = name.trim(), description = desc.trim();
+    if (ok != true || !mounted) return;
+    final a = widget.actions;
+    if (existing != null) {
+      a.onUpdateCodexFolder?.call(existing.id, name: title);
+    } else if (folder) {
+      a.onCreateCodexFolder?.call(title);
+    } else if (group != null) {
+      a.onUpdateLorebookGroup?.call(
+        group.copyWith(name: title, description: description),
+      );
+    } else if (a.onCreateCodexPack case final create?) {
+      final created = create(
+        name: title,
+        description: description,
+        kind: media ? TextCodexPackKind.project : TextCodexPackKind.lorebook,
+      );
+      if (created != null) _openBook(created);
+    } else {
+      a.onCreateLorebookGroup?.call(name: title, description: description);
+    }
+  }
+
+  Future<void> _remove(TextLorebookGroup group) async {
+    final l = context.l10n;
+    if (await confirmCodexRemoval(
+      context,
+      l.gwShelfRemove,
+      group.name,
+      l.gwShelfRemoveInfo,
+    )) {
+      widget.actions.onDeleteLorebookGroup?.call(group.id);
+    }
+  }
+
+  List<GameProject>? _targets;
+  List<GameProject> get _projects =>
+      _targets ??= widget.actions.shelf?.projects() ?? const [];
+  bool _uses(GameProject p, TextLorebookGroup g) =>
+      p.world?.books.containsKey(g.id) == true;
+  String _notice = '';
+
+  Future<void> _chooseDestination(
+    TextLorebookGroup g, {
+    bool linking = false,
+  }) async {
+    final l = context.l10n, c = context.ui, a = widget.actions;
+    final options = linking
+        ? [
+            for (final p in _projects)
+              (id: p.id, label: p.title, active: _uses(p, g)),
+          ]
+        : [
+            (id: '', label: l.gwWorldGroup, active: g.folderId == null),
+            for (final folder in widget.data.codexFolders)
+              (
+                id: folder.id,
+                label: folder.name,
+                active: g.folderId == folder.id,
+              ),
+          ];
+    final id = await showStudioDialog<String>(
+      context: context,
+      builder: (ctx) => StudioDialogFrame(
+        title: linking ? l.gwShelfPick : l.gwShelfMove,
+        subtitle: g.name,
+        glyph: linking ? UiGlyphs.link : UiGlyphs.folder,
+        body: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 3,
+            children: [
+              for (final choice in options)
+                UiPressable(
+                  key: ValueKey('codex-destination-${choice.id}'),
+                  onTap: choice.active
+                      ? null
+                      : () => Navigator.pop(ctx, choice.id),
+                  builder: (ctx, hover) => Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hover && !choice.active ? c.hover : null,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        UiGlyph(
+                          linking ? UiGlyphs.dice : UiGlyphs.folder,
+                          color: c.muted,
+                          size: 15,
+                        ),
+                        Expanded(
+                          child: Text(
+                            choice.label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.sans(13, color: c.ink),
+                          ),
+                        ),
+                        if (choice.active)
+                          UiGlyph(UiGlyphs.check, color: c.accent, size: 14)
+                        else
+                          UiGlyph(
+                            UiGlyphs.chevronRight,
+                            color: c.faint,
+                            size: 12,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (linking)
+                UiBtn(
+                  tone: UiBtnTone.ghost,
+                  onTap: () => Navigator.pop(ctx, ''),
+                  children: [
+                    const UiGlyph(UiGlyphs.plus, size: 14),
+                    Flexible(child: Text(l.gwWorldCreate)),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (id == null || !mounted) return;
+    if (!linking) {
+      a.onMoveCodexPackToFolder?.call(g.id, id.isEmpty ? null : id);
+    } else if (id.isEmpty) {
+      a.shelf!.create(g);
+    } else {
+      final saved = a.shelf!.link(id, g);
+      setState(() {
+        _targets = null;
+        _notice = saved ? '${l.gwWorldLinked} · ${g.name}' : l.gwConflict;
+      });
+    }
+  }
+
+  Widget _bookActions(TextLorebookGroup group) {
+    final a = widget.actions, l = context.l10n;
+    return UiAnchoredMenu(
+      right: true,
+      trigger: (open) => UiIconBox(
+        key: ValueKey('codex-menu-${group.id}'),
+        glyph: UiGlyphs.more,
+        tooltip: l.gwShelfIcon,
+        onTap: open,
+      ),
+      items: [
+        UiMenuItem(
+          label: l.common_edit,
+          glyph: UiGlyphs.pencil,
+          onTap: () => _edit(group: group),
+        ),
+        if (a.shelf != null) ...[
+          UiMenuItem(
+            label: l.gwWorldCreate,
+            glyph: UiGlyphs.dice,
+            onTap: () => a.shelf!.create(group),
+          ),
+          UiMenuItem(
+            label: l.gwShelfPick,
+            glyph: UiGlyphs.link,
+            onTap: () => _chooseDestination(group, linking: true),
+          ),
+        ],
+        if (group.isLightweightLorebook &&
+            a.onUpgradeCodexPackToProject != null)
+          UiMenuItem(
+            label: l.gwShelfExpand,
+            glyph: UiGlyphs.layers,
+            subtitle: l.gwShelfExtra,
+            onTap: () => a.onUpgradeCodexPackToProject!(group.id),
+          ),
+        if (widget.data.codexFolders.isNotEmpty &&
+            a.onMoveCodexPackToFolder != null)
+          UiMenuItem(
+            label: l.gwShelfMove,
+            glyph: UiGlyphs.folder,
+            onTap: () => _chooseDestination(group),
+          ),
+        if (a.onDeleteLorebookGroup != null)
+          UiMenuItem(
+            label: l.common_delete,
+            glyph: UiGlyphs.trash,
+            danger: true,
+            divider: true,
+            onTap: () => _remove(group),
+          ),
+      ],
+    );
+  }
+
+  Widget _bookRow(TextLorebookGroup group, int count) {
+    final c = context.ui, l = context.l10n;
+    final used = _projects.where((p) => _uses(p, group)).length;
+    final ink = group.isLightweightLorebook ? c.accent : c.goldInk;
+    final countLabel = '$count ${l.gwWorldCount}';
+    final note = [
+      countLabel,
+      '$used ${l.gwShelfUsed}',
+      if (group.isFullProject) l.gwShelfPack,
+      if (group.description.isNotEmpty) group.description,
+    ].join('   ·   ');
+    return UiPressable(
+      key: ValueKey('codex-group-shared-${group.id}'),
+      onTap: () => _openBook(group),
+      builder: (ctx, hover) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        decoration: BoxDecoration(
+          color: hover ? c.hover : null,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Row(
+          spacing: 12,
+          children: [
+            Container(
+              width: 43,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: ink.withValues(alpha: .09),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(3),
+                  right: Radius.circular(6),
+                ),
+                border: Border(
+                  left: BorderSide(color: ink.withValues(alpha: .45), width: 3),
+                ),
+              ),
+              child: UiGlyph(
+                group.isLightweightLorebook ? UiGlyphs.book : UiGlyphs.globe,
+                size: 17,
+                color: ink,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
                 children: [
                   Text(
-                    kind == TextCodexPackKind.lorebook
-                        ? '新建轻量世界书'
-                        : '新建完整设定项目',
+                    group.name,
                     style: UiText.sans(
                       14,
                       weight: FontWeight.w600,
                       color: c.ink,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  Row(
-                    spacing: 8,
-                    children: [
-                      Expanded(
-                        child: _CodexKindCard(
-                          selected: kind == TextCodexPackKind.lorebook,
-                          iconKind: TextCodexIconKind.lightLorebook,
-                          title: '轻量世界书',
-                          subtitle: '纯词条包，适合散装世界书',
-                          onTap: () => setDialog(
-                            () => kind = TextCodexPackKind.lorebook,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: _CodexKindCard(
-                          selected: kind == TextCodexPackKind.project,
-                          iconKind: TextCodexIconKind.worldProject,
-                          title: '完整设定项目',
-                          subtitle: '含世界书、场景、音频与角色',
-                          onTap: () => setDialog(
-                            () => kind = TextCodexPackKind.project,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  TextStudioInputField(
-                    controller: nameCtrl,
-                    hint: kind == TextCodexPackKind.lorebook
-                        ? '例如：现代刑侦术语表 / 克苏鲁检定规则'
-                        : l.textStudio_codexGroupName,
-                  ),
-                  TextStudioInputField(
-                    controller: descCtrl,
-                    hint: l.textStudio_codexGroupDesc,
-                    minLines: 2,
-                    maxLines: 3,
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    spacing: 8,
-                    children: [
-                      UiChipButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        children: [Text(l.common_cancel)],
-                      ),
-                      UiChipButton(
-                        primary: true,
-                        onPressed: () => Navigator.pop(ctx, true),
-                        children: [Text(l.common_confirm)],
-                      ),
-                    ],
+                  LayoutBuilder(
+                    builder: (ctx, box) => Text(
+                      box.maxWidth < 215 ? countLabel : note,
+                      style: UiText.sans(12, color: c.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
+            if (widget.actions.shelf != null)
+              UiBtn(
+                key: ValueKey('codex-link-${group.id}'),
+                size: UiBtnSize.small,
+                onTap: () => _chooseDestination(group, linking: true),
+                children: [Text(l.gwWorldAttach)],
+              ),
+            _bookActions(group),
+          ],
         ),
       ),
     );
-    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-      if (widget.actions.onCreateCodexPack != null) {
-        final created = widget.actions.onCreateCodexPack!(
-          name: nameCtrl.text.trim(),
-          description: descCtrl.text.trim(),
-          kind: kind,
-          folderId: folderId,
-        );
-        if (created != null && mounted) {
-          setState(() {
-            _bucketKind = _CodexBucketKind.sharedGroup;
-            _selectedId = created.id;
-            _editingPersonaId = null;
-            _subTab = CodexSubTab.lore;
-          });
+  }
+
+  Widget _libraryTitle(bool cast, double width) {
+    final c = context.ui,
+        l = context.l10n,
+        data = widget.data,
+        a = widget.actions;
+    final compact = width < 620;
+    final small = width < 445;
+    final pool = data.generalAssets;
+    final count =
+        pool.visibleBuiltinCount +
+        pool.customAudioEntries.length +
+        pool.baseAudioEntries.length;
+    final description = cast
+        ? '${l.roleCast} ${data.personas.where((p) => !p.isEntity).length}   ·   ${l.roleProps} ${data.personas.where((p) => p.isEntity).length}'
+        : [
+            '${l.gwWorldBooks} ${data.lorebookGroups.length}',
+            if (!compact || pool.stageBackdrops.isNotEmpty)
+              '${l.gwArtBackground} ${pool.stageBackdrops.length}',
+            if (!small) '${l.gwShelfAudio} $count',
+          ].join('   ·   ');
+    return Row(
+      spacing: 6,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 3,
+            children: [
+              Text(
+                cast ? l.gwShelfCast : l.gwWorldCatalog,
+                style: literaryType(small ? 21 : 24, c.ink),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                description,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.sans(12, color: c.muted),
+              ),
+            ],
+          ),
+        ),
+        if (!compact)
+          const _CodexFrameworkBadges(engines: TextStoryEngine.values),
+        if (a.onReloadFromDisk != null)
+          UiIconBox(
+            key: const Key('codex-reload-disk-btn'),
+            glyph: UiGlyphs.refresh,
+            tooltip: l.common_refresh,
+            onTap: () {
+              setState(() {
+                _targets = null;
+                _notice = '';
+              });
+              a.onReloadFromDisk!();
+            },
+          ),
+        if (cast) ...[
+          if (a.onImportPersonaBundle != null)
+            UiBtn(
+              key: const Key('codex-import-charpack'),
+              tooltip: l.gwShelfCastFile,
+              tone: UiBtnTone.ghost,
+              onTap: () async {
+                final imported = await a.onImportPersonaBundle!();
+                if (imported != null && mounted) {
+                  setState(() => _editingPersonaId = imported.id);
+                }
+              },
+              children: [
+                const UiGlyph(UiGlyphs.upload, size: 14),
+                if (!compact) Text(l.gwShelfCastFile),
+              ],
+            ),
+          UiBtn(
+            key: const Key('codex-add-persona'),
+            tooltip: l.gwShelfCastNew,
+            tone: UiBtnTone.solid,
+            onTap: a.onBeginPersona == null ? null : _createAndOpenCharacter,
+            children: [
+              const UiGlyph(UiGlyphs.plus, size: 14),
+              if (!small) Text(l.gwShelfCastNew),
+            ],
+          ),
+        ] else ...[
+          if (a.onCreateCodexFolder != null)
+            UiIconBox(
+              key: const Key('codex-new-folder'),
+              glyph: UiGlyphs.folderPlus,
+              tooltip: l.gwShelfFolder,
+              onTap: () => _edit(folder: true),
+            ),
+          UiBtn(
+            key: const Key('codex-import-pack'),
+            tooltip: l.gwWorldImport,
+            tone: UiBtnTone.ghost,
+            onTap: a.onImportLorebookAsNewPack ?? a.onImportLorebook,
+            children: [
+              const UiGlyph(UiGlyphs.upload, size: 14),
+              if (!compact) Text(l.gwWorldImport),
+            ],
+          ),
+          UiBtn(
+            key: const Key('codex-create-pack'),
+            tooltip: l.gwWorldNew,
+            tone: UiBtnTone.solid,
+            onTap: () => _edit(),
+            children: [
+              const UiGlyph(UiGlyphs.plus, size: 14),
+              if (!small) Text(l.gwWorldNew),
+            ],
+          ),
+        ],
+        if (cast && a.onToggleAgent != null) _toggleAgent(),
+      ],
+    );
+  }
+
+  Widget _catalog(double width) {
+    final l = context.l10n;
+    final links = Wrap(
+      spacing: 7,
+      runSpacing: 7,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        UiFilterChip(label: l.gwWorldBooks, selected: true),
+        UiFilterChip(
+          label: l.gwArtBackground,
+          selected: false,
+          onTap: () => _general(CodexSubTab.backdrops),
+        ),
+        UiFilterChip(
+          key: const Key('codex-group-unassigned'),
+          label: l.gwShelfAudio,
+          selected: false,
+          onTap: () => _general(CodexSubTab.audio),
+        ),
+        UiFilterChip(
+          key: const Key('codex-general-lore'),
+          label: l.gwShelfLoose,
+          selected: false,
+          onTap: () => _general(CodexSubTab.lore),
+        ),
+        if (width < 550)
+          UiIconBox(
+            key: const Key('codex-group-personas'),
+            glyph: UiGlyphs.user,
+            tooltip: l.wlCharacters,
+            size: 28,
+            onTap: _openCast,
+          )
+        else
+          UiFilterChip(
+            key: const Key('codex-group-personas'),
+            label: l.wlCharacters,
+            leading: const UiGlyph(UiGlyphs.external, size: 11),
+            selected: false,
+            onTap: _openCast,
+          ),
+      ],
+    );
+    final search = UiSearchField(
+      key: const Key('codex-search'),
+      value: _bookQuery,
+      hint: l.gwWorldShelfHint,
+      debounce: const Duration(milliseconds: 110),
+      onChanged: (v) => setState(() => _bookQuery = v),
+    );
+    return Column(
+      key: const Key('text-studio-codex-catalog'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _libraryTitle(false, width),
+        const SizedBox(height: 20),
+        if (width < 810) ...[
+          links,
+          const SizedBox(height: 12),
+          search,
+        ] else
+          Row(
+            spacing: 20,
+            children: [
+              Expanded(child: links),
+              SizedBox(width: 284, child: search),
+            ],
+          ),
+        const SizedBox(height: 22),
+        if (_notice.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              _notice,
+              style: UiText.sans(12, color: context.ui.muted),
+            ),
+          ),
+        ..._buildCodexFoldersAndPacksTree(context),
+      ],
+    );
+  }
+
+  Widget _editor(TextLorebookGroup? group) {
+    final a = widget.actions,
+        pool = widget.data.generalAssets,
+        shelf = widget.actions.shelf;
+    final name = group?.name ?? context.l10n.gwShelfLoose;
+    final entries = _entriesForBucket(_bucketKind, group?.id);
+    final book = GameWorld(
+      entries: entries.map((e) => e.copyWith(clearGroupId: true)),
+      categories: group?.lorebookCategories ?? pool.lorebookCategories,
+      icons: group?.lorebookCategoryIcons ?? pool.lorebookCategoryIcons,
+    );
+    return WorldDesk(
+      key: ValueKey(group?.id),
+      title: name,
+      world: book,
+      shelf: shelf,
+      original: group,
+      loose: group == null,
+      artwork: shelf?.image ?? (id) => AssetImage(id),
+      attach: shelf?.attach ?? () async => null,
+      convert: a.onConvertLoreToPersona,
+      exportWorldInfo: a.onExportWorldInfoScoped == null
+          ? null
+          : () =>
+                a.onExportWorldInfoScoped!(filePrefix: name, entries: entries),
+      change: (change) {
+        change();
+        if (group == null) {
+          shelf?.loose(book);
+        } else {
+          shelf?.record(name, book, original: group.id);
         }
-      } else {
-        widget.actions.onCreateLorebookGroup?.call(
-          name: nameCtrl.text.trim(),
-          description: descCtrl.text.trim(),
-        );
-      }
-    }
-    nameCtrl.dispose();
-    descCtrl.dispose();
+      },
+    );
   }
 
-  Future<void> _openEditGroupDialog(TextLorebookGroup group) async {
-    final c = context.ui;
-    final l = context.l10n;
-    final nameCtrl = TextEditingController(text: group.name);
-    final descCtrl = TextEditingController(text: group.description);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
-        ),
-        child: SizedBox(
-          width: 440,
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                Text(
-                  group.isFullProject ? '编辑完整设定项目' : '编辑轻量世界书',
-                  style: UiText.sans(
-                    15,
-                    weight: FontWeight.w600,
-                    color: c.ink,
-                  ),
-                ),
-                TextStudioInputField(
-                  controller: nameCtrl,
-                  autofocus: true,
-                  hint: l.textStudio_codexGroupName,
-                ),
-                TextStudioInputField(
-                  controller: descCtrl,
-                  hint: l.textStudio_codexGroupDesc,
-                  minLines: 2,
-                  maxLines: 3,
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  spacing: 8,
-                  children: [
-                    UiChipButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      children: [Text(l.common_cancel)],
-                    ),
-                    UiChipButton(
-                      primary: true,
-                      onPressed: () => Navigator.pop(ctx, true),
-                      children: [Text(l.common_confirm)],
-                    ),
-                  ],
-                ),
-              ],
-            ),
+  Widget _bookTabs(TextLorebookGroup? group, double width) {
+    final compact = width < 535;
+    final c = context.ui, l = context.l10n;
+    final light = group?.isLightweightLorebook == true;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 7,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (compact)
+          UiIconBox(
+            key: const Key('codex-return'),
+            glyph: UiGlyphs.arrowLeft,
+            tooltip: l.gwWorldCatalog,
+            size: 28,
+            onTap: () => _openBook(),
+          )
+        else
+          UiBtn(
+            key: const Key('codex-return'),
+            size: UiBtnSize.small,
+            tone: UiBtnTone.ghost,
+            onTap: () => _openBook(),
+            children: [
+              const UiGlyph(UiGlyphs.arrowLeft, size: 14),
+              Text(l.gwWorldCatalog),
+            ],
           ),
-        ),
-      ),
+        if (!compact)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            width: 1,
+            height: 14,
+            color: c.border,
+          ),
+        if (!light)
+          for (final tab in {
+            CodexSubTab.lore: group == null ? l.gwShelfLoose : l.gwWorldBooks,
+            CodexSubTab.backdrops: l.gwArtBackground,
+            CodexSubTab.audio: l.gwShelfAudio,
+            if (group != null) CodexSubTab.characters: l.gwShelfCastLinked,
+          }.entries)
+            UiFilterChip(
+              padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10),
+              key: ValueKey('codex-subtab-${tab.key.name}'),
+              label: tab.value,
+              selected: _subTab == tab.key,
+              onTap: () => setState(() => _subTab = tab.key),
+            ),
+        if (light && widget.actions.onUpgradeCodexPackToProject != null)
+          UiBtn(
+            key: const Key('codex-upgrade-pack-btn'),
+            size: UiBtnSize.small,
+            tone: UiBtnTone.ghost,
+            tooltip: l.gwShelfExtra,
+            onTap: () => widget.actions.onUpgradeCodexPackToProject!(group!.id),
+            children: [
+              const UiGlyph(UiGlyphs.layers, size: 14),
+              Text(l.gwShelfExpand),
+            ],
+          ),
+        if (group != null) _bookActions(group),
+      ],
     );
-    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-      widget.actions.onUpdateLorebookGroup?.call(
-        group.copyWith(
-          name: nameCtrl.text.trim(),
-          description: descCtrl.text.trim(),
-        ),
-      );
-    }
-    nameCtrl.dispose();
-    descCtrl.dispose();
   }
 
-  Future<void> _openCreateOrRenameCodexFolderDialog({
-    TextCodexFolder? existing,
-  }) async {
+  Widget _detail(TextLorebookGroup? group) {
     final c = context.ui;
-    final l = context.l10n;
-    final ctrl = TextEditingController(text: existing?.name ?? '');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
-        ),
-        child: SizedBox(
-          width: 360,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                Text(
-                  existing == null ? '新建设定库文件夹' : '重命名文件夹',
-                  style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
-                ),
-                TextStudioInputField(
-                  controller: ctrl,
-                  hint: '例如：类脑散装世界书 / 怪谈企划',
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  spacing: 8,
-                  children: [
-                    UiChipButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      children: [Text(l.common_cancel)],
-                    ),
-                    UiChipButton(
-                      primary: true,
-                      onPressed: () => Navigator.pop(ctx, true),
-                      children: [Text(l.common_confirm)],
-                    ),
-                  ],
-                ),
-              ],
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 18,
+      children: [
+        if (group != null && _subTab != CodexSubTab.lore)
+          Text(
+            group.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: literaryType(23, c.ink),
           ),
-        ),
-      ),
-    );
-    if (ok == true && ctrl.text.trim().isNotEmpty) {
-      if (existing == null) {
-        widget.actions.onCreateCodexFolder?.call(ctrl.text.trim());
-      } else {
-        widget.actions.onUpdateCodexFolder?.call(
-          existing.id,
-          name: ctrl.text.trim(),
-        );
-      }
-    }
-    ctrl.dispose();
-  }
-
-  Future<void> _openMoveTargetDialog({
-    required List<String> entryIds,
-    required String title,
-  }) async {
-    if (entryIds.isEmpty) return;
-    final c = context.ui;
-    final choice = await showDialog<({String? storyId, String? groupId})>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
-        ),
-        child: SizedBox(
-          width: 380,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                Text(
-                  title,
-                  style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
-                ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 320),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 4,
-                      children: [
-                        if (widget.data.lorebookGroups.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
-                            child: Text(
-                              '世界与设定包',
-                              style: UiText.sans(11, color: c.faint),
-                            ),
-                          ),
-                          for (final g in widget.data.lorebookGroups)
-                            _MoveOptionRow(
-                              label: g.name,
-                              leading: TextCodexIcon(
-                                g.isLightweightLorebook
-                                    ? TextCodexIconKind.lightLorebook
-                                    : TextCodexIconKind.worldProject,
-                                size: 15,
-                                color: c.muted,
-                              ),
-                              onTap: () => Navigator.pop(ctx, (
-                                storyId: null,
-                                groupId: g.id,
-                              )),
-                            ),
-                        ],
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: _MoveOptionRow(
-                            label: '通用素材库',
-                            leading: TextCodexIcon.generalPool(
-                              size: 15,
-                              color: c.faint,
-                            ),
-                            onTap: () => Navigator.pop(ctx, (
-                              storyId: null,
-                              groupId: null,
-                            )),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        switch (_subTab) {
+          CodexSubTab.lore => _editor(group),
+          CodexSubTab.backdrops => _backdrops(group),
+          CodexSubTab.audio => _audio(group),
+          CodexSubTab.characters => CodexLinkedCharactersView(
+            personas: widget.data.personas,
+            group: group!,
+            imageResolver: widget.data.visualImageResolver,
+            onToggleGroupPersona:
+                widget.actions.onToggleWorldGroupPersona == null
+                ? null
+                : (pid) =>
+                      widget.actions.onToggleWorldGroupPersona!(group.id, pid),
+            onOpenPersonaLibrary: _openCast,
           ),
-        ),
-      ),
+        },
+      ],
     );
-    if (choice != null) {
-      if (entryIds.length == 1) {
-        widget.actions.onMoveLorebook?.call(
-          entryIds.first,
-          storyId: choice.storyId,
-          groupId: choice.groupId,
-        );
-      } else {
-        widget.actions.onBatchMoveLorebooks?.call(
-          entryIds,
-          storyId: choice.storyId,
-          groupId: choice.groupId,
-        );
-      }
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.ui;
-    final l = context.l10n;
-    final topDragHeight = WindowChromeScope.activeOf(context)
-        ? WindowChromeScope.heightOf(context)
-        : 8.0;
-
-    final selectedStory = _bucketKind == _CodexBucketKind.story
-        ? widget.data.stories.where((s) => s.id == _selectedId).firstOrNull
-        : null;
-    final selectedGroup = _bucketKind == _CodexBucketKind.sharedGroup
-        ? widget.data.lorebookGroups
-              .where((g) => g.id == _selectedId)
-              .firstOrNull
-        : null;
-    final bucketEntries = _entriesForBucket(_bucketKind, _selectedId);
-    final effectiveCategories = _effectiveCategoriesForCurrentBucket(
-      bucketEntries,
-    );
-    final hasUncategorized = bucketEntries.any((e) => e.category.isEmpty);
-    final isOfficialSelectedStory = selectedStory?.isOfficialEngine == true;
-    final activeCategoryFilter =
-        _categoryFilter == null ||
-            _categoryFilter!.isEmpty ||
-            effectiveCategories.contains(_categoryFilter)
-        ? _categoryFilter
-        : null;
-    final q = _searchCtrl.text.trim().toLowerCase();
-    final filtered = bucketEntries.where((e) {
-      if (activeCategoryFilter != null && e.category != activeCategoryFilter) {
-        return false;
-      }
-      if (_triggerFilter != null && e.triggerMode != _triggerFilter) {
-        return false;
-      }
-      if (q.isEmpty) return true;
-      return e.name.toLowerCase().contains(q) ||
-          e.content.toLowerCase().contains(q) ||
-          e.keys.any((k) => k.toLowerCase().contains(q)) ||
-          e.secondaryKeys.any((k) => k.toLowerCase().contains(q));
-    }).toList();
-
-    final activeEval =
-        widget.data.thirdPartyContextStats?.loreEvaluation ??
-        widget.data.contextAssembly?.loreEvaluation;
-    final triggeredIds = {
-      if (activeEval != null)
-        for (final item in activeEval.active) item.entry.id
-      else ...[
-        for (final e
-            in widget.data.contextAssembly?.triggeredLorebooks ??
-                const <TextLorebookEntry>[])
-          e.id,
-        for (final e
-            in widget.data.thirdPartyContextStats?.triggeredLorebooks ??
-                const <TextLorebookEntry>[])
-          e.id,
-      ],
-    };
-    final unassignedEntries = _entriesForBucket(
-      _CodexBucketKind.unassigned,
-      null,
-    );
-
-    final activeTitle = switch (_bucketKind) {
-      _CodexBucketKind.personas => '角色与实体库',
-      _CodexBucketKind.story =>
-        selectedStory?.title ?? l.textStudio_loreLibraryTitle,
-      _CodexBucketKind.sharedGroup =>
-        selectedGroup?.name ?? l.textStudio_codexSharedSection,
-      _CodexBucketKind.unassigned => '通用素材库',
-    };
-
-    final CodexSubTab effectiveSubTab = switch (_bucketKind) {
-      _CodexBucketKind.personas => CodexSubTab.lore,
-      _CodexBucketKind.story when isOfficialSelectedStory => CodexSubTab.lore,
-      _CodexBucketKind.sharedGroup
-          when selectedGroup?.isLightweightLorebook == true =>
-        CodexSubTab.lore,
-      _CodexBucketKind.unassigned =>
-        _subTab == CodexSubTab.characters ? CodexSubTab.audio : _subTab,
-      _ => _subTab,
-    };
-
+    final c = context.ui, l = context.l10n;
+    final cast = _bucketKind == _CodexBucketKind.personas;
+    final catalog =
+        _bucketKind == _CodexBucketKind.sharedGroup && _selectedId == null;
+    final group = widget.data.lorebookGroups
+        .where((g) => g.id == _selectedId)
+        .firstOrNull;
     final allCustomAudioForMiniBar = <TextCustomAudioEntry>[
       for (final s in widget.data.stories) ...s.customAudioEntries,
       for (final g in widget.data.lorebookGroups) ...g.customAudioEntries,
@@ -880,1496 +977,166 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       ...widget.data.generalAssets.customAudioEntries,
     ];
 
-    final storyEffectiveBackdrops =
-        selectedStory == null || isOfficialSelectedStory
-        ? const <TextStageBackdropAsset>[]
-        : selectedStory.resolveEffectiveBackdrops(
-            lorebookGroups: widget.data.lorebookGroups,
-            generalAssets: widget.data.generalAssets,
-          );
-    final storyEffectiveAudio = selectedStory == null || isOfficialSelectedStory
-        ? const <TextCustomAudioEntry>[]
-        : selectedStory.resolveEffectiveAudioEntries(
-            lorebookGroups: widget.data.lorebookGroups,
-            generalAssets: widget.data.generalAssets,
-          );
-    final storyEffectiveCastCount =
-        selectedStory == null || isOfficialSelectedStory
-        ? 0
-        : (selectedStory.personaId != null &&
-                      selectedStory.personaId!.isNotEmpty
-                  ? 1
-                  : 0) +
-              selectedStory
-                  .resolveMountedCast(
-                    widget.data.personas,
-                    lorebookGroups: widget.data.lorebookGroups,
-                  )
-                  .length;
-
+    final data = widget.data;
+    final page = Column(
+      children: [
+        Expanded(
+          child: _editingPersonaId != null
+              ? TextStudioCharacterWorkbench(
+                  creating: _newPersona != null,
+                  persona:
+                      _newPersona ??
+                      data.personas.firstWhere(
+                        (p) => p.id == _editingPersonaId,
+                      ),
+                  activeStory: data.activeStory,
+                  actions: widget.actions,
+                  imageResolver: data.visualImageResolver,
+                  onBack: () => setState(() {
+                    _editingPersonaId = null;
+                    _newPersona = null;
+                  }),
+                )
+              : LayoutBuilder(
+                  builder: (context, box) {
+                    final pad = box.maxWidth >= 820
+                        ? 46.0
+                        : box.maxWidth >= 570
+                        ? 28.0
+                        : 16.0;
+                    final width = (box.maxWidth - pad * 2).clamp(0.0, 1024.0);
+                    final detail = !catalog && !cast;
+                    final contents = SingleChildScrollView(
+                      key: PageStorageKey(
+                        'shelf-$_bucketKind-$_selectedId-$_subTab',
+                      ),
+                      padding: EdgeInsets.fromLTRB(
+                        pad,
+                        detail ? 18 : 28,
+                        pad,
+                        52,
+                      ),
+                      child: Center(
+                        child: SizedBox(
+                          width: width,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 18,
+                            children: [
+                              if (cast && !widget.charactersOnly)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: UiBtn(
+                                    key: const Key('codex-return'),
+                                    size: UiBtnSize.small,
+                                    tone: UiBtnTone.ghost,
+                                    onTap: () => _openBook(),
+                                    children: [
+                                      const UiGlyph(
+                                        UiGlyphs.arrowLeft,
+                                        size: 14,
+                                      ),
+                                      Text(l.gwWorldCatalog),
+                                    ],
+                                  ),
+                                ),
+                              if (cast) ...[
+                                _libraryTitle(true, width),
+                                if (data.activeStory != null &&
+                                    data.personas.isNotEmpty &&
+                                    data.activeStory!.isThirdPartyEngine)
+                                  _storyCast(width),
+                                _castShelf(width),
+                              ] else if (catalog)
+                                _catalog(width)
+                              else
+                                _detail(group),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                    if (!detail) return contents;
+                    return Column(
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(pad, 22, pad, 6),
+                          child: SizedBox(
+                            width: width,
+                            child: _bookTabs(group, width),
+                          ),
+                        ),
+                        Expanded(child: contents),
+                      ],
+                    );
+                  },
+                ),
+        ),
+        CodexMiniAudioBar(
+          soundscape: widget.data.soundscape,
+          allCustomEntries: allCustomAudioForMiniBar,
+          builtinOverrides: widget.data.generalAssets.builtinSoundOverrides,
+          onStopAll:
+              widget.actions.onStopSoundscapePreview ??
+              widget.actions.onSoundscapeFadeAll,
+        ),
+      ],
+    );
     return ColoredBox(
       key: const Key('text-studio-lorebook-page'),
       color: c.page,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 左侧分组栏（角色与实体库 + 通用素材库 + 世界与设定包）
-          Container(
-            key: const Key('text-studio-codex-sidebar'),
-            width: 256,
-            decoration: BoxDecoration(
-              color: c.panel,
-              border: Border(right: BorderSide(color: c.border)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  height: 44,
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: c.border)),
-                  ),
-                  child: WindowHeaderDragSurface(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          Text(
-                            l.textStudio_loreLibraryTitle,
-                            style: UiText.sans(
-                              13,
-                              weight: FontWeight.w600,
-                              color: c.ink,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.control,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              '${widget.data.lorebookGroups.length} 包',
-                              style: UiText.mono(10.5, color: c.muted),
-                            ),
-                          ),
-                          const Spacer(),
-                          if (widget.actions.onReloadFromDisk != null)
-                            Tooltip(
-                              message: '从磁盘刷新故事与素材',
-                              child: InkWell(
-                                key: const Key('codex-reload-disk-btn'),
-                                onTap: widget.actions.onReloadFromDisk,
-                                borderRadius: BorderRadius.circular(5),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: Icon(
-                                    Icons.refresh_rounded,
-                                    size: 14.5,
-                                    color: c.muted,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(8, 10, 8, 12),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-                        child: Text(
-                          '全局资产库',
-                          style: UiText.sans(
-                            11,
-                            weight: FontWeight.w600,
-                            color: c.faint,
-                          ),
-                        ),
-                      ),
-                      _CodexSidebarItem(
-                        key: const Key('codex-group-personas'),
-                        selected: _bucketKind == _CodexBucketKind.personas,
-                        title: '角色与实体库',
-                        subtitle: '跨故事主角 · 参演 · 立绘差分',
-                        count: widget.data.personas.length,
-                        leading: TextCodexIcon.personas(
-                          size: 16,
-                          color: _bucketKind == _CodexBucketKind.personas
-                              ? c.ink
-                              : c.muted,
-                        ),
-                        onTap: () => setState(() {
-                          _bucketKind = _CodexBucketKind.personas;
-                          _selectedId = null;
-                          _editingPersonaId = null;
-                        }),
-                      ),
-                      _CodexSidebarItem(
-                        key: const Key('codex-group-unassigned'),
-                        selected: _bucketKind == _CodexBucketKind.unassigned,
-                        title: '通用素材库',
-                        subtitle: '基础声库 · 通用背景与词条',
-                        count:
-                            widget.data.generalAssets.totalCount +
-                            widget.data.generalAssets.visibleBuiltinCount +
-                            widget.data.generalAssets.baseAudioEntries.length +
-                            unassignedEntries.length,
-                        leading: TextCodexIcon.generalPool(
-                          size: 16,
-                          color: _bucketKind == _CodexBucketKind.unassigned
-                              ? c.ink
-                              : c.muted,
-                        ),
-                        onTap: () => setState(() {
-                          final wasUnassigned =
-                              _bucketKind == _CodexBucketKind.unassigned;
-                          _bucketKind = _CodexBucketKind.unassigned;
-                          _selectedId = null;
-                          _editingPersonaId = null;
-                          if (!wasUnassigned) {
-                            _subTab = CodexSubTab.audio;
-                          }
-                        }),
-                      ),
-                      const SizedBox(height: 14),
-                      // #10 + #11 + #12 独立「世界与设定包」区（彻底脱离会话，支持文件夹收纳、拖拽排序与两级创建）
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 2, 4, 6),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '世界与设定包',
-                                style: UiText.sans(
-                                  11,
-                                  weight: FontWeight.w600,
-                                  color: c.faint,
-                                ),
-                              ),
-                            ),
-                            if (widget.actions.onCreateCodexPack != null ||
-                                widget.actions.onCreateLorebookGroup != null)
-                              PopupMenuButton<String>(
-                                key: const Key('codex-new-shared-group'),
-                                tooltip: '新建世界书 / 完整设定项目 / 文件夹',
-                                color: c.raised,
-                                onSelected: (action) {
-                                  switch (action) {
-                                    case 'lorebook':
-                                      _openCreatePackDialog(
-                                        initialKind: TextCodexPackKind.lorebook,
-                                      );
-                                    case 'project':
-                                      _openCreatePackDialog(
-                                        initialKind: TextCodexPackKind.project,
-                                      );
-                                    case 'import':
-                                      widget.actions.onImportLorebookAsNewPack
-                                          ?.call();
-                                    case 'folder':
-                                      _openCreateOrRenameCodexFolderDialog();
-                                  }
-                                },
-                                itemBuilder: (_) => [
-                                  PopupMenuItem<String>(
-                                    value: 'lorebook',
-                                    child: Row(
-                                      spacing: 8,
-                                      children: [
-                                        TextCodexIcon.lightLorebook(
-                                          size: 16,
-                                          color: c.ink,
-                                        ),
-                                        Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '新建轻量世界书',
-                                              style: UiText.sans(
-                                                12,
-                                                weight: FontWeight.w600,
-                                                color: c.ink,
-                                              ),
-                                            ),
-                                            Text(
-                                              '纯词条包，无空媒体模块',
-                                              style: UiText.sans(
-                                                10.5,
-                                                color: c.faint,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  PopupMenuItem<String>(
-                                    value: 'project',
-                                    child: Row(
-                                      spacing: 8,
-                                      children: [
-                                        TextCodexIcon.worldProject(
-                                          size: 16,
-                                          color: c.accent,
-                                        ),
-                                        Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '新建完整设定项目',
-                                              style: UiText.sans(
-                                                12,
-                                                weight: FontWeight.w600,
-                                                color: c.ink,
-                                              ),
-                                            ),
-                                            Text(
-                                              '世界书 + 场景 + 音频 + 角色',
-                                              style: UiText.sans(
-                                                10.5,
-                                                color: c.faint,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (widget
-                                          .actions
-                                          .onImportLorebookAsNewPack !=
-                                      null) ...[
-                                    const PopupMenuDivider(),
-                                    PopupMenuItem<String>(
-                                      value: 'import',
-                                      child: Row(
-                                        spacing: 8,
-                                        children: [
-                                          Icon(
-                                            Icons.file_download_outlined,
-                                            size: 15,
-                                            color: c.muted,
-                                          ),
-                                          Text(
-                                            '导入世界书 (.lorebook / .json)',
-                                            style: UiText.sans(
-                                              12,
-                                              color: c.ink,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  if (widget.actions.onCreateCodexFolder !=
-                                      null)
-                                    PopupMenuItem<String>(
-                                      value: 'folder',
-                                      child: Row(
-                                        spacing: 8,
-                                        children: [
-                                          TextCodexIcon.folder(
-                                            size: 15.5,
-                                            color: c.muted,
-                                          ),
-                                          Text(
-                                            '新建文件夹',
-                                            style: UiText.sans(
-                                              12,
-                                              color: c.ink,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
-                                child: Padding(
-                                  padding: const EdgeInsets.all(3),
-                                  child: Icon(
-                                    Icons.add_rounded,
-                                    size: 15.5,
-                                    color: c.accent,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      ..._buildCodexFoldersAndPacksTree(context),
-                    ],
-                  ),
-                ),
-                CodexMiniAudioBar(
-                  soundscape: widget.data.soundscape,
-                  allCustomEntries: allCustomAudioForMiniBar,
-                  builtinOverrides:
-                      widget.data.generalAssets.builtinSoundOverrides,
-                  onStopAll:
-                      widget.actions.onStopSoundscapePreview ??
-                      widget.actions.onSoundscapeFadeAll,
-                ),
-                if (widget.data.activeStory != null &&
-                    widget.data.activeStory!.isThirdPartyEngine)
-                  _buildActiveStoryCastFooter(context),
-              ],
-            ),
-          ),
-
-          // 右侧分组详情 / 角色装配台 + 词条网格
-          Expanded(
-            child: Column(
-              children: [
-                WindowHeaderDragSurface(
-                  child: SizedBox(height: topDragHeight, width: double.infinity),
-                ),
-                Expanded(
-                  child:
-                      (_bucketKind == _CodexBucketKind.personas &&
-                          _editingPersonaId != null)
-                      ? TextStudioCharacterWorkbench(
-                          persona: widget.data.personas.firstWhere(
-                            (p) => p.id == _editingPersonaId,
-                          ),
-                          activeStory: widget.data.activeStory,
-                          actions: widget.actions,
-                          imageResolver: widget.data.visualImageResolver,
-                          onBack: () =>
-                              setState(() => _editingPersonaId = null),
-                        )
-                      : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final twoCol = constraints.maxWidth >= 740;
-                      final personaTwoCol = constraints.maxWidth >= 820;
-                      return SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(24, 14, 24, 36),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1024),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: 16,
-                              children: [
-                                // 顶部两行结构（#7）：首行标题 + 按钮组，次行简介占满全宽多行舒展展示
-                                WindowHeaderDragSurface(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    spacing: 8,
-                                    children: [
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.center,
-                                        children: [
-                                          Expanded(
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.center,
-                                              spacing: 8,
-                                              children: [
-                                                Flexible(
-                                                  child: Text(
-                                                    activeTitle,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: UiText.sans(
-                                                      18,
-                                                      weight: FontWeight.w700,
-                                                      color: c.ink,
-                                                    ).copyWith(
-                                                      letterSpacing: -0.3,
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (_bucketKind ==
-                                                    _CodexBucketKind.personas)
-                                                  Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 7,
-                                                          vertical: 2,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color: c.control,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            5,
-                                                          ),
-                                                      border: Border.all(
-                                                        color: c.border,
-                                                      ),
-                                                    ),
-                                                    child: Text(
-                                                      '跨故事复用 · 零拷贝立绘',
-                                                      style: UiText.mono(
-                                                        10,
-                                                        color: c.muted,
-                                                      ),
-                                                    ),
-                                                  )
-                                                else if (selectedStory != null)
-                                                  _CodexFrameworkBadges(
-                                                    engines: [
-                                                      selectedStory.engine,
-                                                    ],
-                                                  )
-                                                else if (selectedGroup != null) ...[
-                                                  Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 7,
-                                                          vertical: 2,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color:
-                                                          selectedGroup
-                                                              .isFullProject
-                                                          ? c.accent.withValues(
-                                                              alpha: 0.13,
-                                                            )
-                                                          : c.control,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            5,
-                                                          ),
-                                                      border: Border.all(
-                                                        color:
-                                                            selectedGroup
-                                                                .isFullProject
-                                                            ? c.accent
-                                                                  .withValues(
-                                                                    alpha: 0.36,
-                                                                  )
-                                                            : c.border,
-                                                      ),
-                                                    ),
-                                                    child: Text(
-                                                      selectedGroup
-                                                              .isFullProject
-                                                          ? '完整设定项目'
-                                                          : '轻量世界书',
-                                                      style: UiText.sans(
-                                                        10.5,
-                                                        weight: FontWeight.w600,
-                                                        color:
-                                                            selectedGroup
-                                                                .isFullProject
-                                                            ? c.accent
-                                                            : c.muted,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  const _CodexFrameworkBadges(
-                                                    engines: [
-                                                      TextStoryEngine
-                                                          .officialNai,
-                                                      TextStoryEngine
-                                                          .thirdParty,
-                                                    ],
-                                                  ),
-                                                  if (widget.actions
-                                                          .onUpdateLorebookGroup !=
-                                                      null)
-                                                    Tooltip(
-                                                      message: '编辑设定包名称与简介',
-                                                      child: InkWell(
-                                                        key: const Key(
-                                                          'codex-edit-group-btn',
-                                                        ),
-                                                        onTap: () =>
-                                                            _openEditGroupDialog(
-                                                              selectedGroup,
-                                                            ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              5,
-                                                            ),
-                                                        child: Padding(
-                                                          padding:
-                                                              const EdgeInsets.all(
-                                                                4,
-                                                              ),
-                                                          child: Icon(
-                                                            Icons.edit_outlined,
-                                                            size: 14,
-                                                            color: c.muted,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                ],
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            spacing: 8,
-                                            children: [
-                                          if (_bucketKind ==
-                                              _CodexBucketKind.personas) ...[
-                                            if (widget.actions
-                                                    .onImportPersonaBundle !=
-                                                null)
-                                              UiChipButton(
-                                                key: const Key(
-                                                  'codex-import-charpack',
-                                                ),
-                                                height: 30,
-                                                onPressed: () async {
-                                                  final imported = await widget
-                                                      .actions
-                                                      .onImportPersonaBundle!();
-                                                  if (imported != null &&
-                                                      mounted) {
-                                                    setState(
-                                                      () => _editingPersonaId =
-                                                          imported.id,
-                                                    );
-                                                  }
-                                                },
-                                                children: const [
-                                                  Text('导入角色包'),
-                                                ],
-                                              ),
-                                            UiChipButton(
-                                              key: const Key(
-                                                'codex-add-persona',
-                                              ),
-                                              height: 30,
-                                              primary: true,
-                                              onPressed:
-                                                  _createAndOpenCharacter,
-                                              children: const [
-                                                Icon(Icons.add, size: 14),
-                                                Text('新建角色'),
-                                              ],
-                                            ),
-                                          ] else ...[
-                                            if (selectedGroup != null &&
-                                                selectedGroup
-                                                    .isLightweightLorebook &&
-                                                widget.actions
-                                                        .onUpgradeCodexPackToProject !=
-                                                    null)
-                                              UiChipButton(
-                                                key: const Key(
-                                                  'codex-upgrade-pack-btn',
-                                                ),
-                                                height: 30,
-                                                onPressed: () => widget.actions
-                                                    .onUpgradeCodexPackToProject!(
-                                                  selectedGroup.id,
-                                                ),
-                                                children: const [
-                                                  Icon(
-                                                    Icons.upgrade_rounded,
-                                                    size: 14,
-                                                  ),
-                                                  Text('升级为完整项目'),
-                                                ],
-                                              ),
-                                            if (selectedStory != null &&
-                                                widget.actions
-                                                        .onOpenWorkbenchForStory !=
-                                                    null)
-                                              UiChipButton(
-                                                height: 30,
-                                                onPressed: () => widget.actions
-                                                    .onOpenWorkbenchForStory!(
-                                                  selectedStory.id,
-                                                ),
-                                                children: [
-                                                  const Icon(
-                                                    Icons.open_in_new_rounded,
-                                                    size: 13.5,
-                                                  ),
-                                                  Text(
-                                                    l.textStudio_codexOpenWorkbench,
-                                                  ),
-                                                ],
-                                              ),
-                                            if (effectiveSubTab ==
-                                                CodexSubTab.lore) ...[
-                                              UiChipButton(
-                                                height: 30,
-                                                onPressed: () {
-                                                  if (widget.actions
-                                                          .onImportLorebookScoped !=
-                                                      null) {
-                                                    widget.actions
-                                                        .onImportLorebookScoped!(
-                                                      storyId:
-                                                          _bucketKind ==
-                                                              _CodexBucketKind
-                                                                  .story
-                                                          ? _selectedId
-                                                          : null,
-                                                      groupId:
-                                                          _bucketKind ==
-                                                              _CodexBucketKind
-                                                                  .sharedGroup
-                                                          ? _selectedId
-                                                          : null,
-                                                    );
-                                                  } else {
-                                                    widget.actions
-                                                        .onImportLorebook();
-                                                  }
-                                                },
-                                                children: [
-                                                  Text(
-                                                    l.textStudio_importLorebook,
-                                                  ),
-                                                ],
-                                              ),
-                                              if (widget.actions
-                                                      .onExportWorldInfoScoped !=
-                                                  null)
-                                                PopupMenuButton<String>(
-                                                  color: c.raised,
-                                                  onSelected: (fmt) {
-                                                    if (fmt == 'st') {
-                                                      widget.actions
-                                                          .onExportWorldInfoScoped!(
-                                                        filePrefix: activeTitle,
-                                                        entries: bucketEntries,
-                                                      );
-                                                    } else if (widget.actions
-                                                            .onExportLorebookScoped !=
-                                                        null) {
-                                                      widget.actions
-                                                          .onExportLorebookScoped!(
-                                                        filePrefix: activeTitle,
-                                                        entries: bucketEntries,
-                                                      );
-                                                    } else {
-                                                      widget.actions
-                                                          .onExportLorebook();
-                                                    }
-                                                  },
-                                                  itemBuilder: (_) => [
-                                                    PopupMenuItem<String>(
-                                                      value: 'nai',
-                                                      child: Text(
-                                                        '导出 .lorebook（Studio / NAI）',
-                                                        style: UiText.sans(
-                                                          12,
-                                                          color: c.ink,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    PopupMenuItem<String>(
-                                                      value: 'st',
-                                                      child: Row(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        spacing: 8,
-                                                        children: [
-                                                          UiSvgIcon.asset(
-                                                            'assets/icons/sillytavern-icon.svg',
-                                                            size: 14,
-                                                            colorFilter:
-                                                                ColorFilter.mode(
-                                                                  c.muted,
-                                                                  BlendMode
-                                                                      .srcIn,
-                                                                ),
-                                                          ),
-                                                          Text(
-                                                            '导出 World Info .json（酒馆兼容）',
-                                                            style: UiText.sans(
-                                                              12,
-                                                              color: c.ink,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ],
-                                                  child: Container(
-                                                    height: 30,
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 10,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      color: c.control,
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            6,
-                                                          ),
-                                                      border: Border.all(
-                                                        color: c.border,
-                                                      ),
-                                                    ),
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      spacing: 4,
-                                                      children: [
-                                                        Text(
-                                                          l.textStudio_exportLorebook,
-                                                          style: UiText.sans(
-                                                            12,
-                                                            weight:
-                                                                FontWeight.w500,
-                                                            color: c.ink,
-                                                          ),
-                                                        ),
-                                                        Icon(
-                                                          Icons
-                                                              .keyboard_arrow_down_rounded,
-                                                          size: 14,
-                                                          color: c.muted,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                )
-                                              else
-                                                UiChipButton(
-                                                  height: 30,
-                                                  onPressed: () {
-                                                    if (widget.actions
-                                                            .onExportLorebookScoped !=
-                                                        null) {
-                                                      widget.actions
-                                                          .onExportLorebookScoped!(
-                                                        filePrefix: activeTitle,
-                                                        entries: bucketEntries,
-                                                      );
-                                                    } else {
-                                                      widget.actions
-                                                          .onExportLorebook();
-                                                    }
-                                                  },
-                                                  children: [
-                                                    Text(
-                                                      l.textStudio_exportLorebook,
-                                                    ),
-                                                  ],
-                                                ),
-                                              UiChipButton(
-                                                key: const Key('codex-add-entry'),
-                                                height: 30,
-                                                primary: true,
-                                                onPressed: () =>
-                                                    _openEntryEditor(),
-                                                children: [
-                                                  Text(
-                                                    '+ ${l.textStudio_addEntry}',
-                                                  ),
-                                                ],
-                                              ),
-                                            ],
-                                          ],
-                                          if (widget.actions.onToggleAgent !=
-                                              null)
-                                            AgentToggleButton(
-                                              expanded: widget.data.agentOpen,
-                                              badge: widget.data.agentBadge,
-                                              tooltip:
-                                                  l.textStudio_agentToggleTooltip,
-                                              onPressed:
-                                                  widget.actions.onToggleAgent!,
-                                            ),
-                                        ],
-                                      ),
-                                        ],
-                                      ),
-                                      _CodexExpandableDescription(
-                                        key: ValueKey(
-                                          'codex-desc-${_bucketKind.name}-${_selectedId ?? "none"}',
-                                        ),
-                                        text: _bucketKind ==
-                                                _CodexBucketKind.personas
-                                            ? '统一管理可跨故事复用的主角档案、参演角色与实体立绘差分。'
-                                            : (_bucketKind ==
-                                                      _CodexBucketKind
-                                                          .unassigned
-                                                  ? '管理全局基础声库（默认暴露）与跨题材通用场景背景、自定义配乐与通用词条（按故事按需勾选启用）。'
-                                                  : (selectedGroup != null &&
-                                                            selectedGroup
-                                                                .description
-                                                                .isNotEmpty
-                                                        ? selectedGroup
-                                                              .description
-                                                        : (selectedGroup
-                                                                      ?.isLightweightLorebook ==
-                                                                  true
-                                                              ? '轻量纯词条世界书，可挂载至任意故事会话；随时可在右上角无损升级为完整设定项目。'
-                                                              : '独立完整设定项目，包含世界书词条、16:9 场景背景、配乐音效与常驻角色；与故事会话彻底解耦。'))),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                if (_bucketKind == _CodexBucketKind.personas)
-                                  _buildPersonaLibrarySection(
-                                    context,
-                                    personaTwoCol,
-                                    availableWidth:
-                                        (constraints.maxWidth - 48.0).clamp(
-                                          260.0,
-                                          1024.0,
-                                        ),
-                                  )
-                                else ...[
-                                  // 第三方故事顶部「素材继承」条（严格排除官方 NAI 故事）
-                                  if (selectedStory != null &&
-                                      !isOfficialSelectedStory)
-                                    CodexStoryInheritanceStrip(
-                                      story: selectedStory,
-                                      lorebookGroups:
-                                          widget.data.lorebookGroups,
-                                      generalAssets: widget.data.generalAssets,
-                                      effectiveBackdropsCount:
-                                          storyEffectiveBackdrops.length,
-                                      effectiveAudioCount:
-                                          storyEffectiveAudio.length,
-                                      effectiveCastCount:
-                                          storyEffectiveCastCount,
-                                      onToggleGroup: widget
-                                                  .actions
-                                                  .onToggleStoryLoreGroup ==
-                                              null
-                                          ? null
-                                          : (gid) => widget
-                                                .actions
-                                                .onToggleStoryLoreGroup!(
-                                                selectedStory.id,
-                                                gid,
-                                              ),
-                                      onToggleGeneralAssets: widget
-                                                  .actions
-                                                  .onToggleStoryUseGeneralAssets ==
-                                              null
-                                          ? null
-                                          : () => widget
-                                                .actions
-                                                .onToggleStoryUseGeneralAssets!(
-                                                selectedStory.id,
-                                              ),
-                                    ),
-
-                                  // 设定集 3.1 子标签栏：轻量世界书隐藏多余空模块，完整设定项目与通用素材库展示对应标签
-                                  if (!(_bucketKind == _CodexBucketKind.story &&
-                                          isOfficialSelectedStory) &&
-                                      !(selectedGroup?.isLightweightLorebook ==
-                                          true))
-                                    CodexSubTabBar(
-                                      activeTab: effectiveSubTab,
-                                      onSelect: (tab) =>
-                                          setState(() => _subTab = tab),
-                                      tabs: switch (_bucketKind) {
-                                        _CodexBucketKind.unassigned => [
-                                          (
-                                            tab: CodexSubTab.backdrops,
-                                            label: '场景背景',
-                                            count: widget
-                                                .data
-                                                .generalAssets
-                                                .stageBackdrops
-                                                .length,
-                                          ),
-                                          (
-                                            tab: CodexSubTab.audio,
-                                            label: '音乐与音频',
-                                            count:
-                                                widget
-                                                    .data
-                                                    .generalAssets
-                                                    .visibleBuiltinCount +
-                                                widget
-                                                    .data
-                                                    .generalAssets
-                                                    .baseAudioEntries
-                                                    .length +
-                                                widget
-                                                    .data
-                                                    .generalAssets
-                                                    .customAudioEntries
-                                                    .length,
-                                          ),
-                                          (
-                                            tab: CodexSubTab.lore,
-                                            label: '通用词条',
-                                            count: unassignedEntries.length,
-                                          ),
-                                        ],
-                                        _CodexBucketKind.sharedGroup => [
-                                          (
-                                            tab: CodexSubTab.lore,
-                                            label: '世界书',
-                                            count: bucketEntries.length,
-                                          ),
-                                          (
-                                            tab: CodexSubTab.backdrops,
-                                            label: '场景背景',
-                                            count:
-                                                selectedGroup
-                                                    ?.stageBackdrops
-                                                    .length ??
-                                                0,
-                                          ),
-                                          (
-                                            tab: CodexSubTab.audio,
-                                            label: '音乐与音频',
-                                            count:
-                                                selectedGroup
-                                                    ?.customAudioEntries
-                                                    .length ??
-                                                0,
-                                          ),
-                                          (
-                                            tab: CodexSubTab.characters,
-                                            label: '关联角色',
-                                            count:
-                                                selectedGroup
-                                                    ?.linkedPersonaIds
-                                                    .length ??
-                                                0,
-                                          ),
-                                        ],
-                                        _ => [
-                                          (
-                                            tab: CodexSubTab.lore,
-                                            label: '世界书',
-                                            count: bucketEntries.length,
-                                          ),
-                                          (
-                                            tab: CodexSubTab.backdrops,
-                                            label: '场景背景',
-                                            count:
-                                                storyEffectiveBackdrops.length,
-                                          ),
-                                          (
-                                            tab: CodexSubTab.audio,
-                                            label: '音乐与音频',
-                                            count: storyEffectiveAudio.length,
-                                          ),
-                                          (
-                                            tab: CodexSubTab.characters,
-                                            label: '关联角色',
-                                            count: storyEffectiveCastCount,
-                                          ),
-                                        ],
-                                      },
-                                    ),
-
-                                  if (effectiveSubTab == CodexSubTab.backdrops)
-                                    _buildScopedBackdropsView(
-                                      context,
-                                      selectedStory: selectedStory,
-                                      selectedGroup: selectedGroup,
-                                      twoCol: twoCol,
-                                    )
-                                  else if (effectiveSubTab == CodexSubTab.audio)
-                                    _buildScopedAudioView(
-                                      context,
-                                      selectedStory: selectedStory,
-                                      selectedGroup: selectedGroup,
-                                    )
-                                  else if (effectiveSubTab ==
-                                      CodexSubTab.characters)
-                                    CodexLinkedCharactersView(
-                                      personas: widget.data.personas,
-                                      story: selectedStory,
-                                      group: selectedGroup,
-                                      lorebookGroups:
-                                          widget.data.lorebookGroups,
-                                      imageResolver:
-                                          widget.data.visualImageResolver,
-                                      onToggleStoryMount:
-                                          selectedStory == null ||
-                                              widget.actions
-                                                      .onToggleStoryMountedPersona ==
-                                                  null
-                                          ? null
-                                          : (pid) => widget
-                                                .actions
-                                                .onToggleStoryMountedPersona!(
-                                                selectedStory.id,
-                                                pid,
-                                              ),
-                                      onToggleGroupPersona:
-                                          selectedGroup == null ||
-                                              widget.actions
-                                                      .onToggleWorldGroupPersona ==
-                                                  null
-                                          ? null
-                                          : (pid) => widget
-                                                .actions
-                                                .onToggleWorldGroupPersona!(
-                                                selectedGroup.id,
-                                                pid,
-                                              ),
-                                      onOpenPersonaLibrary: (pid) => setState(
-                                        () {
-                                          _bucketKind =
-                                              _CodexBucketKind.personas;
-                                          _selectedId = null;
-                                          _editingPersonaId = pid;
-                                        },
-                                      ),
-                                    )
-                                  else ...[
-                                  // 选中故事时：可折叠「故事设定档案」
-                                  if (selectedStory != null)
-                                    _buildStoryDossier(context, selectedStory),
-
-                                  // 组内词条搜索框 + 分类/触发筛选条
-                                  Row(
-                                    spacing: 10,
-                                    children: [
-                                      Expanded(
-                                        child: TextStudioInputField(
-                                          controller: _searchCtrl,
-                                          hint: l.textStudio_loreSearch,
-                                          onChanged: (_) => setState(() {}),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 6,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      _CodexFilterChip(
-                                        label: '全部分类',
-                                        selected: activeCategoryFilter == null,
-                                        onTap: () => setState(
-                                          () => _categoryFilter = null,
-                                        ),
-                                      ),
-                                      for (final cat in effectiveCategories)
-                                        _CodexFilterChip(
-                                          label: cat,
-                                          selected: activeCategoryFilter == cat,
-                                          onTap: () => setState(
-                                            () => _categoryFilter =
-                                                activeCategoryFilter == cat
-                                                ? null
-                                                : cat,
-                                          ),
-                                        ),
-                                      if (hasUncategorized ||
-                                          activeCategoryFilter == '')
-                                        _CodexFilterChip(
-                                          label: '未分类',
-                                          selected: activeCategoryFilter == '',
-                                          onTap: () => setState(
-                                            () => _categoryFilter =
-                                                activeCategoryFilter == ''
-                                                ? null
-                                                : '',
-                                          ),
-                                        ),
-                                      if ((_bucketKind ==
-                                                  _CodexBucketKind.story ||
-                                              _bucketKind ==
-                                                  _CodexBucketKind
-                                                      .sharedGroup ||
-                                              _bucketKind ==
-                                                  _CodexBucketKind
-                                                      .unassigned) &&
-                                          widget.actions
-                                                  .onUpdateLorebookCategories !=
-                                              null)
-                                        _CodexFilterChip(
-                                          key: const Key(
-                                            'codex-manage-categories-btn',
-                                          ),
-                                          label: '+ 管理分类',
-                                          selected: false,
-                                          onTap: () =>
-                                              _openManageCategoriesDialog(
-                                                scopeTitle: activeTitle,
-                                                categories: effectiveCategories,
-                                                bucketEntries: bucketEntries,
-                                                storyId:
-                                                    _bucketKind ==
-                                                        _CodexBucketKind.story
-                                                    ? _selectedId
-                                                    : null,
-                                                groupId:
-                                                    _bucketKind ==
-                                                        _CodexBucketKind
-                                                            .sharedGroup
-                                                    ? _selectedId
-                                                    : null,
-                                              ),
-                                        ),
-                                      Container(
-                                        width: 1,
-                                        height: 14,
-                                        margin: const EdgeInsets.symmetric(
-                                          horizontal: 2,
-                                        ),
-                                        color: c.border,
-                                      ),
-                                      for (final mode
-                                          in isOfficialSelectedStory
-                                              ? const [
-                                                  LorebookTriggerMode.keyword,
-                                                  LorebookTriggerMode.constant,
-                                                ]
-                                              : LorebookTriggerMode.values)
-                                        _CodexFilterChip(
-                                          label: lorebookTriggerModeLabel(mode),
-                                          selected: _triggerFilter == mode,
-                                          accent: true,
-                                          onTap: () => setState(
-                                            () => _triggerFilter =
-                                                _triggerFilter == mode
-                                                ? null
-                                                : mode,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-
-                                  if (filtered.isEmpty)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 36,
-                                        horizontal: 20,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: c.card,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: c.border),
-                                      ),
-                                      child: Text(
-                                        bucketEntries.isEmpty
-                                            ? l.textStudio_codexEmptyGroup
-                                            : '当前筛选条件下无匹配词条',
-                                        textAlign: TextAlign.center,
-                                        style: UiText.sans(
-                                          12.5,
-                                          color: c.faint,
-                                        ),
-                                      ),
-                                    )
-                                  else if (twoCol)
-                                    Column(
-                                      spacing: 12,
-                                      children: [
-                                        for (
-                                          var i = 0;
-                                          i < filtered.length;
-                                          i += 2
-                                        )
-                                          IntrinsicHeight(
-                                            child: Row(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              spacing: 12,
-                                              children: [
-                                                  Expanded(
-                                                    child: _buildEntryCard(
-                                                      context,
-                                                      filtered[i],
-                                                      triggeredIds.contains(
-                                                            filtered[i].id,
-                                                          ) &&
-                                                          filtered[i].enabled,
-                                                      hitItem: activeEval
-                                                          ?.activeFor(
-                                                            filtered[i].id,
-                                                          ),
-                                                      skippedItem: activeEval
-                                                          ?.skippedFor(
-                                                            filtered[i].id,
-                                                          ),
-                                                      isOfficialNai:
-                                                          isOfficialSelectedStory,
-                                                    ),
-                                                  ),
-                                                  if (i + 1 < filtered.length)
-                                                    Expanded(
-                                                      child: _buildEntryCard(
-                                                        context,
-                                                        filtered[i + 1],
-                                                        triggeredIds.contains(
-                                                              filtered[i + 1]
-                                                                  .id,
-                                                            ) &&
-                                                            filtered[i + 1]
-                                                                .enabled,
-                                                        hitItem: activeEval
-                                                            ?.activeFor(
-                                                              filtered[i + 1]
-                                                                  .id,
-                                                            ),
-                                                        skippedItem: activeEval
-                                                            ?.skippedFor(
-                                                              filtered[i + 1]
-                                                                  .id,
-                                                            ),
-                                                        isOfficialNai:
-                                                            isOfficialSelectedStory,
-                                                      ),
-                                                    )
-                                                else
-                                                  const Expanded(
-                                                    child: SizedBox.shrink(),
-                                                  ),
-                                              ],
-                                            ),
-                                          ),
-                                      ],
-                                    )
-                                  else
-                                    Column(
-                                      spacing: 12,
-                                      children: [
-                                        for (final e in filtered)
-                                          _buildEntryCard(
-                                            context,
-                                            e,
-                                            triggeredIds.contains(e.id) &&
-                                                e.enabled,
-                                            hitItem: activeEval?.activeFor(e.id),
-                                            skippedItem: activeEval?.skippedFor(
-                                              e.id,
-                                            ),
-                                            isOfficialNai:
-                                                isOfficialSelectedStory,
-                                          ),
-                                      ],
-                                    ),
-                                  ],
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      child: WindowPaneInset(enabled: widget.charactersOnly, child: page),
     );
   }
 
-  Widget _buildScopedBackdropsView(
-    BuildContext context, {
-    required TextStory? selectedStory,
-    required TextLorebookGroup? selectedGroup,
-    required bool twoCol,
-  }) {
-    final items =
-        <
-          ({
-            TextStageBackdropAsset asset,
-            String sourceLabel,
-            bool isInherited,
-            bool isLocalOverride,
-          })
-        >[];
-    if (_bucketKind == _CodexBucketKind.story && selectedStory != null) {
-      final inheritedIds = <String>{};
-      final groupById = {for (final g in widget.data.lorebookGroups) g.id: g};
-      for (final gid in selectedStory.attachedLoreGroupIds) {
-        final g = groupById[gid];
-        if (g == null) continue;
-        for (final b in g.stageBackdrops) {
-          inheritedIds.add(b.id.toLowerCase());
-        }
-      }
-      if (selectedStory.useGeneralAssets) {
-        for (final b in widget.data.generalAssets.stageBackdrops) {
-          inheritedIds.add(b.id.toLowerCase());
-        }
-      }
-      final seen = <String>{};
-      for (final local in selectedStory.stageBackdrops) {
-        final k = local.id.toLowerCase();
-        if (!seen.add(k)) continue;
-        final overrides = inheritedIds.contains(k);
-        items.add((
-          asset: local,
-          sourceLabel: overrides ? '本故事覆盖' : '本故事',
-          isInherited: false,
-          isLocalOverride: overrides,
-        ));
-      }
-      for (final gid in selectedStory.attachedLoreGroupIds) {
-        final g = groupById[gid];
-        if (g == null) continue;
-        for (final b in g.stageBackdrops) {
-          final k = b.id.toLowerCase();
-          if (!seen.add(k)) continue;
-          final normalized = TextWorldAssetRef.isScopedRef(b.fileName)
-              ? b
-              : b.copyWith(
-                  fileName: TextWorldAssetRef.worldRef(g.id, b.fileName),
-                );
-          items.add((
-            asset: normalized,
-            sourceLabel: '世界观 · ${g.name}',
-            isInherited: true,
-            isLocalOverride: false,
-          ));
-        }
-      }
-      if (selectedStory.useGeneralAssets) {
-        for (final b in widget.data.generalAssets.stageBackdrops) {
-          final k = b.id.toLowerCase();
-          if (!seen.add(k)) continue;
-          final normalized = TextWorldAssetRef.isScopedRef(b.fileName)
-              ? b
-              : b.copyWith(fileName: TextWorldAssetRef.generalRef(b.fileName));
-          items.add((
-            asset: normalized,
-            sourceLabel: '通用素材库',
-            isInherited: true,
-            isLocalOverride: false,
-          ));
-        }
-      }
-      return CodexBackdropsGalleryView(
-        scopeLabel: selectedStory.title,
-        storyIdForResolver: selectedStory.id,
-        isStoryScope: true,
-        defaultBackdropId: selectedStory.defaultBackdropId,
-        items: items,
-        twoCol: twoCol,
-        imageResolver: widget.data.visualImageResolver,
-        onImportBackdrop: widget.actions.onImportScopedBackdrop == null
-            ? null
-            : () => widget.actions.onImportScopedBackdrop!(
-                storyId: selectedStory.id,
-              ),
-        onEditBackdrop: widget.actions.onUpdateScopedBackdrop == null
-            ? null
-            : (b) => widget.actions.onUpdateScopedBackdrop!(
-                b,
-                storyId: selectedStory.id,
-              ),
-        onDeleteBackdrop: widget.actions.onDeleteScopedBackdrop == null
-            ? null
-            : (b) => widget.actions.onDeleteScopedBackdrop!(
-                b.id,
-                storyId: selectedStory.id,
-              ),
-        onSetDefaultBackdrop: widget.actions.onSetStoryDefaultBackdrop == null
-            ? null
-            : (bgId) => widget.actions.onSetStoryDefaultBackdrop!(
-                selectedStory.id,
-                bgId,
-              ),
-        onOverrideInheritedBackdrop:
-            widget.actions.onImportScopedBackdrop == null
-            ? null
-            : (bg) => widget.actions.onImportScopedBackdrop!(
-                storyId: selectedStory.id,
-                overrideId: bg.id,
-                name: bg.name,
-                note: bg.note,
-              ),
-      );
-    }
-    if (_bucketKind == _CodexBucketKind.sharedGroup && selectedGroup != null) {
-      for (final b in selectedGroup.stageBackdrops) {
-        final normalized = TextWorldAssetRef.isScopedRef(b.fileName)
-            ? b
-            : b.copyWith(
-                fileName: TextWorldAssetRef.worldRef(
-                  selectedGroup.id,
-                  b.fileName,
-                ),
-              );
-        items.add((
-          asset: normalized,
-          sourceLabel: '世界观 · ${selectedGroup.name}',
-          isInherited: false,
-          isLocalOverride: false,
-        ));
-      }
-      return CodexBackdropsGalleryView(
-        scopeLabel: selectedGroup.name,
-        storyIdForResolver: '',
-        isStoryScope: false,
-        defaultBackdropId: selectedGroup.defaultBackdropId,
-        items: items,
-        twoCol: twoCol,
-        imageResolver: widget.data.visualImageResolver,
-        onSetDefaultBackdrop:
-            widget.actions.onSetWorldGroupDefaultBackdrop == null
-            ? null
-            : (bgId) => widget.actions.onSetWorldGroupDefaultBackdrop!(
-                selectedGroup.id,
-                selectedGroup.defaultBackdropId == bgId ? null : bgId,
-              ),
-        onImportBackdrop: widget.actions.onImportScopedBackdrop == null
-            ? null
-            : () => widget.actions.onImportScopedBackdrop!(
-                groupId: selectedGroup.id,
-              ),
-        onEditBackdrop: widget.actions.onUpdateScopedBackdrop == null
-            ? null
-            : (b) => widget.actions.onUpdateScopedBackdrop!(
-                b,
-                groupId: selectedGroup.id,
-              ),
-        onDeleteBackdrop: widget.actions.onDeleteScopedBackdrop == null
-            ? null
-            : (b) => widget.actions.onDeleteScopedBackdrop!(
-                b.id,
-                groupId: selectedGroup.id,
-              ),
-      );
-    }
-    for (final b in widget.data.generalAssets.stageBackdrops) {
-      final normalized = TextWorldAssetRef.isScopedRef(b.fileName)
-          ? b
-          : b.copyWith(fileName: TextWorldAssetRef.generalRef(b.fileName));
-      items.add((
-        asset: normalized,
-        sourceLabel: '通用素材库',
-        isInherited: false,
-        isLocalOverride: false,
-      ));
-    }
+  Widget _toggleAgent() => AgentToggleButton(
+    expanded: widget.data.agentOpen,
+    badge: widget.data.agentBadge,
+    tooltip: context.l10n.textStudio_agentToggleTooltip,
+    onPressed: widget.actions.onToggleAgent!,
+  );
+
+  String _source(String file, String? group) {
+    return group == null
+        ? TextWorldAssetRef.generalRef(file)
+        : TextWorldAssetRef.worldRef(group, file);
+  }
+
+  Widget _backdrops(TextLorebookGroup? group) {
+    final a = widget.actions;
+    final id = group?.id;
     return CodexBackdropsGalleryView(
-      scopeLabel: '通用素材库',
-      storyIdForResolver: '',
-      isStoryScope: false,
-      defaultBackdropId: null,
-      items: items,
-      twoCol: twoCol,
+      key: ValueKey(id),
+      source: (file) => _source(file, id),
+      shelf: a.shelf,
+      defaultBackdropId: group?.defaultBackdropId,
+
       imageResolver: widget.data.visualImageResolver,
-      onImportBackdrop: widget.actions.onImportScopedBackdrop == null
+      items: group?.stageBackdrops ?? widget.data.generalAssets.stageBackdrops,
+      onSetDefaultBackdrop:
+          id == null || a.onSetWorldGroupDefaultBackdrop == null
           ? null
-          : () => widget.actions.onImportScopedBackdrop!(isGeneral: true),
-      onEditBackdrop: widget.actions.onUpdateScopedBackdrop == null
+          : (bgId) => a.onSetWorldGroupDefaultBackdrop!(
+              id,
+              group!.defaultBackdropId == bgId ? null : bgId,
+            ),
+      onImportBackdrop: a.onImportScopedBackdrop == null
           ? null
-          : (b) => widget.actions.onUpdateScopedBackdrop!(b, isGeneral: true),
-      onDeleteBackdrop: widget.actions.onDeleteScopedBackdrop == null
+          : () => a.onImportScopedBackdrop!(groupId: id, isGeneral: id == null),
+      onEditBackdrop: a.onUpdateScopedBackdrop == null
           ? null
-          : (b) =>
-                widget.actions.onDeleteScopedBackdrop!(b.id, isGeneral: true),
+          : (b) => a.onUpdateScopedBackdrop!(
+              b,
+              groupId: id,
+              isGeneral: id == null,
+            ),
+      onDeleteBackdrop: a.onDeleteScopedBackdrop == null
+          ? null
+          : (b) => a.onDeleteScopedBackdrop!(
+              b.id,
+              groupId: id,
+              isGeneral: id == null,
+            ),
     );
   }
 
@@ -2381,17 +1148,34 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         return cmp != 0 ? cmp : a.createdAt.compareTo(b.createdAt);
       });
     final validFolderIds = {for (final f in folders) f.id};
-    final groups = [...widget.data.lorebookGroups]
-      ..sort((a, b) {
-        final cmp = a.order.compareTo(b.order);
-        return cmp != 0 ? cmp : a.createdAt.compareTo(b.createdAt);
-      });
+    final query = _bookQuery.trim().toLowerCase();
+    final matching = {
+      if (query.isNotEmpty)
+        for (final e in widget.data.lorebooks)
+          if (e.name.toLowerCase().contains(query) ||
+              e.content.toLowerCase().contains(query) ||
+              e.keys.any((k) => k.toLowerCase().contains(query)))
+            e.groupId,
+    };
+    final groups =
+        [
+          for (final g in widget.data.lorebookGroups)
+            if (query.isEmpty ||
+                matching.contains(g.id) ||
+                g.name.toLowerCase().contains(query) ||
+                g.description.toLowerCase().contains(query))
+              g,
+        ]..sort((a, b) {
+          final cmp = a.order.compareTo(b.order);
+          return cmp != 0 ? cmp : a.createdAt.compareTo(b.createdAt);
+        });
 
     final out = <Widget>[];
     for (final folder in folders) {
       final children = groups
           .where((g) => g.folderId == folder.id)
           .toList(growable: false);
+      if (children.isEmpty && query.isNotEmpty) continue;
       final folderRow = DragTarget<String>(
         onWillAcceptWithDetails: (details) {
           final data = details.data;
@@ -2464,8 +1248,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                   folder.id,
                   collapsed: !folder.collapsed,
                 ),
-                onRename: () =>
-                    _openCreateOrRenameCodexFolderDialog(existing: folder),
+                onRename: () => _edit(folder: true, existing: folder),
                 onDelete: () =>
                     widget.actions.onDeleteCodexFolder?.call(folder.id),
               ),
@@ -2474,7 +1257,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         },
       );
       out.add(folderRow);
-      if (!folder.collapsed) {
+      if (!folder.collapsed || query.isNotEmpty) {
         out.add(
           Padding(
             padding: const EdgeInsets.only(left: 12, bottom: 4),
@@ -2493,7 +1276,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                         vertical: 5,
                       ),
                       child: Text(
-                        '拖入设定包到此文件夹',
+                        context.l10n.gwShelfDrop,
                         style: UiText.sans(10.5, color: c.faint),
                       ),
                     )
@@ -2510,24 +1293,61 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
 
     // 顶层设定包（未归入任何文件夹）
     final rootPacks = groups
-        .where((g) => g.folderId == null || !validFolderIds.contains(g.folderId))
+        .where(
+          (g) => g.folderId == null || !validFolderIds.contains(g.folderId),
+        )
         .toList(growable: false);
-    for (final g in rootPacks) {
-      out.add(_buildDraggablePackItem(context, g));
-    }
 
-    if (groups.isEmpty && folders.isEmpty) {
+    if (rootPacks.isNotEmpty) {
+      out.add(
+        Container(
+          padding: const EdgeInsets.only(top: 4, bottom: 12),
+          margin: const EdgeInsets.only(bottom: 4),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: c.line)),
+          ),
+          child: Row(
+            spacing: 8,
+            children: [
+              Text(
+                context.l10n.gwWorldGroup,
+                style: UiText.sans(14, color: c.ink, weight: FontWeight.w600),
+              ),
+              Text(
+                '${rootPacks.length}',
+                style: UiText.mono(11, color: c.faint),
+              ),
+            ],
+          ),
+        ),
+      );
+      for (final g in rootPacks) {
+        out.add(_buildDraggablePackItem(context, g));
+      }
+    }
+    if (groups.isEmpty && (folders.isEmpty || query.isNotEmpty)) {
       out.add(
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-          child: Text(
-            '点击上方 + 创建轻量世界书、完整设定项目或文件夹',
-            style: UiText.sans(11, color: c.faint, height: 1.45),
+          padding: const EdgeInsets.symmetric(vertical: 78),
+          child: Column(
+            spacing: 12,
+            children: [
+              UiGlyph(
+                query.isEmpty ? UiGlyphs.book : UiGlyphs.search,
+                size: 28,
+                color: c.faint,
+              ),
+              Text(
+                query.isEmpty
+                    ? context.l10n.gwWorldEmpty
+                    : context.l10n.gwShelfNoMatch,
+                style: UiText.sans(13, color: c.muted),
+              ),
+            ],
           ),
         ),
       );
     }
-
     // 拖拽设定包时提供移回顶层的投放区
     if (_draggingPackId != null) {
       out.add(
@@ -2550,16 +1370,11 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                       ? c.accent.withValues(alpha: 0.14)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: active ? c.accent : c.border,
-                  ),
+                  border: Border.all(color: active ? c.accent : c.border),
                 ),
                 child: Text(
-                  '拖放到此处移出文件夹',
-                  style: UiText.sans(
-                    10.5,
-                    color: active ? c.accent : c.faint,
-                  ),
+                  context.l10n.gwAssetUnfile,
+                  style: UiText.sans(10.5, color: active ? c.accent : c.faint),
                 ),
               );
             },
@@ -2577,35 +1392,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       g.id,
     ).length;
     final isLight = g.isLightweightLorebook;
-    final subtitle = isLight
-        ? '轻量世界书'
-        : '${g.stageBackdrops.length} 景 · ${g.customAudioEntries.length} 音 · ${g.linkedPersonaIds.length} 角';
-    final selected =
-        _bucketKind == _CodexBucketKind.sharedGroup && _selectedId == g.id;
-    final itemWidget = _CodexSidebarItem(
-      key: Key('codex-group-shared-${g.id}'),
-      selected: selected,
-      title: g.name,
-      subtitle: subtitle,
-      count: loreCount,
-      leading: TextCodexIcon(
-        isLight
-            ? TextCodexIconKind.lightLorebook
-            : TextCodexIconKind.worldProject,
-        size: 15.5,
-        color: selected ? c.ink : c.muted,
-      ),
-      onDelete: widget.actions.onDeleteLorebookGroup != null
-          ? () => widget.actions.onDeleteLorebookGroup!(g.id)
-          : null,
-      onTap: () => setState(() {
-        _bucketKind = _CodexBucketKind.sharedGroup;
-        _selectedId = g.id;
-        _editingPersonaId = null;
-        if (isLight) _subTab = CodexSubTab.lore;
-      }),
-    );
-
+    final itemWidget = _bookRow(g, loreCount);
     return DragTarget<String>(
       onWillAcceptWithDetails: (details) =>
           details.data.startsWith('pack:') && details.data != 'pack:${g.id}',
@@ -2618,9 +1405,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         return Container(
           decoration: hovered
               ? BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: c.accent, width: 2),
-                  ),
+                  border: Border(top: BorderSide(color: c.accent, width: 2)),
                 )
               : null,
           child: Draggable<String>(
@@ -2692,7 +1477,10 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     );
   }
 
-  void _handleFolderDropOnFolder(String draggedFolderId, String targetFolderId) {
+  void _handleFolderDropOnFolder(
+    String draggedFolderId,
+    String targetFolderId,
+  ) {
     final ordered = [...widget.data.codexFolders]
       ..sort((a, b) {
         final cmp = a.order.compareTo(b.order);
@@ -2706,424 +1494,92 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     widget.actions.onReorderCodexFolders?.call(ids);
   }
 
-  Widget _buildScopedAudioView(
-    BuildContext context, {
-    required TextStory? selectedStory,
-    required TextLorebookGroup? selectedGroup,
-  }) {
-    final items =
-        <
-          ({
-            TextCustomAudioEntry entry,
-            String sourceLabel,
-            bool isInherited,
-          })
-        >[];
-    if (_bucketKind == _CodexBucketKind.story && selectedStory != null) {
-      final seen = <String>{};
-      for (final local in selectedStory.customAudioEntries) {
-        if (!seen.add(local.id.toLowerCase())) continue;
-        items.add((entry: local, sourceLabel: '本故事', isInherited: false));
-      }
-      final groupById = {for (final g in widget.data.lorebookGroups) g.id: g};
-      for (final gid in selectedStory.attachedLoreGroupIds) {
-        final g = groupById[gid];
-        if (g == null) continue;
-        for (final e in g.customAudioEntries) {
-          if (!seen.add(e.id.toLowerCase())) continue;
-          final normalized = TextWorldAssetRef.isScopedRef(e.fileName)
-              ? e
-              : e.copyWith(
-                  fileName: TextWorldAssetRef.worldRef(g.id, e.fileName),
-                );
-          items.add((
-            entry: normalized,
-            sourceLabel: '世界观 · ${g.name}',
-            isInherited: true,
-          ));
-        }
-      }
-      if (selectedStory.useGeneralAssets) {
-        for (final e in widget.data.generalAssets.customAudioEntries) {
-          if (!seen.add(e.id.toLowerCase())) continue;
-          final normalized = TextWorldAssetRef.isScopedRef(e.fileName)
-              ? e
-              : e.copyWith(fileName: TextWorldAssetRef.generalRef(e.fileName));
-          items.add((
-            entry: normalized,
-            sourceLabel: '通用素材库',
-            isInherited: true,
-          ));
-        }
-      }
-      return CodexAudioLibraryView(
-        scopeLabel: selectedStory.title,
-        storyIdForAudition: selectedStory.id,
-        soundscape: widget.data.soundscape,
-        actions: widget.actions,
-        items: items,
-        onImportAudio: widget.actions.onImportScopedAudio == null
-            ? null
-            : (kind) => widget.actions.onImportScopedAudio!(
-                storyId: selectedStory.id,
-                kindHint: kind,
-              ),
-        onEditAudio: widget.actions.onUpdateScopedAudio == null
-            ? null
-            : (e) => widget.actions.onUpdateScopedAudio!(
-                e,
-                storyId: selectedStory.id,
-              ),
-        onDeleteAudio: widget.actions.onDeleteScopedAudio == null
-            ? null
-            : (e) => widget.actions.onDeleteScopedAudio!(
-                e.id,
-                storyId: selectedStory.id,
-              ),
-      );
-    }
-    if (_bucketKind == _CodexBucketKind.sharedGroup && selectedGroup != null) {
-      for (final e in selectedGroup.customAudioEntries) {
-        final normalized = TextWorldAssetRef.isScopedRef(e.fileName)
-            ? e
-            : e.copyWith(
-                fileName: TextWorldAssetRef.worldRef(
-                  selectedGroup.id,
-                  e.fileName,
-                ),
-              );
-        items.add((
-          entry: normalized,
-          sourceLabel: '世界观 · ${selectedGroup.name}',
-          isInherited: false,
-        ));
-      }
-      return CodexAudioLibraryView(
-        scopeLabel: selectedGroup.name,
-        storyIdForAudition: null,
-        soundscape: widget.data.soundscape,
-        actions: widget.actions,
-        items: items,
-        groupIdForScope: selectedGroup.id,
-        onImportAudio: widget.actions.onImportScopedAudio == null
-            ? null
-            : (kind) => widget.actions.onImportScopedAudio!(
-                groupId: selectedGroup.id,
-                kindHint: kind,
-              ),
-        onEditAudio: widget.actions.onUpdateScopedAudio == null
-            ? null
-            : (e) => widget.actions.onUpdateScopedAudio!(
-                e,
-                groupId: selectedGroup.id,
-              ),
-        onDeleteAudio: widget.actions.onDeleteScopedAudio == null
-            ? null
-            : (e) => widget.actions.onDeleteScopedAudio!(
-                e.id,
-                groupId: selectedGroup.id,
-              ),
-      );
-    }
-    for (final e in widget.data.generalAssets.customAudioEntries) {
-      final normalized = TextWorldAssetRef.isScopedRef(e.fileName)
-          ? e
-          : e.copyWith(fileName: TextWorldAssetRef.generalRef(e.fileName));
-      items.add((
-        entry: normalized,
-        sourceLabel: '通用素材库',
-        isInherited: false,
-      ));
-    }
+  Widget _audio(TextLorebookGroup? group) {
+    final a = widget.actions, data = widget.data;
+    final id = group?.id;
     return CodexAudioLibraryView(
-      scopeLabel: '通用素材库',
-      storyIdForAudition: null,
-      soundscape: widget.data.soundscape,
-      actions: widget.actions,
-      items: items,
-      isGeneralPool: true,
-      generalAssets: widget.data.generalAssets,
-      onImportAudio: widget.actions.onImportScopedAudio == null
+      scopeLabel: group?.name ?? context.l10n.gwAssets,
+      soundscape: data.soundscape,
+      actions: a,
+      items: group?.customAudioEntries ?? data.generalAssets.customAudioEntries,
+      source: (file) => _source(file, id),
+      groupIdForScope: id,
+      generalAssets: data.generalAssets,
+      onEditAudio: a.onUpdateScopedAudio == null
           ? null
-          : (kind) => widget.actions.onImportScopedAudio!(
-              isGeneral: true,
-              kindHint: kind,
+          : (e) =>
+                a.onUpdateScopedAudio!(e, groupId: id, isGeneral: id == null),
+      onDeleteAudio: a.onDeleteScopedAudio == null
+          ? null
+          : (e) => a.onDeleteScopedAudio!(
+              e.id,
+              groupId: id,
+              isGeneral: id == null,
             ),
-      onEditAudio: widget.actions.onUpdateScopedAudio == null
-          ? null
-          : (e) => widget.actions.onUpdateScopedAudio!(e, isGeneral: true),
-      onDeleteAudio: widget.actions.onDeleteScopedAudio == null
-          ? null
-          : (e) => widget.actions.onDeleteScopedAudio!(e.id, isGeneral: true),
     );
   }
 
-  Widget _buildStoryDossier(BuildContext context, TextStory story) {
-    final c = context.ui;
-    final l = context.l10n;
-    final sharedGroups = widget.data.lorebookGroups;
+  Widget _storyCast(double width) {
+    final c = context.ui, l = context.l10n, story = widget.data.activeStory!;
+    final lead = widget.data.activePersona,
+        cast = widget.data.activeMountedCast;
+    final active = [if (lead != null) lead, ...cast];
+    final back = widget.actions.onOpenWorkbenchForStory;
+    final compact = width < 580;
     return Container(
-      key: const Key('text-studio-codex-dossier'),
+      padding: const EdgeInsets.only(top: 2, bottom: 16),
       decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.border),
+        border: Border(bottom: BorderSide(color: c.line)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
+        spacing: 12,
         children: [
-          InkWell(
-            onTap: () => setState(() => _dossierExpanded = !_dossierExpanded),
-            borderRadius: BorderRadius.circular(11),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  Text(
-                    l.textStudio_codexStoryDossier,
-                    style: UiText.sans(
-                      12.5,
-                      weight: FontWeight.w600,
-                      color: c.ink,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    story.isOfficialEngine
-                        ? l.textStudio_engineOfficial
-                        : l.textStudio_engineThirdParty,
-                    style: UiText.mono(11, color: c.faint),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _dossierExpanded
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
-                    size: 16,
-                    color: c.muted,
-                  ),
-                ],
+          if (active.isNotEmpty)
+            for (final person in active.take(compact ? 1 : 4))
+              TextPersonaAvatar(
+                persona: person,
+                imageResolver: widget.data.visualImageResolver,
+                size: 38,
+                radius: 9,
+                onTap: () => setState(() => _editingPersonaId = person.id),
               ),
-            ),
-          ),
-          if (_dossierExpanded) ...[
-            Divider(height: 1, color: c.border),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 12,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 5,
-                          children: [
-                            Text(
-                              story.isThirdPartyEngine
-                                  ? l.textStudio_boardNotesBackground
-                                  : l.textStudio_memoryTitle,
-                              style: UiText.sans(11.5, color: c.muted),
-                            ),
-                            TextStudioInputField(
-                              controller: _memoryCtrl,
-                              minLines: 5,
-                              maxLines: 14,
-                              onChanged: (v) => widget
-                                  .actions
-                                  .onUpdateStoryMemoryById
-                                  ?.call(story.id, v),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 5,
-                          children: [
-                            Text(
-                              story.isThirdPartyEngine
-                                  ? l.textStudio_boardNotesDirector
-                                  : l.textStudio_authorsNoteTitle,
-                              style: UiText.sans(11.5, color: c.muted),
-                            ),
-                            TextStudioInputField(
-                              controller: _authorsNoteCtrl,
-                              minLines: 5,
-                              maxLines: 14,
-                              onChanged: (v) => widget
-                                  .actions
-                                  .onUpdateStoryAuthorsNoteById
-                                  ?.call(story.id, v),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (story.isThirdPartyEngine &&
-                      widget.actions.onBindStoryPersona != null)
-                    Row(
-                      spacing: 10,
-                      children: [
-                        Text(
-                          '绑定主角 ({{user}})',
-                          style: UiText.sans(11.5, color: c.muted),
-                        ),
-                        SizedBox(
-                          width: 240,
-                          child: StudioSelect<String>(
-                            compact: true,
-                            value: widget.data.personas.any(
-                                    (p) => p.id == story.personaId,
-                                  )
-                                ? story.personaId
-                                : '',
-                            placeholder: '不绑定人设',
-                            options: [
-                              const StudioSelectOption<String>(
-                                value: '',
-                                label: '不绑定人设',
-                              ),
-                              for (final p in widget.data.personas)
-                                StudioSelectOption<String>(
-                                  value: p.id,
-                                  label: p.isDefault ? '${p.name}（默认）' : p.name,
-                                ),
-                            ],
-                            onChanged: (val) => widget.actions
-                                .onBindStoryPersona!(
-                                  story.id,
-                                  val.isEmpty ? null : val,
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  if (story.isOfficialEngine && sharedGroups.isNotEmpty)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 6,
-                      children: [
-                        Text(
-                          l.textStudio_codexMountSharedGroups,
-                          style: UiText.sans(11.5, color: c.muted),
-                        ),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final g in sharedGroups)
-                              _MountGroupChip(
-                                label: g.name,
-                                mounted: story.attachedLoreGroupIds.contains(
-                                  g.id,
-                                ),
-                                onTap: () => widget
-                                    .actions
-                                    .onToggleStoryLoreGroup
-                                    ?.call(story.id, g.id),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActiveStoryCastFooter(BuildContext context) {
-    final c = context.ui;
-    final story = widget.data.activeStory!;
-    final protag = widget.data.activePersona;
-    final cast = widget.data.activeMountedCast;
-    final all = <TextPersona>[
-      if (protag != null) protag,
-      ...cast,
-    ];
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
-      decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(top: BorderSide(color: c.border)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
-        children: [
-          Row(
-            children: [
-              Text('当前活跃故事', style: UiText.sans(10.5, color: c.faint)),
-              const Spacer(),
-              if (widget.actions.onOpenWorkbenchForStory != null)
-                InkWell(
-                  onTap: () =>
-                      widget.actions.onOpenWorkbenchForStory!(story.id),
-                  child: Text(
-                    '回到故事 →',
-                    style: UiText.sans(10.5, color: c.muted),
-                  ),
-                ),
-            ],
-          ),
-          Row(
-            spacing: 6,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: CharacterLibraryTone.castDot(c),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  story.title,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(
+                  '${l.roleActive}  ·  ${story.title}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(12, weight: FontWeight.w600, color: c.ink),
+                  style: UiText.sans(13, weight: FontWeight.w600, color: c.ink),
                 ),
-              ),
-            ],
+                Text(
+                  active.isEmpty
+                      ? l.roleNoCast
+                      : [
+                          lead == null
+                              ? l.roleNoLead
+                              : '${l.roleLead}  ${lead.name}',
+                          if (cast.isNotEmpty)
+                            '${l.roleOthers}  ${cast.map((p) => p.name).join(' / ')}',
+                        ].join('   ·   '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(11.5, color: c.muted),
+                ),
+              ],
+            ),
           ),
-          if (all.isEmpty)
-            Text('尚未绑定主角或参演角色', style: UiText.sans(10.5, color: c.faint))
-          else
-            Row(
-              spacing: 5,
+          if (back != null)
+            UiBtn(
+              size: UiBtnSize.small,
+              tone: UiBtnTone.ghost,
+              onTap: () => back(story.id),
+              tooltip: l.roleOpen,
               children: [
-                for (final p in all.take(5))
-                  TextPersonaAvatar(
-                    persona: p,
-                    imageResolver: widget.data.visualImageResolver,
-                    size: 24,
-                    radius: 6,
-                    borderColor: p.id == protag?.id ? c.strong : c.border,
-                    onTap: () => setState(() {
-                      _bucketKind = _CodexBucketKind.personas;
-                      _editingPersonaId = p.id;
-                    }),
-                  ),
-                const SizedBox(width: 2),
-                Flexible(
-                  child: Text(
-                    '${protag != null ? '1 主角' : '无主角'} · ${cast.length} 参演',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.sans(10.5, color: c.muted),
-                  ),
-                ),
+                if (width > 375) Text(l.roleOpen),
+                const UiGlyph(UiGlyphs.arrowRight, size: 14),
               ],
             ),
         ],
@@ -3131,606 +1587,334 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     );
   }
 
-  Widget _buildPersonaLibrarySection(
-    BuildContext context,
-    bool twoCol, {
-    required double availableWidth,
-  }) {
-    final c = context.ui;
-    final personas = widget.data.personas;
-    final activeStory = widget.data.activeStory;
-    final canBindToActive =
-        activeStory != null && activeStory.isThirdPartyEngine;
-    final cardInnerWidth =
-        ((twoCol ? (availableWidth - 12.0) / 2.0 : availableWidth) - 34.0)
-            .clamp(160.0, 990.0);
-
+  Widget _castShelf(double width) {
+    final c = context.ui, l = context.l10n, personas = widget.data.personas;
     if (personas.isEmpty) {
-      return Container(
+      return Padding(
         key: const Key('codex-personas-empty'),
-        padding: const EdgeInsets.symmetric(vertical: 42, horizontal: 24),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.border),
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 82, 16, 42),
         child: Column(
           spacing: 10,
           children: [
-            TextCodexIcon.personas(size: 32, color: c.faint),
+            UiGlyph(UiGlyphs.userPlus, size: 27, color: c.faint),
             Text(
-              '还没有角色或常驻实体',
-              style: UiText.sans(13.5, weight: FontWeight.w600, color: c.ink),
-            ),
-            Text(
-              '创建你的跨世界 OC、常驻搭档或演出道具（如苍羽澪、旧无线电），可一次配好 PNG 头像与差分立绘，在任意故事里一键绑定为主角 {{user}} 或挂载参演。',
+              l.rpCastEmpty,
+              style: literaryType(18, c.ink),
               textAlign: TextAlign.center,
-              style: UiText.sans(12, color: c.muted, height: 1.5),
             ),
-            const SizedBox(height: 4),
-            UiChipButton(
-              primary: true,
-              onPressed: _createAndOpenCharacter,
-              children: const [
-                Icon(Icons.add, size: 14),
-                Text('创建第一个角色档案'),
-              ],
+            Text(
+              l.rpCastHint,
+              style: UiText.sans(12.5, color: c.muted, height: 1.6),
+              textAlign: TextAlign.center,
             ),
           ],
         ),
       );
     }
-
-    final countAll = personas.length;
-    final countChars = personas.where((p) => !p.isEntity).length;
-    final countEntities = personas.where((p) => p.isEntity).length;
-    final countSprites = personas.where((p) => p.hasStageAssets).length;
-    final countActive = personas
+    final story = widget.data.activeStory;
+    final assigned = {
+      if (story?.personaId != null) story!.personaId!,
+      ...?story?.mountedPersonaIds,
+    };
+    bool matches(TextPersona p, _PersonaLibraryFilter filter) =>
+        switch (filter) {
+          _PersonaLibraryFilter.all => true,
+          _PersonaLibraryFilter.characters => !p.isEntity,
+          _PersonaLibraryFilter.entities => p.isEntity,
+          _PersonaLibraryFilter.withSprites => p.hasStageAssets,
+          _PersonaLibraryFilter.activeStory => assigned.contains(p.id),
+        };
+    final query = _personaQuery.trim().toLowerCase();
+    final visible = personas
         .where(
           (p) =>
-              activeStory != null &&
-              (activeStory.personaId == p.id ||
-                  activeStory.mountedPersonaIds.contains(p.id)),
+              matches(p, _personaFilter) &&
+              (query.isEmpty ||
+                  '${p.name} ${p.summary} ${p.effectiveStageId} ${p.description}'
+                      .toLowerCase()
+                      .contains(query)),
         )
-        .length;
-
-    final query = _personaSearchCtrl.text.trim().toLowerCase();
-    final filtered = personas
-        .where((p) {
-          switch (_personaFilter) {
-            case _PersonaLibraryFilter.characters:
-              if (p.isEntity) return false;
-              break;
-            case _PersonaLibraryFilter.entities:
-              if (!p.isEntity) return false;
-              break;
-            case _PersonaLibraryFilter.withSprites:
-              if (!p.hasStageAssets) return false;
-              break;
-            case _PersonaLibraryFilter.activeStory:
-              if (activeStory == null ||
-                  (activeStory.personaId != p.id &&
-                      !activeStory.mountedPersonaIds.contains(p.id))) {
-                return false;
-              }
-              break;
-            case _PersonaLibraryFilter.all:
-              break;
-          }
-          if (query.isNotEmpty) {
-            final hay =
-                '${p.name} ${p.effectiveStageId} ${p.summary} ${p.description}'
-                    .toLowerCase();
-            if (!hay.contains(query)) return false;
-          }
-          return true;
-        })
-        .toList(growable: false);
-
-    Widget buildCard(TextPersona p) {
-      final isProtag = activeStory?.personaId == p.id;
-      final isMounted =
-          !isProtag &&
-          (activeStory?.mountedPersonaIds.contains(p.id) ?? false);
-      final st = p.stageEntity;
-      final hasSprites = p.hasStageAssets && st != null;
-      final silhouetteRef = hasSprites
-          ? (() {
-              final f = st.resolveRenderFiles().bodyFile;
-              return (f != null && f.isNotEmpty)
-                  ? TextPersona.makeAssetRef(p.id, f)
-                  : null;
-            })()
-          : null;
-      final silhouetteProvider =
-          (silhouetteRef != null && widget.data.visualImageResolver != null)
-          ? widget.data.visualImageResolver!('', silhouetteRef)
-          : null;
-
-      return Container(
-        key: Key('codex-persona-${p.id}'),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: isProtag ? c.strong : c.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            // 立绘氛围卡：右侧极克制的低透明立绘剪影，仅在有立绘时显现，零干扰正文阅读
-            if (silhouetteProvider != null)
-              Positioned(
-                right: -6,
-                top: 0,
-                bottom: 0,
-                width: 126,
-                child: IgnorePointer(
-                  child: Opacity(
-                    opacity: c.dark ? 0.14 : 0.10,
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (bounds) => const LinearGradient(
-                        begin: Alignment.centerRight,
-                        end: Alignment.centerLeft,
-                        colors: [
-                          Color(0xD8000000),
-                          Color(0x55000000),
-                          Color(0x00000000),
-                        ],
-                        stops: [0.0, 0.45, 1.0],
-                      ).createShader(bounds),
-                      child: Image(
-                        image: silhouetteProvider,
-                        fit: p.isEntity ? BoxFit.contain : BoxFit.cover,
-                        alignment: p.isEntity
-                            ? Alignment.centerRight
-                            : Alignment.topRight,
-                        filterQuality: FilterQuality.low,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 15, 16, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: twoCol ? MainAxisSize.max : MainAxisSize.min,
-                spacing: 11,
-                children: [
-                  // 顶部：圆角方 PNG 头像 + 名称 + 仅固有属性标签（默认 / 实体）+ tok
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 12,
-                    children: [
-                      TextPersonaAvatar(
-                        persona: p,
-                        imageResolver: widget.data.visualImageResolver,
-                        size: 48,
-                        radius: 10,
-                        onTap: () => setState(() => _editingPersonaId = p.id),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 4,
-                          children: [
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  p.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: UiText.sans(
-                                    14.5,
-                                    weight: FontWeight.w700,
-                                    color: c.ink,
-                                  ),
-                                ),
-                                if (p.isEntity) _monochromeTag(c, '实体'),
-                                if (p.isDefault && !p.isEntity)
-                                  _monochromeTag(c, '默认'),
-                              ],
-                            ),
-                            if (p.summary.trim().isNotEmpty)
-                              Text(
-                                p.summary.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: UiText.sans(12, color: c.muted),
-                              ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        '${p.estimatedTokens} tok',
-                        style: UiText.mono(10.5, color: c.faint),
-                      ),
-                    ],
-                  ),
-
-                  // 可选主角视角提示条
-                  if (!p.isEntity && p.povHint.trim().isNotEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.control,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: c.border),
-                      ),
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '主角视角：',
-                              style: UiText.sans(
-                                11,
-                                weight: FontWeight.w600,
-                                color: c.ink,
-                              ),
-                            ),
-                            TextSpan(
-                              text: p.povHint.trim(),
-                              style: UiText.sans(11, color: c.muted),
-                            ),
-                          ],
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-
-                  // 档案摘要 + 右下角紧凑叠牌立绘盒：
-                  // 前两行始终占满全宽自然排版；从第 3–4 行起立绘盒稳贴右下角，多余正文顺畅绕排在左下。
-                  (() {
-                    final desc = p.description.trim();
-                    final descStyle = UiText.sans(
-                      12,
-                      color: c.muted,
-                      height: 1.58,
-                    );
-                    final spritePill = hasSprites
-                        ? _buildSpriteStrip(context, p, st)
-                        : null;
-                    Widget? body;
-                    if (spritePill != null && desc.isNotEmpty) {
-                      final split = _splitDescAfterTwoLines(
-                        desc,
-                        descStyle,
-                        cardInnerWidth,
-                        Directionality.of(context),
-                      );
-                      final bottomZone = split.rest.isNotEmpty
-                          ? Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              spacing: 12,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    split.rest,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: descStyle,
-                                  ),
-                                ),
-                                spritePill,
-                              ],
-                            )
-                          : Align(
-                              alignment: Alignment.bottomRight,
-                              child: spritePill,
-                            );
-                      body = Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: twoCol
-                            ? MainAxisSize.max
-                            : MainAxisSize.min,
-                        spacing: split.rest.isNotEmpty ? 4 : 10,
-                        children: [
-                          Text(
-                            split.top,
-                            maxLines: 2,
-                            overflow: TextOverflow.clip,
-                            style: descStyle,
-                          ),
-                          if (twoCol)
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.bottomLeft,
-                                child: bottomZone,
-                              ),
-                            )
-                          else
-                            bottomZone,
-                        ],
-                      );
-                    } else if (spritePill != null) {
-                      body = Align(
-                        alignment: Alignment.bottomRight,
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: spritePill,
-                        ),
-                      );
-                    } else if (desc.isNotEmpty) {
-                      body = Align(
-                        alignment: Alignment.topLeft,
-                        child: Text(
-                          desc,
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: descStyle,
-                        ),
-                      );
-                    }
-                    if (twoCol) {
-                      return Expanded(child: body ?? const SizedBox.shrink());
-                    }
-                    return body ?? const SizedBox.shrink();
-                  })(),
-
-                  // 底部动作条：单点低饱和外框+填色状态按钮，窄卡宽下自动折行零溢出
-                  Container(
-                    padding: const EdgeInsets.only(top: 10),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(color: c.border.withValues(alpha: 0.7)),
-                      ),
-                    ),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (canBindToActive &&
-                                !p.isEntity &&
-                                widget.actions.onBindStoryPersona != null)
-                              _CardStatusPillButton(
-                                active: isProtag,
-                                isLead: true,
-                                label: isProtag ? '当前主角 {{user}}' : '绑为主角',
-                                onTap: () => widget.actions.onBindStoryPersona!(
-                                  activeStory.id,
-                                  isProtag ? null : p.id,
-                                ),
-                              ),
-                            if (canBindToActive &&
-                                !isProtag &&
-                                widget.actions.onToggleStoryMountedPersona !=
-                                    null)
-                              _CardStatusPillButton(
-                                active: isMounted,
-                                isLead: false,
-                                label: isMounted
-                                    ? (p.isEntity ? '已挂载' : '已参演')
-                                    : (p.isEntity ? '+ 挂载到本故事' : '+ 挂载参演'),
-                                onTap: () =>
-                                    widget.actions.onToggleStoryMountedPersona!(
-                                      activeStory.id,
-                                      p.id,
-                                    ),
-                              ),
-                            if (!p.isEntity &&
-                                !p.isDefault &&
-                                widget.actions.onSetDefaultPersona != null)
-                              InkWell(
-                                borderRadius: BorderRadius.circular(5),
-                                onTap: () =>
-                                    widget.actions.onSetDefaultPersona!(p.id),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 4,
-                                  ),
-                                  child: Text(
-                                    '设为默认',
-                                    style: UiText.sans(11.5, color: c.muted),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            UiChipButton(
-                              key: Key('codex-persona-edit-${p.id}'),
-                              height: 26,
-                              onPressed: () =>
-                                  setState(() => _editingPersonaId = p.id),
-                              children: const [Text('编辑档案与立绘')],
-                            ),
-                            if (widget.actions.onDeletePersona != null)
-                              IconButton(
-                                tooltip: context.l10n.common_delete,
-                                onPressed: () =>
-                                    widget.actions.onDeletePersona!(p.id),
-                                icon: Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 15,
-                                  color: c.muted,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                constraints: const BoxConstraints(
-                                  minWidth: 26,
-                                  minHeight: 26,
-                                ),
-                                padding: EdgeInsets.zero,
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
+        .toList();
+    final two = width >= 810;
     return Column(
+      spacing: 16,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
       children: [
-        // 搜索框 + 过滤胶囊条
         Wrap(
           spacing: 8,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(
-              width: 260,
-              child: TextStudioInputField(
-                controller: _personaSearchCtrl,
-                hint: '搜索名称、简介、舞台 ID 或标注…',
-                onChanged: (_) => setState(() {}),
+              width: two ? 255 : width,
+              child: UiSearchField(
+                key: const Key('cast-search'),
+                height: 34,
+                value: _personaQuery,
+                hint: l.roleSearch,
+                debounce: Duration.zero,
+                onChanged: (q) => setState(() => _personaQuery = q),
               ),
             ),
-            _CodexFilterChip(
-              label: '全部 $countAll',
-              selected: _personaFilter == _PersonaLibraryFilter.all,
-              onTap: () => setState(
-                () => _personaFilter = _PersonaLibraryFilter.all,
-              ),
-            ),
-            _CodexFilterChip(
-              label: '角色 $countChars',
-              selected: _personaFilter == _PersonaLibraryFilter.characters,
-              onTap: () => setState(
-                () => _personaFilter = _PersonaLibraryFilter.characters,
-              ),
-            ),
-            _CodexFilterChip(
-              label: '实体/道具 $countEntities',
-              selected: _personaFilter == _PersonaLibraryFilter.entities,
-              onTap: () => setState(
-                () => _personaFilter = _PersonaLibraryFilter.entities,
-              ),
-            ),
-            _CodexFilterChip(
-              label: '含演出立绘 $countSprites',
-              selected: _personaFilter == _PersonaLibraryFilter.withSprites,
-              onTap: () => setState(
-                () => _personaFilter = _PersonaLibraryFilter.withSprites,
-              ),
-            ),
-            if (activeStory != null)
-              _CodexFilterChip(
-                label: '当前故事已用 $countActive',
-                selected: _personaFilter == _PersonaLibraryFilter.activeStory,
-                onTap: () => setState(
-                  () => _personaFilter = _PersonaLibraryFilter.activeStory,
-                ),
+            for (final (item, label) in [
+              (_PersonaLibraryFilter.all, l.wlAll),
+              (_PersonaLibraryFilter.characters, l.roleCast),
+              (_PersonaLibraryFilter.entities, l.roleProps),
+              (_PersonaLibraryFilter.withSprites, l.rolePortraits),
+              (_PersonaLibraryFilter.activeStory, l.roleEntered),
+            ])
+              UiFilterChip(
+                label:
+                    '$label ${personas.where((p) => matches(p, item)).length}',
+                selected: _personaFilter == item,
+                onTap: () => setState(() => _personaFilter = item),
               ),
           ],
         ),
-
-        if (filtered.isEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 20),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.border),
-            ),
+        if (visible.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 50),
             child: Text(
-              '没有匹配的角色或实体',
+              l.roleFindNone,
               textAlign: TextAlign.center,
-              style: UiText.sans(12.5, color: c.faint),
+              style: UiText.sans(13, color: c.muted),
             ),
           )
-        else if (!twoCol)
-          Column(
-            spacing: 12,
-            children: [for (final p in filtered) buildCard(p)],
-          )
+        else if (!two)
+          for (final person in visible) _castCard(person)
         else
-          Column(
-            spacing: 12,
-            children: [
-              for (var i = 0; i < filtered.length; i += 2)
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12,
-                    children: [
-                      Expanded(child: buildCard(filtered[i])),
-                      if (i + 1 < filtered.length)
-                        Expanded(child: buildCard(filtered[i + 1]))
-                      else
-                        const Expanded(child: SizedBox.shrink()),
-                    ],
-                  ),
+          for (var i = 0; i < visible.length; i += 2)
+            Row(
+              spacing: 16,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _castCard(visible[i])),
+                Expanded(
+                  child: i + 1 < visible.length
+                      ? _castCard(visible[i + 1])
+                      : const SizedBox.shrink(),
                 ),
-            ],
-          ),
+              ],
+            ),
       ],
     );
   }
 
-  ({String top, String rest}) _splitDescAfterTwoLines(
-    String text,
-    TextStyle style,
-    double maxWidth,
-    TextDirection textDirection,
-  ) {
-    if (text.isEmpty || maxWidth <= 40) return (top: text, rest: '');
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: style),
-      maxLines: 2,
-      textDirection: textDirection,
-    )..layout(maxWidth: maxWidth);
-    if (!tp.didExceedMaxLines) {
-      tp.dispose();
-      return (top: text, rest: '');
-    }
-    final lines = tp.computeLineMetrics();
-    if (lines.length < 2) {
-      tp.dispose();
-      return (top: text, rest: '');
-    }
-    final line2 = lines[1];
-    final endPos = tp.getPositionForOffset(
-      Offset(line2.left + line2.width, line2.baseline),
+  Widget _castCard(TextPersona person) {
+    final c = context.ui, l = context.l10n, actions = widget.actions;
+    final stage = person.stageEntity;
+    final casting = castActions(
+      context,
+      actions,
+      person,
+      widget.data.activeStory,
     );
-    tp.dispose();
-    final splitIdx = endPos.offset.clamp(0, text.length);
-    if (splitIdx <= 0 || splitIdx >= text.length) {
-      return (top: text, rest: '');
-    }
-    return (
-      top: text.substring(0, splitIdx).trimRight(),
-      rest: text.substring(splitIdx).trimLeft(),
+    void edit() => setState(() => _editingPersonaId = person.id);
+    final menu = [
+      if (!person.isEntity && actions.onSetDefaultPersona != null)
+        UiMenuItem(
+          glyph: UiGlyphs.star,
+          label: l.settings_setAsDefault,
+          checked: person.isDefault,
+          onTap: () =>
+              actions.onSetDefaultPersona!(person.isDefault ? null : person.id),
+        ),
+      if (actions.onExportPersonaBundle != null)
+        UiMenuItem(
+          glyph: UiGlyphs.download,
+          label: l.rolePack,
+          onTap: () => actions.onExportPersonaBundle!(person.id),
+        ),
+      if (actions.onDeletePersona != null)
+        UiMenuItem(
+          glyph: UiGlyphs.trash,
+          label: l.common_delete,
+          danger: true,
+          onTap: () async {
+            if (await confirmCodexRemoval(
+              context,
+              l.roleDelete,
+              person.name,
+              l.roleDeleteHint,
+            )) {
+              actions.onDeletePersona!(person.id);
+            }
+          },
+        ),
+    ];
+    final summary = person.summary.trim(),
+        note = person.description.trim(),
+        pov = person.povHint.trim();
+    return LayoutBuilder(
+      key: Key('codex-persona-${person.id}'),
+      builder: (context, box) {
+        final narrow = box.maxWidth < 380;
+        final size = box.maxWidth < 320
+            ? 64.0
+            : narrow
+            ? 83.0
+            : 106.0;
+        return UiPressable(
+          onTap: edit,
+          builder: (context, hover) => AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: EdgeInsets.all(narrow ? 12 : 16),
+            decoration: BoxDecoration(
+              color: hover ? c.raised : c.panel,
+              border: Border.all(color: hover ? c.strong : c.border),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: narrow ? 12 : 16,
+                  children: [
+                    TextPersonaAvatar(
+                      persona: person,
+                      imageResolver: widget.data.visualImageResolver,
+                      size: size,
+                      radius: 10,
+                      borderColor: c.line,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 6,
+                        children: [
+                          Row(
+                            spacing: 7,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  person.name,
+                                  style: literaryType(narrow ? 18 : 20, c.ink),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (person.isDefault)
+                                Tooltip(
+                                  message: l.common_default,
+                                  child: UiGlyph(
+                                    UiGlyphs.star,
+                                    size: 14,
+                                    color: c.accent,
+                                  ),
+                                ),
+                              if (person.isEntity)
+                                Text(
+                                  l.roleProps,
+                                  style: UiText.sans(10.5, color: c.muted),
+                                ),
+
+                              if (menu.isNotEmpty)
+                                UiAnchoredMenu(
+                                  items: menu,
+                                  trigger: (open) => UiIconBox(
+                                    key: Key('cast-more-${person.id}'),
+                                    glyph: UiGlyphs.more,
+                                    tooltip: l.gwShelfIcon,
+                                    onTap: open,
+                                    size: 24,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (summary.isNotEmpty)
+                            Text(
+                              summary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                12.5,
+                                color: c.ink,
+                                weight: FontWeight.w500,
+                              ),
+                            ),
+                          if (note.isNotEmpty)
+                            Text(
+                              note,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                12,
+                                color: c.muted,
+                                height: 1.6,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (!person.isEntity && pov.isNotEmpty)
+                  Text(
+                    '${l.rolePOV}   $pov',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: UiText.sans(11.5, color: c.muted, height: 1.5),
+                  ),
+                Row(
+                  spacing: 12,
+                  children: [
+                    Expanded(
+                      child: person.hasStageAssets && stage != null
+                          ? _buildSpriteStrip(context, person, stage)
+                          : Text(
+                              person.effectiveStageId,
+                              style: UiText.mono(11, color: c.muted),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                    ),
+                    Text(
+                      '${person.estimatedTokens} tok',
+                      style: UiText.mono(10.5, color: c.faint),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.only(top: 10),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: c.line)),
+                  ),
+                  child: Row(
+                    spacing: 4,
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 4,
+                          runSpacing: 5,
+                          children: [
+                            for (final item in casting)
+                              castButton(context, item),
+                          ],
+                        ),
+                      ),
+                      UiBtn(
+                        key: Key('codex-persona-edit-${person.id}'),
+                        size: UiBtnSize.small,
+                        tone: UiBtnTone.ghost,
+                        tooltip: l.common_edit,
+                        onTap: edit,
+                        children: [
+                          const UiGlyph(UiGlyphs.pencil, size: 13),
+                          if (!narrow) Text(l.common_edit),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
-
-  Widget _monochromeTag(UiColors c, String label) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-    decoration: BoxDecoration(
-      color: c.control,
-      borderRadius: BorderRadius.circular(4),
-      border: Border.all(color: c.border),
-    ),
-    child: Text(label, style: UiText.sans(10, color: c.muted)),
-  );
 
   Widget _buildSpriteStrip(
     BuildContext context,
@@ -3761,7 +1945,10 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         for (final pose in st.poses.take(3)) {
           thumbs.add((
             body: resolver != null
-                ? resolver('', TextPersona.makeAssetRef(p.id, pose.bodyFileName))
+                ? resolver(
+                    '',
+                    TextPersona.makeAssetRef(p.id, pose.bodyFileName),
+                  )
                 : null,
             head: null,
           ));
@@ -3778,14 +1965,15 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       }
     }
 
+    final l = context.l10n;
     final titleLine = st.layered
-        ? '头身分离 · ${st.poses.length} 姿 × ${st.variants.length} 表'
-        : '单图差分 · ${st.variants.length} 张状态';
-    final slotPart = st.defaultSlot != null
-        ? ' · ${st.defaultSlot!.labelZh}'
-        : '';
-    final metaLine =
-        'id=${p.effectiveStageId}$slotPart · ${st.defaultFlip ? '镜像' : '正向'}';
+        ? l.roleStacked(st.poses.length, st.variants.length)
+        : l.roleFlatCount(st.variants.length);
+    final metaLine = [
+      p.effectiveStageId,
+      if (st.defaultSlot != null) roleSlotName(context, st.defaultSlot!),
+      if (st.defaultFlip) l.roleMirrored,
+    ].join(' · ');
 
     return _PersonaSpriteDeckPill(
       key: Key('codex-persona-sprite-pill-${p.id}'),
@@ -3794,458 +1982,6 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       thumbs: thumbs,
       isProp: p.isEntity,
       onTap: () => setState(() => _editingPersonaId = p.id),
-    );
-  }
-
-  Widget _buildEntryCard(
-    BuildContext context,
-    TextLorebookEntry entry,
-    bool triggered, {
-    LorebookTriggeredItem? hitItem,
-    LorebookSkippedItem? skippedItem,
-    bool isOfficialNai = false,
-  }) {
-    final c = context.ui;
-    final l = context.l10n;
-    final statusColor = lorebookStatusDotColor(
-      c,
-      entry,
-      hit: hitItem,
-      skipped: skippedItem,
-    );
-    final statusLabel = hitItem != null
-        ? lorebookHitReasonLabel(hitItem)
-        : (skippedItem != null
-              ? lorebookSkipReasonLabel(skippedItem)
-              : (entry.triggerMode == LorebookTriggerMode.constant
-                    ? '常驻'
-                    : (entry.triggerMode == LorebookTriggerMode.manual
-                          ? '手动'
-                          : (triggered
-                                ? l.textStudio_loreHitCurrentStory
-                                : l.textStudio_loreIdle))));
-    final advMeta = <String>[
-      if (entry.secondaryKeys.isNotEmpty) '次级词 ${entry.secondaryKeys.length}',
-      if (entry.useRegex) '正则',
-      if (entry.sticky > 0) '黏性${entry.sticky}',
-      if (entry.cooldown > 0) '冷却${entry.cooldown}',
-      if (entry.delay > 0) '延迟${entry.delay}',
-      if (entry.priority != 100) '权重${entry.priority}',
-    ];
-
-    return Container(
-      key: Key('codex-entry-${entry.id}'),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
-        children: [
-          Row(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: UiBlockIcon(
-                  LorebookCategories.resolveEntryIcon(
-                    entry,
-                    categoryIcons: _categoryIconsForCurrentBucket(),
-                  ),
-                  size: 15,
-                  color: lorebookEntryIconColor(
-                    c,
-                    entry,
-                    triggered: triggered || hitItem != null,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Row(
-                  spacing: 6,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        entry.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiText.sans(
-                          14,
-                          weight: FontWeight.w600,
-                          color: c.ink,
-                        ),
-                      ),
-                    ),
-                    if (entry.category.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.control,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          lorebookCategoryLabel(entry.category),
-                          style: UiText.sans(10, color: c.muted),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 2.5,
-                ),
-                decoration: BoxDecoration(
-                  color: (hitItem != null || skippedItem != null)
-                      ? statusColor.withValues(alpha: .12)
-                      : c.control,
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(
-                    color: (hitItem != null || skippedItem != null)
-                        ? statusColor.withValues(alpha: .35)
-                        : (triggered
-                              ? c.strong.withValues(alpha: .45)
-                              : c.border),
-                  ),
-                ),
-                child: Text(
-                  '$statusLabel · ${entry.estimatedTokens} tok',
-                  style: UiText.mono(
-                    10.5,
-                    color: (hitItem != null || skippedItem != null)
-                        ? statusColor
-                        : (triggered ? c.ink : c.muted),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              if (!isOfficialNai &&
-                  widget.actions.onConvertLoreToPersona != null)
-                Tooltip(
-                  message: '转为角色与实体档案',
-                  child: InkWell(
-                    onTap: () =>
-                        widget.actions.onConvertLoreToPersona!(entry.id),
-                    borderRadius: BorderRadius.circular(5),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.person_add_alt_1_outlined,
-                        size: 14.5,
-                        color: c.muted,
-                      ),
-                    ),
-                  ),
-                ),
-              Tooltip(
-                message: l.textStudio_codexMoveToGroup,
-                child: InkWell(
-                  onTap: () => _openMoveTargetDialog(
-                    entryIds: [entry.id],
-                    title: l.textStudio_codexMoveToGroup,
-                  ),
-                  borderRadius: BorderRadius.circular(5),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      Icons.drive_file_move_outlined,
-                      size: 14.5,
-                      color: c.muted,
-                    ),
-                  ),
-                ),
-              ),
-              Tooltip(
-                message: l.common_edit,
-                child: InkWell(
-                  onTap: () => _openEntryEditor(existing: entry),
-                  borderRadius: BorderRadius.circular(5),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      Icons.edit_outlined,
-                      size: 14.5,
-                      color: c.muted,
-                    ),
-                  ),
-                ),
-              ),
-              Tooltip(
-                message: l.common_delete,
-                child: InkWell(
-                  onTap: () => widget.actions.onDeleteLorebook(entry.id),
-                  borderRadius: BorderRadius.circular(5),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      Icons.delete_outline_rounded,
-                      size: 14.5,
-                      color: c.muted,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () => widget.actions.onToggleLorebook(entry.id),
-                  child: UiSwitch(value: entry.enabled),
-                ),
-              ),
-            ],
-          ),
-          if (entry.keys.isNotEmpty || advMeta.isNotEmpty)
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final k in entry.keys)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(k, style: UiText.mono(11, color: c.ink)),
-                  ),
-                for (final m in advMeta)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.control.withValues(alpha: .72),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: c.border.withValues(alpha: .85),
-                      ),
-                    ),
-                    child: Text(m, style: UiText.mono(10.5, color: c.muted)),
-                  ),
-              ],
-            ),
-          Text(
-            entry.content,
-            style: UiText.sans(12, color: c.muted, height: 1.6),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CodexFilterChip extends StatelessWidget {
-  const _CodexFilterChip({
-    super.key,
-    required this.label,
-    required this.selected,
-    this.accent = false,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final bool accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final activeFg = accent ? c.accent : c.ink;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: selected
-              ? (accent ? c.accent.withValues(alpha: .14) : c.raised)
-              : c.control.withValues(alpha: .6),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: selected ? (accent ? c.accent : c.strong) : c.border,
-          ),
-        ),
-        child: Text(
-          label,
-          style: UiText.sans(
-            11,
-            weight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? activeFg : c.muted,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CodexSidebarItem extends StatefulWidget {
-  const _CodexSidebarItem({
-    super.key,
-    required this.selected,
-    required this.title,
-    this.subtitle,
-    required this.count,
-    this.leading,
-    required this.onTap,
-    this.onDelete,
-  });
-
-  final bool selected;
-  final String title;
-  final String? subtitle;
-  final int count;
-  final Widget? leading;
-  final VoidCallback onTap;
-  final VoidCallback? onDelete;
-
-  @override
-  State<_CodexSidebarItem> createState() => _CodexSidebarItemState();
-}
-
-class _CodexSidebarItemState extends State<_CodexSidebarItem> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 3),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-          decoration: BoxDecoration(
-            color: widget.selected
-                ? c.raised
-                : (_hover ? c.hover.withValues(alpha: .5) : Colors.transparent),
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(
-              color: widget.selected ? c.border : Colors.transparent,
-            ),
-          ),
-          child: Row(
-            spacing: 8,
-            children: [
-              if (widget.leading != null) widget.leading!,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 1.5,
-                  children: [
-                    Text(
-                      widget.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: UiText.sans(
-                        12,
-                        weight: widget.selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: widget.selected ? c.ink : c.muted,
-                      ),
-                    ),
-                    if (widget.subtitle != null &&
-                        widget.subtitle!.trim().isNotEmpty)
-                      Text(
-                        widget.subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiText.sans(10, color: c.faint),
-                      ),
-                  ],
-                ),
-              ),
-              if (_hover && widget.onDelete != null)
-                Tooltip(
-                  message: '删除设定包',
-                  child: InkWell(
-                    onTap: widget.onDelete,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Icon(
-                      Icons.delete_outline,
-                      size: 13.5,
-                      color: c.muted,
-                    ),
-                  ),
-                )
-              else
-                Text(
-                  '${widget.count}',
-                  style: UiText.mono(10.5, color: c.faint),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MoveOptionRow extends StatefulWidget {
-  const _MoveOptionRow({
-    required this.label,
-    this.leading,
-    required this.onTap,
-  });
-
-  final String label;
-  final Widget? leading;
-  final VoidCallback onTap;
-
-  @override
-  State<_MoveOptionRow> createState() => _MoveOptionRowState();
-}
-
-class _MoveOptionRowState extends State<_MoveOptionRow> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: _hover ? c.hover : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Row(
-            spacing: 8,
-            children: [
-              if (widget.leading != null) widget.leading!,
-              Expanded(
-                child: Text(
-                  widget.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(12, color: c.ink),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -4280,200 +2016,6 @@ class _CodexFrameworkBadges extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _MountGroupChip extends StatelessWidget {
-  const _MountGroupChip({
-    required this.label,
-    required this.mounted,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool mounted;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: BoxDecoration(
-            color: mounted ? c.accent.withValues(alpha: .14) : c.control,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: mounted ? c.accent : c.border),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 5,
-            children: [
-              Icon(
-                mounted ? Icons.check_rounded : Icons.add_rounded,
-                size: 13,
-                color: mounted ? c.accent : c.muted,
-              ),
-              Text(
-                label,
-                style: UiText.sans(
-                  11.5,
-                  weight: mounted ? FontWeight.w600 : FontWeight.w500,
-                  color: mounted ? c.accent : c.muted,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// #7 故事设定库顶部全宽多行简介（默认舒展展示最多 3 行，超长自动显示「展开全部 / 收起」）。
-class _CodexExpandableDescription extends StatefulWidget {
-  const _CodexExpandableDescription({super.key, required this.text});
-
-  final String text;
-
-  @override
-  State<_CodexExpandableDescription> createState() =>
-      _CodexExpandableDescriptionState();
-}
-
-class _CodexExpandableDescriptionState
-    extends State<_CodexExpandableDescription> {
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final trimmed = widget.text.trim();
-    if (trimmed.isEmpty) return const SizedBox.shrink();
-    final c = context.ui;
-    final style = UiText.sans(12.5, color: c.muted, height: 1.55);
-    final isZh = Localizations.localeOf(context).languageCode.startsWith('zh');
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: trimmed, style: style),
-          maxLines: 3,
-          textDirection: Directionality.of(context),
-        )..layout(maxWidth: constraints.maxWidth);
-        final overflows = painter.didExceedMaxLines;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            Text(
-              trimmed,
-              key: const Key('codex-header-description'),
-              maxLines: _expanded ? null : 3,
-              overflow: _expanded
-                  ? TextOverflow.visible
-                  : TextOverflow.ellipsis,
-              style: style,
-            ),
-            if (overflows)
-              InkWell(
-                key: const Key('codex-header-description-toggle'),
-                onTap: () => setState(() => _expanded = !_expanded),
-                borderRadius: BorderRadius.circular(4),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 2,
-                    vertical: 1,
-                  ),
-                  child: Text(
-                    _expanded
-                        ? (isZh ? '收起简介' : 'Show less')
-                        : (isZh ? '展开全部' : 'Show more'),
-                    style: UiText.sans(
-                      11.5,
-                      weight: FontWeight.w500,
-                      color: c.accent,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _CardStatusPillButton extends StatelessWidget {
-  const _CardStatusPillButton({
-    required this.active,
-    required this.isLead,
-    required this.label,
-    required this.onTap,
-  });
-
-  final bool active;
-  final bool isLead;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final dot = isLead
-        ? CharacterLibraryTone.leadDot(c)
-        : CharacterLibraryTone.castDot(c);
-    final bg = active
-        ? (isLead
-              ? CharacterLibraryTone.leadBg(c)
-              : CharacterLibraryTone.castBg(c))
-        : c.control;
-    final rim = active
-        ? (isLead
-              ? CharacterLibraryTone.leadRim(c)
-              : CharacterLibraryTone.castRim(c))
-        : c.border;
-    final fg = active
-        ? (isLead
-              ? CharacterLibraryTone.leadFg(c)
-              : CharacterLibraryTone.castFg(c))
-        : c.ink;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        height: 26,
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: rim),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 5,
-          children: [
-            if (active)
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-              ),
-            Text(
-              label,
-              style: UiText.sans(
-                11.5,
-                weight: active ? FontWeight.w600 : FontWeight.w500,
-                color: fg,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -4548,18 +2090,12 @@ class _PersonaSpriteDeckPillState extends State<_PersonaSpriteDeckPill> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: _hovered ? c.raised : c.panel,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _hovered ? c.strong : c.border),
-          ),
+
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 9,
             children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 148),
+              Flexible(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -4585,7 +2121,7 @@ class _PersonaSpriteDeckPillState extends State<_PersonaSpriteDeckPill> {
                   ],
                 ),
               ),
-              if (count > 0)
+              if (count > 1)
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 210),
                   curve: Curves.easeOutCubic,
@@ -4602,8 +2138,8 @@ class _PersonaSpriteDeckPillState extends State<_PersonaSpriteDeckPill> {
               AnimatedSlide(
                 duration: const Duration(milliseconds: 160),
                 offset: _hovered ? const Offset(0.15, 0) : Offset.zero,
-                child: Icon(
-                  Icons.arrow_forward_rounded,
+                child: UiGlyph(
+                  UiGlyphs.chevronRight,
                   size: 12.5,
                   color: _hovered ? c.ink : c.faint,
                 ),
@@ -4691,70 +2227,7 @@ class _PersonaSpriteDeckPillState extends State<_PersonaSpriteDeckPill> {
   }
 }
 
-class _CodexKindCard extends StatelessWidget {
-  const _CodexKindCard({
-    required this.selected,
-    required this.iconKind,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final TextCodexIconKind iconKind;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: selected ? c.accent.withValues(alpha: 0.12) : c.control,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: selected ? c.accent.withValues(alpha: 0.5) : c.border,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            Row(
-              spacing: 6,
-              children: [
-                TextCodexIcon(
-                  iconKind,
-                  size: 16,
-                  color: selected ? c.accent : c.muted,
-                ),
-                Text(
-                  title,
-                  style: UiText.sans(
-                    12,
-                    weight: FontWeight.w600,
-                    color: c.ink,
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              subtitle,
-              style: UiText.sans(10.5, color: c.faint, height: 1.35),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CodexFolderHeader extends StatefulWidget {
+class _CodexFolderHeader extends StatelessWidget {
   const _CodexFolderHeader({
     super.key,
     required this.folder,
@@ -4773,95 +2246,66 @@ class _CodexFolderHeader extends StatefulWidget {
   final VoidCallback onDelete;
 
   @override
-  State<_CodexFolderHeader> createState() => _CodexFolderHeaderState();
-}
-
-class _CodexFolderHeaderState extends State<_CodexFolderHeader> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: InkWell(
-        onTap: widget.onToggle,
-        borderRadius: BorderRadius.circular(7),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
-          decoration: BoxDecoration(
-            color: widget.highlighted
-                ? c.accent.withValues(alpha: 0.14)
-                : (_hovered ? c.hover : Colors.transparent),
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(
-              color: widget.highlighted
-                  ? c.accent.withValues(alpha: 0.45)
-                  : Colors.transparent,
+    final c = context.ui, l = context.l10n;
+    return UiPressable(
+      onTap: onToggle,
+      builder: (_, hover) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          color: highlighted
+              ? c.accent.withValues(alpha: .14)
+              : hover
+              ? c.hover
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: highlighted
+                ? c.accent.withValues(alpha: .45)
+                : Colors.transparent,
+          ),
+        ),
+        child: Row(
+          spacing: 5,
+          children: [
+            UiGlyph(
+              folder.collapsed ? UiGlyphs.chevronRight : UiGlyphs.chevronDown,
+              size: 11,
+              color: c.faint,
             ),
-          ),
-          child: Row(
-            spacing: 5,
-            children: [
-              Icon(
-                widget.folder.collapsed
-                    ? Icons.keyboard_arrow_right_rounded
-                    : Icons.keyboard_arrow_down_rounded,
-                size: 14,
-                color: c.faint,
+            TextCodexIcon.folder(size: 15, color: c.muted),
+            Expanded(
+              child: Text(
+                folder.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.sans(12, weight: FontWeight.w600, color: c.ink),
               ),
-              TextCodexIcon.folder(size: 15, color: c.muted),
-              Expanded(
-                child: Text(
-                  widget.folder.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(
-                    12,
-                    weight: FontWeight.w600,
-                    color: c.ink,
-                  ),
-                ),
+            ),
+            Text('$childCount', style: UiText.mono(10.5, color: c.muted)),
+            UiAnchoredMenu(
+              right: true,
+              trigger: (open) => UiIconBox(
+                glyph: UiGlyphs.more,
+                tooltip: l.gwShelfIcon,
+                size: 24,
+                onTap: open,
               ),
-              if (_hovered) ...[
-                Tooltip(
-                  message: '重命名文件夹',
-                  child: InkWell(
-                    onTap: widget.onRename,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: Icon(
-                        Icons.edit_outlined,
-                        size: 13,
-                        color: c.muted,
-                      ),
-                    ),
-                  ),
+              items: [
+                UiMenuItem(
+                  label: l.common_rename,
+                  glyph: UiGlyphs.pencil,
+                  onTap: onRename,
                 ),
-                Tooltip(
-                  message: '删除文件夹',
-                  child: InkWell(
-                    onTap: widget.onDelete,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 13.5,
-                        color: c.error,
-                      ),
-                    ),
-                  ),
+                UiMenuItem(
+                  label: l.common_delete,
+                  glyph: UiGlyphs.trash,
+                  onTap: onDelete,
+                  danger: true,
                 ),
-              ] else
-                Text(
-                  '${widget.childCount}',
-                  style: UiText.mono(10.5, color: c.faint),
-                ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );

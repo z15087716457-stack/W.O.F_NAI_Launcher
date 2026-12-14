@@ -12,8 +12,8 @@ import '../../data/models/auth/saved_account.dart';
 import '../../data/models/upscale/local_upscale_models.dart';
 import '../../data/models/user/user_subscription.dart';
 import '../../l10n/app_localizations.dart';
-import '../providers/account_manager_provider.dart';
-import '../providers/auth_provider.dart';
+import '../../data/providers/account_manager_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import '../providers/bulk_operation_provider.dart';
 import '../providers/canvas_settings_provider.dart';
 import '../providers/image_generation_provider.dart';
@@ -23,6 +23,7 @@ import '../providers/settings_navigation_provider.dart';
 import '../providers/shortcuts_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../providers/text_studio/text_studio_provider.dart';
+import '../providers/tips_provider.dart';
 import '../providers/update_provider.dart';
 import '../providers/writing_studio/writing_studio_provider.dart';
 import '../router/app_branch.dart';
@@ -30,6 +31,7 @@ import '../ui/kit/ui_colors.dart';
 import '../ui/kit/ui_studio_dialog.dart';
 import '../ui/kit/ui_text.dart';
 import '../ui/nav/nav_contract.dart';
+import 'text_navigation.dart';
 import '../ui/nav/nav_shell.dart';
 import '../widgets/auth/account_switch_helper.dart';
 import '../widgets/auth/add_account_dialog.dart';
@@ -417,12 +419,7 @@ class _NavWiringState extends ConsumerState<NavWiring> {
           mode: workspaceMode == StudioWorkspaceMode.text
               ? NavWorkspaceMode.text
               : NavWorkspaceMode.image,
-          textPage: switch (textSubPage) {
-            TextStudioSubPage.writing => NavTextPage.writing,
-            TextStudioSubPage.stories => NavTextPage.stories,
-            TextStudioSubPage.lorebook => NavTextPage.lorebook,
-            TextStudioSubPage.presets => NavTextPage.presets,
-          },
+          textPage: textRailTarget(textSubPage),
           generatingText: generatingText,
           writingBusy: writingBusy,
         ),
@@ -458,6 +455,15 @@ class _NavWiringState extends ConsumerState<NavWiring> {
       actions: NavActions(
         onOpenPage: (page) {
           final branch = navBranchForPage(page);
+          final topic = switch (page) {
+            NavPage.generation => TipSurface.studio,
+            NavPage.styleExplore => TipSurface.lab,
+            NavPage.onlineGallery => TipSurface.onlineSearch,
+            NavPage.promptBlocks => TipSurface.blockSearch,
+            NavPage.localGallery => TipSurface.gallerySearch,
+            _ => null,
+          };
+          if (topic != null) ref.read(tipJournalProvider).visit(topic);
           if (page != NavPage.settings) {
             ref.read(studioWorkspaceModeProvider.notifier).state =
                 StudioWorkspaceMode.image;
@@ -476,14 +482,19 @@ class _NavWiringState extends ConsumerState<NavWiring> {
           }
         },
         onOpenTextPage: (page) {
+          final topic = switch (page) {
+            NavTextPage.writing => TipSurface.writing,
+            NavTextPage.novels => TipSurface.reading,
+            NavTextPage.stories => TipSurface.adventure,
+            NavTextPage.workshop => TipSurface.workshop,
+            _ => null,
+          };
+          if (topic != null) ref.read(tipJournalProvider).visit(topic);
           ref.read(studioWorkspaceModeProvider.notifier).state =
               StudioWorkspaceMode.text;
-          ref.read(textStudioSubPageProvider.notifier).state = switch (page) {
-            NavTextPage.writing => TextStudioSubPage.writing,
-            NavTextPage.stories => TextStudioSubPage.stories,
-            NavTextPage.lorebook => TextStudioSubPage.lorebook,
-            NavTextPage.presets => TextStudioSubPage.presets,
-          };
+          ref.read(textStudioSubPageProvider.notifier).state = textDestination(
+            page,
+          );
           if (widget.navigationShell.currentIndex == AppBranch.settings.index) {
             widget.navigationShell.goBranch(AppBranch.generation.index);
           }

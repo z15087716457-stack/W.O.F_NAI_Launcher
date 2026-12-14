@@ -161,8 +161,12 @@ void main() {
       expect(rec.copies.single, ['c14']);
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pumpAndSettle();
-      expect(rec.sends.single.$2, OnlineSendMode.replace);
+      expect(rec.sends, isEmpty);
       expect(_k('online-viewer'), findsNothing);
+      expect(_k('online-send-popover'), findsOneWidget);
+      await tap(t, 'online-send-promptOnly');
+      await tap(t, 'online-send-go');
+      expect(rec.sends.single.$2, OnlineSendMode.promptOnly);
     });
 
     testWidgets('方向键在墙上移动选中；F 收藏；Ctrl+C 复制', (t) async {

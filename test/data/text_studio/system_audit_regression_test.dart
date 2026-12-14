@@ -65,6 +65,40 @@ void main() {
       }
     });
 
+    test('damaged cold start blocks writes until a valid retry', () async {
+      final file = File('${await storage.resolveRootDirPath()}/stories.json');
+      await storage.flush();
+      final original = await file.readAsString();
+      const damaged = '{"stories":[{"id":"old"},{"id":"truncated"';
+      await file.writeAsString(damaged);
+      final cold = TextStudioController(
+        storage: storage,
+        api: NaiTextGenerationApiService(
+          dio: Dio(),
+          readNaiAccessToken: () async => null,
+        ),
+        readExternalApiKey: (_) async => null,
+        readAvailableModels: () => const [],
+      );
+      addTearDown(cold.dispose);
+      await cold.ensureLoaded();
+      expect(cold.state.loaded, isFalse);
+      expect(cold.state.errorMessage, contains('stories.json'));
+      expect(
+        () => cold.createStory(mode: TextStoryMode.story, title: 'new'),
+        throwsStateError,
+      );
+      expect(await cold.importStoryBundleJson('{}'), isNull);
+      cold.deleteStory('old');
+      await storage.flush();
+      expect(await file.readAsString(), damaged);
+      await file.writeAsString(original);
+      await cold.ensureLoaded();
+      expect(cold.state.loaded, isTrue);
+      expect(cold.state.errorMessage, isNull);
+      expect(cold.state.stories, isNotEmpty);
+    });
+
     test(
       'reloadFromDisk preserves in-memory stories when stories.json is corrupt or missing mid-write',
       () async {
@@ -226,7 +260,18 @@ void main() {
           ),
         );
 
+        const imagePath = 'C:/Users/secret/sketch.png';
+        controller.attachIllustration(
+          s.blocks.first.id,
+          const TextSceneIllustration(title: 'sketch', imagePath: imagePath),
+        );
+        expect(controller.exportActiveStoryJson(), isNot(contains(imagePath)));
         final bundleJson = await controller.exportActiveStoryBundleJson();
+        expect(bundleJson, isNot(contains(imagePath)));
+        expect(
+          controller.state.activeStory!.blocks.first.illustration!.imagePath,
+          imagePath,
+        );
         expect(bundleJson, isNotNull);
         final decoded = jsonDecode(bundleJson!) as Map<String, dynamic>;
         expect(decoded.containsKey('piSessionFile'), isFalse);
@@ -252,7 +297,9 @@ void main() {
 
         final imported = await controller.importStoryBundleJson(bundleJson);
         expect(imported, isNotNull);
-        final restoredDir = await storage.resolveStoryAudioDir(imported!.id);
+        expect(imported!.blocks.first.illustration!.imagePath, isNull);
+        expect(imported.blocks.first.illustration!.title, 'sketch');
+        final restoredDir = await storage.resolveStoryAudioDir(imported.id);
         final restoredFile = File('${restoredDir.path}/${audioEntry.fileName}');
         expect(await restoredFile.exists(), isTrue);
         expect(await restoredFile.readAsBytes(), const [

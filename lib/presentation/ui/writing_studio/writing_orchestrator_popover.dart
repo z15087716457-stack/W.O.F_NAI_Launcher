@@ -3,9 +3,22 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../kit/ui_colors.dart';
+import '../kit/ui_controls.dart' show UiSwitch;
 import '../kit/ui_text.dart';
 import 'writing_studio_contract.dart';
 import 'writing_studio_icons.dart';
+
+String _writingEffortLabel(String effort) => switch (effort) {
+  'off' || 'none' => 'Off',
+  'on' => 'On',
+  'minimal' => 'Minimal',
+  'low' => 'Low',
+  'medium' => 'Medium',
+  'high' => 'High',
+  'xhigh' => 'XHigh',
+  'max' => 'Max',
+  _ => effort,
+};
 
 /// 方案 C · 极简书签叠层模型编排器：
 /// - 顶栏入口采用无边框纯图标+文字（主笔经典钢笔尖 + 型号 + `/` + 资料员馆藏三册书架 + 型号或「无资料员」）；
@@ -96,16 +109,6 @@ class _WritingOrchestratorButtonState extends State<WritingOrchestratorButton> {
     return modelId.trim();
   }
 
-  static String _effortZh(String effort) => switch (effort) {
-    'off' || 'none' => '关',
-    'minimal' => '极低',
-    'low' => '低',
-    'medium' => '中',
-    'high' => '高',
-    'xhigh' || 'max' => '极高',
-    _ => effort,
-  };
-
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
@@ -139,80 +142,93 @@ class _WritingOrchestratorButtonState extends State<WritingOrchestratorButton> {
               color: _open || _hover ? c.hover : Colors.transparent,
               borderRadius: BorderRadius.circular(7),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                WritingWriterIcon(
-                  size: 13.5,
-                  color: d.resolvedWriterModelId.isEmpty ? c.faint : c.muted,
-                ),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
-                    writerName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.sans(
-                      12,
-                      weight: FontWeight.w500,
-                      color: c.ink,
+            child: LayoutBuilder(
+              builder: (context, box) => box.maxWidth < 210
+                  ? Tooltip(
+                      message: d.archivistEnabled
+                          ? '$writerName / $archName'
+                          : writerName,
+                      child: Icon(Icons.hub_outlined, size: 16, color: c.muted),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        WritingWriterIcon(
+                          size: 13.5,
+                          color: d.resolvedWriterModelId.isEmpty
+                              ? c.faint
+                              : c.muted,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            writerName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.sans(
+                              12,
+                              weight: FontWeight.w500,
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _writingEffortLabel(d.resolvedWriterEffort),
+                          style: UiText.mono(10.5, color: c.faint),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            '/',
+                            style: UiText.mono(
+                              11,
+                              color: c.strong.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ),
+                        if (d.archivistEnabled) ...[
+                          WritingArchivistIcon(size: 13.5, color: archAccent),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              archName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                12,
+                                weight: FontWeight.w500,
+                                color: archText,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            key: const Key(
+                              'writing-orchestrator-archivist-effort',
+                            ),
+                            _writingEffortLabel(d.resolvedArchivistEffort),
+                            style: UiText.mono(
+                              10.5,
+                              color: archAccent.withValues(alpha: 0.78),
+                            ),
+                          ),
+                        ] else ...[
+                          Text(
+                            '无资料员',
+                            style: UiText.sans(11.5, color: c.faint),
+                          ),
+                        ],
+                        const SizedBox(width: 4),
+                        Icon(
+                          _open
+                              ? Icons.keyboard_arrow_up_rounded
+                              : Icons.keyboard_arrow_down_rounded,
+                          size: 14,
+                          color: c.faint,
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  _effortZh(d.resolvedWriterEffort),
-                  style: UiText.mono(10.5, color: c.faint),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    '/',
-                    style: UiText.mono(
-                      11,
-                      color: c.strong.withValues(alpha: 0.7),
-                    ),
-                  ),
-                ),
-                if (d.archivistEnabled) ...[
-                  WritingArchivistIcon(
-                    size: 13.5,
-                    color: archAccent,
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      archName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: UiText.sans(
-                        12,
-                        weight: FontWeight.w500,
-                        color: archText,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    key: const Key('writing-orchestrator-archivist-effort'),
-                    _effortZh(d.resolvedArchivistEffort),
-                    style: UiText.mono(10.5, color: archAccent.withValues(alpha: 0.78)),
-                  ),
-                ] else ...[
-                  Text(
-                    '无资料员',
-                    style: UiText.sans(11.5, color: c.faint),
-                  ),
-                ],
-                const SizedBox(width: 4),
-                Icon(
-                  _open
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  size: 14,
-                  color: c.faint,
-                ),
-              ],
             ),
           ),
         ),
@@ -267,22 +283,66 @@ class _WritingOrchestratorOverlayState
     final model = _findModel(pid, mid);
     final raw = model != null ? model.efforts : fallback;
     if (raw.isEmpty) return const [];
-    final picked = raw.length <= 4 ? raw : raw.take(4).toList();
-    return [
-      for (final id in picked)
-        (
-          id,
-          switch (id) {
-            'none' || 'off' => '关',
-            'minimal' => '极低',
-            'low' => '低',
-            'medium' => '中',
-            'high' => '高',
-            'xhigh' || 'max' => '极高',
-            _ => id,
-          },
-        ),
-    ];
+    return [for (final id in raw) (id, _writingEffortLabel(id))];
+  }
+
+  double _measureTextWidth(
+    String text,
+    TextStyle style,
+    TextScaler textScaler,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+      textScaler: textScaler,
+    )..layout();
+    return painter.width;
+  }
+
+  double _measureEffortSegmentWidth(
+    List<(String, String)> options,
+    TextScaler textScaler,
+  ) {
+    if (options.isEmpty) return 0;
+    final style = UiText.sans(10.5, weight: FontWeight.w600);
+    var total = 6.0; // outer container padding (2*2) + border (1*2)
+    for (final (_, label) in options) {
+      total += _measureTextWidth(label, style, textScaler) + 12.0;
+    }
+    return total;
+  }
+
+  double _computePopoverWidth({
+    required double maxAvailableWidth,
+    required TextScaler textScaler,
+    required String writerModel,
+    required List<(String, String)> writerEfforts,
+    required bool archivistEnabled,
+    required String archModel,
+    required List<(String, String)> archEfforts,
+  }) {
+    const baseWidth = 384.0;
+    const chromeOverhead = 64.0; // popover padding + card spine/padding + gap
+    final modelStyle = UiText.sans(13, weight: FontWeight.w600);
+
+    double neededForRow(String label, List<(String, String)> efforts) {
+      if (efforts.isEmpty) return baseWidth;
+      final labelWidth = _measureTextWidth(label, modelStyle, textScaler) + 28.0;
+      final leftWidth = labelWidth.clamp(164.0, 248.0);
+      final segWidth = _measureEffortSegmentWidth(efforts, textScaler);
+      return chromeOverhead + leftWidth + segWidth;
+    }
+
+    var desired = math.max(
+      baseWidth,
+      neededForRow(writerModel, writerEfforts),
+    );
+    if (archivistEnabled) {
+      desired = math.max(desired, neededForRow(archModel, archEfforts));
+    }
+    final upper = math.min(640.0, math.max(baseWidth, maxAvailableWidth));
+    return desired.clamp(baseWidth, upper).toDouble();
   }
 
   String _normalizeSelectedEffort(String raw, List<(String, String)> opts) {
@@ -310,7 +370,39 @@ class _WritingOrchestratorOverlayState
     final archText = WritingArchivistPalette.text(c);
 
     final screen = MediaQuery.sizeOf(context);
-    const popoverWidth = 384.0;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final writerModelLabel = _displayModel(
+      d.resolvedWriterProviderId,
+      d.resolvedWriterModelId,
+    );
+    final writerProviderLabel = _displayProvider(
+      d.resolvedWriterProviderId,
+      d.resolvedWriterModelId,
+    );
+    final archModelLabel = _displayModel(
+      d.resolvedArchivistProviderId,
+      d.resolvedArchivistModelId,
+    );
+    final writerEfforts = _effortOptionsFor(
+      d.resolvedWriterProviderId,
+      d.resolvedWriterModelId,
+      fallback: const ['low', 'medium', 'high'],
+    );
+    final archEfforts = _effortOptionsFor(
+      d.resolvedArchivistProviderId,
+      d.resolvedArchivistModelId,
+      fallback: const ['none', 'low', 'medium'],
+    );
+    final popoverWidth = _computePopoverWidth(
+      maxAvailableWidth: screen.width - 24.0,
+      textScaler: textScaler,
+      writerModel: writerModelLabel,
+      writerEfforts: writerEfforts,
+      archivistEnabled: d.archivistEnabled,
+      archModel: archModelLabel,
+      archEfforts: archEfforts,
+    );
+    final maxSegmentWidth = math.max(120.0, popoverWidth - 196.0);
     final left = (widget.anchorRect.right - popoverWidth)
         .clamp(12.0, math.max(12.0, screen.width - popoverWidth - 12.0))
         .toDouble();
@@ -448,10 +540,7 @@ class _WritingOrchestratorOverlayState
                                             key: const Key(
                                               'writing-orchestrator-writer-model-trigger',
                                             ),
-                                            label: _displayModel(
-                                              d.resolvedWriterProviderId,
-                                              d.resolvedWriterModelId,
-                                            ),
+                                            label: writerModelLabel,
                                             expanded:
                                                 _expandedRole == 'writer',
                                             textColor: c.ink,
@@ -463,30 +552,24 @@ class _WritingOrchestratorOverlayState
                                                   : 'writer';
                                             }),
                                           ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${_displayProvider(d.resolvedWriterProviderId, d.resolvedWriterModelId)} · 始终保留历史思维链',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: UiText.sans(
-                                              10.5,
-                                              color: c.faint,
+                                          if (writerProviderLabel
+                                              .isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              writerProviderLabel,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: UiText.sans(
+                                                10.5,
+                                                color: c.faint,
+                                              ),
                                             ),
-                                          ),
+                                          ],
                                         ],
                                       ),
                                     ),
-                                    if (_effortOptionsFor(
-                                      d.resolvedWriterProviderId,
-                                      d.resolvedWriterModelId,
-                                      fallback: const [
-                                        'low',
-                                        'medium',
-                                        'high',
-                                      ],
-                                    ) case final writerEfforts
-                                        when writerEfforts.isNotEmpty) ...[
-                                      const SizedBox(width: 8),
+                                    if (writerEfforts.isNotEmpty) ...[
+                                      const SizedBox(width: 10),
                                       _EffortSegment(
                                         options: writerEfforts,
                                         selected: _normalizeSelectedEffort(
@@ -494,6 +577,7 @@ class _WritingOrchestratorOverlayState
                                           writerEfforts,
                                         ),
                                         accent: c.ink,
+                                        maxWidth: maxSegmentWidth,
                                         onSelect:
                                             widget.actions.onSetWriterEffort,
                                       ),
@@ -574,30 +658,41 @@ class _WritingOrchestratorOverlayState
                                       style: UiText.sans(11, color: c.faint),
                                     ),
                                     const Spacer(),
-                                    SizedBox(
-                                      height: 22,
-                                      child: Transform.scale(
-                                        scale: 0.78,
-                                        alignment: Alignment.centerRight,
-                                        child: Switch(
-                                          key: const Key(
-                                            'writing-orchestrator-archivist-switch',
+                                    Semantics(
+                                      toggled: d.archivistEnabled,
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: () {
+                                          widget.actions.onSetArchivistEnabled(
+                                            !d.archivistEnabled,
+                                          );
+                                          if (d.archivistEnabled &&
+                                              _expandedRole == 'archivist') {
+                                            setState(
+                                              () => _expandedRole = null,
+                                            );
+                                          }
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 3,
+                                            vertical: 6,
                                           ),
-                                          value: d.archivistEnabled,
-                                          activeThumbColor: c.dark
-                                              ? const Color(0xFF191613)
-                                              : Colors.white,
-                                          activeTrackColor: archAccent,
-                                          onChanged: (v) {
-                                            widget.actions
-                                                .onSetArchivistEnabled(v);
-                                            if (!v &&
-                                                _expandedRole == 'archivist') {
-                                              setState(
-                                                () => _expandedRole = null,
-                                              );
-                                            }
-                                          },
+                                          child: UiSwitch(
+                                            key: const Key(
+                                              'writing-orchestrator-archivist-switch',
+                                            ),
+                                            value: d.archivistEnabled,
+                                            width: 30,
+                                            height: 17,
+                                            activeColor:
+                                                WritingArchivistPalette.landscape(
+                                                  c,
+                                                ),
+                                            thumbColor: d.archivistEnabled
+                                                ? c.bg
+                                                : c.muted,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -626,10 +721,7 @@ class _WritingOrchestratorOverlayState
                                               key: const Key(
                                                 'writing-orchestrator-archivist-model-trigger',
                                               ),
-                                              label: _displayModel(
-                                                d.resolvedArchivistProviderId,
-                                                d.resolvedArchivistModelId,
-                                              ),
+                                              label: archModelLabel,
                                               expanded:
                                                   _expandedRole == 'archivist',
                                               textColor: archText,
@@ -654,17 +746,8 @@ class _WritingOrchestratorOverlayState
                                           ],
                                         ),
                                       ),
-                                      if (_effortOptionsFor(
-                                        d.resolvedArchivistProviderId,
-                                        d.resolvedArchivistModelId,
-                                        fallback: const [
-                                          'none',
-                                          'low',
-                                          'medium',
-                                        ],
-                                      ) case final archEfforts
-                                          when archEfforts.isNotEmpty) ...[
-                                        const SizedBox(width: 8),
+                                      if (archEfforts.isNotEmpty) ...[
+                                        const SizedBox(width: 10),
                                         _EffortSegment(
                                           options: archEfforts,
                                           selected: _normalizeSelectedEffort(
@@ -672,6 +755,7 @@ class _WritingOrchestratorOverlayState
                                             archEfforts,
                                           ),
                                           accent: archAccent,
+                                          maxWidth: maxSegmentWidth,
                                           onSelect: widget
                                               .actions
                                               .onSetArchivistEffort,
@@ -679,52 +763,6 @@ class _WritingOrchestratorOverlayState
                                       ],
                                     ],
                                   ),
-                                if (d.archivistEnabled &&
-                                    widget.actions.onSetAutoIndexEnabled !=
-                                        null) ...[
-                                  const SizedBox(height: 8),
-                                  Divider(
-                                    height: 1,
-                                    color: WritingArchivistPalette.border(c)
-                                        .withValues(alpha: 0.6),
-                                  ),
-                                  const SizedBox(height: 7),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '写完 / 修订后后台自动增量入库',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: UiText.sans(
-                                            11,
-                                            color: c.muted,
-                                          ),
-                                        ),
-                                      ),
-                                      SizedBox(
-                                        height: 20,
-                                        child: Transform.scale(
-                                          scale: 0.72,
-                                          alignment: Alignment.centerRight,
-                                          child: Switch(
-                                            key: const Key(
-                                              'writing-orchestrator-auto-index-switch',
-                                            ),
-                                            value: d.autoIndexEnabled,
-                                            activeThumbColor: c.dark
-                                                ? const Color(0xFF191613)
-                                                : Colors.white,
-                                            activeTrackColor: archAccent,
-                                            onChanged: widget
-                                                .actions
-                                                .onSetAutoIndexEnabled,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
                               ],
                             ),
                           ),
@@ -892,58 +930,69 @@ class _EffortSegment extends StatelessWidget {
     required this.selected,
     required this.accent,
     required this.onSelect,
+    this.maxWidth,
   });
 
   final List<(String, String)> options;
   final String selected;
   final Color accent;
   final ValueChanged<String> onSelect;
+  final double? maxWidth;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
+    final row = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (id, label) in options)
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onSelect(id),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: selected == id
+                      ? accent.withValues(alpha: 0.18)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  label,
+                  style: UiText.sans(
+                    10.5,
+                    weight: selected == id
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: selected == id ? accent : c.faint,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
     return Container(
+      constraints: maxWidth == null
+          ? null
+          : BoxConstraints(maxWidth: maxWidth!),
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: c.dark ? const Color(0xFF101010) : c.control,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: c.border),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (id, label) in options)
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onSelect(id),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected == id
-                        ? accent.withValues(alpha: 0.18)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    label,
-                    style: UiText.sans(
-                      10.5,
-                      weight: selected == id
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                      color: selected == id ? accent : c.faint,
-                    ),
-                  ),
-                ),
-              ),
+      child: maxWidth == null
+          ? row
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: row,
             ),
-        ],
-      ),
     );
   }
 }

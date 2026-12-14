@@ -23,7 +23,7 @@ import '../../data/repositories/gallery_folder_repository.dart';
 import 'prompt_block_library_provider.dart';
 import '../../core/services/desktop_app_shutdown_service.dart';
 
-import 'proxy_settings_provider.dart';
+import '../../data/providers/proxy_settings_provider.dart';
 
 class RagStatus {
   const RagStatus({

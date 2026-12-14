@@ -479,7 +479,7 @@ class _TestExploreRunner extends ExploreRunRunner {
 class _ActiveBridgeNotifier extends _TestKritaBridgeNotifier {
   _ActiveBridgeNotifier() {
     state = const KritaBridgeState(
-      enabled: true,
+      kritaEnabled: true,
       activeRequestId: 'offline-test',
     );
   }

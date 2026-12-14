@@ -366,7 +366,6 @@ class ReadmeData {
           evolution: true,
         ),
       ],
-      generate: const ExploreGenerate(count: 1, cost: 0),
     );
   }
 

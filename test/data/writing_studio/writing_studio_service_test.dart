@@ -24,13 +24,139 @@ void main() {
     }
   });
 
+  group('WritingStudioService · 原稿保护', () {
+    const path = '正文/01_开篇.md';
+    late WritingProjectEntry project;
+
+    setUp(() async {
+      project = await service.createProject(name: '第一部');
+      await service.writeTextFile(project, path, 'original');
+    });
+
+    test('显式新建和路径别名都不能替换已有章节', () async {
+      const alias = '资料/../正文/01_开篇.md';
+      expect(await service.isExistingBodyChapter(project, alias), isTrue);
+      await expectLater(
+        service.createFreeDocument(
+          project,
+          name: '开篇',
+          kind: WritingFreeNodeKind.doc,
+          relativePath: alias,
+          initialContent: 'replacement',
+        ),
+        throwsA(isA<WritingWriteConflict>()),
+      );
+      expect(await service.readTextFile(project, path), 'original');
+    });
+
+    test('GBK 旧稿含 CRLF 时，自动修复和普通写回都保留原始字节', () async {
+      const bytes = [35, 32, 0xd6, 0xd0, 0xce, 0xc4, 13, 10];
+      final file = service.resolveSafeFile(project, path);
+      await file.writeAsBytes(bytes);
+      final report = await service.checkWorkspace(project, fix: true);
+      expect(report.fixedCount, 0);
+      expect(
+        report.issues.any((issue) => issue.message.contains('UTF-8')),
+        isTrue,
+      );
+      await expectLater(
+        service.writeTextFile(project, path, 'new'),
+        throwsA(isA<WritingWriteConflict>()),
+      );
+      expect(await file.readAsBytes(), bytes);
+    });
+
+    test('创建分卷后可切回直铺正文，两个卷各自续写', () async {
+      final book = await service.createBookNode(project, name: '续篇');
+      final original = await service.inspectWorkspace(
+        project,
+        world: project.name,
+      );
+      expect(original.chapters.single.relativePath, path);
+      expect(original.worlds, [project.name, book.bookKey]);
+      expect(
+        WritingStudioService.collectBookKeys(original.freeNodes),
+        unorderedEquals(original.worlds),
+      );
+      expect(
+        await service.createNextChapter(
+          project,
+          world: project.name,
+          title: '初见',
+        ),
+        '正文/02_初见.md',
+      );
+      expect(
+        await service.createNextChapter(
+          project,
+          world: book.bookKey,
+          title: '重逢',
+        ),
+        '正文/续篇/01_重逢.md',
+      );
+      final exported = await service.exportBook(project, world: project.name);
+      expect(exported.chapterCount, 2);
+      final text = await File(exported.txtPath).readAsString();
+      expect(text, contains('初见'));
+      expect(text, isNot(contains('重逢')));
+    });
+  });
+
   group('WritingStudioService · 项目创建与外部目录挂载', () {
+    test('跨层排序只修改树，新服务仍能按原路径取回文件', () async {
+      final project = await service.createProject(name: '排序');
+      final a = (await service.createFreeFolder(project, name: 'A')).created;
+      final b = (await service.createFreeFolder(project, name: 'B')).created;
+      final doc = await service.createFreeDocument(
+        project,
+        name: '线索.md',
+        kind: WritingFreeNodeKind.doc,
+        parentFolderId: a.id,
+      );
+      await service.writeTextFile(project, doc.relativePath, '原文');
+      await service.moveFreeNode(project, nodeId: b.id, targetIndex: 0);
+      await service.moveFreeNode(
+        project,
+        nodeId: doc.created.id,
+        targetIndex: 1,
+      );
+      final reopened = WritingStudioService(dataRoot: dataRoot);
+      final snap = await reopened.inspectWorkspace(project);
+      expect(snap.freeNodes.map((n) => n.id), [b.id, doc.created.id, a.id]);
+      expect(snap.freeNodes[1].relativePath, doc.relativePath);
+      expect(await reopened.readTextFile(project, doc.relativePath), '原文');
+      await reopened.moveFreeNode(project, nodeId: a.id, targetParentId: b.id);
+      await reopened.moveFreeNode(project, nodeId: b.id, targetParentId: a.id);
+      final persisted = await service.loadSavedFreeTree(project.id);
+      expect(persisted!.first.children.single.id, a.id);
+    });
+
     test('写作工坊 2.0 统一空白项目创建（零强制模板文件）与自由资料区 CRUD / 持久化', () async {
       final project = await service.createProject(
         name: '雾港夜行记',
         customParentDir: p.join(tempRoot.path, 'books'),
       );
-      expect(project.autoIndexEnabled, isTrue);
+      final legacy = WritingProjectEntry.fromJson({
+        ...project.toJson(),
+        'autoIndexEnabled': true,
+      });
+      expect(legacy.toJson(), isNot(contains('autoIndexEnabled')));
+      expect(legacy.archivistEnabled, project.archivistEnabled);
+      expect(project.noteLimit, 15000);
+      expect(
+        WritingProjectEntry.fromJson({
+          ...project.toJson(),
+          'noteLimit': 5000,
+        }).noteLimit,
+        15000,
+      );
+      expect(
+        WritingProjectEntry.fromJson({
+          ...project.toJson(),
+          'noteLimit': 9000,
+        }).noteLimit,
+        9000,
+      );
       final blankSnap = await service.inspectWorkspace(project);
       expect(blankSnap.personaPath, isNull);
       expect(blankSnap.notePath, isNull);
@@ -62,13 +188,17 @@ void main() {
       );
       final book = await service.createBookNode(project, name: '第一卷_雾港');
 
-      // 把草稿纸拖进「世界设定」分组，并折叠再展开
+      // 把草稿纸拖进「世界设定」分组，并折叠分组
       await service.moveFreeNode(
         project,
         nodeId: pad.created.id,
         targetParentId: folder.created.id,
       );
-      await service.toggleFreeFolderExpanded(project, folder.created.id);
+      await service.saveFolderExpansion(
+        await service.inspectWorkspace(project),
+        folder.created.id,
+        false,
+      );
       await service.renameFreeNode(project, doc.created.id, '主角档案');
 
       final snap = await service.inspectWorkspace(project, world: book.bookKey);
@@ -111,6 +241,88 @@ void main() {
           allowedIndexPaths: snap2.indexRelativePaths,
         ),
         throwsA(isA<StateError>()),
+      );
+    });
+
+    test('直铺作品与新增作品独立，兼容旧侧栏，保留自定限额和折叠排序', () async {
+      final project = await service.createProject(name: '直铺');
+      await service.createNextChapter(project, world: '直铺', title: '开篇');
+      await service.writeTextFile(project, 'note.md', '旧书记录');
+      await service.saveFreeTree(project.id, const [
+        WritingFreeNode(
+          id: 'file_note.md',
+          kind: WritingFreeNodeKind.scratchpad,
+          label: '旧书笔记',
+          relativePath: 'note.md',
+          wordLimit: 5000,
+        ),
+      ]);
+      final root = await service.inspectWorkspace(project);
+      expect(root.noteLimit, 15000);
+      expect(root.freeNodes.single.badgeText, '4/15000');
+      expect(await service.buildStatusText(project), isNot(contains('旧书记录')));
+      expect(
+        await service.readTextFile(project, root.notePath!),
+        contains('旧书记录'),
+      );
+      await service.createBookNode(project, name: '新书');
+      final other = project.copyWith(activeWorld: '新书');
+      final created = await service.createFreeDocument(
+        other,
+        name: '新书.md',
+        kind: WritingFreeNodeKind.scratchpad,
+        wordLimit: 7000,
+        initialContent: '独立记录',
+      );
+      expect(created.relativePath, '草稿纸/新书.md');
+      final current = await service.inspectWorkspace(other);
+      expect(current.noteLimit, 7000);
+      expect(current.noteCharCount, 4);
+      expect(current.freeNodes.last.children.single.wordLimit, 7000);
+      expect((await service.checkWorkspace(other)).noteLimit, 7000);
+      expect(await service.readTextFile(other, 'note.md'), '旧书记录');
+      await service.saveFolderExpansion(
+        current,
+        current.freeNodes.last.id,
+        false,
+      );
+      await service.writeTextFile(
+        other,
+        created.relativePath,
+        '独立记录2',
+        reason: WritingVersionReason.writer,
+      );
+      final updated = await service.inspectWorkspace(other);
+      expect(updated.freeNodes.last.expanded, isFalse);
+      expect(updated.freeNodes.last.children.single.badgeText, '5/7000');
+      expect(
+        (await service.inspectWorkspace(project, world: '直铺')).notePath,
+        'note.md',
+      );
+    });
+
+    test('系列模板的草稿按书创建，软上限不截断、不算校验错误', () async {
+      final project = await service.createProject(
+        name: '长篇',
+        kind: WritingProjectKind.series,
+        initialWorldName: '卷一',
+        createStarterScaffold: true,
+      );
+      final snap = await service.inspectWorkspace(project);
+      expect(snap.notePath, '草稿纸/卷一.md');
+      final text = '记' * 15000;
+      final overLimit = '$text尾';
+      await service.writeTextFile(project, snap.notePath!, text);
+      expect((await service.checkWorkspace(project)).noteOverLimit, isFalse);
+      await service.writeTextFile(project, snap.notePath!, overLimit);
+      final report = await service.checkWorkspace(project, fix: true);
+      expect(report.ok, isTrue);
+      expect(report.noteOverLimit, isTrue);
+      expect(report.noteChars, 15001);
+      expect(await service.readTextFile(project, snap.notePath!), overLimit);
+      expect(
+        await service.buildStatusText(project),
+        isNot(contains(overLimit)),
       );
     });
 
@@ -166,19 +378,45 @@ void main() {
       expect(snap.chapters[0].indexed, isTrue);
       expect(snap.chapters[1].indexed, isFalse);
 
-      // 切片备稿：包含人设、note、大纲当前节与上章末尾
-      final prep = await service.buildPrepText(
-        project,
-        world: '奈落',
-        outlineQueries: const ['第一部'],
-        indexQueries: const ['人物'],
-        tailLines: 10,
+      // 旧的共用 note.md 仅保留在侧栏，挂载和查询均不替作者分配给任意作品。
+      expect(snap.notePath, isNull);
+      expect(snap.noteTarget, '草稿纸/奈落.md');
+      expect(snap.workspaceTreeMapText, isNot(contains('note.md')));
+      final oldNote = snap.freeNodes.singleWhere(
+        (n) => n.relativePath == 'note.md',
       );
-      expect(prep, contains('主角基准设定'));
-      expect(prep, contains('当前计划：推进第一部'));
-      expect(prep, contains('电梯停在了十三层'));
-      expect(prep, contains('第一部走向说明'));
-      expect(prep, contains('银发（01:3）'));
+      expect(oldNote.kind, WritingFreeNodeKind.doc);
+      expect(oldNote.label, 'note.md');
+      expect(
+        (await service.searchFiles(project, '推进第一部', world: '奈落')).hitCount,
+        0,
+      );
+      expect(
+        await service.buildStatusText(project, world: '奈落'),
+        isNot(contains('当前计划：推进第一部')),
+      );
+      expect(await Directory(p.join(extDir.path, '草稿纸')).exists(), isFalse);
+      expect(await service.readTextFile(project, 'note.md'), '当前计划：推进第一部\n');
+
+      final toc = await service.buildTocText(project, world: '奈落');
+      expect(toc, contains('第一部：初入深渊'));
+      expect(toc, contains('人物'));
+      expect(toc, isNot(contains('第一部走向说明')));
+      for (final (path, line, fact) in [
+        (snap.personaPath!, 2, '主角基准设定'),
+        (snap.outlinePath!, 2, '第一部走向说明'),
+        (snap.indexPath!, 4, '银发（01:3）'),
+        (snap.chapters.last.relativePath, 3, '电梯停在了十三层'),
+      ]) {
+        final slice = await service.readLinesFormatted(
+          project,
+          path,
+          startLine: line,
+          endLine: line,
+        );
+        expect(slice.formatted, contains(fact));
+        expect(slice.formatted.split('\n'), hasLength(2));
+      }
     });
   });
 
@@ -209,6 +447,7 @@ void main() {
         '正文/01_测试章.md',
         '大纲.md',
         'note.md',
+        '草稿纸/奈落.md',
         '../escape.md',
         '资料/../正文/01_测试章.md',
         '资料/archive.zip',
@@ -228,7 +467,7 @@ void main() {
   });
 
   group('WritingStudioService · 校验修复、搜索、Diff 与原生 EPUB/TXT 导出', () {
-    test('检测 BOM / CRLF / note 超限 / 跳号，fix=true 自动修复编码与行尾', () async {
+    test('检测 BOM / CRLF / 跳号，旧的 5000 字草稿限制不再生效', () async {
       final project = await service.createProject(
         name: '格式测试',
         kind: WritingProjectKind.singleBook,
@@ -254,7 +493,7 @@ void main() {
       expect(before.issues.any((i) => i.message.contains('BOM')), isTrue);
       expect(before.issues.any((i) => i.message.contains('CRLF')), isTrue);
       expect(before.issues.any((i) => i.message.contains('断档')), isTrue);
-      expect(before.issues.any((i) => i.message.contains('5000')), isTrue);
+      expect(before.noteOverLimit, isFalse);
 
       final after = await service.checkWorkspace(project, fix: true);
       expect(after.fixedCount, greaterThanOrEqualTo(1));
@@ -318,51 +557,88 @@ void main() {
       expect(names, contains('OEBPS/chap_002.xhtml'));
     });
 
-    test('真实工作区只读挂载自检（若本机存在 E:/A.I/Novel 则验证扫描与切片备稿，零写入）', () async {
-      final realDir = Directory('E:/A.I/Novel');
-      if (!await realDir.exists()) return;
+    test('多世界长篇按需查阅，状态和草稿按作品隔离', () async {
+      final realDir = Directory(p.join(tempRoot.path, 'series'));
+      for (final name in ['伊奥斯', '奈落', '忘忧夜市', '泊舟']) {
+        await Directory(
+          p.join(realDir.path, '正文', name),
+        ).create(recursive: true);
+      }
+      for (final name in ['大纲', '资料']) {
+        await Directory(p.join(realDir.path, name)).create();
+      }
+      await File(p.join(realDir.path, 'mio.md')).writeAsString('# 主角');
+      await File(p.join(realDir.path, 'note.md')).writeAsString('原共用计划');
+      await Directory(p.join(realDir.path, '草稿纸')).create();
+      await File(p.join(realDir.path, '草稿纸', '奈落.md')).writeAsString('奈落写作计划');
+      await File(p.join(realDir.path, '草稿纸', '泊舟.md')).writeAsString('泊舟写作计划');
+      await File(p.join(realDir.path, '大纲', '奈落.md')).writeAsString(
+        [
+          for (var part = 1; part <= 8; part++)
+            '## 第${"一二三四五六七八"[part - 1]}部　形式（${(part * 10 - 9).toString().padLeft(2, "0")}–${part * 10}）\n概要',
+        ].join('\n'),
+      );
+      await File(
+        p.join(realDir.path, '资料', '奈落.md'),
+      ).writeAsString('已收录：01–80\n\n## 人物\n- 主角（01:3）\n');
+      for (var n = 1; n <= 80; n++) {
+        await File(
+          p.join(
+            realDir.path,
+            '正文',
+            '奈落',
+            '${n.toString().padLeft(2, "0")}_夜航.md',
+          ),
+        ).writeAsString('星光落在船头。\n' * 720);
+      }
 
       final project = await service.mountExternalFolder(realDir.path);
       expect(project.kind, WritingProjectKind.series);
       final snap = await service.inspectWorkspace(project, world: '奈落');
       expect(snap.worlds, containsAll(['伊奥斯', '奈落', '忘忧夜市', '泊舟']));
       expect(snap.personaPath, 'mio.md');
-      expect(snap.notePath, 'note.md');
+      expect(snap.notePath, '草稿纸/奈落.md');
+      expect(
+        snap.workspaceTreeMapText,
+        contains('[scratchpad] 草稿纸/奈落.md (6/15000)'),
+      );
+      expect(snap.workspaceTreeMapText, isNot(contains('草稿纸/泊舟.md')));
       expect(snap.outlinePath, '大纲/奈落.md');
       expect(snap.indexPath, '资料/奈落.md');
       expect(snap.chapters.length, greaterThanOrEqualTo(75));
       expect(snap.indexedChapterCount, greaterThanOrEqualTo(75));
       expect(snap.parts.length, 8);
 
-      final prep = await service.buildPrepText(
+      final note = await service.readLinesFormatted(
         project,
-        world: '奈落',
-        outlineQueries: const ['形式'],
-        indexQueries: const ['人物'],
-        tailLines: 20,
+        snap.notePath!,
+        endLine: 1,
       );
-      expect(prep, contains('mio.md'));
-      expect(prep, contains('note.md'));
+      expect(note.formatted, contains('奈落写作计划'));
+      expect(note.formatted, isNot(contains('泊舟写作计划')));
+      expect(note.formatted, isNot(contains('原共用计划')));
+      final hits = await service.searchFiles(project, '写作计划', world: '泊舟');
+      expect(hits.locations.single.relativePath, '草稿纸/泊舟.md');
+      final status = await service.buildStatusText(project, world: '泊舟');
+      expect(status, contains('草稿纸/泊舟.md：6/15000'));
+      expect(status, isNot(contains('草稿纸/奈落.md')));
       expect(
-        prep.length,
+        status.length + note.formatted.length,
         lessThan(snap.totalWords ~/ 4),
-        reason: '切片备稿应远小于 40 万字全书',
+        reason: '概况与按需查阅的片段应远小于 40 万字全书',
       );
     });
 
-    test('registry 持久化保留自选系统字体、引擎分栏、分屏状态与全局/项目文风指令', () async {
+    test('registry 持久化保留自选系统字体、引擎分栏、分屏状态、主笔前后指令与旧项目数据', () async {
       final project = (await service.createProject(
         name: '偏好回环测试',
-      )).copyWith(
-        autoIndexEnabled: false,
-        styleInstruction: '冷峻第三人称',
-        lastOpenedDocPath: '正文/01_一.md',
-      );
+      )).copyWith(styleInstruction: '冷峻第三人称', lastOpenedDocPath: '正文/01_一.md');
       await service.saveRegistry(
         projects: [project],
         activeProjectId: project.id,
         docFontFamily: 'SimSun',
         engineMode: WritingEngineMode.nai,
+        writerPromptPrefix: '以当代为背景',
         globalStyleInstruction: '少用感叹号',
         splitViewEnabled: true,
         splitRatio: 0.42,
@@ -372,10 +648,14 @@ void main() {
       expect(loaded.activeProjectId, project.id);
       expect(loaded.docFontFamily, 'SimSun');
       expect(loaded.engineMode, WritingEngineMode.nai);
+      expect(loaded.writerPromptPrefix, '以当代为背景');
       expect(loaded.globalStyleInstruction, '少用感叹号');
       expect(loaded.splitViewEnabled, isTrue);
       expect(loaded.splitRatio, closeTo(0.42, 0.001));
-      expect(loaded.projects.first.autoIndexEnabled, isFalse);
+      expect(
+        loaded.projects.first.toJson(),
+        isNot(contains('autoIndexEnabled')),
+      );
       expect(loaded.projects.first.styleInstruction, '冷峻第三人称');
       expect(loaded.projects.first.lastOpenedDocPath, '正文/01_一.md');
     });

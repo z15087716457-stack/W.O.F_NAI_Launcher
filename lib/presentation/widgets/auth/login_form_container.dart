@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/auth_feature_flags.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../providers/auth_mode_provider.dart';
-import '../../providers/guest_session_provider.dart';
+import '../../../data/providers/guest_session_provider.dart';
 import 'auth_mode_switcher.dart';
 import 'credentials_login_form.dart';
 import 'entry_controls.dart';

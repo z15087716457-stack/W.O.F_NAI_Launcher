@@ -7,7 +7,7 @@ import '../../../core/services/desktop_app_shutdown_service.dart';
 import '../../../data/datasources/remote/nai_image_enhancement_api_service.dart';
 import '../../../data/models/image/image_operation.dart';
 import '../image_generation_provider.dart';
-import '../auth_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../image_save_settings_provider.dart';
 import '../subscription_provider.dart';
 import '../../screens/generation/widgets/canvas/canvas_feed_layout.dart';

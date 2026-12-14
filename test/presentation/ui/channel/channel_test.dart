@@ -161,6 +161,8 @@ void main() {
     testWidgets('模式、分组卡片、专属视角、浓淡、开关都回调', (t) async {
       final calls = await pumpChannel(t);
       await _openDisplay(t);
+      expect(find.byKey(const Key('channel-settings')), findsNothing);
+      await tapKey(t, 'gen-channel-details');
       expect(find.byKey(const Key('channel-settings')), findsOneWidget);
       expect(
         t.getSize(find.byKey(const Key('gen-display-popover'))).width,
@@ -217,6 +219,8 @@ void main() {
         ),
       );
       await _openDisplay(t);
+      expect(find.byKey(const Key('channel-settings')), findsNothing);
+      await tapKey(t, 'gen-channel-details');
       await _tapCard(t, ChannelTheme.level0);
       expect(calls.last, contains('pool: [oneillColony, sunkenMegacity]'));
       final n = calls.length;
@@ -244,6 +248,8 @@ void main() {
         settings: channelSettings(mode: ChannelMode.off),
       );
       await _openDisplay(t);
+      expect(find.byKey(const Key('channel-settings')), findsNothing);
+      await tapKey(t, 'gen-channel-details');
       expect(find.text('关闭后保留现在的像素底纹'), findsOneWidget);
       final n = calls.length;
       await t.tap(
@@ -260,6 +266,8 @@ void main() {
     testWidgets('生成中不显示“动画已暂停”', (t) async {
       await pumpChannel(t, generating: true);
       await _openDisplay(t);
+      expect(find.byKey(const Key('channel-settings')), findsNothing);
+      await tapKey(t, 'gen-channel-details');
       expect(find.text('生成中 · 动画已暂停'), findsNothing);
     });
   });

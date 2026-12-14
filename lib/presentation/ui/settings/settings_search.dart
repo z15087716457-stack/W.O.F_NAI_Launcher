@@ -93,6 +93,7 @@ String settingTitle(BuildContext context, SettingKey k) {
     SettingKey.seedInputNoise => l.set_upInputNoise,
     SettingKey.seedLatentNoise => l.set_upLatentNoise,
     SettingKey.kritaBridge => l.set_brKrita,
+    SettingKey.agentBridge => l.set_brLocal,
     SettingKey.agentExternalGuidance => l.set_brGuidance,
     SettingKey.comfyEnabled => l.set_brComfyEnable,
     SettingKey.comfyUrl => l.set_brComfyUrl,
@@ -166,6 +167,7 @@ String settingSection(BuildContext context, SettingKey k) {
     SettingKey.seedInputNoise ||
     SettingKey.seedLatentNoise => 'SeedVR2',
     SettingKey.kritaBridge => 'Krita',
+    SettingKey.agentBridge ||
     SettingKey.agentExternalGuidance => l.set_brAgents,
     SettingKey.comfyEnabled || SettingKey.comfyUrl => 'ComfyUI',
     SettingKey.proxyEnabled ||
@@ -223,6 +225,7 @@ const _synonyms = <SettingKey, String>{
   SettingKey.opusLowWarning: 'opus v5 battery low 电池 低电量',
   SettingKey.opusLowThreshold: 'opus v5 battery low 电池 低电量',
   SettingKey.opusCapsule: 'opus v5 battery header capsule 电池 胶囊',
+  SettingKey.agentBridge: 'bridge external agent mcp codex 外部 桥接 接管',
   SettingKey.agentExternalGuidance:
       'external agent mcp guidance instructions skills prompt 外部 指引 提示词',
   SettingKey.themeMode: 'dark light theme',

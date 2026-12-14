@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/network/dio_client.dart';
 import 'package:nai_launcher/core/network/nai_auth_transport.dart';
-import 'package:nai_launcher/presentation/providers/proxy_settings_provider.dart';
+import 'package:nai_launcher/data/providers/proxy_settings_provider.dart';
 
 void main() {
   test('login and generation adapters follow the configured proxy', () async {

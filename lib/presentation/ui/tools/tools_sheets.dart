@@ -763,7 +763,13 @@ class _ToolsUpscaleSheetState extends State<ToolsUpscaleSheet> {
           tone: ToolsButtonTone.primary,
           onTap: canRun ? a.onRun : null,
           cost: d.cost == null ? null : ToolsButtonCost(d.cost!),
-          children: [Text(l.tools_upscale)],
+          children: [
+            Text(switch (d.backend) {
+              'local' => l.navShell_task_localUpscale,
+              'novelai' => l.navShell_task_cloudUpscale,
+              _ => l.tools_upscale,
+            }),
+          ],
         ),
       ],
     );

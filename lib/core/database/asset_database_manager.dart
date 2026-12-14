@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:nai_launcher/core/utils/app_support_directory.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../utils/app_bundle_paths.dart';
 import '../utils/app_logger.dart';
 import 'dictionary_data_store.dart';
 
@@ -24,7 +25,10 @@ class AssetDatabaseManager {
   static const String _manifestAsset = 'assets/databases/manifest.json';
 
   String? _tagCatalogDbPath;
-  String? _cooccurrenceDbPath;
+  late Map<String, dynamic> _databases;
+  late Directory _assetDbDir;
+  Future<String>? _cooccurrenceInstallation;
+  bool _cooccurrenceInstalled = false;
   String? _tagWikiDbPath;
   Future<String>? _wikiInstallation;
   String? _tagSemanticsDbPath;
@@ -41,7 +45,7 @@ class AssetDatabaseManager {
     return _dictionaryStore!;
   }
 
-  String get cooccurrenceDbPath => _requirePath(_cooccurrenceDbPath);
+  String get cooccurrenceDbPath => p.join(_assetDbDir.path, cooccurrenceDb);
 
   static Future<void> initialize() {
     if (_initialized) return Future.value();
@@ -59,7 +63,8 @@ class AssetDatabaseManager {
     _initialized = false;
     _initialization = null;
     _instance._tagCatalogDbPath = null;
-    _instance._cooccurrenceDbPath = null;
+    _instance._cooccurrenceInstallation = null;
+    _instance._cooccurrenceInstalled = false;
     _instance._tagWikiDbPath = null;
     _instance._wikiInstallation = null;
     _instance._tagSemanticsDbPath = null;
@@ -67,8 +72,35 @@ class AssetDatabaseManager {
     _instance._dictionaryStore = null;
   }
 
-  /// The wiki is only copied when a tag article is opened. Search startup
-  /// therefore does not have to hash or install another 50 MB database.
+  // Wiki、语义与共现库只在首次查询时安装，共用启动时读取的清单。
+  Future<String> _installOnDemand(
+    String name,
+    Map<String, Set<String>> tables,
+  ) async {
+    final target = p.join(_assetDbDir.path, name);
+    await _install(
+      fileName: name,
+      targetPath: target,
+      metadata: _databases[name] as Map<String, dynamic>,
+      requiredTables: tables,
+    );
+    return target;
+  }
+
+  Future<String> ensureCooccurrenceDb() async {
+    await initialize();
+    if (_cooccurrenceInstalled) return cooccurrenceDbPath;
+    return _cooccurrenceInstallation ??=
+        _installOnDemand(cooccurrenceDb, const {
+              'cooccurrences': {'tag1', 'tag2', 'count'},
+            })
+            .then((path) {
+              _cooccurrenceInstalled = true;
+              return path;
+            })
+            .whenComplete(() => _cooccurrenceInstallation = null);
+  }
+
   Future<String> ensureTagWikiDb() async {
     if (_tagWikiDbPath case final path?) {
       return _dictionaryStore?.activePath(DictionaryKind.wiki) ?? path;
@@ -80,23 +112,10 @@ class AssetDatabaseManager {
   }
 
   Future<String> _installWiki() async {
-    final appDir = await getApplicationSupportDirectory();
-    final assetDbDir = Directory(p.join(appDir.path, 'asset_databases'));
-    await assetDbDir.create(recursive: true);
-    final manifest =
-        jsonDecode(await rootBundle.loadString(_manifestAsset))
-            as Map<String, dynamic>;
-    final databases = manifest['databases'] as Map<String, dynamic>;
-    final targetPath = p.join(assetDbDir.path, tagWikiDb);
-    await _install(
-      fileName: tagWikiDb,
-      targetPath: targetPath,
-      metadata: Map<String, dynamic>.from(databases[tagWikiDb] as Map),
-      requiredTables: const {
-        'metadata': {'key', 'value'},
-        'wiki_pages': {'tag', 'body', 'source_url'},
-      },
-    );
+    final targetPath = await _installOnDemand(tagWikiDb, const {
+      'metadata': {'key', 'value'},
+      'wiki_pages': {'tag', 'body', 'source_url'},
+    });
     _tagWikiDbPath = targetPath;
     return _dictionaryStore!.resolve(DictionaryKind.wiki, targetPath);
   }
@@ -112,34 +131,20 @@ class AssetDatabaseManager {
   }
 
   Future<String> _installSemantics() async {
-    final appDir = await getApplicationSupportDirectory();
-    final directory = Directory(p.join(appDir.path, 'asset_databases'));
-    await directory.create(recursive: true);
-    final manifest =
-        jsonDecode(await rootBundle.loadString(_manifestAsset))
-            as Map<String, dynamic>;
-    final databases = manifest['databases'] as Map<String, dynamic>;
-    final targetPath = p.join(directory.path, tagSemanticsDb);
-    await _install(
-      fileName: tagSemanticsDb,
-      targetPath: targetPath,
-      metadata: Map<String, dynamic>.from(databases[tagSemanticsDb] as Map),
-      requiredTables: const {
-        'metadata': {'key', 'value'},
-        'tag_semantics': {
-          'tag',
-          'synonyms_zh',
-          'core_zh',
-          'summary_zh',
-          'category',
-          'source_post_count',
-          'sensitive',
-          'source_row',
-          'source_row_sha256',
-        },
+    return _tagSemanticsDbPath = await _installOnDemand(tagSemanticsDb, const {
+      'metadata': {'key', 'value'},
+      'tag_semantics': {
+        'tag',
+        'synonyms_zh',
+        'core_zh',
+        'summary_zh',
+        'category',
+        'source_post_count',
+        'sensitive',
+        'source_row',
+        'source_row_sha256',
       },
-    );
-    return _tagSemanticsDbPath = targetPath;
+    });
   }
 
   static Future<void> _initialize() async {
@@ -152,6 +157,8 @@ class AssetDatabaseManager {
             as Map<String, dynamic>;
     final databases = manifest['databases'] as Map<String, dynamic>;
 
+    _instance._databases = databases;
+    _instance._assetDbDir = assetDbDir;
     final catalogPath = p.join(assetDbDir.path, tagCatalogDb);
     await _install(
       fileName: tagCatalogDb,
@@ -171,19 +178,32 @@ class AssetDatabaseManager {
     await store.resolve(DictionaryKind.tags, catalogPath);
     await _migrateLegacyAutocompleteData(appDir, assetDbDir);
 
-    final cooccurrencePath = p.join(assetDbDir.path, cooccurrenceDb);
-    await _install(
-      fileName: cooccurrenceDb,
-      targetPath: cooccurrencePath,
-      metadata: Map<String, dynamic>.from(databases[cooccurrenceDb] as Map),
-      requiredTables: const {
-        'cooccurrences': {'tag1', 'tag2', 'count'},
-      },
-    );
-    _instance._cooccurrenceDbPath = cooccurrencePath;
-
     await _removeLegacyTranslationDatabase(assetDbDir);
     AppLogger.i('Asset databases initialized', 'AssetDatabaseManager');
+  }
+
+  /// Windows 包中的数据库已是独立文件，直接复制可避免整库进入 Dart 堆。
+  @visibleForTesting
+  static Future<void> extractDatabase(
+    String fileName,
+    File destination, {
+    required String? windowsDirectory,
+  }) async {
+    final asset = 'assets/databases/$fileName';
+    if (windowsDirectory != null) {
+      final source = File(
+        p.join(windowsDirectory, 'data', 'flutter_assets', asset),
+      );
+      if (await source.exists()) {
+        await source.copy(destination.path);
+        return;
+      }
+    }
+    final bytes = await rootBundle.load(asset);
+    await destination.writeAsBytes(
+      bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+      flush: true,
+    );
   }
 
   static Future<void> _install({
@@ -235,10 +255,12 @@ class AssetDatabaseManager {
     final backup = File('$targetPath.backup');
     await temp.deleteIfExists();
     try {
-      final bytes = await rootBundle.load('assets/databases/$fileName');
-      await temp.writeAsBytes(
-        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-        flush: true,
+      await extractDatabase(
+        fileName,
+        temp,
+        windowsDirectory: Platform.isWindows
+            ? AppBundlePaths.executableDirectory
+            : null,
       );
       final actualHash = await sha256.bind(temp.openRead()).first;
       if (actualHash.toString() != expectedHash) {
@@ -403,8 +425,7 @@ class AssetDatabaseManager {
   }
 
   Future<Database> openCooccurrenceDatabase() async {
-    await AssetDatabaseManager.initialize();
-    return _openReadOnlyDatabase(cooccurrenceDbPath, 'cooccurrence');
+    return _openReadOnlyDatabase(await ensureCooccurrenceDb(), 'cooccurrence');
   }
 
   Future<Database> _openReadOnlyDatabase(String path, String name) async {
@@ -417,7 +438,7 @@ class AssetDatabaseManager {
 
   Future<bool> checkDatabasesExist() async =>
       await File(tagCatalogDbPath).exists() &&
-      await File(cooccurrenceDbPath).exists();
+      (!_cooccurrenceInstalled || await File(cooccurrenceDbPath).exists());
 
   Future<Map<String, dynamic>> getDatabaseInfo() async {
     Future<Map<String, dynamic>> info(String path) async {

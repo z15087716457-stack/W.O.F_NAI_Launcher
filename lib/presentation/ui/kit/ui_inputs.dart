@@ -10,16 +10,18 @@ import 'ui_lib_controls.dart';
 import 'ui_text.dart';
 
 /// 搜索框：控件底、圆角 9（[height] 32 时圆角 7）；聚焦时抬起底 + 强调色环。
-/// 停 300ms 回调；有字时尾部是清除，空着且没聚焦时显示 “/” 键帽。Esc 先清空、再失焦。
+/// 停 300ms 回调；有字时尾部是清除，页面绑定了快捷键时，空框未聚焦才显示 “/” 键帽。Esc 先清空、再失焦。
 /// [value] 是外部当前值：外部修改会取消待提交搜索；确认上次提交的同值不会覆盖后续输入。
 class UiSearchField extends StatefulWidget {
   const UiSearchField({
     super.key,
     required this.value,
     required this.hint,
+    this.hintColor,
     required this.onChanged,
     this.onSubmitted,
     this.debounce = const Duration(milliseconds: 300),
+    this.showSlashHint = false,
     this.focusNode,
     this.height = 36,
     this.enabled = true,
@@ -28,9 +30,11 @@ class UiSearchField extends StatefulWidget {
 
   final String value;
   final String hint;
+  final Color? hintColor;
   final ValueChanged<String> onChanged;
   final ValueChanged<String>? onSubmitted;
   final Duration debounce;
+  final bool showSlashHint;
   final FocusNode? focusNode;
   final double height;
   final bool enabled;
@@ -123,7 +127,11 @@ class _UiSearchFieldState extends State<UiSearchField> {
           child: Row(
             spacing: small ? 7 : 8,
             children: [
-              UiGlyph(UiGlyphs.search, size: 15, color: c.faint),
+              UiGlyph(
+                UiGlyphs.search,
+                size: 15,
+                color: widget.hintColor ?? c.faint,
+              ),
               Expanded(
                 child: Focus(
                   onKeyEvent: (_, e) {
@@ -148,7 +156,10 @@ class _UiSearchFieldState extends State<UiSearchField> {
                     cursorHeight: 15,
                     decoration: uiBareDecoration(
                       hintText: widget.hint,
-                      hintStyle: UiText.sans(small ? 12.5 : 13, color: c.faint),
+                      hintStyle: UiText.sans(
+                        small ? 12.5 : 13,
+                        color: widget.hintColor ?? c.faint,
+                      ),
                     ),
                     onChanged: _changed,
                     onSubmitted: (v) => _submit(v, confirmed: true),
@@ -166,7 +177,7 @@ class _UiSearchFieldState extends State<UiSearchField> {
                     _submit('');
                   },
                 )
-              else if (!on)
+              else if (!on && widget.showSlashHint)
                 const UiKeycap('/'),
             ],
           ),

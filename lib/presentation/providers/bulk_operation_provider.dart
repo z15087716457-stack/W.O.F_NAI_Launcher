@@ -10,7 +10,7 @@ import '../../core/database/datasources/gallery_data_source.dart';
 import '../../core/utils/app_logger.dart';
 import '../../data/models/gallery/local_image_record.dart';
 import '../../data/services/bulk_operation_service.dart';
-import '../../data/services/gallery/gallery_delete_pool_store.dart';
+import '../../data/services/gallery/gallery_trash_service.dart';
 import '../../core/utils/undo_redo_history.dart';
 import '../../l10n/app_localizations.dart';
 import 'collection_provider.dart';
@@ -161,8 +161,8 @@ class _BulkDeleteCommand extends HistoryCommand {
     if (deletable.isEmpty) return;
 
     final dataSource = await _getDataSource();
-    await dataSource.batchMarkAsDeleted(deletable);
-    await const GalleryDeletePoolStore().addAll(deletable);
+    await GalleryTrashService(restoreIndex: dataSource.batchRestoreDeleted)
+        .delete(deletable, markDeleted: dataSource.batchMarkAsDeleted);
 
     // 与首次删除一致：内存列表即时移除（redo 后图同样立即消失）
     try {
@@ -181,10 +181,8 @@ class _BulkDeleteCommand extends HistoryCommand {
   Future<void> undo() async {
     // 撤销：出池 + DB 恢复 is_deleted=0（文件仍在盘上，refresh 后回列表）
     final dataSource = await _getDataSource();
-    await const GalleryDeletePoolStore().restore(
-      _imagePaths,
-      () => dataSource.batchRestoreDeleted(_imagePaths),
-    );
+    await GalleryTrashService(restoreIndex: dataSource.batchRestoreDeleted)
+        .undoDelete(_imagePaths);
     // 解除防复活屏，refresh 后恢复的图才能回到列表
     try {
       await _ref

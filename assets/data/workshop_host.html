@@ -1,0 +1,220 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; worker-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
+<style>html,body,iframe{margin:0;width:100%;height:100%;border:none;display:block}</style>
+<iframe title="Workshop" sandbox="allow-scripts"></iframe>
+<script>
+// Only this document has a host bridge. The sandbox renders a restricted
+// vocabulary and never evaluates a project script on the UI thread.
+function initPage({script, state, settings, dark, messages, steps, pictures = {}, authoring = false, record = false, view = {}}) {
+  const trace = []
+  async function keep(action, next, change) {
+    const event = {action, view:next, ...change}
+    if (steps) { if (record) trace.push(event); return }
+    if ((record || change) && await host(record ? event : change) !== true) throw Error(messages.rejected)
+  }
+  const root = document.querySelector('main')
+  const status = document.querySelector('aside')
+  document.documentElement.className = dark ? 'dark' : 'light'
+  const object = x => x && typeof x === 'object' && !Array.isArray(x)
+  const markup = new Set(('main section article header footer nav div span p strong b em i small br hr h1 h2 h3 h4 h5 h6 pre code blockquote details summary ul ol li dl dt dd table caption thead tbody tfoot tr th td figure figcaption img form fieldset legend label input button select optgroup option textarea output progress meter time style svg g rect line circle ellipse path polygon polyline text tspan defs linearGradient radialGradient stop').split(' '))
+  const attrs = new Set(('class style title role aria-label aria-pressed data-action data-picture name type value checked disabled placeholder min max step maxlength rows cols selected open readonly colspan rowspan width height alt viewBox x y x1 y1 x2 y2 cx cy r rx ry d points fill opacity transform stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray font-size text-anchor offset stop-color').split(' '))
+  function page(html) {
+    if (typeof html !== 'string' || !html.trim()) throw Error(messages.invalid)
+    const template = document.createElement('template')
+    template.innerHTML = html
+    for (const el of template.content.querySelectorAll('*')) {
+      const tag = el.localName
+      if (!markup.has(tag) || (tag === 'input' &&
+          !/^(text|number|range|checkbox|radio|color|date|time)$/.test(el.type))) {
+        el.remove()
+        continue
+      }
+      for (const attr of Array.from(el.attributes)) {
+        if (tag === 'img' && attr.name === 'src' && Object.hasOwn(pictures, attr.value)) {
+          el.src = pictures[attr.value]
+          continue
+        }
+        if (tag === 'img' && attr.name === 'src' &&
+            /^data:image\/(png|jpeg|webp|gif);base64,/i.test(attr.value)) continue
+        if (!attrs.has(attr.name) || (attr.name === 'name' && !['input','select','textarea'].includes(tag))) el.removeAttribute(attr.name)
+      }
+      if (tag === 'button') el.type = 'button'
+    }
+    if (!template.content.textContent.trim() && !template.content.querySelector('img,svg,input,button')) throw Error(messages.invalid)
+    return template.content
+  }
+
+  function evaluate(current, action, local = view) {
+    return new Promise((resolve, reject) => {
+      const code = '"use strict"; onmessage=({data:{state,settings,action,dark,view}})=>{' +
+        'const escape=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll(String.fromCharCode(34),"&quot;").replaceAll(String.fromCharCode(39),"&#39;");' +
+        'postMessage(JSON.stringify((()=>{\n' + script + '\n})(),(k,v)=>{if(typeof v==="number"&&!Number.isFinite(v))throw Error();return v}));}'
+      const url = URL.createObjectURL(new Blob([code], {type:'text/javascript'}))
+      const worker = new Worker(url)
+      URL.revokeObjectURL(url)
+      function finish(error, value) {
+        clearTimeout(timer)
+        worker.terminate()
+        if (error) reject(Error(error))
+        else resolve(value)
+      }
+      const timer = setTimeout(() => finish(messages.timeout), 900)
+      worker.onerror = e => { e.preventDefault(); finish(messages.invalid) }
+      worker.onmessage = ({data}) => {
+        if (typeof data !== 'string') return finish(messages.invalid)
+        try { finish(null, JSON.parse(data)) } catch { finish(messages.invalid) }
+      }
+      worker.postMessage({state:current, settings, action, dark, view:local})
+    })
+  }
+
+  let pending
+  addEventListener('message', e => {
+    if (e.source === parent && pending) pending(e.data)
+  })
+  function host(request) {
+    return new Promise(resolve => {
+      pending = resolve
+      parent.postMessage(request, '*')
+    }).finally(() => { pending = null })
+  }
+
+  async function execute(action, picture = false) {
+    if (root.inert) return
+    root.inert = true
+    status.hidden = true
+    try {
+      if (!action) {
+        root.replaceChildren(page(await evaluate(state, null)))
+        return
+      }
+      if (picture) {
+        if (!authoring || steps) throw Error(messages.invalid)
+        const file = await host('pickArtwork')
+        if (!file) return
+        pictures[file.id] = file.src
+        action.picture = file.id
+      }
+      const result = await evaluate(state, action)
+      if (typeof result?.error === 'string') throw Error(result.error)
+      if (object(result?.view) && !('state' in result)) {
+        const next = page(await evaluate(state, null, result.view))
+        await keep(action, result.view)
+        view = result.view
+        root.replaceChildren(next)
+        return action.id
+      }
+      if (!object(result?.state) || typeof result.label !== 'string' || !result.label.trim())
+        throw Error(messages.invalid)
+      if (JSON.stringify(result.state) === JSON.stringify(state)) return
+      // Verify the resulting view before requesting a durable commit.
+      const local = object(result.view) ? result.view : view
+      const next = page(await evaluate(result.state, null, local))
+      await keep(action, local, {state:result.state, label:result.label.trim()})
+      view = local
+      state = result.state
+      root.replaceChildren(next)
+      return result.label.trim()
+    } catch (e) {
+      status.textContent = e.message || messages.invalid
+      status.hidden = false
+    } finally { root.inert = false }
+  }
+  root.addEventListener('submit', e => e.preventDefault())
+  function submit(button, values = {}) {
+    const fields = Object.create(null)
+    for (const field of (button.closest('form') || root).querySelectorAll('input[name],select[name],textarea[name]')) {
+      if (field.disabled) continue
+      if (Object.hasOwn(values, field.name)) {
+        if (field.type === 'checkbox') field.checked = values[field.name] === true
+        else if (field.type === 'radio') field.checked = field.value === values[field.name]
+        else field.value = values[field.name]
+      }
+      if (field.type === 'radio' && !field.checked) continue
+      fields[field.name] = field.type === 'checkbox' ? field.checked : field.value
+    }
+    return execute({id:button.dataset.action, fields}, button.hasAttribute('data-picture'))
+  }
+  async function rehearse() {
+    const history = []
+    const controls = () => Array.from(root.querySelectorAll('button[data-action]')).filter(b => !b.disabled && b.checkVisibility())
+    let blocked
+    await execute(null)
+    for (const step of steps) {
+      if (!status.hidden) break
+      const items = controls()
+      if (!items.length && step.pick !== undefined) break
+      const button = step.pick === undefined ? items.find(b => b.dataset.action === step.id) : items[step.pick % items.length]
+      if (!button) { blocked = 'unknown-choice'; break }
+      const label = await submit(button, step.fields)
+      if (!label) { blocked = 'unchanged'; break }
+      history.push(label)
+    }
+    parent.postMessage({
+      played:status.hidden || history.length>0,
+      blocked:status.hidden ? blocked : status.textContent,
+      history,state, ...(record ? { trace } : {}),
+      visible:root.innerText.slice(0,4000),
+      choices:controls().map(b=>({id:b.dataset.action,label:b.innerText})),
+    }, '*')
+  }
+  if (steps) return rehearse()
+  if (record) {
+    function positions() {
+      const targets = []
+      for (const b of root.querySelectorAll('button[data-action]')) {
+        if (!b.checkVisibility()) continue
+        const r = b.getBoundingClientRect()
+        if (r.bottom <= 0 || r.top >= innerHeight || r.left >= innerWidth || r.right <= 0) continue
+        targets.push({id:b.dataset.action, rect:[r.left/innerWidth,r.top/innerHeight,r.right/innerWidth,r.bottom/innerHeight]})
+      }
+      parent.postMessage({targets}, '*')
+    }
+    new ResizeObserver(positions).observe(root)
+    new MutationObserver(positions).observe(root,{childList:true,subtree:true})
+    addEventListener('scroll',positions,true)
+  }
+  root.addEventListener('click', e => {
+    const button = e.target.closest('button[data-action]')
+    if (button && !button.disabled) submit(button)
+  })
+  execute(null)
+}
+
+const frame = document.querySelector('iframe')
+window.addEventListener('message', async e => {
+  if (e.source !== frame.contentWindow) return
+  if (trial) { const finish = trial; trial = null; finish(e.data); return }
+  const ok = await window.flutter_inappwebview.callHandler('workshop', JSON.stringify(e.data)).catch(() => false)
+  if (!e.data?.targets && e.source === frame.contentWindow) e.source.postMessage(ok, '*')
+})
+let trial
+window.workshop = {
+  rehearse(payload) {
+    return new Promise(resolve => {
+      trial = resolve
+      this.open(payload)
+    })
+  },
+  open(payload) {
+    const nonce = crypto.getRandomValues(new Uint32Array(4)).join('')
+    const data = JSON.stringify(payload).replaceAll('<','\\u003c')
+    frame.srcdoc = '<!doctype html><meta charset="utf-8">' +
+      '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'nonce-' + nonce + '\'; worker-src blob:; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'">' +
+      '<style>' + document.querySelector('#theme').textContent + '</style>' +
+      '<main></main><aside role="status" hidden></aside><script nonce="' + nonce + '">(' + initPage.toString() + ')(' + data + ')<\/script>'
+  }
+}
+</script>
+<style id="theme" media="not all">
+*{box-sizing:border-box}html{color-scheme:light;--ink:#272724;--muted:#716e69;--gold:#885226;--line:#28262120;--surface:#8881}
+html.dark{color-scheme:dark;--ink:#f2eee7;--gold:#e0b47d;--muted:#aaa69d;--line:#fff2}
+body{margin:0;font:14px/1.65 system-ui,"Microsoft YaHei UI",sans-serif;color:var(--ink);overflow-wrap:anywhere}
+main{max-width:1040px;padding:clamp(16px,5vw,56px);margin:auto}
+h1,h2,h3{font-family:Georgia,"SimSun",serif;line-height:1.3}small{color:var(--muted)}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);padding:6px 12px;border-radius:8px;min-width:0;max-width:100%;accent-color:var(--gold)}
+button{cursor:pointer}button:hover{border-color:var(--gold);color:var(--gold)}
+button:disabled{opacity:.4;cursor:default}button:focus-visible,input:focus-visible{outline:2px solid var(--gold)}
+img,svg{max-width:100%}aside{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);border-radius:8px;padding:8px 16px;background:#632f25;color:white;box-shadow:0 4px 16px #0002}
+</style>

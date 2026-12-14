@@ -6,7 +6,19 @@ enum ExternalToolAccess { read, edit, confirmation, danger }
 
 /// Same business-tool policy as the internal Pi permissions extension.
 ExternalToolAccess externalToolAccess(String name, Map<String, dynamic> args) {
+  if (name == 'game_undo') return ExternalToolAccess.danger;
+  if (name == 'game_trial' &&
+          const {null, 'dry', 'read'}.contains(args['mode']) ||
+      name == 'novel_check' && args['fix'] != true) {
+    return ExternalToolAccess.read;
+  }
   const reads = {
+    'novel_status',
+    'novel_toc',
+    'novel_read_lines',
+    'novel_search',
+    'game_read',
+    'game_check',
     'studio_context',
     'studio_search',
     'image_read',

@@ -29,7 +29,10 @@ import 'gen_parts.dart';
 
 /// 画布：底纹 │ 图（自带舞台或接线方的画布引擎）│ 三条浮动工具条 / 空态 / 失败卡 / 定位板。
 class GenCanvas extends StatefulWidget {
-  const GenCanvas({super.key});
+  const GenCanvas({super.key, this.reserveCaption = false});
+
+  /// 历史栏收起后，画布延伸到窗口按钮下方。
+  final bool reserveCaption;
 
   static const _topBarOffset = 10.0;
   static const _defaultBarHeight = 38.0;
@@ -178,7 +181,7 @@ class _GenCanvasState extends State<GenCanvas> {
             if (scope.slots.panelBackdrop == null)
               Positioned.fill(child: CustomPaint(painter: _Ticks(c))),
             if (cv.positioning)
-              const GenPositionBoard()
+              GenPositionBoard(reserveCaption: widget.reserveCaption)
             else if (scope.slots.canvas case final b?)
               b(context, GenCanvas._tile)
             else if (!empty)
@@ -1843,11 +1846,15 @@ class _DisplayPopover extends StatelessWidget {
             ),
             if (showChannel) ...[
               Container(height: 1, color: c.line),
-              ChannelSettingsSection(
+              UiDisclosure(
+                key: const Key('gen-channel-details'),
+                label: l.channel_title,
+                child: ChannelSettingsSection(
                 settings: channel,
                 onChanged: onChannel,
                 anchorY: cv.channelTop,
                 generating: scope.data.generate.state == GenRunState.generating,
+                ),
               ),
             ],
           ],
@@ -2077,7 +2084,8 @@ class _CopyDetailState extends State<_CopyDetail> {
 /// 角色定位板：画布换成按图比例的板子（V4.5 5 × 5 格，V5 自由坐标），角色是可拖的彩色圆片；
 /// 没放的角色在下方托盘，拖上去就放。AI 选择时板子变灰，给“切到自定义”。
 class GenPositionBoard extends StatelessWidget {
-  const GenPositionBoard({super.key});
+  const GenPositionBoard({super.key, this.reserveCaption = false});
+  final bool reserveCaption;
 
   static const palette = [
     Color(0xFFE5484D),
@@ -2105,8 +2113,13 @@ class GenPositionBoard extends StatelessWidget {
     return Column(
       key: const Key('gen-position-board'),
       children: [
-        WindowHeaderDragSurface(
+        WindowHeader(
           key: const Key('gen-position-window-drag-header'),
+          enabled: reserveCaption,
+          dragBackground: true,
+          minimumInlineWidth: 540,
+          inlineDragWidth: 0,
+          decoration: const BoxDecoration(),
           child: SizedBox(
             height: 52,
             child: Padding(

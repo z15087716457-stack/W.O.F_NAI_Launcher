@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:nai_launcher/core/database/database_providers.dart';
+import 'package:nai_launcher/core/database/database_manager.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,13 +28,26 @@ import '../../helpers/studio_capture_fonts.dart';
 import 'blocks_wiring_test.dart'
     show MemoryBlockStorage, MemorySettings, MemoryCharacters, TestPlatform;
 
+class _NoDisk extends PathProviderPlatform {
+  @override
+  Future<String?> getApplicationSupportPath() async => null;
+  @override
+  Future<String?> getApplicationDocumentsPath() async => null;
+}
+
 void main() {
+  setUp(() {
+    final old = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _NoDisk();
+    addTearDown(() => PathProviderPlatform.instance = old);
+  });
   setUpAll(loadStudioCaptureFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   for (final libraryBacked in [false, true]) {
     testWidgets(
       'temp round trip through palette stays temporary (library=$libraryBacked)',
+      timeout: const Timeout(Duration(seconds: 15)),
       (tester) async {
         tester.view.physicalSize = const Size(1400, 950);
         tester.view.devicePixelRatio = 1;
@@ -46,6 +64,9 @@ void main() {
         if (libraryBacked) storage.blocks[original.id] = original;
         final container = ProviderContainer(
           overrides: [
+            databaseManagerProvider.overrideWith(
+              (ref) => Completer<DatabaseManager>().future,
+            ),
             promptBlockStorageProvider.overrideWithValue(storage),
             localStorageServiceProvider.overrideWithValue(MemorySettings()),
             characterPromptNotifierProvider.overrideWith(MemoryCharacters.new),

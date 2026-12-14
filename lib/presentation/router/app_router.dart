@@ -12,8 +12,8 @@ import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
 
 import '../../core/utils/localization_extension.dart';
 import '../../core/shortcuts/default_shortcuts.dart';
-import '../providers/auth_provider.dart' show authNotifierProvider, AuthStatus;
-import '../providers/guest_session_provider.dart';
+import '../../data/providers/auth_provider.dart' show authNotifierProvider, AuthStatus;
+import '../../data/providers/guest_session_provider.dart';
 import '../providers/update_provider.dart';
 import '../screens/auth/login_screen.dart';
 import '../wiring/generation_wiring.dart';
@@ -539,17 +539,15 @@ class _MainShellState extends ConsumerState<MainShell> {
           child: TickerMode(enabled: !showTextStudio, child: imageContent),
         ),
         if (showTextStudio)
-          WindowChromePage(
-            child: TextStudioWiring(
-              onOpenImageGeneration: () {
-                ref.read(studioWorkspaceModeProvider.notifier).state =
-                    StudioWorkspaceMode.image;
-                ref
-                    .read(navActivityProvider.notifier)
-                    .setCurrentBranch(AppBranch.generation);
-                widget.navigationShell.goBranch(AppBranch.generation.index);
-              },
-            ),
+          TextStudioWiring(
+            onOpenImageGeneration: () {
+              ref.read(studioWorkspaceModeProvider.notifier).state =
+                  StudioWorkspaceMode.image;
+              ref
+                  .read(navActivityProvider.notifier)
+                  .setCurrentBranch(AppBranch.generation);
+              widget.navigationShell.goBranch(AppBranch.generation.index);
+            },
           ),
       ],
     );

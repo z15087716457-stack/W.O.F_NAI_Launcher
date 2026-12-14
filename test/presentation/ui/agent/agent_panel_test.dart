@@ -23,6 +23,88 @@ import 'agent_test_harness.dart';
 void main() {
   setUpAll(loadStudioCaptureFonts);
 
+  testWidgets('资料员面板仅将作者本人的消息放在右侧，主笔委托留在左侧', (tester) async {
+    final base = AgentFixture.view(AgentScene.compose);
+    const texts = ['核对门铃', '【主笔委托】\n核对旅馆'];
+    await pumpAgent(
+      tester,
+      width: 400,
+      data: _copy(
+        base,
+        workspace: const AgentWorkspaceInfo(
+          id: 'writing_archivist_test',
+          name: 'Novel',
+        ),
+        thread: [
+          for (final (index, text) in texts.indexed)
+            AgentTurn(
+              id: 't$index',
+              user: AgentUserMessage(
+                entryId: 'u$index',
+                text: text,
+                at: base.now,
+              ),
+            ),
+        ],
+      ),
+    );
+    expect(
+      tester.getCenter(find.text(texts.first)).dx,
+      greaterThan(tester.getCenter(find.text(texts.last)).dx + 80),
+    );
+  });
+
+  testWidgets('资料员历史中的工作区地图独立折叠，编辑只改委托，重发保留原快照', (tester) async {
+    const prefix =
+        '<workspace_tree project="Novel" active_book="伊奥斯">\n[自由资料区]\n- [book:active] 伊奥斯 (50 章)\n[正文区 · 伊奥斯 (50章 · 234245字)]\n- 01_原文.md (123字)\n</workspace_tree>\n\n';
+    final base = AgentFixture.view(AgentScene.compose);
+    final rec = await pumpAgent(
+      tester,
+      width: 340,
+      data: _copy(
+        base,
+        workspace: const AgentWorkspaceInfo(
+          id: 'writing_archivist_test',
+          name: 'Novel',
+        ),
+        thread: [
+          AgentTurn(
+            id: 'delegate',
+            user: AgentUserMessage(
+              entryId: 'delegate',
+              text: '$prefix核对原文',
+              at: base.now,
+            ),
+          ),
+        ],
+      ),
+    );
+    expect(find.textContaining('<workspace_tree'), findsNothing);
+    expect(find.text('核对原文'), findsOneWidget);
+    expect(find.textContaining('01_原文.md'), findsNothing);
+    final toggle = find.byKey(const Key('writing-map-toggle'));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('01_原文.md'), findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(
+      location: tester.getCenter(find.byKey(const Key('agent-user-delegate'))),
+    );
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('agent-edit-delegate')));
+    await tester.pump();
+    final field = find.byKey(const Key('agent-edit-text-delegate'));
+    expect(tester.widget<TextField>(field).controller!.text, '核对原文');
+    await tester.enterText(field, '核对结尾');
+    await tester.tap(find.byKey(const Key('agent-edit-send-delegate')));
+    await tester.pumpAndSettle();
+    final sent = rec.last('resendFrom')! as (String, String, List<String>);
+    expect(sent.$2, '$prefix核对结尾');
+  });
+
   testWidgets('Agent text, controls and narrow sidebar scale together', (
     t,
   ) async {
@@ -173,6 +255,16 @@ void main() {
 
     testWidgets('审批：按选项原文回传', (tester) async {
       final rec = await pumpAgent(tester, scene: AgentScene.approval);
+      expect(find.text('保存 · 水彩湿画法'), findsOneWidget);
+      final arguments = find.descendant(
+        of: find.byKey(const Key('agent-approval-arguments')),
+        matching: find.textContaining('wet-on-wet'),
+      );
+      expect(arguments, findsNothing);
+      expect(find.byKey(const Key('agent-approval-option-2')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('agent-approval-arguments')));
+      await tester.pump();
+      expect(arguments, findsOneWidget);
       await tester.tap(find.byKey(const Key('agent-approval-option-0')));
       expect(rec.last('approve'), ('a1', '允许一次'));
     });
@@ -1423,6 +1515,7 @@ AgentViewData _withAttachments(
 
 AgentViewData _copy(
   AgentViewData b, {
+  AgentWorkspaceInfo? workspace,
   AgentPermissionMode? permission,
   bool? warned,
   String? error,
@@ -1432,7 +1525,7 @@ AgentViewData _copy(
   AgentComposerData? composer,
 }) => AgentViewData(
   now: b.now,
-  workspace: b.workspace,
+  workspace: workspace ?? b.workspace,
   chat: b.chat,
   workspaces: b.workspaces,
   chats: chats ?? b.chats,

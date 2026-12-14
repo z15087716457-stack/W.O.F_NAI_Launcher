@@ -157,7 +157,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
   Future<void> _children(
     String id,
     String lineId,
-    int count, {
+    {
     ExploreEvolutionMode mode = ExploreEvolutionMode.balanced,
     String? generationId,
   }) async {
@@ -177,8 +177,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       final parentSet = targetSetId == null
           ? null
           : original.parentSetById(targetSetId);
-      const effectiveCount = 1;
-      final cost = ref.read(styleExploreCostForCountProvider(effectiveCount));
+      final cost = ref.read(styleExploreCostForCountProvider(1));
       final confirmed = await AssetProtectionGuard.confirmHighAnlasCost(
         context: context,
         ref: ref,
@@ -191,13 +190,12 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
           latest.familyById(lineId) != family ||
           (targetSetId != null &&
               latest.parentSetById(targetSetId) != parentSet) ||
-          ref.read(styleExploreCostForCountProvider(effectiveCount)) != cost) {
+          ref.read(styleExploreCostForCountProvider(1)) != cost) {
         throw StateError(l10n.bridge_conflict);
       }
       await backend.generateChildren(
         id,
         lineId,
-        effectiveCount,
         mode: mode,
         parentSetId: targetSetId,
       );
@@ -403,7 +401,6 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         missingLabel: context.l10n.blocks_missing,
       ),
       generate: styleExploreGenerate(
-        count: 1,
         cost: ref.watch(estimatedCostForBatchSizeProvider(1)),
         balance: ref.watch(anlasBalanceProvider),
         generation: ImageGenerationState(
@@ -462,9 +459,6 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         }
       },
       onResume: () => withRun((id) => _retry(id, resume: true)),
-      onCountChanged: (_) {
-        ref.read(generationParamsNotifierProvider.notifier).updateNSamples(1);
-      },
       onRetryFailed: () => withRun(_retry),
       onSetFavorite: (keys, value) =>
           withRun((id) => backend.setFavorite(id, keys, value)),
@@ -527,7 +521,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       onStartEvolution: (plan) => withRun((id) async {
         final line = await backend.startEvolution(id, plan);
         if (plan.generate != null && mounted) {
-          await _children(id, line, 1, mode: plan.mode);
+          await _children(id, line, mode: plan.mode);
         }
       }),
       onBreed: (line, keys, retainedParentIds) => withRun(
@@ -538,9 +532,9 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         (id) =>
             backend.promoteToCurrentGen(id, line, keys, parentIds: parentIds),
       ),
-      onGenerateChildren: (line, count, mode, {generationId}) => withRun(
+      onGenerateChildren: (line, mode, {generationId}) => withRun(
         (id) =>
-            _children(id, line, count, mode: mode, generationId: generationId),
+            _children(id, line, mode: mode, generationId: generationId),
       ),
       onRemoveParent: (line, parentId) =>
           withRun((id) => backend.removeParent(id, line, parentId)),

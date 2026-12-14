@@ -35,6 +35,7 @@ import 'refs_exporter.dart';
 import 'refs_drop_reader.dart';
 import 'refs_generation_target.dart';
 import 'refs_import_session.dart';
+import 'lazy_bytes_image.dart';
 import 'refs_mapping.dart';
 import 'refs_platform.dart';
 import 'refs_preferences.dart';
@@ -1043,7 +1044,7 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
             status: _full?.id == entry.id
                 ? _fullStatus
                 : statuses?.valueOrNull?[entry.id],
-            thumb: RefsLazyImage(
+            thumb: LazyBytesImage(
               storage,
               entry.id,
               storage.getDisplayThumbnailRevision(entry.id),
@@ -1068,7 +1069,7 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
           mapPreciseEntry(
             entry,
             imageSize: entry.id == _selectedKey ? _detailSize : null,
-            thumb: RefsLazyImage(
+            thumb: LazyBytesImage(
               storage,
               entry.id,
               entry.hashCode,

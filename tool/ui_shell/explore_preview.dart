@@ -32,7 +32,6 @@ class ExplorePreviewSim extends ChangeNotifier {
   var _scene = ExploreScene.main;
   ExploreRunView? _run;
   var _runs = <ExploreRunSummary>[];
-  var _count = 1;
   var _size = ExploreCardSize.large;
   var _inspector = true;
   var _editor = 384.0;
@@ -91,9 +90,8 @@ class ExplorePreviewSim extends ChangeNotifier {
           ? const []
           : ExploreFixture.variables,
       generate: p != null && p.generation == null
-          ? ExploreGenerate(phase: ExploreGeneratePhase.running, count: _count)
+          ? const ExploreGenerate(phase: ExploreGeneratePhase.running)
           : ExploreGenerate(
-              count: _count,
               phase: p != null
                   ? ExploreGeneratePhase.busy
                   : ExploreGeneratePhase.ready,
@@ -488,7 +486,6 @@ class ExplorePreviewSim extends ChangeNotifier {
       );
       log('继续');
     }),
-    onCountChanged: (_) => _set(() => _count = 1),
     onRetryFailed: () => _set(() {
       final failed = [
         for (final c in _run?.candidates ?? const <ExploreCandidate>[])
@@ -758,13 +755,13 @@ class ExplorePreviewSim extends ChangeNotifier {
       );
       log('已向第 ${line.current.number} 代父本补入 ${added.length} 个');
     }),
-    onGenerateChildren: (lineId, n, mode, {generationId}) => _set(() {
+    onGenerateChildren: (lineId, mode, {generationId}) => _set(() {
       log(
         generationId == null
-            ? '生成子代：$n 张（${mode.name}）'
-            : '补抽 $generationId 子代：$n 张（${mode.name}）',
+            ? '生成子代：1 张（${mode.name}）'
+            : '补抽 $generationId 子代：1 张（${mode.name}）',
       );
-      _children(lineId, n, generationId: generationId);
+      _children(lineId, 1, generationId: generationId);
     }),
     onRemoveParent: (lineId, parentId) => _set(() {
       _update(

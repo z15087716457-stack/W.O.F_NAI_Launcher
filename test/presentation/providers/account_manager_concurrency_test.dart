@@ -10,7 +10,7 @@ import 'package:nai_launcher/data/models/auth/saved_account.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/network/nai_api_endpoint.dart';
 import 'package:nai_launcher/data/models/auth/saved_account_directory.dart';
-import 'package:nai_launcher/presentation/providers/account_manager_provider.dart';
+import 'package:nai_launcher/data/providers/account_manager_provider.dart';
 
 import '../../helpers/app_logger_test_isolation.dart';
 

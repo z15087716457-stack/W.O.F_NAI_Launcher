@@ -393,6 +393,27 @@ Future<void> _expectCenteredGolden(WidgetTester t, String name) async {
         );
       }
     }
+    // 独立桥接开关与接管说明。保留旧 PNG，只核准两条说明、外部连接行与指引文字。
+    // 开关与复制、断开操作的对齐及联动由 settings_bridge_dependency_test 覆盖。
+    if (name == 'bridges') {
+      final agent = t.getRect(find.byKey(const Key('setting-agentBridge')));
+      final guidance = t.getRect(
+        find.byKey(const Key('setting-agentExternalGuidance')),
+      );
+      masks.add(agent.deflate(2));
+      masks.add(
+        Rect.fromLTRB(
+          guidance.left + 12,
+          guidance.top + 9,
+          guidance.right - 65,
+          guidance.bottom - 9,
+        ),
+      );
+      for (final label in [l.set_brKritaSub, l.set_brAgentsSub]) {
+        final text = t.getRect(find.text(label));
+        masks.add(Rect.fromLTRB(text.left, text.top, agent.right, text.bottom));
+      }
+    }
     final brand = find.byKey(const Key('about-brand-slot'));
     if (brand.evaluate().isNotEmpty) {
       masks.add(

@@ -13,6 +13,7 @@ import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/nai_agent/tool_catalog.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
+import 'external_project_tools.dart';
 import 'nai_agent_questions.dart';
 import 'nai_agent_skills_provider.dart';
 import 'nai_agent_studio_provider.dart';
@@ -75,7 +76,9 @@ class NaiAgentExternalBridge implements BridgeAgentService {
   }
 
   void _checkClient(BridgeClient client) {
-    if (_closed || !server.session.clients.any((c) => c.id == client.id)) {
+    if (_closed ||
+        !server.allowAgent ||
+        !server.session.clients.any((c) => c.id == client.id)) {
       throw const NaiAgentToolError(
         'disconnected',
         'External client disconnected',
@@ -94,12 +97,32 @@ class NaiAgentExternalBridge implements BridgeAgentService {
     return runtime;
   }
 
+  static final _imageTools = naiAgentToolNames
+      .where(
+        (name) => !const {
+          'read',
+          'write',
+          'edit',
+          'bash',
+          'generation_run',
+        }.contains(name),
+      )
+      .toSet();
+
+  static Set<String> _tools(ExternalProject? project) =>
+      switch (project?.scope) {
+        'writing' => externalWritingTools,
+        'game' => externalGameTools,
+        _ => _imageTools,
+      };
+
   Future<Map<String, dynamic>> _dispatch(
     BridgeClient client,
     KritaAgentMessage message,
   ) async {
     final args = message.payload;
     if (message.operation == 'guidance') {
+      if (externalProject(args['project']) != null) return {'enabled': false};
       final workspaceId =
           _string(args, 'workspace_id') ?? controller.selectedWorkspace!.id;
       final workspace = controller.workspaces
@@ -119,7 +142,9 @@ class NaiAgentExternalBridge implements BridgeAgentService {
     if (message.operation == 'session') {
       final workspaceId =
           _string(args, 'workspace_id') ?? controller.selectedWorkspace!.id;
+      final project = externalProject(args['project']);
       final runtime = await controller.openExternal(
+        project: project,
         workspaceId: workspaceId,
         client: client.name,
         sessionId: _string(args, 'session_id'),
@@ -146,17 +171,18 @@ class NaiAgentExternalBridge implements BridgeAgentService {
         }
       };
       controller.externalChanged(runtime);
-      final guidance = await _guidance(
-        await controller.store.getWorkspace(runtime.workspace.id),
-      );
+      final guidance = project == null
+          ? await _guidance(
+              await controller.store.getWorkspace(runtime.workspace.id),
+            )
+          : null;
       return {
         'session_id': runtime.chat.id,
         'workspace_id': workspaceId,
         'client': client.name,
         'connected': true,
-        'tools': naiAgentToolNames
-            .where((n) => !const {'read', 'write', 'edit', 'bash'}.contains(n))
-            .toList(),
+        if (project != null) 'project': project.toJson(),
+        'tools': _tools(project).toList(),
         if (guidance != null) 'guidance': guidance,
       };
     }
@@ -177,6 +203,12 @@ class NaiAgentExternalBridge implements BridgeAgentService {
       return {'cancelled': true};
     }
     if (message.operation == 'skills' || message.operation == 'skill_read') {
+      if (runtime.external!.project != null) {
+        throw const NaiAgentToolError(
+          'unknown_tool',
+          'Image skills are not part of this project',
+        );
+      }
       final skills = await _activeSkills(runtime.workspace.id);
       if (message.operation == 'skills') {
         return {
@@ -299,8 +331,14 @@ class NaiAgentExternalBridge implements BridgeAgentService {
   ) async {
     final payload = message.payload;
     final name = _string(payload, 'name');
-    if (!naiAgentToolNames.contains(name) ||
-        const {'read', 'write', 'edit', 'bash'}.contains(name)) {
+    final project = runtime.external!.project;
+    if (project == null && name == 'generation_run') {
+      throw const NaiAgentToolError(
+        'external_generation_disabled',
+        'Start generation manually in Studio',
+      );
+    }
+    if (name == null || !_tools(project).contains(name)) {
       throw const NaiAgentToolError(
         'unknown_tool',
         'Only the enabled Studio business tool group is available',
@@ -317,7 +355,7 @@ class NaiAgentExternalBridge implements BridgeAgentService {
       );
     }
     final token = NaiAgentCancellation();
-    final access = externalToolAccess(name!, raw);
+    final access = externalToolAccess(name, raw);
     if (access == ExternalToolAccess.confirmation) {
       throw const NaiAgentToolError(
         'external_generation_disabled',
@@ -343,13 +381,16 @@ class NaiAgentExternalBridge implements BridgeAgentService {
           'Read-only mode blocks this operation',
         );
       }
-      if (access != ExternalToolAccess.read || name == 'ask_user') {
+      final approval =
+          access != ExternalToolAccess.read &&
+          (mode == 'ask' ||
+              mode == 'auto' && access == ExternalToolAccess.danger);
+      if (approval ||
+          project == null &&
+              (access != ExternalToolAccess.read || name == 'ask_user')) {
         await _reveal(runtime);
       }
-      if (access != ExternalToolAccess.read &&
-          access != ExternalToolAccess.confirmation &&
-          (mode == 'ask' ||
-              mode == 'auto' && access == ExternalToolAccess.danger)) {
+      if (approval) {
         final l = currentL10n;
         final preview = jsonEncode(raw).replaceAllMapped(
           RegExp(r'[\u202a-\u202e\u2066-\u2069]'),
@@ -398,7 +439,15 @@ class NaiAgentExternalBridge implements BridgeAgentService {
           'Settings changed; retry with the current permissions',
         );
       }
-      if (name == 'ask_user') {
+      if (project != null) {
+        call.result = await executeExternalProject(
+          ref,
+          project,
+          name,
+          raw,
+          token,
+        );
+      } else if (name == 'ask_user') {
         call.result = await ref
             .read(naiAgentQuestionsProvider)
             .ask(runtime.workspace.id, runtime.chat.id, raw, token);

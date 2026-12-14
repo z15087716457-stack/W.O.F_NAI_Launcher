@@ -1,3 +1,4 @@
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/wiring/refs_library_wiring.dart';
 import 'dart:io';
 import 'package:nai_launcher/presentation/ui/refs/refs_contract.dart'
@@ -20,7 +21,7 @@ import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
 import 'package:nai_launcher/core/autocomplete/tag_catalog_repository.dart';
 import 'package:nai_launcher/core/autocomplete/unified_tag_repository.dart';
 import 'package:nai_launcher/core/tag_expansion/tag_expansion_providers.dart';
-import 'package:nai_launcher/core/wiki/auto_tag_translation_controller.dart';
+import 'package:nai_launcher/presentation/providers/auto_tag_translation_controller.dart';
 import 'package:nai_launcher/core/wiki/tag_wiki_repository.dart';
 import 'package:nai_launcher/core/wiki/wiki_directory.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
@@ -405,7 +406,7 @@ void main() {
           expect(field, findsOneWidget);
           await mouseDrag(tester, tester.getCenter(field));
         } else {
-          expect(find.byType(Dialog), findsOneWidget);
+          expect(find.byType(StudioDialogFrame), findsOneWidget);
           // A modal's blank surface must not reach the header underneath.
           await mouseDrag(tester, rect.topLeft + const Offset(3, 30));
         }

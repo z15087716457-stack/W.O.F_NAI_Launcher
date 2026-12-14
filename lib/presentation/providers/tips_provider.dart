@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hive/hive.dart';
 
+import '../../core/constants/storage_keys.dart';
 import '../../l10n/app_localizations.dart';
 
 part 'tip_catalog.dart';
+part 'tip_journal.dart';
 
 /// 小贴士类型：决定标签（提示 / 过来人说 / 狼说）。
 enum TipKind {
@@ -19,7 +22,7 @@ enum TipKind {
   wolf,
 }
 
-/// 小贴士出现的位置；每个位置只从自己的池里抽。
+/// 局部位置使用专属文案，启动页也会抽取不同工作区的提示。
 enum TipSurface {
   /// 生成页空画布欢迎页（STUDIO），长段落。
   studio,
@@ -48,6 +51,13 @@ enum TipSurface {
   /// 生成中占位卡（一行，不带标签）。
   generating,
 
+  /// 跨工作区提示在启动时出现，正文和游玩界面不插入消息。
+  writing,
+  reading,
+  workshop,
+  adventure,
+  agent,
+
   /// 启动载入页进度条下方。
   splash;
 
@@ -57,7 +67,17 @@ enum TipSurface {
 }
 
 class Tip {
-  const Tip(this.kind, this._text, {this.short = false, this.night = false});
+  const Tip(
+    this.kind,
+    this._text, {
+    this.short = false,
+    this.night = false,
+    this.isNote = false,
+  });
+
+  const Tip.note(String Function(AppLocalizations) text)
+    : this(TipKind.trick, text, isNote: true);
+  final bool isNote;
 
   const Tip.guide(String Function(AppLocalizations) text, {bool short = false})
     : this(TipKind.guide, text, short: short);
@@ -82,7 +102,8 @@ class Tip {
 
   String text(AppLocalizations l10n) => _text(l10n);
 
-  String label(AppLocalizations l10n) => tipKindLabel(l10n, kind);
+  String label(AppLocalizations l10n) =>
+      isNote ? l10n.tips_note : tipKindLabel(l10n, kind);
 
   /// 输入框占位用：带类型标签的一行。
   String hint(AppLocalizations l10n) => l10n.tips_hint(label(l10n), text(l10n));
@@ -103,7 +124,9 @@ bool isTipNight(DateTime time) => time.hour >= 1 && time.hour < 5;
 /// 洗牌牌组：每个位置在本次运行内有一个固定的随机顺序，
 /// 按序号依次往下走，一轮放完才会重复。
 class TipDeck {
-  TipDeck({int? seed}) : seed = seed ?? Random().nextInt(1 << 30);
+  final TipJournal? journal;
+
+  TipDeck({int? seed, this.journal}) : seed = seed ?? Random().nextInt(1 << 30);
 
   final int seed;
   final Map<TipSurface, List<int>> _orders = {};
@@ -141,13 +164,37 @@ class TipDeck {
 
   /// 一次性位置（欢迎页、占位卡、启动页）每次露面取下一条。
   Tip draw(TipSurface surface, {DateTime? now}) {
+    final memory = journal;
+    if (memory != null) {
+      final time = now ?? DateTime.now();
+      final special = memory.encounter(surface, time, seed);
+      if (special != null) return special;
+      if (surface == TipSurface.splash) {
+        return memory.startupTip(time, seed);
+      }
+      if (surface == TipSurface.studio || surface == TipSurface.lab) {
+        return memory.topicTip(surface, time, seed);
+      }
+    }
     final index = _drawn[surface] ?? 0;
     _drawn[surface] = index + 1;
     return tipAt(surface, index, now: now);
   }
 }
 
-final tipDeckProvider = Provider<TipDeck>((ref) => TipDeck());
+final tipJournalProvider = Provider<TipJournal>((ref) {
+  if (!Hive.isBoxOpen(StorageKeys.settingsBox)) return TipJournal();
+  final box = Hive.box(StorageKeys.settingsBox);
+  final raw = box.get(StorageKeys.tipJournal);
+  return TipJournal(
+    data: raw is Map ? Map<String, int>.from(raw) : {},
+    save: (values) => unawaited(box.put(StorageKeys.tipJournal, values)),
+  );
+});
+
+final tipDeckProvider = Provider<TipDeck>(
+  (ref) => TipDeck(journal: ref.watch(tipJournalProvider)),
+);
 
 /// 启动页本次运行固定的一条。
 final splashTipProvider = Provider<Tip>(

@@ -463,14 +463,10 @@ enum ExploreGeneratePhase {
 @immutable
 class ExploreGenerate {
   const ExploreGenerate({
-    this.count = 1,
-    this.maxCount = 1,
     this.cost = 0,
     this.insufficient = false,
     this.phase = ExploreGeneratePhase.ready,
   });
-  final int count;
-  final int maxCount;
 
   /// 预计 Anlas（Opus 免费时为 0）。
   final int cost;
@@ -631,7 +627,6 @@ class ExploreActions {
     required this.onStop,
     required this.onPause,
     required this.onResume,
-    required this.onCountChanged,
     required this.onRetryFailed,
     required this.onSetFavorite,
     required this.onAssignGroup,
@@ -683,7 +678,6 @@ class ExploreActions {
   /// 暂停或继续生成子代。
   final VoidCallback onPause;
   final VoidCallback onResume;
-  final ValueChanged<int> onCountChanged;
 
   /// 重试当前探索里失败的候选。
   final VoidCallback onRetryFailed;
@@ -728,10 +722,9 @@ class ExploreActions {
   )?
   onPromoteToCurrentGen;
 
-  /// 用指定代（[generationId] 为空时默认当前代）的父本生成 N 张子代（`startDeepRound`）。
+  /// 用指定代（[generationId] 为空时默认当前代）的父本生成一张子代（`startDeepRound`）。
   final void Function(
     String lineId,
-    int count,
     ExploreEvolutionMode mode, {
     String? generationId,
   })
@@ -788,7 +781,6 @@ class ExploreActions {
     onStop: () {},
     onPause: () {},
     onResume: () {},
-    onCountChanged: (_) {},
     onRetryFailed: () {},
     onSetFavorite: (_, _) {},
     onAssignGroup: (_, _) {},
@@ -803,7 +795,7 @@ class ExploreActions {
     onSaveBlock: (_) {},
     onStartEvolution: (_) {},
     onBreed: (_, _, _) {},
-    onGenerateChildren: (_, _, _, {generationId}) {},
+    onGenerateChildren: (_, _, {generationId}) {},
     onRenameLine: (_, _) {},
     onDeleteLine: (_) {},
     onOpenVariable: (_) {},

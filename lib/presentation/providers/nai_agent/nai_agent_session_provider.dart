@@ -5,8 +5,9 @@ import '../../../core/nai_agent/pi_host_client.dart';
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/utils/localization_extension.dart';
-import '../proxy_settings_provider.dart';
+import '../../../data/providers/proxy_settings_provider.dart';
 import 'nai_agent_model_provider.dart';
+import 'nai_agent_questions.dart';
 import 'nai_agent_chatgpt_provider.dart';
 import 'nai_agent_studio_provider.dart';
 
@@ -182,6 +183,13 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
             executeExtraTool != null) {
           return executeExtraTool(name, params, cancellation);
         }
+        if (name == '_nai_extension_ui' &&
+            (agentProfile == 'novel_archivist' ||
+                agentProfile == 'board_agent')) {
+          return ref
+              .read(subagentApprovalsProvider)
+              .askExtensionUi(workspaceId, agentProfile, params, cancellation);
+        }
         if (executeDomainTool != null) {
           return executeDomainTool(name, params, cancellation);
         }
@@ -191,7 +199,7 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
       sessionDirectory: sessionDirectory,
       sessionFile: sessionFile,
       sessionName: sessionName,
-      pagedHistory: true,
+      pagedHistory: agentProfile != 'game_task',
       extensionPaths: extensionPaths ?? const [],
       mcp: mcp ?? const {},
       skills: skills ?? const {},

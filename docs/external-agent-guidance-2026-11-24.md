@@ -4,14 +4,14 @@
 
 ## 指引下发
 
-设置 › 桥接与集成 › 外部 Agent 新增「向外部 Agent 下发 Studio 指引」，存于 `AgentSettings.externalGuidance`，默认开启。开启时外部会话能拿到：
+设置 › 桥接与集成 › 外部 Agent 的「附带生图工作区指引」存于 `AgentSettings.externalGuidance`，默认开启。写作和游戏工坊使用各自的接管说明，不附带生图指引或技能。开启后生图会话能拿到以下内容。
 
 - 系统提示词前缀：工作区前缀优先，否则用全局前缀；
 - 外部版基础提示词 `naiAgentExternalPromptFor`，按界面语言选中文或英文，位于 `lib/data/services/nai_agent/agent_workspace_store.dart`；
 - 用户全局指令；
 - 当前工作区已启用、状态正常的 Skill 清单（key、名称、说明、auto/manual）。
 
-外部版只保留业务规则（会话、Skill、草稿保护、权限与付费确认、提示词卡导入规则、ask_user），不含 Pi 的 codemode／mcp__nai_studio 工具映射和 read/write/bash。内置基础提示词或其工作区覆盖、单个对话前缀、工作区 AGENTS.md 仍只给内置 Pi。
+外部版只保留业务规则（会话、Skill、草稿保护、权限与手动生成、提示词卡导入规则、ask_user），不含 Pi 的 codemode／mcp__nai_studio 工具映射和 read/write/bash。内置基础提示词或其工作区覆盖、单个对话前缀、工作区 AGENTS.md 仍只给内置 Pi。
 
 下发位置：
 
@@ -31,7 +31,7 @@
 
 - `studio-bridge.exe --help` 末尾说明业务工具入口；`status` 在 Studio 支持 `agent_tools_v1` 且运行包里有 `nai-agent/node(.exe)` 与 `external-mcp.mjs` 时返回 `business_tools`（`node`、`script`、`help`、`first_step`），源码直跑时不返回。
 - `external-mcp.mjs` 新增 `--help`、`--list`（工具名与说明）、`--schema TOOL`（单个工具的输入 schema），三者都离线运行，不进入 MCP 模式；`--args` 接受文件路径或以 `{` 开头的内联 JSON。`--session-file` 仍必填，不在当前目录偷偷建会话文件。
-- 设置页与负面页签细线标识「复制接管说明」新增第 6 条：业务工具入口的 node 与脚本绝对路径（按客户端所在 `tools/` 推出）、`--help`、命令行形式、先读 `builtin/nai-studio` Skill，以及新会话附带 `studio_guidance`。五语言同步，繁体由 `tool/l10n` 生成。
+- 三个入口共用「复制接管说明」，附带运行包路径、项目参数、首个调用、离线帮助和权限提醒。生图说明另含内置 Skill 和草稿读写指引。参见[外部会话](external-agent-session-2026-11-13.md#使用方式)。
 
 ## 权限模式只由用户修改
 

@@ -639,12 +639,15 @@ class _ApplySplit extends StatelessWidget {
       key: const Key('tools-editor-apply'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        ToolsButton(
-          key: const Key('tools-editor-apply-main'),
-          tone: ToolsButtonTone.primary,
-          radius: const BorderRadius.horizontal(left: Radius.circular(8)),
-          onTap: a.onApply,
-          children: [Text(l.tools_applyMask)],
+        Tooltip(
+          message: l.tools_applyMaskSub,
+          child: ToolsButton(
+            key: const Key('tools-editor-apply-main'),
+            tone: ToolsButtonTone.primary,
+            radius: const BorderRadius.horizontal(left: Radius.circular(8)),
+            onTap: a.onApply,
+            children: [Text(l.tools_applyMask)],
+          ),
         ),
         // 两段之间一道 30% 白线（原型 border-left）。
         Container(

@@ -2236,61 +2236,62 @@ class SettingsRagPage extends StatelessWidget {
         description: l.set_rgDesc,
       ),
       aside: [
-        SettingsAsideCard(
-          title: l.set_rgProgress,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: 6,
-                children: [
-                  Text(
-                    rg.progressKnown ? SettingsFormat.percent(rg.overall) : '—',
-                    style: settingsBig(context, size: 26),
-                  ),
+        if (!allDone || rg.error != null)
+          SettingsAsideCard(
+            title: l.set_rgProgress,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 6,
+                  children: [
+                    Text(
+                      rg.progressKnown ? SettingsFormat.percent(rg.overall) : '—',
+                      style: settingsBig(context, size: 26),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        l.set_rgOverall,
+                        style: UiText.sans(12, color: c.muted),
+                      ),
+                    ),
+                  ],
+                ),
+                for (final x in rg.sources)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      l.set_rgOverall,
-                      style: UiText.sans(12, color: c.muted),
+                    padding: const EdgeInsets.only(top: 9),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        SizedBox(
+                          width: 34,
+                          child: Text(
+                            SettingsFormat.ragShort(context, x.kind),
+                            style: UiText.sans(12, color: c.muted),
+                          ),
+                        ),
+                        Expanded(
+                          child: SettingsBar(
+                            value: x.known ? x.fraction : 0,
+                            color: x.fraction >= 1 ? c.ok : c.accent,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 30,
+                          child: Text(
+                            x.known ? SettingsFormat.percent(x.fraction) : '—',
+                            textAlign: TextAlign.right,
+                            style: UiText.mono(11, color: c.ink),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-              for (final x in rg.sources)
-                Padding(
-                  padding: const EdgeInsets.only(top: 9),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      SizedBox(
-                        width: 34,
-                        child: Text(
-                          SettingsFormat.ragShort(context, x.kind),
-                          style: UiText.sans(12, color: c.muted),
-                        ),
-                      ),
-                      Expanded(
-                        child: SettingsBar(
-                          value: x.known ? x.fraction : 0,
-                          color: x.fraction >= 1 ? c.ok : c.accent,
-                        ),
-                      ),
-                      SizedBox(
-                        width: 30,
-                        child: Text(
-                          x.known ? SettingsFormat.percent(x.fraction) : '—',
-                          textAlign: TextAlign.right,
-                          style: UiText.mono(11, color: c.ink),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
         SettingsHint.text(context, l.set_rgTip),
       ],
       children: [

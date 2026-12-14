@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_activity.dart';
+import 'package:nai_launcher/presentation/ui/agent/agent_contract.dart';
 
 Future<void> _pump(WidgetTester tester, Widget child, {bool still = false}) =>
     tester.pumpWidget(
@@ -28,6 +29,8 @@ String _slogan(WidgetTester tester) => tester
 
 void main() {
   test('tool names map to activity kinds', () {
+    expect(agentActivityKind('novel_read_lines'), AgentActivityKind.read);
+    expect(agentActivityKind('novel_index_patch'), AgentActivityKind.write);
     expect(agentActivityKind('studio_context'), AgentActivityKind.read);
     expect(agentActivityKind('bash'), AgentActivityKind.run);
     expect(agentActivityKind('mcp__codemode'), AgentActivityKind.run);
@@ -88,6 +91,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(all, contains(_slogan(tester)));
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('switching workspaces replaces the waiting line immediately', (
+    tester,
+  ) async {
+    final l = await AppLocalizations.delegate.load(const Locale('zh'));
+    for (final entry in {
+      AgentWorkRole.author: l.ag_sloganAuthor,
+      AgentWorkRole.gm: l.ag_sloganGm,
+      AgentWorkRole.archivist: l.ag_sloganArchivist,
+      AgentWorkRole.image: l.ag_sloganImageWork,
+      AgentWorkRole.designer: l.ag_sloganDesigner,
+      AgentWorkRole.general: l.ag_sloganBase,
+    }.entries) {
+      await _pump(
+        tester,
+        AgentWorkingLine(kind: null, role: entry.key, random: math.Random(1)),
+        still: true,
+      );
+      await tester.pump();
+      expect(
+        entry.value.split('\n'),
+        contains(_slogan(tester)),
+        reason: entry.key.name,
+      );
+    }
   });
 
   testWidgets('reduced motion: static star, no timers', (tester) async {

@@ -103,6 +103,13 @@ void main() {
       final cooccurrence = await container.read(
         cooccurrenceDataSourceProvider.future,
       );
+      expect(cooccurrence.isInitialized, isFalse);
+      final counts = await Future.wait([
+        cooccurrence.getCount(),
+        cooccurrence.getCount(),
+      ]);
+      expect(counts.first, greaterThan(0));
+      expect(counts.last, counts.first);
       expect((await cooccurrence.checkHealth()).status, HealthStatus.healthy);
 
       container.dispose();

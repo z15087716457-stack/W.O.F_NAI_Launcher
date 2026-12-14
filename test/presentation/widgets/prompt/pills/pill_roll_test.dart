@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/data/models/character/character_prompt.dart';
 import 'package:nai_launcher/data/models/image/image_params.dart'
     hide CharacterPrompt;
@@ -20,6 +21,9 @@ import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_instance.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/pills/prompt_pill_editor.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
+
+import '../../../../helpers/light_theme_contrast.dart'
+    show InMemoryLocalStorageService;
 
 /// P2.5 块实例随机：工作区 roll / 协调器推送 / L1 卡 / L2 弹窗测试。
 void main() {
@@ -1171,6 +1175,9 @@ Future<ProviderContainer> _pumpEditor(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        localStorageServiceProvider.overrideWithValue(
+          InMemoryLocalStorageService(),
+        ),
         promptBlockLibraryNotifierProvider.overrideWith(
           () => _FakeLibraryNotifier(
             PromptBlockLibraryState(

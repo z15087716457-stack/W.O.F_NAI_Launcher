@@ -27,7 +27,7 @@ import 'package:nai_launcher/data/models/style_explore/explore_run.dart'
 import 'package:nai_launcher/data/services/explore_run_image_store.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
-import 'package:nai_launcher/presentation/providers/auth_provider.dart';
+import 'package:nai_launcher/data/providers/auth_provider.dart';
 import 'package:nai_launcher/data/models/character/character_prompt.dart';
 import 'package:nai_launcher/presentation/providers/cost_estimate_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
@@ -797,10 +797,10 @@ void main() {
     'layout and card-size callbacks persist through the existing stores',
     (tester) async {
       final container = await mount(tester);
+      final before = container.read(generationParamsNotifierProvider).nSamples;
       actions(tester).onCardSizeChanged(ExploreCardSize.small);
       actions(tester).onInspectorChanged(false);
       actions(tester).onEditorWidthChanged(900);
-      actions(tester).onCountChanged(200);
       await tester.pumpAndSettle();
       expect(
         container.read(styleExploreCardSizeProvider),
@@ -816,7 +816,7 @@ void main() {
         container.read(layoutStateNotifierProvider).styleExploreEditorWidth,
         560,
       );
-      expect(container.read(generationParamsNotifierProvider).nSamples, 1);
+      expect(container.read(generationParamsNotifierProvider).nSamples, before);
     },
   );
 
@@ -1151,7 +1151,6 @@ void main() {
       );
       actions(tester).onGenerateChildren(
         family.id,
-        1,
         ExploreEvolutionMode.refine,
       );
       await tester.pumpAndSettle();
@@ -1187,7 +1186,6 @@ void main() {
       );
       actions(tester).onGenerateChildren(
         family.id,
-        3,
         ExploreEvolutionMode.explore,
         generationId: parentSet.id,
       );

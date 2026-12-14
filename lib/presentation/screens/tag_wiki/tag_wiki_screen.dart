@@ -23,13 +23,13 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/prompt_translation_language.dart';
 import '../../../core/utils/tag_normalizer.dart';
 import '../../../core/wiki/tag_wiki_repository.dart';
-import '../../../core/wiki/auto_tag_translation_controller.dart';
+import '../../providers/auto_tag_translation_controller.dart';
 import '../../../core/wiki/wiki_bilingual.dart';
 import '../../../core/wiki/wiki_bookmark_store.dart';
 import '../../../core/wiki/wiki_directory.dart';
 import '../../../core/wiki/wiki_directory_labels.dart';
 import '../../../core/wiki/wiki_example_repository.dart';
-import '../../providers/data_source_cache_provider.dart';
+import '../../../data/providers/data_source_cache_provider.dart';
 import '../../../core/database/dictionary_revision.dart';
 import '../../themes/studio_typography.dart';
 import '../../ui/kit/ui_controls.dart';
@@ -1815,8 +1815,9 @@ class _TagWikiScreenState extends ConsumerState<_TagWikiContents> {
 
   Widget _articleHeader(
     WikiBookmarkStore bookmarks,
-    CompletionCandidate? candidate,
-  ) {
+    CompletionCandidate? candidate, {
+    required bool compactOutline,
+  }) {
     final tag = _selected!;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -1952,6 +1953,22 @@ class _TagWikiScreenState extends ConsumerState<_TagWikiContents> {
             color: bookmarks.contains(tag) ? scheme.primary : null,
           ),
         ),
+        if (compactOutline)
+          PopupMenuButton<GlobalKey>(
+            key: const Key('wiki-compact-outline'),
+            tooltip: context.l10n.wiki_onThisPage,
+            icon: const Icon(Icons.toc_rounded, size: 19),
+            padding: EdgeInsets.zero,
+            onSelected: _jumpToOutline,
+            itemBuilder: (_) => [
+              for (final link in _outlineLinks())
+                PopupMenuItem(
+                  value: link.anchor,
+                  key: link.key,
+                  child: Text(link.label),
+                ),
+            ],
+          ),
         _readingMenuAnchor(),
         if (bookmarks.collections.isNotEmpty) _collectionMenu(bookmarks, tag),
       ],
@@ -2284,9 +2301,41 @@ class _TagWikiScreenState extends ConsumerState<_TagWikiContents> {
     );
   }
 
+  List<({String label, GlobalKey anchor, Key key, double indent})>
+  _outlineLinks() {
+    final l = context.l10n;
+    return [
+      (
+        label: l.wiki_overview,
+        anchor: _articleStart,
+        key: const ValueKey('wiki-outline-intro'),
+        indent: 0.0,
+      ),
+      for (final (index, heading) in _headings.indexed)
+        (
+          label: heading.label,
+          anchor: heading.anchor,
+          key: ValueKey('wiki-outline-$index'),
+          indent: (heading.level - 1).clamp(0, 2) * 8.0,
+        ),
+      if (_relatedVisible)
+        (
+          label: l.wiki_relatedTitle,
+          anchor: _relatedAnchor,
+          key: const ValueKey('wiki-outline-related'),
+          indent: 0.0,
+        ),
+      if (_selected != null && _directoryVisible)
+        (
+          label: l.wiki_inDirectory,
+          anchor: _directoryAnchor,
+          key: const ValueKey('wiki-outline-directory'),
+          indent: 0.0,
+        ),
+    ];
+  }
+
   Widget _toc() {
-    final tag = _selected;
-    final headings = _headings;
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 30, 14, 20),
       child: Column(
@@ -2300,33 +2349,13 @@ class _TagWikiScreenState extends ConsumerState<_TagWikiContents> {
             ),
           ),
           const SizedBox(height: 7),
-          _tocLink(
-            context.l10n.wiki_overview,
-            _articleStart,
-            selected: _activeOutline == null,
-            key: const ValueKey('wiki-outline-intro'),
-          ),
-          for (var index = 0; index < headings.length; index++)
+          for (final link in _outlineLinks())
             _tocLink(
-              headings[index].label,
-              headings[index].anchor,
-              selected: _activeOutline == headings[index].anchor,
-              key: ValueKey('wiki-outline-$index'),
-              indent: (headings[index].level - 1).clamp(0, 2) * 8.0,
-            ),
-          if (_relatedVisible)
-            _tocLink(
-              context.l10n.wiki_relatedTitle,
-              _relatedAnchor,
-              selected: _activeOutline == _relatedAnchor,
-              key: const ValueKey('wiki-outline-related'),
-            ),
-          if (tag != null && _directoryVisible)
-            _tocLink(
-              context.l10n.wiki_inDirectory,
-              _directoryAnchor,
-              selected: _activeOutline == _directoryAnchor,
-              key: const ValueKey('wiki-outline-directory'),
+              link.label,
+              link.anchor,
+              key: link.key,
+              indent: link.indent,
+              selected: link.anchor == (_activeOutline ?? _articleStart),
             ),
         ],
       ),
@@ -2713,7 +2742,11 @@ class _TagWikiScreenState extends ConsumerState<_TagWikiContents> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _articleHeader(bookmarks, candidate),
+                            _articleHeader(
+                              bookmarks,
+                              candidate,
+                              compactOutline: hasTocEntries && !showToc,
+                            ),
                             const SizedBox(height: 22),
                             FutureBuilder<TagWikiEntry?>(
                               future: _article,

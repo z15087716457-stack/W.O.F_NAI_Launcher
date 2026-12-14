@@ -6,7 +6,7 @@ import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/utils/app_language.dart';
 import 'package:nai_launcher/core/utils/localization_extension.dart';
-import 'package:nai_launcher/presentation/providers/locale_provider.dart';
+import 'package:nai_launcher/data/providers/locale_provider.dart';
 
 import '../../helpers/light_theme_contrast.dart';
 

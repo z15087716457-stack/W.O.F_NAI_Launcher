@@ -14,12 +14,10 @@ class NaiTextAgentTools {
   NaiTextAgentTools({
     required TextStudioController Function() readController,
     required TextStudioState Function() readState,
-    SceneForgeExecutor? forgeScene,
     BoardAgentExecutor? delegateBoard,
     bool Function()? isAlive,
   }) : _readController = readController,
        _readState = readState,
-       _forgeScene = forgeScene,
        _delegateBoard = delegateBoard,
        _isAlive = isAlive ?? _alwaysAlive;
 
@@ -27,7 +25,6 @@ class NaiTextAgentTools {
 
   final TextStudioController Function() _readController;
   final TextStudioState Function() _readState;
-  final SceneForgeExecutor? _forgeScene;
   final BoardAgentExecutor? _delegateBoard;
   final bool Function() _isAlive;
   final _uuid = const Uuid();
@@ -65,8 +62,9 @@ class NaiTextAgentTools {
           'defaultBackdropId': story.defaultBackdropId,
           'stageEntities': story.stageEntities.map((e) => e.id).toList(),
           'stageBackdrops': story.stageBackdrops.map((b) => b.id).toList(),
-          'customAudioEntries':
-              story.customAudioEntries.map((a) => a.id).toList(),
+          'customAudioEntries': story.customAudioEntries
+              .map((a) => a.id)
+              .toList(),
           'loreTokenBudget': story.loreTokenBudget,
           'loreScanDepth': story.loreScanDepth,
           'loreRecursiveScanning': story.loreRecursiveScanning,
@@ -116,6 +114,13 @@ class NaiTextAgentTools {
     final ctrl = _readController();
     await ctrl.ensureLoaded();
     cancellation.check();
+    final studio = _readState();
+    if (!studio.loaded) {
+      throw NaiAgentToolError(
+        'studio_unavailable',
+        studio.errorMessage ?? 'Loading',
+      );
+    }
 
     return switch (name) {
       'text_context' => _handleTextContext(params),
@@ -126,8 +131,8 @@ class NaiTextAgentTools {
       'story_setup_update' => _handleStorySetupUpdate(params),
       'story_blocks_manage' => await _handleStoryBlocksManage(params),
       'preset_manage' => _handlePresetManage(params),
-      'board_agent' => await _handleBoardAgent(params, cancellation),
-      'story_board' => await _handleStoryBoard(params, cancellation),
+      'board_agent' ||
+      'story_board' => await _handleStoryBoard(name, params, cancellation),
       _ => throw NaiAgentToolError('unknown_tool', 'Unknown text tool: $name'),
     };
   }
@@ -216,41 +221,8 @@ class NaiTextAgentTools {
     ctrl.selectModelForStory(story.id, option);
   }
 
-  Future<Map<String, dynamic>> _handleBoardAgent(
-    Map<String, dynamic> params,
-    NaiAgentCancellation cancellation,
-  ) async {
-    final story = _requireStory(params['story_id'] as String?);
-    if (!story.isThirdPartyEngine) {
-      throw const NaiAgentToolError(
-        'unsupported_engine',
-        'Dynamic Story Board and board_agent are only available for thirdParty stories. '
-            'Official NAI stories use memory, authors_note, and ATTG (genre/tags) via story_setup_update.',
-      );
-    }
-    final message = (params['message'] as String? ?? '').trim();
-    if (message.isEmpty) {
-      throw const NaiAgentToolError(
-        'invalid_args',
-        'message is required for board_agent.',
-      );
-    }
-    final delegate = _delegateBoard;
-    if (delegate == null) {
-      throw const NaiAgentToolError(
-        'board_agent_unavailable',
-        'Widget Maintenance subagent (board_agent) is unavailable in this environment; use story_board directly instead.',
-      );
-    }
-    final res = await delegate(
-      storyId: story.id,
-      message: message,
-      cancellation: cancellation,
-    );
-    return naiAgentTextResult(res);
-  }
-
   Future<Map<String, dynamic>> _handleStoryBoard(
+    String name,
     Map<String, dynamic> params,
     NaiAgentCancellation cancellation,
   ) {
@@ -277,25 +249,25 @@ class NaiTextAgentTools {
           ctrl.removeBoardCard(cardId, storyId: id),
       reorderBoardCards: (id, orderedIds) =>
           ctrl.reorderBoardCards(orderedIds, storyId: id),
-      addLorebook: ({
-        required name,
-        required keys,
-        required content,
-        storyId,
-        enabled = true,
-      }) => ctrl.addLorebook(
-        name: name,
-        keys: keys,
-        content: content,
-        storyId: storyId,
-      ),
+      addLorebook:
+          ({
+            required name,
+            required keys,
+            required content,
+            storyId,
+            enabled = true,
+          }) => ctrl.addLorebook(
+            name: name,
+            keys: keys,
+            content: content,
+            storyId: storyId,
+          ),
       updateLorebook: ctrl.updateLorebook,
       deleteLorebook: ctrl.deleteLorebook,
-      forgeScene: _forgeScene,
       delegateBoard: _delegateBoard,
       isAlive: _isAlive,
     );
-    return gm.execute('story_board', params, cancellation);
+    return gm.execute(name, params, cancellation);
   }
 
   TextStory? _findStory(String? storyId) {
@@ -355,6 +327,7 @@ class NaiTextAgentTools {
     'is_default': p.isDefault,
     'has_avatar': p.resolvedAvatarSource != TextPersonaAvatarSource.none,
     'has_stage_assets': p.hasStageAssets,
+    if (p.speechStyle.isNotEmpty) 'speech_style': p.speechStyle,
     if (p.sayTone.isNotEmpty) 'say_tone': p.sayTone,
     if (p.subHint.isNotEmpty) 'sub_hint': p.subHint,
     if (p.visualPrompt.isNotEmpty) 'visual_prompt': p.visualPrompt,
@@ -437,35 +410,35 @@ class NaiTextAgentTools {
         map['highlight_in_prose'] == null,
   );
 
-  Map<String, dynamic> _serializeLoreEvaluation(LorebookEvaluationResult eval) =>
-      {
-        'total_tokens': eval.totalTokens,
-        'total_candidates': eval.totalCandidates,
-        'active': [
-          for (final item in eval.active)
-            {
-              'id': item.entry.id,
-              'name': item.entry.name,
-              'reason': item.reason.name,
-              'tokens': item.tokens,
-              if (item.matchedKey != null) 'matched_key': item.matchedKey,
-              if (item.sourceEntryName != null)
-                'source_entry': item.sourceEntryName,
-              if (item.stickyRemaining > 0)
-                'sticky_remaining': item.stickyRemaining,
-            },
-        ],
-        'skipped': [
-          for (final item in eval.skipped)
-            {
-              'id': item.entry.id,
-              'name': item.entry.name,
-              'reason': item.reason.name,
-              if (item.remainingTurns > 0)
-                'remaining_turns': item.remainingTurns,
-            },
-        ],
-      };
+  Map<String, dynamic> _serializeLoreEvaluation(
+    LorebookEvaluationResult eval,
+  ) => {
+    'total_tokens': eval.totalTokens,
+    'total_candidates': eval.totalCandidates,
+    'active': [
+      for (final item in eval.active)
+        {
+          'id': item.entry.id,
+          'name': item.entry.name,
+          'reason': item.reason.name,
+          'tokens': item.tokens,
+          if (item.matchedKey != null) 'matched_key': item.matchedKey,
+          if (item.sourceEntryName != null)
+            'source_entry': item.sourceEntryName,
+          if (item.stickyRemaining > 0)
+            'sticky_remaining': item.stickyRemaining,
+        },
+    ],
+    'skipped': [
+      for (final item in eval.skipped)
+        {
+          'id': item.entry.id,
+          'name': item.entry.name,
+          'reason': item.reason.name,
+          if (item.remainingTurns > 0) 'remaining_turns': item.remainingTurns,
+        },
+    ],
+  };
 
   Map<String, dynamic> _serializeLorebookGroup(
     TextLorebookGroup g,
@@ -520,7 +493,8 @@ class NaiTextAgentTools {
     if (s.alternateOpenings.isNotEmpty)
       'alternate_openings': s.alternateOpenings,
     if (s.characterName.isNotEmpty) 'character_name': s.characterName,
-    if (s.linkedLoreGroupId != null) 'linked_lore_group_id': s.linkedLoreGroupId,
+    if (s.linkedLoreGroupId != null)
+      'linked_lore_group_id': s.linkedLoreGroupId,
     if (s.sourceFormat != 'native') 'source_format': s.sourceFormat,
     if (s.boardBlueprint.isNotEmpty) 'board_blueprint': s.boardBlueprint,
     'adventure_notes': s.adventureNotes.toJson(),
@@ -532,10 +506,7 @@ class NaiTextAgentTools {
     if (trimmed.isEmpty) return null;
     final state = _readState();
     if (!state.folders.any((f) => f.id == trimmed)) {
-      throw NaiAgentToolError(
-        'not_found',
-        'Story folder not found: $trimmed',
-      );
+      throw NaiAgentToolError('not_found', 'Story folder not found: $trimmed');
     }
     return trimmed;
   }
@@ -636,9 +607,10 @@ class NaiTextAgentTools {
     final state = _readState();
     final scope = (params['scope'] as String? ?? 'summary').trim();
     final story = _findStory(params['story_id'] as String?);
-    final limit = ((params['block_limit'] as num?)?.toInt() ??
-            (scope == 'summary' ? 4 : 12))
-        .clamp(1, 50);
+    final limit =
+        ((params['block_limit'] as num?)?.toInt() ??
+                (scope == 'summary' ? 4 : 12))
+            .clamp(1, 50);
 
     Map<String, dynamic>? activeStoryJson;
     Map<String, dynamic>? budgetJson;
@@ -699,8 +671,9 @@ class NaiTextAgentTools {
             for (var i = 0; i < story.boardCards.length; i++)
               _serializeBoardCardSummary(story.boardCards[i], i),
           ],
-          'has_board_agent_session':
-              (story.boardAgentSessionFile ?? '').trim().isNotEmpty,
+          'has_board_agent_session': (story.boardAgentSessionFile ?? '')
+              .trim()
+              .isNotEmpty,
           'compaction_count': story.compactions.length,
           'params': {
             'system_prompt': story.params.systemPrompt,
@@ -817,8 +790,9 @@ class NaiTextAgentTools {
       'ok': true,
       'scope': scope,
       'active_story': activeStoryJson,
-      'active_persona':
-          activePersona == null ? null : _serializePersona(activePersona),
+      'active_persona': activePersona == null
+          ? null
+          : _serializePersona(activePersona),
       'personas': state.personas.map(_serializePersona).toList(),
       'context_budget': budgetJson,
       if (loreEvaluationJson != null) 'lorebook_evaluation': loreEvaluationJson,
@@ -943,6 +917,7 @@ class NaiTextAgentTools {
           summary: (params['summary'] as String? ?? '').trim(),
           description: (params['description'] as String? ?? '').trim(),
           povHint: (params['pov_hint'] as String? ?? '').trim(),
+          speechStyle: (params['speech_style'] as String? ?? '').trim(),
           sayTone: (params['say_tone'] as String? ?? '').trim(),
           subHint: (params['sub_hint'] as String? ?? '').trim(),
           visualPrompt: (params['visual_prompt'] as String? ?? '').trim(),
@@ -975,6 +950,7 @@ class NaiTextAgentTools {
           povHint: params.containsKey('pov_hint')
               ? (params['pov_hint'] as String? ?? '').trim()
               : null,
+          speechStyle: (params['speech_style'] as String?)?.trim(),
           sayTone: params.containsKey('say_tone')
               ? (params['say_tone'] as String? ?? '').trim()
               : null,
@@ -1226,7 +1202,9 @@ class NaiTextAgentTools {
               enabled: map['enabled'] != false,
               storyId: itemStory,
               groupId: hasItemGroup ? itemGroup : null,
-              category: LorebookCategories.normalize(map['category'] as String?),
+              category: LorebookCategories.normalize(
+                map['category'] as String?,
+              ),
               iconName: map['icon'] as String?,
               triggerMode: LorebookTriggerMode.fromName(
                 map['trigger_mode'] as String?,
@@ -1412,7 +1390,9 @@ class NaiTextAgentTools {
           if (hasGroup) 'group_id': targetGroupId,
           'categories': nextCats,
           if (categoryIcons != null)
-            'category_icons': LorebookCategories.normalizeIconMap(categoryIcons),
+            'category_icons': LorebookCategories.normalizeIconMap(
+              categoryIcons,
+            ),
         });
 
       case 'analyze':
@@ -1629,10 +1609,7 @@ class NaiTextAgentTools {
         if (action == 'update') {
           existing = state.customScenarios.where((s) => s.id == id).firstOrNull;
           if (existing == null) {
-            throw NaiAgentToolError(
-              'not_found',
-              'Scenario not found: $id',
-            );
+            throw NaiAgentToolError('not_found', 'Scenario not found: $id');
           }
         }
         final mode = params.containsKey('mode')
@@ -1660,10 +1637,10 @@ class NaiTextAgentTools {
                   const <TextAdventureSuggestion>[]);
         final supportedEngines = params.containsKey('supported_engines')
             ? ((params['supported_engines'] as List?) ?? const [])
-                .map((e) => _parseEngineParam(e))
-                .whereType<TextStoryEngine>()
-                .toSet()
-                .toList()
+                  .map((e) => _parseEngineParam(e))
+                  .whereType<TextStoryEngine>()
+                  .toSet()
+                  .toList()
             : (existing?.supportedEngines ??
                   const [
                     TextStoryEngine.officialNai,
@@ -1722,10 +1699,7 @@ class NaiTextAgentTools {
       case 'delete':
         final id = (params['id'] as String? ?? '').trim();
         if (!state.customScenarios.any((s) => s.id == id)) {
-          throw NaiAgentToolError(
-            'not_found',
-            'Scenario not found: $id',
-          );
+          throw NaiAgentToolError('not_found', 'Scenario not found: $id');
         }
         ctrl.deleteCustomScenario(id);
         return naiAgentTextResult({'ok': true, 'deleted_id': id});
@@ -1831,8 +1805,8 @@ class NaiTextAgentTools {
       }
     }
 
-    final nextSuggestions = story.isThirdPartyEngine &&
-            params.containsKey('suggestions')
+    final nextSuggestions =
+        story.isThirdPartyEngine && params.containsKey('suggestions')
         ? _parseSuggestionsParam(params['suggestions'])
         : story.suggestions;
 
@@ -2433,7 +2407,8 @@ class NaiTextAgentTools {
           sendThirdPartySampling: params['send_third_party_sampling'] as bool?,
           promptModules: params.containsKey('prompt_modules')
               ? List.unmodifiable([
-                  for (final raw in (params['prompt_modules'] as List? ?? const []))
+                  for (final raw
+                      in (params['prompt_modules'] as List? ?? const []))
                     if (raw is Map)
                       TextPromptModule.fromJson(Map<String, dynamic>.from(raw)),
                 ])

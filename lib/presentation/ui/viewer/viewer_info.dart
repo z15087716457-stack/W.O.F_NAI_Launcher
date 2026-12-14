@@ -17,6 +17,7 @@ import 'viewer_contract.dart';
 import 'viewer_format.dart';
 import 'viewer_page.dart';
 import 'viewer_prompt.dart';
+import 'viewer_reuse_button.dart';
 
 /// 原型里 kit 还没有的图标。
 abstract final class ViewerGlyphs {
@@ -1075,33 +1076,12 @@ class _Footer extends StatelessWidget {
         ],
       );
     } else {
-      final reuseKeys =
-          data.keys[ViewerCommand.reuse]?.firstOrNull ??
-          ViewerKeys.defaults[ViewerCommand.reuse]!.first;
-      primary = UiBtn(
+      primary = ViewerReuseButton(
         key: const Key('viewer-primary'),
-        size: UiBtnSize.large,
-        tone: UiBtnTone.primary,
-        expand: true,
-        onTap: has(ViewerAction.reuse) && meta
-            ? () => run(ViewerAction.reuse)
-            : null,
-        children: [
-          const UiGlyph(UiGlyphs.spark, size: 15),
-          Text(l10n.imageViewer_reuse),
-          if (status == ViewerMetaStatus.none)
-            Expanded(
-              child: Text(
-                '· ${l10n.imageViewer_reuseNoMeta}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: UiText.sans(11, color: c.onBrand.withValues(alpha: .85)),
-              ),
-            )
-          else
-            const Spacer(),
-          if (meta) _BrandKey(viewerKeyLabels(reuseKeys).join(' ')),
-        ],
+        label: l10n.imageViewer_reuse,
+        unavailable: status == ViewerMetaStatus.none ? l10n.imageViewer_reuseNoMeta : null,
+        shortcut: (data.keys[ViewerCommand.reuse] ?? ViewerKeys.defaults[ViewerCommand.reuse]!).firstOrNull,
+        onPressed: has(ViewerAction.reuse) && meta ? () => run(ViewerAction.reuse) : null,
       );
     }
 
@@ -1221,37 +1201,6 @@ class _Footer extends StatelessWidget {
   }
 }
 
-class _BrandKey extends StatelessWidget {
-  const _BrandKey(this.label);
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 18,
-    margin: const EdgeInsets.only(left: 3),
-    constraints: const BoxConstraints(minWidth: 18),
-    padding: const EdgeInsets.symmetric(horizontal: 4),
-    decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: .15),
-      borderRadius: BorderRadius.circular(4),
-      border: Border.all(color: Colors.white.withValues(alpha: .25)),
-    ),
-    child: Center(
-      widthFactor: 1,
-      child: Text(
-        label,
-        style: UiText.mono(
-          10.5,
-          weight: FontWeight.w500,
-          height: 1,
-          color: Colors.white,
-        ),
-      ),
-    ),
-  );
-}
-
-/// 操作格图标：线性图标（原型 SVG）。
 class _G extends StatelessWidget {
   const _G(this.path);
   final String path;

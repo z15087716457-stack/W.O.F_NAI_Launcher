@@ -7,10 +7,25 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../l10n/app_localizations.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_text.dart';
+import 'agent_contract.dart' show AgentWorkRole;
 import 'agent_glyphs.dart';
 
 /// 过程行的类型：决定图标和它运行中的小动画。
-enum AgentActivityKind { think, read, run, image, write, gen, external, ask }
+enum AgentActivityKind {
+  think,
+  read,
+  run,
+  image,
+  write,
+  gen,
+  external,
+  ask,
+  flow,
+  book,
+  folder,
+  prepare,
+  layers,
+}
 
 /// 工具名 → 类型；不认识的（外部 MCP）算外部工具。
 AgentActivityKind agentActivityKind(String tool) => switch (tool) {
@@ -26,6 +41,11 @@ AgentActivityKind agentActivityKind(String tool) => switch (tool) {
   'online_gallery' ||
   'reference_library' ||
   'studio_search' ||
+  'novel_status' ||
+  'novel_toc' ||
+  'novel_search' ||
+  'novel_read_lines' ||
+  'novel_check' ||
   'read' => AgentActivityKind.read,
   'bash' ||
   'codemode' ||
@@ -39,6 +59,8 @@ AgentActivityKind agentActivityKind(String tool) => switch (tool) {
   'explore_manage' ||
   'gallery_manage' ||
   'reference_manage' ||
+  'novel_index_write' ||
+  'novel_index_patch' ||
   'write' ||
   'edit' => AgentActivityKind.write,
   'generation_prepare' ||
@@ -53,6 +75,11 @@ AgentActivityKind agentActivityKind(String tool) => switch (tool) {
 /// 折叠行汇总里用的类型名（「运行命令 12 次」）。
 String agentActivityLabel(AppLocalizations l, AgentActivityKind k) =>
     switch (k) {
+      AgentActivityKind.flow => l.wsProgress,
+      AgentActivityKind.book => l.wsToolStatus,
+      AgentActivityKind.folder => l.wsToolToc,
+      AgentActivityKind.prepare => l.wsToolPrep,
+      AgentActivityKind.layers => l.wsCheckSources,
       AgentActivityKind.think => l.ag_kindThink,
       AgentActivityKind.read => l.ag_kindRead,
       AgentActivityKind.run => l.ag_kindRun,
@@ -71,6 +98,10 @@ abstract final class _P {
       'M12 3l1.9 7.1L21 12l-7.1 1.9L12 21l-1.9-7.1L3 12l7.1-1.9z';
   static const runFrame =
       'M5.5 4h13A2.5 2.5 0 0121 6.5v11a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 17.5v-11A2.5 2.5 0 015.5 4zM7.5 9.5l3 2.5-3 2.5';
+  static const cover =
+      'M4.5 18.5V5.2Q4.5 3.2 6.5 3.2H18.2Q19.6 3.2 19.6 4.6V16.8H6.8Q4.5 16.8 4.5 18.8Q4.5 20.8 6.8 20.8H19.2M7.8 3.5V16.5';
+  static const star =
+      'M13.7 6.7L14.6 9.1L17 10L14.6 10.9L13.7 13.3L12.8 10.9L10.4 10L12.8 9.1Z';
   static const runCursor = 'M13 15h3.5';
   static const genBig =
       'M10.5 3.5l1.9 4.9 4.9 1.9-4.9 1.9-1.9 4.9-1.9-4.9-4.9-1.9 4.9-1.9z';
@@ -83,6 +114,11 @@ abstract final class _P {
 }
 
 String _glyph(AgentActivityKind k) => switch (k) {
+  AgentActivityKind.flow => AgentGlyphs.steer,
+  AgentActivityKind.book => AgentGlyphs.book,
+  AgentActivityKind.folder => AgentGlyphs.folder,
+  AgentActivityKind.layers => AgentGlyphs.layers,
+  AgentActivityKind.prepare => _P.cover,
   AgentActivityKind.think => _P.think,
   AgentActivityKind.read => AgentGlyphs.search,
   AgentActivityKind.run => _P.runFrame,
@@ -108,6 +144,8 @@ class AgentActivityGlyph extends StatelessWidget {
       child: Stack(
         children: [
           AgentIcon(_glyph(kind), size: size, color: c),
+          if (kind == AgentActivityKind.prepare)
+            AgentIcon(_P.star, size: size, color: c),
           if (kind == AgentActivityKind.run)
             AgentIcon(_P.runCursor, size: size, color: c),
           if (kind == AgentActivityKind.gen)
@@ -122,7 +160,13 @@ class AgentActivityGlyph extends StatelessWidget {
 /// 结束那一下轻轻弹一下；失败变红加小红点；等你处理是琥珀色、轻轻浮动。
 /// 系统关掉动画时一律静止。
 class AgentActivityIcon extends StatefulWidget {
-  const AgentActivityIcon({super.key, required this.kind, required this.state});
+  const AgentActivityIcon({
+    super.key,
+    required this.kind,
+    required this.state,
+    this.monochrome = false,
+  });
+  final bool monochrome;
   final AgentActivityKind kind;
   final AgentActivityState state;
 
@@ -165,7 +209,7 @@ class _AgentActivityIconState extends State<AgentActivityIcon>
     final moving =
         !_still &&
         (widget.state == AgentActivityState.running ||
-            widget.state == AgentActivityState.waiting);
+            (!widget.monochrome && widget.state == AgentActivityState.waiting));
     if (moving && !_loop.isAnimating) {
       _loop.repeat();
     } else if (!moving && _loop.isAnimating) {
@@ -185,10 +229,10 @@ class _AgentActivityIconState extends State<AgentActivityIcon>
   Widget build(BuildContext context) {
     final c = context.ui;
     final color = switch (widget.state) {
-      AgentActivityState.running => c.accent,
+      AgentActivityState.running => widget.monochrome ? c.ink : c.accent,
       AgentActivityState.done => c.muted,
       AgentActivityState.failed => c.error,
-      AgentActivityState.waiting => c.warn,
+      AgentActivityState.waiting => widget.monochrome ? c.muted : c.warn,
     };
     final kind = widget.kind;
     final running = widget.state == AgentActivityState.running;
@@ -196,7 +240,9 @@ class _AgentActivityIconState extends State<AgentActivityIcon>
     Widget icon;
     if (!running || _still) {
       icon = AgentActivityGlyph(kind, size: 16, color: color);
-      if (widget.state == AgentActivityState.waiting && !_still) {
+      if (!widget.monochrome &&
+          widget.state == AgentActivityState.waiting &&
+          !_still) {
         icon = AnimatedBuilder(
           animation: _loop,
           child: icon,
@@ -230,6 +276,20 @@ class _AgentActivityIconState extends State<AgentActivityIcon>
               child: icon,
             ),
           ),
+          if (widget.monochrome && widget.state == AgentActivityState.waiting)
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.page,
+                  border: Border.all(color: c.muted),
+                ),
+              ),
+            ),
           if (widget.state == AgentActivityState.failed)
             Positioned(
               right: -2,
@@ -258,6 +318,61 @@ class _AgentActivityIconState extends State<AgentActivityIcon>
   Widget _animated(AgentActivityKind kind, double t, Widget base, Color color) {
     final e = _ease(t);
     switch (kind) {
+      case AgentActivityKind.flow:
+        return Stack(
+          children: [
+            AgentIcon('M4 7h11M4 17h11', size: 16, color: color),
+            Transform.scale(
+              scaleX: .8 + e * .6,
+              alignment: Alignment.centerLeft,
+              child: AgentIcon('M4 12h7', size: 16, color: color),
+            ),
+            Transform.translate(
+              offset: Offset(-.64 + 2 * e, 0),
+              child: AgentIcon('M17 10l3 2-3 2', size: 16, color: color),
+            ),
+          ],
+        );
+      case AgentActivityKind.layers:
+        final parts = AgentGlyphs.layers.split('M').skip(1);
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (final (i, path) in parts.indexed)
+              Transform.translate(
+                offset: Offset(0, (i - 1) * 1.6 * e),
+                child: AgentIcon('M$path', size: 16, color: color),
+              ),
+          ],
+        );
+      case AgentActivityKind.book:
+        return Transform.rotate(
+          angle: -.17 * e,
+          alignment: Alignment.bottomLeft,
+          child: base,
+        );
+      case AgentActivityKind.folder:
+        return Transform.scale(
+          scaleY: 1 - .24 * e,
+          alignment: Alignment.bottomCenter,
+          child: base,
+        );
+      case AgentActivityKind.prepare:
+        const pivot = Alignment(.14, -.17);
+        return Stack(
+          children: [
+            base,
+            Transform.rotate(
+              angle: math.pi * t / 2,
+              alignment: pivot,
+              child: Transform.scale(
+                scale: .8 + .46 * e,
+                alignment: pivot,
+                child: AgentIcon(_P.star, size: 16, color: color),
+              ),
+            ),
+          ],
+        );
       case AgentActivityKind.think:
         return Transform.rotate(
           angle: math.pi / 4 * e,
@@ -544,10 +659,13 @@ class AgentWorkingLine extends StatefulWidget {
     super.key,
     required this.kind,
     this.since,
+    this.role = AgentWorkRole.general,
     this.random,
   });
 
-  /// 正在做的事；null = 通用一组。
+  final AgentWorkRole role;
+
+  /// 正在做的事；null 时使用当前工作区的文案。
   final AgentActivityKind? kind;
 
   /// 这一轮开始的时间；null 或明显不对（超过一天）就不显示用时。
@@ -572,13 +690,19 @@ class _AgentWorkingLineState extends State<AgentWorkingLine>
   final _bags = <String, List<String>>{};
   Timer? _rotate, _tick;
   String? _text;
+  String? _locale;
   bool _still = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = MediaQuery.disableAnimationsOf(context);
-    _text ??= _next();
+    final locale = context.l10n.localeName;
+    if (_locale != locale) {
+      _locale = locale;
+      _bags.clear();
+      _text = _next();
+    }
     if (_still) {
       _breath.stop();
       _rotate?.cancel();
@@ -599,7 +723,7 @@ class _AgentWorkingLineState extends State<AgentWorkingLine>
   void didUpdateWidget(covariant AgentWorkingLine old) {
     super.didUpdateWidget(old);
     // 换了一件事：马上换一句这件事的标语。
-    if (old.kind != widget.kind) _text = _next();
+    if (old.kind != widget.kind || old.role != widget.role) _text = _next();
   }
 
   @override
@@ -637,12 +761,26 @@ class _AgentWorkingLineState extends State<AgentWorkingLine>
       AgentActivityKind.write => l.ag_sloganWrite,
       AgentActivityKind.gen => l.ag_sloganGen,
       AgentActivityKind.external => l.ag_sloganExternal,
-      AgentActivityKind.ask || null => null,
+      AgentActivityKind.ask ||
+      AgentActivityKind.flow ||
+      AgentActivityKind.book ||
+      AgentActivityKind.folder ||
+      AgentActivityKind.prepare ||
+      AgentActivityKind.layers ||
+      null => null,
     };
     if (specific != null && roll < .65) {
       return _draw(widget.kind!.name, _pool(specific));
     }
-    return _draw('base', _pool(l.ag_sloganBase));
+    final lines = switch (widget.role) {
+      AgentWorkRole.general => l.ag_sloganBase,
+      AgentWorkRole.image => l.ag_sloganImageWork,
+      AgentWorkRole.author => l.ag_sloganAuthor,
+      AgentWorkRole.archivist => l.ag_sloganArchivist,
+      AgentWorkRole.designer => l.ag_sloganDesigner,
+      AgentWorkRole.gm => l.ag_sloganGm,
+    };
+    return _draw('role-${widget.role.name}', _pool(lines));
   }
 
   String? _elapsed() {
@@ -677,8 +815,7 @@ class _AgentWorkingLineState extends State<AgentWorkingLine>
                     animation: _breath,
                     child: star,
                     builder: (_, child) {
-                      final e =
-                          .5 - .5 * math.cos(2 * math.pi * _breath.value);
+                      final e = .5 - .5 * math.cos(2 * math.pi * _breath.value);
                       return Opacity(
                         opacity: .75 + .25 * e,
                         child: Transform.rotate(

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_lib_controls.dart' show UiDisclosure;
 import '../kit/ui_preview_image.dart';
 import '../kit/ui_text.dart';
 import 'agent_contract.dart';
@@ -319,6 +320,15 @@ class _ApprovalCard extends StatelessWidget {
     final c = context.ui;
     final l = context.l10n;
     final options = approval.options;
+    final operation = approval.operation;
+    final action = switch (operation?.action) {
+      'save' => l.common_save,
+      'delete' => l.common_delete,
+      'copy' => l.common_copy,
+      'move' => l.localGallery_moveSelected,
+      'rename' => l.common_rename,
+      _ => null,
+    };
     return AgentCard(
       key: Key('agent-approval-${approval.id}'),
       borderColor: c.warn,
@@ -354,26 +364,18 @@ class _ApprovalCard extends StatelessWidget {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Container(
-              constraints: const BoxConstraints(maxHeight: 160),
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              decoration: BoxDecoration(
-                color: agentSunk(c),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: c.line),
-              ),
-              child: SingleChildScrollView(
-                child: SelectableText(
-                  approval.preview,
-                  style: UiText.mono(11.5, color: c.muted, height: 1.55),
-                ),
+          if (operation != null && action != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Text(
+                '$action · ${operation.target}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.sans(13, weight: FontWeight.w600, color: c.ink),
               ),
             ),
-          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -392,6 +394,29 @@ class _ApprovalCard extends StatelessWidget {
                     onPressed: () => s.actions.onApprove(approval.id, o),
                   ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: UiDisclosure(
+              key: const Key('agent-approval-arguments'),
+              label: l.ag_stepArguments,
+              initiallyExpanded: action == null,
+              child: Container(
+                constraints: const BoxConstraints(maxHeight: 160),
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                decoration: BoxDecoration(
+                  color: agentSunk(c),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: c.line),
+                ),
+                child: SingleChildScrollView(
+                  child: SelectableText(
+                    approval.preview,
+                    style: UiText.mono(11.5, color: c.muted, height: 1.55),
+                  ),
+                ),
+              ),
             ),
           ),
         ],

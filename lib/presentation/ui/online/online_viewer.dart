@@ -146,9 +146,10 @@ class _OnlineViewerState extends State<OnlineViewer> {
     } else if (k == LogicalKeyboardKey.keyC && ctrl) {
       a.onCopyPrompt([widget.workKey]);
     } else if (k == LogicalKeyboardKey.enter) {
-      final mode = scope.data.send.remembered ?? OnlineSendMode.replace;
-      widget.onClose();
-      a.onSend(widget.workKey, mode);
+      if (e is KeyDownEvent) {
+        widget.onClose();
+        scope.controller.requestSend(widget.workKey);
+      }
     } else if (k == LogicalKeyboardKey.keyI) {
       setState(() => _info = !_info);
     } else {

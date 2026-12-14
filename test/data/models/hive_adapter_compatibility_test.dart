@@ -286,5 +286,5 @@ void main() {
     7: 3,
     8: date,
     9: date,
-  });
+  }, appendedFields: {10: precise.preferSameOutfit});
 }

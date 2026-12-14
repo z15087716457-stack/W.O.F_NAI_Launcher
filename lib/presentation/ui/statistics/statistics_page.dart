@@ -18,7 +18,13 @@ import 'statistics_states.dart';
 /// 从上到下：顶栏 → 总数行 → 创作日历 → 产量与模型 → 什么时候画 · Anlas · 画幅 →
 /// 参数习惯 · 常用画师 · 存储 → 页脚。按可用宽度三列 / 两列 / 一列。
 class StatisticsPage extends StatelessWidget {
-  const StatisticsPage({super.key, required this.data, required this.actions});
+  const StatisticsPage({
+    super.key,
+    required this.data,
+    required this.actions,
+    this.generated = 0,
+  });
+  final int generated;
 
   final StatsViewData data;
   final StatsActions actions;
@@ -42,7 +48,7 @@ class StatisticsPage extends StatelessWidget {
       color: context.ui.page,
       child: Column(
         children: [
-          StatsHeader(data: data, actions: actions),
+          StatsHeader(data: data, actions: actions, generated: generated),
           Expanded(child: body),
         ],
       ),

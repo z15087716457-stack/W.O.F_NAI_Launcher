@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
+import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.dart';
 import 'package:nai_launcher/data/services/text_studio_storage_service.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/app_theme.dart';
@@ -27,6 +30,11 @@ void main() {
   setUpAll(loadStudioCaptureFonts);
 
   TextStudioActions noopActions({
+    StoryWorldlineActions? worldline,
+    StoryAttachmentActions? attachments,
+    void Function(String, String)? onToggleStoryMountedPersona,
+    void Function({String? storyId, String? groupId})? onImportLorebookScoped,
+    VoidCallback? onRetrySave,
     ValueChanged<String>? onSubmit,
     VoidCallback? onToggleMode,
     ValueChanged<TextComposerMode>? onSetComposer,
@@ -101,13 +109,16 @@ void main() {
     ValueChanged<String>? onUpdateSubtitle,
     VoidCallback? onSwitchToWritingPi,
   }) => TextStudioActions(
+    worldline: worldline,
+    onOpenWorkshop: () {},
+    onOpenGames: () {},
+    attachments: attachments,
+    onToggleStoryMountedPersona: onToggleStoryMountedPersona,
+    onImportLorebookScoped: onImportLorebookScoped,
+    onRetrySave: onRetrySave,
     onSelectStory: (_) {},
-    onCreateStory: ({
-      required mode,
-      required title,
-      required opening,
-      engine,
-    }) {},
+    onCreateStory:
+        ({required mode, required title, required opening, engine}) {},
     onCreateFromScenario: onCreateFromScenario ?? (_, {engine}) {},
     onDeleteStory: (_) {},
     onRenameStory: (_) {},
@@ -139,13 +150,8 @@ void main() {
     onToggleIllusCollapsed: (_) {},
     onRemoveIllus: (_) {},
     onSendBlockToImageStudio: (_) {},
-    onAddLorebook: ({
-      required name,
-      required keys,
-      required content,
-      storyId,
-      groupId,
-    }) {},
+    onAddLorebook:
+        ({required name, required keys, required content, storyId, groupId}) {},
     onUpdateLorebook: (_) {},
     onToggleLorebook: (_) {},
     onDeleteLorebook: (_) {},
@@ -177,126 +183,545 @@ void main() {
     onSwitchToWritingPi: onSwitchToWritingPi,
   );
 
-  testWidgets('TextStudioView renders Adventure workbench and submits Do turn', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'RP worldline previews, compares, marks and only resumes on confirmation',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final entry in const {
+        'Noto Serif SC': 'NotoSerifSC',
+        'Cormorant Garamond': 'CormorantGaramond',
+      }.entries) {
+        await (FontLoader(
+          entry.key,
+        )..addFont(rootBundle.load('assets/fonts/${entry.value}.ttf'))).load();
+      }
+      var minute = 0;
+      TextStoryBlock line(
+        TextBlockSource source,
+        String text, {
+        String? picture,
+      }) {
+        final id = 'point-${++minute}';
+        return TextStoryBlock(
+          id: id,
+          source: source,
+          branches: [text],
+          illustration: picture == null
+              ? null
+              : TextSceneIllustration(
+                  title: picture,
+                  imagePath: File(
+                    'assets/channel_thumbs/searail.webp',
+                  ).absolute.path,
+                ),
+          branchPiEntryIds: source == TextBlockSource.ai
+              ? ['pi-$id']
+              : const [],
+          createdAt: DateTime(2026, 12, 13, 19, 40 + minute),
+        );
+      }
 
-    final stories = TextStudioStorageService.buildDefaultStarterStories();
-    final tpStory = stories.first.copyWith(
-      engine: TextStoryEngine.thirdParty,
-      providerId: 'deepseek',
-      modelId: 'deepseek-chat',
-      suggestions: const [
-        TextAdventureSuggestion(
-          mode: TextComposerMode.doAction,
-          label: '提灯探查井底',
-          text: '提着煤油灯凑近铁栅门，辨认下方台阶与松木焦味的源头',
-        ),
-        TextAdventureSuggestion(
-          mode: TextComposerMode.sayAction,
-          label: '警觉喝问',
-          text: '下面是什么人？立刻把灯亮出来！',
-        ),
-      ],
-    );
-    final lore = TextStudioStorageService.buildDefaultStarterLorebooks();
-    const model = TextModelOption(
-      modelId: 'deepseek-chat',
-      displayName: 'DeepSeek',
-      badge: 'DeepSeek',
-      subtitle: 'Third Party',
-      isOfficialNai: false,
-      providerId: 'deepseek',
-    );
-
-    String? submitted;
-    var modeToggled = false;
-    var suggestionsRefreshed = false;
-    TextComposerMode? setComposerMode;
-
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: child!,
-        ),
-        home: Scaffold(
-          body: TextStudioView(
-            data: TextStudioViewData(
-              subPage: NavTextPage.stories,
-              stories: [tpStory, ...stories.skip(1)],
-              activeStory: tpStory,
-              lorebooks: lore,
-              availableModels: const [model],
-              activeModel: model,
-              contextAssembly: null,
-              readingPrefs: const TextReadingPrefs(),
-              composerMode: TextComposerMode.doAction,
-              scenarios: TextStudioStorageService.builtInScenarios,
+      const prompt = '黄昏时，末班列车驶进雾里。';
+      final origin = line(TextBlockSource.prompt, prompt);
+      final lighthouse = line(TextBlockSource.ai, '潮水漫过铁轨。远处，灯塔亮了两次。');
+      var s = TextStudioStorageService.buildDefaultStarterStories().first
+          .copyWith(
+            id: 'dusk',
+            title: '暮色渡口',
+            mode: TextStoryMode.adventure,
+            engine: TextStoryEngine.thirdParty,
+            providerId: 'deepseek',
+            modelId: 'deepseek-chat',
+            blocks: [
+              origin,
+              line(TextBlockSource.doAction, '沿着铁轨向海边走'),
+              lighthouse,
+            ],
+          );
+      s = s.copyWith(
+        timeline: s.timeline.capture(s, []).mark(lighthouse, '灯塔的信号'),
+      );
+      const train = '她站在车站的另一头，手里捏着两张旧车票。';
+      final other = line(TextBlockSource.doAction, '回到车站');
+      final station = line(TextBlockSource.ai, train, picture: '海岸线 · 黄昏');
+      s = s.copyWith(blocks: [...s.blocks, other, station]);
+      s = s.timeline.capture(s, []).restore(s, lighthouse)!.story;
+      s = s.copyWith(
+        blocks: [
+          ...s.blocks,
+          line(TextBlockSource.doAction, '在海边等下一班船'),
+          line(TextBlockSource.ai, '海水退了，留下半枚锈蚀的铜币。船还没来。'),
+        ],
+      );
+      s = s.copyWith(timeline: s.timeline.capture(s, []));
+      const model = TextModelOption(
+        modelId: 'deepseek-chat',
+        displayName: 'DeepSeek',
+        badge: 'DeepSeek',
+        subtitle: 'Third Party',
+        isOfficialNai: false,
+        providerId: 'deepseek',
+      );
+      final paused = <bool>[], moves = <String>[], marks = <String>[];
+      const frame = Key('rp-frame');
+      final selected = <String>[];
+      Future<void> showStory(TextStory s, {bool standard = false}) =>
+          tester.pumpWidget(
+            RepaintBoundary(
+              key: frame,
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                locale: const Locale('zh'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(disableAnimations: true),
+                  child: child!,
+                ),
+                home: Scaffold(
+                  body: TextStudioView(
+                    data: TextStudioViewData(
+                      subPage: NavTextPage.stories,
+                      stories: standard
+                          ? [
+                              s,
+                              if (s.id != 'dusk')
+                                s.copyWith(
+                                  id: 'ferry',
+                                  title: '暮色渡口',
+                                  subtitle: '灯塔的信号',
+                                ),
+                            ]
+                          : [s],
+                      workbenchScope: standard
+                          ? TextStudioWorkbenchScope.adventureOnly
+                          : TextStudioWorkbenchScope.all,
+                      activeStory: s,
+                      lorebooks: const [],
+                      availableModels: const [model],
+                      activeModel: model,
+                      personas: [
+                        TextPersona(
+                          id: 'ferry',
+                          name: '林舟',
+                          createdAt: origin.createdAt,
+                          updatedAt: origin.createdAt,
+                        ),
+                      ],
+                      lorebookGroups: [
+                        TextLorebookGroup(
+                          id: 'port',
+                          name: '北岸记事',
+                          createdAt: origin.createdAt,
+                        ),
+                      ],
+                      contextAssembly: null,
+                      readingPrefs: const TextReadingPrefs(),
+                      composerMode: TextComposerMode.doAction,
+                      scenarios: TextStudioStorageService.builtInScenarios,
+                    ),
+                    actions: noopActions(
+                      onBindStoryPersona: (id, p) => selected.add('lead-$p'),
+                      onToggleStoryMountedPersona: (id, p) => selected.add(p),
+                      onToggleStoryLoreGroup: (id, g) => selected.add(g),
+                      onImportLorebookScoped: ({storyId, groupId}) =>
+                          selected.add(storyId!),
+                      attachments: (
+                        pick: () async => const [
+                          WritingAttachment.document('车票.txt', '北岸'),
+                        ],
+                        submit: (id, text, files) async {
+                          selected.add('$id/$text/${files.single.name}');
+                          return true;
+                        },
+                      ),
+                      worldline: (
+                        viewing: paused.add,
+                        mark: (id, point, note, {bool route = false}) =>
+                            marks.add(note),
+                        resume: (id, point) async {
+                          moves.add(point.id);
+                          return moves.length == 2;
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-            actions: noopActions(
-              onSubmit: (v) => submitted = v,
-              onToggleMode: () => modeToggled = true,
-              onSetComposer: (m) => setComposerMode = m,
-              onRefreshSuggestions: () => suggestionsRefreshed = true,
+          );
+      Future<void> tap(Finder f) async {
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> shot(String name) async {
+        bool ready() => tester
+            .widgetList<RawImage>(find.byType(RawImage))
+            .every((image) => image.image != null);
+        for (var i = 0; i < 100 && !ready(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        if (name == 'rp-compare' || name == 'rp-album') {
+          expect(find.byType(RawImage), findsWidgets);
+          expect(ready(), isTrue);
+        }
+        await tester.pumpAndSettle();
+        await captureUiuxRegion(
+          tester,
+          find.byKey(frame),
+          name,
+          Offset.zero & tester.view.physicalSize,
+        );
+      }
+
+      await tester.pumpAndSettle();
+      final empty = s.copyWith(blocks: [], timeline: const TextWorldline());
+      await showStory(empty);
+      await tester.pumpAndSettle();
+      final cast = find.byKey(const Key('rp-open-cast'));
+      final lore = find.byKey(const Key('rp-open-lore'));
+      final addFile = find.byKey(const Key('rp-attach'));
+      await tap(addFile);
+      await tap(find.text('车票.txt'));
+      expect(find.text('车票.txt'), findsNothing);
+      await tap(addFile);
+      final input = find.descendant(
+        of: find.byKey(const Key('text-studio-composer-input')),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(input, '车票草稿');
+      await showStory(empty.copyWith(id: 'different'));
+      await tester.pumpAndSettle();
+      expect(find.text('车票草稿'), findsNothing);
+      expect(find.text('车票.txt'), findsNothing);
+      await showStory(empty);
+      await tester.pumpAndSettle();
+      expect(find.text('车票草稿'), findsOneWidget);
+      expect(find.text('车票.txt'), findsOneWidget);
+      await tester.enterText(input, '');
+      await tap(cast);
+      await tap(find.text('林舟').last);
+      await tester.tapAt(const Offset(500, 150));
+      await tester.pumpAndSettle();
+      await tap(lore);
+      await shot('rp-opening');
+      await tap(find.text('北岸记事').last);
+      await tap(find.text('导入 .lorebook').last);
+      expect(selected, ['ferry', 'port', 'dusk']);
+      await showStory(s);
+      await tester.pumpAndSettle();
+      expect(cast, findsNothing);
+      expect(lore, findsNothing);
+      expect(addFile, findsNothing);
+      await tap(find.text('车票.txt'));
+      await tap(find.byKey(const Key('rp-more')));
+      await tap(find.text('添加图片或文件').last);
+      await shot('rp-attachments');
+      await tap(find.byKey(const Key('text-studio-generate-btn')));
+      expect(selected.last, 'dusk//车票.txt');
+      expect(find.text('车票.txt'), findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      final jump = find.byKey(ValueKey('rp-point-${lighthouse.id}'));
+      await mouse.moveTo(
+        tester.getCenter(
+          find.byKey(Key('text-studio-block-surface-${lighthouse.id}')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await mouse.moveTo(tester.getCenter(jump));
+      await tester.pumpAndSettle();
+      await mouse.down(tester.getCenter(jump));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      await shot('rp-point');
+      expect(paused, [true]);
+      expect(
+        find.byKey(ValueKey('memo-${TextWorldline.key(lighthouse)}')),
+        findsOneWidget,
+      );
+      await tap(find.byTooltip('当前进度'));
+      expect(
+        find.byKey(ValueKey('memo-${TextWorldline.key(s.blocks.last)}')),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+      expect(paused, [true, false]);
+      expect(moves, isEmpty);
+      paused.clear();
+      await tap(find.byKey(const Key('rp-worldline')));
+      expect(paused, [true]);
+      await tap(find.byTooltip('缩小'));
+      await tap(find.byTooltip('定位所选位置'));
+      await tap(find.byTooltip('星轨外观'));
+      await tap(find.byKey(const ValueKey('orbit-up')));
+      await shot('rp-orbit-style');
+      await tap(find.text('取消'));
+      await tap(find.byTooltip('折叠连续经历'));
+      await tap(find.byTooltip('展开全部'));
+      await tap(find.byTooltip('路线列表'));
+      await tap(find.byTooltip('星轨'));
+      expect(moves, isEmpty);
+      await tap(find.byTooltip('仅看标记'));
+      expect(find.text(train), findsNothing);
+      await tap(find.byTooltip('全部记录'));
+      final search = find.descendant(
+        of: find.byKey(const Key('rp-search')),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(search, '灯塔的信号');
+      await tester.pumpAndSettle();
+      expect(find.text(train), findsNothing);
+      expect(find.text(lighthouse.activeText), findsWidgets);
+      await tester.enterText(search, '');
+      await tester.pumpAndSettle();
+      await tap(find.text(prompt).last);
+      expect(find.text('仅可回看'), findsOneWidget);
+      await tap(find.text(lighthouse.activeText).last);
+      await shot('rp-tree');
+      await tap(find.text('对照'));
+      await tap(find.text(train).first);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(ValueKey('memo-${TextWorldline.key(station)}')),
+          matching: find.byType(EditableText),
+        ),
+        '回程票',
+      );
+      await tester.pumpAndSettle();
+      await shot('rp-compare');
+      await tap(find.byTooltip('画册'));
+      await shot('rp-album');
+      await tap(find.text('海岸线 · 黄昏').first);
+      expect(
+        find.byKey(ValueKey('memo-${TextWorldline.key(station)}')),
+        findsOneWidget,
+      );
+      expect(moves, isEmpty);
+      await tap(find.text('从这里继续'));
+      expect(find.text('无法恢复此处的会话，原进度已保留。'), findsOneWidget);
+      expect(paused, [true]);
+      tester.view.physicalSize = const Size(390, 814);
+      await tester.pumpAndSettle();
+      await shot('rp-compact');
+      await tap(find.text('从这里继续'));
+      expect(paused, [true, false]);
+      expect(moves, [station.id, station.id]);
+      expect(marks, ['回程票']);
+      final fresh = empty.copyWith(id: 'start', title: '新的冒险');
+      await tester.pumpWidget(const SizedBox.shrink());
+      tester.view.physicalSize = const Size(1392, 900);
+      await showStory(fresh, standard: true);
+      await shot('rp-standard');
+      expect(find.byKey(const Key('rp-intro')), findsOneWidget);
+      expect(find.byKey(const Key('rp-mark')), findsNothing);
+      await tap(find.text('明日船票'));
+      expect(find.textContaining('一张明天的船票'), findsOneWidget);
+      await tester.enterText(input, '');
+      tester.view.physicalSize = const Size(385, 690);
+      await shot('rp-standard-385');
+      await tap(find.byKey(const Key('rp-more')));
+      await shot('rp-standard-menu');
+      await tester.tapAt(const Offset(20, 395));
+      await tester.pumpAndSettle();
+      await showStory(s, standard: true);
+      await shot('rp-standard-small');
+      expect(cast, findsNothing);
+      expect(lore, findsNothing);
+      for (final width in [620.0, 810.0, 1090.0, 1190.0, 1392.0]) {
+        tester.view.physicalSize = Size(width, 900);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+      await shot('rp-standard-play');
+      await tap(find.byKey(const Key('rp-mark')));
+      expect(marks.last, isNotEmpty);
+      await tap(find.byKey(const Key('rp-inspector')));
+      await shot('rp-standard-both');
+      expect(find.text('游戏工坊'), findsOneWidget);
+      await tap(find.byKey(const Key('rp-archives')));
+      await shot('rp-standard-side');
+      await tap(find.byKey(const Key('rp-pick-lead')));
+      await tap(find.text('林舟').last);
+      expect(selected.last, 'lead-ferry');
+    },
+  );
+
+  testWidgets(
+    'TextStudioView renders Adventure workbench and submits Do turn',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final stories = TextStudioStorageService.buildDefaultStarterStories();
+      final tpStory = stories.first.copyWith(
+        engine: TextStoryEngine.thirdParty,
+        providerId: 'deepseek',
+        modelId: 'deepseek-chat',
+        suggestions: const [
+          TextAdventureSuggestion(
+            mode: TextComposerMode.doAction,
+            label: '提灯探查井底',
+            text: '提着煤油灯凑近铁栅门，辨认下方台阶与松木焦味的源头',
+          ),
+          TextAdventureSuggestion(
+            mode: TextComposerMode.sayAction,
+            label: '警觉喝问',
+            text: '下面是什么人？立刻把灯亮出来！',
+          ),
+        ],
+      );
+      final lore = TextStudioStorageService.buildDefaultStarterLorebooks();
+      const model = TextModelOption(
+        modelId: 'deepseek-chat',
+        displayName: 'DeepSeek',
+        badge: 'DeepSeek',
+        subtitle: 'Third Party',
+        isOfficialNai: false,
+        providerId: 'deepseek',
+      );
+
+      final status = ValueNotifier((saving: false, failed: ''));
+      addTearDown(status.dispose);
+      String? submitted;
+      var retried = false;
+      var modeToggled = false;
+      var suggestionsRefreshed = false;
+      TextComposerMode? setComposerMode;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                saveStatus: status,
+                subPage: NavTextPage.stories,
+                stories: [tpStory, ...stories.skip(1)],
+                activeStory: tpStory,
+                lorebooks: lore,
+                availableModels: const [model],
+                activeModel: model,
+                contextAssembly: null,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: TextStudioStorageService.builtInScenarios,
+              ),
+              actions: noopActions(
+                onRetrySave: () => retried = true,
+                onSubmit: (v) => submitted = v,
+                onToggleMode: () => modeToggled = true,
+                onSetComposer: (m) => setComposerMode = m,
+                onRefreshSuggestions: () => suggestionsRefreshed = true,
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('text-studio-workbench')), findsOneWidget);
-    expect(find.byKey(const Key('text-studio-story-sidebar')), findsOneWidget);
-    expect(find.byKey(const Key('text-studio-inspector')), findsOneWidget);
-    expect(find.byKey(const Key('text-studio-model-capsule')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-workbench')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-story-sidebar')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('text-studio-inspector')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-model-capsule')),
+        findsOneWidget,
+      );
 
-    // 顶栏右侧工具组必须严格贴紧中栏右边缘（距右侧栏分割线 12px）
-    final inspectorLeft = tester
-        .getTopLeft(find.byKey(const Key('text-studio-inspector')))
-        .dx;
-    final rightDockRect = tester.getRect(
-      find.ancestor(
-        of: find.byIcon(Icons.dock_outlined),
-        matching: find.byType(MouseRegion),
-      ).first,
-    );
-    expect(inspectorLeft - rightDockRect.right, closeTo(12.0, 1.0));
+      // 顶栏右侧工具组必须严格贴紧中栏右边缘（距右侧栏分割线 12px）
+      final inspectorLeft = tester
+          .getTopLeft(find.byKey(const Key('text-studio-inspector')))
+          .dx;
+      final rightDockRect = tester.getRect(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.dock_outlined),
+              matching: find.byType(MouseRegion),
+            )
+            .first,
+      );
+      expect(inspectorLeft - rightDockRect.right, closeTo(12.0, 1.0));
 
-    // B10-5：行动模式下仅渲染行动建议，对话建议隔离不混排；点击填入输入框且不直接提交
-    expect(find.text('提灯探查井底'), findsOneWidget);
-    expect(find.text('警觉喝问'), findsNothing);
-    await tester.tap(find.text('提灯探查井底'));
-    await tester.pump();
-    expect(setComposerMode, TextComposerMode.doAction);
-    expect(submitted, isNull);
-    final composerField = tester.widget<TextField>(
-      find.byKey(const Key('text-studio-composer-input')),
-    );
-    expect(composerField.controller?.text, isNotEmpty);
-    await tester.tap(find.byKey(const Key('text-studio-refresh-suggestions')));
-    await tester.pump();
-    expect(suggestionsRefreshed, isTrue);
+      // B10-5：行动模式下仅渲染行动建议，对话建议隔离不混排；点击填入输入框且不直接提交
+      expect(find.text('提灯探查井底'), findsOneWidget);
+      expect(find.text('警觉喝问'), findsNothing);
+      await tester.tap(find.text('提灯探查井底'));
+      await tester.pump();
+      expect(setComposerMode, TextComposerMode.doAction);
+      expect(submitted, isNull);
+      final composerField = tester.widget<TextField>(
+        find.byKey(const Key('text-studio-composer-input')),
+      );
+      expect(composerField.controller?.text, isNotEmpty);
+      await tester.tap(
+        find.byKey(const Key('text-studio-refresh-suggestions')),
+      );
+      await tester.pump();
+      expect(suggestionsRefreshed, isTrue);
 
-    await tester.enterText(
-      find.byKey(const Key('text-studio-composer-input')),
-      '举起煤油灯照向井底',
-    );
-    await tester.tap(find.byKey(const Key('text-studio-generate-btn')));
-    await tester.pump();
-    expect(submitted, '举起煤油灯照向井底');
+      await tester.enterText(
+        find.byKey(const Key('text-studio-composer-input')),
+        '举起煤油灯照向井底',
+      );
+      await tester.tap(find.byKey(const Key('text-studio-generate-btn')));
+      await tester.pump();
+      expect(submitted, '举起煤油灯照向井底');
 
-    await tester.tap(find.byKey(const Key('text-studio-mode-pill')));
-    await tester.pump();
-    expect(modeToggled, isTrue);
-  });
+      await tester.tap(find.byKey(const Key('text-studio-mode-pill')));
+      await tester.pump();
+      expect(modeToggled, isTrue);
+      status.value = (saving: true, failed: '');
+      await tester.pump();
+      expect(find.text('正在保存…'), findsOneWidget);
+      status.value = (saving: false, failed: 'prefs.json');
+      await tester.pump();
+      expect(find.text('未保存'), findsOneWidget);
+      tester.view.physicalSize = const Size(752, 600);
+      await tester.pumpAndSettle();
+      final retry = find.byKey(const Key('text-retry-save'));
+      final l = AppLocalizations.of(tester.element(retry))!;
+      expect(
+        find.byTooltip('${l.textStudio_writeFailed}\nprefs.json'),
+        findsOneWidget,
+      );
+      await tester.tap(retry);
+      expect(retried, isTrue);
+      expect(find.byKey(const Key('text-studio-inspector')), findsNothing);
+      await tester.tap(find.byIcon(Icons.dock_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('text-studio-inspector')), findsOneWidget);
+      expect(find.byKey(const Key('text-studio-story-sidebar')), findsNothing);
+      await tester.tap(find.byIcon(Icons.view_sidebar_outlined));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('text-studio-story-sidebar')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('model picker uses English reasoning labels in Chinese UI', (
     tester,
@@ -397,203 +822,208 @@ void main() {
     expect(selectedEffort, 'max');
   });
 
-  testWidgets('official NAI models show Auto/Off/On thinking submenu and hide repetition penalty', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'official NAI models show Auto/Off/On thinking submenu and hide repetition penalty',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    final stories = TextStudioStorageService.buildDefaultStarterStories();
-    const xialong = TextModelOption(
-      modelId: TextModels.xialongV1,
-      displayName: 'Xialong v1',
-      badge: 'Opus',
-      subtitle: '355B MoE',
-      isOfficialNai: true,
-      availableReasoningEfforts: ['off', 'on'],
-      maxOutputTokensLimit: 6144,
-    );
-    String? selectedEffort;
+      final stories = TextStudioStorageService.buildDefaultStarterStories();
+      const xialong = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '355B MoE',
+        isOfficialNai: true,
+        availableReasoningEfforts: ['off', 'on'],
+        maxOutputTokensLimit: 6144,
+      );
+      String? selectedEffort;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: child!,
-        ),
-        home: Scaffold(
-          body: TextStudioView(
-            data: TextStudioViewData(
-              subPage: NavTextPage.stories,
-              stories: stories,
-              activeStory: stories.first,
-              lorebooks: const [],
-              availableModels: const [xialong],
-              activeModel: xialong,
-              contextAssembly: null,
-              readingPrefs: const TextReadingPrefs(),
-              composerMode: TextComposerMode.doAction,
-              scenarios: const [],
-            ),
-            actions: noopActions(
-              onUpdateParams: (params) =>
-                  selectedEffort = params.reasoningEffort,
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: NavTextPage.stories,
+                stories: stories,
+                activeStory: stories.first,
+                lorebooks: const [],
+                availableModels: const [xialong],
+                activeModel: xialong,
+                contextAssembly: null,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: const [],
+              ),
+              actions: noopActions(
+                onUpdateParams: (params) =>
+                    selectedEffort = params.reasoningEffort,
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final capsule = find.byKey(const Key('text-studio-model-capsule'));
-    expect(
-      find.descendant(of: capsule, matching: find.text('Auto')),
-      findsOneWidget,
-    );
-    await tester.tap(capsule);
-    await tester.pumpAndSettle();
-
-    final submenu = find.byKey(const Key('text-studio-reasoning-submenu'));
-    for (final label in const ['思考强度', 'Auto', 'Off', 'On']) {
+      final capsule = find.byKey(const Key('text-studio-model-capsule'));
       expect(
-        find.descendant(of: submenu, matching: find.text(label)),
+        find.descendant(of: capsule, matching: find.text('Auto')),
         findsOneWidget,
       );
-    }
-    await tester.tap(find.descendant(of: submenu, matching: find.text('On')));
-    await tester.pumpAndSettle();
-    expect(selectedEffort, 'on');
+      await tester.tap(capsule);
+      await tester.pumpAndSettle();
 
-    // 切到参数页签：无重复惩罚、有默认预设、官方模型有 Max Tokens、高级选项仅留 System 与停止序列
-    await tester.tap(find.text('参数'));
-    await tester.pumpAndSettle();
-    expect(find.text('默认'), findsWidgets);
-    expect(find.text('重复惩罚'), findsNothing);
-    expect(find.text('单次输出上限'), findsOneWidget);
+      final submenu = find.byKey(const Key('text-studio-reasoning-submenu'));
+      for (final label in const ['思考强度', 'Auto', 'Off', 'On']) {
+        expect(
+          find.descendant(of: submenu, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(find.descendant(of: submenu, matching: find.text('On')));
+      await tester.pumpAndSettle();
+      expect(selectedEffort, 'on');
 
-    await tester.tap(find.byKey(const Key('text-studio-advanced-toggle')));
-    await tester.pumpAndSettle();
-    expect(find.text('System 提示（可选）'), findsOneWidget);
-    expect(find.text('停止序列（逗号分隔）'), findsOneWidget);
-    expect(find.text('尾段防助手腔指令'), findsNothing);
-    expect(find.text('内置叙事提示词'), findsNothing);
-    expect(find.text('内置提示词前置指令'), findsNothing);
-  });
+      // 切到参数页签：无重复惩罚、有默认预设、官方模型有 Max Tokens、高级选项仅留 System 与停止序列
+      await tester.tap(find.text('参数'));
+      await tester.pumpAndSettle();
+      expect(find.text('默认'), findsWidgets);
+      expect(find.text('重复惩罚'), findsNothing);
+      expect(find.text('单次输出上限'), findsOneWidget);
 
-  testWidgets('third-party story hides ATTG, NAI presets, Max Tokens and shows third-party params & locked engine popover', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+      await tester.tap(find.byKey(const Key('text-studio-advanced-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('System 提示（可选）'), findsOneWidget);
+      expect(find.text('停止序列（逗号分隔）'), findsOneWidget);
+      expect(find.text('尾段防助手腔指令'), findsNothing);
+      expect(find.text('内置叙事提示词'), findsNothing);
+      expect(find.text('内置提示词前置指令'), findsNothing);
+    },
+  );
 
-    final stories = [
-      TextStudioStorageService.buildDefaultStarterStories().first.copyWith(
-        engine: TextStoryEngine.thirdParty,
-        modelId: 'claude-opus-4-7',
-        providerId: 'anthropic',
-      ),
-    ];
-    const naiModel = TextModelOption(
-      modelId: TextModels.xialongV1,
-      displayName: 'Xialong v1',
-      badge: 'Opus',
-      subtitle: '355B MoE',
-      isOfficialNai: true,
-    );
-    const externalModel = TextModelOption(
-      modelId: 'claude-opus-4-7',
-      displayName: 'Claude Opus 4.7',
-      badge: 'Anthropic',
-      subtitle: 'https://api.anthropic.com',
-      isOfficialNai: false,
-      providerId: 'anthropic',
-      protocol: 'anthropicMessages',
-      configuredMaxOutputTokens: 64000,
-    );
+  testWidgets(
+    'third-party story hides ATTG, NAI presets, Max Tokens and shows third-party params & locked engine popover',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: child!,
+      final stories = [
+        TextStudioStorageService.buildDefaultStarterStories().first.copyWith(
+          engine: TextStoryEngine.thirdParty,
+          modelId: 'claude-opus-4-7',
+          providerId: 'anthropic',
         ),
-        home: Scaffold(
-          body: TextStudioView(
-            data: TextStudioViewData(
-              subPage: NavTextPage.stories,
-              stories: stories,
-              activeStory: stories.first,
-              lorebooks: const [],
-              availableModels: const [naiModel, externalModel],
-              activeModel: externalModel,
-              contextAssembly: null,
-              readingPrefs: const TextReadingPrefs(),
-              composerMode: TextComposerMode.doAction,
-              scenarios: const [],
+      ];
+      const naiModel = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '355B MoE',
+        isOfficialNai: true,
+      );
+      const externalModel = TextModelOption(
+        modelId: 'claude-opus-4-7',
+        displayName: 'Claude Opus 4.7',
+        badge: 'Anthropic',
+        subtitle: 'https://api.anthropic.com',
+        isOfficialNai: false,
+        providerId: 'anthropic',
+        protocol: 'anthropicMessages',
+        configuredMaxOutputTokens: 64000,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: NavTextPage.stories,
+                stories: stories,
+                activeStory: stories.first,
+                lorebooks: const [],
+                availableModels: const [naiModel, externalModel],
+                activeModel: externalModel,
+                contextAssembly: null,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: const [],
+              ),
+              actions: noopActions(),
             ),
-            actions: noopActions(),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // 侧栏显示 T3 Code 风格引擎角标
-    expect(
-      find.byKey(Key('story-engine-badge-${stories.first.id}')),
-      findsOneWidget,
-    );
-    // 第三方故事记忆页签不显示 ATTG 题材头
-    expect(find.byKey(const Key('text-studio-attg-card')), findsNothing);
+      // 侧栏显示 T3 Code 风格引擎角标
+      expect(
+        find.byKey(Key('story-engine-badge-${stories.first.id}')),
+        findsOneWidget,
+      );
+      // 第三方故事记忆页签不显示 ATTG 题材头
+      expect(find.byKey(const Key('text-studio-attg-card')), findsNothing);
 
-    // 模型切换浮层锁定同引擎：仅显示第三方模型，不显示官方模型，并带锁提示
-    await tester.tap(find.byKey(const Key('text-studio-model-capsule')));
-    await tester.pumpAndSettle();
-    final popover = find.byKey(const Key('text-studio-model-popover'));
-    expect(
-      find.descendant(of: popover, matching: find.text('Claude Opus 4.7')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: popover, matching: find.text('Xialong v1')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const Key('text-studio-engine-locked-hint')),
-      findsOneWidget,
-    );
-    await tester.tapAt(const Offset(10, 10));
-    await tester.pumpAndSettle();
+      // 模型切换浮层锁定同引擎：仅显示第三方模型，不显示官方模型，并带锁提示
+      await tester.tap(find.byKey(const Key('text-studio-model-capsule')));
+      await tester.pumpAndSettle();
+      final popover = find.byKey(const Key('text-studio-model-popover'));
+      expect(
+        find.descendant(of: popover, matching: find.text('Claude Opus 4.7')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: popover, matching: find.text('Xialong v1')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-engine-locked-hint')),
+        findsOneWidget,
+      );
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
 
-    // 参数页签无 NAI 预设、无 Max Tokens，显示本故事前置提示词、思维链与全局行动建议配置
-    await tester.tap(find.text('参数'));
-    await tester.pumpAndSettle();
-    expect(find.text('单次输出上限'), findsNothing);
-    expect(find.text('重复惩罚'), findsNothing);
-    expect(find.byKey(const Key('text-studio-nai-presets-card')), findsNothing);
-    expect(
-      find.byKey(const Key('text-studio-story-prefix-input')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('text-studio-keep-thinking-toggle')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('text-studio-suggestions-config-card')),
-      findsOneWidget,
-    );
-  });
+      // 参数页签无 NAI 预设、无 Max Tokens，显示本故事前置提示词、思维链与全局行动建议配置
+      await tester.tap(find.text('参数'));
+      await tester.pumpAndSettle();
+      expect(find.text('单次输出上限'), findsNothing);
+      expect(find.text('重复惩罚'), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-nai-presets-card')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-story-prefix-input')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-keep-thinking-toggle')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-suggestions-config-card')),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('quick suggestions scroll independently and reset on refresh', (
     tester,
@@ -800,7 +1230,10 @@ void main() {
     await pumpNav(tester, data: textData, actions: actions);
     expect(find.byKey(const Key('main-nav-text-stories')), findsOneWidget);
     expect(find.byKey(const Key('main-nav-text-lorebook')), findsOneWidget);
-    expect(find.byKey(const Key('main-nav-text-presets')), findsOneWidget);
+    expect(find.byKey(const Key('main-nav-text-workshop')), findsOneWidget);
+    expect(find.byKey(const Key('main-nav-text-novels')), findsOneWidget);
+    expect(find.byKey(const Key('main-nav-text-characters')), findsOneWidget);
+    expect(find.byKey(const Key('main-nav-text-presets')), findsNothing);
     expect(find.byKey(const Key('main-nav-localGallery')), findsNothing);
 
     await tester.tap(find.byKey(const Key('main-nav-text-lorebook')));
@@ -814,205 +1247,104 @@ void main() {
     expect(switchedMode, NavWorkspaceMode.image);
   });
 
-  testWidgets('thinking strip scrolls ticker horizontally, expands with scroll body, and preserves expanded state on completion', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1200, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'thinking strip scrolls ticker horizontally, expands with scroll body, and preserves expanded state on completion',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    final longThinking = List.generate(
-      24,
-      (i) => 'Step ${i + 1}: Analyzing the abandoned carousel clues and clock countdown at 23:47.',
-    ).join('\n');
+      final longThinking = List.generate(
+        24,
+        (i) =>
+            'Step ${i + 1}: Analyzing the abandoned carousel clues and clock countdown at 23:47.',
+      ).join('\n');
 
-    Widget wrap(String text, bool completed) => MaterialApp(
-      locale: const Locale('zh'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-      home: Scaffold(
-        body: Center(
-          child: SizedBox(
-            width: 680,
-            child: TextStudioThinkingStrip(
-              key: const Key('text-studio-thinking-strip'),
-              thinkingText: text,
-              completed: completed,
-            ),
-          ),
-        ),
-      ),
-    );
-
-    await tester.pumpWidget(wrap(longThinking, false));
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.text('正在思考…'), findsOneWidget);
-    final tickerScroll = tester.widget<SingleChildScrollView>(
-      find.byKey(const Key('text-studio-thinking-ticker-scroll')),
-    );
-    expect(tickerScroll.controller!.offset, greaterThan(0));
-    expect(find.byKey(const Key('text-studio-thinking-expanded-body')), findsNothing);
-
-    // 点击展开并验证内部滚动体与最大高度限制（加载圈持续旋转，用固定 pump）
-    await tester.tap(find.byKey(const Key('text-studio-thinking-toggle')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.byKey(const Key('text-studio-thinking-expanded-body')), findsOneWidget);
-    final bodyRect = tester.getRect(
-      find.byKey(const Key('text-studio-thinking-expanded-body')),
-    );
-    expect(bodyRect.height, lessThanOrEqualTo(241.0));
-
-    // 正文开始输出（completed = true）时切为「思考完成」且不强行关闭已展开面板
-    await tester.pumpWidget(wrap(longThinking, true));
-    await tester.pump();
-    expect(find.text('思考完成'), findsOneWidget);
-    expect(find.byKey(const Key('text-studio-thinking-expanded-body')), findsOneWidget);
-  });
-
-  testWidgets('TextStudioView shows inline generation error card with retry/dismiss and compact Actions label', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    final stories = TextStudioStorageService.buildDefaultStarterStories();
-    const model = TextModelOption(
-      modelId: TextModels.xialongV1,
-      displayName: 'Xialong v1',
-      badge: 'Opus',
-      subtitle: '355B MoE',
-    );
-    var retried = false;
-    var dismissed = false;
-
-    await tester.pumpWidget(
-      MaterialApp(
+      Widget wrap(String text, bool completed) => MaterialApp(
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: child!,
-        ),
         home: Scaffold(
-          body: TextStudioView(
-            data: TextStudioViewData(
-              subPage: NavTextPage.stories,
-              stories: stories,
-              activeStory: stories.first,
-              lorebooks: const [],
-              availableModels: const [model],
-              activeModel: model,
-              contextAssembly: TextContextAssembly.assemble(
-                story: stories.first,
-                availableLorebooks: const [],
+          body: Center(
+            child: SizedBox(
+              width: 680,
+              child: TextStudioThinkingStrip(
+                key: const Key('text-studio-thinking-strip'),
+                thinkingText: text,
+                completed: completed,
               ),
-              readingPrefs: const TextReadingPrefs(),
-              composerMode: TextComposerMode.doAction,
-              scenarios: TextStudioStorageService.builtInScenarios,
-              generationError: 'HTTP 502: Upstream gateway timeout',
-            ),
-            actions: TextStudioActions(
-              onSelectStory: (_) {},
-              onCreateStory: ({
-                required mode,
-                required title,
-                required opening,
-                engine,
-              }) {},
-              onCreateFromScenario: (_, {engine}) {},
-              onDeleteStory: (_) {},
-              onRenameStory: (_) {},
-              onToggleStoryMode: () {},
-              onSelectModel: (_) {},
-              onUpdateMemory: (_) {},
-              onUpdateAuthorsNote: (_) {},
-              onUpdateGenreTags: ({genre, tags}) {},
-              onUpdateAdventureNotes: (_) {},
-              onUpdateParams: (_) {},
-              onUpdateReadingPrefs: (_) {},
-              onSetComposerMode: (_) {},
-              onCycleComposerMode: () {},
-              onSubmitGenerate: (_) {},
-              onStopGeneration: () {},
-              onRetryLast: () => retried = true,
-              onUndoLast: () {},
-              onRewindToBlock: (_) {},
-              onCycleBranch: (_, _) {},
-              onEditBlock: (_, _) {},
-              onAttachImageToBlock: (_) {},
-              onToggleIllusCollapsed: (_) {},
-              onRemoveIllus: (_) {},
-              onSendBlockToImageStudio: (_) {},
-              onAddLorebook: ({
-      required name,
-      required keys,
-      required content,
-      storyId,
-      groupId,
-    }) {},
-              onUpdateLorebook: (_) {},
-              onToggleLorebook: (_) {},
-              onDeleteLorebook: (_) {},
-              onImportStory: () {},
-              onExportStory: () {},
-              onImportLorebook: () {},
-              onExportLorebook: () {},
-              onDismissError: () {},
-              onDismissGenerationError: () => dismissed = true,
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
 
-    // 快捷建议已改名更紧凑的「行动」
-    expect(find.text('行动'), findsWidgets);
-    expect(find.text('快捷建议'), findsNothing);
+      await tester.pumpWidget(wrap(longThinking, false));
+      await tester.pump();
+      await tester.pump();
 
-    // 就地错误卡片与重试/关闭按钮可见可点
-    expect(find.byKey(const Key('text-studio-generation-error-card')), findsOneWidget);
-    expect(find.text('HTTP 502: Upstream gateway timeout'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('text-studio-generation-error-retry')));
-    await tester.pump();
-    expect(retried, isTrue);
-    await tester.tap(find.byKey(const Key('text-studio-generation-error-dismiss')));
-    await tester.pump();
-    expect(dismissed, isTrue);
-  });
+      expect(find.text('正在思考…'), findsOneWidget);
+      final tickerScroll = tester.widget<SingleChildScrollView>(
+        find.byKey(const Key('text-studio-thinking-ticker-scroll')),
+      );
+      expect(tickerScroll.controller!.offset, greaterThan(0));
+      expect(
+        find.byKey(const Key('text-studio-thinking-expanded-body')),
+        findsNothing,
+      );
 
-  testWidgets('top header drag areas across left/center/right panes remain unblocked and non-zero width', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+      // 点击展开并验证内部滚动体与最大高度限制（加载圈持续旋转，用固定 pump）
+      await tester.tap(find.byKey(const Key('text-studio-thinking-toggle')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        find.byKey(const Key('text-studio-thinking-expanded-body')),
+        findsOneWidget,
+      );
+      final bodyRect = tester.getRect(
+        find.byKey(const Key('text-studio-thinking-expanded-body')),
+      );
+      expect(bodyRect.height, lessThanOrEqualTo(241.0));
 
-    final stories = TextStudioStorageService.buildDefaultStarterStories();
-    const model = TextModelOption(
-      modelId: TextModels.xialongV1,
-      displayName: 'Xialong v1',
-      badge: 'Opus',
-      subtitle: '355B MoE',
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-        home: WindowChromeScope(
-          enabled: true,
-          draggable: true,
-          captionHeight: 36,
-          child: Scaffold(
+      // 正文开始输出（completed = true）时切为「思考完成」且不强行关闭已展开面板
+      await tester.pumpWidget(wrap(longThinking, true));
+      await tester.pump();
+      expect(find.text('思考完成'), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-thinking-expanded-body')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'TextStudioView shows inline generation error card with retry/dismiss and compact Actions label',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final stories = TextStudioStorageService.buildDefaultStarterStories();
+      const model = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '355B MoE',
+      );
+      var retried = false;
+      var dismissed = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
             body: TextStudioView(
               data: TextStudioViewData(
                 subPage: NavTextPage.stories,
@@ -1028,491 +1360,455 @@ void main() {
                 readingPrefs: const TextReadingPrefs(),
                 composerMode: TextComposerMode.doAction,
                 scenarios: TextStudioStorageService.builtInScenarios,
+                generationError: 'HTTP 502: Upstream gateway timeout',
               ),
-              actions: noopActions(),
+              actions: TextStudioActions(
+                onSelectStory: (_) {},
+                onCreateStory:
+                    ({
+                      required mode,
+                      required title,
+                      required opening,
+                      engine,
+                    }) {},
+                onCreateFromScenario: (_, {engine}) {},
+                onDeleteStory: (_) {},
+                onRenameStory: (_) {},
+                onToggleStoryMode: () {},
+                onSelectModel: (_) {},
+                onUpdateMemory: (_) {},
+                onUpdateAuthorsNote: (_) {},
+                onUpdateGenreTags: ({genre, tags}) {},
+                onUpdateAdventureNotes: (_) {},
+                onUpdateParams: (_) {},
+                onUpdateReadingPrefs: (_) {},
+                onSetComposerMode: (_) {},
+                onCycleComposerMode: () {},
+                onSubmitGenerate: (_) {},
+                onStopGeneration: () {},
+                onRetryLast: () => retried = true,
+                onUndoLast: () {},
+                onRewindToBlock: (_) {},
+                onCycleBranch: (_, _) {},
+                onEditBlock: (_, _) {},
+                onAttachImageToBlock: (_) {},
+                onToggleIllusCollapsed: (_) {},
+                onRemoveIllus: (_) {},
+                onSendBlockToImageStudio: (_) {},
+                onAddLorebook:
+                    ({
+                      required name,
+                      required keys,
+                      required content,
+                      storyId,
+                      groupId,
+                    }) {},
+                onUpdateLorebook: (_) {},
+                onToggleLorebook: (_) {},
+                onDeleteLorebook: (_) {},
+                onImportStory: () {},
+                onExportStory: () {},
+                onImportLorebook: () {},
+                onExportLorebook: () {},
+                onDismissError: () {},
+                onDismissGenerationError: () => dismissed = true,
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final dragAreas = find.byKey(const Key('window-header-background-drag'));
-    // 左栏 + 中栏 + 右栏顶部均有有效拖拽面
-    expect(dragAreas, findsNWidgets(3));
-    for (var i = 0; i < 3; i++) {
-      final rect = tester.getRect(dragAreas.at(i));
-      expect(rect.width, greaterThan(120), reason: 'drag area #$i width');
-      expect(rect.height, greaterThanOrEqualTo(36), reason: 'drag area #$i height');
-    }
-    // 中栏顶栏空白处直接命中测试可达 WindowDragArea（不被带背景色 Container 拦死）
-    final centerDrag = tester.getRect(dragAreas.at(1));
-    final hit = tester.hitTestOnBinding(
-      Offset(centerDrag.center.dx, centerDrag.center.dy),
-    );
-    final hitTypes = hit.path.map((e) => e.target.runtimeType.toString()).join(',');
-    expect(hitTypes, contains('RenderPointerListener'));
-  });
+      // 快捷建议已改名更紧凑的「行动」
+      expect(find.text('行动'), findsWidgets);
+      expect(find.text('快捷建议'), findsNothing);
 
-  testWidgets('Story Codex groups entries by story, shared worldbook groups, and unassigned bucket', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+      // 就地错误卡片与重试/关闭按钮可见可点
+      expect(
+        find.byKey(const Key('text-studio-generation-error-card')),
+        findsOneWidget,
+      );
+      expect(find.text('HTTP 502: Upstream gateway timeout'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const Key('text-studio-generation-error-retry')),
+      );
+      await tester.pump();
+      expect(retried, isTrue);
+      await tester.tap(
+        find.byKey(const Key('text-studio-generation-error-dismiss')),
+      );
+      await tester.pump();
+      expect(dismissed, isTrue);
+    },
+  );
 
-    final stories = TextStudioStorageService.buildDefaultStarterStories();
-    final storyA = stories.first;
-    final sharedGroup = TextLorebookGroup(
-      id: 'grp_ocean',
-      name: '深海编年史',
-      description: '跨剧本共享设定',
-      createdAt: DateTime(2026, 1, 1),
-    );
-    final entries = [
-      TextLorebookEntry(
-        id: 'lore_a',
-        name: '潮汐钟楼',
-        keys: const ['钟楼'],
-        content: '故事 A 专属词条',
-        storyId: storyA.id,
-      ),
-      const TextLorebookEntry(
-        id: 'lore_shared',
-        name: '深海公约',
-        keys: ['公约'],
-        content: '共享组词条',
-        groupId: 'grp_ocean',
-      ),
-      const TextLorebookEntry(
-        id: 'lore_orphan',
-        name: '旧遗留词条',
-        keys: ['遗留'],
-        content: '尚未归属到任何故事',
-      ),
-    ];
-    const model = TextModelOption(
-      modelId: TextModels.xialongV1,
-      displayName: 'Xialong v1',
-      badge: 'Opus',
-      subtitle: '355B MoE',
-    );
-    String? openedStoryId;
+  testWidgets(
+    'top header drag areas across left/center/right panes remain unblocked and non-zero width',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: child!,
-        ),
-        home: Scaffold(
-          body: TextStudioView(
-            data: TextStudioViewData(
-              subPage: NavTextPage.lorebook,
-              stories: stories,
-              activeStory: storyA,
-              lorebooks: entries,
-              lorebookGroups: [sharedGroup],
-              availableModels: const [model],
-              activeModel: model,
-              contextAssembly: null,
-              readingPrefs: const TextReadingPrefs(),
-              composerMode: TextComposerMode.doAction,
-              scenarios: const [],
-            ),
-            actions: TextStudioActions(
-              onSelectStory: (_) {},
-              onCreateStory: ({
-                required mode,
-                required title,
-                required opening,
-                engine,
-              }) {},
-              onCreateFromScenario: (_, {engine}) {},
-              onDeleteStory: (_) {},
-              onRenameStory: (_) {},
-              onToggleStoryMode: () {},
-              onSelectModel: (_) {},
-              onUpdateMemory: (_) {},
-              onUpdateAuthorsNote: (_) {},
-              onUpdateGenreTags: ({genre, tags}) {},
-              onUpdateAdventureNotes: (_) {},
-              onUpdateParams: (_) {},
-              onUpdateReadingPrefs: (_) {},
-              onSetComposerMode: (_) {},
-              onCycleComposerMode: () {},
-              onSubmitGenerate: (_) {},
-              onStopGeneration: () {},
-              onRetryLast: () {},
-              onUndoLast: () {},
-              onRewindToBlock: (_) {},
-              onCycleBranch: (_, _) {},
-              onEditBlock: (_, _) {},
-              onAttachImageToBlock: (_) {},
-              onToggleIllusCollapsed: (_) {},
-              onRemoveIllus: (_) {},
-              onSendBlockToImageStudio: (_) {},
-              onAddLorebook: ({
-                required name,
-                required keys,
-                required content,
-                storyId,
-                groupId,
-              }) {},
-              onUpdateLorebook: (_) {},
-              onToggleLorebook: (_) {},
-              onDeleteLorebook: (_) {},
-              onImportStory: () {},
-              onExportStory: () {},
-              onImportLorebook: () {},
-              onExportLorebook: () {},
-              onOpenWorkbenchForStory: (id) => openedStoryId = id,
-              onDismissError: () {},
+      final stories = TextStudioStorageService.buildDefaultStarterStories();
+      const model = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '355B MoE',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: WindowChromeScope(
+            enabled: true,
+            draggable: true,
+            captionHeight: 36,
+            child: Scaffold(
+              body: TextStudioView(
+                data: TextStudioViewData(
+                  subPage: NavTextPage.stories,
+                  stories: stories,
+                  activeStory: stories.first,
+                  lorebooks: const [],
+                  availableModels: const [model],
+                  activeModel: model,
+                  contextAssembly: TextContextAssembly.assemble(
+                    story: stories.first,
+                    availableLorebooks: const [],
+                  ),
+                  readingPrefs: const TextReadingPrefs(),
+                  composerMode: TextComposerMode.doAction,
+                  scenarios: TextStudioStorageService.builtInScenarios,
+                ),
+                actions: noopActions(),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // 3.1 独立设定库默认选中独立设定包，不再镜像故事工坊会话列表
-    expect(find.byKey(const Key('text-studio-lorebook-page')), findsOneWidget);
-    expect(find.byKey(const Key('text-studio-codex-sidebar')), findsOneWidget);
-    expect(find.byKey(const Key('codex-group-shared-grp_ocean')), findsOneWidget);
-    expect(find.text('深海公约'), findsOneWidget);
-    expect(find.text('潮汐钟楼'), findsNothing);
-    expect(find.text('旧遗留词条'), findsNothing);
-    expect(openedStoryId, isNull);
+      final dragAreas = find.byKey(const Key('window-header-background-drag'));
+      // 左栏 + 中栏 + 右栏顶部均有有效拖拽面
+      expect(dragAreas, findsNWidgets(3));
+      for (var i = 0; i < 3; i++) {
+        final rect = tester.getRect(dragAreas.at(i));
+        expect(rect.width, greaterThan(120), reason: 'drag area #$i width');
+        expect(
+          rect.height,
+          greaterThanOrEqualTo(36),
+          reason: 'drag area #$i height',
+        );
+      }
+      // 中栏顶栏空白处直接命中测试可达 WindowDragArea（不被带背景色 Container 拦死）
+      final centerDrag = tester.getRect(dragAreas.at(1));
+      final hit = tester.hitTestOnBinding(
+        Offset(centerDrag.center.dx, centerDrag.center.dy),
+      );
+      final hitTypes = hit.path
+          .map((e) => e.target.runtimeType.toString())
+          .join(',');
+      expect(hitTypes, contains('RenderPointerListener'));
+    },
+  );
 
-    // 切换到通用素材库 → 通用词条标签（已移除旧版「未归类 / 全部归入故事」横条）
-    await tester.tap(find.byKey(const Key('codex-group-unassigned')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('codex-subtab-lore')));
-    await tester.pumpAndSettle();
-    expect(find.text('旧遗留词条'), findsOneWidget);
-    expect(find.byKey(const Key('codex-batch-move-unassigned')), findsNothing);
-  });
+  testWidgets(
+    'Story Codex groups entries by story, shared worldbook groups, and unassigned bucket',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-  testWidgets('third-party story renders Dynamic Story Board, inline Harness thinking/tools, and lossless compaction divider', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    const thirdPartyModel = TextModelOption(
-      modelId: 'claude-sonnet-4-6',
-      displayName: 'Claude Sonnet 4.6',
-      badge: 'Anthropic',
-      subtitle: 'https://api.anthropic.com',
-      providerId: 'prov_anthropic',
-      isOfficialNai: false,
-      protocol: 'anthropicMessages',
-      availableReasoningEfforts: ['off', 'low', 'medium', 'high'],
-      contextLimit: 128000,
-    );
-
-    final emptyBoardStory = TextStory(
-      id: 'story_pi_1',
-      mode: TextStoryMode.adventure,
-      title: '克苏鲁雨夜',
-      engine: TextStoryEngine.thirdParty,
-      modelId: thirdPartyModel.modelId,
-      providerId: thirdPartyModel.providerId,
-      params: const TextGenerationParams(keepThinkingHistory: true),
-      blocks: [
-        TextStoryBlock(
-          id: 'blk_open',
-          source: TextBlockSource.prompt,
-          branches: const ['雨滴敲打着废弃钟楼的彩绘玻璃。'],
-          createdAt: DateTime(2026),
+      final stories = TextStudioStorageService.buildDefaultStarterStories();
+      final storyA = stories.first;
+      final sharedGroup = TextLorebookGroup(
+        id: 'grp_ocean',
+        name: '深海编年史',
+        description: '跨剧本共享设定',
+        createdAt: DateTime(2026, 1, 1),
+      );
+      final entries = [
+        TextLorebookEntry(
+          id: 'lore_a',
+          name: '潮汐钟楼',
+          keys: const ['钟楼'],
+          content: '故事 A 专属词条',
+          storyId: storyA.id,
         ),
-        TextStoryBlock(
-          id: 'blk_ai_1',
-          source: TextBlockSource.ai,
-          branches: const ['钟摆停在午夜十二点，角落里的铜铃微微晃动。'],
-          branchThinkings: const ['Check scene tension and update clues card.'],
-          branchToolSteps: const [
-            [
-              TextStoryToolStep(
-                id: 'tc_board',
-                name: 'story_board',
-                summary: 'set_card · 线索',
-                status: 'done',
-                resultSummary: '{"ok":true}',
+        const TextLorebookEntry(
+          id: 'lore_shared',
+          name: '深海公约',
+          keys: ['公约'],
+          content: '共享组词条',
+          groupId: 'grp_ocean',
+        ),
+        const TextLorebookEntry(
+          id: 'lore_orphan',
+          name: '旧遗留词条',
+          keys: ['遗留'],
+          content: '尚未归属到任何故事',
+        ),
+      ];
+      const model = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '355B MoE',
+      );
+      String? openedStoryId;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: NavTextPage.lorebook,
+                stories: stories,
+                activeStory: storyA,
+                lorebooks: entries,
+                lorebookGroups: [sharedGroup],
+                availableModels: const [model],
+                activeModel: model,
+                contextAssembly: null,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: const [],
               ),
+              actions: TextStudioActions(
+                onSelectStory: (_) {},
+                onCreateStory:
+                    ({
+                      required mode,
+                      required title,
+                      required opening,
+                      engine,
+                    }) {},
+                onCreateFromScenario: (_, {engine}) {},
+                onDeleteStory: (_) {},
+                onRenameStory: (_) {},
+                onToggleStoryMode: () {},
+                onSelectModel: (_) {},
+                onUpdateMemory: (_) {},
+                onUpdateAuthorsNote: (_) {},
+                onUpdateGenreTags: ({genre, tags}) {},
+                onUpdateAdventureNotes: (_) {},
+                onUpdateParams: (_) {},
+                onUpdateReadingPrefs: (_) {},
+                onSetComposerMode: (_) {},
+                onCycleComposerMode: () {},
+                onSubmitGenerate: (_) {},
+                onStopGeneration: () {},
+                onRetryLast: () {},
+                onUndoLast: () {},
+                onRewindToBlock: (_) {},
+                onCycleBranch: (_, _) {},
+                onEditBlock: (_, _) {},
+                onAttachImageToBlock: (_) {},
+                onToggleIllusCollapsed: (_) {},
+                onRemoveIllus: (_) {},
+                onSendBlockToImageStudio: (_) {},
+                onAddLorebook:
+                    ({
+                      required name,
+                      required keys,
+                      required content,
+                      storyId,
+                      groupId,
+                    }) {},
+                onUpdateLorebook: (_) {},
+                onToggleLorebook: (_) {},
+                onDeleteLorebook: (_) {},
+                onImportStory: () {},
+                onExportStory: () {},
+                onImportLorebook: () {},
+                onExportLorebook: () {},
+                onOpenWorkbenchForStory: (id) => openedStoryId = id,
+                onDismissError: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 3.1 独立设定库默认选中独立设定包，不再镜像故事工坊会话列表
+      expect(
+        find.byKey(const Key('text-studio-lorebook-page')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-codex-catalog')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('codex-group-shared-grp_ocean')),
+        findsOneWidget,
+      );
+      expect(find.text('深海公约'), findsNothing);
+      await tester.tap(find.byKey(const Key('codex-group-shared-grp_ocean')));
+      await tester.pumpAndSettle();
+      expect(find.text('深海公约'), findsOneWidget);
+      expect(find.text('潮汐钟楼'), findsNothing);
+      expect(find.text('旧遗留词条'), findsNothing);
+      expect(openedStoryId, isNull);
+
+      // 切换到通用素材库 → 通用词条标签（已移除旧版「未归类 / 全部归入故事」横条）
+      await tester.tap(find.byKey(const Key('codex-return')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('codex-group-unassigned')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('codex-subtab-lore')));
+      await tester.pumpAndSettle();
+      expect(find.text('旧遗留词条'), findsOneWidget);
+      expect(
+        find.byKey(const Key('codex-batch-move-unassigned')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'third-party story renders Dynamic Story Board, inline Harness thinking/tools, and lossless compaction divider',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      const thirdPartyModel = TextModelOption(
+        modelId: 'claude-sonnet-4-6',
+        displayName: 'Claude Sonnet 4.6',
+        badge: 'Anthropic',
+        subtitle: 'https://api.anthropic.com',
+        providerId: 'prov_anthropic',
+        isOfficialNai: false,
+        protocol: 'anthropicMessages',
+        availableReasoningEfforts: ['off', 'low', 'medium', 'high'],
+        contextLimit: 128000,
+      );
+
+      final emptyBoardStory = TextStory(
+        id: 'story_pi_1',
+        mode: TextStoryMode.adventure,
+        title: '克苏鲁雨夜',
+        engine: TextStoryEngine.thirdParty,
+        modelId: thirdPartyModel.modelId,
+        providerId: thirdPartyModel.providerId,
+        params: const TextGenerationParams(keepThinkingHistory: true),
+        blocks: [
+          TextStoryBlock(
+            id: 'blk_open',
+            source: TextBlockSource.prompt,
+            branches: const ['雨滴敲打着废弃钟楼的彩绘玻璃。'],
+            createdAt: DateTime(2026),
+          ),
+          TextStoryBlock(
+            id: 'blk_ai_1',
+            source: TextBlockSource.ai,
+            branches: const ['钟摆停在午夜十二点，角落里的铜铃微微晃动。'],
+            branchThinkings: const [
+              'Check scene tension and update clues card.',
             ],
-          ],
-          createdAt: DateTime(2026),
-        ),
-      ],
-      compactions: [
-        TextStoryCompactionCheckpoint(
-          id: 'cmp_1',
-          upToBlockId: 'blk_ai_1',
-          summary: '主角抵达雨夜钟楼并发现铜铃异动。',
-          compactedBlockCount: 2,
-          tokensBefore: 1850,
-          piEntryId: 'pi_cmp_1',
-          createdAt: DateTime(2026),
-        ),
-      ],
-      createdAt: DateTime(2026),
-      updatedAt: DateTime(2026),
-    );
-
-    String? editedSummary;
-    String? undoneCheckpointId;
-    var compactedNow = false;
-    (String, int)? toggledListItem;
-
-    TextStudioActions buildActions() => TextStudioActions(
-      onSelectStory: (_) {},
-      onCreateStory: ({
-        required mode,
-        required title,
-        required opening,
-        engine,
-      }) {},
-      onCreateFromScenario: (_, {engine}) {},
-      onDeleteStory: (_) {},
-      onRenameStory: (_) {},
-      onToggleStoryMode: () {},
-      onSelectModel: (_) {},
-      onUpdateMemory: (_) {},
-      onUpdateAuthorsNote: (_) {},
-      onUpdateGenreTags: ({genre, tags}) {},
-      onUpdateAdventureNotes: (_) {},
-      onUpdateParams: (_) {},
-      onUpdateReadingPrefs: (_) {},
-      onSetComposerMode: (_) {},
-      onCycleComposerMode: () {},
-      onSubmitGenerate: (_) {},
-      onStopGeneration: () {},
-      onRetryLast: () {},
-      onUndoLast: () {},
-      onRewindToBlock: (_) {},
-      onCycleBranch: (_, _) {},
-      onEditBlock: (_, _) {},
-      onAttachImageToBlock: (_) {},
-      onToggleIllusCollapsed: (_) {},
-      onRemoveIllus: (_) {},
-      onSendBlockToImageStudio: (_) {},
-      onAddLorebook: ({
-        required name,
-        required keys,
-        required content,
-        storyId,
-        groupId,
-      }) {},
-      onUpdateLorebook: (_) {},
-      onToggleLorebook: (_) {},
-      onDeleteLorebook: (_) {},
-      onImportStory: () {},
-      onExportStory: () {},
-      onImportLorebook: () {},
-      onExportLorebook: () {},
-      onDismissError: () {},
-      onCompactNow: () => compactedNow = true,
-      onUpdateCompactionSummary: (_, summary) => editedSummary = summary,
-      onUndoCompaction: (id) => undoneCheckpointId = id,
-      onToggleBoardListItemChecked: (cardId, idx) =>
-          toggledListItem = (cardId, idx),
-    );
-
-    Widget wrap(
-      TextStory story, {
-      bool generating = false,
-      String thinkingText = '',
-    }) => MaterialApp(
-      locale: const Locale('zh'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: true),
-        child: child!,
-      ),
-      home: Scaffold(
-        body: TextStudioView(
-          data: TextStudioViewData(
-            subPage: NavTextPage.stories,
-            stories: [story],
-            activeStory: story,
-            lorebooks: const [],
-            availableModels: const [thirdPartyModel],
-            activeModel: thirdPartyModel,
-            contextAssembly: TextContextAssembly.assemble(
-              story: story,
-              availableLorebooks: const [],
-            ),
-            readingPrefs: const TextReadingPrefs(),
-            composerMode: TextComposerMode.doAction,
-            scenarios: const [],
-            generating: generating,
-            thinkingText: thinkingText,
+            branchToolSteps: const [
+              [
+                TextStoryToolStep(
+                  id: 'tc_board',
+                  name: 'story_board',
+                  summary: 'set_card · 线索',
+                  status: 'done',
+                  resultSummary: '{"ok":true}',
+                ),
+              ],
+            ],
+            createdAt: DateTime(2026),
           ),
-          actions: buildActions(),
-        ),
-      ),
-    );
+        ],
+        compactions: [
+          TextStoryCompactionCheckpoint(
+            id: 'cmp_1',
+            upToBlockId: 'blk_ai_1',
+            summary: '主角抵达雨夜钟楼并发现铜铃异动。',
+            compactedBlockCount: 2,
+            tokensBefore: 1850,
+            piEntryId: 'pi_cmp_1',
+            createdAt: DateTime(2026),
+          ),
+        ],
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
 
-    // 1. Empty board state + persisted inline Harness strip + lossless compaction divider
-    await tester.pumpWidget(wrap(emptyBoardStory));
-    await tester.pumpAndSettle();
+      String? editedSummary;
+      String? undoneCheckpointId;
+      var compactedNow = false;
+      (String, int)? toggledListItem;
 
-    expect(find.text('面板'), findsWidgets);
-    expect(find.byKey(const Key('text-studio-board-empty')), findsOneWidget);
-    expect(
-      find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const Key('text-studio-tool-steps-blk_ai_1')),
-      findsOneWidget,
-    );
-    expect(find.text('story_board'), findsOneWidget);
-    expect(
-      find.byKey(const Key('text-studio-compaction-divider-cmp_1')),
-      findsOneWidget,
-    );
-    expect(find.text('已压缩以上 2 段剧情'), findsOneWidget);
-    // Original prose above checkpoint remains fully intact
-    expect(find.text('雨滴敲打着废弃钟楼的彩绘玻璃。'), findsOneWidget);
+      TextStudioActions buildActions() => TextStudioActions(
+        onSelectStory: (_) {},
+        onCreateStory:
+            ({required mode, required title, required opening, engine}) {},
+        onCreateFromScenario: (_, {engine}) {},
+        onDeleteStory: (_) {},
+        onRenameStory: (_) {},
+        onToggleStoryMode: () {},
+        onSelectModel: (_) {},
+        onUpdateMemory: (_) {},
+        onUpdateAuthorsNote: (_) {},
+        onUpdateGenreTags: ({genre, tags}) {},
+        onUpdateAdventureNotes: (_) {},
+        onUpdateParams: (_) {},
+        onUpdateReadingPrefs: (_) {},
+        onSetComposerMode: (_) {},
+        onCycleComposerMode: () {},
+        onSubmitGenerate: (_) {},
+        onStopGeneration: () {},
+        onRetryLast: () {},
+        onUndoLast: () {},
+        onRewindToBlock: (_) {},
+        onCycleBranch: (_, _) {},
+        onEditBlock: (_, _) {},
+        onAttachImageToBlock: (_) {},
+        onToggleIllusCollapsed: (_) {},
+        onRemoveIllus: (_) {},
+        onSendBlockToImageStudio: (_) {},
+        onAddLorebook:
+            ({
+              required name,
+              required keys,
+              required content,
+              storyId,
+              groupId,
+            }) {},
+        onUpdateLorebook: (_) {},
+        onToggleLorebook: (_) {},
+        onDeleteLorebook: (_) {},
+        onImportStory: () {},
+        onExportStory: () {},
+        onImportLorebook: () {},
+        onExportLorebook: () {},
+        onDismissError: () {},
+        onCompactNow: () => compactedNow = true,
+        onUpdateCompactionSummary: (_, summary) => editedSummary = summary,
+        onUndoCompaction: (id) => undoneCheckpointId = id,
+        onToggleBoardListItemChecked: (cardId, idx) =>
+            toggledListItem = (cardId, idx),
+      );
 
-    // Edit compaction summary via modal dialog
-    await tester.tap(find.byKey(const Key('text-studio-compaction-edit-cmp_1')));
-    await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const Key('text-studio-compaction-summary-input')),
-      '修订后的无损压缩摘要',
-    );
-    await tester.tap(find.byKey(const Key('text-studio-compaction-save-btn')));
-    await tester.pumpAndSettle();
-    expect(editedSummary, '修订后的无损压缩摘要');
-
-    // Undo compaction
-    await tester.tap(find.byKey(const Key('text-studio-compaction-undo-cmp_1')));
-    await tester.pump();
-    expect(undoneCheckpointId, 'cmp_1');
-
-    // Switch inspector to Params tab -> Compact Now button works
-    await tester.tap(find.text('参数'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(
-      find.byKey(const Key('text-studio-compact-now-btn')),
-    );
-    await tester.tap(find.byKey(const Key('text-studio-compact-now-btn')));
-    await tester.pump();
-    expect(compactedNow, isTrue);
-
-    // 2. While streaming with keepThinkingHistory == true, NO duplicate bottom thinking strip
-    await tester.pumpWidget(
-      wrap(
-        emptyBoardStory,
-        generating: true,
-        thinkingText: 'Live chain of thought...',
-      ),
-    );
-    await tester.pump();
-    expect(
-      find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
-
-    // 3. Even when keepThinkingHistory == false (context-only toggle),
-    //    thinking strip ALWAYS stays inline inside the dialogue stream (never in composer dock)
-    final populatedStory = emptyBoardStory.copyWith(
-      params: const TextGenerationParams(keepThinkingHistory: false),
-      boardCards: [
-        TextStoryBoardCard(
-          id: 'quests',
-          title: '待办线索',
-          kind: TextStoryBoardCardKind.list,
-          items: const ['检查铜铃'],
-          checked: const [false],
-          updatedAt: DateTime(2026),
-        ),
-      ],
-    );
-    await tester.pumpWidget(
-      wrap(populatedStory, generating: true, thinkingText: 'Transient thought'),
-    );
-    await tester.pump();
-    expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
-    expect(
-      find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
-      findsOneWidget,
-    );
-
-    // After generation finishes with keepThinkingHistory == false, persisted thinking
-    // still remains inspectable inline above the AI block in the dialogue stream.
-    await tester.pumpWidget(wrap(populatedStory, generating: false));
-    await tester.pump();
-    expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
-    expect(
-      find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
-      findsOneWidget,
-    );
-
-    // Switch back to Board tab and toggle checklist item
-    await tester.tap(find.text('面板').first);
-    await tester.pump();
-    expect(
-      find.byKey(const Key('text-studio-board-card-quests')),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('检查铜铃'));
-    await tester.pump();
-    expect(toggledListItem, ('quests', 0));
-  });
-
-  testWidgets('new story third-party engine choice uses official Pi SVG while story list keeps provider icon', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    const dsModel = TextModelOption(
-      providerId: 'deepseek',
-      modelId: 'deepseek-reasoner',
-      displayName: 'DeepSeek R1',
-      badge: 'DeepSeek',
-      subtitle: 'https://api.deepseek.com',
-      logoAsset: 'deepseek-color',
-      isOfficialNai: false,
-    );
-    const officialModel = TextModelOption(
-      modelId: TextModels.xialongV1,
-      displayName: 'Xialong v1',
-      badge: 'Opus',
-      subtitle: '355B MoE',
-      isOfficialNai: true,
-    );
-    final dsStory = TextStory(
-      id: 'st_ds',
-      title: '深海钟楼',
-      mode: TextStoryMode.adventure,
-      engine: TextStoryEngine.thirdParty,
-      providerId: 'deepseek',
-      modelId: 'deepseek-reasoner',
-      blocks: const [],
-      createdAt: DateTime(2026),
-      updatedAt: DateTime(2026),
-    );
-    final assembly = TextContextAssembly.assemble(
-      story: dsStory,
-      availableLorebooks: const [],
-    );
-
-    await tester.pumpWidget(
-      MaterialApp(
+      Widget wrap(
+        TextStory story, {
+        bool generating = false,
+        String thinkingText = '',
+      }) => MaterialApp(
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -1525,60 +1821,255 @@ void main() {
           body: TextStudioView(
             data: TextStudioViewData(
               subPage: NavTextPage.stories,
-              stories: [dsStory],
-              activeStory: dsStory,
+              stories: [story],
+              activeStory: story,
               lorebooks: const [],
-              availableModels: const [officialModel, dsModel],
-              activeModel: dsModel,
-              contextAssembly: assembly,
+              availableModels: const [thirdPartyModel],
+              activeModel: thirdPartyModel,
+              contextAssembly: TextContextAssembly.assemble(
+                story: story,
+                availableLorebooks: const [],
+              ),
               readingPrefs: const TextReadingPrefs(),
               composerMode: TextComposerMode.doAction,
-              scenarios: TextStudioStorageService.builtInScenarios,
+              scenarios: const [],
+              generating: generating,
+              thinkingText: thinkingText,
             ),
-            actions: noopActions(),
+            actions: buildActions(),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
 
-    // 列表故事卡仍显示具体第三方模型厂商图标（DeepSeek）
-    final cardBadgeSvg = tester.widget<SvgPicture>(
-      find.descendant(
-        of: find.byKey(const Key('story-engine-badge-st_ds')),
-        matching: find.byType(SvgPicture),
-      ),
-    );
-    expect(
-      (cardBadgeSvg.bytesLoader as SvgAssetLoader).assetName,
-      'assets/icons/providers/deepseek-color.svg',
-    );
+      // 1. Empty board state + persisted inline Harness strip + lossless compaction divider
+      await tester.pumpWidget(wrap(emptyBoardStory));
+      await tester.pumpAndSettle();
 
-    // 打开「新建本地故事」对话框：第三方引擎选择卡必须强制显示官方 Pi SVG
-    await tester.tap(find.byKey(const Key('text-studio-new-story')));
-    await tester.pumpAndSettle();
+      expect(find.text('面板'), findsWidgets);
+      expect(find.byKey(const Key('text-studio-board-empty')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-tool-steps-blk_ai_1')),
+        findsOneWidget,
+      );
+      expect(find.text('story_board'), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-compaction-divider-cmp_1')),
+        findsOneWidget,
+      );
+      expect(find.text('已压缩以上 2 段剧情'), findsOneWidget);
+      // Original prose above checkpoint remains fully intact
+      expect(find.text('雨滴敲打着废弃钟楼的彩绘玻璃。'), findsOneWidget);
 
-    final thirdPartyCard = find.byKey(const Key('new-story-engine-third-party'));
-    expect(thirdPartyCard, findsOneWidget);
-    final badge = tester.widget<TextStoryEngineBadge>(
-      find.descendant(
-        of: thirdPartyCard,
-        matching: find.byType(TextStoryEngineBadge),
-      ),
-    );
-    expect(badge.forcePiIcon, isTrue);
+      // Edit compaction summary via modal dialog
+      await tester.tap(
+        find.byKey(const Key('text-studio-compaction-edit-cmp_1')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('text-studio-compaction-summary-input')),
+        '修订后的无损压缩摘要',
+      );
+      await tester.tap(
+        find.byKey(const Key('text-studio-compaction-save-btn')),
+      );
+      await tester.pumpAndSettle();
+      expect(editedSummary, '修订后的无损压缩摘要');
 
-    final choiceSvg = tester.widget<SvgPicture>(
-      find.descendant(
-        of: thirdPartyCard,
-        matching: find.byType(SvgPicture),
-      ),
-    );
-    expect(
-      (choiceSvg.bytesLoader as SvgAssetLoader).assetName,
-      'assets/icons/pi-icon.svg',
-    );
-  });
+      // Undo compaction
+      await tester.tap(
+        find.byKey(const Key('text-studio-compaction-undo-cmp_1')),
+      );
+      await tester.pump();
+      expect(undoneCheckpointId, 'cmp_1');
+
+      // Switch inspector to Params tab -> Compact Now button works
+      await tester.tap(find.text('参数'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('text-studio-compact-now-btn')),
+      );
+      await tester.tap(find.byKey(const Key('text-studio-compact-now-btn')));
+      await tester.pump();
+      expect(compactedNow, isTrue);
+
+      // 2. While streaming with keepThinkingHistory == true, NO duplicate bottom thinking strip
+      await tester.pumpWidget(
+        wrap(
+          emptyBoardStory,
+          generating: true,
+          thinkingText: 'Live chain of thought...',
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
+
+      // 3. Even when keepThinkingHistory == false (context-only toggle),
+      //    thinking strip ALWAYS stays inline inside the dialogue stream (never in composer dock)
+      final populatedStory = emptyBoardStory.copyWith(
+        params: const TextGenerationParams(keepThinkingHistory: false),
+        boardCards: [
+          TextStoryBoardCard(
+            id: 'quests',
+            title: '待办线索',
+            kind: TextStoryBoardCardKind.list,
+            items: const ['检查铜铃'],
+            checked: const [false],
+            updatedAt: DateTime(2026),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        wrap(
+          populatedStory,
+          generating: true,
+          thinkingText: 'Transient thought',
+        ),
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
+        findsOneWidget,
+      );
+
+      // After generation finishes with keepThinkingHistory == false, persisted thinking
+      // still remains inspectable inline above the AI block in the dialogue stream.
+      await tester.pumpWidget(wrap(populatedStory, generating: false));
+      await tester.pump();
+      expect(find.byKey(const Key('text-studio-thinking-strip')), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
+        findsOneWidget,
+      );
+
+      // Switch back to Board tab and toggle checklist item
+      await tester.tap(find.text('面板').first);
+      await tester.pump();
+      expect(
+        find.byKey(const Key('text-studio-board-card-quests')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('检查铜铃'));
+      await tester.pump();
+      expect(toggledListItem, ('quests', 0));
+    },
+  );
+
+  testWidgets(
+    'new story third-party engine choice uses official Pi SVG while story list keeps provider icon',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      const dsModel = TextModelOption(
+        providerId: 'deepseek',
+        modelId: 'deepseek-reasoner',
+        displayName: 'DeepSeek R1',
+        badge: 'DeepSeek',
+        subtitle: 'https://api.deepseek.com',
+        logoAsset: 'deepseek-color',
+        isOfficialNai: false,
+      );
+      const officialModel = TextModelOption(
+        modelId: TextModels.xialongV1,
+        displayName: 'Xialong v1',
+        badge: 'Opus',
+        subtitle: '355B MoE',
+        isOfficialNai: true,
+      );
+      final dsStory = TextStory(
+        id: 'st_ds',
+        title: '深海钟楼',
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        providerId: 'deepseek',
+        modelId: 'deepseek-reasoner',
+        blocks: const [],
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+      final assembly = TextContextAssembly.assemble(
+        story: dsStory,
+        availableLorebooks: const [],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: TextStudioView(
+              data: TextStudioViewData(
+                subPage: NavTextPage.stories,
+                stories: [dsStory],
+                activeStory: dsStory,
+                lorebooks: const [],
+                availableModels: const [officialModel, dsModel],
+                activeModel: dsModel,
+                contextAssembly: assembly,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: TextStudioStorageService.builtInScenarios,
+              ),
+              actions: noopActions(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 列表故事卡仍显示具体第三方模型厂商图标（DeepSeek）
+      final cardBadgeSvg = tester.widget<SvgPicture>(
+        find.descendant(
+          of: find.byKey(const Key('story-engine-badge-st_ds')),
+          matching: find.byType(SvgPicture),
+        ),
+      );
+      expect(
+        (cardBadgeSvg.bytesLoader as SvgAssetLoader).assetName,
+        'assets/icons/providers/deepseek-color.svg',
+      );
+
+      // 打开「新建本地故事」对话框：第三方引擎选择卡必须强制显示官方 Pi SVG
+      await tester.tap(find.byKey(const Key('text-studio-new-story')));
+      await tester.pumpAndSettle();
+
+      final thirdPartyCard = find.byKey(
+        const Key('new-story-engine-third-party'),
+      );
+      expect(thirdPartyCard, findsOneWidget);
+      final badge = tester.widget<TextStoryEngineBadge>(
+        find.descendant(
+          of: thirdPartyCard,
+          matching: find.byType(TextStoryEngineBadge),
+        ),
+      );
+      expect(badge.forcePiIcon, isTrue);
+
+      final choiceSvg = tester.widget<SvgPicture>(
+        find.descendant(of: thirdPartyCard, matching: find.byType(SvgPicture)),
+      );
+      expect(
+        (choiceSvg.bytesLoader as SvgAssetLoader).assetName,
+        'assets/icons/pi-icon.svg',
+      );
+    },
+  );
 
   testWidgets(
     'B1+B2: 1M third-party context dialog, streaming caret, meters/svg/scene single-active popout & custom Forge icon',
@@ -1637,7 +2128,12 @@ void main() {
             title: '角色状态',
             kind: TextStoryBoardCardKind.meters,
             meters: const [
-              TextStoryBoardMeter(label: '理智', value: 78, max: 100, tone: 'warn'),
+              TextStoryBoardMeter(
+                label: '理智',
+                value: 78,
+                max: 100,
+                tone: 'warn',
+              ),
             ],
             updatedAt: now,
           ),
@@ -1645,7 +2141,8 @@ void main() {
             id: 'emblem',
             title: '游乐园徽章',
             kind: TextStoryBoardCardKind.svg,
-            svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="var(--accent)"/></svg>',
+            svg:
+                '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="var(--accent)"/></svg>',
             summary: '生锈的黄铜徽章',
             updatedAt: now,
           ),
@@ -1687,8 +2184,11 @@ void main() {
                     required onFillInput,
                   }) => GestureDetector(
                     key: Key('fake-scene-viewport-${card.id}'),
-                    onTap: () => onSendAction('前往摩天轮', TextComposerMode.doAction),
-                    child: Center(child: Text('LIVE:${card.title}:$hiddenForModal')),
+                    onTap: () =>
+                        onSendAction('前往摩天轮', TextComposerMode.doAction),
+                    child: Center(
+                      child: Text('LIVE:${card.title}:$hiddenForModal'),
+                    ),
                   ),
               data: TextStudioViewData(
                 subPage: NavTextPage.stories,
@@ -1717,7 +2217,12 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       // B1·5.5: streaming empty AI block shows crisp blinking caret
-      expect(find.byKey(const Key('text-studio-streaming-caret')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-streaming-caret')),
+        findsOneWidget,
+      );
+
+      expect(find.byKey(const Key('agent-live-slogan')), findsOneWidget);
 
       // B1·5.4: 1M context window displayed in composer pill (never 131.1k!)
       expect(find.text('4.2k / 1M'), findsOneWidget);
@@ -1725,7 +2230,10 @@ void main() {
       // B2: meters card, svg card, and single-active docked scene viewport all render
       expect(find.text('理智'), findsOneWidget);
       expect(find.text('游乐园徽章'), findsOneWidget);
-      expect(find.byKey(const Key('fake-scene-viewport-park_map')), findsOneWidget);
+      expect(
+        find.byKey(const Key('fake-scene-viewport-park_map')),
+        findsOneWidget,
+      );
       expect(find.byType(SceneForgeIcon), findsWidgets);
 
       // Clicking canvas triggers sendAction callback directly
@@ -1744,11 +2252,19 @@ void main() {
       expect(forgedCard?.id, 'park_map');
 
       // Option B pop-out: single-active viewport moves into floating window, docked stage shows banner!
-      await tester.tap(find.byKey(const Key('text-studio-scene-popout-park_map')));
+      await tester.tap(
+        find.byKey(const Key('text-studio-scene-popout-park_map')),
+      );
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.byKey(const Key('text-studio-scene-popout')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-scene-dock-back-banner')), findsOneWidget);
-      expect(find.byKey(const Key('fake-scene-viewport-park_map')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-scene-dock-back-banner')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('fake-scene-viewport-park_map')),
+        findsOneWidget,
+      );
 
       // Opening third-party 1M context popover renders compact upward summary without NAI official endpoint
       await tester.tap(find.text('4.2k / 1M'));
@@ -1819,7 +2335,8 @@ void main() {
             id: 'ticket_svg',
             title: '半张门票',
             kind: TextStoryBoardCardKind.svg,
-            svg: '<svg viewBox="0 0 24 24"><rect width="20" height="12" x="2" y="6" fill="var(--accent)"/></svg>',
+            svg:
+                '<svg viewBox="0 0 24 24"><rect width="20" height="12" x="2" y="6" fill="var(--accent)"/></svg>',
             summary: '编号 013 的半张入园券',
             updatedAt: now,
           ),
@@ -1879,11 +2396,22 @@ void main() {
       // 1. Third-party Adventure has strictly 3 composer modes (行动/对话/幕后, NO 剧情) inside Scheme C mode popover
       await tester.pumpWidget(wrap());
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-composer-mode-trigger')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('text-studio-composer-mode-trigger')));
+      expect(
+        find.byKey(const Key('text-studio-composer-mode-trigger')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const Key('text-studio-composer-mode-trigger')),
+      );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-mode-opt-doAction')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-mode-opt-sayAction')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-mode-opt-doAction')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-mode-opt-sayAction')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('text-studio-mode-opt-ooc')), findsOneWidget);
       expect(find.byKey(const Key('text-studio-mode-opt-story')), findsNothing);
       expect(find.text('行动'), findsWidgets);
@@ -1894,16 +2422,34 @@ void main() {
       await tester.pumpAndSettle();
 
       // Bilateral OOC blocks render with distinct badges
-      expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_u')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_a')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-ooc-block-b_ooc_u')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-ooc-block-b_ooc_a')),
+        findsOneWidget,
+      );
       expect(find.text('幕后 · 你'), findsOneWidget);
       expect(find.text('幕后 · GM'), findsOneWidget);
 
       // Board header Forge button is the single consolidated entry (no per-card SVG forge button), plus drag handles & de-NAI notes title
-      expect(find.byKey(const Key('text-studio-board-forge-btn')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-board-forge-ticket_svg')), findsNothing);
-      expect(find.byKey(const Key('text-studio-board-drag-status')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-board-drag-ticket_svg')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-board-forge-btn')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-board-forge-ticket_svg')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-board-drag-status')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-board-drag-ticket_svg')),
+        findsOneWidget,
+      );
       expect(find.text('故事背景'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('text-studio-board-forge-btn')));
@@ -1923,8 +2469,14 @@ void main() {
         ),
       );
       expect(sendTooltip.message, contains('发送'));
-      expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_u')), findsNothing);
-      expect(find.byKey(const Key('text-studio-ooc-block-b_ooc_a')), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-ooc-block-b_ooc_u')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-ooc-block-b_ooc_a')),
+        findsNothing,
+      );
       expect(find.text('雨声停了，雨还在下。'), findsWidgets);
 
       // 3. Presets & Scenarios page defaults to Scenarios tab (Scheme A), so presets section is only rendered on Tab 2
@@ -1981,9 +2533,7 @@ void main() {
           TextStoryBlock(
             id: 'b_ooc_a',
             source: TextBlockSource.oocAi,
-            branches: const [
-              '**面板（6 张卡） **\n- `countdown_b3` 倒计时置顶\n- 已核对状态卡',
-            ],
+            branches: const ['**面板（6 张卡） **\n- `countdown_b3` 倒计时置顶\n- 已核对状态卡'],
             branchToolSteps: const [
               [
                 TextStoryToolStep(
@@ -2033,41 +2583,43 @@ void main() {
         status: 'running',
       );
 
-      Widget buildApp({required bool generating, required TextReadingPrefs prefs}) =>
-          MaterialApp(
-            locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(disableAnimations: true),
-              child: child!,
+      Widget buildApp({
+        required bool generating,
+        required TextReadingPrefs prefs,
+      }) => MaterialApp(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: TextStudioView(
+            data: TextStudioViewData(
+              subPage: NavTextPage.stories,
+              stories: [story],
+              activeStory: story,
+              lorebooks: const [loreEntry],
+              availableModels: const [thirdPartyModel],
+              activeModel: thirdPartyModel,
+              contextAssembly: null,
+              thirdPartyContextStats: tpStats,
+              readingPrefs: prefs,
+              composerMode: TextComposerMode.doAction,
+              scenarios: TextStudioStorageService.builtInScenarios,
+              generating: generating,
+              activeToolSteps: generating ? const [liveStep] : const [],
+              boardAgentOpen: true,
             ),
-            home: Scaffold(
-              body: TextStudioView(
-                data: TextStudioViewData(
-                  subPage: NavTextPage.stories,
-                  stories: [story],
-                  activeStory: story,
-                  lorebooks: const [loreEntry],
-                  availableModels: const [thirdPartyModel],
-                  activeModel: thirdPartyModel,
-                  contextAssembly: null,
-                  thirdPartyContextStats: tpStats,
-                  readingPrefs: prefs,
-                  composerMode: TextComposerMode.doAction,
-                  scenarios: TextStudioStorageService.builtInScenarios,
-                  generating: generating,
-                  activeToolSteps: generating ? const [liveStep] : const [],
-                  boardAgentOpen: true,
-                ),
-                actions: noopActions(
-                  onOpenBoardAgent: ({focusCard}) {},
-                  onUpdateReadingPrefs: (next) => currentPrefs = next,
-                ),
-              ),
+            actions: noopActions(
+              onOpenBoardAgent: ({focusCard}) {},
+              onUpdateReadingPrefs: (next) => currentPrefs = next,
             ),
-          );
+          ),
+        ),
+      );
 
       // 1. Live running board_agent strip: animated icon, adaptive >180px width, expandable while running!
       await tester.pumpWidget(buildApp(generating: true, prefs: currentPrefs));
@@ -2077,7 +2629,9 @@ void main() {
         find.byKey(const Key('text-studio-board-agent-animated-icon')),
         findsOneWidget,
       );
-      final livePillFinder = find.byKey(const Key('text-studio-tool-pill-tc_live'));
+      final livePillFinder = find.byKey(
+        const Key('text-studio-tool-pill-tc_live'),
+      );
       expect(livePillFinder, findsOneWidget);
       expect(tester.getSize(livePillFinder).width, greaterThan(220));
 
@@ -2092,7 +2646,9 @@ void main() {
       expect(find.textContaining('铁皮工具箱的异响线索'), findsOneWidget);
 
       // 2. Done board_agent pill expands with sent instruction + Markdown reply
-      final donePillFinder = find.byKey(const Key('text-studio-tool-pill-tc_done'));
+      final donePillFinder = find.byKey(
+        const Key('text-studio-tool-pill-tc_done'),
+      );
       await tester.ensureVisible(donePillFinder);
       await tester.tap(donePillFinder);
       await tester.pump(const Duration(milliseconds: 50));
@@ -2117,8 +2673,12 @@ void main() {
       await tester.pumpWidget(buildApp(generating: false, prefs: currentPrefs));
       await tester.pumpAndSettle();
 
-      final leftHandle = find.byKey(const Key('text-studio-left-resize-handle'));
-      final rightHandle = find.byKey(const Key('text-studio-right-resize-handle'));
+      final leftHandle = find.byKey(
+        const Key('text-studio-left-resize-handle'),
+      );
+      final rightHandle = find.byKey(
+        const Key('text-studio-right-resize-handle'),
+      );
       expect(leftHandle, findsOneWidget);
       expect(rightHandle, findsOneWidget);
 
@@ -2134,7 +2694,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 60));
       await tester.tap(rightHandle);
       await tester.pumpAndSettle();
-      expect(currentPrefs.rightInspectorWidth, TextReadingPrefs.defaultRightInspectorWidth);
+      expect(
+        currentPrefs.rightInspectorWidth,
+        TextReadingPrefs.defaultRightInspectorWidth,
+      );
 
       // Drag left divider +80px (rightward, accounting for gesture slop) -> left sidebar widens past 300
       await tester.drag(leftHandle, const Offset(80, 0));
@@ -2334,7 +2897,9 @@ void main() {
         findsNothing,
       );
 
-      final piHeaderBadge = find.byKey(const Key('codex-header-engine-thirdParty'));
+      final piHeaderBadge = find.byKey(
+        const Key('codex-header-engine-thirdParty'),
+      );
       expect(piHeaderBadge, findsOneWidget);
       final piSvg = tester.widget<SvgPicture>(
         find.descendant(of: piHeaderBadge, matching: find.byType(SvgPicture)),
@@ -2343,7 +2908,10 @@ void main() {
         (piSvg.bytesLoader as SvgAssetLoader).assetName,
         'assets/icons/pi-icon.svg',
       );
-      expect(find.byKey(const Key('codex-header-engine-officialNai')), findsOneWidget);
+      expect(
+        find.byKey(const Key('codex-header-engine-officialNai')),
+        findsOneWidget,
+      );
     },
   );
 
@@ -2461,30 +3029,32 @@ void main() {
                   launched = (tpl: tpl, engine: engine),
               onApplyPresetForEngine: (engine, params) =>
                   appliedPreset = (engine: engine, params: params),
-              onSaveCustomPreset: ({
-                id,
-                required name,
-                required description,
-                required params,
-                engine = TextStoryEngine.officialNai,
-              }) {},
-              onSaveCustomScenario: ({
-                id,
-                required mode,
-                required title,
-                required description,
-                genre = '',
-                tags = '',
-                memory = '',
-                authorsNote = '',
-                opening = '',
-                adventureNotes = const TextAdventureNotes(),
-                supportedEngines = const [
-                  TextStoryEngine.officialNai,
-                  TextStoryEngine.thirdParty,
-                ],
-                boardBlueprint = '',
-              }) {},
+              onSaveCustomPreset:
+                  ({
+                    id,
+                    required name,
+                    required description,
+                    required params,
+                    engine = TextStoryEngine.officialNai,
+                  }) {},
+              onSaveCustomScenario:
+                  ({
+                    id,
+                    required mode,
+                    required title,
+                    required description,
+                    genre = '',
+                    tags = '',
+                    memory = '',
+                    authorsNote = '',
+                    opening = '',
+                    adventureNotes = const TextAdventureNotes(),
+                    supportedEngines = const [
+                      TextStoryEngine.officialNai,
+                      TextStoryEngine.thirdParty,
+                    ],
+                    boardBlueprint = '',
+                  }) {},
             ),
           ),
         ),
@@ -2527,6 +3097,43 @@ void main() {
         findsOneWidget,
       );
 
+      // A dual-engine template uses the active engine until a filter or explicit launch overrides it.
+      final search = find.byKey(const Key('scenario-search-input'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+      await tester.pump();
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: search, matching: find.byType(EditableText)),
+            )
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      await tester.enterText(search, '深渊');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('scenario-card-tpl_cyber_clinic')),
+        findsNothing,
+      );
+      await tester.enterText(search, '');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('scenario-launch-tpl_cyber_clinic-thirdParty')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const Key('scenario-engines-tpl_cyber_clinic')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(
+          const Key('scenario-alternate-tpl_cyber_clinic-officialNai'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(launched?.engine, TextStoryEngine.officialNai);
+      expect(launched?.tpl.id, 'tpl_cyber_clinic');
       // Filter by NAI hides Pi-only scenario; All brings it back
       await tester.tap(find.byKey(const Key('scenario-filter-officialNai')));
       await tester.pumpAndSettle();
@@ -2560,7 +3167,9 @@ void main() {
       expect(launched?.engine, TextStoryEngine.thirdParty);
 
       // 3. Switch to Tab 2 (Engine Presets): NEVER hidden for thirdParty story!
-      await tester.tap(find.byKey(const Key('text-studio-presets-tab-presets')));
+      await tester.tap(
+        find.byKey(const Key('text-studio-presets-tab-presets')),
+      );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('text-studio-presets-sampling-section')),
@@ -2582,7 +3191,10 @@ void main() {
       await tester.tap(find.text('NovelAI 官方'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('preset-card-default')), findsOneWidget);
-      expect(find.byKey(const Key('preset-card-pre_nai_prose')), findsOneWidget);
+      expect(
+        find.byKey(const Key('preset-card-pre_nai_prose')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('preset-guard-default')), findsOneWidget);
       expect(find.byKey(const Key('preset-apply-default')), findsNothing);
     },
@@ -2730,8 +3342,14 @@ void main() {
       // and displayOnly regex hides <status> without mutating original block text.
       await tester.pumpWidget(wrap(subPage: NavTextPage.stories));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-topbar-persona-btn')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-board-persona-card')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-topbar-persona-btn')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-board-persona-card')),
+        findsOneWidget,
+      );
       final barFinder = find.byKey(const Key('text-studio-block-bar-b1'));
       final cardFinder = find.byType(TextStudioStoryBlockCard);
       // #5 语义竖线收窄：常规 AI 正文不再展示左侧竖线，保持干净书页感
@@ -2747,7 +3365,10 @@ void main() {
         wrap(subPage: NavTextPage.stories, composerMode: TextComposerMode.ooc),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-director-macros-bar')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-director-macros-bar')),
+        findsOneWidget,
+      );
       expect(find.text('放慢节奏'), findsOneWidget);
 
       // 3. Codex page (3.1): independent Codex with 角色与实体库 & 通用素材库
@@ -2785,7 +3406,9 @@ void main() {
       // B9-5: TextGenerationParams.autoCompact defaults to true and persists explicit false
       expect(const TextGenerationParams().autoCompact, isTrue);
       expect(
-        TextGenerationParams.fromJson(const {'presetId': 'default'}).autoCompact,
+        TextGenerationParams.fromJson(const {
+          'presetId': 'default',
+        }).autoCompact,
         isTrue,
       );
       expect(
@@ -2930,10 +3553,22 @@ void main() {
       await tester.pumpAndSettle();
 
       // Official NAI hides topbar Persona, quick suggestions, adventure notes, composer aura FX, visual stage layers & rewind banner, and does NOT strip regex
-      expect(find.byKey(const Key('text-studio-topbar-persona-btn')), findsNothing);
-      expect(find.byKey(const Key('text-studio-suggestions-scroll')), findsNothing);
-      expect(find.byKey(const Key('text-studio-composer-aura-embers')), findsNothing);
-      expect(find.byKey(const Key('text-studio-visual-rewind-banner')), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-topbar-persona-btn')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-suggestions-scroll')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-composer-aura-embers')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-visual-rewind-banner')),
+        findsNothing,
+      );
       expect(find.byType(TextStudioVisualSpritesLayer), findsNothing);
       expect(find.byType(TextStudioVisualBackdropLayer), findsNothing);
       expect(find.text('不应显示'), findsNothing);
@@ -2941,33 +3576,71 @@ void main() {
       expect(find.textContaining('<status>原样保留</status>'), findsOneWidget);
 
       // Official NAI adventure composer popover strictly has Do / Say / Story (3 official modes, no OOC/Instruct)
-      await tester.tap(find.byKey(const Key('text-studio-composer-mode-trigger')));
+      await tester.tap(
+        find.byKey(const Key('text-studio-composer-mode-trigger')),
+      );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-mode-opt-doAction')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-mode-opt-sayAction')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-mode-opt-story')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-mode-opt-doAction')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-mode-opt-sayAction')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-mode-opt-story')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('text-studio-mode-opt-ooc')), findsNothing);
-      expect(find.byKey(const Key('text-studio-mode-opt-instruct')), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-mode-opt-instruct')),
+        findsNothing,
+      );
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
       // Official NAI Aa reading prefs hides third-party reveal speed, visual stage, stage FX, living motion, suggestions & OOC switches
       await tester.tap(find.text('Aa'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-reveal-speed-seg')), findsNothing);
-      expect(find.byKey(const Key('text-studio-visual-stage-mode-seg')), findsNothing);
-      expect(find.byKey(const Key('text-studio-visual-bg-dim-slider')), findsNothing);
-      expect(find.byKey(const Key('text-studio-stage-fx-switch')), findsNothing);
-      expect(find.byKey(const Key('text-studio-visual-living-motion-switch')), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-reveal-speed-seg')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-visual-stage-mode-seg')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-visual-bg-dim-slider')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-stage-fx-switch')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-visual-living-motion-switch')),
+        findsNothing,
+      );
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
       // Official NAI Params tab hides Forge model, global suggestions config, regex rules, soundscape & visual stage panels
       await tester.tap(find.text('参数'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-scene-forge-model-dropdown')), findsNothing);
-      expect(find.byKey(const Key('text-studio-suggestions-config-card')), findsNothing);
-      expect(find.byKey(const Key('text-studio-regex-rules-card')), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-scene-forge-model-dropdown')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-suggestions-config-card')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-regex-rules-card')),
+        findsNothing,
+      );
       expect(find.byType(TextStudioSoundscapePanel), findsNothing);
       expect(find.byType(TextStudioVisualPanel), findsNothing);
       await captureUiuxRegion(
@@ -3080,14 +3753,15 @@ void main() {
                   scenarios: const [],
                 ),
                 actions: noopActions(
-                  onUpdateLorebookCategories: ({
-                    storyId,
-                    groupId,
-                    required categories,
-                    categoryIcons,
-                    renames = const {},
-                    deleted = const {},
-                  }) {},
+                  onUpdateLorebookCategories:
+                      ({
+                        storyId,
+                        groupId,
+                        required categories,
+                        categoryIcons,
+                        renames = const {},
+                        deleted = const {},
+                      }) {},
                 ),
               ),
             ),
@@ -3099,11 +3773,23 @@ void main() {
       // Switch to Lorebook tab: always-visible filter bar & collapsible custom category sections
       await tester.tap(find.text('世界书'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-lore-filter-bar')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-lore-group-PTQ特殊异常')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-lore-group-角色')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-lore-filter-bar')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-lore-group-PTQ特殊异常')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-lore-group-角色')),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('text-studio-lore-group-')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-lore-manage-categories-btn')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-lore-manage-categories-btn')),
+        findsOneWidget,
+      );
 
       // Capture real-font prose bar alignment + grouped lorebook sidebar
       await captureUiuxRegion(
@@ -3135,7 +3821,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('（逗号分隔）（逗号分隔）'), findsNothing);
       expect(find.text('PTQ特殊异常'), findsWidgets);
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(find.byTooltip('关闭'));
       await tester.pumpAndSettle();
 
       // Switch to Params tab -> verify B9-5 concise labels & default-on autoCompact
@@ -3325,7 +4011,8 @@ void main() {
           category: '角色',
           iconName: 'feather',
           keys: ['苍羽澪', '澪'],
-          content: '在无数世界之间漂泊的银发少女，头顶有一小撮呆毛，总想找一个「家」。\n外表约十四岁，蓝白偏大的连帽外套、灰色高帮战术靴，斜挎旧帆布包。',
+          content:
+              '在无数世界之间漂泊的银发少女，头顶有一小撮呆毛，总想找一个「家」。\n外表约十四岁，蓝白偏大的连帽外套、灰色高帮战术靴，斜挎旧帆布包。',
         ),
         TextLorebookEntry(
           id: 'l_ptq_tide',
@@ -3397,9 +4084,9 @@ void main() {
               supportedLocales: AppLocalizations.supportedLocales,
               theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
               builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  disableAnimations: !liveAnimationMode,
-                ),
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(disableAnimations: !liveAnimationMode),
                 child: child!,
               ),
               home: Scaffold(
@@ -3422,13 +4109,21 @@ void main() {
                   ),
                   actions: noopActions(
                     onSetComposer: (m) => composerMode = m,
-                    onUpdateParams: (p) => activeStory = activeStory.copyWith(params: p),
+                    onUpdateParams: (p) =>
+                        activeStory = activeStory.copyWith(params: p),
                     onRefreshSuggestionsForMode: (m) => refreshedMode = m,
                     onOpenBoardAgent: ({focusCard}) {},
                     onCompactNow: () {},
                     onCreateFolder: ({required name, iconName}) =>
                         createdFolder = (name: name, iconName: iconName),
-                    onUpdateFolder: (id, {name, iconName, clearIconName = false, collapsed}) {},
+                    onUpdateFolder:
+                        (
+                          id, {
+                          name,
+                          iconName,
+                          clearIconName = false,
+                          collapsed,
+                        }) {},
                     onDeleteFolder: (_) {},
                     onMoveStoryToFolder: (sid, fid) {
                       movedStoryId = sid;
@@ -3443,14 +4138,15 @@ void main() {
                         attachedLoreGroupIds: next,
                       );
                     },
-                    onUpdateLorebookCategories: ({
-                      storyId,
-                      groupId,
-                      required categories,
-                      categoryIcons,
-                      renames = const {},
-                      deleted = const {},
-                    }) {},
+                    onUpdateLorebookCategories:
+                        ({
+                          storyId,
+                          groupId,
+                          required categories,
+                          categoryIcons,
+                          renames = const {},
+                          deleted = const {},
+                        }) {},
                   ),
                 ),
               ),
@@ -3475,8 +4171,14 @@ void main() {
 
       // B10-7: Workspace folders tree renders expanded & collapsed folders + new folder button
       expect(find.byKey(const Key('text-studio-new-folder')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-folder-fld_mio')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-folder-fld_ptq')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-folder-fld_mio')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-folder-fld_ptq')),
+        findsOneWidget,
+      );
 
       await captureUiuxRegion(
         tester,
@@ -3499,15 +4201,22 @@ void main() {
       // Drag root story into collapsed PTQ folder
       await tester.drag(
         find.byKey(const Key('text-studio-story-draggable-st_root_1')),
-        tester.getCenter(find.byKey(const Key('text-studio-folder-header-fld_ptq'))) -
-            tester.getCenter(find.byKey(const Key('text-studio-story-draggable-st_root_1'))),
+        tester.getCenter(
+              find.byKey(const Key('text-studio-folder-header-fld_ptq')),
+            ) -
+            tester.getCenter(
+              find.byKey(const Key('text-studio-story-draggable-st_root_1')),
+            ),
       );
       await tester.pumpAndSettle();
       expect(movedStoryId, 'st_root_1');
       expect(movedToFolderId, 'fld_ptq');
 
       // B10-5: Do mode shows 7x7 pixel chevron icon & strictly do suggestions (no say pills, no '行动' text label)
-      expect(find.byKey(const Key('text-studio-mode-pixel-icon-doAction')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-mode-pixel-icon-doAction')),
+        findsOneWidget,
+      );
       final composerCardRect = tester.getRect(
         find.byKey(const Key('text-studio-composer-card')),
       );
@@ -3530,10 +4239,15 @@ void main() {
       // Switch to Say mode -> shows warm-amber bubble pixel icon & strictly say suggestions, refresh targets sayAction
       composerMode = TextComposerMode.sayAction;
       await pumpStudio();
-      expect(find.byKey(const Key('text-studio-mode-pixel-icon-sayAction')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-mode-pixel-icon-sayAction')),
+        findsOneWidget,
+      );
       expect(find.text('轻声招呼阿婆'), findsOneWidget);
       expect(find.text('蹲下摸摸三花猫'), findsNothing);
-      await tester.tap(find.byKey(const Key('text-studio-refresh-suggestions')));
+      await tester.tap(
+        find.byKey(const Key('text-studio-refresh-suggestions')),
+      );
       await tester.pump();
       expect(refreshedMode, TextComposerMode.sayAction);
       await captureUiuxRegion(
@@ -3546,8 +4260,14 @@ void main() {
       // Switch to OOC mode -> shows violet starburst pixel icon & director macros
       composerMode = TextComposerMode.ooc;
       await pumpStudio();
-      expect(find.byKey(const Key('text-studio-mode-pixel-icon-ooc')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-director-macros-bar')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-mode-pixel-icon-ooc')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-director-macros-bar')),
+        findsOneWidget,
+      );
       await captureUiuxRegion(
         tester,
         find.byKey(boundaryKey),
@@ -3564,29 +4284,60 @@ void main() {
       await pumpStudio();
 
       // B10-1, B10-2, B10-3: Lorebook tab shows horizontal scrollable filter rail, 3-tier icons, tall content box, no ellipsis
-      await tester.tap(find.text('世界书'));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('text-studio-inspector')),
+          matching: find.text('世界书'),
+        ),
+      );
       await tester.pumpAndSettle();
-      final loreFilterBar = find.byKey(const Key('text-studio-lore-filter-bar'));
+      final loreFilterBar = find.byKey(
+        const Key('text-studio-lore-filter-bar'),
+      );
       expect(loreFilterBar, findsOneWidget);
       final loreFilterScroll = tester.state<ScrollableState>(
         find.descendant(of: loreFilterBar, matching: find.byType(Scrollable)),
       );
       expect(loreFilterScroll.position.maxScrollExtent, greaterThan(0));
       // Mounted packs collapsible tray (3.1): 0-mounted shows '+ 挂载' -> expand -> mount 1 -> collapse shows ONLY mounted
-      expect(find.byKey(const Key('text-studio-shared-groups-tray')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-shared-groups-tray')),
+        findsOneWidget,
+      );
       expect(find.text('+ 挂载'), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')), findsNothing);
-      await tester.tap(find.byKey(const Key('text-studio-shared-groups-toggle')));
+      expect(
+        find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(const Key('text-studio-shared-groups-toggle')),
+      );
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_ptq_common')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')));
+      expect(
+        find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-shared-group-chip-grp_ptq_common')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')),
+      );
       await pumpStudio();
-      await tester.tap(find.byKey(const Key('text-studio-shared-groups-toggle')));
+      await tester.tap(
+        find.byKey(const Key('text-studio-shared-groups-toggle')),
+      );
       await tester.pumpAndSettle();
       expect(find.text('1 包 · + 挂载'), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-shared-group-chip-grp_ptq_common')), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-shared-group-chip-grp_mio_rules')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-shared-group-chip-grp_ptq_common')),
+        findsNothing,
+      );
 
       await tester.tap(
         find.descendant(
@@ -3610,7 +4361,9 @@ void main() {
       await tester.tap(find.byKey(const Key('folder-dialog-icon-btn')));
       await tester.pumpAndSettle();
       expect(find.text('选择文件夹图标'), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const Key('text-studio-icon-option-torii')));
+      await tester.ensureVisible(
+        find.byKey(const Key('text-studio-icon-option-torii')),
+      );
       await tester.tap(find.byKey(const Key('text-studio-icon-option-torii')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -3628,8 +4381,14 @@ void main() {
       expect(find.byKey(const Key('text-studio-modules-tray')), findsOneWidget);
       expect(find.text('模块化静态预设'), findsOneWidget);
       expect(find.text('配置模块化静态预设…'), findsNothing);
-      expect(find.byKey(const Key('text-studio-module-pill-m_style')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-module-pill-m_drama')), findsNothing);
+      expect(
+        find.byKey(const Key('text-studio-module-pill-m_style')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-module-pill-m_drama')),
+        findsNothing,
+      );
       await captureUiuxRegion(
         tester,
         find.byKey(boundaryKey),
@@ -3638,16 +4397,26 @@ void main() {
       );
 
       // Disable one module directly via its capsule ×
-      await tester.tap(find.byKey(const Key('text-studio-module-pill-disable-m_pacing')));
+      await tester.tap(
+        find.byKey(const Key('text-studio-module-pill-disable-m_pacing')),
+      );
       await pumpStudio();
-      expect(find.byKey(const Key('text-studio-module-pill-m_pacing')), findsNothing);
       expect(
-        activeStory.params.promptModules.firstWhere((m) => m.id == 'm_pacing').enabled,
+        find.byKey(const Key('text-studio-module-pill-m_pacing')),
+        findsNothing,
+      );
+      expect(
+        activeStory.params.promptModules
+            .firstWhere((m) => m.id == 'm_pacing')
+            .enabled,
         isFalse,
       );
 
       // Open redesigned Scheme B context capsule & compact upward Context Summary Popover (#3)
-      expect(find.byKey(const Key('text-studio-context-capsule')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-context-capsule')),
+        findsOneWidget,
+      );
       await tester.tap(find.byKey(const Key('text-studio-context-capsule')));
       await tester.pumpAndSettle();
       final popover = find.byKey(
@@ -3681,7 +4450,9 @@ void main() {
       );
       await pumpStudio();
       expect(find.textContaining('暂未启用预设模块'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('text-studio-configure-modules-btn')));
+      await tester.tap(
+        find.byKey(const Key('text-studio-configure-modules-btn')),
+      );
       await tester.pumpAndSettle();
       expect(find.text('载入推荐模板'), findsWidgets);
       expect(find.text('新增空白模块'), findsOneWidget);
@@ -3829,8 +4600,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.tap(find.textContaining('目前我还在开发这个RP框架'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-edit-save-only-btn')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-edit-send-btn')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-edit-save-only-btn')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('text-studio-edit-send-btn')),
+        findsOneWidget,
+      );
       expect(find.text('仅保存'), findsOneWidget);
       await captureUiuxRegion(
         tester,
@@ -3866,8 +4643,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.tap(find.textContaining('目前我还在开发这个RP框架'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-edit-save-only-btn')), findsNothing);
-      expect(find.byKey(const Key('text-studio-edit-send-btn')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-edit-save-only-btn')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-edit-send-btn')),
+        findsOneWidget,
+      );
     },
   );
 
@@ -4002,12 +4785,20 @@ void main() {
 
       // #5 常规正文/开场白/小说续写去左线；仅对方幕后（oocAi）与主动事件留左侧竖线
       for (final id in ['b_open', 'b_ai_1', 'b_novel_user']) {
-        expect(find.byKey(Key('text-studio-block-bar-$id')), findsNothing, reason: id);
+        expect(
+          find.byKey(Key('text-studio-block-bar-$id')),
+          findsNothing,
+          reason: id,
+        );
       }
       {
         final s = surfaceOf('b_ooc_a');
         final b = barOf('b_ooc_a');
-        expect((b.left - s.left).abs(), lessThanOrEqualTo(0.5), reason: 'b_ooc_a');
+        expect(
+          (b.left - s.left).abs(),
+          lessThanOrEqualTo(0.5),
+          reason: 'b_ooc_a',
+        );
       }
 
       // Right-aligned player blocks place their vertical bar at the right edge
@@ -4053,7 +4844,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       await tester.tap(find.textContaining('顺着防波堤朝灯塔走去'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('text-studio-edit-field-b_do_short')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-edit-field-b_do_short')),
+        findsOneWidget,
+      );
     },
   );
 
@@ -4103,24 +4897,25 @@ void main() {
                   scenarios: scenarios,
                 ),
                 actions: noopActions(
-                  onSaveCustomScenario: ({
-                    String? id,
-                    required TextStoryMode mode,
-                    required String title,
-                    String description = '',
-                    String genre = '',
-                    String tags = '',
-                    String memory = '',
-                    String authorsNote = '',
-                    String opening = '',
-                    TextAdventureNotes adventureNotes =
-                        const TextAdventureNotes(),
-                    List<TextStoryEngine> supportedEngines = const [
-                      TextStoryEngine.officialNai,
-                      TextStoryEngine.thirdParty,
-                    ],
-                    String boardBlueprint = '',
-                  }) {},
+                  onSaveCustomScenario:
+                      ({
+                        String? id,
+                        required TextStoryMode mode,
+                        required String title,
+                        String description = '',
+                        String genre = '',
+                        String tags = '',
+                        String memory = '',
+                        String authorsNote = '',
+                        String opening = '',
+                        TextAdventureNotes adventureNotes =
+                            const TextAdventureNotes(),
+                        List<TextStoryEngine> supportedEngines = const [
+                          TextStoryEngine.officialNai,
+                          TextStoryEngine.thirdParty,
+                        ],
+                        String boardBlueprint = '',
+                      }) {},
                   onDeleteCustomScenario: (id) => deletedId = id,
                   onRestoreDefaultScenarios: () => restored = true,
                 ),
@@ -4138,7 +4933,9 @@ void main() {
         expect(find.byKey(Key('scenario-delete-${tpl.id}')), findsOneWidget);
       }
 
-      await tester.tap(find.byKey(const Key('scenario-delete-tpl_cyber_clinic')));
+      await tester.tap(
+        find.byKey(const Key('scenario-delete-tpl_cyber_clinic')),
+      );
       await tester.pumpAndSettle();
       expect(deletedId, 'tpl_cyber_clinic');
 
@@ -4255,44 +5052,55 @@ void main() {
           ),
           home: Scaffold(
             body: TextStudioView(
-                sceneViewportBuilder: (_, {
-                  required card,
-                  required generating,
-                  required paused,
-                  required hiddenForModal,
-                  required onSetState,
-                  required onSendAction,
-                  required onFillInput,
-                }) => Center(child: Text('SCENE:${card.id}')),
-                data: TextStudioViewData(
-                  subPage: NavTextPage.stories,
-                  stories: [story],
-                  activeStory: story,
-                  lorebooks: const [],
-                  lorebookGroups: [longGroup],
-                  availableModels: const [model],
-                  activeModel: model,
-                  contextAssembly: null,
-                  readingPrefs: const TextReadingPrefs(),
-                  composerMode: TextComposerMode.doAction,
-                  scenarios: const [],
-                ),
-                actions: noopActions(
-                  onOpenBoardAgent: ({focusCard}) {},
-                  onUpdateSubtitle: (v) => updatedSubtitle = v,
-                ),
+              sceneViewportBuilder:
+                  (
+                    _, {
+                    required card,
+                    required generating,
+                    required paused,
+                    required hiddenForModal,
+                    required onSetState,
+                    required onSendAction,
+                    required onFillInput,
+                  }) => Center(child: Text('SCENE:${card.id}')),
+              data: TextStudioViewData(
+                subPage: NavTextPage.stories,
+                stories: [story],
+                activeStory: story,
+                lorebooks: const [],
+                lorebookGroups: [longGroup],
+                availableModels: const [model],
+                activeModel: model,
+                contextAssembly: null,
+                readingPrefs: const TextReadingPrefs(),
+                composerMode: TextComposerMode.doAction,
+                scenarios: const [],
+              ),
+              actions: noopActions(
+                onOpenBoardAgent: ({focusCard}) {},
+                onUpdateSubtitle: (v) => updatedSubtitle = v,
               ),
             ),
           ),
+        ),
       );
       await tester.pumpAndSettle();
 
       // #4 & #6: clean book header with subtitle, no round badge or legend, barless prompt + proactive left bar
-      expect(find.byKey(const Key('text-studio-story-subtitle')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-story-subtitle')),
+        findsOneWidget,
+      );
       expect(find.textContaining('第 1 回合'), findsNothing);
       expect(find.textContaining('世界书关键词'), findsNothing);
-      expect(find.byKey(const Key('text-studio-block-bar-ba_open')), findsNothing);
-      expect(find.byKey(const Key('text-studio-block-bar-ba_pro')), findsOneWidget);
+      expect(
+        find.byKey(const Key('text-studio-block-bar-ba_open')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('text-studio-block-bar-ba_pro')),
+        findsOneWidget,
+      );
 
       // #6 inline subtitle edit
       await tester.tap(find.byKey(const Key('text-studio-story-subtitle')));
@@ -4306,12 +5114,23 @@ void main() {
       expect(updatedSubtitle, '案卷 A-1147 · 十三层已开启');
 
       // #1: single maintenance entry in Board top bar; popping out scene has NO duplicate forge button or wrench
-      expect(find.byKey(const Key('text-studio-board-forge-btn')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('text-studio-scene-popout-apt_13f')));
+      expect(
+        find.byKey(const Key('text-studio-board-forge-btn')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const Key('text-studio-scene-popout-apt_13f')),
+      );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('text-studio-scene-popout')), findsOneWidget);
-      expect(find.byKey(const Key('text-studio-scene-popout-forge')), findsNothing);
-      expect(find.byType(SceneForgeIcon), findsOneWidget); // ONLY the top-right Board button!
+      expect(
+        find.byKey(const Key('text-studio-scene-popout-forge')),
+        findsNothing,
+      );
+      expect(
+        find.byType(SceneForgeIcon),
+        findsOneWidget,
+      ); // ONLY the top-right Board button!
 
       // #2: high-rate multi-delta drag tracks 1:1 without dropping 3/4 of deltas!
       final popoutBefore = tester.getRect(
@@ -4373,7 +5192,9 @@ void main() {
         find.byKey(const Key('codex-header-description-toggle')),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const Key('codex-header-description-toggle')));
+      await tester.tap(
+        find.byKey(const Key('codex-header-description-toggle')),
+      );
       await tester.pumpAndSettle();
       expect(find.text('收起简介'), findsOneWidget);
     },
@@ -4452,8 +5273,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. NAI 续写分栏：左上角展示 [ Pi 写作 | NAI 续写 ] 胶囊，去掉筛选行与卡片重复引擎/小说角标
-      expect(find.byKey(const Key('writing-engine-switch-pill')), findsOneWidget);
-      expect(find.byKey(const Key('story-engine-badge-st_nai_novel_1')), findsNothing);
+      expect(
+        find.byKey(const Key('writing-engine-switch-pill')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('story-engine-badge-st_nai_novel_1')),
+        findsNothing,
+      );
       await tester.tap(find.byKey(const Key('writing-engine-opt-pi')));
       await tester.pump();
       expect(switchedToPi, isTrue);
@@ -4462,7 +5289,10 @@ void main() {
       await tester.tap(find.byKey(const Key('text-studio-new-story')));
       await tester.pumpAndSettle();
       expect(find.text('新建 NovelAI 小说续写'), findsOneWidget);
-      expect(find.byKey(const Key('new-story-engine-third-party')), findsNothing);
+      expect(
+        find.byKey(const Key('new-story-engine-third-party')),
+        findsNothing,
+      );
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
 
@@ -4503,7 +5333,10 @@ void main() {
       await tester.tap(find.byKey(const Key('text-studio-new-story')));
       await tester.pumpAndSettle();
       expect(find.text('新建互动冒险'), findsOneWidget);
-      expect(find.byKey(const Key('new-story-engine-official')), findsOneWidget);
+      expect(
+        find.byKey(const Key('new-story-engine-official')),
+        findsOneWidget,
+      );
       expect(find.text('Do / Say'), findsNothing);
       expect(find.text('Story'), findsNothing);
     },

@@ -27,11 +27,6 @@ void main() {
         ],
         send: sent.add,
         isUiGenerating: () => false,
-        generateStream: (_) => throw StateError('read only'),
-        generateFallback: (_) => throw StateError('read only'),
-        registerExternalImage: (_, {required params, addToDisplay}) async =>
-            null,
-        cancelGeneration: () {},
       );
       await service.handle(const KritaGetParamsMessage(id: 'turbo-read'));
       final reply = sent.single;
@@ -66,11 +61,6 @@ void main() {
         ),
         send: sent.add,
         isUiGenerating: () => false,
-        generateStream: (_) => const Stream.empty(),
-        generateFallback: (_) async => const [],
-        registerExternalImage: (_, {required params, addToDisplay}) async =>
-            null,
-        cancelGeneration: () {},
       );
 
       await service.handle(const KritaGetParamsMessage(id: 'params-1'));
@@ -108,11 +98,6 @@ void main() {
         ),
         send: sent.add,
         isUiGenerating: () => false,
-        generateStream: (_) => const Stream.empty(),
-        generateFallback: (_) async => const [],
-        registerExternalImage: (_, {required params, addToDisplay}) async =>
-            null,
-        cancelGeneration: () {},
       );
 
       await service.handle(const KritaGetParamsMessage(id: 'params-fixed'));
@@ -129,28 +114,11 @@ void main() {
       'rejects all automated external generation and quote messages without running NAI requests',
       () async {
         final sent = <Map<String, dynamic>>[];
-        var streamCalled = false;
-        var fallbackCalled = false;
-        var registeredCalled = false;
         final service = KritaBridgeService(
           readBaseParams: () => const ImageParams(),
-          prepareParams: (_, __) => fail('disabled generation prepared'),
-          onGenerationEnqueued: () => fail('disabled generation rolled'),
+          writeParams: (_) => fail('generation request edited the draft'),
           send: sent.add,
           isUiGenerating: () => false,
-          generateStream: (_) {
-            streamCalled = true;
-            return const Stream.empty();
-          },
-          generateFallback: (_) async {
-            fallbackCalled = true;
-            return const [];
-          },
-          registerExternalImage: (_, {required params, addToDisplay}) async {
-            registeredCalled = true;
-            return null;
-          },
-          cancelGeneration: () {},
         );
 
         final messages = <KritaBridgeMessage>[
@@ -182,10 +150,6 @@ void main() {
           await service.handle(message);
         }
 
-        expect(streamCalled, isFalse);
-        expect(fallbackCalled, isFalse);
-        expect(registeredCalled, isFalse);
-        expect(service.isBridgeGenerating, isFalse);
         expect(sent, hasLength(messages.length));
         for (var i = 0; i < messages.length; i++) {
           expect(sent[i]['type'], 'error');
@@ -200,24 +164,15 @@ void main() {
       'handles cancel and disconnect safely when no bridge generation is active',
       () async {
         final sent = <Map<String, dynamic>>[];
-        var cancelCalled = false;
         final service = KritaBridgeService(
           readBaseParams: () => const ImageParams(),
           send: sent.add,
           isUiGenerating: () => false,
-          generateStream: (_) => const Stream.empty(),
-          generateFallback: (_) async => const [],
-          registerExternalImage: (_, {required params, addToDisplay}) async =>
-              null,
-          cancelGeneration: () {
-            cancelCalled = true;
-          },
         );
 
         await service.handle(const KritaCancelMessage(id: 'cancel-none'));
         service.handleClientDisconnected();
 
-        expect(cancelCalled, isFalse);
         expect(sent, hasLength(1));
         expect(sent.single['type'], 'error');
         expect(sent.single['id'], 'cancel-none');

@@ -61,7 +61,7 @@ final textSceneForgeTargetProvider = StateProvider<TextSceneForgeTarget?>(
 );
 
 /// 复用右侧文本 Agent `AgentPanel` 的故事专属组件子代理会话控制器：
-/// - 独立运行 `agentProfile: 'board_agent'` Pi 进程，严格只暴露 7 个面板组件与排序工具；
+/// - 独立运行 `agentProfile: 'board_agent'` Pi 进程，在通用创作工具外提供 7 个面板工具；
 /// - 与主代理 `board_agent(message)` 共享同一份 `<story>/sessions/` 持久化会话（`story.boardAgentSessionFile`），
 ///   用户人工 1 对 1 调教出的画风、组件与顺序在后续主线沟通中天然延续；
 /// - 彻底隔离于常规文本 Agent 历史与故事主线叙事上下文。
@@ -867,7 +867,6 @@ class TextSceneForgeSessionController extends ChangeNotifier {
         },
         domainToolNames: const [],
         extraToolNames: const [],
-        executeExtraTool: (_, _, _) async => const {'ok': false},
         nodeExecutable: _runtimePaths.node,
         hostScript: _runtimePaths.host,
         systemPrompt: systemPrompt,

@@ -40,7 +40,7 @@ void main() {
       expect(spec.transparency, isTrue);
       expect(spec.maxEnhance, isTrue);
       expect(spec.vibetransfer, isFalse);
-      expect(spec.characterReferences, isFalse);
+      expect(spec.characterReferences, isTrue);
       expect(spec.cfgRescale, isFalse);
       expect(spec.fixedSteps, 14);
       expect(spec.fixedSampler, Samplers.kEulerAncestral);

@@ -6,8 +6,8 @@ import 'package:nai_launcher/core/network/nai_api_endpoint.dart';
 import 'package:nai_launcher/core/storage/secure_storage_service.dart';
 import 'package:nai_launcher/data/datasources/remote/nai_auth_api_service.dart';
 import 'package:nai_launcher/data/models/auth/saved_account.dart';
-import 'package:nai_launcher/presentation/providers/account_manager_provider.dart';
-import 'package:nai_launcher/presentation/providers/auth_provider.dart';
+import 'package:nai_launcher/data/providers/account_manager_provider.dart';
+import 'package:nai_launcher/data/providers/auth_provider.dart';
 
 class _Accounts extends AccountManagerNotifier {
   String? token = 'old-fixture';

@@ -10,9 +10,14 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/utils/app_logger.dart';
+import '../../../core/nai_agent/agent_tool.dart';
+import '../../../data/services/game_tasks.dart';
+import '../game_workshop/game_task_provider.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/datasources/remote/nai_text_generation_api_service.dart';
+import '../../../data/models/game_project.dart';
 import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
+import '../../../data/models/text_studio/text_story_history.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../data/services/sillytavern_interop_service.dart';
 import '../../../data/services/text_studio_soundscape_engine.dart';
@@ -23,11 +28,26 @@ import '../../prompt_assistant/services/opencode_routing.dart';
 import '../nai_agent/nai_agent_model_provider.dart';
 import 'text_story_pi_bridge.dart';
 
+part 'text_studio_persistence.dart';
+part 'text_studio_generation.dart';
+part 'text_studio_lorebooks.dart';
+part 'text_studio_worldline.dart';
+
 /// 顶层双工作区模式：图像工作区 vs 文本工作区。
 enum StudioWorkspaceMode { image, text }
 
-/// 文本工作区子页面（首位为写作工坊，第二位为互动冒险，彻底分治）。
-enum TextStudioSubPage { writing, stories, lorebook, presets }
+/// 工作区子页包含可独立定位的旧冒险和预设。
+enum TextStudioSubPage {
+  writing,
+  stories,
+  lorebook,
+  presets,
+  statistics,
+  novels,
+  games,
+  characters,
+  workshop,
+}
 
 /// 当前激活的顶层工作区（默认图像工作区，保持既有启动体验）。
 final studioWorkspaceModeProvider = StateProvider<StudioWorkspaceMode>(
@@ -139,6 +159,12 @@ class TextStudioState {
     if (story == null || story.isOfficialEngine) return null;
     final pid = story.personaId;
     if (pid == null || pid.isEmpty) return null;
+    if (pid.startsWith('game@')) {
+      final role = lorebooks
+          .where((e) => e.storyId == story.id && e.id == pid)
+          .firstOrNull;
+      return role?.playerProfile(story.createdAt, story.updatedAt);
+    }
     for (final p in personas) {
       if (p.id == pid) return p;
     }
@@ -272,8 +298,7 @@ class TextStudioState {
     composerMode: composerMode ?? this.composerMode,
     generating: generating ?? this.generating,
     compacting: compacting ?? this.compacting,
-    refreshingSuggestions:
-        refreshingSuggestions ?? this.refreshingSuggestions,
+    refreshingSuggestions: refreshingSuggestions ?? this.refreshingSuggestions,
     tokensPerSecond: tokensPerSecond ?? this.tokensPerSecond,
     thinkingText: thinkingText ?? this.thinkingText,
     thinkingCompleted: thinkingCompleted ?? this.thinkingCompleted,
@@ -318,6 +343,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       String modelId,
     )?
     readModelRequestOverrides,
+    GameTaskRunner Function(String)? gameTask,
     TextStoryPiEngineBridge? piBridge,
     TextSoundscapeController? soundscape,
     DateTime Function()? now,
@@ -329,11 +355,13 @@ class TextStudioController extends StateNotifier<TextStudioState> {
        _readAvailableModels = readAvailableModels,
        _readExternalHeaders = readExternalHeaders,
        _readModelRequestOverrides = readModelRequestOverrides,
+       _gameTask = gameTask,
        _piBridge = piBridge,
        _soundscape = soundscape,
        _now = now ?? DateTime.now,
        _enableExternalWatch =
-           enableExternalWatch ?? !Platform.environment.containsKey('FLUTTER_TEST'),
+           enableExternalWatch ??
+           !Platform.environment.containsKey('FLUTTER_TEST'),
        _externalWatchDebounceDuration = externalWatchDebounce,
        super(const TextStudioState());
 
@@ -362,6 +390,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   bool _deferredExternalReload = false;
   Future<bool>? _inFlightReload;
 
+  // 同库的分模块操作共用这一个状态入口，保留忙闲切换时的延迟重载。
+  TextStudioState get _current => state;
+  set _current(TextStudioState value) => state = value;
+
   @override
   set state(TextStudioState value) {
     final wasBusy = super.state.generating || super.state.compacting;
@@ -378,6 +410,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   CancelToken? _suggestionsCancelToken;
   Timer? _proactiveTickTimer;
   bool _proactiveForegroundActive = false;
+  bool _viewingWorldline = false;
   bool _proactiveTriggerInFlight = false;
   bool _composerHasDraft = false;
   DateTime? _lastComposerTypedAt;
@@ -389,7 +422,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   int? _activeTargetBranchIndex;
   bool _activeHasWrittenContent = false;
   String? _activePiStoryId;
-  bool _activePiCancelled = false;
+  final GameTaskRunner Function(String)? _gameTask;
+  NaiAgentCancellation? _directing;
+  String? _shot;
+  GameDirection? _turnDirection;
+  GamePerformance? _turnPerformance;
+  GameSession? _turnGame;
+  bool _acceptGameBrief = false;
+  String? _turnBrief;
+  Object? _piTurn;
   final Map<String, List<String>> _pendingBlockEdits = {};
   final Map<String, List<TextRollCheckResult>> _turnAutoRolls = {};
   final Set<String> _turnCuratedChoicesStories = <String>{};
@@ -402,6 +443,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     bool hadPartialContent,
     String userInputText,
     String? playerBlockId,
+    String? attachmentId,
     bool isOocChat,
     TextComposerMode? inputMode,
     List<TextInvokedActionRef> invokedActions,
@@ -410,314 +452,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   })?
   _lastFailedRequest;
 
-  Future<void> ensureLoaded() async {
-    if (state.loaded || state.loading) return;
-    state = state.copyWith(loading: true, clearError: true);
-    try {
-      final snap = await _storage.loadAll();
-      final rootPath = await _storage.resolveRootDirPath();
-      final activeId =
-          snap.stories.any((s) => s.id == snap.lastActiveStoryId)
-          ? snap.lastActiveStoryId
-          : (snap.stories.isNotEmpty ? snap.stories.first.id : null);
-      final active = snap.stories
-          .where((s) => s.id == activeId)
-          .firstOrNull;
-      state = state.copyWith(
-        loaded: true,
-        loading: false,
-        stories: snap.stories,
-        folders: snap.folders,
-        codexFolders: snap.codexFolders,
-        lorebooks: snap.lorebooks,
-        lorebookGroups: snap.lorebookGroups,
-        generalAssets: snap.generalAssets,
-        personas: snap.personas,
-        regexRules: snap.regexRules,
-        directorMacros: snap.directorMacros,
-        customPresets: snap.customPresets,
-        customScenarios: snap.customScenarios,
-        activeStoryId: activeId,
-        readingPrefs: snap.readingPrefs,
-        composerMode: active?.mode == TextStoryMode.story
-            ? TextComposerMode.story
-            : TextComposerMode.doAction,
-        visualStageRewinding: false,
-        storageRootPath: rootPath,
-      );
-      _syncVisualStageForActiveStory();
-      _soundscape?.syncGlobalSoundLibrary(snap.generalAssets);
-      _soundscape?.applyPreferences(
-        muted: snap.readingPrefs.soundscapeMuted,
-        bgmVolume: snap.readingPrefs.bgmVolume,
-        ambVolume: snap.readingPrefs.ambVolume,
-        sfxVolume: snap.readingPrefs.sfxVolume,
-        voiceVolume: snap.readingPrefs.voiceVolume,
-      );
-      _syncSoundscapeForActiveStory(forceRestore: true);
-      _syncProactiveTicker();
-      if (_enableExternalWatch) {
-        unawaited(_startExternalWatcher());
-      }
-    } catch (e, s) {
-      AppLogger.e('TextStudio load failed', e, s);
-      state = state.copyWith(
-        loaded: true,
-        loading: false,
-        errorMessage: e.toString(),
-      );
-    }
-  }
-
-  static const Set<String> _watchedImageExts = {'.png', '.jpg', '.jpeg', '.webp'};
-  static const Set<String> _watchedAudioExts = {'.mp3', '.ogg', '.wav', '.flac', '.m4a'};
-
-  Future<void> _startExternalWatcher() async {
-    if (!mounted || _externalWatchSub != null) return;
-    try {
-      final stream = await _storage.watchRootDirectory();
-      if (!mounted) return;
-      _externalWatchSub = stream.listen(
-        _handleExternalFsEvent,
-        onError: (Object e) {
-          AppLogger.w('TextStudio external watcher error: $e', 'TEXT_STUDIO');
-        },
-        cancelOnError: false,
-      );
-    } catch (e) {
-      AppLogger.w('TextStudio external watcher unavailable: $e', 'TEXT_STUDIO');
-    }
-  }
-
-  void _handleExternalFsEvent(FileSystemEvent event) {
-    if (!mounted) return;
-    final rawPath = event.path;
-    if (rawPath.isEmpty) return;
-    final lower = rawPath.toLowerCase();
-    if (lower.endsWith('.tmp') || lower.endsWith('.jsonl')) return;
-    final norm = rawPath.replaceAll('\\', '/');
-    if (norm.contains('/workspace/') || norm.contains('/sessions/')) return;
-
-    final baseName = p.basename(rawPath).toLowerCase();
-    final ext = p.extension(rawPath).toLowerCase();
-    var relevant = false;
-    if (TextStudioStorageService.watchedJsonFiles.contains(baseName)) {
-      _pendingExternalJsonCheck = true;
-      relevant = true;
-    } else if (_watchedImageExts.contains(ext)) {
-      _pendingChangedImagePaths.add(rawPath);
-      relevant = true;
-    } else if (_watchedAudioExts.contains(ext)) {
-      _pendingChangedAudioPaths.add(rawPath);
-      _pendingExternalAudioRefresh = true;
-      relevant = true;
-    }
-    if (!relevant) return;
-
-    _externalWatchDebounce?.cancel();
-    _externalWatchDebounce = Timer(_externalWatchDebounceDuration, () {
-      if (!mounted) return;
-      unawaited(_processExternalWatchChanges());
-    });
-  }
-
-  Future<void> _processExternalWatchChanges() async {
-    if (!mounted || !state.loaded) return;
-    if (state.generating || state.compacting) {
-      _deferredExternalReload = true;
-      return;
-    }
-    final checkJson = _pendingExternalJsonCheck;
-    final refreshAudio = _pendingExternalAudioRefresh;
-    final changedImages = _pendingChangedImagePaths.toList(growable: false);
-    final changedAudio = _pendingChangedAudioPaths.toList(growable: false);
-    _pendingExternalJsonCheck = false;
-    _pendingExternalAudioRefresh = false;
-    _pendingChangedImagePaths.clear();
-    _pendingChangedAudioPaths.clear();
-
-    for (final audioPath in changedAudio) {
-      _soundscape?.evictCachedFile(audioPath);
-    }
-
-    var jsonReloaded = false;
-    if (checkJson) {
-      jsonReloaded = await reloadFromDisk();
-    }
-    if (!mounted) return;
-    if (changedImages.isNotEmpty) {
-      state = state.copyWith(
-        mediaRevision: state.mediaRevision + 1,
-        lastEvictedImagePaths: List.unmodifiable(changedImages),
-      );
-    }
-    if (!jsonReloaded && (refreshAudio || changedAudio.isNotEmpty)) {
-      _syncSoundscapeForActiveStory(forceRestore: changedAudio.isNotEmpty);
-    }
-  }
-
-  /// 检查磁盘是否被外部进程（外部 Agent / 脚本 / 跨设备同步）修改，并在安全时机无感热重载。
-  /// 返回 `true` 表示确实发生了外部数据重载；Studio 自身落盘或无变化时返回 `false` 零抖动。
-  Future<bool> reloadFromDisk({bool force = false}) async {
-    if (!mounted || !state.loaded) return false;
-    if (state.generating || state.compacting) {
-      _pendingExternalJsonCheck = true;
-      _deferredExternalReload = true;
-      return false;
-    }
-    final existing = _inFlightReload;
-    if (existing != null) {
-      final prevResult = await existing;
-      if (!mounted || !state.loaded) return prevResult;
-      if (!force && !await _storage.hasExternalJsonChanges()) {
-        return prevResult;
-      }
-    }
-    final future = _runReloadFromDisk(force: force);
-    _inFlightReload = future;
-    try {
-      return await future;
-    } finally {
-      if (identical(_inFlightReload, future)) {
-        _inFlightReload = null;
-      }
-      if (_pendingExternalJsonCheck &&
-          mounted &&
-          !state.generating &&
-          !state.compacting) {
-        unawaited(Future.microtask(_processExternalWatchChanges));
-      }
-    }
-  }
-
-  Future<bool> _runReloadFromDisk({required bool force}) async {
-    try {
-      if (!force) {
-        final changed = await _storage.hasExternalJsonChanges();
-        if (!changed || !mounted) return false;
-      } else {
-        await _storage.flush();
-        _soundscape?.evictAllCachedFiles();
-      }
-      final snap = await _storage.loadAll(allowSeedStarterStories: false);
-      if (!mounted) return false;
-      if (state.generating || state.compacting) {
-        _pendingExternalJsonCheck = true;
-        _deferredExternalReload = true;
-        return false;
-      }
-      final failed = snap.failedStores;
-      final nextStories = failed.contains('stories')
-          ? state.stories
-          : snap.stories;
-      final nextFolders = failed.contains('folders')
-          ? state.folders
-          : snap.folders;
-      final nextCodexFolders = failed.contains('codex_folders')
-          ? state.codexFolders
-          : snap.codexFolders;
-      final nextLorebooks = failed.contains('lorebooks')
-          ? state.lorebooks
-          : snap.lorebooks;
-      final nextLorebookGroups = failed.contains('lorebook_groups')
-          ? state.lorebookGroups
-          : snap.lorebookGroups;
-      final nextGeneralAssets = failed.contains('general_assets')
-          ? state.generalAssets
-          : snap.generalAssets;
-      final nextPersonas = failed.contains('personas')
-          ? state.personas
-          : snap.personas;
-      final nextRegexRules = failed.contains('regex_rules')
-          ? state.regexRules
-          : snap.regexRules;
-      final nextMacros = failed.contains('macros')
-          ? state.directorMacros
-          : snap.directorMacros;
-      final nextPresets = failed.contains('presets')
-          ? state.customPresets
-          : snap.customPresets;
-      final nextScenarios = failed.contains('scenarios')
-          ? state.customScenarios
-          : snap.customScenarios;
-      final nextPrefs = failed.contains('prefs')
-          ? state.readingPrefs
-          : snap.readingPrefs;
-
-      final currentActiveId = state.activeStoryId;
-      final prevActive = state.activeStory;
-      final nextActiveId =
-          currentActiveId != null &&
-              nextStories.any((s) => s.id == currentActiveId)
-          ? currentActiveId
-          : (nextStories.any((s) => s.id == snap.lastActiveStoryId)
-                ? snap.lastActiveStoryId
-                : (nextStories.isNotEmpty ? nextStories.first.id : null));
-      final nextActive = nextStories
-          .where((s) => s.id == nextActiveId)
-          .firstOrNull;
-      final activeStoryChanged =
-          nextActiveId != currentActiveId ||
-          (prevActive != null &&
-              nextActive != null &&
-              prevActive.blocks.length != nextActive.blocks.length);
-      if (activeStoryChanged && nextActiveId != null) {
-        _pendingBlockEdits.remove(nextActiveId);
-      }
-      final composerAllowed = nextActive != null
-          ? TextComposerMode.forStoryMode(
-              nextActive.mode,
-              isThirdParty: nextActive.isThirdPartyEngine,
-            )
-          : const [TextComposerMode.doAction];
-      final nextComposer = composerAllowed.contains(state.composerMode)
-          ? state.composerMode
-          : composerAllowed.first;
-
-      state = state.copyWith(
-        stories: nextStories,
-        folders: nextFolders,
-        codexFolders: nextCodexFolders,
-        lorebooks: nextLorebooks,
-        lorebookGroups: nextLorebookGroups,
-        generalAssets: nextGeneralAssets,
-        personas: nextPersonas,
-        regexRules: nextRegexRules,
-        directorMacros: nextMacros,
-        customPresets: nextPresets,
-        customScenarios: nextScenarios,
-        activeStoryId: nextActiveId,
-        clearActiveStoryId: nextActiveId == null,
-        readingPrefs: nextPrefs,
-        composerMode: nextComposer,
-        clearPiContextUsage: activeStoryChanged,
-        mediaRevision: state.mediaRevision + 1,
-      );
-      _syncVisualStageForActiveStory();
-      _soundscape?.syncGlobalSoundLibrary(nextGeneralAssets);
-      _soundscape?.applyPreferences(
-        muted: nextPrefs.soundscapeMuted,
-        bgmVolume: nextPrefs.bgmVolume,
-        ambVolume: nextPrefs.ambVolume,
-        sfxVolume: nextPrefs.sfxVolume,
-        voiceVolume: nextPrefs.voiceVolume,
-      );
-      _syncSoundscapeForActiveStory(forceRestore: true);
-      _syncProactiveTicker();
-      return true;
-    } catch (e, s) {
-      AppLogger.w('TextStudio external reload skipped: $e', 'TEXT_STUDIO');
-      AppLogger.d('$s');
-      return false;
-    }
-  }
-
   List<TextModelOption> get availableModels => _readAvailableModels();
 
   TextModelOption resolveModelOption(TextStory story) {
     final models = _readAvailableModels();
     for (final m in models) {
-      if (story.isOfficialEngine && m.isOfficialNai && m.modelId == story.modelId) {
+      if (story.isOfficialEngine &&
+          m.isOfficialNai &&
+          m.modelId == story.modelId) {
         return m;
       }
       if (story.isThirdPartyEngine &&
@@ -728,7 +470,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       }
     }
     // 同引擎兜底：官方故事只回退官方模型，第三方故事只回退第三方模型
-    final sameEngine = models.where((m) => m.engine == story.engine).firstOrNull;
+    final sameEngine = models
+        .where((m) => m.engine == story.engine)
+        .firstOrNull;
     if (sameEngine != null) return sameEngine;
     if (story.isThirdPartyEngine) {
       return TextModelOption(
@@ -787,6 +531,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _lastFailedRequest = null;
     state = state.copyWith(clearGenerationError: true);
   }
+
   void clearNotice() => state = state.copyWith(clearNotice: true);
 
   void _updateActiveStory(
@@ -795,11 +540,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }) {
     final current = state.activeStory;
     if (current == null) return;
-    final updated = transform(current).copyWith(
-      updatedAt: touchUpdatedAt ? DateTime.now() : current.updatedAt,
-    );
+    final updated = transform(
+      current,
+    ).copyWith(updatedAt: touchUpdatedAt ? DateTime.now() : current.updatedAt);
+    _storeStory(updated);
+  }
+
+  void _storeStory(TextStory updated) {
     final nextStories = [
-      for (final s in state.stories) s.id == current.id ? updated : s,
+      for (final s in state.stories) s.id == updated.id ? updated : s,
     ];
     state = state.copyWith(stories: List.unmodifiable(nextStories));
     unawaited(
@@ -858,6 +607,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   TextStory createStory({
+    StoryEdition? origin,
+    String? openingPlayer,
     required TextStoryMode mode,
     required String title,
     String subtitle = '',
@@ -880,6 +631,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     List<TextStageEntity> stageEntities = const [],
     List<TextStageBackdropAsset> stageBackdrops = const [],
   }) {
+    if (!state.loaded) throw StateError(currentL10n.textStudio_storyReadFailed);
     if (state.generating) stopGeneration();
     _cancelSuggestionsRefresh();
     final now = DateTime.now();
@@ -892,7 +644,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         .toList();
     String initialModelId;
     String? initialProviderId;
-    if (state.activeStory != null && state.activeStory!.engine == targetEngine) {
+    if (state.activeStory != null &&
+        state.activeStory!.engine == targetEngine) {
       initialModelId = state.activeStory!.modelId;
       initialProviderId = state.activeStory!.providerId;
     } else if (sameEngineModels.isNotEmpty) {
@@ -924,11 +677,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final resolvedCharName = characterName.trim();
     final expandedOpening = targetEngine == TextStoryEngine.thirdParty
         ? TextStudioMacroExpander(
-            userName: (resolvedPersona?.name.trim().isNotEmpty == true)
-                ? resolvedPersona!.name.trim()
-                : '你',
-            charName:
-                resolvedCharName.isNotEmpty ? resolvedCharName : resolvedTitle,
+            userName:
+                openingPlayer ??
+                ((resolvedPersona?.name.trim().isNotEmpty == true)
+                    ? resolvedPersona!.name.trim()
+                    : '你'),
+            charName: resolvedCharName.isNotEmpty
+                ? resolvedCharName
+                : resolvedTitle,
           ).expand(opening.trim())
         : opening.trim();
     final isThirdParty = targetEngine == TextStoryEngine.thirdParty;
@@ -1007,6 +763,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         : null;
     final story = TextStory(
       id: id,
+      timeline: TextWorldline(origin: origin),
       mode: mode,
       title: resolvedTitle,
       subtitle: subtitle.trim(),
@@ -1116,6 +873,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void deleteStory(String storyId) {
+    if (!state.stories.any((story) => story.id == storyId)) return;
     if (state.generating && state.activeStoryId == storyId) {
       stopGeneration();
     }
@@ -1145,14 +903,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _turnBackdropUpdatedByToolStories.remove(storyId);
     _turnBgmClearedByToolStories.remove(storyId);
     _pendingBlockEdits.remove(storyId);
-    final nextStaged =
-        Map<String, List<TextInvokedActionRef>>.from(
-          state.stagedDeckActionsByStory,
-        )..remove(storyId);
-    final nextDiscards =
-        Map<String, List<TextDiscardedActionRef>>.from(
-          state.pendingDeckDiscardsByStory,
-        )..remove(storyId);
+    final nextStaged = Map<String, List<TextInvokedActionRef>>.from(
+      state.stagedDeckActionsByStory,
+    )..remove(storyId);
+    final nextDiscards = Map<String, List<TextDiscardedActionRef>>.from(
+      state.pendingDeckDiscardsByStory,
+    )..remove(storyId);
     TextComposerMode nextComposer = state.composerMode;
     if (wasActive) {
       final allowed = nextActiveStory != null
@@ -1288,7 +1044,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         return s.copyWith(
           subtitle: subtitle ?? s.subtitle,
           stageState: nextStage,
-          suggestions: choices != null ? List.unmodifiable(choices) : s.suggestions,
+          suggestions: choices != null
+              ? List.unmodifiable(choices)
+              : s.suggestions,
         );
       });
     }
@@ -1576,10 +1334,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         for (final c in s.boardCards)
           if (c.id == cardId && c.isScene)
             c.copyWith(
-              sceneState: Map.unmodifiable({
-                ...c.sceneState,
-                ...patch,
-              }),
+              sceneState: Map.unmodifiable({...c.sceneState, ...patch}),
               updatedAt: DateTime.now(),
             )
           else
@@ -1636,1251 +1391,6 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     unawaited(_storage.saveReadingPrefs(prefs));
   }
 
-  /// 提交用户输入并流式调用文本模型生成下一段。
-  Future<void> submitAndGenerate({String rawInput = ''}) async {
-    if (state.generating) {
-      stopGeneration();
-      return;
-    }
-    final story = state.activeStory;
-    if (story == null) return;
-
-    final trimmed = rawInput.trim();
-    final mode = state.composerMode;
-    final isThirdPartyOoc =
-        story.isThirdPartyEngine && mode == TextComposerMode.ooc;
-
-    // 第三方「幕后」为纯戏外双边沟通频道：空输入不发请求
-    if (isThirdPartyOoc && trimmed.isEmpty) return;
-
-    // 若玩家正处于点击历史台词后的回看状态，发新消息前自动恢复最新舞台以免新演出叠在旧画面上
-    if (!isThirdPartyOoc && state.visualStageRewinding) {
-      _syncVisualStageForActiveStory();
-    }
-
-    final stagedActions = isThirdPartyOoc
-        ? const <TextInvokedActionRef>[]
-        : List<TextInvokedActionRef>.unmodifiable(state.activeStagedDeckActions);
-    final discardedActions = isThirdPartyOoc
-        ? const <TextDiscardedActionRef>[]
-        : List<TextDiscardedActionRef>.unmodifiable(
-            state.activePendingDeckDiscards,
-          );
-    final hasDeckActions =
-        stagedActions.isNotEmpty || discardedActions.isNotEmpty;
-
-    // 任意戏内新发言都会解除未回复连发计数、重置冷场计时、清理随输入作废的预约事件与未投掷检定
-    if (!isThirdPartyOoc) {
-      if (story.isThirdPartyEngine) {
-        _idleElapsedSeconds = 0;
-        _idleFiredSinceLastInput = false;
-        final keptEvents = story.scheduledEvents
-            .where((e) => !e.cancelOnUserInput)
-            .toList(growable: false);
-        if (story.proactiveBurstCount != 0 ||
-            keptEvents.length != story.scheduledEvents.length ||
-            story.pendingRollCheck != null) {
-          _updateActiveStory(
-            (s) => s.copyWith(
-              proactiveBurstCount: 0,
-              scheduledEvents: List.unmodifiable(keptEvents),
-              clearPendingRollCheck: true,
-            ),
-          );
-        }
-        _syncProactiveTicker();
-      } else if (story.pendingRollCheck != null) {
-        _updateActiveStory((s) => s.copyWith(clearPendingRollCheck: true));
-      }
-      if (hasDeckActions) {
-        _clearComposerDeckTransient(story.id);
-      }
-    }
-
-    String? steering;
-    String userInputText = '';
-    String? playerBlockId;
-    TextComposerMode? inputMode;
-    final latestBeforePlayer = state.activeStory ?? story;
-    final playerDeckSnapshot = _snapshotDeckForBlock(latestBeforePlayer);
-
-    if (trimmed.isNotEmpty) {
-      if (isThirdPartyOoc) {
-        userInputText = trimmed;
-        inputMode = TextComposerMode.ooc;
-        final oocUserBlock = TextStoryBlock(
-          id: 'blk_${_uuid.v4()}',
-          source: TextBlockSource.oocUser,
-          branches: [trimmed],
-          createdAt: DateTime.now(),
-        );
-        playerBlockId = oocUserBlock.id;
-        _updateActiveStory(
-          (s) => s.copyWith(
-            blocks: List.unmodifiable([...s.blocks, oocUserBlock]),
-          ),
-        );
-      } else if (mode == TextComposerMode.ooc ||
-          mode == TextComposerMode.instruct) {
-        steering = trimmed;
-      } else {
-        inputMode = mode;
-        final formatted = formatAdventurePlayerInput(
-          mode,
-          trimmed,
-          isThirdParty: story.isThirdPartyEngine,
-        );
-        userInputText = formatted;
-        final source = switch (mode) {
-          TextComposerMode.doAction => TextBlockSource.doAction,
-          TextComposerMode.sayAction => TextBlockSource.sayAction,
-          _ => TextBlockSource.user,
-        };
-        final playerBlock = TextStoryBlock(
-          id: 'blk_${_uuid.v4()}',
-          source: source,
-          branches: [formatted],
-          invokedActions: stagedActions,
-          discardedActions: discardedActions,
-          deckSnapshotAfter: playerDeckSnapshot,
-          createdAt: DateTime.now(),
-        );
-        playerBlockId = playerBlock.id;
-        _updateActiveStory(
-          (s) => s.copyWith(blocks: List.unmodifiable([...s.blocks, playerBlock])),
-        );
-      }
-    } else if (!isThirdPartyOoc && hasDeckActions) {
-      // 挂载了交互盒出牌或 2A 丢弃胶囊时，允许玩家不打字直接发送本轮行动
-      inputMode = mode == TextComposerMode.ooc || mode == TextComposerMode.instruct
-          ? TextComposerMode.doAction
-          : mode;
-      final source = story.mode == TextStoryMode.adventure
-          ? TextBlockSource.doAction
-          : TextBlockSource.user;
-      final playerBlock = TextStoryBlock(
-        id: 'blk_${_uuid.v4()}',
-        source: source,
-        branches: const [''],
-        invokedActions: stagedActions,
-        discardedActions: discardedActions,
-        deckSnapshotAfter: playerDeckSnapshot,
-        createdAt: DateTime.now(),
-      );
-      playerBlockId = playerBlock.id;
-      _updateActiveStory(
-        (s) => s.copyWith(blocks: List.unmodifiable([...s.blocks, playerBlock])),
-      );
-    }
-
-    _lastFailedRequest = null;
-    final targetSource = isThirdPartyOoc
-        ? TextBlockSource.oocAi
-        : TextBlockSource.ai;
-    // 防卫性清理末尾残留的空白 AI 占位块，避免叠加多个空蓝框
-    final latestBeforeAi = state.activeStory;
-    if (latestBeforeAi != null &&
-        latestBeforeAi.blocks.isNotEmpty &&
-        latestBeforeAi.blocks.last.source == targetSource &&
-        latestBeforeAi.blocks.last.activeText.trim().isEmpty) {
-      final reusable = latestBeforeAi.blocks.last;
-      await _runStreamingIntoBlock(
-        targetBlockId: reusable.id,
-        branchIndex: reusable.branchIndex,
-        steeringInstruction: steering,
-        userInputText: userInputText,
-        playerBlockId: playerBlockId,
-        isOocChat: isThirdPartyOoc,
-        inputMode: inputMode,
-        invokedActions: stagedActions,
-        discardedActions: discardedActions,
-      );
-      return;
-    }
-
-    final aiBlock = TextStoryBlock(
-      id: 'blk_${_uuid.v4()}',
-      source: targetSource,
-      branches: const [''],
-      createdAt: DateTime.now(),
-    );
-    _updateActiveStory(
-      (s) => s.copyWith(blocks: List.unmodifiable([...s.blocks, aiBlock])),
-    );
-
-    await _runStreamingIntoBlock(
-      targetBlockId: aiBlock.id,
-      branchIndex: 0,
-      steeringInstruction: steering,
-      userInputText: userInputText,
-      playerBlockId: playerBlockId,
-      isOocChat: isThirdPartyOoc,
-      inputMode: inputMode,
-      invokedActions: stagedActions,
-      discardedActions: discardedActions,
-    );
-  }
-
-  /// 对最后一段 AI 续写或最近一次失败请求发起重试，保留旧分支且不重复插入玩家消息。
-  Future<void> retryLastBlock() async {
-    if (state.generating) return;
-    final story = state.activeStory;
-    if (story == null) return;
-
-    final failed = _lastFailedRequest;
-    if (failed != null && failed.storyId == story.id) {
-      _lastFailedRequest = null;
-      state = state.copyWith(clearGenerationError: true);
-      if (!failed.hadPartialContent) {
-        await _startFreshAiContinuation(
-          steeringInstruction: failed.steeringInstruction,
-          userInputText: failed.userInputText,
-          playerBlockId: failed.playerBlockId,
-          isOocChat: failed.isOocChat,
-          inputMode: failed.inputMode,
-          invokedActions: failed.invokedActions,
-          discardedActions: failed.discardedActions,
-          rollResultTrigger: failed.rollResultTrigger,
-        );
-        return;
-      }
-      if (story.blocks.isNotEmpty &&
-          (story.blocks.last.source == TextBlockSource.ai ||
-              story.blocks.last.source == TextBlockSource.oocAi)) {
-        final last = story.blocks.last;
-        final nextBranchIdx = last.branches.length;
-        final updatedLast = last.copyWith(
-          branches: List.unmodifiable([...last.branches, '']),
-          branchIndex: nextBranchIdx,
-        );
-        final nextBlocks = [
-          ...story.blocks.sublist(0, story.blocks.length - 1),
-          updatedLast,
-        ];
-        _updateActiveStory(
-          (s) => s.copyWith(blocks: List.unmodifiable(nextBlocks)),
-        );
-        if (!failed.isOocChat && state.hasVisualStageAssetsFor(story)) {
-          _turnBackdropUpdatedByToolStories.remove(story.id);
-          _turnBgmClearedByToolStories.remove(story.id);
-          final beforeSnap = story.blocks.length >= 2
-              ? resolveStoryVisualSnapshot(
-                  story,
-                  upToBlockIndex: story.blocks.length - 2,
-                )
-              : TextStageVisualSnapshot.empty;
-          state = state.copyWith(
-            visualStageLive: beforeSnap,
-            visualStageRewinding: false,
-          );
-        }
-        await _runStreamingIntoBlock(
-          targetBlockId: updatedLast.id,
-          branchIndex: nextBranchIdx,
-          steeringInstruction: failed.steeringInstruction,
-          excludeBlockId: updatedLast.id,
-          isRetry: true,
-          userInputText: failed.userInputText,
-          playerBlockId: failed.playerBlockId,
-          isOocChat: failed.isOocChat,
-          inputMode: failed.inputMode,
-          invokedActions: failed.invokedActions,
-          discardedActions: failed.discardedActions,
-          rollResultTrigger: failed.rollResultTrigger,
-        );
-        return;
-      }
-    }
-
-    state = state.copyWith(clearGenerationError: true);
-    if (story.blocks.isEmpty ||
-        (story.blocks.last.source != TextBlockSource.ai &&
-            story.blocks.last.source != TextBlockSource.oocAi)) {
-      await _startFreshAiContinuation();
-      return;
-    }
-    final last = story.blocks.last;
-    final retryIsOoc = last.source == TextBlockSource.oocAi;
-    // 若最后一块本身为空占位块，直接复用而不追加第二条空分支
-    if (last.activeText.trim().isEmpty) {
-      await _runStreamingIntoBlock(
-        targetBlockId: last.id,
-        branchIndex: last.branchIndex,
-        excludeBlockId: last.id,
-        isRetry: true,
-        isOocChat: retryIsOoc,
-      );
-      return;
-    }
-    final nextBranchIdx = last.branches.length;
-    final updatedLast = last.copyWith(
-      branches: List.unmodifiable([...last.branches, '']),
-      branchIndex: nextBranchIdx,
-    );
-    final nextBlocks = [
-      ...story.blocks.sublist(0, story.blocks.length - 1),
-      updatedLast,
-    ];
-    _updateActiveStory((s) => s.copyWith(blocks: List.unmodifiable(nextBlocks)));
-    if (!retryIsOoc && state.hasVisualStageAssetsFor(story)) {
-      _turnBackdropUpdatedByToolStories.remove(story.id);
-      _turnBgmClearedByToolStories.remove(story.id);
-      final beforeSnap = story.blocks.length >= 2
-          ? resolveStoryVisualSnapshot(
-              story,
-              upToBlockIndex: story.blocks.length - 2,
-            )
-          : TextStageVisualSnapshot.empty;
-      state = state.copyWith(
-        visualStageLive: beforeSnap,
-        visualStageRewinding: false,
-      );
-    }
-    await _runStreamingIntoBlock(
-      targetBlockId: updatedLast.id,
-      branchIndex: nextBranchIdx,
-      excludeBlockId: updatedLast.id,
-      isRetry: true,
-      isOocChat: retryIsOoc,
-    );
-  }
-
-  Future<void> _startFreshAiContinuation({
-    String? steeringInstruction,
-    String userInputText = '',
-    String? playerBlockId,
-    bool isOocChat = false,
-    TextComposerMode? inputMode,
-    List<TextInvokedActionRef> invokedActions = const [],
-    List<TextDiscardedActionRef> discardedActions = const [],
-    TextRollCheckResult? rollResultTrigger,
-  }) async {
-    final story = state.activeStory;
-    if (story == null) return;
-    final targetSource = isOocChat
-        ? TextBlockSource.oocAi
-        : TextBlockSource.ai;
-    if (story.blocks.isNotEmpty &&
-        story.blocks.last.source == targetSource &&
-        story.blocks.last.activeText.trim().isEmpty) {
-      final reusable = story.blocks.last;
-      await _runStreamingIntoBlock(
-        targetBlockId: reusable.id,
-        branchIndex: reusable.branchIndex,
-        steeringInstruction: steeringInstruction,
-        userInputText: userInputText,
-        playerBlockId: playerBlockId,
-        isOocChat: isOocChat,
-        inputMode: inputMode,
-        invokedActions: invokedActions,
-        discardedActions: discardedActions,
-        rollResultTrigger: rollResultTrigger,
-      );
-      return;
-    }
-    final aiBlock = TextStoryBlock(
-      id: 'blk_${_uuid.v4()}',
-      source: targetSource,
-      branches: const [''],
-      rollChecks: rollResultTrigger != null
-          ? List.unmodifiable([rollResultTrigger])
-          : const [],
-      createdAt: DateTime.now(),
-    );
-    _updateActiveStory(
-      (s) => s.copyWith(blocks: List.unmodifiable([...s.blocks, aiBlock])),
-    );
-    await _runStreamingIntoBlock(
-      targetBlockId: aiBlock.id,
-      branchIndex: 0,
-      steeringInstruction: steeringInstruction,
-      userInputText: userInputText,
-      playerBlockId: playerBlockId,
-      isOocChat: isOocChat,
-      inputMode: inputMode,
-      invokedActions: invokedActions,
-      discardedActions: discardedActions,
-      rollResultTrigger: rollResultTrigger,
-    );
-  }
-
-  Future<void> _runStreamingIntoBlock({
-    required String targetBlockId,
-    required int branchIndex,
-    String? steeringInstruction,
-    String? excludeBlockId,
-    bool isRetry = false,
-    String userInputText = '',
-    String? playerBlockId,
-    bool isOocChat = false,
-    TextComposerMode? inputMode,
-    List<TextInvokedActionRef> invokedActions = const [],
-    List<TextDiscardedActionRef> discardedActions = const [],
-    TextRollCheckResult? rollResultTrigger,
-  }) async {
-    final story = state.activeStory;
-    if (story == null) return;
-
-    if (story.isThirdPartyEngine && _piBridge != null) {
-      await _runPiTurnIntoBlock(
-        story: story,
-        targetBlockId: targetBlockId,
-        branchIndex: branchIndex,
-        steeringInstruction: steeringInstruction,
-        isRetry: isRetry,
-        userInputText: userInputText,
-        playerBlockId: playerBlockId,
-        isOocChat: isOocChat,
-        inputMode: inputMode,
-        invokedActions: invokedActions,
-        discardedActions: discardedActions,
-        rollResultTrigger: rollResultTrigger,
-      );
-      return;
-    }
-
-    final model = resolveModelOption(story);
-    final contextStory = story.copyWith(
-      blocks: story.blocks
-          .where((b) => b.id != targetBlockId && b.id != excludeBlockId)
-          .toList(growable: false),
-    );
-    final assembly = TextContextAssembly.assemble(
-      story: contextStory,
-      availableLorebooks: state.lorebooks,
-      contextBudget: model.contextLimit,
-      steeringInstruction: steeringInstruction,
-      persona: state.resolvePersonaFor(story),
-    );
-
-    Future<
-      ({
-        String? apiKey,
-        Map<String, String> headers,
-        Map<String, dynamic> bodyOverrides,
-      })
-    >
-    loadExternalConfig(TextModelOption target) async {
-      if (target.isOfficialNai || target.providerId == null) {
-        return (
-          apiKey: null,
-          headers: const <String, String>{},
-          bodyOverrides: const <String, dynamic>{},
-        );
-      }
-      final pid = target.providerId!;
-      final apiKey = await _readExternalApiKey(pid);
-      final providerHeaders =
-          await _readExternalHeaders?.call(pid) ?? const <String, String>{};
-      final overrides = await _readModelRequestOverrides?.call(
-        pid,
-        target.modelId,
-      );
-      final mergedHeaders = <String, String>{...providerHeaders};
-      if (overrides != null && overrides.headers.isNotEmpty) {
-        for (final entry in overrides.headers.entries) {
-          mergedHeaders.removeWhere(
-            (existing, _) => existing.toLowerCase() == entry.key.toLowerCase(),
-          );
-          mergedHeaders[entry.key] = entry.value;
-        }
-      }
-      return (
-        apiKey: apiKey,
-        headers: mergedHeaders,
-        bodyOverrides: overrides?.body ?? const <String, dynamic>{},
-      );
-    }
-
-    final externalConfig = await loadExternalConfig(model);
-
-    final cancelToken = CancelToken();
-    _activeCancelToken = cancelToken;
-    _activeTargetBlockId = targetBlockId;
-    _activeTargetBranchIndex = branchIndex;
-    _activeHasWrittenContent = false;
-    _cancelSuggestionsRefresh();
-    state = state.copyWith(
-      generating: true,
-      tokensPerSecond: 0,
-      thinkingText: '',
-      thinkingCompleted: false,
-      clearGenerationError: true,
-      clearError: true,
-    );
-
-    final buffer = StringBuffer();
-    final thinkingBuffer = StringBuffer();
-    final completer = Completer<void>();
-
-    void finish({String? error}) {
-      if (!completer.isCompleted) completer.complete();
-      _activeSubscription = null;
-      _activeCancelToken = null;
-      _activeTargetBlockId = null;
-      _activeTargetBranchIndex = null;
-      _activeHasWrittenContent = false;
-      final rawGenerated = buffer.toString().trim();
-      final cleanedGenerated = story.isThirdPartyEngine
-          ? TextRegexApplier.apply(
-              rawGenerated,
-              state.regexRules,
-              stage: TextRegexStage.onCommit,
-              storyId: story.id,
-            ).trim()
-          : rawGenerated;
-      final generatedText =
-          cleanedGenerated.isNotEmpty ? cleanedGenerated : rawGenerated;
-      // 如果未生成任何内容就报错或取消，清理空白占位分支
-      if (generatedText.isEmpty) {
-        _cleanupEmptyBranch(targetBlockId, branchIndex);
-      } else {
-        final finalThinking = thinkingBuffer.toString().trim();
-        if (finalThinking.isNotEmpty) {
-          _writeBlockBranchOutcome(
-            storyId: story.id,
-            blockId: targetBlockId,
-            branchIndex: branchIndex,
-            text: generatedText,
-            thinking: finalThinking,
-            toolSteps: const [],
-          );
-        } else {
-          _writeBlockBranchText(
-            targetBlockId,
-            branchIndex,
-            generatedText,
-            persist: true,
-          );
-        }
-      }
-      if (error != null) {
-        _lastFailedRequest = (
-          storyId: story.id,
-          steeringInstruction: steeringInstruction,
-          hadPartialContent: generatedText.isNotEmpty,
-          userInputText: userInputText,
-          playerBlockId: playerBlockId,
-          isOocChat: false,
-          inputMode: inputMode,
-          invokedActions: invokedActions,
-          discardedActions: discardedActions,
-          rollResultTrigger: rollResultTrigger,
-        );
-      } else {
-        _lastFailedRequest = null;
-      }
-      if (mounted) {
-        state = state.copyWith(
-          generating: false,
-          tokensPerSecond: 0,
-          thinkingText: '',
-          thinkingCompleted: false,
-          generationError: error,
-          clearGenerationError: error == null,
-        );
-        final latest = state.activeStory;
-        if (error == null &&
-            generatedText.trim().isNotEmpty &&
-            latest != null &&
-            latest.isThirdPartyEngine &&
-            latest.mode == TextStoryMode.adventure &&
-            state.readingPrefs.showSuggestions) {
-          unawaited(refreshSuggestions());
-        }
-      }
-    }
-
-    try {
-      final stream = _api.generateStream(
-        TextGenerationRequest(
-          model: model,
-          assembly: assembly,
-          params: story.params,
-          externalApiKey: externalConfig.apiKey,
-          sessionId: 'text-studio-${story.id}',
-          externalHeaders: externalConfig.headers,
-          externalBodyOverrides: externalConfig.bodyOverrides,
-        ),
-        cancelToken: cancelToken,
-      );
-      _activeSubscription = stream.listen(
-        (chunk) {
-          if (chunk.reasoningDelta.isNotEmpty) {
-            thinkingBuffer.write(chunk.reasoningDelta);
-          }
-          if (chunk.delta.isNotEmpty) {
-            buffer.write(chunk.delta);
-            final display = buffer.toString().replaceFirst(
-              RegExp(r'^[\r\n]+'),
-              '',
-            );
-            if (display.trim().isNotEmpty) {
-              _activeHasWrittenContent = true;
-            }
-            _writeBlockBranchText(
-              targetBlockId,
-              branchIndex,
-              display,
-              persist: false,
-            );
-          }
-          if (mounted) {
-            state = state.copyWith(
-              tokensPerSecond: chunk.tokensPerSecond,
-              thinkingText: chunk.reasoningDelta.isNotEmpty
-                  ? thinkingBuffer.toString()
-                  : state.thinkingText,
-              thinkingCompleted:
-                  state.thinkingCompleted || _activeHasWrittenContent,
-            );
-          }
-        },
-        onError: (Object err, StackTrace st) {
-          if (err is DioException && CancelToken.isCancel(err)) {
-            finish();
-            return;
-          }
-          AppLogger.e('TextStudio stream failed', err, st);
-          finish(error: _formatError(err));
-        },
-        onDone: () => finish(),
-        cancelOnError: true,
-      );
-    } catch (e, s) {
-      AppLogger.e('TextStudio start stream failed', e, s);
-      finish(error: _formatError(e));
-    }
-
-    return completer.future;
-  }
-
-  Future<void> _runPiTurnIntoBlock({
-    required TextStory story,
-    required String targetBlockId,
-    required int branchIndex,
-    String? steeringInstruction,
-    required bool isRetry,
-    required String userInputText,
-    String? playerBlockId,
-    bool isOocChat = false,
-    TextComposerMode? inputMode,
-    TextProactiveTurnTrigger? proactiveTrigger,
-    List<TextInvokedActionRef> invokedActions = const [],
-    List<TextDiscardedActionRef> discardedActions = const [],
-    TextRollCheckResult? rollResultTrigger,
-  }) async {
-    final bridge = _piBridge!;
-
-    // 可选高水位自动压缩（仅第三方引擎，开启 autoCompact 后发新回合前自动沿用当前前缀压缩）
-    if (story.params.autoCompact &&
-        !isRetry &&
-        !isOocChat &&
-        !state.compacting &&
-        state.piContextTokens != null &&
-        state.piContextWindow != null &&
-        state.piContextWindow! > 0 &&
-        (state.piContextTokens! / state.piContextWindow!) >=
-            story.params.autoCompactThreshold &&
-        story.blocks.length >= 4) {
-      try {
-        await compactActiveStory(silentIfSmall: true);
-      } catch (e) {
-        AppLogger.w('Auto-compact skipped: $e', 'TEXT_STORY_PI');
-      }
-    }
-
-    final latestStory = state.activeStory;
-    if (latestStory == null || latestStory.id != story.id) return;
-    final model = resolveModelOption(latestStory);
-
-    // 解析重试分支的父节点与实际用户输入
-    var effectiveInput = userInputText;
-    var effectivePlayerBlockId = playerBlockId;
-    var effectiveInputMode = inputMode;
-    var branchBeforeRun = false;
-    String? branchParentEntryId;
-
-    final targetIdx = latestStory.blocks.indexWhere(
-      (b) => b.id == targetBlockId,
-    );
-    if (isRetry && targetIdx >= 0) {
-      var searchEnd = targetIdx - 1;
-      if (searchEnd >= 0) {
-        final prev = latestStory.blocks[searchEnd];
-        if (prev.source == TextBlockSource.doAction ||
-            prev.source == TextBlockSource.sayAction ||
-            prev.source == TextBlockSource.user ||
-            prev.source == TextBlockSource.oocUser) {
-          if (effectiveInput.trim().isEmpty) {
-            effectiveInput = prev.activeText;
-          }
-          effectiveInputMode ??= switch (prev.source) {
-            TextBlockSource.doAction => TextComposerMode.doAction,
-            TextBlockSource.sayAction => TextComposerMode.sayAction,
-            TextBlockSource.oocUser => TextComposerMode.ooc,
-            _ => null,
-          };
-          effectivePlayerBlockId ??= prev.id;
-          // Pi 单轮由 [user -> assistant] 组成；重试时退到该 user 之前的父节点以派生干净兄弟分支
-          if (prev.piUserEntryId != null && prev.piUserEntryId!.isNotEmpty) {
-            searchEnd -= 1;
-          }
-        }
-      }
-      for (var i = searchEnd; i >= 0; i--) {
-        final b = latestStory.blocks[i];
-        final candidate = b.activePiEntryId ?? b.piUserEntryId;
-        if (candidate != null && candidate.isNotEmpty) {
-          branchParentEntryId = candidate;
-          break;
-        }
-      }
-      if (latestStory.piSessionFile != null &&
-          latestStory.piSessionFile!.isNotEmpty) {
-        branchBeforeRun = true;
-      }
-    }
-
-    final isOpeningSeed =
-        latestStory.piSessionFile == null ||
-        latestStory.piSessionFile!.trim().isEmpty;
-
-    final pendingEdits = List<String>.unmodifiable(
-      _pendingBlockEdits[latestStory.id] ?? const <String>[],
-    );
-
-    final contextStory = latestStory.copyWith(
-      blocks: List.unmodifiable(
-        latestStory.blocks.where((b) => b.id != targetBlockId),
-      ),
-      piSentContextDigests: branchBeforeRun
-          ? const {}
-          : latestStory.piSentContextDigests,
-    );
-
-    _activeTargetBlockId = targetBlockId;
-    _activeTargetBranchIndex = branchIndex;
-    _activeHasWrittenContent = false;
-    _activePiStoryId = latestStory.id;
-    _activePiCancelled = false;
-    _turnAutoRolls.remove(latestStory.id);
-    _turnCuratedChoicesStories.remove(latestStory.id);
-    _cancelSuggestionsRefresh();
-
-    state = state.copyWith(
-      generating: true,
-      tokensPerSecond: 0,
-      thinkingText: '',
-      thinkingCompleted: false,
-      activeToolSteps: const [],
-      clearGenerationError: true,
-      clearError: true,
-    );
-
-    final textBuffer = StringBuffer();
-    final thinkingBuffer = StringBuffer();
-    var latestToolSteps = const <TextStoryToolStep>[];
-
-    try {
-      final result = await bridge.runTurn(
-        story: contextStory,
-        model: model,
-        availableLorebooks: state.lorebooks,
-        userInputText: effectiveInput,
-        isOpeningSeed: isOpeningSeed,
-        persona: state.resolvePersonaFor(contextStory),
-        mountedCast: state.resolveMountedCastFor(contextStory),
-        steeringInstruction: steeringInstruction,
-        isOocChat: isOocChat,
-        inputMode: effectiveInputMode,
-        proactiveTrigger: proactiveTrigger,
-        invokedActions: invokedActions,
-        discardedActions: discardedActions,
-        rollResultTrigger: rollResultTrigger,
-        pendingEdits: pendingEdits,
-        branchBeforeRun: branchBeforeRun,
-        branchParentEntryId: branchParentEntryId,
-        onEvent: (ev) {
-          if (_activePiCancelled || !mounted) return;
-          if (ev.thinkingDelta.isNotEmpty) {
-            thinkingBuffer.write(ev.thinkingDelta);
-          }
-          if (ev.textDelta.isNotEmpty) {
-            textBuffer.write(ev.textDelta);
-            final display = textBuffer.toString().replaceFirst(
-              RegExp(r'^[\r\n]+'),
-              '',
-            );
-            if (display.trim().isNotEmpty) {
-              _activeHasWrittenContent = true;
-            }
-            _writeBlockBranchText(
-              targetBlockId,
-              branchIndex,
-              display,
-              persist: false,
-            );
-          }
-          if (ev.toolSteps != null) {
-            latestToolSteps = ev.toolSteps!;
-          }
-          if (mounted) {
-            state = state.copyWith(
-              tokensPerSecond: ev.tokensPerSecond ?? state.tokensPerSecond,
-              thinkingText: ev.thinkingDelta.isNotEmpty
-                  ? thinkingBuffer.toString()
-                  : state.thinkingText,
-              thinkingCompleted:
-                  state.thinkingCompleted || _activeHasWrittenContent,
-              activeToolSteps: ev.toolSteps ?? state.activeToolSteps,
-              piContextTokens: ev.contextTokens ?? state.piContextTokens,
-              piContextWindow: ev.contextWindow ?? state.piContextWindow,
-            );
-          }
-        },
-      );
-
-      final wasCancelled = _activePiCancelled;
-      _activeTargetBlockId = null;
-      _activeTargetBranchIndex = null;
-      _activeHasWrittenContent = false;
-      _activePiStoryId = null;
-      _activePiCancelled = false;
-
-      final rawFinalText = result.text.trim().isNotEmpty
-          ? result.text.trim()
-          : textBuffer.toString().trim();
-      final cleanedFinalText = isOocChat
-          ? rawFinalText
-          : TextRegexApplier.apply(
-              rawFinalText,
-              state.regexRules,
-              stage: TextRegexStage.onCommit,
-              storyId: latestStory.id,
-            ).trim();
-      final finalText =
-          cleanedFinalText.isNotEmpty ? cleanedFinalText : rawFinalText;
-      final finalThinking = result.thinking.trim().isNotEmpty
-          ? result.thinking.trim()
-          : thinkingBuffer.toString().trim();
-      final finalTools = result.toolSteps.isNotEmpty
-          ? result.toolSteps
-          : latestToolSteps;
-
-      final collectedRolls = <TextRollCheckResult>[
-        if (rollResultTrigger != null) rollResultTrigger,
-        ...?_turnAutoRolls.remove(latestStory.id),
-      ];
-
-      if (finalText.isEmpty) {
-        _cleanupEmptyBranch(targetBlockId, branchIndex);
-        if (proactiveTrigger != null) {
-          _rollbackProactiveBurst(latestStory.id);
-        }
-        if (!wasCancelled) {
-          _lastFailedRequest = (
-            storyId: latestStory.id,
-            steeringInstruction: steeringInstruction,
-            hadPartialContent: false,
-            userInputText: effectiveInput,
-            playerBlockId: effectivePlayerBlockId,
-            isOocChat: isOocChat,
-            inputMode: effectiveInputMode,
-            invokedActions: invokedActions,
-            discardedActions: discardedActions,
-            rollResultTrigger: rollResultTrigger,
-          );
-        }
-        if (mounted) {
-          state = state.copyWith(
-            generating: false,
-            tokensPerSecond: 0,
-            thinkingText: '',
-            thinkingCompleted: false,
-            activeToolSteps: const [],
-            generationError: wasCancelled
-                ? null
-                : 'Model returned an empty response.',
-            clearGenerationError: wasCancelled,
-          );
-        }
-        return;
-      }
-
-      _writeBlockBranchOutcome(
-        storyId: latestStory.id,
-        blockId: targetBlockId,
-        branchIndex: branchIndex,
-        text: finalText,
-        thinking: finalThinking,
-        toolSteps: finalTools,
-        rollChecks: collectedRolls,
-        assistantPiEntryId: result.assistantEntryId,
-        playerBlockId: effectivePlayerBlockId,
-        userPiEntryId: result.userEntryId,
-        sessionFile: result.sessionFile,
-      );
-      if (result.nextContextDigests != null ||
-          (!isOocChat && latestStory.initialBoardBlueprint.isNotEmpty)) {
-        updateStoryById(
-          latestStory.id,
-          (s) => s.copyWith(
-            piSentContextDigests: result.nextContextDigests ??
-                s.piSentContextDigests,
-            initialBoardBlueprint:
-                (!isOocChat || s.boardCards.isNotEmpty)
-                ? ''
-                : s.initialBoardBlueprint,
-          ),
-          touchUpdatedAt: false,
-        );
-      }
-      _lastFailedRequest = null;
-      if (pendingEdits.isNotEmpty) {
-        _pendingBlockEdits.remove(latestStory.id);
-      }
-
-      if (mounted) {
-        state = state.copyWith(
-          generating: false,
-          tokensPerSecond: 0,
-          thinkingText: '',
-          thinkingCompleted: false,
-          activeToolSteps: const [],
-          piContextTokens: result.contextTokens ?? state.piContextTokens,
-          piContextWindow: result.contextWindow ?? state.piContextWindow,
-          clearGenerationError: true,
-        );
-        final active = state.activeStory;
-        final gmCuratedChoices = _turnCuratedChoicesStories.remove(
-          latestStory.id,
-        );
-        if (!wasCancelled &&
-            !isOocChat &&
-            !gmCuratedChoices &&
-            active != null &&
-            active.mode == TextStoryMode.adventure &&
-            state.readingPrefs.showSuggestions) {
-          unawaited(refreshSuggestions());
-        }
-        _syncProactiveTicker();
-      }
-    } catch (e, s) {
-      final wasCancelled = _activePiCancelled;
-      _activeTargetBlockId = null;
-      _activeTargetBranchIndex = null;
-      _activeHasWrittenContent = false;
-      _activePiStoryId = null;
-      _activePiCancelled = false;
-      _turnAutoRolls.remove(latestStory.id);
-      _turnCuratedChoicesStories.remove(latestStory.id);
-
-      final partial = textBuffer.toString().trim();
-      if (partial.isEmpty) {
-        _cleanupEmptyBranch(targetBlockId, branchIndex);
-        if (proactiveTrigger != null) {
-          _rollbackProactiveBurst(latestStory.id);
-        }
-      } else {
-        _writeBlockBranchText(
-          targetBlockId,
-          branchIndex,
-          partial,
-          persist: true,
-        );
-      }
-      if (!wasCancelled) {
-        AppLogger.e('TextStudio Pi turn failed', e, s);
-        _lastFailedRequest = (
-          storyId: latestStory.id,
-          steeringInstruction: steeringInstruction,
-          hadPartialContent: partial.isNotEmpty,
-          userInputText: effectiveInput,
-          playerBlockId: effectivePlayerBlockId,
-          isOocChat: isOocChat,
-          inputMode: effectiveInputMode,
-          invokedActions: invokedActions,
-          discardedActions: discardedActions,
-          rollResultTrigger: rollResultTrigger,
-        );
-      }
-      if (mounted) {
-        state = state.copyWith(
-          generating: false,
-          tokensPerSecond: 0,
-          thinkingText: '',
-          thinkingCompleted: false,
-          activeToolSteps: const [],
-          generationError: wasCancelled ? null : _formatError(e),
-          clearGenerationError: wasCancelled,
-        );
-      }
-    }
-  }
-
-  void _writeBlockBranchOutcome({
-    required String storyId,
-    required String blockId,
-    required int branchIndex,
-    required String text,
-    required String thinking,
-    required List<TextStoryToolStep> toolSteps,
-    List<TextRollCheckResult> rollChecks = const [],
-    String? assistantPiEntryId,
-    String? playerBlockId,
-    String? userPiEntryId,
-    String? sessionFile,
-  }) {
-    List<TextSoundAmbLayer>? committedAmbLayers;
-    TextSoundBgmState? committedBgm;
-    var committedBgmPresent = false;
-    TextStageVisualSnapshot? committedVisualSnap;
-    final toolUpdatedBackdrop = _turnBackdropUpdatedByToolStories.remove(
-      storyId,
-    );
-    final toolClearedBgm = _turnBgmClearedByToolStories.remove(storyId);
-    updateStoryById(storyId, (current) {
-      final deckSnap = _snapshotDeckForBlock(current);
-      final targetIdx = current.blocks.indexWhere((b) => b.id == blockId);
-      final targetBlock = targetIdx >= 0 ? current.blocks[targetIdx] : null;
-      final isNarrativeAi =
-          targetBlock != null &&
-          targetBlock.source == TextBlockSource.ai &&
-          !targetBlock.source.isOoc;
-      final nextAmb = isNarrativeAi
-          ? List<TextSoundAmbLayer>.unmodifiable(
-              TextNarrativeStageParser.extractFinalAmbSnapshot(
-                text,
-                baseLayers: current.stageState.ambLayers,
-              ),
-            )
-          : null;
-      committedAmbLayers = nextAmb;
-
-      TextSoundBgmState? nextBgm;
-      if (isNarrativeAi) {
-        final doc = TextNarrativeStageParser.parse(text);
-        final hasBgmOp = doc.hasBgmMarkup;
-        nextBgm = TextNarrativeStageParser.extractFinalBgm(
-          text,
-          baseBgm: current.stageState.activeBgm,
-        );
-        if (hasBgmOp || toolClearedBgm || current.stageState.activeBgm != null) {
-          committedBgmPresent = true;
-          committedBgm = nextBgm;
-        }
-      }
-
-      TextStageVisualSnapshot? nextVisual;
-      if (isNarrativeAi && state.hasVisualStageAssetsFor(current)) {
-        var baseVisual = targetIdx > 0
-            ? resolveStoryVisualSnapshot(
-                current,
-                upToBlockIndex: targetIdx - 1,
-              )
-            : TextStageVisualSnapshot.empty;
-        if (toolUpdatedBackdrop) {
-          baseVisual = baseVisual.copyWith(
-            bgId: current.stageState.visualStage.bgId,
-            bgBlur: current.stageState.visualStage.bgBlur,
-            bgTransition: current.stageState.visualStage.bgTransition,
-          );
-        }
-        nextVisual = TextNarrativeStageParser.extractFinalVisualSnapshot(
-          text,
-          baseSnapshot: baseVisual,
-          entities: state.resolveStageEntitiesFor(current),
-          backdrops: state.resolveBackdropsFor(current),
-        );
-        committedVisualSnap = nextVisual;
-      }
-
-      final nextBlocks = [
-        for (final b in current.blocks)
-          if (b.id == blockId && branchIndex < b.branches.length)
-            b.copyWith(
-              branches: List.unmodifiable([
-                for (var i = 0; i < b.branches.length; i++)
-                  i == branchIndex ? text : b.branches[i],
-              ]),
-              branchIndex: branchIndex,
-              branchThinkings: List.unmodifiable([
-                for (var i = 0; i < b.branches.length; i++)
-                  i == branchIndex
-                      ? thinking
-                      : (i < b.branchThinkings.length
-                            ? b.branchThinkings[i]
-                            : ''),
-              ]),
-              branchToolSteps: List.unmodifiable([
-                for (var i = 0; i < b.branches.length; i++)
-                  i == branchIndex
-                      ? List<TextStoryToolStep>.unmodifiable(toolSteps)
-                      : (i < b.branchToolSteps.length
-                            ? b.branchToolSteps[i]
-                            : const <TextStoryToolStep>[]),
-              ]),
-              branchPiEntryIds: List.unmodifiable([
-                for (var i = 0; i < b.branches.length; i++)
-                  i == branchIndex
-                      ? assistantPiEntryId
-                      : (i < b.branchPiEntryIds.length
-                            ? b.branchPiEntryIds[i]
-                            : null),
-              ]),
-              rollChecks: rollChecks.isNotEmpty
-                  ? List.unmodifiable(rollChecks)
-                  : b.rollChecks,
-              deckSnapshotAfter: deckSnap,
-              soundscapeSnapshotAfter: nextAmb ?? b.soundscapeSnapshotAfter,
-              bgmSnapshotAfter: committedBgmPresent
-                  ? nextBgm
-                  : b.bgmSnapshotAfter,
-              clearBgmSnapshotAfter: committedBgmPresent && nextBgm == null,
-              bgmCleared: committedBgmPresent ? (nextBgm == null) : b.bgmCleared,
-              stageVisualSnapshotAfter:
-                  nextVisual ?? b.stageVisualSnapshotAfter,
-            )
-          else if (playerBlockId != null &&
-              b.id == playerBlockId &&
-              userPiEntryId != null &&
-              userPiEntryId.isNotEmpty)
-            b.copyWith(piUserEntryId: userPiEntryId)
-          else
-            b,
-      ];
-      var nextStageState = current.stageState;
-      if (nextAmb != null) {
-        nextStageState = nextStageState.copyWith(ambLayers: nextAmb);
-      }
-      if (committedBgmPresent) {
-        nextStageState = nextStageState.copyWith(
-          activeBgm: nextBgm,
-          clearActiveBgm: nextBgm == null,
-        );
-      }
-      if (nextVisual != null) {
-        nextStageState = nextStageState.copyWith(visualStage: nextVisual);
-      }
-      return current.copyWith(
-        blocks: List.unmodifiable(nextBlocks),
-        stageState: nextStageState,
-        piSessionFile: (sessionFile != null && sessionFile.isNotEmpty)
-            ? sessionFile
-            : current.piSessionFile,
-      );
-    });
-    if (storyId == state.activeStoryId && _soundscape != null) {
-      if (committedAmbLayers != null) {
-        unawaited(
-          _soundscape.applyAmbSnapshot(committedAmbLayers!, fadeMs: 650),
-        );
-      }
-      if (committedBgmPresent) {
-        unawaited(_soundscape.applyBgmSnapshot(committedBgm, fadeMs: 900));
-      }
-    }
-    if (committedVisualSnap != null && storyId == state.activeStoryId) {
-      state = state.copyWith(
-        visualStageLive: committedVisualSnap,
-        visualStageRewinding: false,
-      );
-    }
-  }
-
-  void _writeBlockBranchText(
-    String blockId,
-    int branchIndex,
-    String text, {
-    required bool persist,
-  }) {
-    final current = state.activeStory;
-    if (current == null) return;
-    final nextBlocks = [
-      for (final b in current.blocks)
-        if (b.id == blockId && branchIndex < b.branches.length)
-          b.copyWith(
-            branches: List.unmodifiable([
-              for (var i = 0; i < b.branches.length; i++)
-                i == branchIndex ? text : b.branches[i],
-            ]),
-            branchIndex: branchIndex,
-          )
-        else
-          b,
-    ];
-    final updated = current.copyWith(
-      blocks: List.unmodifiable(nextBlocks),
-      updatedAt: persist ? DateTime.now() : current.updatedAt,
-    );
-    final nextStories = [
-      for (final s in state.stories) s.id == current.id ? updated : s,
-    ];
-    if (mounted) {
-      state = state.copyWith(stories: List.unmodifiable(nextStories));
-    }
-    if (persist) {
-      unawaited(
-        _storage.saveStories(nextStories, lastActiveStoryId: state.activeStoryId),
-      );
-    }
-  }
-
-  void _cleanupEmptyBranch(String blockId, int branchIndex) {
-    final current = state.activeStory;
-    if (current == null) return;
-    final nextBlocks = <TextStoryBlock>[];
-    for (final b in current.blocks) {
-      if (b.id != blockId) {
-        nextBlocks.add(b);
-        continue;
-      }
-      if (b.branches.length <= 1) {
-        // 移除空块
-        continue;
-      }
-      final kept = [
-        for (var i = 0; i < b.branches.length; i++)
-          if (i != branchIndex) b.branches[i],
-      ];
-      final keptThinkings = [
-        for (var i = 0; i < b.branchThinkings.length; i++)
-          if (i != branchIndex) b.branchThinkings[i],
-      ];
-      final keptToolSteps = [
-        for (var i = 0; i < b.branchToolSteps.length; i++)
-          if (i != branchIndex) b.branchToolSteps[i],
-      ];
-      final keptPiIds = [
-        for (var i = 0; i < b.branchPiEntryIds.length; i++)
-          if (i != branchIndex) b.branchPiEntryIds[i],
-      ];
-      nextBlocks.add(
-        b.copyWith(
-          branches: List.unmodifiable(kept),
-          branchThinkings: List.unmodifiable(keptThinkings),
-          branchToolSteps: List.unmodifiable(keptToolSteps),
-          branchPiEntryIds: List.unmodifiable(keptPiIds),
-          branchIndex: (kept.length - 1).clamp(0, kept.length - 1),
-        ),
-      );
-    }
-    _updateActiveStory((s) => s.copyWith(blocks: List.unmodifiable(nextBlocks)));
-    _syncVisualStageForActiveStory();
-  }
-
-  String _formatError(Object err) {
-    if (err is TextGenerationApiException) return err.message;
-    if (err is StateError) return err.message;
-    if (err is DioException) {
-      final code = err.response?.statusCode;
-      if (code != null) return 'HTTP $code: ${err.message ?? 'Request failed'}';
-      return err.message ?? err.toString();
-    }
-    return err.toString();
-  }
-
   // ==================== 左侧故事文件夹 CRUD & 拖拽归类 ====================
 
   TextStoryFolder createFolder({required String name, String? iconName}) {
@@ -2898,7 +1408,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       order: nextOrder,
       createdAt: DateTime.now(),
     );
-    final next = List<TextStoryFolder>.unmodifiable([...state.folders, created]);
+    final next = List<TextStoryFolder>.unmodifiable([
+      ...state.folders,
+      created,
+    ]);
     state = state.copyWith(folders: next);
     unawaited(_storage.saveFolders(next));
     return created;
@@ -2925,7 +1438,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
                   ? nextIcon
                   : null,
               clearIconName:
-                  clearIconName || (iconName != null && iconName.trim().isEmpty),
+                  clearIconName ||
+                  (iconName != null && iconName.trim().isEmpty),
               collapsed: collapsed,
             );
           }()
@@ -2961,7 +1475,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     unawaited(_storage.saveFolders(nextFolders));
     if (storiesChanged) {
       unawaited(
-        _storage.saveStories(nextStories, lastActiveStoryId: state.activeStoryId),
+        _storage.saveStories(
+          nextStories,
+          lastActiveStoryId: state.activeStoryId,
+        ),
       );
     }
   }
@@ -2984,233 +1501,23 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     );
   }
 
-  void _cancelSuggestionsRefresh() {
-    _suggestionsCancelToken?.cancel('superseded');
-    _suggestionsCancelToken = null;
-    if (mounted && state.refreshingSuggestions) {
-      state = state.copyWith(refreshingSuggestions: false);
-    }
-  }
-
-  /// 调用当前模型根据最新剧情刷新冒险快捷建议。
-  ///
-  /// - [avoidCurrent] 为 true 时表示用户手动点“换一批”，会提示模型避开现有建议并在失败时反馈错误。
-  /// - [targetMode] 指定时（`doAction` / `sayAction`）只定向刷新该模式并保留另一模式缓存；为 `null` 时一次产出双池。
-  /// - 续写完成后的自动刷新走静默模式，失败不打断阅读与创作流。
-  Future<void> refreshSuggestions({
-    bool avoidCurrent = false,
-    TextComposerMode? targetMode,
-  }) async {
-    if (state.generating) return;
-    final story = state.activeStory;
-    if (story == null ||
-        !story.isThirdPartyEngine ||
-        story.mode != TextStoryMode.adventure) {
-      return;
-    }
-    final scopedMode =
-        (targetMode == TextComposerMode.doAction ||
-            targetMode == TextComposerMode.sayAction)
-        ? targetMode
-        : null;
-
-    _cancelSuggestionsRefresh();
-    final token = CancelToken();
-    _suggestionsCancelToken = token;
-    final targetStoryId = story.id;
-    final model = resolveSuggestionsModelOption(story);
-    final effortSetting = state.readingPrefs.suggestionsReasoningEffort;
-
-    if (mounted) {
-      state = state.copyWith(refreshingSuggestions: true);
-    }
-
-    try {
-      String? externalKey;
-      final mergedHeaders = <String, String>{};
-      var bodyOverrides = const <String, dynamic>{};
-      if (!model.isOfficialNai && model.providerId != null) {
-        final pid = model.providerId!;
-        externalKey = await _readExternalApiKey(pid);
-        final providerHeaders =
-            await _readExternalHeaders?.call(pid) ?? const <String, String>{};
-        mergedHeaders.addAll(providerHeaders);
-        final overrides = await _readModelRequestOverrides?.call(
-          pid,
-          model.modelId,
-        );
-        if (overrides != null) {
-          for (final entry in overrides.headers.entries) {
-            mergedHeaders.removeWhere(
-              (existing, _) => existing.toLowerCase() == entry.key.toLowerCase(),
-            );
-            mergedHeaders[entry.key] = entry.value;
-          }
-          bodyOverrides = overrides.body;
-        }
-      }
-      final avoidList = !avoidCurrent
-          ? const <TextAdventureSuggestion>[]
-          : (scopedMode == null
-                ? story.suggestions
-                : story.suggestions.where((s) => s.mode == scopedMode).toList());
-      final next = await _api.generateSuggestions(
-        model: model,
-        story: story,
-        externalApiKey: externalKey,
-        sessionId: 'text-studio-${story.id}',
-        externalHeaders: mergedHeaders,
-        externalBodyOverrides: bodyOverrides,
-        avoidSuggestions: avoidList,
-        reasoningEffort: effortSetting,
-        targetMode: scopedMode,
-        cancelToken: token,
-      );
-      if (!mounted || token.isCancelled) return;
-      if (next.isNotEmpty) {
-        final nextStories = [
-          for (final s in state.stories)
-            s.id == targetStoryId
-                ? s.copyWith(
-                    suggestions: List.unmodifiable(
-                      scopedMode == null
-                          ? next
-                          : [
-                              ...s.suggestions.where(
-                                (old) => old.mode != scopedMode,
-                              ),
-                              ...next,
-                            ],
-                    ),
-                  )
-                : s,
-        ];
-        state = state.copyWith(
-          stories: List.unmodifiable(nextStories),
-          refreshingSuggestions: false,
-        );
-        unawaited(
-          _storage.saveStories(
-            nextStories,
-            lastActiveStoryId: state.activeStoryId,
-          ),
-        );
-      } else {
-        state = state.copyWith(
-          refreshingSuggestions: false,
-          errorMessage: avoidCurrent
-              ? currentL10n.textStudio_suggestionsEmpty
-              : state.errorMessage,
-        );
-      }
-    } catch (e, s) {
-      if (e is DioException && CancelToken.isCancel(e)) {
-        return;
-      }
-      AppLogger.w('TextStudio refreshSuggestions failed: $e', 'TEXT_STUDIO');
-      if (avoidCurrent) {
-        AppLogger.e('Manual refreshSuggestions failed', e, s);
-      }
-      if (mounted && identical(_suggestionsCancelToken, token)) {
-        state = state.copyWith(
-          refreshingSuggestions: false,
-          errorMessage: avoidCurrent ? _formatError(e) : state.errorMessage,
-        );
-      }
-    } finally {
-      if (identical(_suggestionsCancelToken, token)) {
-        _suggestionsCancelToken = null;
-      }
-    }
-  }
-
-  void stopGeneration() {
-    final targetBlockId = _activeTargetBlockId;
-    final targetBranchIndex = _activeTargetBranchIndex;
-    final hasContent = _activeHasWrittenContent;
-    final piStoryId = _activePiStoryId;
-    _activeTargetBlockId = null;
-    _activeTargetBranchIndex = null;
-    _activeHasWrittenContent = false;
-    _activePiStoryId = null;
-    if (piStoryId != null) {
-      _activePiCancelled = true;
-      if (_piBridge != null) {
-        unawaited(_piBridge.abort(piStoryId));
-      }
-    }
-    _activeCancelToken?.cancel('user_stopped');
-    _activeSubscription?.cancel();
-    _activeCancelToken = null;
-    _activeSubscription = null;
-    if (!hasContent && targetBlockId != null && targetBranchIndex != null) {
-      _cleanupEmptyBranch(targetBlockId, targetBranchIndex);
-    }
-    if (mounted && state.generating) {
-      state = state.copyWith(
-        generating: false,
-        tokensPerSecond: 0,
-        thinkingText: '',
-        thinkingCompleted: false,
-        activeToolSteps: const [],
-      );
-    }
-  }
-
   void undoLastBlock() {
     if (state.generating) stopGeneration();
-    _cancelSuggestionsRefresh();
-    _lastFailedRequest = null;
-    state = state.copyWith(clearGenerationError: true);
-    final story = state.activeStory;
-    if (story == null || story.blocks.length <= 1) return;
-    final remaining = story.blocks.sublist(0, story.blocks.length - 1);
-    final remainingIds = {for (final b in remaining) b.id};
-    final keptCompactions = story.compactions
-        .where((c) => remainingIds.contains(c.upToBlockId))
-        .toList();
-    _idleElapsedSeconds = 0;
-    _idleFiredSinceLastInput = false;
-    final restoredDeck = _restoreDeckSnapshot(
-      remaining,
-      story.initialActionDeck,
-    );
-    final restoredAmb = resolveStorySoundscapeLayers(
-      story,
-      upToBlockIndex: remaining.length - 1,
-    );
-    final restoredBgm = resolveStoryBgmState(
-      story,
-      upToBlockIndex: remaining.length - 1,
-    );
-    final restoredVisual = resolveStoryVisualSnapshot(
-      story,
-      upToBlockIndex: remaining.length - 1,
-    );
-    _lastDeadlineTickSecond.clear();
-    _clearComposerDeckTransient(story.id);
-    _updateActiveStory(
-      (s) => s.copyWith(
-        blocks: List.unmodifiable(remaining),
-        compactions: List.unmodifiable(keptCompactions),
-        piSentContextDigests: const {},
-        scheduledEvents: const [],
-        proactiveBurstCount: 0,
-        stageState: s.stageState.copyWith(
-          ambLayers: List.unmodifiable(restoredAmb),
-          activeBgm: restoredBgm,
-          clearActiveBgm: restoredBgm == null,
-          visualStage: restoredVisual,
-        ),
-        actionDeck: restoredDeck,
-        clearActionDeck: restoredDeck == null,
-        clearPendingRollCheck: true,
+    final blocks = state.activeStory?.blocks;
+    if (blocks == null || blocks.length <= 1) return;
+    rewindToBlock(blocks[blocks.length - 2].id);
+  }
+
+  TextStoryStageState _stageAt(TextStory story, int index) {
+    final bgm = resolveStoryBgmState(story, upToBlockIndex: index);
+    return story.stageState.copyWith(
+      ambLayers: List.unmodifiable(
+        resolveStorySoundscapeLayers(story, upToBlockIndex: index),
       ),
+      activeBgm: bgm,
+      clearActiveBgm: bgm == null,
+      visualStage: resolveStoryVisualSnapshot(story, upToBlockIndex: index),
     );
-    _syncSoundscapeForActiveStory(forceRestore: true);
-    _syncVisualStageForActiveStory();
-    _syncProactiveTicker();
-    _syncPiLeafAfterRewind();
   }
 
   void rewindToBlock(String blockId) {
@@ -3222,41 +1529,34 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     if (story == null) return;
     final idx = story.blocks.indexWhere((b) => b.id == blockId);
     if (idx < 0 || idx >= story.blocks.length - 1) return;
-    final remaining = story.blocks.sublist(0, idx + 1);
-    final remainingIds = {for (final b in remaining) b.id};
-    final keptCompactions = story.compactions
-        .where((c) => remainingIds.contains(c.upToBlockId))
-        .toList();
+    final history = TextStoryHistory.take(story, idx + 1);
+    final target = story.blocks[idx];
+    if (story.timeline.frames.containsKey(TextWorldline.key(target))) {
+      final restored = story.timeline
+          .capture(story, state.lorebooks)
+          .restore(story, target);
+      if (restored != null) {
+        _resumeWorld(restored);
+        _syncPiLeafAfterRewind(history.piLeaf);
+        return;
+      }
+    }
     _idleElapsedSeconds = 0;
     _idleFiredSinceLastInput = false;
     final restoredDeck = _restoreDeckSnapshot(
-      remaining,
+      history.blocks,
       story.initialActionDeck,
-    );
-    final restoredAmb = resolveStorySoundscapeLayers(
-      story,
-      upToBlockIndex: idx,
-    );
-    final restoredBgm = resolveStoryBgmState(story, upToBlockIndex: idx);
-    final restoredVisual = resolveStoryVisualSnapshot(
-      story,
-      upToBlockIndex: idx,
     );
     _lastDeadlineTickSecond.clear();
     _clearComposerDeckTransient(story.id);
     _updateActiveStory(
       (s) => s.copyWith(
-        blocks: List.unmodifiable(remaining),
-        compactions: List.unmodifiable(keptCompactions),
+        blocks: history.blocks,
+        compactions: history.compactions,
         piSentContextDigests: const {},
         scheduledEvents: const [],
         proactiveBurstCount: 0,
-        stageState: s.stageState.copyWith(
-          ambLayers: List.unmodifiable(restoredAmb),
-          activeBgm: restoredBgm,
-          clearActiveBgm: restoredBgm == null,
-          visualStage: restoredVisual,
-        ),
+        stageState: _stageAt(story, idx),
         actionDeck: restoredDeck,
         clearActionDeck: restoredDeck == null,
         clearPendingRollCheck: true,
@@ -3265,10 +1565,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _syncSoundscapeForActiveStory(forceRestore: true);
     _syncVisualStageForActiveStory();
     _syncProactiveTicker();
-    _syncPiLeafAfterRewind();
+    _syncPiLeafAfterRewind(history.piLeaf);
   }
 
-  void _syncPiLeafAfterRewind() {
+  void _syncPiLeafAfterRewind(String? targetEntryId) {
     final story = state.activeStory;
     if (story == null ||
         !story.isThirdPartyEngine ||
@@ -3276,25 +1576,6 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         story.piSessionFile == null ||
         story.piSessionFile!.isEmpty) {
       return;
-    }
-    String? targetEntryId;
-    if (story.blocks.isNotEmpty) {
-      final lastBlock = story.blocks.last;
-      final trailingCmp = story.compactions
-          .where((c) => c.upToBlockId == lastBlock.id && c.piEntryId != null)
-          .lastOrNull;
-      if (trailingCmp != null) {
-        targetEntryId = trailingCmp.piEntryId;
-      } else {
-        for (var i = story.blocks.length - 1; i >= 0; i--) {
-          final b = story.blocks[i];
-          final candidate = b.activePiEntryId ?? b.piUserEntryId;
-          if (candidate != null && candidate.isNotEmpty) {
-            targetEntryId = candidate;
-            break;
-          }
-        }
-      }
     }
     final model = resolveModelOption(story);
     unawaited(
@@ -3307,6 +1588,34 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   void cycleBlockBranch(String blockId, int delta) {
+    final story = state.activeStory;
+    if (story == null || state.generating || state.compacting) return;
+    // 已有后续内容时，在世界线中回看并选择要继续的版本。
+    if (story.isThirdPartyEngine && story.blocks.lastOrNull?.id != blockId) {
+      return;
+    }
+    final last = story.blocks.lastOrNull;
+    if (last != null &&
+        last.id == blockId &&
+        last.branches.length > 1 &&
+        story.isThirdPartyEngine) {
+      final target = last.copyWith(
+        branchIndex: (last.branchIndex + delta) % last.branches.length,
+      );
+      final result = story.timeline
+          .capture(story, state.lorebooks)
+          .restore(story, target);
+      if (result != null) {
+        _resumeWorld(result);
+        _syncPiLeafAfterRewind(
+          TextStoryHistory.take(
+            result.story,
+            result.story.blocks.length,
+          ).piLeaf,
+        );
+        return;
+      }
+    }
     _updateActiveStory((s) {
       final targetIdx = s.blocks.indexWhere((b) => b.id == blockId);
       final baseBefore = targetIdx > 0
@@ -3329,8 +1638,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
               final b = s.blocks[i];
               final nextBranchIdx = (b.branchIndex + delta) % b.branches.length;
               final nextText = b.branches[nextBranchIdx];
-              final nextSnap =
-                  b.source == TextBlockSource.ai && !b.source.isOoc
+              final nextSnap = b.source == TextBlockSource.ai && !b.source.isOoc
                   ? List<TextSoundAmbLayer>.unmodifiable(
                       TextNarrativeStageParser.extractFinalAmbSnapshot(
                         nextText,
@@ -3457,7 +1765,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       final prevIdx = prevAnchorId == null
           ? -1
           : story.blocks.indexWhere((b) => b.id == prevAnchorId);
-      final compactedCount = (anchorIdx - prevIdx).clamp(1, story.blocks.length);
+      final compactedCount = (anchorIdx - prevIdx).clamp(
+        1,
+        story.blocks.length,
+      );
 
       final checkpoint = TextStoryCompactionCheckpoint(
         id: 'cmp_${_uuid.v4()}',
@@ -3504,9 +1815,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     if (trimmed.isEmpty || state.generating || state.compacting) return;
     final story = state.activeStory;
     if (story == null || !story.isThirdPartyEngine) return;
-    final cp = story.compactions
-        .where((c) => c.id == checkpointId)
-        .firstOrNull;
+    final cp = story.compactions.where((c) => c.id == checkpointId).firstOrNull;
     if (cp == null) return;
 
     try {
@@ -3683,40 +1992,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       return;
     }
 
-    final prefix = story.blocks.sublist(0, idx);
-    final prefixIds = {for (final b in prefix) b.id};
-    final keptCompactions = story.compactions
-        .where((c) => prefixIds.contains(c.upToBlockId))
-        .toList();
+    final history = TextStoryHistory.take(story, idx);
+    final prefix = history.blocks;
 
     // 第三方 Pi 引擎须在发新消息前同步把会话树回拨到该用户消息之前的叶子节点，避免残留旧消息
     if (story.isThirdPartyEngine &&
         _piBridge != null &&
         (story.piSessionFile ?? '').isNotEmpty) {
-      String? targetEntryId;
-      if (prefix.isNotEmpty) {
-        final lastPrefix = prefix.last;
-        final trailingCmp = keptCompactions
-            .where((c) => c.upToBlockId == lastPrefix.id && c.piEntryId != null)
-            .lastOrNull;
-        if (trailingCmp != null) {
-          targetEntryId = trailingCmp.piEntryId;
-        } else {
-          for (var i = prefix.length - 1; i >= 0; i--) {
-            final b = prefix[i];
-            final candidate = b.activePiEntryId ?? b.piUserEntryId;
-            if (candidate != null && candidate.isNotEmpty) {
-              targetEntryId = candidate;
-              break;
-            }
-          }
-        }
-      }
       try {
         await _piBridge.branchTo(
           story: story,
           model: resolveModelOption(story),
-          entryId: targetEntryId,
+          entryId: history.piLeaf,
         );
       } catch (err) {
         AppLogger.w(
@@ -3750,10 +2037,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
     _idleElapsedSeconds = 0;
     _idleFiredSinceLastInput = false;
-    final restoredDeck = _restoreDeckSnapshot(
-      [...prefix, updatedUserBlock],
-      story.initialActionDeck,
-    );
+    final restoredDeck = _restoreDeckSnapshot([
+      ...prefix,
+      updatedUserBlock,
+    ], story.initialActionDeck);
     final restoredAmb = resolveStorySoundscapeLayers(
       story,
       upToBlockIndex: prefix.length - 1,
@@ -3763,10 +2050,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         : resolveStoryBgmState(story, upToBlockIndex: prefix.length - 1);
     final restoredVisual = prefix.isEmpty
         ? TextStageVisualSnapshot.empty
-        : resolveStoryVisualSnapshot(
-            story,
-            upToBlockIndex: prefix.length - 1,
-          );
+        : resolveStoryVisualSnapshot(story, upToBlockIndex: prefix.length - 1);
     _lastDeadlineTickSecond.clear();
     _clearComposerDeckTransient(story.id);
     _turnBackdropUpdatedByToolStories.remove(story.id);
@@ -3774,7 +2058,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _updateActiveStory(
       (s) => s.copyWith(
         blocks: List.unmodifiable([...prefix, updatedUserBlock, aiBlock]),
-        compactions: List.unmodifiable(keptCompactions),
+        compactions: history.compactions,
         piSentContextDigests: const {},
         scheduledEvents: const [],
         proactiveBurstCount: 0,
@@ -3815,819 +2099,41 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     });
   }
 
-  void toggleIllustrationCollapsed(String blockId) {
-    _updateActiveStory((s) {
-      final next = [
-        for (final b in s.blocks)
-          if (b.id == blockId && b.illustration != null)
-            b.copyWith(
-              illustration: b.illustration!.copyWith(
-                collapsed: !b.illustration!.collapsed,
-              ),
-            )
-          else
-            b,
-      ];
-      return s.copyWith(blocks: List.unmodifiable(next));
-    }, touchUpdatedAt: false);
-  }
-
-  void removeIllustration(String blockId) {
-    _updateActiveStory((s) {
-      final next = [
-        for (final b in s.blocks)
-          if (b.id == blockId) b.copyWith(clearIllustration: true) else b,
-      ];
-      return s.copyWith(blocks: List.unmodifiable(next));
-    });
-  }
-
-  // ==================== LOREBOOK & SHARED GROUPS ====================
-  void updateStoryLoreSettings({
-    String? storyId,
-    int? tokenBudget,
-    int? scanDepth,
-    bool? recursiveScanning,
-  }) {
-    final targetId = storyId ?? state.activeStory?.id;
-    if (targetId == null) return;
+  void saveArt(StoryArtPoint point, StoryArtPage page) {
+    if (!mounted) return;
     updateStoryById(
-      targetId,
+      point.story,
       (s) => s.copyWith(
-        loreTokenBudget: tokenBudget?.clamp(0, 65536),
-        loreScanDepth: scanDepth?.clamp(1, 30),
-        loreRecursiveScanning: recursiveScanning,
+        timeline: s.timeline.withAlbum(s.timeline.album.write(point, page)),
       ),
       touchUpdatedAt: false,
     );
   }
 
-  TextLorebookEntry addLorebook({
-    required String name,
-    required List<String> keys,
-    required String content,
-    String? storyId,
-    String? groupId,
-    bool enabled = true,
-    String category = LorebookCategories.uncategorized,
-    String? iconName,
-    LorebookTriggerMode triggerMode = LorebookTriggerMode.keyword,
-    List<String> secondaryKeys = const [],
-    LorebookSelectiveLogic selectiveLogic = LorebookSelectiveLogic.andAny,
-    bool caseSensitive = false,
-    bool matchWholeWords = false,
-    bool useRegex = false,
-    int priority = 100,
-    int sticky = 0,
-    int cooldown = 0,
-    int delay = 0,
-    bool excludeRecursion = false,
-    bool preventRecursion = false,
-    bool delayUntilRecursion = false,
-    bool? highlightInProse,
-  }) {
-    final normalizedGroup = groupId?.trim().isNotEmpty == true ? groupId : null;
-    final normalizedStory =
-        normalizedGroup == null && storyId?.trim().isNotEmpty == true
-        ? storyId
-        : null;
-    final entry = TextLorebookEntry(
-      id: 'lore_${_uuid.v4()}',
-      name: name.trim().isEmpty ? 'Untitled' : name.trim(),
-      keys: List.unmodifiable(
-        keys.map((k) => k.trim()).where((k) => k.isNotEmpty),
-      ),
-      content: content.trim(),
-      enabled: enabled,
-      storyId: normalizedStory,
-      groupId: normalizedGroup,
-      category: LorebookCategories.normalize(category),
-      iconName: (iconName != null && iconName.trim().isNotEmpty)
-          ? iconName.trim()
-          : null,
-      triggerMode: triggerMode,
-      secondaryKeys: List.unmodifiable(
-        secondaryKeys.map((k) => k.trim()).where((k) => k.isNotEmpty),
-      ),
-      selectiveLogic: selectiveLogic,
-      caseSensitive: caseSensitive,
-      matchWholeWords: matchWholeWords,
-      useRegex: useRegex,
-      priority: priority,
-      sticky: sticky.clamp(0, 99),
-      cooldown: cooldown.clamp(0, 99),
-      delay: delay.clamp(0, 999),
-      excludeRecursion: excludeRecursion,
-      preventRecursion: preventRecursion,
-      delayUntilRecursion: delayUntilRecursion,
-      highlightInProse: highlightInProse,
-    );
-    final next = [entry, ...state.lorebooks];
-    state = state.copyWith(lorebooks: List.unmodifiable(next));
-    unawaited(_storage.saveLorebooks(next));
-    _ensureCategoryRegistered(
-      storyId: normalizedStory,
-      groupId: normalizedGroup,
-      category: entry.category,
-    );
-    return entry;
-  }
-
-  void _ensureCategoryRegistered({
-    String? storyId,
-    String? groupId,
-    required String category,
-  }) {
-    final norm = LorebookCategories.normalize(category);
-    if (norm.isEmpty) return;
-    if (groupId != null && groupId.isNotEmpty) {
-      final group = state.lorebookGroups
-          .where((g) => g.id == groupId)
-          .firstOrNull;
-      if (group != null && !group.lorebookCategories.contains(norm)) {
-        updateLorebookGroup(
-          group.copyWith(
-            lorebookCategories: List.unmodifiable([
-              ...group.lorebookCategories,
-              norm,
-            ]),
-          ),
-        );
-      }
-      return;
-    }
-    if (storyId != null && storyId.isNotEmpty) {
-      final story = state.stories.where((s) => s.id == storyId).firstOrNull;
-      if (story != null && !story.lorebookCategories.contains(norm)) {
-        updateStoryById(
-          storyId,
-          (s) => s.copyWith(
-            lorebookCategories: List.unmodifiable([
-              ...s.lorebookCategories,
-              norm,
-            ]),
-          ),
-          touchUpdatedAt: false,
-        );
-      }
-      return;
-    }
-    // 通用素材库（无 storyId 且无 groupId）
-    if (!state.generalAssets.lorebookCategories.contains(norm)) {
-      _updateGeneralAssets(
-        state.generalAssets.copyWith(
-          lorebookCategories: List.unmodifiable([
-            ...state.generalAssets.lorebookCategories,
-            norm,
-          ]),
-        ),
-      );
-    }
-  }
-
-  /// 更新指定故事或共享世界观组的自由分类清单与分类图标，并同步应用重命名（更新词条分类）与删除（词条平滑回落未分类）。
-  void updateLorebookCategories({
-    String? storyId,
-    String? groupId,
-    required List<String> categories,
-    Map<String, String>? categoryIcons,
-    Map<String, String> renames = const {},
-    Set<String> deleted = const {},
-  }) {
-    final normalizedCats = LorebookCategories.normalizeList(categories);
-    final hasGroup = groupId != null && groupId.trim().isNotEmpty;
-    final hasStory = !hasGroup && storyId != null && storyId.trim().isNotEmpty;
-
-    Map<String, String> mergeIcons(Map<String, String> existing) {
-      if (categoryIcons != null) {
-        return LorebookCategories.normalizeIconMap(categoryIcons);
-      }
-      if (existing.isEmpty || (renames.isEmpty && deleted.isEmpty)) {
-        return existing;
-      }
-      final next = <String, String>{};
-      for (final entry in existing.entries) {
-        if (deleted.contains(entry.key)) continue;
-        final targetKey = renames[entry.key] ?? entry.key;
-        final normKey = LorebookCategories.normalize(targetKey);
-        if (normKey.isNotEmpty && entry.value.trim().isNotEmpty) {
-          next[normKey] = entry.value.trim();
-        }
-      }
-      return Map.unmodifiable(next);
-    }
-
-    if (hasGroup) {
-      final group = state.lorebookGroups
-          .where((g) => g.id == groupId)
-          .firstOrNull;
-      if (group != null) {
-        updateLorebookGroup(
-          group.copyWith(
-            lorebookCategories: normalizedCats,
-            lorebookCategoryIcons: mergeIcons(group.lorebookCategoryIcons),
-          ),
-        );
-      }
-    } else if (hasStory) {
-      updateStoryById(
-        storyId,
-        (s) => s.copyWith(
-          lorebookCategories: normalizedCats,
-          lorebookCategoryIcons: mergeIcons(s.lorebookCategoryIcons),
-        ),
-        touchUpdatedAt: false,
-      );
-    } else {
-      _updateGeneralAssets(
-        state.generalAssets.copyWith(
-          lorebookCategories: normalizedCats,
-          lorebookCategoryIcons: mergeIcons(
-            state.generalAssets.lorebookCategoryIcons,
-          ),
-        ),
-      );
-    }
-
-    if (renames.isEmpty && deleted.isEmpty) return;
-    var changed = false;
-    final nextLore = [
-      for (final e in state.lorebooks)
-        () {
-          final inScope = hasGroup
-              ? e.groupId == groupId
-              : (hasStory ? e.storyId == storyId : e.isUnassigned);
-          if (!inScope || e.category.isEmpty) return e;
-          if (renames.containsKey(e.category)) {
-            final target = LorebookCategories.normalize(renames[e.category]);
-            if (target != e.category) {
-              changed = true;
-              return e.copyWith(category: target);
-            }
-          } else if (deleted.contains(e.category)) {
-            changed = true;
-            return e.copyWith(category: LorebookCategories.uncategorized);
-          }
-          return e;
-        }(),
-    ];
-    if (changed) {
-      state = state.copyWith(lorebooks: List.unmodifiable(nextLore));
-      unawaited(_storage.saveLorebooks(nextLore));
-    }
-  }
-
-  void moveLorebook(
-    String entryId, {
-    String? storyId,
-    String? groupId,
-  }) => batchMoveLorebooks([entryId], storyId: storyId, groupId: groupId);
-
-  void batchMoveLorebooks(
-    Iterable<String> entryIds, {
-    String? storyId,
-    String? groupId,
-  }) {
-    final targets = entryIds.toSet();
-    if (targets.isEmpty) return;
-    final normalizedGroup = groupId?.trim().isNotEmpty == true ? groupId : null;
-    final normalizedStory =
-        normalizedGroup == null && storyId?.trim().isNotEmpty == true
-        ? storyId
-        : null;
-    final next = [
-      for (final e in state.lorebooks)
-        if (targets.contains(e.id))
-          e.copyWith(
-            storyId: normalizedStory,
-            clearStoryId: normalizedStory == null,
-            groupId: normalizedGroup,
-            clearGroupId: normalizedGroup == null,
-          )
-        else
-          e,
-    ];
-    state = state.copyWith(lorebooks: List.unmodifiable(next));
-    unawaited(_storage.saveLorebooks(next));
-  }
-
-  TextLorebookGroup addLorebookGroup({
-    required String name,
-    String description = '',
-    TextCodexPackKind kind = TextCodexPackKind.project,
-    String? folderId,
-  }) {
-    final maxOrder = state.lorebookGroups.fold<int>(
-      -1,
-      (m, g) => g.order > m ? g.order : m,
-    );
-    final group = TextLorebookGroup(
-      id: 'lgrp_${_uuid.v4()}',
-      name: name.trim().isEmpty ? 'Untitled Group' : name.trim(),
-      description: description.trim(),
-      kind: kind,
-      folderId: (folderId != null && folderId.trim().isNotEmpty)
-          ? folderId.trim()
-          : null,
-      order: maxOrder + 1,
-      createdAt: DateTime.now(),
-    );
-    final next = [...state.lorebookGroups, group];
-    state = state.copyWith(lorebookGroups: List.unmodifiable(next));
-    unawaited(_storage.saveLorebookGroups(next));
-    return group;
-  }
-
-  /// 将「轻量世界书」无损升级为「完整设定项目」（解锁场景背景/音频/关联角色模块）。
-  void upgradeLorebookGroupToProject(String groupId) {
-    final group = state.lorebookGroups
-        .where((g) => g.id == groupId)
-        .firstOrNull;
-    if (group == null || group.isFullProject) return;
-    updateLorebookGroup(group.copyWith(kind: TextCodexPackKind.project));
-  }
-
-  void setWorldGroupDefaultBackdrop(String groupId, String? backdropId) {
-    final group = state.lorebookGroups
-        .where((g) => g.id == groupId)
-        .firstOrNull;
-    if (group == null) return;
-    final clean = backdropId?.trim();
-    updateLorebookGroup(
-      group.copyWith(
-        defaultBackdropId: clean,
-        clearDefaultBackdropId: clean == null || clean.isEmpty,
-      ),
-    );
-    if (state.activeStory?.attachedLoreGroupIds.contains(groupId) == true) {
-      _syncVisualStageForActiveStory();
-    }
-  }
-
-  // ==================== CODEX FOLDERS & PACK ORDERING (#11) ====================
-
-  TextCodexFolder createCodexFolder(String name) {
-    final maxOrder = state.codexFolders.fold<int>(
-      -1,
-      (m, f) => f.order > m ? f.order : m,
-    );
-    final folder = TextCodexFolder(
-      id: 'cfld_${_uuid.v4()}',
-      name: name.trim().isEmpty ? '新文件夹' : name.trim(),
-      order: maxOrder + 1,
-      createdAt: DateTime.now(),
-    );
-    final next = [...state.codexFolders, folder];
-    state = state.copyWith(codexFolders: List.unmodifiable(next));
-    unawaited(_storage.saveCodexFolders(next));
-    return folder;
-  }
-
-  void updateCodexFolder(
-    String folderId, {
-    String? name,
-    bool? collapsed,
-  }) {
-    final next = [
-      for (final f in state.codexFolders)
-        if (f.id == folderId)
-          f.copyWith(
-            name: (name != null && name.trim().isNotEmpty)
-                ? name.trim()
-                : f.name,
-            collapsed: collapsed ?? f.collapsed,
-          )
-        else
-          f,
-    ];
-    state = state.copyWith(codexFolders: List.unmodifiable(next));
-    unawaited(_storage.saveCodexFolders(next));
-  }
-
-  void deleteCodexFolder(String folderId) {
-    final nextFolders = state.codexFolders
-        .where((f) => f.id != folderId)
-        .toList();
-    var groupsChanged = false;
-    final nextGroups = [
-      for (final g in state.lorebookGroups)
-        if (g.folderId == folderId)
-          (() {
-            groupsChanged = true;
-            return g.copyWith(clearFolderId: true);
-          })()
-        else
-          g,
-    ];
-    state = state.copyWith(
-      codexFolders: List.unmodifiable(nextFolders),
-      lorebookGroups: groupsChanged
-          ? List.unmodifiable(nextGroups)
-          : state.lorebookGroups,
-    );
-    unawaited(_storage.saveCodexFolders(nextFolders));
-    if (groupsChanged) {
-      unawaited(_storage.saveLorebookGroups(nextGroups));
-    }
-  }
-
-  void moveLorebookGroupToFolder(String groupId, String? folderId) {
-    final cleanFolder =
-        (folderId != null &&
-            folderId.trim().isNotEmpty &&
-            state.codexFolders.any((f) => f.id == folderId.trim()))
-        ? folderId.trim()
-        : null;
-    final next = [
-      for (final g in state.lorebookGroups)
-        if (g.id == groupId)
-          g.copyWith(
-            folderId: cleanFolder,
-            clearFolderId: cleanFolder == null,
-          )
-        else
-          g,
-    ];
-    state = state.copyWith(lorebookGroups: List.unmodifiable(next));
-    unawaited(_storage.saveLorebookGroups(next));
-  }
-
-  /// 按指定 ID 顺序重排设定包（可选同步设置拖放后的目标文件夹）。
-  void reorderLorebookGroups(
-    List<String> orderedGroupIds, {
-    String? movedGroupId,
-    String? targetFolderId,
-    bool updateMovedFolder = false,
-  }) {
-    final byId = {for (final g in state.lorebookGroups) g.id: g};
-    final result = <TextLorebookGroup>[];
-    final seen = <String>{};
-    for (final id in orderedGroupIds) {
-      final g = byId[id];
-      if (g == null || !seen.add(id)) continue;
-      final adjusted = (updateMovedFolder && id == movedGroupId)
-          ? g.copyWith(
-              folderId: targetFolderId,
-              clearFolderId: targetFolderId == null || targetFolderId.isEmpty,
-            )
-          : g;
-      result.add(adjusted.copyWith(order: result.length));
-    }
-    for (final g in state.lorebookGroups) {
-      if (seen.add(g.id)) {
-        result.add(g.copyWith(order: result.length));
-      }
-    }
-    state = state.copyWith(lorebookGroups: List.unmodifiable(result));
-    unawaited(_storage.saveLorebookGroups(result));
-  }
-
-  void reorderCodexFolders(List<String> orderedFolderIds) {
-    final byId = {for (final f in state.codexFolders) f.id: f};
-    final result = <TextCodexFolder>[];
-    final seen = <String>{};
-    for (final id in orderedFolderIds) {
-      final f = byId[id];
-      if (f == null || !seen.add(id)) continue;
-      result.add(f.copyWith(order: result.length));
-    }
-    for (final f in state.codexFolders) {
-      if (seen.add(f.id)) {
-        result.add(f.copyWith(order: result.length));
-      }
-    }
-    state = state.copyWith(codexFolders: List.unmodifiable(result));
-    unawaited(_storage.saveCodexFolders(result));
-  }
-
-  /// 本会话局部排除/恢复某个已挂载设定包中的单项素材（#8：不污染设定库母包）。
-  void toggleStoryGroupExclusion(
-    String storyId,
-    String groupId, {
-    String? backdropId,
-    String? audioId,
-    String? personaId,
-    String? lorebookId,
-  }) {
-    updateStoryById(storyId, (s) {
-      final cur = s.exclusionsForGroup(groupId);
-      Set<String> toggle(Set<String> base, String? id) {
-        if (id == null || id.isEmpty) return base;
-        final copy = {...base};
-        if (!copy.remove(id)) copy.add(id);
-        return Set.unmodifiable(copy);
-      }
-
-      final nextExcl = cur.copyWith(
-        backdropIds: toggle(cur.backdropIds, backdropId),
-        audioIds: toggle(cur.audioIds, audioId),
-        personaIds: toggle(cur.personaIds, personaId),
-        lorebookIds: toggle(cur.lorebookIds, lorebookId),
-      );
-      final map = Map<String, TextStoryPackExclusions>.from(
-        s.attachedGroupExclusions,
-      );
-      if (nextExcl.isEmpty) {
-        map.remove(groupId);
-      } else {
-        map[groupId] = nextExcl;
-      }
-      return s.copyWith(attachedGroupExclusions: Map.unmodifiable(map));
-    });
-    if (storyId == state.activeStoryId) {
-      _syncSoundscapeForActiveStory(forceRestore: false);
-      _syncVisualStageForActiveStory();
-    }
-  }
-
-  void resetStoryGroupExclusions(String storyId, String groupId) {
-    updateStoryById(storyId, (s) {
-      if (!s.attachedGroupExclusions.containsKey(groupId)) return s;
-      final map = Map<String, TextStoryPackExclusions>.from(
-        s.attachedGroupExclusions,
-      )..remove(groupId);
-      return s.copyWith(attachedGroupExclusions: Map.unmodifiable(map));
-    });
-    if (storyId == state.activeStoryId) {
-      _syncSoundscapeForActiveStory(forceRestore: false);
-      _syncVisualStageForActiveStory();
-    }
-  }
-
-  void updateLorebookGroup(TextLorebookGroup updated) {
-    final next = [
-      for (final g in state.lorebookGroups) g.id == updated.id ? updated : g,
-    ];
-    state = state.copyWith(lorebookGroups: List.unmodifiable(next));
-    unawaited(_storage.saveLorebookGroups(next));
-  }
-
-  void deleteLorebookGroup(String groupId) {
-    final removedGroup = state.lorebookGroups
-        .where((g) => g.id == groupId)
-        .firstOrNull;
-    final nextGroups = state.lorebookGroups
-        .where((g) => g.id != groupId)
-        .toList();
-    final removedAudioIds = <String>{
-      if (removedGroup != null)
-        for (final a in removedGroup.customAudioEntries) ...[a.id, a.customRef],
-    };
-    // 解除故事挂载、排除项与引用资产并将该组词条退回未归类池，防止遗留悬空引用
-    final nextStories = [
-      for (final s in state.stories)
-        if (s.attachedLoreGroupIds.contains(groupId) ||
-            s.attachedGroupExclusions.containsKey(groupId)) ...[
-          () {
-            final nextAttached = s.attachedLoreGroupIds
-                .where((id) => id != groupId)
-                .toList(growable: false);
-            final nextExclusions = Map<String, TextStoryPackExclusions>.from(
-              s.attachedGroupExclusions,
-            )..remove(groupId);
-            final stripped = s.copyWith(
-              attachedLoreGroupIds: List.unmodifiable(nextAttached),
-              attachedGroupExclusions: Map.unmodifiable(nextExclusions),
-            );
-            final remainingBackdrops = stripped.resolveEffectiveBackdrops(
-              lorebookGroups: nextGroups,
-              generalAssets: state.generalAssets,
-            );
-            final remainingEntities = stripped.resolveEffectiveStageEntities(
-              state.personas,
-              lorebookGroups: nextGroups,
-            );
-            final remainingAudio = {
-              for (final a in stripped.resolveEffectiveAudioEntries(
-                lorebookGroups: nextGroups,
-                generalAssets: state.generalAssets,
-              )) ...[a.id, a.customRef],
-            };
-            final staleAudio = removedAudioIds.difference(remainingAudio);
-            final clearDefBg =
-                stripped.defaultBackdropId != null &&
-                !remainingBackdrops.any(
-                  (b) => b.id == stripped.defaultBackdropId,
-                );
-            final nextAmb = staleAudio.isEmpty
-                ? stripped.stageState.ambLayers
-                : stripped.stageState.ambLayers
-                      .where((l) => !staleAudio.contains(l.id))
-                      .toList(growable: false);
-            final clearBgm =
-                stripped.stageState.activeBgm != null &&
-                staleAudio.contains(stripped.stageState.activeBgm!.id);
-            return stripped.copyWith(
-              clearDefaultBackdropId: clearDefBg,
-              stageState: stripped.stageState.copyWith(
-                ambLayers: List.unmodifiable(nextAmb),
-                clearActiveBgm: clearBgm,
-                visualStage: stripped.stageState.visualStage.pruneMissingAssets(
-                  entities: remainingEntities,
-                  backdrops: remainingBackdrops,
-                ),
-              ),
-            );
-          }(),
-        ] else
-          s,
-    ];
-    final nextLore = [
-      for (final e in state.lorebooks)
-        e.groupId == groupId ? e.copyWith(clearGroupId: true) : e,
-    ];
-    var scenariosChanged = false;
-    final nextScenarios = [
-      for (final scn in state.customScenarios)
-        if (scn.linkedLoreGroupId == groupId) ...[
-          () {
-            scenariosChanged = true;
-            return scn.copyWith(clearLinkedLoreGroupId: true);
-          }(),
-        ] else
-          scn,
-    ];
-    state = state.copyWith(
-      lorebookGroups: List.unmodifiable(nextGroups),
-      stories: List.unmodifiable(nextStories),
-      lorebooks: List.unmodifiable(nextLore),
-      customScenarios: scenariosChanged
-          ? List.unmodifiable(nextScenarios)
-          : state.customScenarios,
-    );
-    unawaited(_storage.saveLorebookGroups(nextGroups));
-    unawaited(
-      _storage.saveStories(nextStories, lastActiveStoryId: state.activeStoryId),
-    );
-    unawaited(_storage.saveLorebooks(nextLore));
-    if (scenariosChanged) {
-      unawaited(_storage.saveCustomScenarios(nextScenarios));
-    }
-    unawaited(_storage.deleteWorldGroupAssetsDir(groupId));
-    unawaited(_soundscape?.stopPreview());
-    _syncSoundscapeForActiveStory(forceRestore: true);
-    _syncVisualStageForActiveStory();
-  }
-
-  void toggleStoryAttachedLoreGroup(String storyId, String groupId) {
-    updateStoryById(storyId, (s) {
-      final attached = s.attachedLoreGroupIds.contains(groupId);
-      final next = attached
-          ? s.attachedLoreGroupIds.where((id) => id != groupId).toList()
-          : [...s.attachedLoreGroupIds, groupId];
-      return s.copyWith(attachedLoreGroupIds: List.unmodifiable(next));
-    });
-    if (storyId == state.activeStoryId) {
-      _syncSoundscapeForActiveStory(forceRestore: false);
-      _syncVisualStageForActiveStory();
-    }
-  }
-
-  /// 按故事显式勾选/取消启用全局「通用素材库」（场景背景 + 音乐音频；默认关闭避免跨题材串味）。
-  void toggleStoryUseGeneralAssets(String storyId) {
-    final target = state.stories.where((s) => s.id == storyId).firstOrNull;
-    if (target == null || target.isOfficialEngine) return;
+  void suggestArt(String id, bool enabled) {
     updateStoryById(
-      storyId,
-      (s) => s.copyWith(useGeneralAssets: !s.useGeneralAssets),
-      touchUpdatedAt: false,
-    );
-    if (storyId == state.activeStoryId) {
-      _syncSoundscapeForActiveStory(forceRestore: false);
-      _syncVisualStageForActiveStory();
-    }
-  }
-
-  /// 设置或清除故事默认开场背景图 ID。
-  void setStoryDefaultBackdrop(String storyId, String? backdropId) {
-    final target = state.stories.where((s) => s.id == storyId).firstOrNull;
-    if (target == null || target.isOfficialEngine) return;
-    final clean = backdropId?.trim();
-    final clear = clean == null || clean.isEmpty || target.defaultBackdropId == clean;
-    updateStoryById(
-      storyId,
+      id,
       (s) => s.copyWith(
-        defaultBackdropId: clear ? null : clean,
-        clearDefaultBackdropId: clear,
+        timeline: s.timeline.withAlbum(s.timeline.album.suggest(enabled)),
       ),
       touchUpdatedAt: false,
     );
-    if (storyId == state.activeStoryId) {
-      _syncVisualStageForActiveStory();
-    }
   }
 
-  /// 切换共享世界观组的常驻角色 / 实体关联（挂载该世界观组的故事会自动带入这些角色）。
-  void toggleWorldGroupPersona(String groupId, String personaId) {
-    final group = state.lorebookGroups
-        .where((g) => g.id == groupId)
-        .firstOrNull;
-    if (group == null) return;
-    final linked = group.linkedPersonaIds.contains(personaId);
-    final nextIds = linked
-        ? group.linkedPersonaIds.where((id) => id != personaId).toList()
-        : [...group.linkedPersonaIds, personaId];
-    updateLorebookGroup(
-      group.copyWith(linkedPersonaIds: List.unmodifiable(nextIds)),
-    );
-    if (state.activeStory?.attachedLoreGroupIds.contains(groupId) == true) {
-      _syncVisualStageForActiveStory();
-    }
-  }
-
-  void updateLorebook(TextLorebookEntry updated) {
-    final normalized = updated.copyWith(
-      category: LorebookCategories.normalize(updated.category),
-    );
-    final next = [
-      for (final e in state.lorebooks) e.id == normalized.id ? normalized : e,
-    ];
-    state = state.copyWith(lorebooks: List.unmodifiable(next));
-    unawaited(_storage.saveLorebooks(next));
-    _ensureCategoryRegistered(
-      storyId: normalized.storyId,
-      groupId: normalized.groupId,
-      category: normalized.category,
+  void _changeArt(String blockId, StoryArtPage Function(StoryArtPage) change) {
+    final story = state.activeStory;
+    final block = story?.blocks.where((b) => b.id == blockId).firstOrNull;
+    if (story == null || block == null) return;
+    saveArt(
+      story.artPoint(block),
+      change(story.timeline.album.at(story, block)),
     );
   }
 
-  void toggleLorebook(String id) {
-    final next = [
-      for (final e in state.lorebooks)
-        e.id == id ? e.copyWith(enabled: !e.enabled) : e,
-    ];
-    state = state.copyWith(lorebooks: List.unmodifiable(next));
-    unawaited(_storage.saveLorebooks(next));
-  }
-
-  /// 为 Text Agent / 协作工具提供：按故事 ID 替换并落盘。
-  void updateStoryById(
-    String storyId,
-    TextStory Function(TextStory current) transform, {
-    bool touchUpdatedAt = true,
-  }) {
-    final target = state.stories.where((s) => s.id == storyId).firstOrNull;
-    if (target == null) return;
-    final updated = transform(target).copyWith(
-      updatedAt: touchUpdatedAt ? DateTime.now() : target.updatedAt,
-    );
-    final nextStories = [
-      for (final s in state.stories) s.id == storyId ? updated : s,
-    ];
-    state = state.copyWith(stories: List.unmodifiable(nextStories));
-    unawaited(
-      _storage.saveStories(nextStories, lastActiveStoryId: state.activeStoryId),
-    );
-  }
-
-  /// 批量新增世界书词条（一次原子写盘，供 Text Agent 模组构筑使用）。
-  List<TextLorebookEntry> batchAddLorebooks(
-    List<
-      ({
-        String name,
-        List<String> keys,
-        String content,
-        bool enabled,
-        String? storyId,
-        String? groupId,
-      })
-    >
-    items,
-  ) {
-    final created = <TextLorebookEntry>[];
-    for (final item in items) {
-      final gid = item.groupId?.trim().isNotEmpty == true
-          ? item.groupId!.trim()
-          : null;
-      final sid = gid == null && item.storyId?.trim().isNotEmpty == true
-          ? item.storyId!.trim()
-          : null;
-      created.add(
-        TextLorebookEntry(
-          id: 'lore_${_uuid.v4()}',
-          name: item.name.trim().isEmpty ? 'Untitled' : item.name.trim(),
-          keys: List.unmodifiable(
-            item.keys.map((k) => k.trim()).where((k) => k.isNotEmpty),
-          ),
-          content: item.content.trim(),
-          enabled: item.enabled,
-          storyId: sid,
-          groupId: gid,
-        ),
-      );
-    }
-    if (created.isEmpty) return const [];
-    final next = [...created, ...state.lorebooks];
-    state = state.copyWith(lorebooks: List.unmodifiable(next));
-    unawaited(_storage.saveLorebooks(next));
-    return List.unmodifiable(created);
-  }
-
-  void deleteLorebook(String id) {
-    final next = state.lorebooks.where((e) => e.id != id).toList();
-    state = state.copyWith(lorebooks: List.unmodifiable(next));
-    unawaited(_storage.saveLorebooks(next));
-  }
+  void toggleIllustrationCollapsed(String blockId) =>
+      _changeArt(blockId, (page) => page.copyWith(collapsed: !page.collapsed));
+  void removeIllustration(String blockId) =>
+      _changeArt(blockId, (page) => page.copyWith(adopted: const []));
 
   // ==================== CUSTOM PRESETS & SCENARIOS ====================
   /// 按同引擎规则将指定预设安全应用到当前活跃故事；跨引擎调用直接拒绝返回 false。
@@ -4637,7 +2143,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   ) {
     final active = state.activeStory;
     if (active == null || active.engine != presetEngine) return false;
-    updateParams(active.params.applyPresetForEngine(presetEngine, presetParams));
+    updateParams(
+      active.params.applyPresetForEngine(presetEngine, presetParams),
+    );
     return true;
   }
 
@@ -4648,8 +2156,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     required TextGenerationParams params,
     TextStoryEngine engine = TextStoryEngine.officialNai,
   }) {
-    final presetId =
-        (id != null && id.trim().isNotEmpty) ? id.trim() : 'preset_${_uuid.v4()}';
+    final presetId = (id != null && id.trim().isNotEmpty)
+        ? id.trim()
+        : 'preset_${_uuid.v4()}';
     final entry = TextSamplingPreset(
       id: presetId,
       name: name.trim().isEmpty ? 'Untitled Preset' : name.trim(),
@@ -4659,9 +2168,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     );
     final exists = state.customPresets.any((p) => p.id == presetId);
     final next = exists
-        ? [
-            for (final p in state.customPresets) p.id == presetId ? entry : p,
-          ]
+        ? [for (final p in state.customPresets) p.id == presetId ? entry : p]
         : [...state.customPresets, entry];
     state = state.copyWith(customPresets: List.unmodifiable(next));
     unawaited(_storage.saveCustomPresets(next));
@@ -4741,7 +2248,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       title: title.trim().isEmpty ? 'Untitled Scenario' : title.trim(),
       subtitle: existing?.subtitle ?? '',
       description: description.trim(),
-      folder: folder.trim().isNotEmpty ? folder.trim() : (existing?.folder ?? ''),
+      folder: folder.trim().isNotEmpty
+          ? folder.trim()
+          : (existing?.folder ?? ''),
       genre: genre.trim(),
       tags: tags.trim(),
       memory: memory.trim(),
@@ -4813,6 +2322,17 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   // ==================== CHARACTER & ENTITY LIBRARY ====================
+  // 先分配素材目录用的 ID。档案留在编辑器，点保存才登记到角色库。
+  TextPersona beginPersona() {
+    final now = DateTime.now();
+    return TextPersona(
+      id: 'persona_${_uuid.v4()}',
+      name: '',
+      createdAt: now,
+      updatedAt: now,
+    );
+  }
+
   TextPersona createPersona({
     required String name,
     TextPersonaKind kind = TextPersonaKind.character,
@@ -4821,6 +2341,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     String povHint = '',
     String? avatarPath,
     TextPersonaAvatarSource avatarSource = TextPersonaAvatarSource.none,
+    String speechStyle = '',
     String sayTone = '',
     String subHint = '',
     String visualPrompt = '',
@@ -4838,6 +2359,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       povHint: kind == TextPersonaKind.entity ? '' : povHint.trim(),
       avatarPath: avatarPath,
       avatarSource: avatarSource,
+      speechStyle: speechStyle.trim(),
       sayTone: sayTone.trim(),
       subHint: subHint.trim(),
       visualPrompt: visualPrompt.trim(),
@@ -4870,6 +2392,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             stamped.referencedAssetFileNames,
           );
     final next = [
+      if (existing == null) stamped,
       for (final p in state.personas)
         if (p.id == stamped.id)
           stamped
@@ -5030,8 +2553,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final next = [
       for (final p in state.personas)
         p.copyWith(
-          isDefault:
-              personaId != null && p.id == personaId && !p.isEntity,
+          isDefault: personaId != null && p.id == personaId && !p.isEntity,
         ),
     ];
     state = state.copyWith(personas: List.unmodifiable(next));
@@ -5078,24 +2600,20 @@ class TextStudioController extends StateNotifier<TextStudioState> {
               .where((id) => id != trimmed)
               .toList(growable: false)
         : [...target.mountedPersonaIds, trimmed];
-    updateStoryById(
-      storyId,
-      (s) {
-        final nextStory = s.copyWith(
-          mountedPersonaIds: List.unmodifiable(nextMounted),
-        );
-        if (!alreadyMounted) return nextStory;
-        return nextStory.copyWith(
-          stageState: nextStory.stageState.copyWith(
-            visualStage: nextStory.stageState.visualStage.pruneMissingAssets(
-              entities: state.resolveStageEntitiesFor(nextStory),
-              backdrops: state.resolveBackdropsFor(nextStory),
-            ),
+    updateStoryById(storyId, (s) {
+      final nextStory = s.copyWith(
+        mountedPersonaIds: List.unmodifiable(nextMounted),
+      );
+      if (!alreadyMounted) return nextStory;
+      return nextStory.copyWith(
+        stageState: nextStory.stageState.copyWith(
+          visualStage: nextStory.stageState.visualStage.pruneMissingAssets(
+            entities: state.resolveStageEntitiesFor(nextStory),
+            backdrops: state.resolveBackdropsFor(nextStory),
           ),
-        );
-      },
-      touchUpdatedAt: false,
-    );
+        ),
+      );
+    }, touchUpdatedAt: false);
     if (storyId == state.activeStoryId) {
       _syncPiOptionsForActiveStory();
       _syncVisualStageForActiveStory();
@@ -5136,10 +2654,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   /// 清理装配台取消保存或中途替换留下的孤立 PNG 文件，避免 `personas/<safeId>/` 磁盘泄漏。
   void deletePersonaAssetFiles(String personaId, Set<String> fileNames) {
     if (fileNames.isEmpty) return;
-    final current = state.personas
-        .where((p) => p.id == personaId)
-        .firstOrNull;
-    final stillReferenced = current?.referencedAssetFileNames ?? const <String>{};
+    final current = state.personas.where((p) => p.id == personaId).firstOrNull;
+    final stillReferenced =
+        current?.referencedAssetFileNames ?? const <String>{};
     for (final file in fileNames) {
       if (stillReferenced.contains(file)) continue;
       unawaited(_storage.deletePersonaAssetFile(personaId, file));
@@ -5187,8 +2704,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final created = createPersona(
       name: lore.name,
       summary: summary,
-      description: lore.content,
-      povHint: '第二人称「你」= ${lore.name}',
+      description: lore.biography,
+      speechStyle: lore.profile['tone'] ?? '',
+      visualPrompt: lore.profile['appearance'] ?? '',
+      povHint: lore.profile['perspective'] ?? '第二人称「你」= ${lore.name}',
     );
     if (bindToActiveStory && state.activeStory != null) {
       bindStoryPersona(state.activeStory!.id, created.id);
@@ -5216,17 +2735,13 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
     final now = DateTime.now();
     final newStoryId = 'story_${_uuid.v4()}';
-    final forkBlocks = List<TextStoryBlock>.unmodifiable(
-      source.blocks.sublist(0, blockIdx + 1),
-    );
-    final forkBlockIds = {for (final b in forkBlocks) b.id};
-    final keptCompactions = List<TextStoryCompactionCheckpoint>.unmodifiable(
-      source.compactions.where((c) => forkBlockIds.contains(c.upToBlockId)),
-    );
+    final history = TextStoryHistory.take(source, blockIdx + 1);
+    final forkBlocks = history.blocks;
 
     String? clonedPiSession;
     String? clonedBoardSession;
     if (source.isThirdPartyEngine) {
+      await _storage.copyTurnFiles(source.id, newStoryId, forkBlocks);
       final cloned = await _storage.cloneStorySessionsForFork(
         targetStoryId: newStoryId,
         sourcePiSessionFile: source.piSessionFile,
@@ -5250,18 +2765,6 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final forkedDeck = _restoreDeckSnapshot(
       forkBlocks,
       source.initialActionDeck,
-    );
-    final forkedAmb = resolveStorySoundscapeLayers(
-      source,
-      upToBlockIndex: blockIdx,
-    );
-    final forkedBgm = resolveStoryBgmState(
-      source,
-      upToBlockIndex: blockIdx,
-    );
-    final forkedVisual = resolveStoryVisualSnapshot(
-      source,
-      upToBlockIndex: blockIdx,
     );
     if (source.hasVisualStageAssets || source.customAudioEntries.isNotEmpty) {
       await _storage.cloneStoryMediaForFork(
@@ -5304,12 +2807,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       proactiveEnabled: source.proactiveEnabled,
       idleFallbackEnabled: source.idleFallbackEnabled,
       idleFallbackSeconds: source.idleFallbackSeconds,
-      stageState: source.stageState.copyWith(
-        ambLayers: List.unmodifiable(forkedAmb),
-        activeBgm: forkedBgm,
-        clearActiveBgm: forkedBgm == null,
-        visualStage: forkedVisual,
-      ),
+      stageState: _stageAt(source, blockIdx),
       customAudioEntries: List.unmodifiable(source.customAudioEntries),
       stageEntities: List.unmodifiable(source.stageEntities),
       stageBackdrops: List.unmodifiable(source.stageBackdrops),
@@ -5321,7 +2819,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       boardCards: List.unmodifiable(
         source.boardCards.map((c) => c.copyWith(clearForgeSessionFile: true)),
       ),
-      compactions: keptCompactions,
+      compactions: history.compactions,
       piSessionFile: clonedPiSession,
       boardAgentSessionFile: clonedBoardSession,
       createdAt: now,
@@ -5351,7 +2849,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       clearError: true,
       clearGenerationError: true,
     );
-    unawaited(_storage.saveStories(nextStories, lastActiveStoryId: forkedStory.id));
+    unawaited(
+      _storage.saveStories(nextStories, lastActiveStoryId: forkedStory.id),
+    );
     if (clonedLore.isNotEmpty) {
       unawaited(_storage.saveLorebooks(nextLore));
     }
@@ -5361,31 +2861,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     if (forkedStory.isThirdPartyEngine &&
         clonedPiSession != null &&
         _piBridge != null) {
-      String? targetEntryId;
-      final lastBlock = forkBlocks.last;
-      final trailingCmp = keptCompactions
-          .where((c) => c.upToBlockId == lastBlock.id && c.piEntryId != null)
-          .lastOrNull;
-      if (trailingCmp != null) {
-        targetEntryId = trailingCmp.piEntryId;
-      } else {
-        for (var i = forkBlocks.length - 1; i >= 0; i--) {
-          final candidate =
-              forkBlocks[i].activePiEntryId ?? forkBlocks[i].piUserEntryId;
-          if (candidate != null && candidate.isNotEmpty) {
-            targetEntryId = candidate;
-            break;
-          }
-        }
-      }
       final model = resolveModelOption(forkedStory);
       unawaited(
         _piBridge
-            .branchTo(
-              story: forkedStory,
-              model: model,
-              entryId: targetEntryId,
-            )
+            .branchTo(story: forkedStory, model: model, entryId: history.piLeaf)
             .catchError((Object e) {
               AppLogger.w(
                 'Forked Pi session branch alignment skipped: $e',
@@ -5531,79 +3010,79 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   // ==================== IMPORT / EXPORT ====================
   TextStory? importStoryJson(String rawJson) {
+    if (!state.loaded) return null;
     final imported = parseImportedStoryJson(
       rawJson,
       newId: 'story_${_uuid.v4()}',
     );
-    if (imported == null) return null;
-    final next = [imported, ...state.stories];
-    state = state.copyWith(
-      stories: List.unmodifiable(next),
-      activeStoryId: imported.id,
-      composerMode: imported.mode == TextStoryMode.adventure
-          ? TextComposerMode.doAction
-          : TextComposerMode.story,
-    );
-    unawaited(_storage.saveStories(next, lastActiveStoryId: imported.id));
-    _syncSoundscapeForActiveStory(forceRestore: true);
-    _syncVisualStageForActiveStory();
-    return imported;
+    return imported == null ? null : _activateImport(imported);
   }
 
-  /// 异步导入 `.story` JSON（先解包内嵌视觉/音频/角色资产再切入活跃故事，确保图片与音轨立即可用）。
-  Future<TextStory?> importStoryBundleJson(String rawJson) async {
-    final imported = parseImportedStoryJson(
-      rawJson,
-      newId: 'story_${_uuid.v4()}',
-    );
+  Future<TextStory?> importStoryBundleJson(
+    String rawJson, {
+    StoryTransferReport? report,
+  }) async {
+    if (!state.loaded) return null;
+    final decoded = jsonDecode(rawJson);
+    if (decoded is! Map<String, dynamic>) return null;
+    final imported = parseImportedStory(decoded, newId: 'story_${_uuid.v4()}');
     if (imported == null) return null;
-    var restoredMedia = false;
-    var nextPersonas = state.personas;
-    try {
-      final decoded = jsonDecode(rawJson);
-      if (decoded is Map<String, dynamic>) {
-        if (decoded['embeddedStageAssets'] is Map) {
-          final count = await _storage.restoreEmbeddedStageAssets(
-            imported.id,
-            decoded,
-          );
-          if (count > 0) restoredMedia = true;
-        }
-        if (decoded['embeddedAudioAssets'] is Map) {
-          final count = await _storage.restoreEmbeddedAudioAssets(
-            imported.id,
-            decoded,
-          );
-          if (count > 0) restoredMedia = true;
-        }
-        if (decoded['embeddedPersonas'] is List) {
-          final restoredPersonas = await _storage.restoreEmbeddedPersonas(
-            decoded,
-            existingPersonaIds: {for (final p in state.personas) p.id},
-          );
-          if (restoredPersonas.isNotEmpty) {
-            restoredMedia = true;
-            nextPersonas = List<TextPersona>.unmodifiable([
-              ...state.personas,
-              ...restoredPersonas,
-            ]);
-            await _storage.savePersonas(nextPersonas);
-          }
-        }
-      }
-    } catch (_) {}
-    if (!mounted) return imported;
-    final nextStories = [imported, ...state.stories];
+
+    final media = report ?? StoryTransferReport();
+    final stage = await _storage.restoreEmbeddedStageAssets(
+      imported.id,
+      decoded,
+      story: imported,
+      report: media,
+    );
+    final audio = await _storage.restoreEmbeddedAudioAssets(
+      imported.id,
+      decoded,
+      story: imported,
+      report: media,
+    );
+    final added = await _storage.restoreEmbeddedPersonas(
+      decoded,
+      existingPersonaIds: state.personas.map((p) => p.id).toSet(),
+      story: imported,
+      report: media,
+    );
+    if (!mounted) return null;
+    if (added.isNotEmpty) {
+      await _storage.savePersonas([...state.personas, ...added]);
+    }
+    if (!mounted) return null;
+    return _activateImport(
+      imported,
+      added: added,
+      media: stage + audio > 0 || added.isNotEmpty,
+    );
+  }
+
+  TextStory _activateImport(
+    TextStory imported, {
+    List<TextPersona> added = const [],
+    bool media = false,
+  }) {
+    if (state.generating) stopGeneration();
+    final nextStories = List<TextStory>.unmodifiable([
+      imported,
+      ...state.stories,
+    ]);
     state = state.copyWith(
-      stories: List.unmodifiable(nextStories),
-      personas: nextPersonas,
+      stories: nextStories,
+      personas: added.isEmpty
+          ? state.personas
+          : List.unmodifiable([...state.personas, ...added]),
       activeStoryId: imported.id,
       composerMode: imported.mode == TextStoryMode.adventure
           ? TextComposerMode.doAction
           : TextComposerMode.story,
-      mediaRevision: restoredMedia ? state.mediaRevision + 1 : state.mediaRevision,
+      mediaRevision: state.mediaRevision + (media ? 1 : 0),
     );
-    unawaited(_storage.saveStories(nextStories, lastActiveStoryId: imported.id));
+    unawaited(
+      _storage.saveStories(nextStories, lastActiveStoryId: imported.id),
+    );
     _syncSoundscapeForActiveStory(forceRestore: true);
     _syncVisualStageForActiveStory();
     return imported;
@@ -5615,36 +3094,29 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     return _storage.exportStoryJson(story);
   }
 
-  Future<String?> exportActiveStoryBundleJson() async {
+  Future<String?> exportActiveStoryBundleJson({
+    StoryTransferReport? report,
+  }) async {
     final story = state.activeStory;
     if (story == null) return null;
-    return _storage.exportStoryBundleJson(story, personas: state.personas);
+    return _storage.exportStoryBundleJson(
+      story,
+      personas: state.personas,
+      report: report,
+    );
   }
 
-  int importLorebookJson(
-    String rawJson, {
-    String? storyId,
-    String? groupId,
-  }) {
+  int importLorebookJson(String rawJson, {String? storyId, String? groupId}) {
     final normalizedGroup = groupId?.trim().isNotEmpty == true ? groupId : null;
     final normalizedStory =
         normalizedGroup == null && storyId?.trim().isNotEmpty == true
         ? storyId
         : null;
-    List<TextLorebookEntry> entries = const [];
-    try {
-      entries = SillyTavernInteropService.parseWorldInfoJson(
-        rawJson,
-        idGenerator: () => 'lore_${_uuid.v4()}',
-        storyId: normalizedStory,
-        groupId: normalizedGroup,
-      );
-    } catch (_) {
-      entries = parseImportedLorebookJson(
-        rawJson,
-        idGenerator: () => 'lore_${_uuid.v4()}',
-      );
-    }
+    final doc = SillyTavernInteropService.readBook(
+      rawJson,
+      idGenerator: () => 'lore_${_uuid.v4()}',
+    );
+    final entries = doc.world.entries;
     if (entries.isEmpty) return 0;
     final scoped = [
       for (final e in entries)
@@ -5667,47 +3139,20 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     required String fallbackName,
     String description = '',
   }) {
-    List<TextLorebookEntry> entries = const [];
-    try {
-      entries = SillyTavernInteropService.parseWorldInfoJson(
-        rawJson,
-        idGenerator: () => 'lore_${_uuid.v4()}',
-      );
-    } catch (_) {
-      entries = parseImportedLorebookJson(
-        rawJson,
-        idGenerator: () => 'lore_${_uuid.v4()}',
-      );
-    }
-    if (entries.isEmpty) return null;
-
-    var resolvedName = fallbackName.trim();
-    try {
-      final decoded = jsonDecode(rawJson);
-      if (decoded is Map<String, dynamic>) {
-        final topName = (decoded['name'] as String?)?.trim() ?? '';
-        if (topName.isNotEmpty) {
-          resolvedName = topName;
-        }
-      }
-    } catch (_) {}
-    if (resolvedName.isEmpty) {
-      resolvedName = '导入世界书';
-    }
-
-    final pack = addLorebookGroup(
-      name: resolvedName,
-      description: description,
-      kind: TextCodexPackKind.lorebook,
+    final doc = SillyTavernInteropService.readBook(
+      rawJson,
+      idGenerator: () => 'lore_${_uuid.v4()}',
     );
-    final scoped = [
-      for (final e in entries)
-        e.copyWith(clearStoryId: true, groupId: pack.id),
-    ];
-    final next = [...scoped, ...state.lorebooks];
-    state = state.copyWith(lorebooks: List.unmodifiable(next));
-    unawaited(_storage.saveLorebooks(next));
-    return (group: pack, count: scoped.length);
+    if (doc.world.entries.isEmpty) return null;
+    final name = doc.name.isEmpty ? fallbackName.trim() : doc.name;
+    final group = saveWorldBook(name.isEmpty ? '导入世界书' : name, doc.world);
+    if (description.isNotEmpty) {
+      updateLorebookGroup(group.copyWith(description: description));
+    }
+    return (
+      group: group.copyWith(description: description),
+      count: doc.world.entries.length,
+    );
   }
 
   String exportLorebookJson({List<TextLorebookEntry>? entries}) =>
@@ -5804,7 +3249,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         next.add(normalized);
       }
       while (next.length > TextStory.maxScheduledEvents) {
-        final dropIdx = next.indexWhere((e) => e.id != normalized.id && !e.isDeadline);
+        final dropIdx = next.indexWhere(
+          (e) => e.id != normalized.id && !e.isDeadline,
+        );
         if (dropIdx >= 0) {
           next.removeAt(dropIdx);
         } else {
@@ -5861,13 +3308,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   bool _shouldRunProactiveTicker() {
-    if (!mounted || !_proactiveForegroundActive) return false;
+    if (!mounted || !_proactiveForegroundActive || _viewingWorldline) {
+      return false;
+    }
     final story = state.activeStory;
     if (story == null || !story.isThirdPartyEngine) return false;
     if (story.proactiveBurstLimitReached) return false;
     final hasTickingScheduled =
-        story.proactiveEnabled &&
-        story.scheduledEvents.any((e) => !e.paused);
+        story.proactiveEnabled && story.scheduledEvents.any((e) => !e.paused);
     final hasTickingIdle =
         story.idleFallbackEnabled &&
         !_idleFiredSinceLastInput &&
@@ -5892,7 +3340,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     if (!_proactiveDirtyRemaining || !mounted) return;
     _proactiveDirtyRemaining = false;
     unawaited(
-      _storage.saveStories(state.stories, lastActiveStoryId: state.activeStoryId),
+      _storage.saveStories(
+        state.stories,
+        lastActiveStoryId: state.activeStoryId,
+      ),
     );
   }
 
@@ -5910,6 +3361,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   Future<void> _onProactiveTick(double dt) async {
     if (!mounted ||
         !_proactiveForegroundActive ||
+        _viewingWorldline ||
         state.generating ||
         state.compacting ||
         _proactiveTriggerInFlight) {
@@ -6144,14 +3596,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final hasDiscards =
         state.pendingDeckDiscardsByStory[storyId]?.isNotEmpty == true;
     if (!hasStaged && !hasDiscards) return;
-    final nextStaged =
-        Map<String, List<TextInvokedActionRef>>.from(
-          state.stagedDeckActionsByStory,
-        )..remove(storyId);
-    final nextDiscards =
-        Map<String, List<TextDiscardedActionRef>>.from(
-          state.pendingDeckDiscardsByStory,
-        )..remove(storyId);
+    final nextStaged = Map<String, List<TextInvokedActionRef>>.from(
+      state.stagedDeckActionsByStory,
+    )..remove(storyId);
+    final nextDiscards = Map<String, List<TextDiscardedActionRef>>.from(
+      state.pendingDeckDiscardsByStory,
+    )..remove(storyId);
     state = state.copyWith(
       stagedDeckActionsByStory: Map.unmodifiable(nextStaged),
       pendingDeckDiscardsByStory: Map.unmodifiable(nextDiscards),
@@ -6160,10 +3610,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   /// 由 `story_gm` 工具 `roll_check(mode="interactive")` 写入当前待掷检定。
   void setPendingRollCheck(String storyId, TextPendingRollCheck check) {
-    updateStoryById(
-      storyId,
-      (s) => s.copyWith(pendingRollCheck: check),
-    );
+    updateStoryById(storyId, (s) => s.copyWith(pendingRollCheck: check));
   }
 
   /// 玩家跳过或取消当前待掷检定卡。
@@ -6365,10 +3812,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     updateStoryById(story.id, (s) => s.copyWith(actionDeck: nextDeck));
 
     // 同时移除若已挂载的同条目出牌胶囊，并登记到本轮待同步丢弃队列
-    final staged = (state.stagedDeckActionsByStory[story.id] ??
-            const <TextInvokedActionRef>[])
-        .where((r) => !(r.tabId == tabId && r.itemId == itemId))
-        .toList(growable: false);
+    final staged =
+        (state.stagedDeckActionsByStory[story.id] ??
+                const <TextInvokedActionRef>[])
+            .where((r) => !(r.tabId == tabId && r.itemId == itemId))
+            .toList(growable: false);
     final nextStagedMap = Map<String, List<TextInvokedActionRef>>.from(
       state.stagedDeckActionsByStory,
     );
@@ -6556,46 +4004,40 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
   void _persistActiveAmbLayers(List<TextSoundAmbLayer> layers) {
     final frozen = List<TextSoundAmbLayer>.unmodifiable(layers);
-    _updateActiveStory(
-      (s) {
-        final blocks = s.blocks.isEmpty
-            ? s.blocks
-            : List<TextStoryBlock>.unmodifiable([
-                ...s.blocks.sublist(0, s.blocks.length - 1),
-                s.blocks.last.copyWith(soundscapeSnapshotAfter: frozen),
-              ]);
-        return s.copyWith(
-          blocks: blocks,
-          stageState: s.stageState.copyWith(ambLayers: frozen),
-        );
-      },
-      touchUpdatedAt: false,
-    );
+    _updateActiveStory((s) {
+      final blocks = s.blocks.isEmpty
+          ? s.blocks
+          : List<TextStoryBlock>.unmodifiable([
+              ...s.blocks.sublist(0, s.blocks.length - 1),
+              s.blocks.last.copyWith(soundscapeSnapshotAfter: frozen),
+            ]);
+      return s.copyWith(
+        blocks: blocks,
+        stageState: s.stageState.copyWith(ambLayers: frozen),
+      );
+    }, touchUpdatedAt: false);
   }
 
   void _persistActiveBgm(TextSoundBgmState? bgm) {
-    _updateActiveStory(
-      (s) {
-        final blocks = s.blocks.isEmpty
-            ? s.blocks
-            : List<TextStoryBlock>.unmodifiable([
-                ...s.blocks.sublist(0, s.blocks.length - 1),
-                s.blocks.last.copyWith(
-                  bgmSnapshotAfter: bgm,
-                  clearBgmSnapshotAfter: bgm == null,
-                  bgmCleared: bgm == null,
-                ),
-              ]);
-        return s.copyWith(
-          blocks: blocks,
-          stageState: s.stageState.copyWith(
-            activeBgm: bgm,
-            clearActiveBgm: bgm == null,
-          ),
-        );
-      },
-      touchUpdatedAt: false,
-    );
+    _updateActiveStory((s) {
+      final blocks = s.blocks.isEmpty
+          ? s.blocks
+          : List<TextStoryBlock>.unmodifiable([
+              ...s.blocks.sublist(0, s.blocks.length - 1),
+              s.blocks.last.copyWith(
+                bgmSnapshotAfter: bgm,
+                clearBgmSnapshotAfter: bgm == null,
+                bgmCleared: bgm == null,
+              ),
+            ]);
+      return s.copyWith(
+        blocks: blocks,
+        stageState: s.stageState.copyWith(
+          activeBgm: bgm,
+          clearActiveBgm: bgm == null,
+        ),
+      );
+    }, touchUpdatedAt: false);
   }
 
   void setSoundscapeMuted(bool muted) {
@@ -6728,14 +4170,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final sc = _soundscape;
     if (sc == null) return;
     if (op is TextStageBgmOp) {
-      unawaited(
-        sc.playBgm(
-          op.id,
-          vol: op.vol,
-          fadeMs: op.fadeMs,
-          off: op.off,
-        ),
-      );
+      unawaited(sc.playBgm(op.id, vol: op.vol, fadeMs: op.fadeMs, off: op.off));
     } else if (op is TextStageAmbOp) {
       unawaited(
         sc.setAmbLayer(
@@ -6846,10 +4281,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     updateStoryById(
       story.id,
       (s) => s.copyWith(
-        customAudioEntries: List.unmodifiable([
-          ...s.customAudioEntries,
-          entry,
-        ]),
+        customAudioEntries: List.unmodifiable([...s.customAudioEntries, entry]),
       ),
       touchUpdatedAt: false,
     );
@@ -6860,7 +4292,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   }
 
   bool _audioIdMatchesEntry(String? activeId, TextCustomAudioEntry target) =>
-      activeId != null && (activeId == target.customRef || activeId == target.id);
+      activeId != null &&
+      (activeId == target.customRef || activeId == target.id);
 
   TextStory _pruneDeletedAudioFromStory(
     TextStory story,
@@ -6873,7 +4306,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     var blocks = story.blocks;
     if (blocks.isNotEmpty) {
       final last = blocks.last;
-      final lastBgmHit = _audioIdMatchesEntry(last.bgmSnapshotAfter?.id, target);
+      final lastBgmHit = _audioIdMatchesEntry(
+        last.bgmSnapshotAfter?.id,
+        target,
+      );
       final lastAmb = last.soundscapeSnapshotAfter;
       final lastAmbHit =
           lastAmb != null &&
@@ -6945,10 +4381,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
   }
 
-  Future<void> deleteStoryCustomAudio(
-    String audioId, {
-    String? storyId,
-  }) async {
+  Future<void> deleteStoryCustomAudio(String audioId, {String? storyId}) async {
     final story = storyId == null
         ? state.activeStory
         : state.stories.where((s) => s.id == storyId).firstOrNull;
@@ -7838,10 +5271,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     TextStageVisualSnapshot withDefaultBackdrop(TextStageVisualSnapshot snap) {
       if (snap.bgId.isNotEmpty) return snap;
       final defId =
-          story.resolveEffectiveDefaultBackdropId(
-            lorebookGroups: state.lorebookGroups,
-            generalAssets: state.generalAssets,
-          )?.trim() ??
+          story
+              .resolveEffectiveDefaultBackdropId(
+                lorebookGroups: state.lorebookGroups,
+                generalAssets: state.generalAssets,
+              )
+              ?.trim() ??
           '';
       if (defId.isEmpty) return snap;
       final exists = effectiveBackdrops.any((b) => b.id == defId);
@@ -7989,21 +5424,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       visualStageRewinding: false,
     );
     final persisted = nextSnap.withoutTransientFx();
-    _updateActiveStory(
-      (s) {
-        final blocks = s.blocks.isEmpty
-            ? s.blocks
-            : List<TextStoryBlock>.unmodifiable([
-                ...s.blocks.sublist(0, s.blocks.length - 1),
-                s.blocks.last.copyWith(stageVisualSnapshotAfter: persisted),
-              ]);
-        return s.copyWith(
-          blocks: blocks,
-          stageState: s.stageState.copyWith(visualStage: persisted),
-        );
-      },
-      touchUpdatedAt: false,
-    );
+    _updateActiveStory((s) {
+      final blocks = s.blocks.isEmpty
+          ? s.blocks
+          : List<TextStoryBlock>.unmodifiable([
+              ...s.blocks.sublist(0, s.blocks.length - 1),
+              s.blocks.last.copyWith(stageVisualSnapshotAfter: persisted),
+            ]);
+      return s.copyWith(
+        blocks: blocks,
+        stageState: s.stageState.copyWith(visualStage: persisted),
+      );
+    }, touchUpdatedAt: false);
   }
 
   /// 一键清空当前视觉舞台（背景 + 全部实体退场）。
@@ -8014,25 +5446,22 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       visualStageLive: TextStageVisualSnapshot.empty,
       visualStageRewinding: false,
     );
-    _updateActiveStory(
-      (s) {
-        final blocks = s.blocks.isEmpty
-            ? s.blocks
-            : List<TextStoryBlock>.unmodifiable([
-                ...s.blocks.sublist(0, s.blocks.length - 1),
-                s.blocks.last.copyWith(
-                  stageVisualSnapshotAfter: TextStageVisualSnapshot.empty,
-                ),
-              ]);
-        return s.copyWith(
-          blocks: blocks,
-          stageState: s.stageState.copyWith(
-            visualStage: TextStageVisualSnapshot.empty,
-          ),
-        );
-      },
-      touchUpdatedAt: false,
-    );
+    _updateActiveStory((s) {
+      final blocks = s.blocks.isEmpty
+          ? s.blocks
+          : List<TextStoryBlock>.unmodifiable([
+              ...s.blocks.sublist(0, s.blocks.length - 1),
+              s.blocks.last.copyWith(
+                stageVisualSnapshotAfter: TextStageVisualSnapshot.empty,
+              ),
+            ]);
+      return s.copyWith(
+        blocks: blocks,
+        stageState: s.stageState.copyWith(
+          visualStage: TextStageVisualSnapshot.empty,
+        ),
+      );
+    }, touchUpdatedAt: false);
   }
 
   void upsertStageEntity(TextStageEntity entity) {
@@ -8046,10 +5475,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         : existing.referencedFileNames.difference(entity.referencedFileNames);
     final nextEntities = existing == null
         ? [...story.stageEntities, entity]
-        : [
-            for (final e in story.stageEntities)
-              e.id == entity.id ? entity : e,
-          ];
+        : [for (final e in story.stageEntities) e.id == entity.id ? entity : e];
     _updateActiveStory(
       (s) => s.copyWith(stageEntities: List.unmodifiable(nextEntities)),
       touchUpdatedAt: false,
@@ -8144,20 +5570,16 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       note: note.trim(),
       fileName: fileName,
     );
-    updateStoryById(
-      story.id,
-      (s) {
-        final exists = s.stageBackdrops.any((b) => b.id == slugId);
-        return s.copyWith(
-          stageBackdrops: List.unmodifiable(
-            exists
-                ? [for (final b in s.stageBackdrops) b.id == slugId ? asset : b]
-                : [...s.stageBackdrops, asset],
-          ),
-        );
-      },
-      touchUpdatedAt: false,
-    );
+    updateStoryById(story.id, (s) {
+      final exists = s.stageBackdrops.any((b) => b.id == slugId);
+      return s.copyWith(
+        stageBackdrops: List.unmodifiable(
+          exists
+              ? [for (final b in s.stageBackdrops) b.id == slugId ? asset : b]
+              : [...s.stageBackdrops, asset],
+        ),
+      );
+    }, touchUpdatedAt: false);
     final dir = await _storage.resolveStoryStageAssetsDir(story.id);
     final writtenPath = p.join(dir.path, fileName);
     state = state.copyWith(
@@ -8170,10 +5592,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     return asset;
   }
 
-  void updateStageBackdrop(
-    TextStageBackdropAsset backdrop, {
-    String? storyId,
-  }) {
+  void updateStageBackdrop(TextStageBackdropAsset backdrop, {String? storyId}) {
     final story = storyId == null
         ? state.activeStory
         : state.stories.where((s) => s.id == storyId).firstOrNull;
@@ -8182,18 +5601,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       story.id,
       (s) => s.copyWith(
         stageBackdrops: List.unmodifiable([
-          for (final b in s.stageBackdrops)
-            b.id == backdrop.id ? backdrop : b,
+          for (final b in s.stageBackdrops) b.id == backdrop.id ? backdrop : b,
         ]),
       ),
       touchUpdatedAt: false,
     );
   }
 
-  Future<void> deleteStageBackdrop(
-    String backdropId, {
-    String? storyId,
-  }) async {
+  Future<void> deleteStageBackdrop(String backdropId, {String? storyId}) async {
     final story = storyId == null
         ? state.activeStory
         : state.stories.where((s) => s.id == storyId).firstOrNull;
@@ -8218,7 +5633,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       story.id,
       (s) => s.copyWith(
         stageBackdrops: List.unmodifiable(nextBackdrops),
-        clearDefaultBackdropId: s.defaultBackdropId == backdropId &&
+        clearDefaultBackdropId:
+            s.defaultBackdropId == backdropId &&
             !effectiveBackdrops.any((b) => b.id == backdropId),
         stageState: s.stageState.copyWith(
           visualStage: s.stageState.visualStage.pruneMissingAssets(
@@ -8241,6 +5657,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _externalWatchDebounce = null;
     unawaited(_externalWatchSub?.cancel());
     _externalWatchSub = null;
+    _proactiveForegroundActive = false;
     _proactiveTickTimer?.cancel();
     _proactiveTickTimer = null;
     stopGeneration();
@@ -8313,7 +5730,10 @@ final textStudioAvailableModelsProvider = Provider<List<TextModelOption>>((
               ? 'AI'
               : effectiveProvider.name
                     .trim()
-                    .substring(0, effectiveProvider.name.trim().length.clamp(1, 2))
+                    .substring(
+                      0,
+                      effectiveProvider.name.trim().length.clamp(1, 2),
+                    )
                     .toUpperCase()
         : null;
     options.add(
@@ -8366,10 +5786,14 @@ String? _resolveModelLogoAsset(ProviderConfig provider, String modelName) {
   }
   if (lower.contains('grok')) return 'grok';
   if (lower.contains('llama')) return 'meta-color';
-  if (lower.contains('qwen') || lower.contains('qwq') || lower.contains('tongyi')) {
+  if (lower.contains('qwen') ||
+      lower.contains('qwq') ||
+      lower.contains('tongyi')) {
     return 'qwen-color';
   }
-  if (lower.contains('glm') || lower.contains('chatglm') || lower.contains('zhipu')) {
+  if (lower.contains('glm') ||
+      lower.contains('chatglm') ||
+      lower.contains('zhipu')) {
     return 'zhipu-color';
   }
   if (lower.contains('kimi') || lower.contains('moonshot')) return 'kimi-color';
@@ -8453,6 +5877,7 @@ textStudioControllerProvider =
       final api = ref.watch(naiTextGenerationApiServiceProvider);
       final paNotifier = ref.read(promptAssistantConfigProvider.notifier);
       return TextStudioController(
+        gameTask: (id) => ref.read(gameTaskRunnerProvider(id)),
         storage: storage,
         api: api,
         readExternalApiKey: paNotifier.getProviderApiKey,

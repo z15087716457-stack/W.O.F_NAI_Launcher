@@ -11,7 +11,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:nai_launcher/core/autocomplete/completion_models.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/tag_expansion/local_tag_expansion_service.dart';
-import 'package:nai_launcher/core/tag_expansion/tag_expansion_providers.dart';
+import 'package:nai_launcher/presentation/providers/local_tag_expansion_provider.dart';
 import 'package:nai_launcher/core/wiki/tag_wiki_repository.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/core/utils/prompt_translation_edit.dart';

@@ -9,7 +9,7 @@ import '../../data/models/prompt_reading.dart';
 import '../prompt_assistant/models/prompt_assistant_models.dart';
 import '../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../prompt_assistant/services/prompt_assistant_service.dart';
-import 'locale_provider.dart';
+import '../../data/providers/locale_provider.dart';
 import 'pill_workspace_provider.dart';
 import 'prompt_translation_mode_provider.dart';
 import 'prompt_translation_provider.dart';

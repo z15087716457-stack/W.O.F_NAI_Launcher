@@ -804,42 +804,44 @@ class AgentComposerState extends State<AgentComposer> {
                 },
               ),
               const SizedBox(width: 2),
-              UiPopover(
-                anchor: _permission,
-                onDismiss: () => setState(() => _permission = null),
-                builder: (_) => AgentPermissionPopover(
-                  onClose: () => setState(() => _permission = null),
-                ),
-                child: Builder(
-                  builder: (context) => _Pill(
-                    key: const Key('agent-permission'),
-                    open: _permission != null,
-                    warn: d.permission == AgentPermissionMode.bypass,
-                    tooltip: agentPermissionHint(context, d.permission),
-                    onTap: () => setState(() => _permission = _above(context)),
-                    children: [
-                      AgentIcon(
-                        agentPermissionGlyph(d.permission),
-                        size: 12,
-                        color: d.permission == AgentPermissionMode.bypass
-                            ? c.error
-                            : c.ink,
-                      ),
-                      Text(
-                        agentPermissionLabel(context, d.permission),
-                        style: UiText.sans(
-                          11.5,
-                          weight: FontWeight.w500,
+              if (!d.projectBound)
+                UiPopover(
+                  anchor: _permission,
+                  onDismiss: () => setState(() => _permission = null),
+                  builder: (_) => AgentPermissionPopover(
+                    onClose: () => setState(() => _permission = null),
+                  ),
+                  child: Builder(
+                    builder: (context) => _Pill(
+                      key: const Key('agent-permission'),
+                      open: _permission != null,
+                      warn: d.permission == AgentPermissionMode.bypass,
+                      tooltip: agentPermissionHint(context, d.permission),
+                      onTap: () =>
+                          setState(() => _permission = _above(context)),
+                      children: [
+                        AgentIcon(
+                          agentPermissionGlyph(d.permission),
+                          size: 12,
                           color: d.permission == AgentPermissionMode.bypass
                               ? c.error
                               : c.ink,
-                          height: 1.2,
                         ),
-                      ),
-                    ],
+                        Text(
+                          agentPermissionLabel(context, d.permission),
+                          style: UiText.sans(
+                            11.5,
+                            weight: FontWeight.w500,
+                            color: d.permission == AgentPermissionMode.bypass
+                                ? c.error
+                                : c.ink,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,

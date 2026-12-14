@@ -7,8 +7,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/services/gallery/gallery_filter_service.dart';
 import '../../data/services/opus_battery_history.dart';
-import '../providers/auth_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import '../providers/subscription_provider.dart';
+import '../providers/tips_provider.dart';
 import '../providers/statistics/statistics_provider.dart';
 import '../router/app_router.dart';
 import '../router/gallery_navigation_request.dart';
@@ -61,6 +62,7 @@ class _StatisticsWiringState extends ConsumerState<StatisticsWiring> {
       now: DateTime.now(),
     );
     return StatisticsPage(
+      generated: ref.read(tipJournalProvider).images,
       data: battery == null ? view : view.withBattery(battery),
       actions: StatsActions(
         onRangeChanged: (range) => unawaited(controller.selectRange(range)),

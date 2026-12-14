@@ -8,7 +8,7 @@ import '../../core/rag/rag_maintenance.dart';
 import '../../core/rag/rag_platform.dart';
 import '../../core/rag/rag_settings.dart';
 import '../../core/services/desktop_app_shutdown_service.dart';
-import 'proxy_settings_provider.dart';
+import '../../data/providers/proxy_settings_provider.dart';
 import 'rag_provider.dart';
 
 class RagModelDownloadState {

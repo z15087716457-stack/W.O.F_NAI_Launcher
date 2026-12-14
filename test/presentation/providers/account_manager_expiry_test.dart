@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:nai_launcher/data/models/auth/saved_account.dart';
-import 'package:nai_launcher/presentation/providers/account_manager_provider.dart';
+import 'package:nai_launcher/data/providers/account_manager_provider.dart';
 
 void main() {
   late Directory hiveDir;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_slider.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
@@ -29,12 +30,7 @@ TextStudioActions _noopActions({
   onToggleStoryGroupExclusion,
 }) => TextStudioActions(
   onSelectStory: (_) {},
-  onCreateStory: ({
-    required mode,
-    required title,
-    required opening,
-    engine,
-  }) {},
+  onCreateStory: ({required mode, required title, required opening, engine}) {},
   onCreateFromScenario: (_, {engine}) {},
   onDeleteStory: (_) {},
   onRenameStory: (_) {},
@@ -59,13 +55,8 @@ TextStudioActions _noopActions({
   onToggleIllusCollapsed: (_) {},
   onRemoveIllus: (_) {},
   onSendBlockToImageStudio: (_) {},
-  onAddLorebook: ({
-    required name,
-    required keys,
-    required content,
-    storyId,
-    groupId,
-  }) {},
+  onAddLorebook:
+      ({required name, required keys, required content, storyId, groupId}) {},
   onUpdateLorebook: (_) {},
   onToggleLorebook: (_) {},
   onDeleteLorebook: (_) {},
@@ -83,14 +74,15 @@ TextStudioActions _noopActions({
   onReloadFromDisk: onReloadFromDisk,
   onUpgradeCodexPackToProject: onUpgradeLorebookGroupToProject,
   onToggleStoryLoreGroup: (_, _) {},
-  onUpdateLorebookCategories: ({
-    storyId,
-    groupId,
-    required categories,
-    categoryIcons,
-    renames = const {},
-    deleted = const {},
-  }) {},
+  onUpdateLorebookCategories:
+      ({
+        storyId,
+        groupId,
+        required categories,
+        categoryIcons,
+        renames = const {},
+        deleted = const {},
+      }) {},
   onResetStoryGroupExclusions: onResetStoryGroupExclusions,
   onToggleStoryGroupExclusion: onToggleStoryGroupExclusion,
 );
@@ -198,7 +190,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Codex 3.1 sidebar: 角色与实体库 -> 通用素材库 -> 世界与设定包 (with folder), zero 故事专属 rows
+      // The shared catalog keeps shortcuts before folders, never listing story-local entries.
       final personasRect = tester.getRect(
         find.byKey(const Key('codex-group-personas')),
       );
@@ -208,7 +200,7 @@ void main() {
       final projectRect = tester.getRect(
         find.byKey(const Key('codex-group-shared-grp_proj')),
       );
-      expect(generalRect.top, greaterThan(personasRect.top));
+      expect(personasRect.top, lessThan(projectRect.top));
       expect(generalRect.top, lessThan(projectRect.top));
       expect(find.byKey(const Key('codex-group-story-story_pi')), findsNothing);
       expect(find.text('故事专属'), findsNothing);
@@ -218,7 +210,10 @@ void main() {
         findsOneWidget,
       );
 
-      // 2. Full project pack exposes all 4 subtabs + unified 3-track mixer
+      // Full packs expose four subtabs and the three-track mixer.
+      expect(find.byKey(const Key('codex-subtab-lore')), findsNothing);
+      await tester.tap(find.byKey(const Key('codex-group-shared-grp_proj')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('codex-subtab-lore')), findsOneWidget);
       expect(find.byKey(const Key('codex-subtab-backdrops')), findsOneWidget);
       expect(find.byKey(const Key('codex-subtab-audio')), findsOneWidget);
@@ -234,26 +229,30 @@ void main() {
       expect(find.byKey(const Key('codex-mixer-amb-slider')), findsOneWidget);
       expect(find.byKey(const Key('codex-mixer-sfx-slider')), findsOneWidget);
 
-      final bgmSlider = tester.widget<Slider>(
+      final bgmSlider = tester.widget<UiSlider>(
         find.descendant(
           of: find.byKey(const Key('codex-mixer-bgm-slider')),
-          matching: find.byType(Slider),
+          matching: find.byType(UiSlider),
         ),
       );
       bgmSlider.onChanged?.call(0.9);
       expect(lastBgm, closeTo(0.9, 0.001));
 
       // 3. Lightweight lorebook pack hides empty visual/audio/cast subtabs and offers lossless upgrade
+      await tester.tap(find.byKey(const Key('codex-return')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('codex-group-shared-grp_lore')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('codex-subtab-backdrops')), findsNothing);
       expect(find.byKey(const Key('codex-subtab-audio')), findsNothing);
-      expect(find.text('升级为完整项目'), findsOneWidget);
-      await tester.tap(find.text('升级为完整项目'));
+      expect(find.text('扩展为设定包'), findsOneWidget);
+      await tester.tap(find.text('扩展为设定包'));
       await tester.pump();
       expect(upgradedGroupId, 'grp_lore');
 
       // 4. General asset pool -> 音乐与音频: compact soundboard grid + base/custom switcher + single ? tip + collapsible inspector
+      await tester.tap(find.byKey(const Key('codex-return')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('codex-group-unassigned')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('codex-subtab-audio')));
@@ -322,12 +321,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('规则'), findsOneWidget);
       expect(find.text('势力'), findsNothing);
-      expect(
-        find.byKey(const Key('codex-manage-categories-btn')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('world-categories')), findsOneWidget);
 
-      // 5. Manual reload button in Codex sidebar header triggers onReloadFromDisk
+      // Refresh belongs to the catalog.
+      await tester.tap(find.byKey(const Key('codex-return')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('codex-reload-disk-btn')));
       await tester.pump();
       expect(reloadTapped, isTrue);
@@ -389,40 +387,22 @@ void main() {
         find.byKey(const Key('text-studio-soundscape-sfx-slider')),
         findsOneWidget,
       );
-      // #5: Plain audio terminology (BGM / 环境音 / 音效)
-      expect(find.text('BGM'), findsOneWidget);
+      // The same names and controls as the sound library.
+      expect(find.text('配乐'), findsOneWidget);
       expect(find.text('环境音'), findsOneWidget);
       expect(find.text('音效'), findsOneWidget);
       expect(find.text('持续声场'), findsNothing);
       expect(find.text('瞬发音效'), findsNothing);
 
-      tester
-          .widget<Slider>(
-            find.descendant(
-              of: find.byKey(const Key('text-studio-soundscape-bgm-slider')),
-              matching: find.byType(Slider),
-            ),
-          )
-          .onChanged
-          ?.call(0.4);
-      tester
-          .widget<Slider>(
-            find.descendant(
-              of: find.byKey(const Key('text-studio-soundscape-amb-slider')),
-              matching: find.byType(Slider),
-            ),
-          )
-          .onChanged
-          ?.call(0.5);
-      tester
-          .widget<Slider>(
-            find.descendant(
-              of: find.byKey(const Key('text-studio-soundscape-sfx-slider')),
-              matching: find.byType(Slider),
-            ),
-          )
-          .onChanged
-          ?.call(0.6);
+      for (final (bus, level) in [('bgm', 0.4), ('amb', 0.5), ('sfx', 0.6)]) {
+        final slider = find.descendant(
+          of: find.byKey(Key('text-studio-soundscape-$bus-slider')),
+          matching: find.byType(UiSlider),
+        );
+        final rect = tester.getRect(slider);
+        await tester.tapAt(Offset(rect.left + rect.width * level, rect.center.dy));
+        await tester.pump();
+      }
       expect(bgmSet, closeTo(0.4, 0.001));
       expect(ambSet, closeTo(0.5, 0.001));
       expect(sfxSet, closeTo(0.6, 0.001));

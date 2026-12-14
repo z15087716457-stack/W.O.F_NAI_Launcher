@@ -18,8 +18,8 @@ import 'package:nai_launcher/core/autocomplete/cooccurrence_completion_source.da
 import 'package:nai_launcher/core/autocomplete/tag_catalog_repository.dart';
 import 'package:nai_launcher/core/autocomplete/unified_tag_repository.dart';
 import 'package:nai_launcher/core/tag_expansion/local_tag_expansion_service.dart';
-import 'package:nai_launcher/core/tag_expansion/tag_expansion_providers.dart';
-import 'package:nai_launcher/core/wiki/auto_tag_translation_controller.dart';
+import 'package:nai_launcher/presentation/providers/local_tag_expansion_provider.dart';
+import 'package:nai_launcher/presentation/providers/auto_tag_translation_controller.dart';
 import 'package:nai_launcher/core/wiki/tag_wiki_repository.dart';
 import 'package:nai_launcher/core/wiki/wiki_example_repository.dart';
 import 'package:nai_launcher/presentation/widgets/common/wiki_example_gallery.dart';
@@ -862,6 +862,11 @@ void main() {
         scale: 1.3,
         catalog: _Tags(entries: _uiTags()),
       );
+      await tester.tap(find.byKey(const Key('wiki-compact-outline')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('wiki-outline-intro')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('wiki-outline-intro')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('wiki-reading-button')));
       await tester.pumpAndSettle();
       expect(

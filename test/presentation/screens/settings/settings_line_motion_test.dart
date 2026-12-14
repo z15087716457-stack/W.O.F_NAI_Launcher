@@ -365,7 +365,10 @@ void main() {
       }
       expect(colored, 0);
       expect(drawn, greaterThan(1000));
-      expect(find.byType(ProviderLogo), findsNWidgets(40));
+      expect(
+        find.byType(ProviderLogo),
+        findsNWidgets(ProviderPresetDefaults.selectable.length),
+      );
       expect(tester.takeException(), isNull);
     },
   );

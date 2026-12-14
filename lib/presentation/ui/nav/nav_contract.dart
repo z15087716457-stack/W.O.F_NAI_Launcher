@@ -36,7 +36,27 @@ const navLockedPages = {NavPage.generation, NavPage.settings};
 enum NavWorkspaceMode { image, text }
 
 /// 文本工作区页面。
-enum NavTextPage { writing, stories, lorebook, presets }
+enum NavTextPage {
+  novels,
+  stories,
+  writing,
+  workshop,
+  characters,
+  lorebook,
+  statistics,
+  presets;
+
+  // Presets remain addressable inside shared assets and by old links.
+  static const destinations = [
+    novels,
+    stories,
+    writing,
+    workshop,
+    characters,
+    lorebook,
+    statistics,
+  ];
+}
 
 /// 顶层双工作区状态；为 null 时导航保持原有纯图像形态（兼容现有基准测试）。
 @immutable

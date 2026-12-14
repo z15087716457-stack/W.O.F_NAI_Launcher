@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 
+import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/storage/pill_workspace_storage.dart';
 import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
@@ -16,6 +17,9 @@ import 'package:nai_launcher/presentation/ui/blocks/blocks_instance.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/pills/prompt_pill_editor.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
+
+import '../../../../helpers/light_theme_contrast.dart'
+    show InMemoryLocalStorageService;
 
 /// B1 复现：L2 设置弹窗切「随机抽取」→ 确定 → 设置必须落进工作区状态并
 /// 持久化；重开弹窗仍显示随机。修复前该链路在真实环境静默丢设置。
@@ -48,6 +52,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          localStorageServiceProvider.overrideWithValue(
+            InMemoryLocalStorageService(),
+          ),
           promptBlockLibraryNotifierProvider.overrideWith(
             () => _FakeLibraryNotifier(
               PromptBlockLibraryState(

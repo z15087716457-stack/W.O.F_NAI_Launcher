@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
@@ -12,7 +13,10 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/utils/app_logger.dart';
 import '../models/text_studio/text_studio_models.dart';
+import '../models/writing_studio/writing_studio_models.dart';
 import 'sillytavern_interop_service.dart';
+import 'writing_studio_service.dart' show writingPromptWithFiles;
+part 'text_story_archive.dart';
 
 /// 本地文本工作区快照。
 class TextStudioSnapshot {
@@ -46,6 +50,7 @@ class TextStudioSnapshot {
   final List<TextSamplingPreset> customPresets;
   final List<TextScenarioTemplate> customScenarios;
   final String? lastActiveStoryId;
+
   /// 本次读取因文件缺失（热重载期）或 JSON 损坏/半写入而跳过覆盖的存储槽名称。
   final Set<String> failedStores;
 }
@@ -76,6 +81,19 @@ class TextStudioStorageService {
   final Future<Directory> Function()? _rootDirProvider;
   Future<void> _writeQueue = Future.value();
   final Map<String, String> _knownJsonHashes = {};
+  Set<String> _unreadable = {};
+  final _failedWrites = <String, ({Object Function() encode, String base})>{};
+  int _pending = 0;
+  final saveStatus = ValueNotifier((saving: false, failed: ''));
+
+  String get unreadableFiles => _unreadable.join(', ');
+
+  void _publishStatus() {
+    saveStatus.value = (
+      saving: _pending > 0,
+      failed: {..._unreadable, ..._failedWrites.keys}.join(', '),
+    );
+  }
 
   /// 等待队列中的异步持久化写盘完成。
   Future<void> flush() => _writeQueue;
@@ -87,18 +105,6 @@ class TextStudioStorageService {
       return sha256.convert(bytes).toString();
     } catch (_) {
       return '';
-    }
-  }
-
-  Future<void> _recordCurrentDiskHashes({
-    Set<String> skipFiles = const {},
-  }) async {
-    final dir = await _resolveDir();
-    for (final name in watchedJsonFiles) {
-      if (skipFiles.contains(name)) continue;
-      _knownJsonHashes[name] = await _hashFileIfPresent(
-        File(p.join(dir.path, name)),
-      );
     }
   }
 
@@ -147,14 +153,60 @@ class TextStudioStorageService {
     return File(p.join(dir.path, name));
   }
 
-  Future<void> _enqueueWrite(Future<void> Function() task) {
-    final next = _writeQueue.then((_) => task());
-    _writeQueue = next.then<void>(
-      (_) {},
-      onError: (Object error, StackTrace stack) {
-        AppLogger.e('TextStudio storage write error', error, stack);
-      },
-    );
+  /// 不解码、不覆盖，保留修复前的原始字节。
+  Future<Directory> backupUnreadableFiles() async {
+    final files = _unreadable;
+    final root = await _resolveDir();
+    final backup = await root.createTemp('recovery-');
+    for (final name in files) {
+      await File(p.join(root.path, name)).copy(p.join(backup.path, name));
+    }
+    return backup;
+  }
+
+  /// 每个分库只重试最后一次失败的快照。外部文件已变时保留两边的内容。
+  Future<void> retryFailedWrites() async {
+    await flush();
+    for (final entry in _failedWrites.entries.toList()) {
+      final name = entry.key;
+      if (_unreadable.contains(name)) continue;
+      final hash = await _hashFileIfPresent(await _file(name));
+      if (hash != entry.value.base || _failedWrites[name] != entry.value) {
+        continue;
+      }
+      await _enqueueWrite(name, entry.value.encode);
+    }
+    await flush();
+  }
+
+  Future<void> _enqueueWrite(String name, Object Function() encode) {
+    _pending++;
+    _publishStatus();
+    final next = _writeQueue.then((_) async {
+      if (_unreadable.contains(name)) {
+        throw FileSystemException('Cannot overwrite an unreadable store', name);
+      }
+      await _writeJsonAtomic(name, encode());
+    });
+    _writeQueue = next
+        .then<void>(
+          (_) {
+            _failedWrites.remove(name);
+          },
+          onError: (Object error, StackTrace stack) {
+            if (!_unreadable.contains(name)) {
+              _failedWrites[name] = (
+                encode: encode,
+                base: _knownJsonHashes[name] ?? '',
+              );
+            }
+            AppLogger.e('TextStudio storage write error: $name', error, stack);
+          },
+        )
+        .whenComplete(() {
+          _pending--;
+          _publishStatus();
+        });
     return next;
   }
 
@@ -163,14 +215,9 @@ class TextStudioStorageService {
     final tmp = File('${target.path}.tmp');
     final encoded = const JsonEncoder.withIndent('  ').convert(data);
     final bytes = utf8.encode(encoded);
-    _knownJsonHashes[fileName] = sha256.convert(bytes).toString();
     await tmp.writeAsBytes(bytes, flush: true);
-    if (await target.exists()) {
-      try {
-        await target.delete();
-      } catch (_) {}
-    }
     await tmp.rename(target.path);
+    _knownJsonHashes[fileName] = sha256.convert(bytes).toString();
   }
 
   Future<Directory> resolveStoryWorkspaceDir(String storyId) async {
@@ -181,6 +228,66 @@ class TextStudioStorageService {
       await dir.create(recursive: true);
     }
     return dir;
+  }
+
+  // The transcript retains a content ID only. The same player action can be
+  // retried after a restart without asking the user to pick the files again.
+  Future<File> _inputFile(String storyId, String id) async {
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(id)) {
+      throw const FormatException('Invalid input file ID');
+    }
+    final base = (await resolveStorySessionsDir(storyId)).parent;
+    return File(p.join(base.path, 'inputs', '$id.json'));
+  }
+
+  Future<void> copyTurnFiles(
+    String source,
+    String target,
+    List<TextStoryBlock> blocks,
+  ) async {
+    final ids = blocks
+        .map((block) => block.attachmentId)
+        .whereType<String>()
+        .toSet();
+    for (final id in ids) {
+      final file = await _inputFile(source, id);
+      if (!await file.exists()) continue;
+      final copy = await _inputFile(target, id);
+      await copy.parent.create(recursive: true);
+      await file.copy(copy.path);
+    }
+  }
+
+  Future<String> saveTurnFiles(
+    String storyId,
+    List<WritingAttachment> files,
+  ) async {
+    final prompt = writingPromptWithFiles('', files);
+    final bytes = utf8.encode(
+      jsonEncode({'text': prompt.text, 'images': prompt.images}),
+    );
+    final id = sha256.convert(bytes).toString();
+    final target = await _inputFile(storyId, id);
+    await target.parent.create(recursive: true);
+    await target.writeAsBytes(bytes, flush: true);
+    return id;
+  }
+
+  Future<({String text, List<Map<String, dynamic>>? images})> turnPrompt(
+    TextStory story,
+    String message,
+  ) async {
+    final user = story.blocks.lastOrNull;
+    final id = user != null && user.source.isUserMessage
+        ? user.attachmentId
+        : null;
+    if (id == null) return (text: message, images: null);
+    final file = await _inputFile(story.id, id);
+    final saved = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    return (
+      text: (saved['text'] as String) + message,
+      images: (saved['images'] as List?)?.cast<Map<String, dynamic>>(),
+    );
   }
 
   Future<Directory> resolveStorySessionsDir(String storyId) async {
@@ -216,7 +323,8 @@ class TextStudioStorageService {
     }
     final dir = await resolveStoryAudioDir(storyId);
     final ext = p.extension(sourceFilePath).toLowerCase();
-    final safeExt = const {'.mp3', '.ogg', '.wav', '.flac', '.m4a'}.contains(ext)
+    final safeExt =
+        const {'.mp3', '.ogg', '.wav', '.flac', '.m4a'}.contains(ext)
         ? ext
         : '.ogg';
     final fileName = '$slugId$safeExt';
@@ -385,7 +493,9 @@ class TextStudioStorageService {
     if (await target.exists()) {
       try {
         await target.delete();
-      } catch (_) {}
+      } on FileSystemException {
+        // The source may already have been removed outside the launcher.
+      }
     }
   }
 
@@ -486,7 +596,8 @@ class TextStudioStorageService {
       throw FileSystemException('Audio file not found', sourceFilePath);
     }
     final ext = p.extension(sourceFilePath).toLowerCase();
-    final safeExt = const {'.mp3', '.ogg', '.wav', '.flac', '.m4a'}.contains(ext)
+    final safeExt =
+        const {'.mp3', '.ogg', '.wav', '.flac', '.m4a'}.contains(ext)
         ? ext
         : '.ogg';
     final fileName = '${sanitizeId(slugId)}$safeExt';
@@ -651,7 +762,10 @@ class TextStudioStorageService {
       try {
         await dir.delete(recursive: true);
       } catch (e, s) {
-        AppLogger.w('Failed to delete story local dir: $storyId', 'TEXT_STUDIO');
+        AppLogger.w(
+          'Failed to delete story local dir: $storyId',
+          'TEXT_STUDIO',
+        );
         AppLogger.d('$e\n$s');
       }
     }
@@ -673,306 +787,170 @@ class TextStudioStorageService {
   Future<TextStudioSnapshot> loadAll({
     bool allowSeedStarterStories = true,
   }) async {
-    final storiesFile = await _file('stories.json');
-    final foldersFile = await _file('story_folders.json');
-    final codexFoldersFile = await _file('codex_folders.json');
-    final loreFile = await _file('lorebooks.json');
-    final loreGroupsFile = await _file('lorebook_groups.json');
-    final generalAssetsFile = await _file('general_assets.json');
-    final personasFile = await _file('personas.json');
-    final regexRulesFile = await _file('regex_rules.json');
-    final macrosFile = await _file('director_macros.json');
-    final prefsFile = await _file('prefs.json');
-    final presetsFile = await _file('presets.json');
-    final scenariosFile = await _file('scenarios.json');
-
+    await flush();
+    final dir = await _resolveDir();
     final failedStores = <String>{};
     final failedFiles = <String>{};
+    final missing = <String>{};
 
-    List<TextStory> stories = [];
+    Future<T> load<T>(
+      String name,
+      T fallback,
+      T Function(dynamic) decode, {
+      String? store,
+    }) async {
+      final fileName = '$name.json';
+      final file = File(p.join(dir.path, fileName));
+      try {
+        if (!await file.exists()) {
+          _knownJsonHashes[fileName] = '';
+          missing.add(name);
+          if (name != 'stories' || allowSeedStarterStories) return fallback;
+        } else {
+          // 记录实际读到的字节，包括损坏的版本。恢复为上次好稿也能触发重载。
+          final bytes = await file.readAsBytes();
+          _knownJsonHashes[fileName] = sha256.convert(bytes).toString();
+          return decode(jsonDecode(utf8.decode(bytes)));
+        }
+      } catch (e, stack) {
+        AppLogger.e('Failed to parse text_studio/$name.json', e, stack);
+      }
+      failedFiles.add(fileName);
+      failedStores.add(store ?? name);
+      return fallback;
+    }
+
+    // 列表逐条解析。遇到非对象时整库保留，不能悄悄丢掉该项再覆盖原件。
+    List<T> entries<T>(dynamic raw, T Function(Map<String, dynamic>) parse) =>
+        (raw as List).cast<Map<String, dynamic>>().map(parse).toList();
+
     String? lastActiveId;
-    final storiesExist = await storiesFile.exists();
-    if (storiesExist) {
-      try {
-        final raw = jsonDecode(await storiesFile.readAsString());
-        if (raw is Map<String, dynamic>) {
-          lastActiveId = raw['lastActiveStoryId'] as String?;
-          final items = raw['stories'];
-          if (items is List) {
-            stories = items
-                .whereType<Map<String, dynamic>>()
-                .map(TextStory.fromJson)
-                .toList();
-          } else {
-            failedStores.add('stories');
-            failedFiles.add('stories.json');
-          }
-        } else {
-          failedStores.add('stories');
-          failedFiles.add('stories.json');
-        }
-      } catch (e, s) {
-        failedStores.add('stories');
-        failedFiles.add('stories.json');
-        AppLogger.e('Failed to parse text_studio/stories.json', e, s);
-      }
-    } else if (!allowSeedStarterStories) {
-      // 热重载窗口若 stories.json 因原子替换短暂不可见，禁止误清空内存故事列表
-      failedStores.add('stories');
-      failedFiles.add('stories.json');
-    }
+    var stories = await load<List<TextStory>>('stories', [], (raw) {
+      final object = raw as Map<String, dynamic>;
+      lastActiveId = object['lastActiveStoryId'] as String?;
+      return entries(object['stories'], (item) {
+        final story = TextStory.fromJson(item);
+        final local = item['worldline'];
+        return local == null
+            ? story
+            : story.copyWith(
+                timeline: TextWorldline.fromJson(local as Map<String, dynamic>),
+              );
+      });
+    });
+    final folders = await load<List<TextStoryFolder>>(
+      'story_folders',
+      [],
+      (raw) => entries(
+        raw,
+        TextStoryFolder.fromJson,
+      ).where((f) => f.id.isNotEmpty && f.name.trim().isNotEmpty).toList(),
+      store: 'folders',
+    );
+    folders.sort(
+      (a, b) => a.order == b.order
+          ? a.createdAt.compareTo(b.createdAt)
+          : a.order.compareTo(b.order),
+    );
+    final codexFolders = await load<List<TextCodexFolder>>(
+      'codex_folders',
+      [],
+      (raw) => entries(
+        raw,
+        TextCodexFolder.fromJson,
+      ).where((f) => f.id.isNotEmpty && f.name.trim().isNotEmpty).toList(),
+    );
+    codexFolders.sort(
+      (a, b) => a.order == b.order
+          ? a.createdAt.compareTo(b.createdAt)
+          : a.order.compareTo(b.order),
+    );
+    var lorebooks = await load<List<TextLorebookEntry>>(
+      'lorebooks',
+      [],
+      (raw) => entries(raw, TextLorebookEntry.fromJson),
+    );
+    final lorebookGroups = await load<List<TextLorebookGroup>>(
+      'lorebook_groups',
+      [],
+      (raw) => entries(
+        raw,
+        TextLorebookGroup.fromJson,
+      ).where((g) => g.id.isNotEmpty && g.name.trim().isNotEmpty).toList(),
+    );
+    lorebookGroups.sort(
+      (a, b) => a.order == b.order
+          ? a.createdAt.compareTo(b.createdAt)
+          : a.order.compareTo(b.order),
+    );
+    final generalAssets = await load(
+      'general_assets',
+      TextGeneralAssetPool.empty,
+      (raw) => TextGeneralAssetPool.fromJson(raw as Map<String, dynamic>),
+    );
+    final readingPrefs = await load(
+      'prefs',
+      const TextReadingPrefs(),
+      (raw) => TextReadingPrefs.fromJson(raw as Map<String, dynamic>),
+    );
+    final customPresets = await load<List<TextSamplingPreset>>(
+      'presets',
+      [],
+      (raw) => entries(
+        raw,
+        TextSamplingPreset.fromJson,
+      ).where((e) => e.id.isNotEmpty && e.name.trim().isNotEmpty).toList(),
+    );
+    var customScenarios = await load<List<TextScenarioTemplate>>(
+      'scenarios',
+      [],
+      (raw) => entries(
+        raw,
+        TextScenarioTemplate.fromJson,
+      ).where((e) => e.id.isNotEmpty && e.title.trim().isNotEmpty).toList(),
+    );
+    final personas = await load<List<TextPersona>>(
+      'personas',
+      [],
+      (raw) => entries(
+        raw is Map<String, dynamic> ? raw['personas'] : raw,
+        TextPersona.fromJson,
+      ).where((e) => e.id.isNotEmpty && e.name.trim().isNotEmpty).toList(),
+    );
+    final regexRules = await load<List<TextRegexRule>>(
+      'regex_rules',
+      [],
+      (raw) => entries(
+        raw,
+        TextRegexRule.fromJson,
+      ).where((e) => e.id.isNotEmpty && e.pattern.isNotEmpty).toList(),
+    );
+    final directorMacros = await load<List<TextDirectorMacro>>(
+      'director_macros',
+      List.of(TextDirectorMacro.defaults),
+      (raw) => entries(
+        raw,
+        TextDirectorMacro.fromJson,
+      ).where((e) => e.id.isNotEmpty && e.label.trim().isNotEmpty).toList(),
+      store: 'macros',
+    );
 
-    List<TextStoryFolder> folders = [];
-    if (await foldersFile.exists()) {
-      try {
-        final raw = jsonDecode(await foldersFile.readAsString());
-        if (raw is List) {
-          folders = raw
-              .whereType<Map<String, dynamic>>()
-              .map(TextStoryFolder.fromJson)
-              .where((f) => f.id.isNotEmpty && f.name.trim().isNotEmpty)
-              .toList();
-          folders.sort((a, b) {
-            final c = a.order.compareTo(b.order);
-            return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
-          });
-        } else {
-          failedStores.add('folders');
-          failedFiles.add('story_folders.json');
-        }
-      } catch (e, s) {
-        failedStores.add('folders');
-        failedFiles.add('story_folders.json');
-        AppLogger.e('Failed to parse text_studio/story_folders.json', e, s);
-      }
-    }
-
-    List<TextCodexFolder> codexFolders = [];
-    if (await codexFoldersFile.exists()) {
-      try {
-        final raw = jsonDecode(await codexFoldersFile.readAsString());
-        if (raw is List) {
-          codexFolders = raw
-              .whereType<Map<String, dynamic>>()
-              .map(TextCodexFolder.fromJson)
-              .where((f) => f.id.isNotEmpty && f.name.trim().isNotEmpty)
-              .toList();
-          codexFolders.sort((a, b) {
-            final c = a.order.compareTo(b.order);
-            return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
-          });
-        } else {
-          failedStores.add('codex_folders');
-          failedFiles.add('codex_folders.json');
-        }
-      } catch (e, s) {
-        failedStores.add('codex_folders');
-        failedFiles.add('codex_folders.json');
-        AppLogger.e('Failed to parse text_studio/codex_folders.json', e, s);
-      }
-    }
-
-    List<TextLorebookEntry> lorebooks = [];
-    if (await loreFile.exists()) {
-      try {
-        final raw = jsonDecode(await loreFile.readAsString());
-        if (raw is List) {
-          lorebooks = raw
-              .whereType<Map<String, dynamic>>()
-              .map(TextLorebookEntry.fromJson)
-              .toList();
-        } else {
-          failedStores.add('lorebooks');
-          failedFiles.add('lorebooks.json');
-        }
-      } catch (e, s) {
-        failedStores.add('lorebooks');
-        failedFiles.add('lorebooks.json');
-        AppLogger.e('Failed to parse text_studio/lorebooks.json', e, s);
-      }
-    }
-
-    List<TextLorebookGroup> lorebookGroups = [];
-    if (await loreGroupsFile.exists()) {
-      try {
-        final raw = jsonDecode(await loreGroupsFile.readAsString());
-        if (raw is List) {
-          lorebookGroups = raw
-              .whereType<Map<String, dynamic>>()
-              .map(TextLorebookGroup.fromJson)
-              .where((g) => g.id.isNotEmpty && g.name.trim().isNotEmpty)
-              .toList();
-          lorebookGroups.sort((a, b) {
-            final c = a.order.compareTo(b.order);
-            return c != 0 ? c : a.createdAt.compareTo(b.createdAt);
-          });
-        } else {
-          failedStores.add('lorebook_groups');
-          failedFiles.add('lorebook_groups.json');
-        }
-      } catch (e, s) {
-        failedStores.add('lorebook_groups');
-        failedFiles.add('lorebook_groups.json');
-        AppLogger.e('Failed to parse text_studio/lorebook_groups.json', e, s);
-      }
-    }
-
-    var generalAssets = TextGeneralAssetPool.empty;
-    if (await generalAssetsFile.exists()) {
-      try {
-        final raw = jsonDecode(await generalAssetsFile.readAsString());
-        if (raw is Map<String, dynamic>) {
-          generalAssets = TextGeneralAssetPool.fromJson(raw);
-        } else {
-          failedStores.add('general_assets');
-          failedFiles.add('general_assets.json');
-        }
-      } catch (e, s) {
-        failedStores.add('general_assets');
-        failedFiles.add('general_assets.json');
-        AppLogger.e('Failed to parse text_studio/general_assets.json', e, s);
-      }
-    }
-
-    var readingPrefs = const TextReadingPrefs();
-    if (await prefsFile.exists()) {
-      try {
-        final raw = jsonDecode(await prefsFile.readAsString());
-        if (raw is Map<String, dynamic>) {
-          readingPrefs = TextReadingPrefs.fromJson(raw);
-        } else {
-          failedStores.add('prefs');
-          failedFiles.add('prefs.json');
-        }
-      } catch (e, s) {
-        failedStores.add('prefs');
-        failedFiles.add('prefs.json');
-        AppLogger.e('Failed to parse text_studio/prefs.json', e, s);
-      }
-    }
-
-    List<TextSamplingPreset> customPresets = [];
-    if (await presetsFile.exists()) {
-      try {
-        final raw = jsonDecode(await presetsFile.readAsString());
-        if (raw is List) {
-          customPresets = raw
-              .whereType<Map<String, dynamic>>()
-              .map(TextSamplingPreset.fromJson)
-              .where((e) => e.id.isNotEmpty && e.name.trim().isNotEmpty)
-              .toList();
-        } else {
-          failedStores.add('presets');
-          failedFiles.add('presets.json');
-        }
-      } catch (e, s) {
-        failedStores.add('presets');
-        failedFiles.add('presets.json');
-        AppLogger.e('Failed to parse text_studio/presets.json', e, s);
-      }
-    }
-
-    List<TextScenarioTemplate> customScenarios = [];
-    final scenariosExist = await scenariosFile.exists();
-    if (scenariosExist) {
-      try {
-        final raw = jsonDecode(await scenariosFile.readAsString());
-        if (raw is List) {
-          customScenarios = raw
-              .whereType<Map<String, dynamic>>()
-              .map(TextScenarioTemplate.fromJson)
-              .where((e) => e.id.isNotEmpty && e.title.trim().isNotEmpty)
-              .toList();
-        } else {
-          failedStores.add('scenarios');
-          failedFiles.add('scenarios.json');
-        }
-      } catch (e, s) {
-        failedStores.add('scenarios');
-        failedFiles.add('scenarios.json');
-        AppLogger.e('Failed to parse text_studio/scenarios.json', e, s);
-      }
-    } else if (allowSeedStarterStories) {
-      // 首次初始化写入默认示例剧本，后续完全以 scenarios.json 为准（用户可自由编辑或全删，重启不再复活）
-      customScenarios = List<TextScenarioTemplate>.of(builtInScenarios);
+    _unreadable = failedFiles;
+    _publishStatus();
+    if (allowSeedStarterStories && missing.contains('scenarios')) {
+      customScenarios = List.of(builtInScenarios);
       await saveCustomScenarios(customScenarios);
     }
 
-    List<TextPersona> personas = [];
-    if (await personasFile.exists()) {
-      try {
-        final raw = jsonDecode(await personasFile.readAsString());
-        final items = raw is List
-            ? raw
-            : (raw is Map<String, dynamic> ? raw['personas'] as List? : null);
-        if (items != null) {
-          personas = items
-              .whereType<Map<String, dynamic>>()
-              .map(TextPersona.fromJson)
-              .where((e) => e.id.isNotEmpty && e.name.trim().isNotEmpty)
-              .toList();
-        } else {
-          failedStores.add('personas');
-          failedFiles.add('personas.json');
-        }
-      } catch (e, s) {
-        failedStores.add('personas');
-        failedFiles.add('personas.json');
-        AppLogger.e('Failed to parse text_studio/personas.json', e, s);
-      }
-    }
-
-    List<TextRegexRule> regexRules = [];
-    if (await regexRulesFile.exists()) {
-      try {
-        final raw = jsonDecode(await regexRulesFile.readAsString());
-        if (raw is List) {
-          regexRules = raw
-              .whereType<Map<String, dynamic>>()
-              .map(TextRegexRule.fromJson)
-              .where((e) => e.id.isNotEmpty && e.pattern.isNotEmpty)
-              .toList();
-        } else {
-          failedStores.add('regex_rules');
-          failedFiles.add('regex_rules.json');
-        }
-      } catch (e, s) {
-        failedStores.add('regex_rules');
-        failedFiles.add('regex_rules.json');
-        AppLogger.e('Failed to parse text_studio/regex_rules.json', e, s);
-      }
-    }
-
-    List<TextDirectorMacro> directorMacros = List.of(TextDirectorMacro.defaults);
-    if (await macrosFile.exists()) {
-      try {
-        final raw = jsonDecode(await macrosFile.readAsString());
-        if (raw is List) {
-          directorMacros = raw
-              .whereType<Map<String, dynamic>>()
-              .map(TextDirectorMacro.fromJson)
-              .where((e) => e.id.isNotEmpty && e.label.trim().isNotEmpty)
-              .toList();
-        } else {
-          failedStores.add('macros');
-          failedFiles.add('director_macros.json');
-        }
-      } catch (e, s) {
-        failedStores.add('macros');
-        failedFiles.add('director_macros.json');
-        AppLogger.e('Failed to parse text_studio/director_macros.json', e, s);
-      }
-    }
-
     // 首次进入文本工作区时提供一组可直接开玩的本地示例故事与世界书（热重载期禁止回种）
-    if (allowSeedStarterStories && stories.isEmpty && !storiesExist) {
+    if (allowSeedStarterStories && missing.contains('stories')) {
       stories = buildDefaultStarterStories();
-      if (lorebooks.isEmpty && !await loreFile.exists()) {
-        lorebooks = buildDefaultStarterLorebooks();
-      }
       lastActiveId = stories.first.id;
       await saveStories(stories, lastActiveStoryId: lastActiveId);
-      await saveLorebooks(lorebooks);
+      if (missing.contains('lorebooks')) {
+        lorebooks = buildDefaultStarterLorebooks();
+        await saveLorebooks(lorebooks);
+      }
     }
 
     // 兼容旧版初始存档：若内置《雾港钟楼》示例世界书词条落盘时未绑定 storyId，自动归位防止跨故事串台
@@ -998,8 +976,6 @@ class TextStudioStorageService {
       await saveLorebooks(lorebooks);
     }
 
-    await _recordCurrentDiskHashes(skipFiles: failedFiles);
-
     return TextStudioSnapshot(
       stories: List.unmodifiable(stories),
       folders: List.unmodifiable(folders),
@@ -1018,29 +994,43 @@ class TextStudioStorageService {
     );
   }
 
+  // A first reply or the first turn off a historical point is provisional.
+  // Capture the committed view at enqueue time, before an async writer can
+  // see a later turn. Unrelated stories and shared lore are still writable.
+  WorldRestore? pendingWorldTurn;
+
   Future<void> saveStories(
     List<TextStory> stories, {
     String? lastActiveStoryId,
-  }) => _enqueueWrite(
-    () => _writeJsonAtomic('stories.json', {
-      'version': 2,
-      'lastActiveStoryId': lastActiveStoryId,
-      'stories': stories.map((s) => s.toJson()).toList(),
-    }),
-  );
+  }) {
+    final previous = pendingWorldTurn?.story;
+    final committed = previous == null
+        ? stories
+        : [for (final s in stories) s.id == previous.id ? previous : s];
+    return _enqueueWrite(
+      'stories.json',
+      () => {
+        'version': 2,
+        'lastActiveStoryId': lastActiveStoryId,
+        'stories': [
+          for (final s in committed)
+            {
+              ...s.toJson(),
+              if (!s.timeline.isEmpty) 'worldline': s.timeline.toJson(),
+            },
+        ],
+      },
+    );
+  }
 
   Future<void> saveFolders(List<TextStoryFolder> folders) => _enqueueWrite(
-    () => _writeJsonAtomic(
-      'story_folders.json',
-      folders.map((f) => f.toJson()).toList(),
-    ),
+    'story_folders.json',
+    () => folders.map((f) => f.toJson()).toList(),
   );
 
   Future<void> saveCodexFolders(List<TextCodexFolder> folders) => _enqueueWrite(
-    () => _writeJsonAtomic(
-      'codex_folders.json',
-      folders.map((f) => f.toJson()).toList(),
-    ),
+    'codex_folders.json',
+    () => folders.map((f) => f.toJson()).toList(),
   );
 
   /// 估算本地音频文件的响度归一化建议增益（dB，范围 -12.0 ~ +6.0）：
@@ -1126,64 +1116,53 @@ class TextStudioStorageService {
     }
   }
 
-  Future<void> saveLorebooks(List<TextLorebookEntry> entries) => _enqueueWrite(
-    () => _writeJsonAtomic(
+  Future<void> saveLorebooks(List<TextLorebookEntry> entries) {
+    final pending = pendingWorldTurn;
+    final saved = pending == null ? entries : pending.withLocalLore(entries);
+    return _enqueueWrite(
       'lorebooks.json',
-      entries.map((e) => e.toJson()).toList(),
-    ),
-  );
+      () => saved.map((e) => e.toJson()).toList(),
+    );
+  }
 
   Future<void> saveLorebookGroups(List<TextLorebookGroup> groups) =>
       _enqueueWrite(
-        () => _writeJsonAtomic(
-          'lorebook_groups.json',
-          groups.map((e) => e.toJson()).toList(),
-        ),
+        'lorebook_groups.json',
+        () => groups.map((e) => e.toJson()).toList(),
       );
 
-  Future<void> saveGeneralAssets(TextGeneralAssetPool pool) => _enqueueWrite(
-    () => _writeJsonAtomic('general_assets.json', pool.toJson()),
-  );
+  Future<void> saveGeneralAssets(TextGeneralAssetPool pool) =>
+      _enqueueWrite('general_assets.json', () => pool.toJson());
 
   Future<void> saveReadingPrefs(TextReadingPrefs prefs) =>
-      _enqueueWrite(() => _writeJsonAtomic('prefs.json', prefs.toJson()));
+      _enqueueWrite('prefs.json', () => prefs.toJson());
 
   Future<void> saveCustomPresets(List<TextSamplingPreset> presets) =>
       _enqueueWrite(
-        () => _writeJsonAtomic(
-          'presets.json',
-          presets.map((e) => e.toJson()).toList(),
-        ),
+        'presets.json',
+        () => presets.map((e) => e.toJson()).toList(),
       );
 
   Future<void> saveCustomScenarios(List<TextScenarioTemplate> scenarios) =>
       _enqueueWrite(
-        () => _writeJsonAtomic(
-          'scenarios.json',
-          scenarios.map((e) => e.toJson()).toList(),
-        ),
+        'scenarios.json',
+        () => scenarios.map((e) => e.toJson()).toList(),
       );
 
   Future<void> savePersonas(List<TextPersona> personas) => _enqueueWrite(
-    () => _writeJsonAtomic(
-      'personas.json',
-      personas.map((e) => e.toJson()).toList(),
-    ),
+    'personas.json',
+    () => personas.map((e) => e.toJson()).toList(),
   );
 
   Future<void> saveRegexRules(List<TextRegexRule> rules) => _enqueueWrite(
-    () => _writeJsonAtomic(
-      'regex_rules.json',
-      rules.map((e) => e.toJson()).toList(),
-    ),
+    'regex_rules.json',
+    () => rules.map((e) => e.toJson()).toList(),
   );
 
   Future<void> saveDirectorMacros(List<TextDirectorMacro> macros) =>
       _enqueueWrite(
-        () => _writeJsonAtomic(
-          'director_macros.json',
-          macros.map((e) => e.toJson()).toList(),
-        ),
+        'director_macros.json',
+        () => macros.map((e) => e.toJson()).toList(),
       );
 
   Future<Directory> _resolveCoversDir() async {
@@ -1197,7 +1176,9 @@ class TextStudioStorageService {
 
   Future<String> saveCoverBytes(String fileName, Uint8List bytes) async {
     final dir = await _resolveCoversDir();
-    final safeName = p.basename(fileName).replaceAll(RegExp(r'[^a-zA-Z0-9._\-]'), '_');
+    final safeName = p
+        .basename(fileName)
+        .replaceAll(RegExp(r'[^a-zA-Z0-9._\-]'), '_');
     final file = File(p.join(dir.path, safeName));
     await file.writeAsBytes(bytes, flush: true);
     return file.path;
@@ -1225,9 +1206,14 @@ class TextStudioStorageService {
       if (srcPath == null || srcPath.trim().isEmpty) return null;
       final src = File(srcPath);
       if (!await src.exists()) return null;
-      final ext = p.extension(src.path).isNotEmpty ? p.extension(src.path) : '.jsonl';
+      final ext = p.extension(src.path).isNotEmpty
+          ? p.extension(src.path)
+          : '.jsonl';
       final dst = File(
-        p.join(targetDir.path, '${prefix}_${DateTime.now().millisecondsSinceEpoch}$ext'),
+        p.join(
+          targetDir.path,
+          '${prefix}_${DateTime.now().millisecondsSinceEpoch}$ext',
+        ),
       );
       await src.copy(dst.path);
       return dst.path;
@@ -1242,278 +1228,105 @@ class TextStudioStorageService {
   String exportWorldInfoJson(
     List<TextLorebookEntry> entries, {
     String name = 'W.O.F Lorebook',
-  }) => const JsonEncoder.withIndent('  ').convert(
-    SillyTavernInteropService.exportWorldInfoJson(entries, name: name),
-  );
+  }) => const JsonEncoder.withIndent(
+    '  ',
+  ).convert(SillyTavernInteropService.exportWorldInfoJson(entries, name: name));
 
   /// 导出单篇故事为 JSON 文本（兼容 `.story`）。
   String exportStoryJson(TextStory story) =>
-      const JsonEncoder.withIndent('  ').convert(story.toJson());
+      const JsonEncoder.withIndent('  ').convert(story.portableCopy().toJson());
 
-  /// 导出单篇故事为 JSON 文本，剥离本机会话路径并一并内嵌故事专属舞台/音频资产及引用角色，供跨设备无损迁移。
   Future<String> exportStoryBundleJson(
     TextStory story, {
     List<TextPersona> personas = const [],
+    StoryTransferReport? report,
   }) async {
-    final map = Map<String, dynamic>.from(story.toJson());
-    // 剥离本机路径与会话内部指针，防止泄露用户名路径或指向异机不存在的会话文件
-    map.remove('piSessionFile');
-    map.remove('boardAgentSessionFile');
-    map.remove('piSentContextDigests');
-    map.remove('folderId');
-    map.remove('attachedLoreGroupIds');
-    map.remove('attachedGroupExclusions');
-    final rawBlocks = map['blocks'];
-    if (rawBlocks is List) {
-      map['blocks'] = [
-        for (final item in rawBlocks)
-          if (item is Map<String, dynamic>)
-            (Map<String, dynamic>.from(item)
-              ..remove('branchPiEntryIds')
-              ..remove('piUserEntryId'))
-          else
-            item,
-      ];
-    }
-    final rawCards = map['boardCards'];
-    if (rawCards is List) {
-      map['boardCards'] = [
-        for (final item in rawCards)
-          if (item is Map<String, dynamic>)
-            (Map<String, dynamic>.from(item)..remove('forgeSessionFile'))
-          else
-            item,
-      ];
-    }
-    final rawCompactions = map['compactions'];
-    if (rawCompactions is List) {
-      map['compactions'] = [
-        for (final item in rawCompactions)
-          if (item is Map<String, dynamic>)
-            (Map<String, dynamic>.from(item)
-              ..remove('piEntryId')
-              ..remove('piParentEntryId'))
-          else
-            item,
-      ];
-    }
-
-    final base = await _resolveDir();
-    var totalBytes = 0;
-    const maxTotalBytes = 40 * 1024 * 1024;
-    const maxFileBytes = 12 * 1024 * 1024;
-
-    if (story.hasVisualStageAssets) {
-      final dir = Directory(
-        p.join(base.path, 'stories', sanitizeId(story.id), 'stage_assets'),
-      );
-      if (await dir.exists()) {
-        final needed = <String>{
-          for (final b in story.stageBackdrops)
-            if (b.fileName.isNotEmpty) p.basename(b.fileName),
-          for (final e in story.stageEntities)
-            for (final f in e.referencedFileNames) p.basename(f),
-        };
-        final embedded = <String, String>{};
-        for (final fileName in needed) {
-          final file = File(p.join(dir.path, fileName));
-          if (!await file.exists()) continue;
-          final bytes = await file.readAsBytes();
-          if (bytes.length > maxFileBytes ||
-              totalBytes + bytes.length > maxTotalBytes) {
-            continue;
-          }
-          totalBytes += bytes.length;
-          embedded[fileName] = base64Encode(bytes);
-        }
-        if (embedded.isNotEmpty) {
-          map['embeddedStageAssets'] = embedded;
-        }
+    final media = report ?? StoryTransferReport();
+    final map = story.portableCopy().toJson();
+    final root = (await _resolveDir()).path;
+    final local = p.join(root, 'stories', sanitizeId(story.id));
+    final stage = await media._pack(
+      Directory(p.join(local, 'stage_assets')),
+      _stageFiles(story),
+    );
+    final audio = await media._pack(
+      Directory(p.join(local, 'audio')),
+      _audioFiles(story),
+    );
+    if (stage.isNotEmpty) map['embeddedStageAssets'] = stage;
+    if (audio.isNotEmpty) map['embeddedAudioAssets'] = audio;
+    final ids = _castIds(story);
+    final cast = personas.where((e) => ids.contains(e.id)).toList();
+    media.unavailable.addAll(ids.difference(cast.map((e) => e.id).toSet()));
+    if (cast.isNotEmpty) {
+      map['embeddedPersonas'] = cast.map((e) => e.toJson()).toList();
+      final portraits = <String, String>{};
+      for (final persona in cast) {
+        final dir = Directory(p.join(root, 'personas', sanitizeId(persona.id)));
+        portraits.addAll(
+          await media._pack(
+            dir,
+            _personaFiles(persona),
+            prefix: '${persona.id}/',
+          ),
+        );
       }
+      if (portraits.isNotEmpty) map['embeddedPersonaAssets'] = portraits;
     }
-
-    if (story.customAudioEntries.isNotEmpty) {
-      final audioDir = Directory(
-        p.join(base.path, 'stories', sanitizeId(story.id), 'audio'),
-      );
-      if (await audioDir.exists()) {
-        final neededAudio = <String>{
-          for (final a in story.customAudioEntries)
-            if (a.fileName.isNotEmpty) p.basename(a.fileName),
-        };
-        final embeddedAudio = <String, String>{};
-        for (final fileName in neededAudio) {
-          final file = File(p.join(audioDir.path, fileName));
-          if (!await file.exists()) continue;
-          final bytes = await file.readAsBytes();
-          if (bytes.length > maxFileBytes ||
-              totalBytes + bytes.length > maxTotalBytes) {
-            continue;
-          }
-          totalBytes += bytes.length;
-          embeddedAudio[fileName] = base64Encode(bytes);
-        }
-        if (embeddedAudio.isNotEmpty) {
-          map['embeddedAudioAssets'] = embeddedAudio;
-        }
-      }
-    }
-
-    // 收集该故事绑定主角与已挂载参演角色/实体，一并打包以便跨设备还原零拷贝角色库资产
-    if (personas.isNotEmpty) {
-      final refIds = <String>{
-        if (story.personaId != null && story.personaId!.isNotEmpty)
-          story.personaId!,
-        ...story.mountedPersonaIds,
-      };
-      final referencedPersonas = personas
-          .where((p) => refIds.contains(p.id))
-          .toList(growable: false);
-      if (referencedPersonas.isNotEmpty) {
-        map['embeddedPersonas'] = referencedPersonas
-            .map((e) => e.toJson())
-            .toList(growable: false);
-        final embeddedPersonaAssets = <String, String>{};
-        for (final persona in referencedPersonas) {
-          final pDir = Directory(
-            p.join(base.path, 'personas', sanitizeId(persona.id)),
-          );
-          if (!await pDir.exists()) continue;
-          for (final fileName in persona.referencedAssetFileNames) {
-            final cleanName = p.basename(fileName);
-            final file = File(p.join(pDir.path, cleanName));
-            if (!await file.exists()) continue;
-            final bytes = await file.readAsBytes();
-            if (bytes.length > maxFileBytes ||
-                totalBytes + bytes.length > maxTotalBytes) {
-              continue;
-            }
-            totalBytes += bytes.length;
-            embeddedPersonaAssets['${persona.id}/$cleanName'] = base64Encode(
-              bytes,
-            );
-          }
-        }
-        if (embeddedPersonaAssets.isNotEmpty) {
-          map['embeddedPersonaAssets'] = embeddedPersonaAssets;
-        }
-      }
-    }
-
     return const JsonEncoder.withIndent('  ').convert(map);
   }
 
-  /// 导入 `.story` JSON 时解包其中内嵌的 `embeddedStageAssets` 至目标故事资产目录。
   Future<int> restoreEmbeddedStageAssets(
     String storyId,
-    Map<String, dynamic> rawJson,
-  ) async {
-    final rawMap = rawJson['embeddedStageAssets'];
-    if (rawMap is! Map) return 0;
-    final dir = await resolveStoryStageAssetsDir(storyId);
-    var written = 0;
-    const maxFileBytes = 12 * 1024 * 1024;
-    for (final entry in rawMap.entries) {
-      final rawName = entry.key.toString().trim();
-      final baseName = p.basename(rawName);
-      if (baseName.isEmpty ||
-          baseName != rawName ||
-          baseName.contains('..') ||
-          !RegExp(r'^[a-zA-Z0-9._\-]+$').hasMatch(baseName)) {
-        continue;
-      }
-      final b64 = entry.value?.toString();
-      if (b64 == null || b64.isEmpty) continue;
-      try {
-        final bytes = base64Decode(b64);
-        if (bytes.isEmpty || bytes.length > maxFileBytes) continue;
-        final dst = File(p.join(dir.path, baseName));
-        await dst.writeAsBytes(bytes, flush: true);
-        written++;
-      } catch (_) {}
-    }
-    return written;
-  }
+    Map<String, dynamic> rawJson, {
+    StoryTransferReport? report,
+    TextStory? story,
+  }) => (report ?? StoryTransferReport())._restore(
+    rawJson['embeddedStageAssets'],
+    () => resolveStoryStageAssetsDir(storyId),
+    names: story == null ? null : _stageFiles(story),
+  );
 
-  /// 导入 `.story` JSON 时解包其中内嵌的 `embeddedAudioAssets` 至目标故事音频目录。
   Future<int> restoreEmbeddedAudioAssets(
     String storyId,
-    Map<String, dynamic> rawJson,
-  ) async {
-    final rawMap = rawJson['embeddedAudioAssets'];
-    if (rawMap is! Map) return 0;
-    final dir = await resolveStoryAudioDir(storyId);
-    var written = 0;
-    const maxFileBytes = 12 * 1024 * 1024;
-    for (final entry in rawMap.entries) {
-      final rawName = entry.key.toString().trim();
-      final baseName = p.basename(rawName);
-      if (baseName.isEmpty ||
-          baseName != rawName ||
-          baseName.contains('..') ||
-          !RegExp(r'^[a-zA-Z0-9._\-]+$').hasMatch(baseName)) {
-        continue;
-      }
-      final b64 = entry.value?.toString();
-      if (b64 == null || b64.isEmpty) continue;
-      try {
-        final bytes = base64Decode(b64);
-        if (bytes.isEmpty || bytes.length > maxFileBytes) continue;
-        final dst = File(p.join(dir.path, baseName));
-        await dst.writeAsBytes(bytes, flush: true);
-        written++;
-      } catch (_) {}
-    }
-    return written;
-  }
+    Map<String, dynamic> rawJson, {
+    StoryTransferReport? report,
+    TextStory? story,
+  }) => (report ?? StoryTransferReport())._restore(
+    rawJson['embeddedAudioAssets'],
+    () => resolveStoryAudioDir(storyId),
+    names: story == null ? null : _audioFiles(story),
+  );
 
-  /// 导入 `.story` JSON 时解包内嵌的全局角色/实体及其 PNG 资产（不覆盖本地已有同 ID 档案）。
+  /// Existing character profiles and artwork belong to the receiving library.
   Future<List<TextPersona>> restoreEmbeddedPersonas(
     Map<String, dynamic> rawJson, {
     required Set<String> existingPersonaIds,
+    StoryTransferReport? report,
+    TextStory? story,
   }) async {
-    final rawList = rawJson['embeddedPersonas'];
-    if (rawList is! List || rawList.isEmpty) return const [];
+    final media = report ?? StoryTransferReport();
+    final raw = rawJson['embeddedPersonas'];
     final added = <TextPersona>[];
-    final addedIds = <String>{};
-    for (final item in rawList) {
-      if (item is! Map<String, dynamic>) continue;
-      final parsed = TextPersona.fromJson(item);
-      if (parsed.id.isEmpty ||
-          existingPersonaIds.contains(parsed.id) ||
-          !addedIds.add(parsed.id)) {
-        continue;
-      }
-      added.add(parsed.copyWith(isDefault: false));
-    }
-    if (added.isEmpty) return const [];
-
-    final rawAssets = rawJson['embeddedPersonaAssets'];
-    if (rawAssets is Map) {
-      const maxFileBytes = 12 * 1024 * 1024;
-      for (final entry in rawAssets.entries) {
-        final key = entry.key.toString().trim();
-        final slash = key.indexOf('/');
-        if (slash <= 0 || slash >= key.length - 1) continue;
-        final pid = key.substring(0, slash).trim();
-        final rawFile = key.substring(slash + 1).trim();
-        if (!addedIds.contains(pid)) continue;
-        final baseName = p.basename(rawFile);
-        if (baseName.isEmpty ||
-            baseName != rawFile ||
-            baseName.contains('..') ||
-            !RegExp(r'^[a-zA-Z0-9._\-]+$').hasMatch(baseName)) {
-          continue;
+    final known = {...existingPersonaIds};
+    if (raw is List) {
+      for (final item in raw.whereType<Map<String, dynamic>>()) {
+        final persona = TextPersona.fromJson(item);
+        if (persona.id.isNotEmpty && known.add(persona.id)) {
+          added.add(persona.copyWith(isDefault: false));
         }
-        final b64 = entry.value?.toString();
-        if (b64 == null || b64.isEmpty) continue;
-        try {
-          final bytes = base64Decode(b64);
-          if (bytes.isEmpty || bytes.length > maxFileBytes) continue;
-          final dir = await resolvePersonaAssetsDir(pid);
-          await File(p.join(dir.path, baseName)).writeAsBytes(bytes, flush: true);
-        } catch (_) {}
       }
+    }
+    if (story != null) {
+      media.unavailable.addAll(_castIds(story).difference(known));
+    }
+    for (final persona in added) {
+      await media._restore(
+        rawJson['embeddedPersonaAssets'],
+        () => resolvePersonaAssetsDir(persona.id),
+        names: _personaFiles(persona),
+        prefix: '${persona.id}/',
+      );
     }
     return List.unmodifiable(added);
   }
@@ -1521,7 +1334,9 @@ class TextStudioStorageService {
   /// 导出单个角色/实体及全部头像、立绘差分 PNG 为便携角色包（`.charpack` / `.json`）。
   Future<String> exportPersonaBundleJson(TextPersona persona) async {
     final base = await _resolveDir();
-    final dir = Directory(p.join(base.path, 'personas', sanitizeId(persona.id)));
+    final dir = Directory(
+      p.join(base.path, 'personas', sanitizeId(persona.id)),
+    );
     final embedded = <String, String>{};
     var totalBytes = 0;
     const maxTotalBytes = 32 * 1024 * 1024;
@@ -1560,12 +1375,9 @@ class TextStudioStorageService {
         : (decoded.containsKey('name') ? decoded : null);
     if (charMap == null) return null;
     final now = DateTime.now();
-    final parsed = TextPersona.fromJson(charMap).copyWith(
-      id: newId,
-      isDefault: false,
-      createdAt: now,
-      updatedAt: now,
-    );
+    final parsed = TextPersona.fromJson(
+      charMap,
+    ).copyWith(id: newId, isDefault: false, createdAt: now, updatedAt: now);
     if (parsed.name.trim().isEmpty) return null;
     final rawAssets = decoded['assets'];
     if (rawAssets is Map && rawAssets.isNotEmpty) {
@@ -1585,7 +1397,9 @@ class TextStudioStorageService {
         try {
           final bytes = base64Decode(b64);
           if (bytes.isEmpty || bytes.length > maxFileBytes) continue;
-          await File(p.join(dir.path, baseName)).writeAsBytes(bytes, flush: true);
+          await File(
+            p.join(dir.path, baseName),
+          ).writeAsBytes(bytes, flush: true);
         } catch (_) {}
       }
     }
@@ -1636,8 +1450,7 @@ class TextStudioStorageService {
         modelId: TextModels.xialongV1,
         genre: '都市奇幻, 轻小说',
         tags: '雨夜, 便利店, 日常悬疑',
-        memory:
-            '位于老城区坂道尽头的 24 小时便利店，每逢梅雨季凌晨两点都会迎来一位带着旧电车硬币的少女。',
+        memory: '位于老城区坂道尽头的 24 小时便利店，每逢梅雨季凌晨两点都会迎来一位带着旧电车硬币的少女。',
         authorsNote: '[ 细腻克制的都市轻小说文风，注重光影、雨声与对话节奏。 ]',
         blocks: [
           TextStoryBlock(
@@ -1662,8 +1475,7 @@ class TextStudioStorageService {
       category: '地点',
       iconName: 'clock',
       keys: ['潮汐钟楼', '钟楼', '铜摆', '配重井'],
-      content:
-          '矗立在白礁港防波堤尽头的百年石塔，内部装有巨大的海潮共鸣铜摆。每逢大潮，守夜人必须校准齿轮以抵消海底遗迹传来的次声波共振。',
+      content: '矗立在白礁港防波堤尽头的百年石塔，内部装有巨大的海潮共鸣铜摆。每逢大潮，守夜人必须校准齿轮以抵消海底遗迹传来的次声波共振。',
       storyId: 'starter_adv_clocktower',
     ),
     TextLorebookEntry(
@@ -1672,8 +1484,7 @@ class TextStudioStorageService {
       category: '角色',
       iconName: 'person',
       keys: ['林雾', '守夜人'],
-      content:
-          '二十六岁，黑发微乱，常穿深灰防水帆布大衣。性格冷静寡言，对机械声响极其敏感，右耳后有一道早年修钟时留下的细疤。',
+      content: '二十六岁，黑发微乱，常穿深灰防水帆布大衣。性格冷静寡言，对机械声响极其敏感，右耳后有一道早年修钟时留下的细疤。',
       storyId: 'starter_adv_clocktower',
     ),
     TextLorebookEntry(
@@ -1682,8 +1493,7 @@ class TextStudioStorageService {
       category: '道具',
       iconName: 'key',
       keys: ['银钥', '徽章'],
-      content:
-          '旧港务协会颁给守夜人的信物，背面刻有潮汐刻度与微型音叉结构，靠近海底异常共振源时会微微发烫并轻鸣。',
+      content: '旧港务协会颁给守夜人的信物，背面刻有潮汐刻度与微型音叉结构，靠近海底异常共振源时会微微发烫并轻鸣。',
       storyId: 'starter_adv_clocktower',
     ),
     TextLorebookEntry(
@@ -1692,8 +1502,7 @@ class TextStudioStorageService {
       category: '势力',
       iconName: 'shield',
       keys: ['港务协会', '匿名补给箱'],
-      content:
-          '十年前在一次风暴后名存实亡的官方机构，如今只剩下定期寄送给钟楼的匿名补给箱与手抄潮汐历书。',
+      content: '十年前在一次风暴后名存实亡的官方机构，如今只剩下定期寄送给钟楼的匿名补给箱与手抄潮汐历书。',
       storyId: 'starter_adv_clocktower',
     ),
   ];
@@ -1708,10 +1517,8 @@ class TextStudioStorageService {
       folder: '赛博朋克',
       genre: '赛博朋克, 侦探悬疑',
       tags: '文本冒险, 霓虹雨夜, 义体',
-      memory:
-          '新港市下城区终年酸雨。你是独立调查员，受匿名委托追查三名失踪义体工程师的去向，线索指向地下二层的老旧义体诊所。',
-      authorsNote:
-          '[ 第二人称硬派赛博侦探文本冒险；重机械细节、霓虹光影与悬疑节奏；严禁替玩家决定行动。 ]',
+      memory: '新港市下城区终年酸雨。你是独立调查员，受匿名委托追查三名失踪义体工程师的去向，线索指向地下二层的老旧义体诊所。',
+      authorsNote: '[ 第二人称硬派赛博侦探文本冒险；重机械细节、霓虹光影与悬疑节奏；严禁替玩家决定行动。 ]',
       opening:
           '酸雨敲打着头顶锈蚀的排风管道，霓虹招牌在积水里碎成一片蓝红。你推开地下二层义体诊所虚掩的防爆门，柜台后空无一人，只有一台老式终端仍在不断打印着同一串失踪者编号。',
       adventureNotes: TextAdventureNotes(
@@ -1746,12 +1553,9 @@ class TextStudioStorageService {
       folder: '奇幻冒险',
       genre: '古典奇幻, 地下城探索',
       tags: '文本冒险, 雪原, 石堡',
-      memory:
-          '北境暴风雪封锁了古道。你作为受雇护卫躲入废弃边境石堡避寒，但这座石堡的地窖下埋藏着被教会封存百年的圣遗物。',
-      authorsNote:
-          '[ 第二人称剑与魔法文本冒险；重寒冷氛围、火光阴影与危机感；每回合把选择权留给玩家。 ]',
-      opening:
-          '暴风雪在午夜前彻底封死了山口。你蹲在废弃石堡的壁炉旁烤干手套，忽然听见地窖暗门下方传来缓慢而沉重的铁链拖曳声。',
+      memory: '北境暴风雪封锁了古道。你作为受雇护卫躲入废弃边境石堡避寒，但这座石堡的地窖下埋藏着被教会封存百年的圣遗物。',
+      authorsNote: '[ 第二人称剑与魔法文本冒险；重寒冷氛围、火光阴影与危机感；每回合把选择权留给玩家。 ]',
+      opening: '暴风雪在午夜前彻底封死了山口。你蹲在废弃石堡的壁炉旁烤干手套，忽然听见地窖暗门下方传来缓慢而沉重的铁链拖曳声。',
       adventureNotes: TextAdventureNotes(
         location: '北境废弃石堡 · 一层壁炉大厅',
         statuses: ['寒冷', '火把充足'],

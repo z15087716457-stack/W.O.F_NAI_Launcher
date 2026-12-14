@@ -420,7 +420,16 @@ class ProvidersInspector extends StatelessWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [header, basics, thinking, caps, overrides, test],
+      children: [
+        header, basics, thinking, caps, test,
+        UiDisclosure(
+          key: ValueKey('mp-overrides-${m.id}'),
+          label: l.modelService_advancedSettings,
+          summary: l.mp_bodyHeaders,
+          initiallyExpanded: m.body.isNotEmpty || m.headers.isNotEmpty,
+          child: overrides,
+        ),
+      ],
     );
   }
 }

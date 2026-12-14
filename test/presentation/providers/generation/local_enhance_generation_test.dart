@@ -85,7 +85,7 @@ void main() {
     'stream',
     'empty-stream',
     'stream-denied',
-    'batch',
+    'stale-sample-count',
     'multiple-samples',
     'failure',
     'cancel',
@@ -197,7 +197,7 @@ void main() {
       if (scenario == 'closed') workflow.closeTemporaryTool();
       final params = container
           .read(generationRequestParamsProvider)
-          .copyWith(nSamples: scenario == 'batch' ? 2 : 1);
+          .copyWith(nSamples: scenario == 'stale-sample-count' ? 2 : 1);
       expect(params.sourceImage, isNull);
       expect(params.width, draft.width);
       expect(params.height, draft.height);
@@ -259,6 +259,14 @@ void main() {
         expect(requests, isEmpty);
         expect(inferred, isEmpty);
         expect(state.status, GenerationStatus.error);
+      } else if (scenario == 'empty-stream') {
+        expect(state.status, GenerationStatus.error);
+        expect(requests, hasLength(1));
+        expect(inferred, isEmpty);
+        expect(state.history, isEmpty);
+        verifyNever(
+          () => api.generateImage(any(), onProgress: any(named: 'onProgress')),
+        );
       } else if (cancelScenario) {
         expect(state.status, GenerationStatus.cancelled);
         expect(state.history, hasLength(scenario == 'cancel' ? 1 : 2));
@@ -273,10 +281,10 @@ void main() {
       } else {
         expect(state.status, GenerationStatus.completed);
         final excluded = ['closed', 'variations', 'explore'].contains(scenario);
-        final count =
-            scenario == 'batch' || scenario == 'multiple-samples' || seedvr2
-            ? 2
-            : 1;
+        if (scenario == 'stale-sample-count') {
+          expect(requests.single.nSamples, 1);
+        }
+        final count = scenario == 'multiple-samples' || seedvr2 ? 2 : 1;
         expect(inferred.length, excluded ? 0 : count);
         expect(state.currentImages, hasLength(count));
         final success = !excluded && scenario != 'failure';

@@ -12,6 +12,37 @@ bool isGalleryInternalDragLocalData(Object? localData) {
   return localData is Map && localData['source'] == 'gallery_internal';
 }
 
+String? galleryInternalDragPathFromLocalData(Object? localData) {
+  if (localData is! Map) return null;
+
+  final source = localData['source'];
+  final path = localData['path'];
+  if (source == 'gallery_internal' && path is String && path.isNotEmpty) {
+    return path;
+  }
+  return null;
+}
+
+List<String>? galleryInternalDragPathsFromLocalData(Object? localData) {
+  if (localData is! Map) return null;
+
+  final source = localData['source'];
+  if (source != 'gallery_internal') return null;
+
+  final paths = localData['paths'];
+  if (paths is List) {
+    final list = paths.whereType<String>().where((p) => p.isNotEmpty).toList();
+    if (list.isNotEmpty) return list;
+  }
+
+  final path = localData['path'];
+  if (path is String && path.isNotEmpty) {
+    return [path];
+  }
+
+  return null;
+}
+
 bool isHistoryInternalDragLocalData(Object? localData) {
   return localData is Map && localData['source'] == 'history_internal';
 }

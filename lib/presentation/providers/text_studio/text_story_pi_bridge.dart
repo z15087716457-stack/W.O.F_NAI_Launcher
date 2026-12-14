@@ -1,3 +1,6 @@
+import '../../../data/models/creation_statistics.dart';
+import '../writing_studio/writing_studio_provider.dart'
+    show writingStudioServiceProvider;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -11,6 +14,7 @@ import '../../../core/nai_agent/pi_host_client.dart';
 import '../../../core/services/desktop_app_shutdown_service.dart';
 import '../../../core/storage/secure_storage_service.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../data/models/text_studio/text_story_history.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
 import '../../../data/services/text_studio_storage_service.dart';
@@ -196,6 +200,7 @@ class _StoryPiRuntime {
 /// 第三方故事 Pi `story_gm` 引擎真实桥接实现。
 class TextStoryPiBridge implements TextStoryPiEngineBridge {
   TextStoryPiBridge({
+    this.usageMeter,
     required TextStudioStorageService storage,
     required AgentWorkspaceStore textAgentStore,
     required NaiAgentRuntimePaths runtimePaths,
@@ -215,6 +220,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
        _readLorebookGroups = readLorebookGroups,
        _readGeneralAssets = readGeneralAssets;
 
+  final void Function(Map<String, dynamic>) Function(String)? usageMeter;
   final TextStudioStorageService _storage;
   final AgentWorkspaceStore _textAgentStore;
   final NaiAgentRuntimePaths _runtimePaths;
@@ -400,6 +406,16 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       }
     }
 
+    final receipt = story.timeline.receipt(story);
+    addDeltaSection(
+      'branchGame',
+      receipt == null
+          ? null
+          : '[Local game · already settled, do not charge again]\n$receipt',
+      clearedNotice: '[Local game closed on this branch]',
+      skipInOoc: true,
+    );
+
     // 1. 主角档案（差量去重：首轮及切换/修改主角时注入）
     String? personaSection;
     if (persona != null) {
@@ -502,7 +518,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       final loreLines = loreEval.active
           .map(
             (item) =>
-                '- ${item.entry.name}: ${expander.expand(item.entry.content.trim())}',
+                '- ${item.entry.name}: ${expander.expand(item.entry.narration.trim())}',
           )
           .join('\n');
       dynamicNotes.add('[Triggered Lorebook Entries]\n$loreLines');
@@ -784,6 +800,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     required TextStory story,
     required TextModelOption model,
     TextPersona? persona,
+    bool restoreLeaf = true,
   }) async {
     if (_disposed) {
       throw StateError('Story Pi bridge has been disposed');
@@ -907,7 +924,8 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         ),
       },
       skills: {
-        'builtinDirectory': _textAgentStore.builtinSkillsDirectory.absolute.path,
+        'builtinDirectory':
+            _textAgentStore.builtinSkillsDirectory.absolute.path,
         'globalDirectory': _textAgentStore.globalSkillsDirectory.absolute.path,
         'workspaceDirectory': p.join(
           workspaceDir.absolute.path,
@@ -923,6 +941,21 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       mcp: {'mcpServers': servers, 'builtinEnabled': false},
     );
 
+    // A reopened JSONL session starts at its last write, which can belong to
+    // another route. Anchor to the visible transcript before the first call.
+    if (restoreLeaf &&
+        resumeFile != null &&
+        story.mode == TextStoryMode.adventure) {
+      final leaf = TextStoryHistory.take(story, story.blocks.length).piLeaf;
+      if (leaf != null) {
+        try {
+          await client.branchTo(leaf);
+        } on Object {
+          await client.close();
+          rethrow;
+        }
+      }
+    }
     final initialSessionFile =
         (client.initialState['sessionFile'] as String?) ??
         resumeFile?.absolute.path;
@@ -974,6 +1007,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       story: story,
       model: model,
       persona: persona,
+      restoreLeaf: !branchBeforeRun,
     );
     if (branchBeforeRun) {
       await runtime.client.branchTo(branchParentEntryId);
@@ -1001,7 +1035,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       pendingEdits: pendingEdits,
       previousContextDigests: prevDigests,
     );
-    final payload = payloadDelta.payload;
+    final payload = await _storage.turnPrompt(story, payloadDelta.payload);
 
     final textBuffer = StringBuffer();
     final thinkingBuffer = StringBuffer();
@@ -1012,7 +1046,9 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     int? lastContextWindow;
     var autoCompacted = false;
 
+    final meter = usageMeter?.call(story.id);
     final subscription = runtime.client.events.listen((envelope) {
+      meter?.call(envelope);
       final type = envelope['type'];
       if (type == 'usage') {
         final ctx = envelope['context'];
@@ -1087,7 +1123,10 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     });
 
     try {
-      final response = await runtime.client.prompt(payload);
+      final response = await runtime.client.prompt(
+        payload.text,
+        images: payload.images,
+      );
       final assistantErr = response['lastAssistantError'];
       if (assistantErr is Map && assistantErr['errorMessage'] is String) {
         final msg = (assistantErr['errorMessage'] as String).trim();
@@ -1101,7 +1140,8 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
 
       final ctx = response['context'];
       if (ctx is Map) {
-        lastContextTokens = (ctx['tokens'] as num?)?.toInt() ?? lastContextTokens;
+        lastContextTokens =
+            (ctx['tokens'] as num?)?.toInt() ?? lastContextTokens;
         lastContextWindow =
             (ctx['contextWindow'] as num?)?.toInt() ?? lastContextWindow;
       }
@@ -1170,7 +1210,11 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     required TextModelOption model,
     required String? entryId,
   }) async {
-    final runtime = await _ensureRuntime(story: story, model: model);
+    final runtime = await _ensureRuntime(
+      story: story,
+      model: model,
+      restoreLeaf: false,
+    );
     await runtime.client.branchTo(entryId);
   }
 
@@ -1459,10 +1503,12 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
 }
 
 /// 生产环境第三方故事 Pi 桥接 Provider（统一注册应用退出清理，不主动拉起任何子进程）。
-final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
-    Provider<TextStoryPiEngineBridge>((ref) {
+final Provider<TextStoryPiEngineBridge>
+textStoryPiBridgeProvider = Provider<TextStoryPiEngineBridge>((ref) {
   var alive = true;
   final bridge = TextStoryPiBridge(
+    usageMeter: (id) =>
+        ref.read(writingStudioServiceProvider).history.meter(Creator.host, id),
     storage: ref.read(textStudioStorageServiceProvider),
     textAgentStore: ref.read(textAgentWorkspaceStoreProvider),
     runtimePaths: ref.read(naiAgentRuntimePathsProvider),
@@ -1475,6 +1521,18 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
         ref.read(textStudioControllerProvider).generalAssets,
     createGmTools: (storyId) => TextStoryGmTools(
       storyId: storyId,
+      proposeGame: (id, brief) => ref
+          .read(textStudioControllerProvider.notifier)
+          .proposeGame(id, brief),
+      gameAction: (id, command, quantity) => ref
+          .read(textStudioControllerProvider.notifier)
+          .gameAction(id, command, quantity),
+      proposePicture: (id, description) => ref
+          .read(textStudioControllerProvider.notifier)
+          .proposePicture(id, description),
+      proposeEnding: (id, name) => ref
+          .read(textStudioControllerProvider.notifier)
+          .proposeEnding(id, name),
       readStory: (id) => ref
           .read(textStudioControllerProvider)
           .stories
@@ -1495,45 +1553,39 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
       reorderBoardCards: (id, orderedIds) => ref
           .read(textStudioControllerProvider.notifier)
           .reorderBoardCards(orderedIds, storyId: id),
-      addLorebook: ({
-        required name,
-        required keys,
-        required content,
-        storyId,
-        enabled = true,
-      }) {
-        final created = ref
-            .read(textStudioControllerProvider.notifier)
-            .addLorebook(
-              name: name,
-              keys: keys,
-              content: content,
-              storyId: storyId,
-            );
-        if (!enabled) {
-          final disabled = created.copyWith(enabled: false);
-          ref
-              .read(textStudioControllerProvider.notifier)
-              .updateLorebook(disabled);
-          return disabled;
-        }
-        return created;
-      },
+      addLorebook:
+          ({
+            required name,
+            required keys,
+            required content,
+            storyId,
+            enabled = true,
+          }) {
+            final created = ref
+                .read(textStudioControllerProvider.notifier)
+                .addLorebook(
+                  name: name,
+                  keys: keys,
+                  content: content,
+                  storyId: storyId,
+                );
+            if (!enabled) {
+              final disabled = created.copyWith(enabled: false);
+              ref
+                  .read(textStudioControllerProvider.notifier)
+                  .updateLorebook(disabled);
+              return disabled;
+            }
+            return created;
+          },
       updateLorebook: (updated) => ref
           .read(textStudioControllerProvider.notifier)
           .updateLorebook(updated),
-      deleteLorebook: (id) => ref
-          .read(textStudioControllerProvider.notifier)
-          .deleteLorebook(id),
-      delegateBoard: ({required storyId, required message, required cancellation}) =>
-          ref
-              .read(textSceneForgeServiceProvider)
-              .delegateBoardMessage(
-                storyId: storyId,
-                message: message,
-                cancellation: cancellation,
-              ),
-      forgeScene: ref.read(textSceneForgeServiceProvider).forgeScene,
+      deleteLorebook: (id) =>
+          ref.read(textStudioControllerProvider.notifier).deleteLorebook(id),
+      delegateBoard: ref
+          .read(textSceneForgeServiceProvider)
+          .delegateBoardMessage,
       upsertScheduledEvent: (id, event) => ref
           .read(textStudioControllerProvider.notifier)
           .upsertScheduledEvent(id, event),
@@ -1549,31 +1601,32 @@ final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
       updateActionDeck: (id, deck) => ref
           .read(textStudioControllerProvider.notifier)
           .updateActionDeck(id, deck),
-      updateStage: (
-        id, {
-        subtitle,
-        stageState,
-        pulseFx,
-        pulseTone,
-        choices,
-        ambLayers,
-        clearAmb = false,
-        bgm,
-        clearBgm = false,
-      }) => ref
-          .read(textStudioControllerProvider.notifier)
-          .updateStoryStage(
-            id,
-            subtitle: subtitle,
-            stageState: stageState,
-            pulseFx: pulseFx,
-            pulseTone: pulseTone,
-            choices: choices,
-            ambLayers: ambLayers,
-            clearAmb: clearAmb,
-            bgm: bgm,
-            clearBgm: clearBgm,
-          ),
+      updateStage:
+          (
+            id, {
+            subtitle,
+            stageState,
+            pulseFx,
+            pulseTone,
+            choices,
+            ambLayers,
+            clearAmb = false,
+            bgm,
+            clearBgm = false,
+          }) => ref
+              .read(textStudioControllerProvider.notifier)
+              .updateStoryStage(
+                id,
+                subtitle: subtitle,
+                stageState: stageState,
+                pulseFx: pulseFx,
+                pulseTone: pulseTone,
+                choices: choices,
+                ambLayers: ambLayers,
+                clearAmb: clearAmb,
+                bgm: bgm,
+                clearBgm: clearBgm,
+              ),
       resolveBackdrops: (story) =>
           ref.read(textStudioControllerProvider).resolveBackdropsFor(story),
       isAlive: () => alive,

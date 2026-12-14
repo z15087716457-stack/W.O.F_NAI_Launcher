@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import '../krita/bridge_draft_guard.dart';
 import '../utils/nai_resolution_adapter.dart';
-import '../../presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
+import '../network/prompt_image_upload.dart';
 import 'agent_tool.dart';
 import 'attachment_image.dart';
 import 'vision_access.dart';

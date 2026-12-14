@@ -14,10 +14,10 @@ import '../../data/models/prompt_block/pill_document.dart';
 import '../../core/services/anlas_calculator.dart';
 import '../../core/services/prompt_token_counter_service.dart';
 import '../../data/models/image/image_params.dart' show ImageParamsExtension;
-import '../../data/services/alias_resolver_service.dart';
+import '../providers/alias_resolver_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../prompt_assistant/providers/prompt_assistant_config_provider.dart';
-import '../providers/auth_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import '../providers/prompt_translation_mode_provider.dart';
 import '../providers/prompt_auto_translation_provider.dart';
 import '../providers/pill_workspace_provider.dart';
@@ -476,7 +476,7 @@ final _generationPromptViewProvider = Provider.autoDispose
               ? PromptTranslationMode.blocks
               : PromptTranslationMode.inline);
       final bridgeEnabled = ref.watch(
-        kritaBridgeNotifierProvider.select((b) => b.enabled),
+        kritaBridgeNotifierProvider.select((b) => b.agentEnabled),
       );
       final bridge = bridgeEnabled
           ? ref.watch(kritaBridgeNotifierProvider)
@@ -584,7 +584,10 @@ final _generationPromptViewProvider = Provider.autoDispose
           route: translationRoute,
         ),
         bridge: feedback == null || bridge == null
-            ? null
+            ? GenBridge(
+                phase: GenBridgePhase.idle,
+                label: '${l.bridge_agent} · ${l.set_brOff}',
+              )
             : GenBridge(
                 phase: switch (feedback.phase) {
                   BridgeAgentPhase.working => GenBridgePhase.working,

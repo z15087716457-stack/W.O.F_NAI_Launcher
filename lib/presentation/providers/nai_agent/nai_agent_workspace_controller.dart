@@ -291,11 +291,13 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     required this.startClient,
     required this.initialWorkspaceName,
     required this.initialChatName,
+    this.createMeter,
     int Function()? readModelRevision,
     this.hostIdleTimeout = const Duration(minutes: 30),
   }) : readModelRevision = readModelRevision ?? (() => 0);
   final AgentWorkspaceStore store;
   final AgentClientFactory startClient;
+  final void Function(Map<String, dynamic>) Function()? createMeter;
   final String initialWorkspaceName, initialChatName;
   final int Function() readModelRevision;
   final Duration hostIdleTimeout;
@@ -385,6 +387,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
 
   /// External sessions never create a Pi host or replace the current composer.
   Future<AgentChatRuntime> openExternal({
+    ExternalProject? project,
     required String workspaceId,
     required String client,
     String? sessionId,
@@ -413,9 +416,17 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       chat,
       const AgentComposerState(),
     );
-    runtime.external ??= ExternalAgentSession.fromJson(
-      await store.readExternalChat(workspaceId, chat.id),
-    );
+    runtime.external ??= sessionId == null
+        ? ExternalAgentSession(project: project)
+        : ExternalAgentSession.fromJson(
+            await store.readExternalChat(workspaceId, chat.id),
+          );
+    if (runtime.external!.project != project) {
+      throw const NaiAgentToolError(
+        'target_changed',
+        'Use a separate session for each project or book',
+      );
+    }
     if (runtime.external!.summary.isEmpty) runtime.external!.summary = summary;
     runtime.tools.addAll(runtime.external!.displayTools);
     if (selectedWorkspace?.id == workspaceId) {
@@ -1576,9 +1587,11 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       runtime.extensionSignature = selection.extensionSignature;
       _applyState(runtime, client.initialState);
       await _recordSessionFile(runtime, client);
-      runtime.subscription = client.events.listen(
-        (event) => _event(runtime, event),
-      );
+      final meter = createMeter?.call();
+      runtime.subscription = client.events.listen((event) {
+        meter?.call(event);
+        _event(runtime, event);
+      });
       return client;
     } finally {
       runtime.starting = false;

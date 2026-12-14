@@ -794,7 +794,7 @@ void main() {
   );
 
   test(
-    'batch empty fallback after preview keeps failed snapshot in history',
+    'preview without a final image preserves the snapshot without resending',
     () async {
       final mockApiService = MockNAIImageGenerationApiService();
       final preview = _validImageBytes(width: 512, height: 768);
@@ -863,6 +863,13 @@ void main() {
       expect(
         state.history.single.kind,
         GeneratedImageKind.failedStreamSnapshot,
+      );
+      expect(streamCall, 1);
+      verifyNever(
+        () => mockApiService.generateImageCancellable(
+          any(),
+          onProgress: any(named: 'onProgress'),
+        ),
       );
       expect(state.history.single.bytes, orderedEquals(preview));
       expect(
@@ -987,49 +994,50 @@ void main() {
     },
   );
 
-  test(
-    'single generation must not complete when stream and fallback are empty',
-    () async {
-      final mockApiService = MockNAIImageGenerationApiService();
+  test('empty stream stops without a second submission', () async {
+    final mockApiService = MockNAIImageGenerationApiService();
 
-      when(
-        () => mockApiService.generateImage(
-          any(),
-          onProgress: any(named: 'onProgress'),
-        ),
-      ).thenAnswer((_) async => (<Uint8List>[], <int, String>{}));
-      when(
-        () => mockApiService.generateImageStream(any()),
-      ).thenAnswer((_) => const Stream<ImageStreamChunk>.empty());
-      when(() => mockApiService.cancelGeneration()).thenReturn(null);
+    when(
+      () => mockApiService.generateImage(
+        any(),
+        onProgress: any(named: 'onProgress'),
+      ),
+    ).thenAnswer((_) async => (<Uint8List>[], <int, String>{}));
+    when(
+      () => mockApiService.generateImageStream(any()),
+    ).thenAnswer((_) => const Stream<ImageStreamChunk>.empty());
+    when(() => mockApiService.cancelGeneration()).thenReturn(null);
 
-      final container = ProviderContainer(
-        overrides: [
-          naiImageGenerationApiServiceProvider.overrideWithValue(
-            mockApiService,
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-      await container
-          .read(notificationSettingsNotifierProvider.notifier)
-          .setSoundEnabled(false);
+    final container = ProviderContainer(
+      overrides: [
+        naiImageGenerationApiServiceProvider.overrideWithValue(mockApiService),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container
+        .read(notificationSettingsNotifierProvider.notifier)
+        .setSoundEnabled(false);
 
-      final notifier = container.read(imageGenerationNotifierProvider.notifier);
-      final params = container
-          .read(generationParamsNotifierProvider)
-          .copyWith(prompt: '1girl', nSamples: 1);
+    final notifier = container.read(imageGenerationNotifierProvider.notifier);
+    final params = container
+        .read(generationParamsNotifierProvider)
+        .copyWith(prompt: '1girl', nSamples: 1);
 
-      await notifier.generate(params);
+    await notifier.generate(params);
 
-      final state = container.read(imageGenerationNotifierProvider);
-      expect(state.status, GenerationStatus.error);
-      expect(state.currentImages, isEmpty);
-      expect(state.displayImages, isEmpty);
-      expect(state.history, isEmpty);
-      expect(state.errorMessage, contains('No images returned'));
-    },
-  );
+    final state = container.read(imageGenerationNotifierProvider);
+    expect(state.status, GenerationStatus.error);
+    expect(state.currentImages, isEmpty);
+    expect(state.displayImages, isEmpty);
+    expect(state.history, isEmpty);
+    expect(state.errorMessage, contains('No final image'));
+    verifyNever(
+      () => mockApiService.generateImage(
+        any(),
+        onProgress: any(named: 'onProgress'),
+      ),
+    );
+  });
 
   test('cancel must abort the in-flight HTTP request', () async {
     // 不替换 naiImageGenerationApiServiceProvider：走真实服务链路，
@@ -1079,6 +1087,40 @@ void main() {
     await _pumpUntil(() => adapter.cancelled[1]);
     await secondGeneration;
   });
+
+  test(
+    'missing final after preview leaves one manually retryable request',
+    () async {
+      final api = MockNAIImageGenerationApiService();
+      final preview = _validImageBytes(width: 16, height: 16);
+      when(() => api.generateImageStream(any())).thenAnswer(
+        (_) => Stream.fromIterable([
+          ImageStreamChunk(progress: 0.85, previewImage: preview),
+          ImageStreamChunk.failed(GenerationFailure.missingImages),
+        ]),
+      );
+      final scope = ProviderContainer(
+        overrides: [
+          naiImageGenerationApiServiceProvider.overrideWithValue(api),
+          subscriptionNotifierProvider.overrideWith(
+            TestSubscriptionNotifier.new,
+          ),
+        ],
+      );
+      addTearDown(scope.dispose);
+      final notifier = scope.read(imageGenerationNotifierProvider.notifier);
+      await notifier.generate(const ImageParams(prompt: 'test', nSamples: 1));
+      verify(() => api.generateImageStream(any())).called(1);
+      verifyNever(
+        () => api.generateImage(any(), onProgress: any(named: 'onProgress')),
+      );
+      expect(notifier.lastRequest, isNotNull);
+      expect(
+        scope.read(imageGenerationNotifierProvider).history.single.bytes,
+        orderedEquals(preview),
+      );
+    },
+  );
 
   test('429 concurrency limit fails immediately without auto-retry', () async {
     final mockApiService = MockNAIImageGenerationApiService();
@@ -1189,6 +1231,7 @@ void main() {
         container.read(imageGenerationNotifierProvider).status,
         GenerationStatus.error,
       );
+      expect(attempted, hasLength(1));
       final failedSeed = attempted.first.seed;
       final request = notifier.lastRequest;
       expect(request, isNotNull);

@@ -7,39 +7,77 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/utils/file_explorer_utils.dart';
 import '../../core/utils/localization_extension.dart';
-import '../../data/models/text_studio/text_narrative_stage_parser.dart';
+import 'story_artist_wiring.dart';
+import 'story_exchange_wiring.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
 import '../../data/models/writing_studio/writing_studio_models.dart';
+import '../../data/providers/auth_provider.dart';
 import '../../data/services/text_studio_soundscape_engine.dart';
 import '../../data/services/text_studio_storage_service.dart';
-import '../providers/auth_provider.dart';
-import '../providers/generation/generation_params_notifier.dart';
 import '../providers/nai_agent/nai_agent_questions.dart';
 import '../providers/nai_agent/nai_text_agent_provider.dart';
 import '../providers/nai_agent/text_scene_forge_session_provider.dart';
 import '../providers/text_studio/text_story_pi_bridge.dart';
 import '../providers/text_studio/text_studio_provider.dart';
+import '../providers/work_library_provider.dart';
 import '../providers/writing_studio/writing_studio_provider.dart';
+import '../ui/agent/agent_header.dart';
 import '../ui/agent/agent_mark.dart';
+import '../ui/creation_statistics/creation_view.dart';
 import '../ui/kit/app_visibility_scope.dart';
 import '../ui/kit/ui_colors.dart';
+import '../ui/kit/ui_lib_controls.dart';
 import '../ui/kit/ui_studio_dialog.dart';
 import '../ui/kit/ui_text.dart';
-import '../ui/nav/nav_contract.dart';
 import '../ui/text_studio/text_studio_contract.dart';
+import '../ui/text_studio/text_studio_codex_assets_views.dart'
+    show showSoundImport;
 import '../ui/text_studio/text_studio_view.dart';
+import '../ui/writing_studio/writing_studio_view.dart';
+import '../widgets/navigation/integrated_title_bar.dart';
+import '../widgets/navigation/window_chrome_layout.dart';
+import 'creation_statistics_wiring.dart';
+import 'game_workshop_wiring.dart';
+import 'library_image.dart';
+import 'lazy_bytes_image.dart';
+import 'world_shelf_wiring.dart';
 import 'nai_agent/text_agent_dock_host.dart';
 import 'nai_agent/text_agent_wiring.dart';
+import 'orbit_style_wiring.dart';
+import 'studio_attachment_picker.dart';
+import 'text_navigation.dart';
 import 'text_studio/story_scene_web_viewport.dart';
+import 'work_library_wiring.dart';
 import 'writing_studio_wiring.dart';
+
+// 文字工作台覆盖在保活的生图路由上。窗口按钮只占当前右上角的首行，避开底边线。
+WindowChromePage textStudioWindow({
+  required TextStudioSubPage page,
+  required bool writingPi,
+  required bool agentOpen,
+  required Widget child,
+}) {
+  final height = switch (page) {
+    TextStudioSubPage.statistics => CreationView.toolbarHeight,
+    TextStudioSubPage.workshop ||
+    TextStudioSubPage.novels ||
+    TextStudioSubPage.games => WindowChromeScope.height,
+    _ when agentOpen => AgentHeader.toolbarHeight,
+    TextStudioSubPage.writing when writingPi => WritingStudioView.toolbarHeight,
+    TextStudioSubPage.writing ||
+    TextStudioSubPage.stories => TextStudioView.storyToolbarHeight,
+    TextStudioSubPage.characters ||
+    TextStudioSubPage.lorebook ||
+    TextStudioSubPage.presets => WindowChromeScope.height,
+  };
+  return WindowChromePage(captionHeight: height, child: child);
+}
 
 /// 文本工作区接线层：负责连接 Riverpod 状态、文件选择导入导出与生图草稿互通。
 class TextStudioWiring extends ConsumerStatefulWidget {
-  const TextStudioWiring({
-    super.key,
-    required this.onOpenImageGeneration,
-  });
+  const TextStudioWiring({super.key, required this.onOpenImageGeneration});
 
   final VoidCallback onOpenImageGeneration;
 
@@ -145,7 +183,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         _lastSoundscapeSuspended = soundscapeSuspended;
         sc.setSuspended(soundscapeSuspended);
       }
-      if (leavingCodex || inStoryAudioVisible || !(_visibility?.value ?? true)) {
+      if (leavingCodex ||
+          inStoryAudioVisible ||
+          !(_visibility?.value ?? true)) {
         unawaited(sc.stopPreview());
       }
     }
@@ -173,7 +213,11 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       barrierDismissible: false,
       builder: (ctx) => StudioDialogFrame(
         width: 448,
-        title: l.naiAgent_permissionTitle,
+        title: switch (request.chatId) {
+          'novel_archivist' => l.wsArchivist,
+          'board_agent' => l.textStudio_sceneForgeBtn,
+          _ => l.naiAgent_permissionTitle,
+        },
         icon: Icons.verified_user_outlined,
         showCloseButton: false,
         body: SelectableText(
@@ -211,87 +255,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     }
   }
 
-  NavTextPage _mapSubPage(TextStudioSubPage page) => switch (page) {
-    TextStudioSubPage.writing => NavTextPage.writing,
-    TextStudioSubPage.stories => NavTextPage.stories,
-    TextStudioSubPage.lorebook => NavTextPage.lorebook,
-    TextStudioSubPage.presets => NavTextPage.presets,
-  };
-
   void _showSnack(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-  }
-
-  void _routeToStoryWorkbench(TextStoryEngine engine, TextStoryMode mode) {
-    if (engine == TextStoryEngine.officialNai && mode == TextStoryMode.story) {
-      ref.read(textStudioSubPageProvider.notifier).state =
-          TextStudioSubPage.writing;
-      unawaited(
-        ref
-            .read(writingStudioControllerProvider.notifier)
-            .setEngineMode(WritingEngineMode.nai),
-      );
-    } else {
-      ref.read(textStudioSubPageProvider.notifier).state =
-          TextStudioSubPage.stories;
-    }
-  }
-
-  Future<void> _importStory() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['story', 'scenario', 'json', 'txt'],
-    );
-    final path = result?.files.single.path;
-    if (path == null) return;
-    try {
-      final raw = await File(path).readAsString();
-      final ctrl = ref.read(textStudioControllerProvider.notifier);
-      if (path.toLowerCase().endsWith('.txt')) {
-        ctrl.createStory(
-          mode: TextStoryMode.story,
-          title: p.basenameWithoutExtension(path),
-          opening: raw,
-          engine: TextStoryEngine.officialNai,
-        );
-      } else {
-        await ctrl.importStoryBundleJson(raw);
-      }
-      final active = ref.read(textStudioControllerProvider).activeStory;
-      if (active != null) {
-        _routeToStoryWorkbench(active.engine, active.mode);
-      } else {
-        ref.read(textStudioSubPageProvider.notifier).state =
-            TextStudioSubPage.stories;
-      }
-    } catch (e) {
-      _showSnack(e.toString());
-    }
-  }
-
-  Future<void> _exportStory() async {
-    final exportLabel = context.l10n.textStudio_exportStory;
-    final ctrl = ref.read(textStudioControllerProvider.notifier);
-    final story = ref.read(textStudioControllerProvider).activeStory;
-    final json = await ctrl.exportActiveStoryBundleJson();
-    if (story == null || json == null) return;
-    final safeName = story.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-    final savePath = await FilePicker.platform.saveFile(
-      fileName: '$safeName.story',
-      type: FileType.custom,
-      allowedExtensions: const ['story', 'json'],
-    );
-    if (savePath == null) return;
-    await File(savePath).writeAsString(json, flush: true);
-    _showSnack('$exportLabel: ${p.basename(savePath)}');
+    if (mounted) showStudioNotice(context, message);
   }
 
   Future<void> _importLorebook({String? storyId, String? groupId}) async {
@@ -315,6 +280,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
 
   /// 一键导入 `.lorebook / .json` 并自动生成一本「轻量世界书」独立设定包（#12）。
   Future<void> _importLorebookAsNewPack() async {
+    final l = context.l10n;
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['lorebook', 'json'],
@@ -323,22 +289,23 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     if (path == null) return;
     try {
       final raw = await File(path).readAsString();
+      if (!mounted) return;
       final ctrl = ref.read(textStudioControllerProvider.notifier);
       final baseName = p.basenameWithoutExtension(path).trim();
       final imported = ctrl.importLorebookAsNewPack(
         raw,
-        fallbackName: baseName.isEmpty ? '导入世界书' : baseName,
-        description: '从 ${p.basename(path)} 导入的轻量世界书',
+        fallbackName: baseName.isEmpty ? l.gwWorldImport : baseName,
+        description: '${l.gwAssetImported} · ${p.basename(path)}',
       );
       if (imported == null) {
-        _showSnack('未在文件中找到可导入的世界书词条');
+        _showSnack(l.wiki_noResults);
         return;
       }
       _showSnack(
-        '已导入轻量世界书「${imported.group.name}」：+${imported.count} 条词条',
+        '${l.gwAssetImported} · ${imported.group.name} · ${l.gwWorldEntry} +${imported.count}',
       );
     } catch (e) {
-      _showSnack('导入世界书失败：$e');
+      _showSnack('${l.gwAssetImportError} · $e');
     }
   }
 
@@ -350,72 +317,15 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     return result?.files.single.path;
   }
 
-  Future<void> _pickAndReplaceBuiltinAudio(String builtinId) async {
+  Future<void> _replaceSound(Future<void> Function(String path) replace) async {
     final path = await _pickAudioFilePath();
-    if (path == null) return;
+    if (path == null || !mounted) return;
+    final l = context.l10n;
     try {
-      await ref
-          .read(textStudioControllerProvider.notifier)
-          .replaceBuiltinSoundFile(builtinId, sourcePath: path);
-      _showSnack('已替换内置音效：$builtinId（随时可还原默认）');
+      await replace(path);
+      _showSnack(l.gwAudioChange);
     } catch (e) {
-      _showSnack('替换失败：$e');
-    }
-  }
-
-  Future<TextCustomAudioEntry?> _pickAndImportBaseAudio({
-    String kindHint = 'sfx',
-  }) async {
-    final path = await _pickAudioFilePath();
-    if (path == null) return null;
-    try {
-      final entry = await ref
-          .read(textStudioControllerProvider.notifier)
-          .importGeneralBaseAudio(sourcePath: path, kindHint: kindHint);
-      if (entry != null) {
-        _showSnack('已加入基础声库「${entry.name}」');
-      }
-      return entry;
-    } catch (e) {
-      _showSnack('导入失败：$e');
-      return null;
-    }
-  }
-
-  Future<void> _pickAndReplaceBaseAudio(String audioId) async {
-    final path = await _pickAudioFilePath();
-    if (path == null) return;
-    try {
-      await ref
-          .read(textStudioControllerProvider.notifier)
-          .replaceGeneralBaseAudioFile(audioId, sourcePath: path);
-      _showSnack('已替换音频文件');
-    } catch (e) {
-      _showSnack('替换失败：$e');
-    }
-  }
-
-  Future<void> _pickAndReplaceScopedAudio({
-    required String audioId,
-    String? storyId,
-    String? groupId,
-    bool isGeneral = false,
-  }) async {
-    final path = await _pickAudioFilePath();
-    if (path == null) return;
-    try {
-      await ref
-          .read(textStudioControllerProvider.notifier)
-          .replaceScopedAudioFile(
-            audioId: audioId,
-            storyId: storyId,
-            groupId: groupId,
-            isGeneral: isGeneral,
-            sourcePath: path,
-          );
-      _showSnack('已替换音频文件');
-    } catch (e) {
-      _showSnack('替换失败：$e');
+      _showSnack('${l.gwAssetSwapError} · $e');
     }
   }
 
@@ -427,9 +337,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     final json = ref
         .read(textStudioControllerProvider.notifier)
         .exportLorebookJson(entries: entries);
-    final safePrefix = filePrefix
-        .trim()
-        .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final safePrefix = filePrefix.trim().replaceAll(
+      RegExp(r'[\/:*?"<>|]'),
+      '_',
+    );
     final savePath = await FilePicker.platform.saveFile(
       fileName: '${safePrefix.isEmpty ? 'wof_lorebook' : safePrefix}.lorebook',
       type: FileType.custom,
@@ -447,9 +358,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     final json = ref
         .read(textStudioControllerProvider.notifier)
         .exportWorldInfoJson(entries: entries, name: filePrefix);
-    final safePrefix = filePrefix
-        .trim()
-        .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final safePrefix = filePrefix.trim().replaceAll(
+      RegExp(r'[\/:*?"<>|]'),
+      '_',
+    );
     final savePath = await FilePicker.platform.saveFile(
       fileName: '${safePrefix.isEmpty ? 'wof_world_info' : safePrefix}.json',
       type: FileType.custom,
@@ -516,18 +428,15 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
   }
 
   Future<void> _importCustomAudio() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['mp3', 'ogg', 'wav', 'flac', 'm4a'],
-    );
-    final path = result?.files.single.path;
-    if (path == null) return;
+    final path = await _pickAudioFilePath();
+    if (path == null || !mounted) return;
+    final l = context.l10n;
     try {
       final entry = await ref
           .read(textStudioControllerProvider.notifier)
           .importStoryCustomAudio(sourcePath: path);
       if (entry != null) {
-        _showSnack('已导入音频「${entry.name}」(${entry.customRef})');
+        _showSnack('${l.gwAssetImported} · ${entry.name}');
       }
     } catch (e) {
       _showSnack(e.toString());
@@ -558,34 +467,6 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     }
   }
 
-  Future<TextStageBackdropAsset?> _pickAndImportStageBackdrop({
-    String? name,
-    String? note,
-  }) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['png', 'webp', 'jpg', 'jpeg'],
-    );
-    final path = result?.files.single.path;
-    if (path == null) return null;
-    try {
-      final asset = await ref
-          .read(textStudioControllerProvider.notifier)
-          .importStageBackdrop(
-            sourcePath: path,
-            name: name,
-            note: note ?? '',
-          );
-      if (asset != null) {
-        _showSnack('已导入场景背景「${asset.name}」(${asset.id})');
-      }
-      return asset;
-    } catch (e) {
-      _showSnack(e.toString());
-      return null;
-    }
-  }
-
   Future<TextStageBackdropAsset?> _pickAndImportScopedBackdrop({
     String? storyId,
     String? groupId,
@@ -599,7 +480,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       allowedExtensions: const ['png', 'webp', 'jpg', 'jpeg'],
     );
     final path = result?.files.single.path;
-    if (path == null) return null;
+    if (path == null || !mounted) return null;
+    final l = context.l10n;
     try {
       final ctrl = ref.read(textStudioControllerProvider.notifier);
       final TextStageBackdropAsset? asset;
@@ -626,7 +508,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         );
       }
       if (asset != null) {
-        _showSnack('已导入场景背景「${asset.name}」(${asset.id})');
+        _showSnack('${l.gwAssetImported} · ${asset.name}');
       }
       return asset;
     } catch (e) {
@@ -635,54 +517,45 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     }
   }
 
-  Future<TextCustomAudioEntry?> _pickAndImportScopedAudio({
-    String? storyId,
+  Future<void> _pickAndImportScopedAudio({
     String? groupId,
-    bool isGeneral = false,
-    String kindHint = 'bgm',
-    String? name,
-    String? note,
+    required bool base,
   }) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['mp3', 'ogg', 'wav', 'flac', 'm4a'],
+    final path = await _pickAudioFilePath();
+    if (path == null || !mounted) return;
+    final descriptor = await showSoundImport(
+      context,
+      filename: p.basenameWithoutExtension(path),
+      initialKind: base ? 'sfx' : 'bgm',
     );
-    final path = result?.files.single.path;
-    if (path == null) return null;
+    if (descriptor == null || !mounted) return;
+    final ctrl = ref.read(textStudioControllerProvider.notifier);
+    final (:name, :kind, :note) = descriptor;
+    final l = context.l10n;
     try {
-      final ctrl = ref.read(textStudioControllerProvider.notifier);
-      final TextCustomAudioEntry? entry;
-      if (isGeneral) {
-        entry = await ctrl.importGeneralAudio(
-          sourcePath: path,
-          name: name,
-          note: note ?? '',
-          kindHint: kindHint,
-        );
-      } else if (groupId != null && groupId.isNotEmpty) {
-        entry = await ctrl.importWorldAudio(
-          groupId,
-          sourcePath: path,
-          name: name,
-          note: note ?? '',
-          kindHint: kindHint,
-        );
-      } else {
-        entry = await ctrl.importStoryCustomAudio(
-          sourcePath: path,
-          storyId: storyId,
-          name: name,
-          note: note ?? '',
-          kindHint: kindHint,
-        );
-      }
-      if (entry != null) {
-        _showSnack('已导入音频「${entry.name}」(${entry.customRef})');
-      }
-      return entry;
-    } catch (e) {
-      _showSnack(e.toString());
-      return null;
+      final entry = groupId != null
+          ? await ctrl.importWorldAudio(
+              groupId,
+              sourcePath: path,
+              name: name,
+              kindHint: kind,
+              note: note,
+            )
+          : await (base
+                ? ctrl.importGeneralBaseAudio
+                : ctrl.importGeneralAudio)(
+              sourcePath: path,
+              name: name,
+              kindHint: kind,
+              note: note,
+            );
+      _showSnack(
+        entry == null
+            ? l.gwSoundFailed
+            : '${l.gwAssetImported} · ${entry.name}',
+      );
+    } on FileSystemException {
+      _showSnack(l.gwSoundFailed);
     }
   }
 
@@ -705,7 +578,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         safePid,
         p.basename(parsedPersona.fileName),
       );
-      return FileImage(File(fullPath));
+      return LazyBytesImage.file(File(fullPath));
     }
     final parsedWorld = TextWorldAssetRef.parseWorldRef(trimmed);
     if (parsedWorld != null) {
@@ -718,7 +591,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         'stage_assets',
         p.basename(parsedWorld.fileName),
       );
-      return FileImage(File(fullPath));
+      return LazyBytesImage.file(File(fullPath));
     }
     final parsedGeneral = TextWorldAssetRef.parseGeneralRef(trimmed);
     if (parsedGeneral != null) {
@@ -729,10 +602,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         'stage_assets',
         p.basename(parsedGeneral),
       );
-      return FileImage(File(fullPath));
+      return LazyBytesImage.file(File(fullPath));
     }
     if (p.isAbsolute(trimmed)) {
-      return FileImage(File(trimmed));
+      return LazyBytesImage.file(File(trimmed));
     }
     if (storageRootPath == null || storageRootPath.isEmpty) {
       return null;
@@ -745,19 +618,15 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       'stage_assets',
       p.basename(trimmed),
     );
-    return FileImage(File(fullPath));
+    return LazyBytesImage.file(File(fullPath));
   }
 
   String? _pendingCodexPersonaJumpId;
   String? _pendingCodexSectionJump;
 
   Future<String?> _pickAndImportPersonaAvatar(String personaId) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['png', 'webp', 'jpg', 'jpeg'],
-    );
-    final path = result?.files.single.path;
-    if (path == null) return null;
+    final path = await pickArtworkPath(context, context.l10n.rolePicture);
+    if (!mounted || path == null) return null;
     try {
       return await ref
           .read(textStudioControllerProvider.notifier)
@@ -773,12 +642,13 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     required String suggestedSlug,
     required bool layered,
   }) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['png', 'webp', 'jpg', 'jpeg'],
+    final path = await pickArtworkPath(
+      context,
+      context.l10n.roleArt,
+      aspectRatio: .75,
+      contain: true,
     );
-    final path = result?.files.single.path;
-    if (path == null) return null;
+    if (!mounted || path == null) return null;
     try {
       return await ref
           .read(textStudioControllerProvider.notifier)
@@ -828,9 +698,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     if (target == null) return;
     final json = await ctrl.exportPersonaBundleJson(personaId);
     if (json == null) return;
-    final safeName = target.name
-        .trim()
-        .replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final safeName = target.name.trim().replaceAll(RegExp(r'[\/:*?"<>|]'), '_');
     final savePath = await FilePicker.platform.saveFile(
       fileName: '${safeName.isEmpty ? 'character' : safeName}.charpack',
       type: FileType.custom,
@@ -839,39 +707,6 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     if (savePath == null) return;
     await File(savePath).writeAsString(json, flush: true);
     _showSnack('已导出角色包：${p.basename(savePath)}');
-  }
-
-  Future<void> _attachImageToBlock(String blockId) async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.image);
-    final path = result?.files.single.path;
-    if (path == null) return;
-    final story = ref.read(textStudioControllerProvider).activeStory;
-    final blk = story?.blocks.where((b) => b.id == blockId).firstOrNull;
-    final snippet = TextNarrativeStageParser.stripNarrativeStageMarkup(
-      blk?.activeText ?? '',
-    ).trim();
-    ref.read(textStudioControllerProvider.notifier).attachIllustration(
-      blockId,
-      TextSceneIllustration(
-        title: p.basenameWithoutExtension(path),
-        imagePath: path,
-        prompt: snippet.length > 100 ? '${snippet.substring(0, 100)}…' : snippet,
-      ),
-    );
-  }
-
-  void _sendBlockToImageStudio(String blockId) {
-    final story = ref.read(textStudioControllerProvider).activeStory;
-    final blk = story?.blocks.where((b) => b.id == blockId).firstOrNull;
-    final text = TextNarrativeStageParser.stripNarrativeStageMarkup(
-      blk?.activeText ?? '',
-    ).trim();
-    if (text.isEmpty) return;
-    ref.read(generationParamsNotifierProvider.notifier).updatePrompt(text);
-    _showSnack(context.l10n.textStudio_sentToImageDraft);
-    ref.read(studioWorkspaceModeProvider.notifier).state =
-        StudioWorkspaceMode.image;
-    widget.onOpenImageGeneration();
   }
 
   @override
@@ -885,7 +720,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     if (state.mediaRevision != _lastMediaRevision) {
       _lastMediaRevision = state.mediaRevision;
       for (final imgPath in state.lastEvictedImagePaths) {
-        unawaited(FileImage(File(imgPath)).evict());
+        unawaited(LazyBytesImage.file(File(imgPath)).evict());
       }
     }
     final workspaceMode = ref.watch(studioWorkspaceModeProvider);
@@ -933,8 +768,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       writingStudioControllerProvider.select((s) => s.engineMode),
     );
     if (subPage == TextStudioSubPage.writing) {
-      final wsLoaded = ref.read(writingStudioControllerProvider).loaded;
-      if (!wsLoaded) {
+      final writing = ref.read(writingStudioControllerProvider);
+      if (!writing.loaded && !writing.loading && writing.lastNotice == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             unawaited(
@@ -943,6 +778,51 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
           }
         });
       }
+    }
+    final isWritingPi =
+        subPage == TextStudioSubPage.writing &&
+        writingEngineMode == WritingEngineMode.pi;
+    final storage = ref.watch(textStudioStorageServiceProvider);
+    final messages = context.l10n;
+    Future<void> backupUnreadable() async {
+      try {
+        final folder = await storage.backupUnreadableFiles();
+        await FileExplorerUtils.openDirectory(folder.path);
+      } on FileSystemException catch (e) {
+        if (mounted) {
+          _showSnack('${messages.writing_saveFailed} ${e.path ?? ''}');
+        }
+      }
+    }
+
+    if (!state.loaded &&
+        !isWritingPi &&
+        subPage != TextStudioSubPage.novels &&
+        subPage != TextStudioSubPage.workshop) {
+      final error = state.errorMessage;
+      final loading = Center(
+        child: error == null
+            ? const CircularProgressIndicator(strokeWidth: 2)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(error, textAlign: TextAlign.center),
+                  if (storage.unreadableFiles.isNotEmpty)
+                    TextButton(
+                      onPressed: backupUnreadable,
+                      child: Text(context.l10n.textStudio_backupUnreadable),
+                    ),
+                  TextButton(
+                    onPressed: controller.ensureLoaded,
+                    child: Text(context.l10n.common_retry),
+                  ),
+                ],
+              ),
+      );
+      return WindowChromePage(
+        captionHeight: WindowChromeScope.height,
+        child: loading,
+      );
     }
     final isWritingNai =
         subPage == TextStudioSubPage.writing &&
@@ -953,20 +833,22 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
               ? TextStudioWorkbenchScope.adventureOnly
               : TextStudioWorkbenchScope.all);
     final scopedStories = switch (workbenchScope) {
-      TextStudioWorkbenchScope.officialNaiStoryOnly => state.stories
-          .where(
-            (s) =>
-                s.engine == TextStoryEngine.officialNai &&
-                s.mode == TextStoryMode.story,
-          )
-          .toList(),
-      TextStudioWorkbenchScope.adventureOnly => state.stories
-          .where(
-            (s) =>
-                !(s.engine == TextStoryEngine.officialNai &&
-                    s.mode == TextStoryMode.story),
-          )
-          .toList(),
+      TextStudioWorkbenchScope.officialNaiStoryOnly =>
+        state.stories
+            .where(
+              (s) =>
+                  s.engine == TextStoryEngine.officialNai &&
+                  s.mode == TextStoryMode.story,
+            )
+            .toList(),
+      TextStudioWorkbenchScope.adventureOnly =>
+        state.stories
+            .where(
+              (s) =>
+                  !(s.engine == TextStoryEngine.officialNai &&
+                      s.mode == TextStoryMode.story),
+            )
+            .toList(),
       TextStudioWorkbenchScope.all => state.stories,
     };
     final rawActiveStory = state.activeStory;
@@ -992,7 +874,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         ? controller.resolveModelOption(activeStory)
         : models.first;
     final activePersona = state.activePersona;
-    final contextAssembly = activeStory != null && !activeStory.isThirdPartyEngine
+    final contextAssembly =
+        activeStory != null && !activeStory.isThirdPartyEngine
         ? TextContextAssembly.assemble(
             story: activeStory,
             availableLorebooks: state.lorebooks,
@@ -1025,819 +908,1047 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         ? ref.watch(textAgentToggleBadgeProvider)
         : AgentToggleBadge.none;
 
-    // 监听第三方故事 Pi 引擎工具权限确认请求（如 bash 命令放行）
-    final approvalQuestions = ref.watch(textStoryApprovalQuestionsProvider);
-    if (activeStory != null) {
-      final pending = approvalQuestions.forChat(activeStory.id);
-      for (final req in pending) {
-        if (_shownApprovalIds.add(req.id)) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) unawaited(_showApprovalDialog(approvalQuestions, req));
-          });
-        }
+    void showQuestions(NaiAgentQuestions questions, String chatId) {
+      for (final request in questions.forChat(chatId)) {
+        if (!_shownApprovalIds.add(request.id)) continue;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !request.completion.isCompleted) {
+            unawaited(_showApprovalDialog(questions, request));
+          }
+        });
       }
     }
 
-    return TextAgentDockHost(
-      child:
-          subPage == TextStudioSubPage.writing &&
-              writingEngineMode == WritingEngineMode.pi
+    showQuestions(ref.watch(writerQuestionsProvider), 'writer');
+    final subagentApprovals = ref.watch(subagentApprovalsProvider);
+    showQuestions(subagentApprovals, 'novel_archivist');
+    showQuestions(subagentApprovals, 'board_agent');
+    if (activeStory != null) {
+      showQuestions(
+        ref.watch(textStoryApprovalQuestionsProvider),
+        activeStory.id,
+      );
+    }
+
+    Widget window(Widget child) => textStudioWindow(
+      page: subPage,
+      writingPi: isWritingPi,
+      agentOpen: agentOpen,
+      child: child,
+    );
+    if (subPage == TextStudioSubPage.novels ||
+        subPage == TextStudioSubPage.games) {
+      return WorkLibraryWiring(
+        books: subPage == TextStudioSubPage.novels,
+        openGeneration: widget.onOpenImageGeneration,
+      );
+    }
+    if (subPage == TextStudioSubPage.workshop) {
+      return window(
+        GameWorkshopWiring(
+          openGeneration: widget.onOpenImageGeneration,
+          openBook: (key) => _pendingCodexSectionJump = key,
+        ),
+      );
+    }
+    if (subPage == TextStudioSubPage.statistics) {
+      return window(CreationStatisticsWiring(stories: state.stories));
+    }
+    void toggleAgent() {
+      if (agentOpen) {
+        ref.read(textSceneForgeTargetProvider.notifier).state = null;
+      }
+      unawaited(ref.read(textAgentWindowControllerProvider).toggle());
+    }
+
+    final dock = TextAgentDockHost(
+      overlayHandle: isWritingPi,
+      child: isWritingPi
           ? const WritingStudioWiring()
           : TextStudioView(
-        sceneViewportBuilder:
-            (
-              ctx, {
-              required card,
-              required generating,
-              required paused,
-              required hiddenForModal,
-              required onSetState,
-              required onSendAction,
-              required onFillInput,
-            }) => StorySceneWebViewport(
-              key: ValueKey('story-scene-viewport-${card.id}'),
-              card: card,
-              generating: generating,
-              paused: paused,
-              hiddenForModal: hiddenForModal,
-              onSetState: onSetState,
-              onSendAction: onSendAction,
-              onFillInput: onFillInput,
-            ),
-        data: TextStudioViewData(
-          subPage: _mapSubPage(subPage),
-          workbenchScope: workbenchScope,
-          stories: scopedStories,
-          folders: state.folders,
-          codexFolders: state.codexFolders,
-          activeStory: activeStory,
-          lorebooks: state.lorebooks,
-          lorebookGroups: state.lorebookGroups,
-          generalAssets: state.generalAssets,
-          personas: state.personas,
-          activePersona:
-              activeStory?.isThirdPartyEngine == true ? activePersona : null,
-          initialCodexPersonaId: _pendingCodexPersonaJumpId,
-          initialCodexSection: _pendingCodexSectionJump,
-          regexRules: state.regexRules,
-          directorMacros: state.directorMacros,
-          availableModels: models,
-          activeModel: activeModel,
-          contextAssembly: contextAssembly,
-          thirdPartyContextStats: thirdPartyContextStats,
-          readingPrefs: state.readingPrefs,
-          composerMode: state.composerMode,
-          scenarios: state.customScenarios,
-          customPresets: state.customPresets,
-          loading: state.loading,
-          generating: state.generating,
-          compacting: state.compacting,
-          refreshingSuggestions: state.refreshingSuggestions,
-          tokensPerSecond: state.tokensPerSecond,
-          thinkingText: state.thinkingText,
-          thinkingCompleted: state.thinkingCompleted,
-          activeToolSteps: state.activeToolSteps,
-          stagedDeckActions: state.activeStagedDeckActions,
-          pendingDeckDiscards: state.activePendingDeckDiscards,
-          lastStagePulse: activeStory?.isThirdPartyEngine == true
-              ? state.lastStagePulse
-              : null,
-          piContextTokens: state.piContextTokens,
-          piContextWindow: state.piContextWindow,
-          generationError: state.generationError,
-          errorMessage: state.errorMessage,
-          isNaiAuthenticated: auth.isAuthenticated,
-          agentOpen: agentOpen,
-          boardAgentOpen: boardAgentOpen,
-          agentBadge: agentBadge,
-          soundscape: soundscapeState,
-          visualStageLive: activeStory?.isThirdPartyEngine == true
-              ? state.visualStageLive
-              : TextStageVisualSnapshot.empty,
-          visualStageRewinding:
-              activeStory?.isThirdPartyEngine == true &&
-              state.visualStageRewinding,
-          mediaRevision: state.mediaRevision,
-          visualImageResolver: state.storageRootPath == null
-              ? null
-              : (storyId, fileName) => _resolveVisualStageImage(
-                  state.storageRootPath,
-                  storyId,
-                  fileName,
+              sceneViewportBuilder:
+                  (
+                    ctx, {
+                    required card,
+                    required generating,
+                    required paused,
+                    required hiddenForModal,
+                    required onSetState,
+                    required onSendAction,
+                    required onFillInput,
+                  }) => StorySceneWebViewport(
+                    key: ValueKey('story-scene-viewport-${card.id}'),
+                    card: card,
+                    generating: generating,
+                    paused: paused,
+                    hiddenForModal: hiddenForModal,
+                    onSetState: onSetState,
+                    onSendAction: onSendAction,
+                    onFillInput: onFillInput,
+                  ),
+              data: TextStudioViewData(
+                subPage: textNavigationTarget(subPage),
+                workbenchScope: workbenchScope,
+                stories: scopedStories,
+                folders: state.folders,
+                codexFolders: state.codexFolders,
+                activeStory: activeStory,
+                lorebooks: state.lorebooks,
+                lorebookGroups: state.lorebookGroups,
+                generalAssets: state.generalAssets,
+                personas: state.personas,
+                activePersona: activeStory?.isThirdPartyEngine == true
+                    ? activePersona
+                    : null,
+                initialCodexPersonaId: _pendingCodexPersonaJumpId,
+                initialCodexSection: _pendingCodexSectionJump,
+                regexRules: state.regexRules,
+                directorMacros: state.directorMacros,
+                availableModels: models,
+                activeModel: activeModel,
+                contextAssembly: contextAssembly,
+                thirdPartyContextStats: thirdPartyContextStats,
+                readingPrefs: state.readingPrefs,
+                composerMode: state.composerMode,
+                scenarios: state.customScenarios,
+                customPresets: state.customPresets,
+                loading: state.loading,
+                generating: state.generating,
+                compacting: state.compacting,
+                refreshingSuggestions: state.refreshingSuggestions,
+                tokensPerSecond: state.tokensPerSecond,
+                thinkingText: state.thinkingText,
+                thinkingCompleted: state.thinkingCompleted,
+                activeToolSteps: state.activeToolSteps,
+                stagedDeckActions: state.activeStagedDeckActions,
+                pendingDeckDiscards: state.activePendingDeckDiscards,
+                lastStagePulse: activeStory?.isThirdPartyEngine == true
+                    ? state.lastStagePulse
+                    : null,
+                piContextTokens: state.piContextTokens,
+                piContextWindow: state.piContextWindow,
+                generationError: state.generationError,
+                errorMessage: state.errorMessage,
+                saveStatus: storage.saveStatus,
+                isNaiAuthenticated: auth.isAuthenticated,
+                agentOpen: agentOpen,
+                boardAgentOpen: boardAgentOpen,
+                agentBadge: agentBadge,
+                soundscape: soundscapeState,
+                visualStageLive: activeStory?.isThirdPartyEngine == true
+                    ? state.visualStageLive
+                    : TextStageVisualSnapshot.empty,
+                visualStageRewinding:
+                    activeStory?.isThirdPartyEngine == true &&
+                    state.visualStageRewinding,
+                mediaRevision: state.mediaRevision,
+                visualImageResolver: state.storageRootPath == null
+                    ? null
+                    : (storyId, fileName) => _resolveVisualStageImage(
+                        state.storageRootPath,
+                        storyId,
+                        fileName,
+                      ),
+              ),
+              actions: TextStudioActions(
+                shelf: subPage == TextStudioSubPage.lorebook
+                    ? worldShelf(context, ref)
+                    : null,
+                onToggleAgent: toggleAgent,
+                onSelectStory: controller.selectStory,
+                onCreateStory:
+                    ({
+                      required mode,
+                      required title,
+                      required opening,
+                      engine,
+                    }) {
+                      controller.createStory(
+                        mode: mode,
+                        title: title,
+                        opening: opening,
+                        engine: engine,
+                      );
+                      openStoryWorkbench(
+                        ref,
+                        engine ?? TextStoryEngine.officialNai,
+                        mode,
+                      );
+                    },
+                onCreateFromScenario: (tpl, {engine}) {
+                  controller.createFromScenario(tpl, engine: engine);
+                  final resolvedEngine =
+                      engine ??
+                      (tpl.supportedEngines.contains(
+                                TextStoryEngine.officialNai,
+                              ) &&
+                              tpl.mode == TextStoryMode.story
+                          ? TextStoryEngine.officialNai
+                          : (tpl.supportedEngines.isNotEmpty
+                                ? tpl.supportedEngines.first
+                                : TextStoryEngine.officialNai));
+                  openStoryWorkbench(ref, resolvedEngine, tpl.mode);
+                },
+                onDeleteStory: controller.deleteStory,
+                onRenameStory: controller.renameActiveStory,
+                onUpdateSubtitle: controller.updateActiveStorySubtitle,
+                onToggleStoryMode: controller.toggleActiveStoryMode,
+                onSelectModel: controller.selectModelForActiveStory,
+                onUpdateMemory: controller.updateMemory,
+                onUpdateAuthorsNote: controller.updateAuthorsNote,
+                onUpdateGenreTags: ({genre, tags}) =>
+                    controller.updateGenreAndTags(genre: genre, tags: tags),
+                onUpdateAdventureNotes: controller.updateAdventureNotes,
+                onUpdateParams: controller.updateParams,
+                onUpdateReadingPrefs: controller.updateReadingPrefs,
+                onSetComposerMode: controller.setComposerMode,
+                onCycleComposerMode: controller.cycleComposerMode,
+                onSubmitGenerate: (input) =>
+                    unawaited(controller.submitAndGenerate(rawInput: input)),
+                onStopGeneration: controller.stopGeneration,
+                onRetryLast: () => unawaited(controller.retryLastBlock()),
+                onUndoLast: controller.undoLastBlock,
+                onRewindToBlock: controller.rewindToBlock,
+                onCycleBranch: controller.cycleBlockBranch,
+                onEditBlock: controller.editBlock,
+                onEditAndResendBlock: (id, text) =>
+                    unawaited(controller.editAndResendUserBlock(id, text)),
+                onAttachImageToBlock: (id) => openStoryArt(
+                  context,
+                  ref,
+                  id,
+                  widget.onOpenImageGeneration,
                 ),
-        ),
-        actions: TextStudioActions(
-          onToggleAgent: () {
-            if (agentOpen) {
-              ref.read(textSceneForgeTargetProvider.notifier).state = null;
-            }
-            unawaited(
-              ref.read(textAgentWindowControllerProvider).toggle(),
-            );
-          },
-        onSelectStory: controller.selectStory,
-        onCreateStory: ({
-          required mode,
-          required title,
-          required opening,
-          engine,
-        }) {
-          controller.createStory(
-            mode: mode,
-            title: title,
-            opening: opening,
-            engine: engine,
-          );
-          _routeToStoryWorkbench(engine ?? TextStoryEngine.officialNai, mode);
-        },
-        onCreateFromScenario: (tpl, {engine}) {
-          controller.createFromScenario(tpl, engine: engine);
-          final resolvedEngine =
-              engine ??
-              (tpl.supportedEngines.contains(TextStoryEngine.officialNai) &&
-                      tpl.mode == TextStoryMode.story
-                  ? TextStoryEngine.officialNai
-                  : (tpl.supportedEngines.isNotEmpty
-                        ? tpl.supportedEngines.first
-                        : TextStoryEngine.officialNai));
-          _routeToStoryWorkbench(resolvedEngine, tpl.mode);
-        },
-        onDeleteStory: controller.deleteStory,
-        onRenameStory: controller.renameActiveStory,
-        onUpdateSubtitle: controller.updateActiveStorySubtitle,
-        onToggleStoryMode: controller.toggleActiveStoryMode,
-        onSelectModel: controller.selectModelForActiveStory,
-        onUpdateMemory: controller.updateMemory,
-        onUpdateAuthorsNote: controller.updateAuthorsNote,
-        onUpdateGenreTags: ({genre, tags}) =>
-            controller.updateGenreAndTags(genre: genre, tags: tags),
-        onUpdateAdventureNotes: controller.updateAdventureNotes,
-        onUpdateParams: controller.updateParams,
-        onUpdateReadingPrefs: controller.updateReadingPrefs,
-        onSetComposerMode: controller.setComposerMode,
-        onCycleComposerMode: controller.cycleComposerMode,
-        onSubmitGenerate: (input) =>
-            unawaited(controller.submitAndGenerate(rawInput: input)),
-        onStopGeneration: controller.stopGeneration,
-        onRetryLast: () => unawaited(controller.retryLastBlock()),
-        onUndoLast: controller.undoLastBlock,
-        onRewindToBlock: controller.rewindToBlock,
-        onCycleBranch: controller.cycleBlockBranch,
-        onEditBlock: controller.editBlock,
-        onEditAndResendBlock: (id, text) =>
-            unawaited(controller.editAndResendUserBlock(id, text)),
-        onAttachImageToBlock: (id) => unawaited(_attachImageToBlock(id)),
-        onToggleIllusCollapsed: controller.toggleIllustrationCollapsed,
-        onRemoveIllus: controller.removeIllustration,
-        onSendBlockToImageStudio: _sendBlockToImageStudio,
-        onAddLorebook: ({
-          required name,
-          required keys,
-          required content,
-          storyId,
-          groupId,
-        }) => controller.addLorebook(
-          name: name,
-          keys: keys,
-          content: content,
-          storyId: storyId,
-          groupId: groupId,
-        ),
-        onUpdateLorebook: controller.updateLorebook,
-        onToggleLorebook: controller.toggleLorebook,
-        onDeleteLorebook: controller.deleteLorebook,
-        onImportStory: () => unawaited(_importStory()),
-        onExportStory: () => unawaited(_exportStory()),
-        onImportLorebook: () => unawaited(
-          _importLorebook(storyId: activeStory?.id),
-        ),
-        onExportLorebook: () => unawaited(_exportLorebook()),
-        onCreateLorebookGroup: ({required name, description = ''}) =>
-            controller.addLorebookGroup(name: name, description: description),
-        onCreateCodexPack:
-            ({
-              required name,
-              description = '',
-              kind = TextCodexPackKind.project,
-              folderId,
-            }) => controller.addLorebookGroup(
-              name: name,
-              description: description,
-              kind: kind,
-              folderId: folderId,
-            ),
-        onUpgradeCodexPackToProject: (gid) {
-          controller.upgradeLorebookGroupToProject(gid);
-          _showSnack('已无损升级为完整设定项目');
-        },
-        onSetWorldGroupDefaultBackdrop:
-            controller.setWorldGroupDefaultBackdrop,
-        onImportLorebookAsNewPack: () => unawaited(_importLorebookAsNewPack()),
-        onCreateCodexFolder: (name) => controller.createCodexFolder(name),
-        onUpdateCodexFolder: (id, {name, collapsed}) =>
-            controller.updateCodexFolder(id, name: name, collapsed: collapsed),
-        onDeleteCodexFolder: (id) {
-          controller.deleteCodexFolder(id);
-          _showSnack('已删除文件夹，内部设定包已回到顶层');
-        },
-        onMoveCodexPackToFolder: controller.moveLorebookGroupToFolder,
-        onReorderCodexPacks: (
-          ids, {
-          movedGroupId,
-          targetFolderId,
-          updateMovedFolder = false,
-        }) => controller.reorderLorebookGroups(
-          ids,
-          movedGroupId: movedGroupId,
-          targetFolderId: targetFolderId,
-          updateMovedFolder: updateMovedFolder,
-        ),
-        onReorderCodexFolders: controller.reorderCodexFolders,
-        onToggleStoryGroupExclusion: (
-          storyId,
-          groupId, {
-          backdropId,
-          audioId,
-          personaId,
-          lorebookId,
-        }) => controller.toggleStoryGroupExclusion(
-          storyId,
-          groupId,
-          backdropId: backdropId,
-          audioId: audioId,
-          personaId: personaId,
-          lorebookId: lorebookId,
-        ),
-        onResetStoryGroupExclusions: controller.resetStoryGroupExclusions,
-        onUpdateLorebookGroup: controller.updateLorebookGroup,
-        onDeleteLorebookGroup: controller.deleteLorebookGroup,
-        onToggleStoryLoreGroup: controller.toggleStoryAttachedLoreGroup,
-        onMoveLorebook: (id, {storyId, groupId}) =>
-            controller.moveLorebook(id, storyId: storyId, groupId: groupId),
-        onBatchMoveLorebooks: (ids, {storyId, groupId}) =>
-            controller.batchMoveLorebooks(
-              ids,
-              storyId: storyId,
-              groupId: groupId,
-            ),
-        onImportLorebookScoped: ({storyId, groupId}) => unawaited(
-          _importLorebook(storyId: storyId, groupId: groupId),
-        ),
-        onExportLorebookScoped: ({required filePrefix, required entries}) =>
-            unawaited(
-              _exportLorebook(filePrefix: filePrefix, entries: entries),
-            ),
-        onOpenWorkbenchForStory: (storyId) {
-          controller.selectStory(storyId);
-          ref.read(textStudioSubPageProvider.notifier).state =
-              TextStudioSubPage.stories;
-        },
-        onUpdateStoryMemoryById: (storyId, memory) =>
-            controller.updateStoryById(storyId, (s) => s.copyWith(memory: memory)),
-        onUpdateStoryAuthorsNoteById: (storyId, note) => controller
-            .updateStoryById(storyId, (s) => s.copyWith(authorsNote: note)),
-        onDismissError: controller.clearError,
-        onDismissGenerationError: controller.clearGenerationError,
-        onRefreshSuggestions: () =>
-            unawaited(controller.refreshSuggestions(avoidCurrent: true)),
-        onRefreshSuggestionsForMode: (mode) => unawaited(
-          controller.refreshSuggestions(avoidCurrent: true, targetMode: mode),
-        ),
-        onCreateFolder: ({required name, iconName}) =>
-            controller.createFolder(name: name, iconName: iconName),
-        onUpdateFolder: (
-          folderId, {
-          name,
-          iconName,
-          clearIconName = false,
-          collapsed,
-        }) => controller.updateFolder(
-          folderId,
-          name: name,
-          iconName: iconName,
-          clearIconName: clearIconName,
-          collapsed: collapsed,
-        ),
-        onDeleteFolder: controller.deleteFolder,
-        onMoveStoryToFolder: controller.moveStoryToFolder,
-        onApplyPresetForEngine: (engine, params) =>
-            controller.applyPresetForActiveStory(engine, params),
-        onSaveCustomPreset:
-            ({
-              id,
-              required name,
-              required description,
-              required params,
-              engine = TextStoryEngine.officialNai,
-            }) => controller.saveCustomPreset(
-              id: id,
-              name: name,
-              description: description,
-              params: params,
-              engine: engine,
-            ),
-        onDeleteCustomPreset: controller.deleteCustomPreset,
-        onSaveCustomScenario:
-            ({
-              id,
-              required mode,
-              required title,
-              required description,
-              genre = '',
-              tags = '',
-              memory = '',
-              authorsNote = '',
-              opening = '',
-              adventureNotes = const TextAdventureNotes(),
-              supportedEngines = const [
-                TextStoryEngine.officialNai,
-                TextStoryEngine.thirdParty,
-              ],
-              boardBlueprint = '',
-            }) => controller.saveCustomScenario(
-              id: id,
-              mode: mode,
-              title: title,
-              description: description,
-              genre: genre,
-              tags: tags,
-              memory: memory,
-              authorsNote: authorsNote,
-              opening: opening,
-              adventureNotes: adventureNotes,
-              supportedEngines: supportedEngines,
-              boardBlueprint: boardBlueprint,
-            ),
-        onDeleteCustomScenario: controller.deleteCustomScenario,
-        onRestoreDefaultScenarios: controller.restoreDefaultScenarios,
-        onUpsertBoardCard: (card) => controller.upsertBoardCard(card),
-        onRemoveBoardCard: (id) => controller.removeBoardCard(id),
-        onReorderBoardCards: (ids) => controller.reorderBoardCards(ids),
-        onToggleBoardCardCollapsed: controller.toggleBoardCardCollapsed,
-        onToggleBoardCardPinned: controller.toggleBoardCardPinned,
-        onToggleBoardListItemChecked: controller.toggleBoardListItemChecked,
-        onPatchBoardCardState: (cardId, patch) =>
-            controller.patchBoardCardState(cardId, patch),
-        onRollbackBoardScene: (cardId) =>
-            controller.rollbackBoardSceneHtml(cardId),
-        onSendSceneAction: (text, mode) =>
-            unawaited(controller.submitActionFromScene(text, mode: mode)),
-        onOpenSceneForge: (card) {
-          final currentStory = ref.read(textStudioControllerProvider).activeStory;
-          if (currentStory == null) return;
-          final nextTarget = TextSceneForgeTarget(
-            storyId: currentStory.id,
-            storyTitle: currentStory.title,
-            cardId: card.id,
-            cardTitle: card.title,
-          );
-          final currentTarget = ref.read(textSceneForgeTargetProvider);
-          final bool persistedOpen = ref.read(textAgentDockExpandedProvider);
-          final bool isOpen =
-              ref.read(textAgentWindowControllerProvider).presentationExpanded ??
-              persistedOpen;
-          if (isOpen && currentTarget == nextTarget) {
-            ref.read(textSceneForgeTargetProvider.notifier).state = null;
-            unawaited(ref.read(textAgentWindowControllerProvider).close());
-            return;
-          }
-          ref.read(textSceneForgeTargetProvider.notifier).state = nextTarget;
-          if (!isOpen) {
-            unawaited(ref.read(textAgentWindowControllerProvider).open());
-          }
-        },
-        onOpenBoardAgent: ({focusCard}) {
-          final currentStory = ref.read(textStudioControllerProvider).activeStory;
-          if (currentStory == null) return;
-          final nextTarget = TextSceneForgeTarget(
-            storyId: currentStory.id,
-            storyTitle: currentStory.title,
-            cardId: focusCard?.id,
-            cardTitle: focusCard?.title,
-          );
-          final currentTarget = ref.read(textSceneForgeTargetProvider);
-          final bool persistedOpen = ref.read(textAgentDockExpandedProvider);
-          final bool isOpen =
-              ref.read(textAgentWindowControllerProvider).presentationExpanded ??
-              persistedOpen;
-          if (isOpen && currentTarget == nextTarget) {
-            ref.read(textSceneForgeTargetProvider.notifier).state = null;
-            unawaited(ref.read(textAgentWindowControllerProvider).close());
-            return;
-          }
-          ref.read(textSceneForgeTargetProvider.notifier).state = nextTarget;
-          if (!isOpen) {
-            unawaited(ref.read(textAgentWindowControllerProvider).open());
-          }
-        },
-        onCompactNow: () => unawaited(controller.compactActiveStory()),
-        onUpdateCompactionSummary: (id, summary) =>
-            unawaited(controller.updateCompactionSummary(id, summary)),
-        onUndoCompaction: (id) => unawaited(controller.undoCompaction(id)),
-        onCreateStoryDetailed: ({
-          required mode,
-          required title,
-          required opening,
-          engine,
-          personaId,
-          folderId,
-        }) {
-          controller.createStory(
-            mode: mode,
-            title: title,
-            opening: opening,
-            engine: engine,
-            personaId: personaId,
-            folderId: folderId,
-            bindDefaultPersona: personaId == null,
-          );
-          _routeToStoryWorkbench(engine ?? TextStoryEngine.officialNai, mode);
-        },
-        onStartScenario: (tpl, {engine, personaId, openingIndex = 0}) {
-          controller.createFromScenario(
-            tpl,
-            engine: engine,
-            personaId: personaId,
-            openingIndex: openingIndex,
-            bindDefaultPersona: personaId == null,
-          );
-          final resolvedEngine =
-              engine ??
-              (tpl.supportedEngines.contains(TextStoryEngine.officialNai) &&
-                      tpl.mode == TextStoryMode.story
-                  ? TextStoryEngine.officialNai
-                  : (tpl.supportedEngines.isNotEmpty
-                        ? tpl.supportedEngines.first
-                        : TextStoryEngine.officialNai));
-          _routeToStoryWorkbench(resolvedEngine, tpl.mode);
-        },
-        onAddLorebookEntry: (entry) => controller.addLorebook(
-          name: entry.name,
-          keys: entry.keys,
-          content: entry.content,
-          storyId: entry.storyId,
-          groupId: entry.groupId,
-          enabled: entry.enabled,
-          category: entry.category,
-          iconName: entry.iconName,
-          triggerMode: entry.triggerMode,
-          secondaryKeys: entry.secondaryKeys,
-          selectiveLogic: entry.selectiveLogic,
-          caseSensitive: entry.caseSensitive,
-          matchWholeWords: entry.matchWholeWords,
-          useRegex: entry.useRegex,
-          priority: entry.priority,
-          sticky: entry.sticky,
-          cooldown: entry.cooldown,
-          delay: entry.delay,
-          excludeRecursion: entry.excludeRecursion,
-          preventRecursion: entry.preventRecursion,
-          delayUntilRecursion: entry.delayUntilRecursion,
-          highlightInProse: entry.highlightInProse,
-        ),
-        onUpdateLorebookCategories: ({
-          storyId,
-          groupId,
-          required categories,
-          categoryIcons,
-          renames = const {},
-          deleted = const {},
-        }) => controller.updateLorebookCategories(
-          storyId: storyId,
-          groupId: groupId,
-          categories: categories,
-          categoryIcons: categoryIcons,
-          renames: renames,
-          deleted: deleted,
-        ),
-        onUpdateStoryLoreSettings: ({
-          tokenBudget,
-          scanDepth,
-          recursiveScanning,
-        }) => controller.updateStoryLoreSettings(
-          tokenBudget: tokenBudget,
-          scanDepth: scanDepth,
-          recursiveScanning: recursiveScanning,
-        ),
-        onForkStoryFromBlock: (blockId, {title}) {
-          unawaited(
-            controller.forkStoryFromBlock(blockId, title: title).then((forked) {
-              if (forked != null) {
-                _showSnack('已派生平行分支「${forked.title}」');
-              }
-            }),
-          );
-        },
-        onCreatePersona: ({
-          required name,
-          kind = TextPersonaKind.character,
-          summary = '',
-          description = '',
-          povHint = '',
-          isDefault = false,
-        }) => controller.createPersona(
-          name: name,
-          kind: kind,
-          summary: summary,
-          description: description,
-          povHint: povHint,
-          isDefault: isDefault,
-        ),
-        onUpdatePersona: controller.updatePersona,
-        onDeletePersona: controller.deletePersona,
-        onSetDefaultPersona: controller.setDefaultPersona,
-        onBindStoryPersona: controller.bindStoryPersona,
-        onToggleStoryMountedPersona: controller.toggleStoryMountedPersona,
-        onImportPersonaAvatar: _pickAndImportPersonaAvatar,
-        onImportPersonaStageImage:
-            (personaId, {required suggestedSlug, required layered}) =>
-                _pickAndImportPersonaStageImage(
-                  personaId,
-                  suggestedSlug: suggestedSlug,
-                  layered: layered,
+                onToggleIllusCollapsed: controller.toggleIllustrationCollapsed,
+                onRemoveIllus: controller.removeIllustration,
+                onSendBlockToImageStudio: (id) => openStoryArt(
+                  context,
+                  ref,
+                  id,
+                  widget.onOpenImageGeneration,
                 ),
-        onDeletePersonaAssetFiles: controller.deletePersonaAssetFiles,
-        onImportPersonaBundle: _importPersonaBundle,
-        onExportPersonaBundle: (personaId) =>
-            unawaited(_exportPersonaBundle(personaId)),
-        onOpenCharacterLibrary: (personaId) {
-          setState(() => _pendingCodexPersonaJumpId = personaId ?? '__list__');
-          ref.read(textStudioSubPageProvider.notifier).state =
-              TextStudioSubPage.lorebook;
-        },
-        onConsumeCodexPersonaJump: () {
-          if (_pendingCodexPersonaJumpId != null) {
-            setState(() => _pendingCodexPersonaJumpId = null);
-          }
-        },
-        onConvertLoreToPersona: (loreId) {
-          final created = controller.convertLoreToPersona(loreId);
-          if (created != null) {
-            _showSnack('已转为角色档案「${created.name}」');
-          }
-        },
-        onImportSillyTavernCard: () => unawaited(_importSillyTavernCard()),
-        onImportSillyTavernPreset: () => unawaited(_importSillyTavernPreset()),
-        onExportWorldInfoScoped: ({required filePrefix, required entries}) =>
-            unawaited(
-              _exportWorldInfo(filePrefix: filePrefix, entries: entries),
-            ),
-        onUpsertRegexRule: controller.upsertRegexRule,
-        onToggleRegexRule: controller.toggleRegexRule,
-        onDeleteRegexRule: controller.deleteRegexRule,
-        onUpsertDirectorMacro: controller.upsertDirectorMacro,
-        onDeleteDirectorMacro: controller.deleteDirectorMacro,
-        onResetDirectorMacros: controller.resetDirectorMacrosToDefault,
-        onUpdateProactiveSettings: controller.updateProactiveSettings,
-        onToggleDeadlinePaused: controller.toggleDeadlinePaused,
-        onDismissDeadlineEvent: controller.dismissDeadlineEvent,
-        onReportComposerActivity: controller.reportComposerActivity,
-        onRollCheckResolved: (result) => unawaited(
-          controller.executePendingRollCheck(precomputedResult: result),
-        ),
-        onDismissRollCheck: controller.dismissPendingRollCheck,
-        onToggleStageDeckItem: (tabId, itemId) =>
-            controller.toggleStageDeckItem(tabId: tabId, itemId: itemId),
-        onUnstageDeckItem: (tabId, itemId) =>
-            controller.unstageDeckItem(tabId: tabId, itemId: itemId),
-        onDiscardDeckItem: (tabId, itemId) =>
-            controller.discardDeckItem(tabId: tabId, itemId: itemId),
-        onUndoDiscardDeckItem: (tabId, itemId) =>
-            controller.undoDiscardDeckItem(tabId: tabId, itemId: itemId),
-        onStageAudioCue: controller.handleStageAudioCue,
-        onBeginBlockReplay: controller.beginBlockReplay,
-        onSoundscapeSetMuted: controller.setSoundscapeMuted,
-        onSoundscapeSetBgmVolume: controller.setSoundscapeBgmVolume,
-        onSoundscapeSetAmbVolume: controller.setSoundscapeAmbVolume,
-        onSoundscapeSetSfxVolume: controller.setSoundscapeSfxVolume,
-        onSoundscapePlayBgm: (id, {vol = 0.65, fadeMs = 1000}) => unawaited(
-          controller.playStoryBgm(id, vol: vol, fadeMs: fadeMs),
-        ),
-        onSoundscapeStopBgm: () => unawaited(controller.stopStoryBgm()),
-        onAuditionCustomAudio: (entry, {storyId}) => unawaited(
-          controller.auditionCustomAudio(entry, storyId: storyId),
-        ),
-        onAuditionBuiltinSound: (id) =>
-            unawaited(controller.auditionBuiltinSound(id)),
-        onStopSoundscapePreview: () =>
-            unawaited(controller.stopSoundscapePreview()),
-        onUpdateBuiltinSoundOverride: controller.updateBuiltinSoundOverride,
-        onReplaceBuiltinSoundFile: _pickAndReplaceBuiltinAudio,
-        onRestoreBuiltinSoundDefault: (id) async {
-          await controller.restoreBuiltinSoundDefault(id);
-          _showSnack('已还原内置默认音效');
-        },
-        onRestoreAllRemovedBuiltinSounds: () {
-          controller.restoreAllRemovedBuiltinSounds();
-          _showSnack('已还原所有被移除的内置基础音效');
-        },
-        onImportBaseAudio: ({kindHint = 'sfx'}) =>
-            _pickAndImportBaseAudio(kindHint: kindHint),
-        onUpdateBaseAudio: controller.updateGeneralBaseAudio,
-        onReplaceBaseAudioFile: _pickAndReplaceBaseAudio,
-        onDeleteBaseAudio: (id) =>
-            unawaited(controller.deleteGeneralBaseAudio(id)),
-        onReplaceScopedAudioFile: ({
-          required audioId,
-          storyId,
-          groupId,
-          isGeneral = false,
-        }) => _pickAndReplaceScopedAudio(
-          audioId: audioId,
-          storyId: storyId,
-          groupId: groupId,
-          isGeneral: isGeneral,
-        ),
-        onSoundscapeToggleAmbLayer:
-            (
-              id, {
-              vol = 0.60,
-              filter = TextAudioFilter.none,
-              pan = 0.0,
-              pitch = 1.0,
-            }) => unawaited(
-              controller.toggleSoundscapeAmbLayer(
-                id,
-                vol: vol,
-                filter: filter,
-                pan: pan,
-                pitch: pitch,
+                onAddLorebook:
+                    ({
+                      required name,
+                      required keys,
+                      required content,
+                      storyId,
+                      groupId,
+                    }) => controller.addLorebook(
+                      name: name,
+                      keys: keys,
+                      content: content,
+                      storyId: storyId,
+                      groupId: groupId,
+                    ),
+                onUpdateLorebook: controller.updateLorebook,
+                onToggleLorebook: controller.toggleLorebook,
+                onDeleteLorebook: controller.deleteLorebook,
+                onImportStory: () =>
+                    unawaited(importStoryFile(ref, adventure: !isWritingNai)),
+                onExportStory: () => unawaited(exportStoryFile(ref)),
+                onImportLorebook: () =>
+                    unawaited(_importLorebook(storyId: activeStory?.id)),
+                onExportLorebook: () => unawaited(_exportLorebook()),
+                onCreateLorebookGroup: ({required name, description = ''}) =>
+                    controller.addLorebookGroup(
+                      name: name,
+                      description: description,
+                    ),
+                onCreateCodexPack:
+                    ({
+                      required name,
+                      description = '',
+                      kind = TextCodexPackKind.project,
+                      folderId,
+                    }) => controller.addLorebookGroup(
+                      name: name,
+                      description: description,
+                      kind: kind,
+                      folderId: folderId,
+                    ),
+                onUpgradeCodexPackToProject: (gid) {
+                  controller.upgradeLorebookGroupToProject(gid);
+                  _showSnack(context.l10n.gwShelfExpanded);
+                },
+                onSetWorldGroupDefaultBackdrop:
+                    controller.setWorldGroupDefaultBackdrop,
+                onImportLorebookAsNewPack: () =>
+                    unawaited(_importLorebookAsNewPack()),
+                onCreateCodexFolder: (name) =>
+                    controller.createCodexFolder(name),
+                onUpdateCodexFolder: (id, {name, collapsed}) => controller
+                    .updateCodexFolder(id, name: name, collapsed: collapsed),
+                onDeleteCodexFolder: (id) {
+                  controller.deleteCodexFolder(id);
+                  _showSnack('已删除文件夹，内部设定包已回到顶层');
+                },
+                onMoveCodexPackToFolder: controller.moveLorebookGroupToFolder,
+                onReorderCodexPacks:
+                    (
+                      ids, {
+                      movedGroupId,
+                      targetFolderId,
+                      updateMovedFolder = false,
+                    }) => controller.reorderLorebookGroups(
+                      ids,
+                      movedGroupId: movedGroupId,
+                      targetFolderId: targetFolderId,
+                      updateMovedFolder: updateMovedFolder,
+                    ),
+                onReorderCodexFolders: controller.reorderCodexFolders,
+                onToggleStoryGroupExclusion:
+                    (
+                      storyId,
+                      groupId, {
+                      backdropId,
+                      audioId,
+                      personaId,
+                      lorebookId,
+                    }) => controller.toggleStoryGroupExclusion(
+                      storyId,
+                      groupId,
+                      backdropId: backdropId,
+                      audioId: audioId,
+                      personaId: personaId,
+                      lorebookId: lorebookId,
+                    ),
+                onResetStoryGroupExclusions:
+                    controller.resetStoryGroupExclusions,
+                onUpdateLorebookGroup: controller.updateLorebookGroup,
+                onDeleteLorebookGroup: controller.deleteLorebookGroup,
+                onToggleStoryLoreGroup: controller.toggleStoryAttachedLoreGroup,
+                onMoveLorebook: (id, {storyId, groupId}) => controller
+                    .moveLorebook(id, storyId: storyId, groupId: groupId),
+                onBatchMoveLorebooks: (ids, {storyId, groupId}) =>
+                    controller.batchMoveLorebooks(
+                      ids,
+                      storyId: storyId,
+                      groupId: groupId,
+                    ),
+                onImportLorebookScoped: ({storyId, groupId}) => unawaited(
+                  _importLorebook(storyId: storyId, groupId: groupId),
+                ),
+                onExportLorebookScoped:
+                    ({required filePrefix, required entries}) => unawaited(
+                      _exportLorebook(filePrefix: filePrefix, entries: entries),
+                    ),
+                onOpenWorkbenchForStory: (storyId) {
+                  controller.selectStory(storyId);
+                  ref.read(textStudioSubPageProvider.notifier).state =
+                      TextStudioSubPage.stories;
+                },
+                onUpdateStoryMemoryById: (storyId, memory) =>
+                    controller.updateStoryById(
+                      storyId,
+                      (s) => s.copyWith(memory: memory),
+                    ),
+                onUpdateStoryAuthorsNoteById: (storyId, note) =>
+                    controller.updateStoryById(
+                      storyId,
+                      (s) => s.copyWith(authorsNote: note),
+                    ),
+                onDismissError: controller.clearError,
+                onDismissGenerationError: controller.clearGenerationError,
+                onRefreshSuggestions: () => unawaited(
+                  controller.refreshSuggestions(avoidCurrent: true),
+                ),
+                onRefreshSuggestionsForMode: (mode) => unawaited(
+                  controller.refreshSuggestions(
+                    avoidCurrent: true,
+                    targetMode: mode,
+                  ),
+                ),
+                onCreateFolder: ({required name, iconName}) =>
+                    controller.createFolder(name: name, iconName: iconName),
+                onUpdateFolder:
+                    (
+                      folderId, {
+                      name,
+                      iconName,
+                      clearIconName = false,
+                      collapsed,
+                    }) => controller.updateFolder(
+                      folderId,
+                      name: name,
+                      iconName: iconName,
+                      clearIconName: clearIconName,
+                      collapsed: collapsed,
+                    ),
+                onDeleteFolder: controller.deleteFolder,
+                onMoveStoryToFolder: controller.moveStoryToFolder,
+                onApplyPresetForEngine: (engine, params) =>
+                    controller.applyPresetForActiveStory(engine, params),
+                onSaveCustomPreset:
+                    ({
+                      id,
+                      required name,
+                      required description,
+                      required params,
+                      engine = TextStoryEngine.officialNai,
+                    }) => controller.saveCustomPreset(
+                      id: id,
+                      name: name,
+                      description: description,
+                      params: params,
+                      engine: engine,
+                    ),
+                onDeleteCustomPreset: controller.deleteCustomPreset,
+                onSaveCustomScenario:
+                    ({
+                      id,
+                      required mode,
+                      required title,
+                      required description,
+                      genre = '',
+                      tags = '',
+                      memory = '',
+                      authorsNote = '',
+                      opening = '',
+                      adventureNotes = const TextAdventureNotes(),
+                      supportedEngines = const [
+                        TextStoryEngine.officialNai,
+                        TextStoryEngine.thirdParty,
+                      ],
+                      boardBlueprint = '',
+                    }) => controller.saveCustomScenario(
+                      id: id,
+                      mode: mode,
+                      title: title,
+                      description: description,
+                      genre: genre,
+                      tags: tags,
+                      memory: memory,
+                      authorsNote: authorsNote,
+                      opening: opening,
+                      adventureNotes: adventureNotes,
+                      supportedEngines: supportedEngines,
+                      boardBlueprint: boardBlueprint,
+                    ),
+                onDeleteCustomScenario: controller.deleteCustomScenario,
+                onRestoreDefaultScenarios: controller.restoreDefaultScenarios,
+                onUpsertBoardCard: (card) => controller.upsertBoardCard(card),
+                onRemoveBoardCard: (id) => controller.removeBoardCard(id),
+                onReorderBoardCards: (ids) => controller.reorderBoardCards(ids),
+                onToggleBoardCardCollapsed: controller.toggleBoardCardCollapsed,
+                onToggleBoardCardPinned: controller.toggleBoardCardPinned,
+                onToggleBoardListItemChecked:
+                    controller.toggleBoardListItemChecked,
+                onPatchBoardCardState: (cardId, patch) =>
+                    controller.patchBoardCardState(cardId, patch),
+                onRollbackBoardScene: (cardId) =>
+                    controller.rollbackBoardSceneHtml(cardId),
+                onSendSceneAction: (text, mode) => unawaited(
+                  controller.submitActionFromScene(text, mode: mode),
+                ),
+                onOpenSceneForge: (card) {
+                  final currentStory = ref
+                      .read(textStudioControllerProvider)
+                      .activeStory;
+                  if (currentStory == null) return;
+                  final nextTarget = TextSceneForgeTarget(
+                    storyId: currentStory.id,
+                    storyTitle: currentStory.title,
+                    cardId: card.id,
+                    cardTitle: card.title,
+                  );
+                  final currentTarget = ref.read(textSceneForgeTargetProvider);
+                  final bool persistedOpen = ref.read(
+                    textAgentDockExpandedProvider,
+                  );
+                  final bool isOpen =
+                      ref
+                          .read(textAgentWindowControllerProvider)
+                          .presentationExpanded ??
+                      persistedOpen;
+                  if (isOpen && currentTarget == nextTarget) {
+                    ref.read(textSceneForgeTargetProvider.notifier).state =
+                        null;
+                    unawaited(
+                      ref.read(textAgentWindowControllerProvider).close(),
+                    );
+                    return;
+                  }
+                  ref.read(textSceneForgeTargetProvider.notifier).state =
+                      nextTarget;
+                  if (!isOpen) {
+                    unawaited(
+                      ref.read(textAgentWindowControllerProvider).open(),
+                    );
+                  }
+                },
+                onOpenBoardAgent: ({focusCard}) {
+                  final currentStory = ref
+                      .read(textStudioControllerProvider)
+                      .activeStory;
+                  if (currentStory == null) return;
+                  final nextTarget = TextSceneForgeTarget(
+                    storyId: currentStory.id,
+                    storyTitle: currentStory.title,
+                    cardId: focusCard?.id,
+                    cardTitle: focusCard?.title,
+                  );
+                  final currentTarget = ref.read(textSceneForgeTargetProvider);
+                  final bool persistedOpen = ref.read(
+                    textAgentDockExpandedProvider,
+                  );
+                  final bool isOpen =
+                      ref
+                          .read(textAgentWindowControllerProvider)
+                          .presentationExpanded ??
+                      persistedOpen;
+                  if (isOpen && currentTarget == nextTarget) {
+                    ref.read(textSceneForgeTargetProvider.notifier).state =
+                        null;
+                    unawaited(
+                      ref.read(textAgentWindowControllerProvider).close(),
+                    );
+                    return;
+                  }
+                  ref.read(textSceneForgeTargetProvider.notifier).state =
+                      nextTarget;
+                  if (!isOpen) {
+                    unawaited(
+                      ref.read(textAgentWindowControllerProvider).open(),
+                    );
+                  }
+                },
+                onCompactNow: () => unawaited(controller.compactActiveStory()),
+                onUpdateCompactionSummary: (id, summary) =>
+                    unawaited(controller.updateCompactionSummary(id, summary)),
+                onUndoCompaction: (id) =>
+                    unawaited(controller.undoCompaction(id)),
+                onCreateStoryDetailed:
+                    ({
+                      required mode,
+                      required title,
+                      required opening,
+                      engine,
+                      personaId,
+                      folderId,
+                    }) {
+                      controller.createStory(
+                        mode: mode,
+                        title: title,
+                        opening: opening,
+                        engine: engine,
+                        personaId: personaId,
+                        folderId: folderId,
+                        bindDefaultPersona: personaId == null,
+                      );
+                      openStoryWorkbench(
+                        ref,
+                        engine ?? TextStoryEngine.officialNai,
+                        mode,
+                      );
+                    },
+                onStartScenario: (tpl, {engine, personaId, openingIndex = 0}) {
+                  controller.createFromScenario(
+                    tpl,
+                    engine: engine,
+                    personaId: personaId,
+                    openingIndex: openingIndex,
+                    bindDefaultPersona: personaId == null,
+                  );
+                  final resolvedEngine =
+                      engine ??
+                      (tpl.supportedEngines.contains(
+                                TextStoryEngine.officialNai,
+                              ) &&
+                              tpl.mode == TextStoryMode.story
+                          ? TextStoryEngine.officialNai
+                          : (tpl.supportedEngines.isNotEmpty
+                                ? tpl.supportedEngines.first
+                                : TextStoryEngine.officialNai));
+                  openStoryWorkbench(ref, resolvedEngine, tpl.mode);
+                },
+                onAddLorebookEntry: (entry) => controller.addLorebook(
+                  name: entry.name,
+                  keys: entry.keys,
+                  content: entry.content,
+                  storyId: entry.storyId,
+                  groupId: entry.groupId,
+                  enabled: entry.enabled,
+                  category: entry.category,
+                  iconName: entry.iconName,
+                  triggerMode: entry.triggerMode,
+                  secondaryKeys: entry.secondaryKeys,
+                  selectiveLogic: entry.selectiveLogic,
+                  caseSensitive: entry.caseSensitive,
+                  matchWholeWords: entry.matchWholeWords,
+                  useRegex: entry.useRegex,
+                  priority: entry.priority,
+                  sticky: entry.sticky,
+                  cooldown: entry.cooldown,
+                  delay: entry.delay,
+                  excludeRecursion: entry.excludeRecursion,
+                  preventRecursion: entry.preventRecursion,
+                  delayUntilRecursion: entry.delayUntilRecursion,
+                  highlightInProse: entry.highlightInProse,
+                ),
+                onUpdateLorebookCategories:
+                    ({
+                      storyId,
+                      groupId,
+                      required categories,
+                      categoryIcons,
+                      renames = const {},
+                      deleted = const {},
+                    }) => controller.updateLorebookCategories(
+                      storyId: storyId,
+                      groupId: groupId,
+                      categories: categories,
+                      categoryIcons: categoryIcons,
+                      renames: renames,
+                      deleted: deleted,
+                    ),
+                onUpdateStoryLoreSettings:
+                    ({tokenBudget, scanDepth, recursiveScanning}) =>
+                        controller.updateStoryLoreSettings(
+                          tokenBudget: tokenBudget,
+                          scanDepth: scanDepth,
+                          recursiveScanning: recursiveScanning,
+                        ),
+                attachments: (
+                  pick: () => pickStudioAttachments(context, _showSnack),
+                  submit: (id, text, files) async {
+                    final error = context.l10n.ag_attachmentBroken;
+                    final String key;
+                    try {
+                      key = await storage.saveTurnFiles(id, files);
+                    } on FileSystemException {
+                      if (mounted) _showSnack(error);
+                      return false;
+                    }
+                    if (!mounted) return false;
+                    final current = ref.read(textStudioControllerProvider);
+                    if (current.activeStoryId != id ||
+                        current.generating ||
+                        current.compacting) {
+                      return false;
+                    }
+                    unawaited(
+                      controller.submitAndGenerate(
+                        rawInput: text.trim().isEmpty
+                            ? files.map((f) => f.name).join(' · ')
+                            : text,
+                        attachmentId: key,
+                      ),
+                    );
+                    return true;
+                  },
+                ),
+                orbit: orbitActions(
+                  context,
+                  () => ref.read(workLibraryProvider),
+                ),
+                branchGame: (ctx, story) => openBranchGame(ctx, ref, story),
+                worldline: (
+                  viewing: controller.viewWorldline,
+                  mark: controller.markWorldline,
+                  resume: controller.continueWorldline,
+                ),
+                onForkStoryFromBlock: (blockId, {title}) {
+                  unawaited(
+                    controller.forkStoryFromBlock(blockId, title: title).then((
+                      forked,
+                    ) {
+                      if (forked != null) {
+                        _showSnack('已派生平行分支「${forked.title}」');
+                      }
+                    }),
+                  );
+                },
+                onBeginPersona: controller.beginPersona,
+                onCreatePersona:
+                    ({
+                      required name,
+                      kind = TextPersonaKind.character,
+                      summary = '',
+                      description = '',
+                      povHint = '',
+                      isDefault = false,
+                    }) => controller.createPersona(
+                      name: name,
+                      kind: kind,
+                      summary: summary,
+                      description: description,
+                      povHint: povHint,
+                      isDefault: isDefault,
+                    ),
+                onUpdatePersona: controller.updatePersona,
+                onDeletePersona: controller.deletePersona,
+                onSetDefaultPersona: controller.setDefaultPersona,
+                onBindStoryPersona: controller.bindStoryPersona,
+                onToggleStoryMountedPersona:
+                    controller.toggleStoryMountedPersona,
+                onImportPersonaAvatar: _pickAndImportPersonaAvatar,
+                onImportPersonaStageImage:
+                    (personaId, {required suggestedSlug, required layered}) =>
+                        _pickAndImportPersonaStageImage(
+                          personaId,
+                          suggestedSlug: suggestedSlug,
+                          layered: layered,
+                        ),
+                onDeletePersonaAssetFiles: controller.deletePersonaAssetFiles,
+                onImportPersonaBundle: _importPersonaBundle,
+                onExportPersonaBundle: (personaId) =>
+                    unawaited(_exportPersonaBundle(personaId)),
+                onOpenCharacterLibrary: (personaId) {
+                  setState(
+                    () => _pendingCodexPersonaJumpId = personaId ?? '__list__',
+                  );
+                  ref.read(textStudioSubPageProvider.notifier).state =
+                      TextStudioSubPage.characters;
+                },
+                onConsumeCodexPersonaJump: () {
+                  if (_pendingCodexPersonaJumpId != null) {
+                    setState(() => _pendingCodexPersonaJumpId = null);
+                  }
+                },
+                onConvertLoreToPersona: (loreId) {
+                  final created = controller.convertLoreToPersona(loreId);
+                  if (created != null) {
+                    _showSnack('已转为角色档案「${created.name}」');
+                  }
+                },
+                onImportSillyTavernCard: () =>
+                    unawaited(_importSillyTavernCard()),
+                onImportSillyTavernPreset: () =>
+                    unawaited(_importSillyTavernPreset()),
+                onExportWorldInfoScoped:
+                    ({required filePrefix, required entries}) => unawaited(
+                      _exportWorldInfo(
+                        filePrefix: filePrefix,
+                        entries: entries,
+                      ),
+                    ),
+                onUpsertRegexRule: controller.upsertRegexRule,
+                onToggleRegexRule: controller.toggleRegexRule,
+                onDeleteRegexRule: controller.deleteRegexRule,
+                onUpsertDirectorMacro: controller.upsertDirectorMacro,
+                onDeleteDirectorMacro: controller.deleteDirectorMacro,
+                onResetDirectorMacros: controller.resetDirectorMacrosToDefault,
+                onUpdateProactiveSettings: controller.updateProactiveSettings,
+                onToggleDeadlinePaused: controller.toggleDeadlinePaused,
+                onDismissDeadlineEvent: controller.dismissDeadlineEvent,
+                onReportComposerActivity: controller.reportComposerActivity,
+                onRollCheckResolved: (result) => unawaited(
+                  controller.executePendingRollCheck(precomputedResult: result),
+                ),
+                onDismissRollCheck: controller.dismissPendingRollCheck,
+                onToggleStageDeckItem: (tabId, itemId) => controller
+                    .toggleStageDeckItem(tabId: tabId, itemId: itemId),
+                onUnstageDeckItem: (tabId, itemId) =>
+                    controller.unstageDeckItem(tabId: tabId, itemId: itemId),
+                onDiscardDeckItem: (tabId, itemId) =>
+                    controller.discardDeckItem(tabId: tabId, itemId: itemId),
+                onUndoDiscardDeckItem: (tabId, itemId) => controller
+                    .undoDiscardDeckItem(tabId: tabId, itemId: itemId),
+                onStageAudioCue: controller.handleStageAudioCue,
+                onBeginBlockReplay: controller.beginBlockReplay,
+                onSoundscapeSetMuted: controller.setSoundscapeMuted,
+                onSoundscapeSetBgmVolume: controller.setSoundscapeBgmVolume,
+                onSoundscapeSetAmbVolume: controller.setSoundscapeAmbVolume,
+                onSoundscapeSetSfxVolume: controller.setSoundscapeSfxVolume,
+                onSoundscapePlayBgm: (id, {vol = 0.65, fadeMs = 1000}) =>
+                    unawaited(
+                      controller.playStoryBgm(id, vol: vol, fadeMs: fadeMs),
+                    ),
+                onSoundscapeStopBgm: () => unawaited(controller.stopStoryBgm()),
+                onSoundPeaks: soundscapeCtrl.soundPeaks,
+                onAuditionCustomAudio: (entry, {storyId}) => unawaited(
+                  controller.auditionCustomAudio(entry, storyId: storyId),
+                ),
+                onAuditionBuiltinSound: (id) =>
+                    unawaited(controller.auditionBuiltinSound(id)),
+                onStopSoundscapePreview: () =>
+                    unawaited(controller.stopSoundscapePreview()),
+                onUpdateBuiltinSoundOverride:
+                    controller.updateBuiltinSoundOverride,
+                onReplaceBuiltinSoundFile: (id) => _replaceSound(
+                  (path) =>
+                      controller.replaceBuiltinSoundFile(id, sourcePath: path),
+                ),
+                onRestoreBuiltinSoundDefault: (id) async {
+                  await controller.restoreBuiltinSoundDefault(id);
+                  _showSnack(messages.gwAssetRestored);
+                },
+                onRestoreAllRemovedBuiltinSounds: () {
+                  controller.restoreAllRemovedBuiltinSounds();
+                  _showSnack(messages.gwAssetUnhidden);
+                },
+                onUpdateBaseAudio: controller.updateGeneralBaseAudio,
+                onReplaceBaseAudioFile: (id) => _replaceSound(
+                  (path) => controller.replaceGeneralBaseAudioFile(
+                    id,
+                    sourcePath: path,
+                  ),
+                ),
+                onDeleteBaseAudio: (id) =>
+                    unawaited(controller.deleteGeneralBaseAudio(id)),
+                onReplaceScopedAudioFile:
+                    ({required audioId, storyId, groupId, isGeneral = false}) =>
+                        _replaceSound(
+                          (path) => controller.replaceScopedAudioFile(
+                            sourcePath: path,
+                            audioId: audioId,
+                            storyId: storyId,
+                            groupId: groupId,
+                            isGeneral: isGeneral,
+                          ),
+                        ),
+                onSoundscapeToggleAmbLayer:
+                    (
+                      id, {
+                      vol = 0.60,
+                      filter = TextAudioFilter.none,
+                      pan = 0.0,
+                      pitch = 1.0,
+                    }) => unawaited(
+                      controller.toggleSoundscapeAmbLayer(
+                        id,
+                        vol: vol,
+                        filter: filter,
+                        pan: pan,
+                        pitch: pitch,
+                      ),
+                    ),
+                onSoundscapeSetLayerVol: (id, vol) =>
+                    unawaited(controller.setSoundscapeLayerVolume(id, vol)),
+                onSoundscapeStopLayer: (id) =>
+                    unawaited(controller.stopSoundscapeLayer(id)),
+                onSoundscapeFadeAll: () =>
+                    unawaited(controller.fadeAllSoundscape()),
+                onSoundscapePlaySfx:
+                    (
+                      id, {
+                      vol = 0.85,
+                      filter = TextAudioFilter.none,
+                      pan = 0.0,
+                      pitch = 1.0,
+                    }) => unawaited(
+                      controller.playSoundscapeSfx(
+                        id,
+                        vol: vol,
+                        filter: filter,
+                        pan: pan,
+                        pitch: pitch,
+                      ),
+                    ),
+                onImportCustomAudio: () => unawaited(_importCustomAudio()),
+                onUpdateCustomAudioNote: controller.updateStoryCustomAudioNote,
+                onDeleteCustomAudio: (audioId) =>
+                    unawaited(controller.deleteStoryCustomAudio(audioId)),
+                onToggleStoryUseGeneralAssets:
+                    controller.toggleStoryUseGeneralAssets,
+                onSetStoryDefaultBackdrop: controller.setStoryDefaultBackdrop,
+                onToggleWorldGroupPersona: controller.toggleWorldGroupPersona,
+                onImportScopedBackdrop:
+                    ({
+                      storyId,
+                      groupId,
+                      isGeneral = false,
+                      overrideId,
+                      name,
+                      note,
+                    }) => _pickAndImportScopedBackdrop(
+                      storyId: storyId,
+                      groupId: groupId,
+                      isGeneral: isGeneral,
+                      overrideId: overrideId,
+                      name: name,
+                      note: note,
+                    ),
+                onUpdateScopedBackdrop:
+                    (backdrop, {storyId, groupId, isGeneral = false}) {
+                      if (isGeneral) {
+                        controller.updateGeneralBackdrop(backdrop);
+                      } else if (groupId != null && groupId.isNotEmpty) {
+                        controller.updateWorldBackdrop(groupId, backdrop);
+                      } else {
+                        controller.updateStageBackdrop(
+                          backdrop,
+                          storyId: storyId,
+                        );
+                      }
+                    },
+                onDeleteScopedBackdrop:
+                    (backdropId, {storyId, groupId, isGeneral = false}) {
+                      if (isGeneral) {
+                        unawaited(controller.deleteGeneralBackdrop(backdropId));
+                      } else if (groupId != null && groupId.isNotEmpty) {
+                        unawaited(
+                          controller.deleteWorldBackdrop(groupId, backdropId),
+                        );
+                      } else {
+                        unawaited(
+                          controller.deleteStageBackdrop(
+                            backdropId,
+                            storyId: storyId,
+                          ),
+                        );
+                      }
+                    },
+                onImportScopedAudio: _pickAndImportScopedAudio,
+                onUpdateScopedAudio:
+                    (entry, {storyId, groupId, isGeneral = false}) {
+                      if (isGeneral) {
+                        controller.updateGeneralAudio(entry);
+                      } else if (groupId != null && groupId.isNotEmpty) {
+                        controller.updateWorldAudio(groupId, entry);
+                      } else {
+                        controller.updateStoryCustomAudioNote(
+                          entry.id,
+                          entry.note,
+                          storyId: storyId,
+                          name: entry.name,
+                          kindHint: entry.kindHint,
+                          gainDb: entry.gainDb,
+                          autoNormalize: entry.autoNormalize,
+                        );
+                      }
+                    },
+                onDeleteScopedAudio:
+                    (audioId, {storyId, groupId, isGeneral = false}) {
+                      if (isGeneral) {
+                        unawaited(controller.deleteGeneralAudio(audioId));
+                      } else if (groupId != null && groupId.isNotEmpty) {
+                        unawaited(
+                          controller.deleteWorldAudio(groupId, audioId),
+                        );
+                      } else {
+                        unawaited(
+                          controller.deleteStoryCustomAudio(
+                            audioId,
+                            storyId: storyId,
+                          ),
+                        );
+                      }
+                    },
+                onOpenCodexSection: (sectionKey) {
+                  setState(() => _pendingCodexSectionJump = sectionKey);
+                  ref.read(textStudioSubPageProvider.notifier).state =
+                      TextStudioSubPage.lorebook;
+                },
+                onConsumeCodexSectionJump: () {
+                  if (_pendingCodexSectionJump != null) {
+                    setState(() => _pendingCodexSectionJump = null);
+                  }
+                },
+                onBackupUnreadable: storage.unreadableFiles.isEmpty
+                    ? null
+                    : backupUnreadable,
+                onRetrySave: () async {
+                  try {
+                    await storage.retryFailedWrites();
+                  } on FileSystemException {
+                    if (mounted) {
+                      _showSnack(messages.textStudio_writeFailed);
+                    }
+                    return;
+                  }
+                  if (mounted && storage.saveStatus.value.failed.isNotEmpty) {
+                    _showSnack(messages.writing_fileChanged);
+                  }
+                },
+                onReloadFromDisk: () => unawaited(
+                  controller.reloadFromDisk(force: true).then((reloaded) {
+                    if (reloaded && storage.unreadableFiles.isEmpty) {
+                      _showSnack(messages.gwAssetRefreshed);
+                    }
+                  }),
+                ),
+                onStageVisualCue: controller.handleStageVisualCue,
+                onInspectVisualTimeline: controller.inspectVisualTimeline,
+                onResumeLiveVisualStage: controller.resumeLiveVisualStage,
+                onUpsertStageEntity: controller.upsertStageEntity,
+                onDeleteStageEntity: (entityId) =>
+                    unawaited(controller.deleteStageEntity(entityId)),
+                onImportStageEntityVariant:
+                    (entityId, {required suggestedSlug, required layered}) =>
+                        _pickAndImportStageEntityImage(
+                          suggestedSlug: suggestedSlug,
+                          layered: layered,
+                        ),
+                onImportStageEntityPose: (entityId, {required suggestedSlug}) =>
+                    _pickAndImportStageEntityImage(
+                      suggestedSlug: suggestedSlug,
+                      layered: true,
+                    ),
+                onImportStageBackdrop: ({name, note}) =>
+                    _pickAndImportScopedBackdrop(name: name, note: note),
+                onUpdateStageBackdrop: controller.updateStageBackdrop,
+                onDeleteStageBackdrop: (backdropId) =>
+                    unawaited(controller.deleteStageBackdrop(backdropId)),
+                onPreviewStageVisual: controller.previewStageVisualOp,
+                onClearStageVisual: controller.clearStageVisual,
+                onOpenGames: () =>
+                    ref.read(textStudioSubPageProvider.notifier).state =
+                        TextStudioSubPage.games,
+                onOpenWorkshop: () =>
+                    ref.read(textStudioSubPageProvider.notifier).state =
+                        TextStudioSubPage.workshop,
+                onSwitchToWritingPi: () => unawaited(
+                  ref
+                      .read(writingStudioControllerProvider.notifier)
+                      .setEngineMode(WritingEngineMode.pi),
+                ),
               ),
             ),
-        onSoundscapeSetLayerVol: (id, vol) =>
-            unawaited(controller.setSoundscapeLayerVolume(id, vol)),
-        onSoundscapeStopLayer: (id) =>
-            unawaited(controller.stopSoundscapeLayer(id)),
-        onSoundscapeFadeAll: () => unawaited(controller.fadeAllSoundscape()),
-        onSoundscapePlaySfx:
-            (
-              id, {
-              vol = 0.85,
-              filter = TextAudioFilter.none,
-              pan = 0.0,
-              pitch = 1.0,
-            }) => unawaited(
-              controller.playSoundscapeSfx(
-                id,
-                vol: vol,
-                filter: filter,
-                pan: pan,
-                pitch: pitch,
-              ),
-            ),
-        onImportCustomAudio: () => unawaited(_importCustomAudio()),
-        onUpdateCustomAudioNote: controller.updateStoryCustomAudioNote,
-        onDeleteCustomAudio: (audioId) =>
-            unawaited(controller.deleteStoryCustomAudio(audioId)),
-        onToggleStoryUseGeneralAssets: controller.toggleStoryUseGeneralAssets,
-        onSetStoryDefaultBackdrop: controller.setStoryDefaultBackdrop,
-        onToggleWorldGroupPersona: controller.toggleWorldGroupPersona,
-        onImportScopedBackdrop: ({
-          storyId,
-          groupId,
-          isGeneral = false,
-          overrideId,
-          name,
-          note,
-        }) => _pickAndImportScopedBackdrop(
-          storyId: storyId,
-          groupId: groupId,
-          isGeneral: isGeneral,
-          overrideId: overrideId,
-          name: name,
-          note: note,
-        ),
-        onUpdateScopedBackdrop: (
-          backdrop, {
-          storyId,
-          groupId,
-          isGeneral = false,
-        }) {
-          if (isGeneral) {
-            controller.updateGeneralBackdrop(backdrop);
-          } else if (groupId != null && groupId.isNotEmpty) {
-            controller.updateWorldBackdrop(groupId, backdrop);
-          } else {
-            controller.updateStageBackdrop(backdrop, storyId: storyId);
-          }
-        },
-        onDeleteScopedBackdrop: (
-          backdropId, {
-          storyId,
-          groupId,
-          isGeneral = false,
-        }) {
-          if (isGeneral) {
-            unawaited(controller.deleteGeneralBackdrop(backdropId));
-          } else if (groupId != null && groupId.isNotEmpty) {
-            unawaited(controller.deleteWorldBackdrop(groupId, backdropId));
-          } else {
-            unawaited(
-              controller.deleteStageBackdrop(backdropId, storyId: storyId),
-            );
-          }
-        },
-        onImportScopedAudio: ({
-          storyId,
-          groupId,
-          isGeneral = false,
-          kindHint = 'bgm',
-          name,
-          note,
-        }) => _pickAndImportScopedAudio(
-          storyId: storyId,
-          groupId: groupId,
-          isGeneral: isGeneral,
-          kindHint: kindHint,
-          name: name,
-          note: note,
-        ),
-        onUpdateScopedAudio: (
-          entry, {
-          storyId,
-          groupId,
-          isGeneral = false,
-        }) {
-          if (isGeneral) {
-            controller.updateGeneralAudio(entry);
-          } else if (groupId != null && groupId.isNotEmpty) {
-            controller.updateWorldAudio(groupId, entry);
-          } else {
-            controller.updateStoryCustomAudioNote(
-              entry.id,
-              entry.note,
-              storyId: storyId,
-              name: entry.name,
-              kindHint: entry.kindHint,
-              gainDb: entry.gainDb,
-              autoNormalize: entry.autoNormalize,
-            );
-          }
-        },
-        onDeleteScopedAudio: (
-          audioId, {
-          storyId,
-          groupId,
-          isGeneral = false,
-        }) {
-          if (isGeneral) {
-            unawaited(controller.deleteGeneralAudio(audioId));
-          } else if (groupId != null && groupId.isNotEmpty) {
-            unawaited(controller.deleteWorldAudio(groupId, audioId));
-          } else {
-            unawaited(
-              controller.deleteStoryCustomAudio(audioId, storyId: storyId),
-            );
-          }
-        },
-        onOpenCodexSection: (sectionKey) {
-          setState(() => _pendingCodexSectionJump = sectionKey);
-          ref.read(textStudioSubPageProvider.notifier).state =
-              TextStudioSubPage.lorebook;
-        },
-        onConsumeCodexSectionJump: () {
-          if (_pendingCodexSectionJump != null) {
-            setState(() => _pendingCodexSectionJump = null);
-          }
-        },
-        onReloadFromDisk: () => unawaited(
-          controller.reloadFromDisk(force: true).then((reloaded) {
-            if (reloaded) {
-              _showSnack('已从磁盘刷新故事与设定集素材');
-            }
-          }),
-        ),
-        onStageVisualCue: controller.handleStageVisualCue,
-        onInspectVisualTimeline: controller.inspectVisualTimeline,
-        onResumeLiveVisualStage: controller.resumeLiveVisualStage,
-        onUpsertStageEntity: controller.upsertStageEntity,
-        onDeleteStageEntity: (entityId) =>
-            unawaited(controller.deleteStageEntity(entityId)),
-        onImportStageEntityVariant:
-            (entityId, {required suggestedSlug, required layered}) =>
-                _pickAndImportStageEntityImage(
-                  suggestedSlug: suggestedSlug,
-                  layered: layered,
-                ),
-        onImportStageEntityPose: (entityId, {required suggestedSlug}) =>
-            _pickAndImportStageEntityImage(
-              suggestedSlug: suggestedSlug,
-              layered: true,
-            ),
-        onImportStageBackdrop: ({name, note}) =>
-            _pickAndImportStageBackdrop(name: name, note: note),
-        onUpdateStageBackdrop: controller.updateStageBackdrop,
-        onDeleteStageBackdrop: (backdropId) =>
-            unawaited(controller.deleteStageBackdrop(backdropId)),
-        onPreviewStageVisual: controller.previewStageVisualOp,
-        onClearStageVisual: controller.clearStageVisual,
-        onSwitchToWritingPi: () => unawaited(
-          ref
-              .read(writingStudioControllerProvider.notifier)
-              .setEngineMode(WritingEngineMode.pi),
-        ),
-      ),
-      ),
     );
+    if (subPage == TextStudioSubPage.presets ||
+        subPage == TextStudioSubPage.lorebook) {
+      final l = context.l10n;
+      return window(
+        Column(
+          children: [
+            WindowPanelHeader(
+              headerHeight: WindowChromeScope.height,
+              child: Row(
+                children: [
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final entry in {
+                            TextStudioSubPage.lorebook: l.gwAssets,
+                            TextStudioSubPage.presets: l.navShell_text_presets,
+                          }.entries)
+                            UiBtn(
+                              size: UiBtnSize.small,
+                              tone: entry.key == subPage
+                                  ? UiBtnTone.normal
+                                  : UiBtnTone.ghost,
+                              onTap: () =>
+                                  ref
+                                      .read(textStudioSubPageProvider.notifier)
+                                      .state = entry
+                                      .key,
+                              children: [Text(entry.value)],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (subPage == TextStudioSubPage.lorebook)
+                    AgentToggleButton(
+                      expanded: agentOpen,
+                      badge: agentBadge,
+                      tooltip: l.textStudio_agentToggleTooltip,
+                      onPressed: toggleAgent,
+                    ),
+                  const SizedBox(width: 12),
+                ],
+              ),
+            ),
+            Expanded(child: dock),
+          ],
+        ),
+      );
+    }
+    return window(dock);
   }
 }

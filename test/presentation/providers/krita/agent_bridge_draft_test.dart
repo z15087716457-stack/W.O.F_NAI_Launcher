@@ -13,7 +13,7 @@ import 'package:nai_launcher/core/services/prompt_token_counter_service.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/data/models/character/character_prompt.dart';
 import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
-import 'package:nai_launcher/presentation/providers/auth_provider.dart';
+import 'package:nai_launcher/data/providers/auth_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
 import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
@@ -88,9 +88,6 @@ void main() {
         authNotifierProvider.overrideWith(OfflineAuth.new),
         kritaBridgeServerFactoryProvider.overrideWithValue(
           () => KritaBridgeServer(discoveryDirectory: directory),
-        ),
-        kritaBridgePromptPreparerProvider.overrideWithValue(
-          (params, _) => params,
         ),
         for (final target in PromptTokenCountTarget.values)
           promptTokenUsageProvider(target).overrideWith(

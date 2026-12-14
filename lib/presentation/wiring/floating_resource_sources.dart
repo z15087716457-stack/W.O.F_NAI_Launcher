@@ -14,6 +14,7 @@ import '../ui/refs/refs_contract.dart';
 import 'blocks_mapping.dart';
 import 'gallery_search_history.dart';
 import 'refs_library_wiring.dart';
+import 'lazy_bytes_image.dart';
 import 'refs_mapping.dart';
 
 /// Moving, focusing or resizing a window must not re-run its library search.
@@ -132,7 +133,7 @@ final floatingRefsProvider = FutureProvider.autoDispose
               entry,
               model: model,
               status: statuses[entry.id],
-              thumb: RefsLazyImage(
+              thumb: LazyBytesImage(
                 storage,
                 entry.id,
                 storage.getDisplayThumbnailRevision(entry.id),
@@ -148,7 +149,7 @@ final floatingRefsProvider = FutureProvider.autoDispose
           for (final entry in library.entries)
             mapPreciseEntry(
               entry,
-              thumb: RefsLazyImage(
+              thumb: LazyBytesImage(
                 storage,
                 entry.id,
                 entry.hashCode,

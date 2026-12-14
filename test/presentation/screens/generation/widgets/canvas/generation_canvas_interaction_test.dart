@@ -1,3 +1,4 @@
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import '../../../../../helpers/grouped_canvas_batches.dart';
 import 'dart:io';
 
@@ -257,7 +258,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(StudioDialogBtn, 'Delete'));
       await tester.pumpAndSettle();
       final state = container.read(imageGenerationNotifierProvider);
       expect(state.currentImages.map((image) => image.id), [other.id]);
@@ -287,14 +288,14 @@ void main() {
       }
 
       await openDelete();
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.tap(find.widgetWithText(StudioDialogBtn, 'Cancel'));
       await tester.pumpAndSettle();
       expect(
         container.read(imageGenerationNotifierProvider).history.single.id,
         image.id,
       );
       await openDelete();
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.tap(find.widgetWithText(StudioDialogBtn, 'Delete'));
       await tester.pumpAndSettle();
       expect(container.read(imageGenerationNotifierProvider).history, isEmpty);
       expect(container.read(generationPreviewSelectionProvider), isNull);

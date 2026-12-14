@@ -94,6 +94,14 @@ only at development time to generate the Traditional Chinese (Taiwan) interface
 text and are not packaged with the application. OpenCC is licensed under the
 Apache License 2.0; the full license text is in `tool/l10n/opencc/LICENSE`.
 
+## Writing Studio title fonts
+
+[Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc)
+and [Cormorant Garamond](https://github.com/google/fonts/tree/main/ofl/cormorantgaramond)
+are unmodified variable fonts licensed under the SIL Open Font License 1.1.
+Copyright notices and license texts are included in
+`assets/licenses/NotoSerifSC-OFL.txt` and `assets/licenses/CormorantGaramond-OFL.txt`.
+
 ## Pretendard
 
 `assets/fonts/Pretendard-*.otf` are the unmodified Regular, Medium, SemiBold
@@ -162,3 +170,39 @@ recordings (see full per-file ledger in `assets/licenses/TextStudio-Audio-LICENS
 - **Moodist** (`remvze/moodist`) — CC0 / Pixabay Content License.
 - **Better SFX** (`devhims/better-sfx`) — Better SFX License 1.0 (commercial and open-source redistribution permitted without attribution).
 - **flutter_soloud** (SoLoud audio engine wrapper) — MIT / Zlib.
+
+## Phosphor Icons
+
+MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+## Reading paper textures
+
+Paper textures in assets/images are bundled unchanged. Studio tints and layers them at runtime. These textures and their adaptations retain CC BY-SA 3.0.
+Transparent Textures (Mike Hearn) · https://www.transparenttextures.com/
+Subtle Patterns · https://www.toptal.com/designers/subtlepatterns/
+Handmade Paper · Le Marquis · https://www.transparenttextures.com/patterns/handmade-paper.png
+Cream Paper · Devin Holmes · https://www.transparenttextures.com/patterns/cream-paper.png
+Rice Paper #3 · Atle Mo · https://www.transparenttextures.com/patterns/rice-paper-3.png
+Black Paper · Atle Mo · https://www.transparenttextures.com/patterns/black-paper.png
+CC BY-SA 3.0 · https://creativecommons.org/licenses/by-sa/3.0/

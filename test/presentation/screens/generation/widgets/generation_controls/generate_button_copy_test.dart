@@ -52,7 +52,7 @@ void main() {
           for (var seed = 0; seed <= 24; seed++) {
             for (final now in [day, night]) {
               final text = pick(l10n, seed, count, now: now);
-              expect(text, isNotEmpty, reason: '$locale/$count/$seed');
+              expect(text, contains('$count'), reason: '$locale/$count/$seed');
               expect(text, isNot(contains('{')));
             }
           }
@@ -87,15 +87,26 @@ void main() {
     });
 
     test('rare lines need seed % 20 == 0', () {
-      expect(GenerateButtonCopy.debugRarePool(zh), contains(pick(zh, 20, 5)));
+      final rare = GenerateButtonCopy.debugRarePool(zh);
+      final seen = {for (int i = 0; i < rare.length; i++) pick(zh, 20 * i, 5)};
+      for (final line in rare) {
+        expect(seen, contains('${zh.genButton_normal(5)} · $line'));
+      }
       expect(
         GenerateButtonCopy.debugRarePool(zh),
-        isNot(contains(pick(zh, 4, 5))),
+        isNot(contains(pick(zh, 4, 5).split(' · ').last)),
       );
     });
 
     test('night lines only show up in the small hours', () {
-      final nightPool = GenerateButtonCopy.debugNightPool(zh);
+      final nightPool = GenerateButtonCopy.debugNightPool(
+        zh,
+      ).map((line) => '${zh.genButton_normal(5)} · $line');
+      for (final line in nightPool) {
+        expect([
+          for (int i = 0; i < 10; i++) pick(zh, i * 8, 5, now: night),
+        ], contains(line));
+      }
       expect(nightPool, contains(pick(zh, 8, 5, now: night)));
       for (var seed = 0; seed < 200; seed++) {
         expect(nightPool, isNot(contains(pick(zh, seed, 5))));

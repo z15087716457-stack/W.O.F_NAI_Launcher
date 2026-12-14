@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/nai_agent/pi_host_client.dart';
+import '../../../data/models/creation_statistics.dart';
 import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
 import '../../../data/services/writing_studio_service.dart';
@@ -14,6 +15,7 @@ import '../nai_agent/nai_agent_workspace_provider.dart';
 import '../nai_agent/nai_text_agent_provider.dart';
 import 'writing_archivist_service.dart';
 import 'writing_studio_provider.dart';
+import 'writing_tool_result.dart';
 
 /// 右侧常驻资料员 `AgentPanel` 当前挂载的目标书目（或某个只读并发体检分片）。
 @immutable
@@ -204,7 +206,9 @@ class WritingArchivistSessionController extends ChangeNotifier {
 
     final workspace = AgentWorkspace(
       id: 'writing_archivist_${nextTarget.projectId}',
-      name: '${nextTarget.projectName} · ${nextTarget.world}',
+      name: nextTarget.world.isEmpty
+          ? nextTarget.projectName
+          : '${nextTarget.projectName} · ${nextTarget.world}',
       directory: Directory(nextTarget.rootPath),
       createdAt: project?.createdAt ?? DateTime.now(),
     );
@@ -215,7 +219,7 @@ class WritingArchivistSessionController extends ChangeNotifier {
       workspaceId: workspace.id,
       title: nextTarget.isReadOnlyAudit
           ? '体检 · ${nextTarget.auditTitle ?? '只读分片'}'
-          : '常驻资料员 · ${nextTarget.world}',
+          : '常驻资料员 · ${nextTarget.world.isEmpty ? nextTarget.projectName : nextTarget.world}',
       createdAt: project?.createdAt ?? DateTime.now(),
       lastActivityAt: project?.updatedAt,
       sessionFile: existingSession,
@@ -449,11 +453,7 @@ class WritingArchivistSessionController extends ChangeNotifier {
 
     return tgt.isReadOnlyAudit
         ? executeSend()
-        : _archivistService.runExclusive(
-            tgt.projectId,
-            tgt.world,
-            executeSend,
-          );
+        : _archivistService.runExclusive(tgt.projectId, tgt.world, executeSend);
   }
 
   Future<bool> resendFrom(String entryId, String text) async {
@@ -581,7 +581,9 @@ class WritingArchivistSessionController extends ChangeNotifier {
     if (rt == null || rt.running || rt.starting) return false;
     var targetEntryId = entryId?.trim();
     var targetText = (fallbackText ?? '').trim();
-    if (targetEntryId != null && targetEntryId.isNotEmpty && targetText.isEmpty) {
+    if (targetEntryId != null &&
+        targetEntryId.isNotEmpty &&
+        targetText.isEmpty) {
       final msg = rt.userMessageForEntry(targetEntryId);
       if (msg != null) targetText = _extractUserMessageText(msg).trim();
     }
@@ -640,8 +642,14 @@ class WritingArchivistSessionController extends ChangeNotifier {
 
   Future<PiHostClient> _ensureClient(AgentChatRuntime rt) async {
     final tgt = _target!;
+    final project = _readProject(tgt.projectId);
+    if (project == null) {
+      throw StateError('写作项目已不存在。');
+    }
+
+    final readOnly = tgt.isReadOnlyAudit || project.agentReadOnly;
     final configKey =
-        '${tgt.projectId}:${tgt.world}:${tgt.auditSessionId ?? ''}:$_providerId:$_modelId:${_reasoningEffort ?? ''}';
+        '${tgt.projectId}:${tgt.world}:${tgt.auditSessionId ?? ''}:$readOnly:$_providerId:$_modelId:${_reasoningEffort ?? ''}';
     if (rt.client != null &&
         !rt.client!.isClosed &&
         _clientConfigKey == configKey) {
@@ -649,11 +657,6 @@ class WritingArchivistSessionController extends ChangeNotifier {
     }
 
     await _closeClientOnly();
-    final project = _readProject(tgt.projectId);
-    if (project == null) {
-      throw StateError('写作项目已不存在。');
-    }
-
     rt.starting = true;
     rt.uiRevision++;
     _notifyNow();
@@ -664,11 +667,7 @@ class WritingArchivistSessionController extends ChangeNotifier {
       await sessionsDir.create(recursive: true);
       final textSettings = await _textAgentStore.readSettings();
       final snap = await _storage.inspectWorkspace(project, world: tgt.world);
-      final indexRel =
-          snap.indexPath ??
-          (project.kind == WritingProjectKind.series
-              ? '资料/${snap.activeWorld}.md'
-              : '资料/索引.md');
+      final indexRel = snap.indexTarget;
 
       File? resumeFile;
       final prevPath =
@@ -682,7 +681,6 @@ class WritingArchivistSessionController extends ChangeNotifier {
         project: project,
         world: snap.activeWorld,
         indexRelativePath: indexRel,
-        allowedIndexPaths: snap.indexRelativePaths,
         readOnlyAudit: tgt.isReadOnlyAudit,
       );
 
@@ -702,23 +700,23 @@ class WritingArchivistSessionController extends ChangeNotifier {
         cacheWarming: textSettings.cacheWarming,
         nextSuggestion: false,
         autoCompactionEnabled: true,
-        agentProfile: tgt.isReadOnlyAudit
-            ? 'novel_archivist_readonly'
-            : 'novel_archivist',
+        agentProfile: readOnly ? 'novel_archivist_readonly' : 'novel_archivist',
         executeDomainTool: (name, params, toolCancel) async {
           toolCancel.check();
-          final latest = _readProject(project.id) ?? project;
-          return _archivistService.executeArchivistTool(
-            project: latest,
-            defaultWorld: snap.activeWorld,
-            toolName: name,
-            params: params,
-            readOnly: tgt.isReadOnlyAudit,
+          final latest = _readProject(project.id);
+          if (latest == null) throw StateError('写作项目已不存在。');
+          return writingToolResult(
+            _archivistService.executeArchivistTool(
+              project: latest,
+              defaultWorld: snap.activeWorld,
+              toolName: name,
+              params: params,
+              readOnly: tgt.isReadOnlyAudit,
+            ),
           );
         },
         domainToolNames: const [],
         extraToolNames: const [],
-        executeExtraTool: (_, _, _) async => const {'ok': false},
         nodeExecutable: _runtimePaths.node,
         hostScript: _runtimePaths.host,
         systemPrompt: systemPrompt,
@@ -743,9 +741,14 @@ class WritingArchivistSessionController extends ChangeNotifier {
         await _persistSessionFileIfNeeded(tgt, initSession);
       }
       _applyState(rt, client.initialState);
-      rt.subscription = client.events.listen(
-        (envelope) => _onEvent(rt, envelope),
+      final meter = _storage.history.meter(
+        Creator.archivist,
+        bookId(project.id, snap.activeWorld),
       );
+      rt.subscription = client.events.listen((envelope) {
+        meter(envelope);
+        _onEvent(rt, envelope);
+      });
       return client;
     } finally {
       if (!_disposed && identical(_runtime, rt)) {
@@ -878,10 +881,7 @@ class WritingArchivistSessionController extends ChangeNotifier {
               type == 'tool_execution_end') &&
           event['toolCallId'] is String) {
         final id = event['toolCallId'] as String;
-        rt.tools[id] = {
-          ...?rt.tools[id],
-          ...Map<String, dynamic>.from(event),
-        };
+        rt.tools[id] = {...?rt.tools[id], ...Map<String, dynamic>.from(event)};
       }
     }
 
@@ -925,7 +925,7 @@ class WritingArchivistSessionController extends ChangeNotifier {
 WritingArchivistTarget? _buildArchivistTargetFromState(WritingStudioState s) {
   final project = s.activeProject;
   if (project == null || !project.archivistEnabled) return null;
-  final world = s.activeWorld.isEmpty ? project.name : s.activeWorld;
+  final world = s.activeWorld;
   final auditId = s.activeAuditSessionId;
   WritingAuditSessionMeta? audit;
   if (auditId != null && auditId.isNotEmpty) {

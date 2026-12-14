@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -344,39 +343,4 @@ VibeReference refsVibeOverride(VibeReference vibe, RefsSendOverride? value) {
     vibeEncoding: invalidate ? '' : vibe.vibeEncoding,
     encodingModel: invalidate ? null : vibe.encodingModel,
   );
-}
-
-class RefsLazyImage extends ImageProvider<RefsLazyImage> {
-  const RefsLazyImage(this.owner, this.id, this.revision, this.readBytes);
-  final Object owner;
-  final String id;
-  final Object? revision;
-  final Future<Uint8List?> Function() readBytes;
-
-  @override
-  Future<RefsLazyImage> obtainKey(ImageConfiguration configuration) =>
-      SynchronousFuture(this);
-
-  @override
-  ImageStreamCompleter loadImage(
-    RefsLazyImage key,
-    ImageDecoderCallback decode,
-  ) => MultiFrameImageStreamCompleter(codec: _load(decode), scale: 1);
-
-  Future<ui.Codec> _load(ImageDecoderCallback decode) async {
-    final bytes = await readBytes();
-    if (bytes == null || bytes.isEmpty) {
-      throw StateError('Reference image unavailable');
-    }
-    return decode(await ui.ImmutableBuffer.fromUint8List(bytes));
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is RefsLazyImage &&
-      identical(owner, other.owner) &&
-      id == other.id &&
-      revision == other.revision;
-  @override
-  int get hashCode => Object.hash(identityHashCode(owner), id, revision);
 }

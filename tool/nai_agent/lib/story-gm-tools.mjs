@@ -26,21 +26,16 @@ const meterItemSchema = Type.Object({
 
 const anyObjectSchema = Type.Record(Type.String(), Type.Any());
 
-/// 供右侧常规文本 Agent 使用的完整 `story_board` 协同工具（支持卡片增删改、排序与委托组件维护代理绘制微场景）。
+/// 供右侧常规文本 Agent 使用的完整 `story_board` 协同工具（支持卡片增删改、排序与微场景状态更新）。
 export const storyBoardToolDefinition = {
   name: 'story_board',
-  description: [
-    'Manage the active story\'s Dynamic Story Board cards (starts blank; zero fixed templates).',
-    '- Lightweight native cards (`set_card`): text, tags, kv, list, meters (progress bars), or compact svg (include `summary`). Optional `position` ("top"|"bottom") or `after_id` controls placement.',
-    '- Reorder cards (`reorder`): pass ordered `card_ids` array (unlisted cards follow in existing order).',
-    '- Rich interactive HTML/Canvas micro-scenes: delegate via `build_scene` or `edit_scene`, or hot-update live state via `patch_state`.',
-  ].join(' '),
+  description: 'Read or edit native cards in a thirdParty story. Include summary for SVG. Use position or after_id for placement. reorder keeps unlisted cards last in relative order. Use patch_state for live scene data and delegate scene design to board_agent.',
   parameters: Type.Object({
-    action: E(['list', 'get', 'set_card', 'patch_state', 'build_scene', 'edit_scene', 'reorder', 'remove_card']),
+    action: E(['list', 'get', 'set_card', 'patch_state', 'reorder', 'remove_card']),
     story_id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     title: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
-    kind: Type.Optional(E(['text', 'tags', 'kv', 'list', 'meters', 'svg', 'scene'])),
+    kind: Type.Optional(E(['text', 'tags', 'kv', 'list', 'meters', 'svg'])),
     content: Type.Optional(Type.String({ maxLength: 4000 })),
     tags: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 60 }), { maxItems: 32 })),
     entries: Type.Optional(Type.Array(kvEntrySchema, { maxItems: 24 })),
@@ -49,9 +44,6 @@ export const storyBoardToolDefinition = {
     svg: Type.Optional(Type.String({ maxLength: 32768 })),
     summary: Type.Optional(Type.String({ maxLength: 600 })),
     state: Type.Optional(anyObjectSchema),
-    initial_state: Type.Optional(anyObjectSchema),
-    brief: Type.Optional(Type.String({ maxLength: 4000 })),
-    instruction: Type.Optional(Type.String({ maxLength: 4000 })),
     position: Type.Optional(E(['top', 'bottom'])),
     after_id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
     card_ids: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 80 }), { minItems: 1, maxItems: 64 })),
@@ -67,11 +59,7 @@ export const storyBoardToolDefinition = {
 /// 主代理不写任何卡片 schema、排序数组、SVG 或 HTML，直接把剧情变化与界面需求交给组件子代理并接收精炼回执。
 export const boardAgentBridgeToolDefinition = {
   name: 'board_agent',
-  description: [
-    'Communicate with this story\'s dedicated Board & Scene Craft subagent that owns the entire Dynamic Story Board (status/kv, meters, checklists, tags, notes, SVG props, interactive micro-scenes, and card ordering).',
-    'Pass concrete story updates, stat/inventory/location changes, layout priorities, or visual component requests in clear natural language.',
-    'The subagent persists its own memory for this story, executes all board updates/drawing/sorting, and returns a concise summary plus current board state.',
-  ].join(' '),
+  description: 'Send facts, layout requests or visual ideas to the story’s board designer. Returns a brief reply, board_count and changed_ids when available.',
   parameters: Type.Object({
     message: Type.String({ minLength: 1, maxLength: 6000 }),
   }, { additionalProperties: false }),
@@ -79,7 +67,7 @@ export const boardAgentBridgeToolDefinition = {
 
 export const lorebookManageToolDefinition = {
   name: 'lorebook_manage',
-  description: 'Manage Lorebook entries in the active story (list/get also inspect attached World & Setting Packs and enabled General Asset Pool entries; upsert/delete write exclusively to the current story). Supports free-form custom category names fitting the story genre (empty string = uncategorized), optional evocative icon key (e.g. person, torii, city, castle, wave, clock, key, sword, parchment, compass, lantern, cat, anomaly, skull, dossier, shield, book, planet, chip), trigger_mode (keyword/constant/manual), secondary_keys/selective_logic, regex, priority, sticky/cooldown/delay, and recursion flags. Use sparingly when introducing persistent canon worth recalling in future chapters.',
+  description: 'Read story, attached pack and enabled shared lore. Upsert or delete only in the current story. Use free-form categories (empty for uncategorized), evocative icons such as parchment and precise triggers.',
   parameters: Type.Object({
     action: E(['list', 'get', 'upsert', 'delete']),
     id: Type.Optional(Type.String({ minLength: 1, maxLength: 80 })),
@@ -110,10 +98,8 @@ export const lorebookManageToolDefinition = {
 export const scheduleEventToolDefinition = {
   name: 'schedule_event',
   description: [
-    'Schedule, update, list, or cancel proactive world events in the active foreground story (only when dramatically warranted—never spam on calm turns).',
-    '- kind="event": hidden delayed surprise (no countdown shown to the player; triggers once delay elapses while player is not actively typing). Use for sudden noises, incoming texts/calls, delayed NPC replies, or unfolding hazards.',
-    '- kind="deadline": visible floating countdown strip above the composer (automatically cancelled if the player replies in time; triggers timeout consequence when it hits 0).',
-    '- Optional presentation fields match the genre: `icon` (any key from the 204-icon pixel library or synonym alias), `tone` (accent/warn/danger/mystic/emerald/muted or #RRGGBB), `fx` (sweep/pulse/tremor/glitch/beacon/none border animation), `tag` (2-12 char eyebrow badge shown on the triggered prose), and optional trigger sound `sfx` (with `sfx_filter` and stereo `sfx_pan`).',
+    'Schedule in the active story. set needs a prompt. event is hidden, deadline shows a countdown (use a spoiler-free label). Player input cancels deadlines and, by default, events.',
+    'Style with icon, tone, border fx, short tag and optional trigger sfx with filter and pan.',
   ].join(' '),
   parameters: Type.Object({
     action: E(['set', 'cancel', 'list']),
@@ -141,10 +127,8 @@ const diceModifierSchema = Type.Object({
 export const rollCheckToolDefinition = {
   name: 'roll_check',
   description: [
-    'Execute a true-RNG dice check (backed by cryptographic Random.secure()) with unrestricted dice/DC rules.',
-    '- mode="interactive": pauses after your dramatic setup prose and mounts a centered pending check card above the composer for the player to roll. Once rolled, the true result is automatically sent back to you in `<roll_result>` so you narrate the outcome. Choose `style` to match the scene: `plaque` (default tabletop card), `horizon` (probability ruler for high-stakes/extreme odds), `crest` (octagonal seal for lockpicking/wards/mechanisms), `ticket` (tear-off slip for checkpoints/contracts/lots), `tumbler` (mechanical reel for gambling/safes/hacking), `wheel` (radial fate dial for roulette/rituals), `lot` (Eastern bamboo divination tally).',
-    '- mode="auto": resolves immediately mid-turn and returns the real roll result to you so you weave it directly into this reply. `hidden=false` (default) displays a compact expandable result tag above your prose; `hidden=true` keeps it GM-secret.',
-    '- `expr` supports arbitrary NdM, advantage/disadvantage (`2d20kh1`/`2d20kl1`), dice pools (`5d6>=5`), inline constants (`2d6+1`), and O(1) theatrical extremes (`99999999d1`, `10000d6`). Keep normal gameplay DCs fair and reserve extremes for intentional dramatic beats.',
+    'Roll real dice. interactive waits for the player. auto resolves now, hidden=true keeps the result secret. Support NdM, 2d20kh1, 2d20kl1, 2d6+1 and 5d6>=5. Reserve extreme odds for deliberate drama.',
+    'Styles include plaque (default), horizon (odds), crest (seal), ticket (tear-off), tumbler (reels), wheel (dial) and lot (divination).',
   ].join(' '),
   parameters: Type.Object({
     mode: E(['interactive', 'auto']),
@@ -179,13 +163,12 @@ const deckItemSchema = Type.Object({
 export const deckManageToolDefinition = {
   name: 'deck_manage',
   description: [
-    'Manage this story\'s custom on-demand Player Action Deck (a bottom-bar interactive menu hidden until populated; can be a survival backpack, business ledger/shop, cyber terminal, spellbook, or surreal palette of colors/memories/concepts).',
-    '- `configure`: set entry `title`, `icon`, `tone`, and popover `size` (sm/md/lg/xl or custom `width`/`max_height`/`columns`).',
-    '- `upsert_tab` / `replace_tab_items` / `remove_tab`: manage 1 or more tabs (single tab automatically hides the tab bar; multi-tab displays mouse-wheel scrollable tabs). Set optional `capacity` for backpacks/storage; adding beyond `capacity` puts the tab into red soft-overload (`over_capacity: true`) so the player can compare and discard items.',
-    '- `upsert_item` / `remove_item` / `get`: add/update/remove items (`meta` holds any price/count/cooldown text; `verb` holds optional action prefix like 购买/划燃/执行).',
+    'Configure player controls, tabs and items. Set size or custom dimensions, capacity for soft overload, meta for price/count and verb for the action.',
+    'Only on explicit request, propose a new mechanic via a spoiler-free brief in the player’s language for review. Never assume approval or installation.',
+    'In a running game use commands then perform the requested command with optional quantity. It commits with the completed reply. Honor blocked results. Never simulate purchases by editing the deck.',
   ].join(' '),
   parameters: Type.Object({
-    action: E(['get', 'configure', 'upsert_tab', 'replace_tab_items', 'remove_tab', 'upsert_item', 'remove_item']),
+    action: E(['commands', 'perform', 'propose', 'get', 'configure', 'upsert_tab', 'replace_tab_items', 'remove_tab', 'upsert_item', 'remove_item']),
     title: Type.Optional(Type.String({ maxLength: 48 })),
     icon: Type.Optional(Type.String({ maxLength: 40 })),
     tone: Type.Optional(Type.String({ maxLength: 24 })),
@@ -193,6 +176,9 @@ export const deckManageToolDefinition = {
     width: Type.Optional(Type.Union([Type.Number({ minimum: 300, maximum: 640 }), Type.Null()])),
     max_height: Type.Optional(Type.Union([Type.Number({ minimum: 220, maximum: 520 }), Type.Null()])),
     columns: Type.Optional(Type.Union([E([1, 2]), Type.Null()])),
+    brief: Type.Optional(Type.String({ minLength: 1 })),
+    command: Type.Optional(Type.String({ minLength: 1 })),
+    quantity: Type.Optional(Type.Integer({ minimum: 1 })),
     tab_id: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
     tab_title: Type.Optional(Type.String({ minLength: 1, maxLength: 48 })),
     tab_icon: Type.Optional(Type.String({ maxLength: 40 })),
@@ -238,17 +224,12 @@ const stageBgmSchema = Type.Union([
 export const storyStageToolDefinition = {
   name: 'story_stage',
   description: [
-    'Update the active story\'s book-header subtitle, reading-canvas ambient FX, scene backdrop image, single-track BGM music, persistent ambient sound layers, floating composer outer-rim aura FX, and/or pivotal narrative choices.',
-    '- `subtitle`: set or update the short caption under the story title (pass "" to clear).',
-    '- `bg_fx`: persistent low-opacity ambient atmosphere behind prose (`none` | `vignette` | `mist` | `embers` | `rain` | `snow` | `static`), tinted by optional `bg_tone` (semantic color or `#RRGGBB`) and `bg_intensity` (`low` | `mid` | `high`). Clear back to `none` (or `clear_bg_fx: true`) when the scene calms down.',
-    '- `bg_image` / `bg_transition` / `bg_blur` / `clear_bg_image`: when `[Story Visual Stage Assets]` lists scene backdrops, switch full-bleed scene background image by `bg_image` id (`bg_transition`: `fade` | `black`, optional `bg_blur: true` for inner-monologue focus; `clear_bg_image: true` clears back to clean canvas).',
-    '- `bgm` / `clear_bgm`: play or crossfade single-track story music when `[Story Music BGM]` lists tracks (string `custom:<id>` or `{id, vol?, fade?, loop?}`; pass `clear_bgm: true` or `bgm: "off"` to fade out BGM cleanly).',
-    '- `amb_layers` / `clear_amb`: stack or adjust persistent ambient sound layers (`id` from built-in ambience library or `custom:<id>`, plus optional `vol`/`fade`/`filter`/`pan`/`pitch`); pass `clear_amb: true` to smoothly fade out existing ambient layers (alone to silence, or combined with `amb_layers` to replace).',
-    '- `pulse_fx`: one-shot dramatic canvas cue (`flash` lightning/camera, `quake` brief tremor, `heartbeat` crimson vignette throb) that plays once and does not persist.',
-    '- `composer_fx`: restrained outer-rim aura around the fixed floating composer (`none` | `mist` | `embers` | `frost` | `pulse` | `sweep` | `glitch`) with optional `composer_tone`. Clear back to `none` (or `clear_composer_fx: true`) when tension subsides.',
-    '- `choices`: optional curated list (up to 4) of pivotal player choices with optional `icon`, `tone`, `shape` (`clean`|`chamfer`|`seal`|`jagged`), `fx` (`none`|`blood`|`ember`|`glint`|`tremor`|`glitch`|`pulse`), and `hint`. Use sparingly—ordinary turns stay clean.',
+    'Set subtitle (empty clears), backdrop, atmosphere (bg_fx), music, ambience or composer rim. Use latest available assets. bgm accepts custom:<id>, a track object or off. clear_amb can precede replacement layers.',
+    'pulse_fx plays once. Clear persistent effects when calm. Reserve choices with optional icon, shape, fx and hint for pivotal decisions. Submit picture or ending alone.',
   ].join(' '),
   parameters: Type.Object({
+    picture: Type.Optional(Type.String({ minLength:1, description:'Optionally suggest one memorable visible composition to the player. Submit alone, without spoilers or information from later scenes. This never generates images.' })),
+    ending: Type.Optional(Type.String({ minLength:1, description:'Only on a directed branch. Submit an earned ending alone, using the current story rules.' })),
     subtitle: Type.Optional(Type.String({ maxLength: 160 })),
     bg_fx: Type.Optional(E(['none', 'vignette', 'mist', 'embers', 'rain', 'snow', 'static'])),
     bg_tone: Type.Optional(Type.String({ maxLength: 24 })),
@@ -283,19 +264,19 @@ export const storyGmToolDefinitions = [
 export const boardAgentToolDefinitions = [
   {
     name: 'board_list',
-    description: 'List all Dynamic Story Board cards in their exact current display order (with id, title, kind, summary, state, state_schema, and recent story excerpt).',
+    description: 'List cards in display order with state, schema, summaries and recent story excerpt.',
     parameters: Type.Object({}, { additionalProperties: false }),
   },
   {
     name: 'board_get_card',
-    description: 'Read a single board card\'s full details including raw SVG or HTML scene source before refining it.',
+    description: 'Read a full card including its SVG or scene HTML before refining it.',
     parameters: Type.Object({
       id: Type.String({ minLength: 1, maxLength: 80 }),
     }, { additionalProperties: false }),
   },
   {
     name: 'board_set_card',
-    description: 'Create or update a native Dynamic Story Board card (text, tags, kv, list, meters, or sanitized svg with summary). Existing cards update in place unless position/after_id is explicitly provided.',
+    description: 'Create or update a native card in place. Supply summary for SVG. Use position or after_id to place it. pinned controls inclusion in context.',
     parameters: Type.Object({
       id: Type.String({ minLength: 1, maxLength: 80 }),
       title: Type.String({ minLength: 1, maxLength: 80 }),
@@ -318,7 +299,7 @@ export const boardAgentToolDefinitions = [
   },
   {
     name: 'board_patch_state',
-    description: 'Hot-patch an existing interactive `scene` card\'s live JSON state without reloading HTML.',
+    description: 'Patch live scene JSON without reloading HTML.',
     parameters: Type.Object({
       id: Type.String({ minLength: 1, maxLength: 80 }),
       state: anyObjectSchema,
@@ -327,7 +308,7 @@ export const boardAgentToolDefinitions = [
   },
   {
     name: 'board_commit_scene',
-    description: 'Validate and publish a self-contained offline HTML/CSS/SVG/Canvas/JS interactive `scene` card (auto-checks CSP/syntax, saves rollback snapshot, supports dual docked/popout layout & window.storyHost).',
+    description: 'Validate and save one self-contained offline HTML/CSS/SVG/Canvas/JS scene with window.storyHost. Checks CSP and syntax and saves a rollback snapshot.',
     parameters: Type.Object({
       id: Type.String({ minLength: 1, maxLength: 80 }),
       title: Type.String({ minLength: 1, maxLength: 80 }),
@@ -347,14 +328,14 @@ export const boardAgentToolDefinitions = [
   },
   {
     name: 'board_reorder',
-    description: 'Reorder Dynamic Story Board cards by passing their IDs in desired top-to-bottom display order (any unlisted cards remain at the end in existing order). Respect manual user ordering unless layout is cluttered or requested.',
+    description: 'Order cards top to bottom by ID. Unlisted cards follow in their original order.',
     parameters: Type.Object({
       card_ids: Type.Array(Type.String({ minLength: 1, maxLength: 80 }), { minItems: 1, maxItems: 64 }),
     }, { additionalProperties: false }),
   },
   {
     name: 'board_remove_card',
-    description: 'Remove an obsolete card from the Dynamic Story Board by ID.',
+    description: 'Remove a card by ID.',
     parameters: Type.Object({
       id: Type.String({ minLength: 1, maxLength: 80 }),
     }, { additionalProperties: false }),

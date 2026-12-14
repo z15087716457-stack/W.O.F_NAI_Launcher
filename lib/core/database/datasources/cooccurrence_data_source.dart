@@ -46,9 +46,7 @@ class CooccurrenceRecord {
 /// 从预打包的 SQLite 数据库读取共现数据，不再支持写入。
 /// 使用内存缓存热点查询结果。
 class CooccurrenceDataSource {
-  CooccurrenceDataSource({Database? database})
-    : _db = database,
-      _initialized = database != null;
+  CooccurrenceDataSource({Database? database}) : _db = database;
 
   static const int _maxCacheSize = 1000;
 
@@ -56,36 +54,23 @@ class CooccurrenceDataSource {
   final Map<String, List<RelatedTag>> _relatedCache = {};
 
   Database? _db;
-  bool _initialized = false;
+  Future<void>? _opening;
 
   /// 数据源名称
   String get name => 'cooccurrence';
 
   /// 是否已初始化
-  bool get isInitialized => _initialized;
+  bool get isInitialized => _db != null;
 
-  /// 初始化数据源
-  ///
-  /// 打开预打包的共现数据库（只读）
+  // 补全和统计可能同时首次请求，复用同一次只读连接。
   Future<void> initialize() async {
-    if (_initialized) return;
+    if (isInitialized) return;
+    return _opening ??= _open().whenComplete(() => _opening = null);
+  }
 
-    AppLogger.i('Initializing CooccurrenceDataSource...', 'CooccurrenceDS');
-
-    try {
-      _db = await AssetDatabaseManager.instance.openCooccurrenceDatabase();
-      _initialized = true;
-
-      AppLogger.i('Cooccurrence data source initialized', 'CooccurrenceDS');
-    } catch (e, stack) {
-      AppLogger.e(
-        'Failed to initialize CooccurrenceDataSource',
-        e,
-        stack,
-        'CooccurrenceDS',
-      );
-      rethrow;
-    }
+  Future<void> _open() async {
+    _db = await AssetDatabaseManager.instance.openCooccurrenceDatabase();
+    AppLogger.i('Cooccurrence data source initialized', 'CooccurrenceDS');
   }
 
   /// 获取与指定标签共现的相关标签
@@ -99,7 +84,7 @@ class CooccurrenceDataSource {
     int minCount = 1,
   }) async {
     if (tag.isEmpty) return [];
-    if (!_initialized) await initialize();
+    if (!isInitialized) await initialize();
 
     final normalizedTag = tag.toLowerCase().trim();
     final cacheKey = _buildCacheKey(
@@ -169,7 +154,7 @@ class CooccurrenceDataSource {
     int? limit = 10,
   }) async {
     if (tags.isEmpty) return {};
-    if (!_initialized) await initialize();
+    if (!isInitialized) await initialize();
 
     final normalizedTags = tags.map((t) => t.toLowerCase().trim()).toList();
     final placeholders = normalizedTags.map((_) => '?').join(',');
@@ -239,7 +224,7 @@ class CooccurrenceDataSource {
   /// [limit] 返回结果数量限制
   Future<List<RelatedTag>> getPopularCooccurrences({int limit = 100}) async {
     if (limit <= 0) return [];
-    if (!_initialized) await initialize();
+    if (!isInitialized) await initialize();
 
     final results = await _db!.query(
       'cooccurrences',
@@ -266,7 +251,7 @@ class CooccurrenceDataSource {
     final t1 = tag1.toLowerCase().trim();
     final t2 = tag2.toLowerCase().trim();
     if (t1.isEmpty || t2.isEmpty) return 0.0;
-    if (!_initialized) await initialize();
+    if (!isInitialized) await initialize();
 
     final result = await _db!.query(
       'cooccurrences',
@@ -304,7 +289,7 @@ class CooccurrenceDataSource {
 
   /// 获取共现记录总数
   Future<int> getCount() async {
-    if (!_initialized) await initialize();
+    if (!isInitialized) await initialize();
 
     final result = await _db!.rawQuery(
       'SELECT COUNT(*) as count FROM cooccurrences',
@@ -315,7 +300,7 @@ class CooccurrenceDataSource {
   /// 获取与指定标签相关的唯一标签数量
   Future<int> getRelatedTagCount(String tag) async {
     if (tag.isEmpty) return 0;
-    if (!_initialized) await initialize();
+    if (!isInitialized) await initialize();
 
     final normalizedTag = tag.toLowerCase().trim();
     final result = await _db!.rawQuery(
@@ -329,7 +314,7 @@ class CooccurrenceDataSource {
   /// 健康检查
   Future<DataSourceHealth> checkHealth() async {
     try {
-      if (!_initialized) {
+      if (!isInitialized) {
         return DataSourceHealth(
           status: HealthStatus.corrupted,
           message: 'Cooccurrence data source not initialized',
@@ -365,12 +350,12 @@ class CooccurrenceDataSource {
 
   /// 释放资源
   Future<void> dispose() async {
+    await _opening;
     _relatedCache.clear();
     if (_db != null) {
       await _db!.close();
       _db = null;
     }
-    _initialized = false;
     AppLogger.i('Cooccurrence data source disposed', 'CooccurrenceDS');
   }
 

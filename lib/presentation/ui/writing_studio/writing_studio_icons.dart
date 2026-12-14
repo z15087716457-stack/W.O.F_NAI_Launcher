@@ -5,14 +5,25 @@ import '../kit/ui_colors.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 
+/// 写作工坊的线性图标，按 24px 网格绘制。
+abstract final class WritingGlyphs {
+  static const volume =
+      'M6 3h13v18H6q-2 0-2-2V5q0-2 2-2M4 19q0-2 2-2h13M11 3v8l2.5-2 2.5 2V3';
+  static const _frame = 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2';
+  static const _panel = '$_frame M9 4v16';
+  static const collapse = '$_panel M16.5 9l-3 3 3 3';
+  static const expand = '$_panel M14 9l3 3-3 3';
+  static const split = '$_frame M12 4v16';
+  static const style = 'M3 7h5m4 0h9M8 5v4h4V5zM3 17h9m4 0h5M12 15v4h4v-4z';
+  static const mention =
+      'M16 8v6a2.75 2.75 0 0 0 5.5 0v-2a9.5 9.5 0 1 0-5.5 8.6M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0';
+  static const history = 'M3 11a9 9 0 1 1 3 8M3 5v6h6M12 7v6l4 2';
+}
+
 /// 写作工坊「主笔」原创矢量图标（方案 A · 经典钢笔尖）：
 /// 对齐 StudioIcons 24×24 网格、1.7px 线宽、圆端帽规范，14px 顶栏仍清晰利落。
 class WritingWriterIcon extends StatelessWidget {
-  const WritingWriterIcon({
-    super.key,
-    this.size = 14,
-    this.color,
-  });
+  const WritingWriterIcon({super.key, this.size = 14, this.color});
 
   final double size;
   final Color? color;

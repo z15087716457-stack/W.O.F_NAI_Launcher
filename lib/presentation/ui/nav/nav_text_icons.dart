@@ -2,13 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../widgets/common/studio_animated_icon.dart';
+import '../../widgets/common/studio_icons.dart';
 import 'nav_contract.dart';
 
 /// 文本工作区导航栏原创矢量图标（与 StudioIcons 共用 24×24、1.7 线宽、圆端帽设计规范，
 /// 母版留存于 `tool/branding/studio_icons/text_*.svg`）。
 ///
 /// - [NavTextPage.writing]：稿纸页框 · 钢笔尖（点击时笔尖飞入行尾划出新一行墨迹再落回）；
-/// - [NavTextPage.stories]：互动冒险 · 极简二十面骰 D20（点击时轻旋微弹回正并点亮顶点微芒）；
+/// - [NavTextPage.stories]：游戏库 · 旋转水晶；
 /// - [NavTextPage.lorebook]：星徽典籍（点击时书身微压轻弹，封面四芒星徽顺时针旋亮 90°）；
 /// - [NavTextPage.presets]：叠层剧本推子卡（点击时后卡扇形探出，双推子错峰滑拨归位）。
 class TextNavAnimatedIcon extends StatefulWidget {
@@ -75,13 +77,18 @@ class _TextNavAnimatedIconState extends State<TextNavAnimatedIcon>
       if (!_motionAllowed) _stop();
     }
     if (oldWidget.page != widget.page) _stop();
+    if (widget.page == NavTextPage.statistics) return;
     if (oldWidget.trigger != widget.trigger && _motionAllowed && !_playing) {
       _controller.duration = Duration(
         milliseconds: switch (widget.page) {
           NavTextPage.writing => 600,
-          NavTextPage.stories => 580,
+          NavTextPage.novels ||
+          NavTextPage.characters ||
+          NavTextPage.stories => 600,
           NavTextPage.lorebook => 580,
-          NavTextPage.presets => 560,
+          NavTextPage.workshop ||
+          NavTextPage.presets ||
+          NavTextPage.statistics => 560,
         },
       );
       _playing = true;
@@ -97,6 +104,16 @@ class _TextNavAnimatedIconState extends State<TextNavAnimatedIcon>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.page == NavTextPage.statistics) {
+      return StudioAnimatedIcon(
+        icon: StudioIcons.statistics,
+        trigger: widget.trigger,
+        size: widget.size,
+        color: widget.color,
+        reducedMotion: widget.reducedMotion,
+      );
+    }
+
     final theme = IconTheme.of(context);
     final effectiveColor = widget.color.withValues(
       alpha: widget.color.a * (theme.opacity ?? 1),
@@ -190,13 +207,92 @@ class TextNavIconPainter extends CustomPainter {
       case NavTextPage.writing:
         _paintWriting(canvas, t);
       case NavTextPage.stories:
-        _paintAdventure(canvas, t);
+        _crystal(canvas, t);
+      case NavTextPage.novels:
+        _book(canvas, t);
+      case NavTextPage.characters:
+        final k = _pulse(t, 0, 1);
+        canvas.drawCircle(Offset(9, 8 - k * 2), 3.5, _stroke(1.7));
+        canvas.drawPath(
+          Path()
+            ..moveTo(2, 20)
+            ..cubicTo(2, 11, 16, 11, 16, 20)
+            ..moveTo(16, 5)
+            ..cubicTo(21, 5, 21, 12, 16, 12)
+            ..moveTo(17, 15)
+            ..quadraticBezierTo(22, 15, 22, 20),
+          _stroke(1.7),
+        );
       case NavTextPage.lorebook:
         _paintLorebook(canvas, t);
+      case NavTextPage.workshop:
       case NavTextPage.presets:
         _paintPresets(canvas, t);
+      case NavTextPage.statistics:
+        break;
     }
     canvas.restore();
+  }
+
+  void _book(Canvas c, double t) {
+    final a = _pulse(t, 0, 1);
+    c.translate(0, -a * 1.2);
+    for (final e in [-1, 1]) {
+      c.save();
+      c.translate(12, 0);
+      c.scale(e.toDouble(), 1);
+      c.drawPath(
+        Path()
+          ..moveTo(0, 7)
+          ..quadraticBezierTo(4, 3, 10, 5)
+          ..lineTo(10, 18)
+          ..quadraticBezierTo(4, 16, 0, 20)
+          ..close(),
+        _stroke(1.65),
+      );
+      c.restore();
+    }
+    c.drawPath(
+      Path()
+        ..moveTo(12, 7)
+        ..lineTo(12 + 6 * math.cos(t * math.pi * 2), 3 - a * 2)
+        ..relativeLineTo(0, 12)
+        ..lineTo(12, 20),
+      _stroke(1.4, opacity: .62 + .38 * a),
+    );
+  }
+
+  void _crystal(Canvas c, double t) {
+    final a = _pulse(t, 0, 1);
+    c.save();
+    _around(c, 11, 12, angle: math.pi * 2 * _ease(t));
+    final gem = Path()
+      ..moveTo(11, 2)
+      ..lineTo(18, 10)
+      ..lineTo(11, 22)
+      ..lineTo(4, 10)
+      ..close();
+    c.drawPath(gem, _fill(opacity: .07 + .2 * a));
+    c.drawPath(gem, _stroke(1.6));
+    c.drawPath(
+      Path()
+        ..moveTo(4, 10)
+        ..lineTo(11, 13)
+        ..lineTo(18, 10)
+        ..moveTo(11, 2)
+        ..lineTo(11, 22),
+      _stroke(1.4),
+    );
+    c.restore();
+    _around(c, 20, 4, angle: t * math.pi, sx: 1 + a * .5, sy: 1 + a * .5);
+    c.drawPath(
+      Path()
+        ..moveTo(20, 2)
+        ..lineTo(20, 6)
+        ..moveTo(18, 4)
+        ..lineTo(22, 4),
+      _stroke(1.6),
+    );
   }
 
   /// ① 写作工坊：稿纸页框 · 钢笔尖（与生图「画框 + 画笔」成双子对偶）。
@@ -280,74 +376,6 @@ class TextNavIconPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// ② 互动冒险（RP）：极简二十面骰 D20（六边形外框 + 内部三角切面，点击轻旋微弹回正）。
-  void _paintAdventure(Canvas canvas, double t) {
-    final spinDeg = t == 0
-        ? 0.0
-        : _keys(t, [
-            (0, 0),
-            (0.32, -26),
-            (0.68, 12),
-            (0.88, -3),
-            (1, 0),
-          ]);
-    final scale = t == 0
-        ? 1.0
-        : _keys(t, [(0, 1), (0.30, 0.90), (0.68, 1.05), (1, 1)]);
-
-    canvas.save();
-    if (spinDeg != 0 || scale != 1) {
-      _around(
-        canvas,
-        12,
-        12,
-        sx: scale,
-        sy: scale,
-        angle: spinDeg * math.pi / 180,
-      );
-    }
-
-    final hex = Path()
-      ..moveTo(12, 2.6)
-      ..lineTo(20, 7.2)
-      ..lineTo(20, 16.8)
-      ..lineTo(12, 21.4)
-      ..lineTo(4, 16.8)
-      ..lineTo(4, 7.2)
-      ..close();
-    canvas.drawPath(hex, _stroke(1.7));
-
-    final tri = Path()
-      ..moveTo(12, 6.8)
-      ..lineTo(16.8, 15.2)
-      ..lineTo(7.2, 15.2)
-      ..close();
-    canvas.drawPath(tri, _stroke(1.45));
-
-    final facets = Path()
-      ..moveTo(12, 2.6)
-      ..lineTo(12, 6.8)
-      ..moveTo(20, 7.2)
-      ..lineTo(16.8, 15.2)
-      ..moveTo(4, 7.2)
-      ..lineTo(7.2, 15.2)
-      ..moveTo(12, 21.4)
-      ..lineTo(7.2, 15.2)
-      ..moveTo(12, 21.4)
-      ..lineTo(16.8, 15.2);
-    canvas.drawPath(facets, _stroke(1.3));
-
-    final glint = _pulse(t, 0.2, 0.85);
-    if (glint > 0.02) {
-      canvas.drawCircle(
-        const Offset(12, 12.2),
-        1.25 * glint,
-        _fill(opacity: 0.9 * glint),
-      );
-    }
-    canvas.restore();
-  }
-
   /// ② 故事设定库：星徽典籍（方案 B，硬壳典籍 + 封面四芒星徽）。
   void _paintLorebook(Canvas canvas, double t) {
     final hop = t == 0
@@ -405,7 +433,13 @@ class TextNavIconPainter extends CustomPainter {
     final fanAngle =
         (t == 0
             ? 0.0
-            : _keys(t, [(0, 0), (0.32, -6.5), (0.58, -6.5), (0.86, 1.2), (1, 0)])) *
+            : _keys(t, [
+                (0, 0),
+                (0.32, -6.5),
+                (0.58, -6.5),
+                (0.86, 1.2),
+                (1, 0),
+              ])) *
         math.pi /
         180;
     final fanY = t == 0

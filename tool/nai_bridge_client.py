@@ -2,14 +2,14 @@
 # -*- coding: utf-8 -*-
 """nai_bridge_client.py — NAI Launcher 魔改桥接控制客户端
 
-通过 Krita Bridge（含 set_params/generate 扩展）接管启动器。
+通过 Krita Bridge（含 set_params 扩展）接管启动器。
 发现文件: %APPDATA%/nai-launcher/krita-bridge.json （端口+密钥，每次启动变化）
 
 用法:
   python nai_bridge_client.py get                          # 读当前参数
   python nai_bridge_client.py set steps=32 seed=12345      # 写入 UI 参数（界面实时可见）
   python nai_bridge_client.py set-json '{"prompt":"1girl"}' # 复杂参数（含角色框 characters）
-  生图使用安装包 tools/studio-bridge.exe：先 quote，再 gen --quote FILE --authorized。
+  通过 get/set 调整草稿，生图请在 Studio 内手动发起。
 
 支持的 set 键（均为可选，未传保持原值）:
   prompt, negative_prompt, model, width, height, steps, cfg_scale, sampler,
@@ -104,8 +104,8 @@ async def main():
         print(__doc__)
         return 1
     cmd = sys.argv[1]
-    if cmd in ('gen', 'ui-gen'):
-        print('Use tools/studio-bridge.exe: quote first, report price/balance, then gen --quote FILE --authorized.', file=sys.stderr)
+    if cmd in ('quote', 'gen', 'ui-gen', 'generate', 'cancel', 'img2img', 'inpaint'):
+        print('External generation is disabled. Use get/set for the draft and generate manually in Studio.', file=sys.stderr)
         return 2
     b = Bridge()
     info = await b.connect()

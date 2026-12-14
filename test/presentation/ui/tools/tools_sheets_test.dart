@@ -126,6 +126,13 @@ void main() {
     testWidgets('换方式、方法、模型（菜单里标未安装）、管理模型、运行', (t) async {
       final r = ToolsRecorder();
       await pumpToolsGen(t, r: r, sheet: GenToolSheet.upscale);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('tools-upscale-run')),
+          matching: find.text('本地放大'),
+        ),
+        findsOneWidget,
+      );
       await tapKey(t, 'tools-backend-novelai');
       await tapKey(t, 'tools-method-rtx');
       await tapKey(t, 'tools-upscale-model');

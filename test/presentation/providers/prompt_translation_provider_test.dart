@@ -8,7 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nai_launcher/core/autocomplete/completion_models.dart';
 import 'package:nai_launcher/core/autocomplete/tag_catalog_repository.dart';
 import 'package:nai_launcher/core/autocomplete/unified_tag_repository.dart';
-import 'package:nai_launcher/core/tag_expansion/tag_expansion_providers.dart';
+import 'package:nai_launcher/presentation/providers/local_tag_expansion_provider.dart';
 import 'package:nai_launcher/core/tag_expansion/local_tag_expansion_service.dart';
 import 'package:nai_launcher/core/utils/prompt_translation_edit.dart';
 import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
@@ -21,7 +21,7 @@ import 'package:nai_launcher/presentation/providers/character_prompt_provider.da
 import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_translation_provider.dart';
-import 'package:nai_launcher/presentation/providers/locale_provider.dart';
+import 'package:nai_launcher/data/providers/locale_provider.dart';
 import 'package:nai_launcher/core/utils/prompt_translation_language.dart';
 
 import 'package:nai_launcher/core/wiki/tag_translation_glossary.dart';

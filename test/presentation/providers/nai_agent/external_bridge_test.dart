@@ -4,6 +4,13 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/krita/bridge_draft_guard.dart';
+import 'package:nai_launcher/core/nai_agent/external_session.dart';
+import 'package:nai_launcher/data/models/game_project.dart';
+import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.dart';
+import 'package:nai_launcher/data/services/work_library_service.dart';
+import 'package:nai_launcher/data/services/writing_studio_service.dart';
+import 'package:nai_launcher/presentation/providers/work_library_provider.dart';
+import 'package:nai_launcher/presentation/providers/writing_studio/writing_studio_provider.dart';
 import 'package:nai_launcher/core/krita/krita_bridge_server.dart';
 import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
 import 'package:nai_launcher/core/nai_agent/prompt_set_tools.dart';
@@ -108,6 +115,9 @@ void main() {
     await server.start(preferredPort: 0);
     container = ProviderContainer(
       overrides: [
+        writingStudioServiceProvider.overrideWithValue(
+          WritingStudioService(dataRoot: Directory('${root.path}/writer')),
+        ),
         naiAgentControllerProvider.overrideWith((ref) => controller),
         naiAgentWindowControllerProvider.overrideWith(
           (ref) => NaiAgentWindowController(
@@ -612,6 +622,200 @@ void main() {
       }
     },
   );
+  Future<Map> projectCli(
+    ExternalProject target,
+    String name, [
+    Map? args,
+  ]) async {
+    final file = File('${root.path}/${target.scope}-args.json');
+    if (args != null) await file.writeAsString(jsonEncode(args));
+    final result = await Process.run(agentTestNode, [
+      File('tool/nai_agent/external-mcp.mjs').absolute.path,
+      '--client',
+      'Test CLI',
+      '--discovery',
+      server.discoveryFile.path,
+      '--target',
+      target.argument,
+      '--session-file',
+      '${root.path}/${target.scope}-task.json',
+      '--call',
+      name,
+      if (args != null) ...['--args', file.path],
+    ]);
+    expect(result.exitCode, 0, reason: result.stderr);
+    final answer = jsonDecode(result.stdout) as Map;
+    expect(answer, isNot(contains('studio_guidance')));
+    return answer['details'] as Map;
+  }
+
+  test(
+    'project CLI checks the active book and queues changes for review',
+    () async {
+      final service = container.read(writingStudioServiceProvider);
+      final a = await service.createProject(
+        name: 'A',
+        kind: WritingProjectKind.singleBook,
+      );
+      final b = await service.createProject(
+        name: 'B',
+        kind: WritingProjectKind.singleBook,
+      );
+      const path = '正文/01_开篇.md';
+      await service.writeTextFile(a, path, '初稿');
+      await service.saveRegistry(projects: [a, b], activeProjectId: a.id);
+      final writer = container.read(writingStudioControllerProvider.notifier);
+      await writer.ensureLoaded();
+      final target = (
+        scope: 'writing',
+        id: a.id,
+        world: container.read(writingStudioControllerProvider).activeWorld,
+      );
+      expect((await projectCli(target, 'novel_status'))['ok'], true);
+      final read = await projectCli(target, 'novel_read_lines', {'path': path});
+      final edit = {
+        'path': path,
+        'replacement': '改稿',
+        'start_line': 1,
+        'end_line': 1,
+        'version': read['version'],
+      };
+      expect(
+        (await projectCli(target, 'novel_edit_lines', edit))['status'],
+        'pending_diff_approval',
+      );
+      expect(await service.readTextFile(a, path), '初稿');
+      expect(
+        container
+            .read(writingStudioControllerProvider)
+            .proposals
+            .single
+            .newContent
+            .trim(),
+        '改稿',
+      );
+      expect(
+        (await projectCli(target, 'novel_write_file', {
+          'path': '正文/B/01_误写.md',
+          'content': '跳过',
+        }))['code'],
+        'wrong_book',
+      );
+      await service.writeTextFile(a, path, '作者手改');
+      expect(
+        (await projectCli(target, 'novel_edit_lines', edit))['code'],
+        'conflict',
+      );
+      expect(
+        (await projectCli(target, 'novel_write_file', {
+          'path': path,
+          'content': '覆盖',
+        }))['code'],
+        'file_exists',
+      );
+      expect(await service.readTextFile(a, path), '作者手改');
+      expect(
+        (await projectCli(target, 'novel_write_file', {
+          'path': '正文/02_夜航.md',
+          'content': '出港',
+        }))['ok'],
+        true,
+      );
+      await writer.selectProject(b.id);
+      expect(
+        (await projectCli(target, 'novel_status'))['code'],
+        'target_changed',
+      );
+      expect(executed, 0);
+    },
+  );
+
+  test(
+    'game CLI binds the draft and checks author revisions without opening image tools',
+    () async {
+      final library = container.read(workLibraryProvider);
+      final draft = GameProject.blank('海岛');
+      final other = GameProject.blank('另一份');
+      library.saveDraft(draft);
+      library.saveDraft(other);
+      final target = (scope: 'game', id: draft.id, world: '');
+      final overview = await projectCli(target, 'game_read');
+      final edit = {
+        'revision': overview['revision'],
+        'reason': '微调',
+        'ops': [
+          {'path': '/notes', 'value': '潮水'},
+        ],
+      };
+      await projectCli(target, 'game_edit', edit);
+      expect(library.draft(draft.id).notes, '潮水');
+      expect(library.draft(other.id).notes, isEmpty);
+      expect((await projectCli(target, 'game_edit', edit))['code'], 'conflict');
+      expect(
+        (await projectCli(target, 'game_trial', {'mode': 'blind'}))['code'],
+        'disabled',
+      );
+      expect(executed, 0);
+      expect(opens, 0);
+    },
+  );
+
+  test(
+    'project session blocks cross-tool calls, wrong resumes and readonly writes',
+    () async {
+      const target = (scope: 'game', id: 'local', world: '');
+      final opened = (await request('session', {
+        'project': target.toJson(),
+      }))['result'];
+      sessionId = opened['session_id'];
+      expect(opened['tools'], isNot(contains('game_delegate')));
+      expect(opened, isNot(contains('guidance')));
+      expect(
+        (await request('session', {'session_id': sessionId}))['code'],
+        'target_changed',
+      );
+      expect((await request('skills'))['code'], 'unknown_tool');
+      expect(
+        (await request('call', {
+          'name': 'prompt_update',
+          'arguments': {},
+        }))['code'],
+        'unknown_tool',
+      );
+      await store.patchSettings({'permissionMode': 'readonly'});
+      expect(
+        (await request('call', {
+          'name': 'game_edit',
+          'arguments': {},
+        }))['result']['details']['code'],
+        'readonly',
+      );
+    },
+  );
+
+  test('CLI session open and status use the same saved session', () async {
+    final session = File('${root.path}/task.json');
+    for (final action in ['open', 'status']) {
+      final result = await Process.run(agentTestNode, [
+        File('tool/nai_agent/external-mcp.mjs').absolute.path,
+        '--discovery',
+        server.discoveryFile.path,
+        '--session-file',
+        session.path,
+        '--call',
+        'studio_session',
+        '--args',
+        jsonEncode({'action': action}),
+      ]);
+      expect(result.exitCode, 0, reason: result.stderr);
+      final response = jsonDecode(result.stdout)['content'].single;
+      expect(
+        jsonDecode(response['text'])['session_id'],
+        jsonDecode(session.readAsStringSync())['session_id'],
+      );
+    }
+  });
+
   test(
     'CLI tools reuse the persisted logical session without credentials',
     () async {
@@ -791,7 +995,11 @@ void main() {
         expect(init['result']['instructions'], contains('builtin/test'));
         final list = await rpc(2, 'tools/list');
         final tools = list['result']['tools'] as List;
-        expect(tools, hasLength(27));
+        expect(tools, hasLength(26));
+        expect(
+          tools.map((tool) => tool['name']),
+          isNot(contains('generation_run')),
+        );
         expect(tools.map((tool) => tool['name']), contains('online_gallery'));
         final card = await rpc(3, 'tools/call', {
           'name': 'prompt_set',

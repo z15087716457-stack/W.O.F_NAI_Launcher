@@ -485,7 +485,6 @@ List<ui.ExploreBlockFolder> styleExploreBlockFolders(
 }
 
 ui.ExploreGenerate styleExploreGenerate({
-  required int count,
   required int cost,
   required int? balance,
   required ImageGenerationState generation,
@@ -494,8 +493,6 @@ ui.ExploreGenerate styleExploreGenerate({
   required String? activeRunId,
   bool otherBusy = false,
 }) => ui.ExploreGenerate(
-  count: 1,
-  maxCount: 1,
   cost: cost,
   insufficient: balance != null && balance < cost,
   phase: capture.armed && capture.runId == activeRunId

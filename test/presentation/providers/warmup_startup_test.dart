@@ -12,7 +12,7 @@ import 'package:nai_launcher/core/constants/app_version.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/database/database_providers.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/presentation/providers/auth_provider.dart';
+import 'package:nai_launcher/data/providers/auth_provider.dart';
 import 'package:nai_launcher/presentation/providers/warmup_provider.dart';
 import 'package:nai_launcher/presentation/screens/splash/app_bootstrap.dart';
 import 'package:nai_launcher/presentation/screens/splash/splash_screen.dart';

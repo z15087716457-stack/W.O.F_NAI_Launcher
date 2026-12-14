@@ -137,10 +137,18 @@ class NavRail extends StatelessWidget {
                   children: [
                     if (data.workspace case final ws?
                         when ws.mode == NavWorkspaceMode.text) ...[
-                      for (final (idx, tp) in NavTextPage.values.indexed) ...[
-                        // 前两个主创作工坊（写作工坊 / 互动冒险）下方加同款分隔线。
+                      for (final (idx, tp)
+                          in NavTextPage.destinations.indexed) ...[
+                        if (idx == 4)
+                          const _GroupLine(
+                            key: Key('main-nav-text-resources-line'),
+                          ),
                         if (idx == 2)
                           const _GroupLine(key: Key('main-nav-text-line')),
+                        if (tp == NavTextPage.statistics)
+                          const _GroupLine(
+                            key: Key('main-nav-text-statistics-line'),
+                          ),
                         NavRailButton(
                           key: Key('main-nav-text-${tp.name}'),
                           selected:
@@ -151,14 +159,15 @@ class NavRail extends StatelessWidget {
                           tipsEnabled: tipsEnabled,
                           tip: () => NavSimpleTip(label: tp.label(context)),
                           onTap: () => onOpenTextPage?.call(tp),
-                          animatedChild: (color, trigger) => TextNavAnimatedIcon(
-                            key: Key('main-nav-text-icon-${tp.name}'),
-                            page: tp,
-                            trigger: trigger,
-                            size: 20,
-                            color: color,
-                            reducedMotion: data.reducedMotion,
-                          ),
+                          animatedChild: (color, trigger) =>
+                              TextNavAnimatedIcon(
+                                key: Key('main-nav-text-icon-${tp.name}'),
+                                page: tp,
+                                trigger: trigger,
+                                size: 20,
+                                color: color,
+                                reducedMotion: data.reducedMotion,
+                              ),
                           badges: [
                             if (tp == NavTextPage.writing && ws.writingBusy)
                               _Dot(color: c.accent),

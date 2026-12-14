@@ -5,7 +5,8 @@ import 'ui_colors.dart';
 /// 细进度条：高 4、圆角 2，底槽是正文色 16%。[value] 为 null 时是来回滑动的不定状态
 ///（减少动态效果时停在中间）。
 class UiProgressBar extends StatefulWidget {
-  const UiProgressBar({super.key, this.value, this.height = 4});
+  const UiProgressBar({super.key, this.value, this.height = 4, this.color});
+  final Color? color;
   final double? value;
   final double height;
 
@@ -55,7 +56,10 @@ class _UiProgressBarState extends State<UiProgressBar>
     final c = context.ui;
     final r = BorderRadius.circular(widget.height / 2);
     final fill = DecoratedBox(
-      decoration: BoxDecoration(color: c.accent, borderRadius: r),
+      decoration: BoxDecoration(
+        color: widget.color ?? c.accent,
+        borderRadius: r,
+      ),
     );
     return ClipRRect(
       borderRadius: r,

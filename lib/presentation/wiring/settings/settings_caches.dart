@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/autocomplete/autocomplete_providers.dart';
 import '../../../core/cache/cache_footprint.dart';
-import '../../../core/wiki/auto_tag_translation_controller.dart';
+import '../../providers/auto_tag_translation_controller.dart';
 import '../../../core/wiki/visible_tag_translation_cache.dart';
 import '../../../core/wiki/wiki_example_repository.dart';
 import '../../providers/online_gallery_provider.dart';

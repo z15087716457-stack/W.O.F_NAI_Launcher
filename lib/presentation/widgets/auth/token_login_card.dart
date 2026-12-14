@@ -5,8 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/datasources/remote/nai_auth_api_service.dart';
-import '../../providers/account_manager_provider.dart';
-import '../../providers/auth_provider.dart';
+import '../../../data/providers/account_manager_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import 'entry_controls.dart';
 
 /// Token 登录卡片组件

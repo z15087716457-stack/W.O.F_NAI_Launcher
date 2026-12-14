@@ -68,7 +68,7 @@ class BridgeAgentFeedbackController extends StateNotifier<BridgeAgentFeedback> {
   }
 
   void updateBridge(KritaBridgeState bridge) {
-    final reset = !bridge.enabled || _bridge.secret != bridge.secret;
+    final reset = !bridge.agentEnabled || _bridge.secret != bridge.secret;
     _bridge = bridge;
     if (reset) {
       _timer?.cancel();
@@ -77,7 +77,7 @@ class BridgeAgentFeedbackController extends StateNotifier<BridgeAgentFeedback> {
       _confirmedVersion = null;
       _changed = false;
     }
-    if (!bridge.enabled) {
+    if (!bridge.agentEnabled) {
       state = const BridgeAgentFeedback(BridgeAgentPhase.waiting);
       return;
     }

@@ -8,13 +8,9 @@ const bridgeHelp = '''W.O.F NAI Studio local bridge
   studio-bridge.exe get --name Codex --out current.json
   studio-bridge.exe set steps=28 --base current.json --name Codex
   studio-bridge.exe set-json changes.json --base current.json --name Codex
-  studio-bridge.exe quote [changes.json] --out quote.json --name Codex
-  studio-bridge.exe gen --quote quote.json --authorized --name Codex
-  studio-bridge.exe cancel REQUEST_ID --name Codex
-Options: --timeout SECONDS (default 30, generation 180), --discovery FILE
-Writes require the snapshot used to plan the edit. Generation requires an
-explicit user instruction and a prior quote; report its price and balance first.
-Only one image is generated. status/get/quote never generate or edit a draft.
+Options: --timeout SECONDS (default 30), --discovery FILE
+Writes require the snapshot used to plan the edit. Use get to check the
+draft and set to adjust it. Start image generation manually in Studio.
 
 Prompt cards, blocks, gallery, references and settings are Studio business
 tools in the same package: tools/nai-agent/external-mcp.mjs, run with the
@@ -39,23 +35,35 @@ Future<int> studioBridgeMain(
     return 0;
   }
   _Bridge? bridge;
-  StreamSubscription<ProcessSignal>? interrupt;
+  if (const {
+    'quote',
+    'gen',
+    'ui-gen',
+    'generate',
+    'cancel',
+    'img2img',
+    'inpaint',
+  }.contains(args.first)) {
+    err(
+      jsonEncode({
+        'type': 'error',
+        'code': 'invalid_request',
+        'message':
+            'External generation is disabled. Use get/set for the draft and generate manually in Studio.',
+      }),
+    );
+    return 2;
+  }
   try {
     final options = <String, String>{};
     final positional = <String>[];
-    var authorized = false;
     for (var i = 0; i < args.length; i++) {
       final a = args[i];
-      if (a == '--authorized') {
-        authorized = true;
-        continue;
-      }
       if (a.startsWith('--')) {
         if (!const {
               '--name',
               '--out',
               '--base',
-              '--quote',
               '--timeout',
               '--discovery',
             }.contains(a) ||
@@ -69,23 +77,8 @@ Future<int> studioBridgeMain(
     }
     if (positional.isEmpty) throw const FormatException('Missing command.');
     final command = positional.first;
-    if (!const {
-      'status',
-      'get',
-      'set',
-      'set-json',
-      'quote',
-      'gen',
-      'ui-gen',
-      'cancel',
-    }.contains(command)) {
+    if (!const {'status', 'get', 'set', 'set-json'}.contains(command)) {
       throw const FormatException('Unknown command; use --help.');
-    }
-    final isGenerate = command == 'gen' || command == 'ui-gen';
-    if (isGenerate && (!authorized || options['--quote'] == null)) {
-      throw const FormatException(
-        'Generation requires --authorized and --quote FILE.',
-      );
     }
     if ((command == 'set' || command == 'set-json') &&
         options['--base'] == null) {
@@ -94,7 +87,7 @@ Future<int> studioBridgeMain(
       );
     }
     final seconds = options['--timeout'] == null
-        ? (isGenerate ? 180 : 30)
+        ? 30
         : int.tryParse(options['--timeout']!) ?? 0;
     if (seconds < 1 || seconds > 600) {
       throw const FormatException('Timeout must be 1..600 seconds.');
@@ -136,7 +129,7 @@ Future<int> studioBridgeMain(
     final Map<String, dynamic> response;
     if (command == 'get') {
       response = await bridge.rpc('get_params');
-    } else if (command == 'set' || command == 'set-json') {
+    } else {
       final base = await _jsonFile(options['--base']!);
       final draft = base['_draft'];
       if (draft is! Map || draft['field_versions'] is! Map) {
@@ -158,63 +151,9 @@ Future<int> studioBridgeMain(
       final readback = await bridge.rpc('get_params');
       _throwOnError(readback);
       response = {...written, 'readback': readback};
-    } else if (command == 'quote') {
-      final patch = positional.length > 1
-          ? await _jsonArgument(positional[1])
-          : <String, dynamic>{};
-      response = await bridge.rpc('quote', payload: patch);
-    } else if (command == 'cancel') {
-      response = await bridge.rpc('cancel', id: _requiredArg(positional));
-    } else {
-      final quote = await _jsonFile(options['--quote']!);
-      if (quote['type'] != 'quote' ||
-          quote['payload'] is! Map ||
-          quote['field_versions'] is! Map ||
-          quote['quote_id'] is! String ||
-          quote['billing'] is! Map) {
-        throw const FormatException('Invalid quote file.');
-      }
-      final billing = quote['billing'] as Map;
-      if (billing['estimated_anlas'] is! num ||
-          (billing['estimated_anlas'] as num) < 0 ||
-          billing['balance_anlas'] == null) {
-        throw const FormatException(
-          'Price or balance is unavailable. Quote again after account state loads.',
-        );
-      }
-      final requestId = _requestId('generate');
-      // The request ID is a cancellation handle, never a session credential.
-      err(jsonEncode({'request_id': requestId, 'billing': billing}));
-      final activeBridge = bridge;
-      interrupt = ProcessSignal.sigint.watch().listen((_) {
-        activeBridge.send('cancel', const {}, requestId);
-      });
-      final result = await bridge.rpc(
-        'generate',
-        payload: {
-          ...Map<String, dynamic>.from(quote['payload'] as Map),
-          '_expected': quote['field_versions'],
-          '_quote_id': quote['quote_id'],
-          '_authorized': true,
-        },
-        id: requestId,
-      );
-      _throwOnError(result);
-      if (result['type'] == 'result' && result['image'] is String) {
-        final destination =
-            options['--out'] ??
-            'bridge-result-${DateTime.now().microsecondsSinceEpoch}.png';
-        await File(
-          destination,
-        ).writeAsBytes(base64Decode(result['image'] as String), flush: true);
-        response = {...result, 'local_copy': File(destination).absolute.path}
-          ..remove('image');
-      } else {
-        response = result;
-      }
     }
     _throwOnError(response);
-    if (!isGenerate && options['--out'] != null) {
+    if (options['--out'] != null) {
       await File(options['--out']!).writeAsString(
         const JsonEncoder.withIndent('  ').convert(response),
         flush: true,
@@ -264,7 +203,6 @@ Future<int> studioBridgeMain(
     );
     return 2;
   } finally {
-    await interrupt?.cancel();
     await bridge?.close();
   }
 }

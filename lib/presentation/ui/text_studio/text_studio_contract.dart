@@ -1,9 +1,13 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 
+import '../../../data/models/orbit_style.dart';
 import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../agent/agent_mark.dart';
 import '../nav/nav_contract.dart';
+import '../world/world_shelf.dart';
 import 'text_studio_visual_stage.dart';
 
 /// 沙盒微场景（`scene` 卡片）视图构建器契约：由接线层注入真实 WebView2 沙盒，
@@ -73,6 +77,7 @@ class TextStudioViewData {
     this.piContextWindow,
     this.generationError,
     this.errorMessage,
+    this.saveStatus,
     this.isNaiAuthenticated = false,
     this.agentOpen = false,
     this.boardAgentOpen = false,
@@ -163,11 +168,25 @@ class TextStudioViewData {
   final int? piContextWindow;
   final String? generationError;
   final String? errorMessage;
+  final ValueListenable<({bool saving, String failed})>? saveStatus;
   final bool isNaiAuthenticated;
   final bool agentOpen;
   final bool boardAgentOpen;
   final AgentToggleBadge agentBadge;
 }
+
+typedef StoryAttachmentActions = ({
+  Future<List<WritingAttachment>> Function() pick,
+  Future<bool> Function(String id, String text, List<WritingAttachment> files)
+  submit,
+});
+
+typedef StoryWorldlineActions = ({
+  void Function(bool open) viewing,
+  void Function(String storyId, TextStoryBlock point, String note, {bool route})
+  mark,
+  Future<bool> Function(String storyId, TextStoryBlock point) resume,
+});
 
 /// 文本工作区纯界面动作契约。
 @immutable
@@ -263,10 +282,16 @@ class TextStudioActions {
     this.onUndoCompaction,
     this.onCreateStoryDetailed,
     this.onStartScenario,
+    this.shelf,
     this.onAddLorebookEntry,
     this.onUpdateLorebookCategories,
     this.onUpdateStoryLoreSettings,
+    this.attachments,
+    this.orbit,
+    this.worldline,
+    this.branchGame,
     this.onForkStoryFromBlock,
+    this.onBeginPersona,
     this.onCreatePersona,
     this.onUpdatePersona,
     this.onDeletePersona,
@@ -308,6 +333,7 @@ class TextStudioActions {
     this.onSoundscapeSetSfxVolume,
     this.onSoundscapePlayBgm,
     this.onSoundscapeStopBgm,
+    this.onSoundPeaks,
     this.onAuditionCustomAudio,
     this.onAuditionBuiltinSound,
     this.onStopSoundscapePreview,
@@ -315,7 +341,6 @@ class TextStudioActions {
     this.onReplaceBuiltinSoundFile,
     this.onRestoreBuiltinSoundDefault,
     this.onRestoreAllRemovedBuiltinSounds,
-    this.onImportBaseAudio,
     this.onUpdateBaseAudio,
     this.onReplaceBaseAudioFile,
     this.onDeleteBaseAudio,
@@ -340,6 +365,8 @@ class TextStudioActions {
     this.onOpenCodexSection,
     this.onConsumeCodexSectionJump,
     this.onReloadFromDisk,
+    this.onBackupUnreadable,
+    this.onRetrySave,
     this.onStageVisualCue,
     this.onInspectVisualTimeline,
     this.onResumeLiveVisualStage,
@@ -353,8 +380,11 @@ class TextStudioActions {
     this.onPreviewStageVisual,
     this.onClearStageVisual,
     this.onSwitchToWritingPi,
+    this.onOpenGames,
+    this.onOpenWorkshop,
   });
 
+  final OrbitActions? orbit;
   final ValueChanged<String> onSelectStory;
   final void Function({
     required TextStoryMode mode,
@@ -542,6 +572,7 @@ class TextStudioActions {
     int openingIndex,
   })?
   onStartScenario;
+  final WorldShelf? shelf;
   final ValueChanged<TextLorebookEntry>? onAddLorebookEntry;
   final void Function({
     String? storyId,
@@ -558,6 +589,9 @@ class TextStudioActions {
     bool? recursiveScanning,
   })?
   onUpdateStoryLoreSettings;
+  final StoryAttachmentActions? attachments;
+  final StoryWorldlineActions? worldline;
+  final Future<void> Function(BuildContext, TextStory)? branchGame;
   final void Function(String blockId, {String? title})? onForkStoryFromBlock;
   final TextPersona? Function({
     required String name,
@@ -568,6 +602,7 @@ class TextStudioActions {
     bool isDefault,
   })?
   onCreatePersona;
+  final ValueGetter<TextPersona>? onBeginPersona;
   final ValueChanged<TextPersona>? onUpdatePersona;
   final ValueChanged<String>? onDeletePersona;
   final ValueChanged<String?>? onSetDefaultPersona;
@@ -617,7 +652,11 @@ class TextStudioActions {
   final void Function(String tabId, String itemId)? onUnstageDeckItem;
   final void Function(String tabId, String itemId)? onDiscardDeckItem;
   final void Function(String tabId, String itemId)? onUndoDiscardDeckItem;
-  final void Function(String blockId, TextStageAudioOp op, {required bool isReplay})?
+  final void Function(
+    String blockId,
+    TextStageAudioOp op, {
+    required bool isReplay,
+  })?
   onStageAudioCue;
   final ValueChanged<String>? onBeginBlockReplay;
   final ValueChanged<bool>? onSoundscapeSetMuted;
@@ -626,6 +665,8 @@ class TextStudioActions {
   final ValueChanged<double>? onSoundscapeSetSfxVolume;
   final void Function(String id, {double vol, int fadeMs})? onSoundscapePlayBgm;
   final VoidCallback? onSoundscapeStopBgm;
+  final Future<List<int>> Function(String file, {String? storyId})?
+  onSoundPeaks;
   final void Function(TextCustomAudioEntry entry, {String? storyId})?
   onAuditionCustomAudio;
   final void Function(
@@ -649,8 +690,6 @@ class TextStudioActions {
   final Future<void> Function(String builtinId)? onReplaceBuiltinSoundFile;
   final Future<void> Function(String builtinId)? onRestoreBuiltinSoundDefault;
   final VoidCallback? onRestoreAllRemovedBuiltinSounds;
-  final Future<TextCustomAudioEntry?> Function({String kindHint})?
-  onImportBaseAudio;
   final ValueChanged<TextCustomAudioEntry>? onUpdateBaseAudio;
   final Future<void> Function(String audioId)? onReplaceBaseAudioFile;
   final ValueChanged<String>? onDeleteBaseAudio;
@@ -700,14 +739,7 @@ class TextStudioActions {
     bool isGeneral,
   })?
   onDeleteScopedBackdrop;
-  final Future<TextCustomAudioEntry?> Function({
-    String? storyId,
-    String? groupId,
-    bool isGeneral,
-    String kindHint,
-    String? name,
-    String? note,
-  })?
+  final Future<void> Function({String? groupId, required bool base})?
   onImportScopedAudio;
   final void Function(
     TextCustomAudioEntry entry, {
@@ -726,6 +758,8 @@ class TextStudioActions {
   final ValueChanged<String>? onOpenCodexSection;
   final VoidCallback? onConsumeCodexSectionJump;
   final VoidCallback? onReloadFromDisk;
+  final VoidCallback? onBackupUnreadable;
+  final VoidCallback? onRetrySave;
   final void Function(
     String blockId,
     TextStageVisualOp op, {
@@ -754,4 +788,5 @@ class TextStudioActions {
   final ValueChanged<TextStageVisualOp>? onPreviewStageVisual;
   final VoidCallback? onClearStageVisual;
   final VoidCallback? onSwitchToWritingPi;
+  final VoidCallback? onOpenGames, onOpenWorkshop;
 }

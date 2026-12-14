@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nai_launcher/core/utils/localization_extension.dart';
 
 import '../../../data/models/auth/saved_account.dart';
-import '../../providers/account_manager_provider.dart';
-import '../../providers/auth_provider.dart';
+import '../../../data/providers/account_manager_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_studio_dialog.dart';
 import '../../ui/kit/ui_text.dart';

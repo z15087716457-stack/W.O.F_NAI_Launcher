@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Value } from 'typebox/value';
 import { textTools, textDomainTools } from '../lib/text-tools.mjs';
 import { builtinTextSkillsDirectory, resolveStudioSkills } from '../lib/skills.mjs';
 import { validateStudioMcp } from '../lib/mcp.mjs';
@@ -32,6 +33,15 @@ test('textTools exposes only Text Studio tools (including B5 lorebook_group_mana
   for (const forbidden of ['studio_context', 'prompt_update', 'image_read', 'gallery_query']) {
     assert.equal(names.includes(forbidden), false, `unexpected image tool ${forbidden}`);
   }
+});
+
+test('only story setup and block tools accept expected_version', () => {
+  const versioned = textDomainTools.filter(t => t.parameters.properties.expected_version);
+  assert.deepEqual(versioned.map(t => t.name), ['story_setup_update', 'story_blocks_manage']);
+  const board = textDomainTools.find(t => t.name === 'board_agent').parameters;
+  const args = { message: 'Update the map' };
+  assert.equal(Value.Check(board, args), true);
+  assert.equal(Value.Check(board, { ...args, expected_version: 'v1' }), false);
 });
 
 test('B5 text-tools schemas expose dual-engine params, shared lore groups, board_agent, and drop obsolete preset fields', () => {
@@ -83,6 +93,10 @@ test('B5 text-tools schemas expose dual-engine params, shared lore groups, board
   // board_agent requires message and allows story_id
   assert.ok(byName.board_agent.properties.message);
   assert.ok(byName.board_agent.properties.story_id);
+  const scene = byName.board_agent.properties.scene;
+  assert.deepEqual(scene.required, ['id', 'action']);
+  assert.deepEqual(enumValues(scene.properties.action), ['create', 'edit']);
+  assert.equal(byName.story_board.properties.brief, undefined);
 
   // V2 Third-Party Engine Evolution schemas: persona_manage, E2 lorebook, fork_story, prompt_modules
   assert.ok(byName.persona_manage);

@@ -34,7 +34,13 @@ test('storyGmTools exposes clean narrative bridge (board_agent + lorebook_manage
   assert.ok(rollDef.parameters.properties.dc);
 
   const deckDef = defs.find(d => d.name === 'deck_manage');
+  assert.equal(deckDef.parameters.properties.brief.minLength, 1);
+  assert.equal(deckDef.parameters.properties.quantity.minimum, 1);
+  assert.equal(deckDef.parameters.properties.command.type, 'string');
   assert.deepEqual(deckDef.parameters.properties.action.enum, [
+    'commands',
+    'perform',
+    'propose',
     'get',
     'configure',
     'upsert_tab',
@@ -72,13 +78,11 @@ test('storyGmTools exposes clean narrative bridge (board_agent + lorebook_manage
     'get',
     'set_card',
     'patch_state',
-    'build_scene',
-    'edit_scene',
     'reorder',
     'remove_card',
   ]);
   const kinds = storyBoardToolDefinition.parameters.properties.kind.enum;
-  assert.deepEqual(kinds, ['text', 'tags', 'kv', 'list', 'meters', 'svg', 'scene']);
+  assert.deepEqual(kinds, ['text', 'tags', 'kv', 'list', 'meters', 'svg']);
   assert.ok(storyBoardToolDefinition.parameters.properties.card_ids);
   assert.ok(storyBoardToolDefinition.parameters.properties.position);
   assert.ok(storyBoardToolDefinition.parameters.properties.after_id);
@@ -160,11 +164,11 @@ test('story_gm profile declares clean narrative toolset, skips NextSuggestion, s
     assert.equal(fixture.requests.length, 1);
 
     const declaredTools = (fixture.requests[0].tools ?? []).map(t => t.function?.name ?? t.name).sort();
-    assert.deepEqual(declaredTools, ['bash', 'board_agent', 'deck_manage', 'edit', 'lorebook_manage', 'read', 'roll_check', 'schedule_event', 'story_stage', 'write']);
+    assert.deepEqual(declaredTools, ['bash', 'board_agent', 'codemode', 'deck_manage', 'edit', 'lorebook_manage', 'read', 'roll_check', 'schedule_event', 'story_stage', 'write']);
     assert.equal(declaredTools.includes('story_board'), false);
-    assert.equal(declaredTools.includes('codemode'), false);
     assert.equal(declaredTools.includes('agent_manage'), false);
     assert.equal(declaredTools.includes('studio_context'), false);
+    assert.doesNotMatch(fixture.requests[0].messages[0].content, /Tool map:/);
 
     // NextSuggestion must NOT trigger an extra LLM call in story_gm
     await new Promise(resolve => setTimeout(resolve, 150));
@@ -214,13 +218,24 @@ test('story_gm profile declares clean narrative toolset, skips NextSuggestion, s
     const rewound = await fixture.request('branch_to', { entryId: firstAssistant.id });
     assert.equal(rewound.leafId, firstAssistant.id);
     assert.equal(rewound.entries.filter(e => e.role === 'assistant').length, 1);
+    await assert.rejects(fixture.request('branch_to', { entryId: 'missing' }), /not found/i);
+    const alternate = await fixture.request('prompt', { text: 'Wait for the blue ferry at the pier.' });
+    const visible = JSON.stringify(fixture.requests.at(-1).messages);
+    assert.match(visible, /blue ferry/);
+    assert.doesNotMatch(visible, /oak panel|spiral stair|Edited story chapter summary/);
+    const back = await fixture.request('branch_to', { entryId: thirdAssistant.id });
+    assert.match(JSON.stringify(back.historyMessages), /oak panel/);
+    assert.doesNotMatch(JSON.stringify(back.historyMessages), /blue ferry/);
+    const other = await fixture.request('branch_to', { entryId: alternate.entries.findLast(e => e.role === 'assistant').id });
+    assert.match(JSON.stringify(other.historyMessages), /blue ferry/);
   } finally {
     await fixture.close();
   }
 });
 
-test('board_agent (and legacy scene_forge alias) isolates strictly to 7 board tools with zero shell/fs/codemode tools', async () => {
+test('board_agent (and legacy scene_forge alias) adds only the 7 board tools to the creative base', async () => {
   const expectedTools = [
+    'bash',
     'board_commit_scene',
     'board_get_card',
     'board_list',
@@ -228,6 +243,7 @@ test('board_agent (and legacy scene_forge alias) isolates strictly to 7 board to
     'board_remove_card',
     'board_reorder',
     'board_set_card',
+    'codemode', 'edit', 'read', 'write',
   ];
   for (const profile of ['board_agent', 'scene_forge']) {
     const fixture = await hostFixture({
@@ -247,12 +263,8 @@ test('board_agent (and legacy scene_forge alias) isolates strictly to 7 board to
         .map(t => t.function?.name ?? t.name)
         .sort();
       assert.deepEqual(declaredTools, expectedTools);
+      assert.doesNotMatch(fixture.requests[0].messages[0].content, /Tool map:/);
       for (const forbidden of [
-        'bash',
-        'read',
-        'write',
-        'edit',
-        'codemode',
         'story_board',
         'board_agent',
         'lorebook_manage',

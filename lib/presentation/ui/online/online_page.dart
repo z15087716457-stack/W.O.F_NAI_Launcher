@@ -30,7 +30,7 @@ abstract class OnlineController {
   void setMedia(String workKey, int index);
 
   /// “发送到生图”主按钮：记住过方式就直接发，否则在 [anchor] 弹出选择。
-  void requestSend(String key, UiPopoverAnchor anchor);
+  void requestSend(String key, [UiPopoverAnchor? anchor]);
 
   /// 箭头：总是弹出选择。
   void chooseSend(String key, UiPopoverAnchor anchor);
@@ -203,7 +203,7 @@ class _OnlineGalleryPageState extends State<OnlineGalleryPage>
   });
 
   @override
-  void requestSend(String key, UiPopoverAnchor anchor) {
+  void requestSend(String key, [UiPopoverAnchor? anchor]) {
     final remembered = _data.send.remembered;
     final detail = _data.detail?.key == key ? _data.detail : null;
     if (remembered != null &&
@@ -211,8 +211,16 @@ class _OnlineGalleryPageState extends State<OnlineGalleryPage>
             (detail?.canSendParams(mediaIndex(key)) ?? false))) {
       _actions.onSend(key, remembered);
     } else {
-      chooseSend(key, anchor);
+      chooseSend(key, anchor ?? _keyboardAnchor());
     }
+  }
+
+  UiPopoverAnchor _keyboardAnchor() {
+    final box = context.findRenderObject()! as RenderBox;
+    return UiPopoverAnchor(
+      box.localToGlobal(box.size.bottomRight(const Offset(-396, -102))),
+      alignBottom: true,
+    );
   }
 
   @override
@@ -289,14 +297,7 @@ class _OnlineGalleryPageState extends State<OnlineGalleryPage>
       openViewer(sel);
     } else if (k == LogicalKeyboardKey.enter ||
         (ctrl && k == LogicalKeyboardKey.keyR)) {
-      final box = context.findRenderObject()! as RenderBox;
-      requestSend(
-        sel,
-        UiPopoverAnchor(
-          box.localToGlobal(box.size.bottomRight(const Offset(-396, -102))),
-          alignBottom: true,
-        ),
-      );
+      requestSend(sel);
     } else if (k == LogicalKeyboardKey.keyF && !ctrl) {
       if (_data.status.favoritesWritable) _actions.onToggleFavorite(sel);
     } else if (ctrl && k == LogicalKeyboardKey.keyC) {

@@ -11,7 +11,7 @@ import '../../core/utils/localization_extension.dart';
 import '../../data/models/style_explore/explore_run.dart' as domain;
 import '../providers/generation/image_workflow_controller.dart';
 import '../providers/generation/local_upscale_provider.dart';
-import '../providers/auth_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import '../providers/image_generation_provider.dart';
 import '../providers/krita/bridge_draft_snapshot.dart';
 import '../providers/krita/krita_bridge_notifier.dart';
@@ -134,7 +134,7 @@ class StyleExploreBackend {
   Future<void> generateChildren(
     String id,
     String lineId,
-    int count, {
+    {
     ui.ExploreEvolutionMode mode = ui.ExploreEvolutionMode.balanced,
     String? parentSetId,
   }) async {
@@ -142,7 +142,7 @@ class StyleExploreBackend {
     await runner.ready;
     final current = await run(id);
     final family = current.familyById(lineId);
-    if (family == null || count < 1 || count > 100) {
+    if (family == null) {
       throw StateError(currentL10n.styleExplore_operationFailed);
     }
     final resolvedSetId = (parentSetId == null || parentSetId.isEmpty)
@@ -156,7 +156,7 @@ class StyleExploreBackend {
       id,
       familyId: lineId,
       parentSetId: targetSet.id,
-      count: count,
+      count: 1,
       mode: engine.ExploreEvolutionMode.values.byName(mode.name),
     );
     if (!started) throw StateError(currentL10n.styleExplore_runBusy);

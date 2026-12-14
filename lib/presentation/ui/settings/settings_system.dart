@@ -42,6 +42,7 @@ class SettingsBridgesPage extends StatelessWidget {
     final b = d.bridges;
     final a = s.actions;
     final krita = d.values.flag(SettingKey.kritaBridge);
+    final agent = d.values.flag(SettingKey.agentBridge);
     final comfy = d.values.flag(SettingKey.comfyEnabled);
     return SettingsPageFrame(
       title: SettingsPageTitle(
@@ -71,7 +72,9 @@ class SettingsBridgesPage extends StatelessWidget {
                 (
                   l.set_brAgents,
                   b.agentClients > 0 ? SettingsTone.ok : SettingsTone.idle,
-                  l.set_brAgentsShort('${b.agentClients}'),
+                  agent
+                      ? l.set_brAgentsShort('${b.agentClients}')
+                      : l.set_brOff,
                 ),
                 (
                   'ComfyUI',
@@ -157,46 +160,39 @@ class SettingsBridgesPage extends StatelessWidget {
           title: l.set_brAgents,
           subtitle: l.set_brAgentsSub,
           children: [
-            SettingsRow(
+            SettingKeyRow(
+              SettingKey.agentBridge,
               key: const Key('external-agent-bridge'),
-              anchor: 'agents',
               title: l.set_brLocal,
-              disabled: !krita,
-              subtitleWidget: krita
-                  ? null
-                  : Text(
-                      l.set_brAgentsRequiresKrita,
-                      key: const Key('agent-krita-required'),
-                      style: UiText.sans(11, color: c.ink),
-                    ),
               control: Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  _state(
-                    context,
-                    b.agentClients > 0 ? SettingsTone.ok : SettingsTone.idle,
-                    b.agentClients > 0
-                        ? l.set_brClients('${b.agentClients}')
-                        : l.set_brNoClients,
-                  ),
+                  if (agent)
+                    _state(
+                      context,
+                      b.agentClients > 0 ? SettingsTone.ok : SettingsTone.idle,
+                      b.agentClients > 0
+                          ? l.set_brClients('${b.agentClients}')
+                          : l.set_brNoClients,
+                    ),
                   SettingsBtn(
                     key: const Key('agent-copy-takeover'),
-                    label: l.set_brTakeover,
+                    label: l.bridge_copyGuide,
                     glyph: SettingsGlyphs.copy,
                     small: true,
-                    onTap: krita ? a.onCopyAgentTakeover : null,
+                    onTap: a.onCopyAgentTakeover,
                   ),
-                  SettingsBtn(
-                    key: const Key('agent-end-connections'),
-                    label: l.set_brEnd,
-                    small: true,
-                    tone: SettingsBtnTone.ghost,
-                    onTap: !krita || b.agentClients == 0
-                        ? null
-                        : a.onEndAgentConnections,
-                  ),
+                  if (agent && b.agentClients > 0)
+                    SettingsBtn(
+                      key: const Key('agent-end-connections'),
+                      label: l.set_brEnd,
+                      small: true,
+                      tone: SettingsBtnTone.ghost,
+                      onTap: a.onEndAgentConnections,
+                    ),
+                  const SetSwitch(SettingKey.agentBridge),
                 ],
               ),
             ),

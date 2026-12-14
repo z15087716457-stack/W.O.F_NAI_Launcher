@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nai_launcher/presentation/widgets/common/studio_animated_icon.dart';
+import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
@@ -59,7 +61,10 @@ NavViewData _textNavData({
   final base = NavFixture.view(pinned: pinned);
   return NavViewData(
     current: base.current,
-    workspace: NavWorkspaceData(mode: NavWorkspaceMode.text, textPage: textPage),
+    workspace: NavWorkspaceData(
+      mode: NavWorkspaceMode.text,
+      textPage: textPage,
+    ),
     shortcuts: base.shortcuts,
     pinned: pinned,
     account: base.account,
@@ -71,31 +76,30 @@ void main() {
   setUpAll(loadStudioCaptureFonts);
 
   group('TextNavAnimatedIcon 矢量与动效状态机', () {
-    for (final page in NavTextPage.values) {
-      testWidgets(
-        '${page.name}: 空闲零 ticker，触发后完整播放一次并归位',
-        (tester) async {
-          const subject = Key('subject-text-nav-icon');
-          await tester.pumpWidget(_iconHost(page, 0));
-          await tester.pumpAndSettle();
-          expect(_painterOf(tester, find.byKey(subject)).playing, isFalse);
-          expect(tester.binding.transientCallbackCount, 0);
+    for (final page in NavTextPage.destinations.where(
+      (p) => p != NavTextPage.statistics,
+    )) {
+      testWidgets('${page.name}: 空闲零 ticker，触发后完整播放一次并归位', (tester) async {
+        const subject = Key('subject-text-nav-icon');
+        await tester.pumpWidget(_iconHost(page, 0));
+        await tester.pumpAndSettle();
+        expect(_painterOf(tester, find.byKey(subject)).playing, isFalse);
+        expect(tester.binding.transientCallbackCount, 0);
 
-          await tester.pumpWidget(_iconHost(page, 1));
-          await tester.pump(const Duration(milliseconds: 140));
-          final active = _painterOf(tester, find.byKey(subject));
-          expect(active.playing, isTrue);
-          expect(active.progress.value, greaterThan(0));
+        await tester.pumpWidget(_iconHost(page, 1));
+        await tester.pump(const Duration(milliseconds: 140));
+        final active = _painterOf(tester, find.byKey(subject));
+        expect(active.playing, isTrue);
+        expect(active.progress.value, greaterThan(0));
 
-          await tester.pump(const Duration(milliseconds: 180));
-          await tester.pump(const Duration(milliseconds: 180));
-          await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 180));
+        await tester.pump(const Duration(milliseconds: 180));
+        await tester.pumpAndSettle();
 
-          expect(_painterOf(tester, find.byKey(subject)).playing, isFalse);
-          expect(tester.binding.transientCallbackCount, 0);
-          expect(tester.takeException(), isNull);
-        },
-      );
+        expect(_painterOf(tester, find.byKey(subject)).playing, isFalse);
+        expect(tester.binding.transientCallbackCount, 0);
+        expect(tester.takeException(), isNull);
+      });
     }
 
     testWidgets('连点期间不重启不排队，卸载时立即清理 ticker', (tester) async {
@@ -172,7 +176,7 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0);
     });
 
-    testWidgets('三枚图标 t=0 与 t=1 轮廓无跳变，且点击中段有明确可视位移', (tester) async {
+    testWidgets('六枚图标 t=0 与 t=1 轮廓无跳变，且点击中段有明确可视位移', (tester) async {
       final key = GlobalKey();
       Future<ui.Image> render(NavTextPage page, double t) async {
         await tester.pumpWidget(
@@ -208,7 +212,9 @@ void main() {
             .then((v) => v!);
       }
 
-      for (final page in NavTextPage.values) {
+      for (final page in NavTextPage.destinations.where(
+        (p) => p != NavTextPage.statistics,
+      )) {
         final start = await render(page, 0);
         final peak = await render(page, 0.44);
         final end = await render(page, 1);
@@ -251,7 +257,7 @@ void main() {
   });
 
   group('NavRail / NavPanel 文本模式图标与主工作区分隔符', () {
-    testWidgets('NavRail 展示三枚原创图标、首个图标下方分隔符，且点击触发各自矢量动效', (tester) async {
+    testWidgets('NavRail 展示七入口和三处分隔符，且点击触发各自矢量动效', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(960, 720);
       addTearDown(tester.view.resetPhysicalSize);
@@ -296,7 +302,7 @@ void main() {
       await tester.pumpWidget(buildShell());
       await tester.pump();
 
-      for (final tp in NavTextPage.values) {
+      for (final tp in NavTextPage.destinations) {
         expect(find.byKey(Key('main-nav-text-${tp.name}')), findsOneWidget);
         expect(
           find.byKey(Key('main-nav-text-icon-${tp.name}')),
@@ -311,21 +317,30 @@ void main() {
       expect(dividerFinder, findsOneWidget);
       final dividerRect = tester.getRect(dividerFinder);
       final lorebookRect = tester.getRect(
-        find.byKey(const Key('main-nav-text-lorebook')),
+        find.byKey(const Key('main-nav-text-workshop')),
       );
       final presetsRect = tester.getRect(
-        find.byKey(const Key('main-nav-text-presets')),
+        find.byKey(const Key('main-nav-text-lorebook')),
       );
 
       expect(dividerRect.top, greaterThanOrEqualTo(storiesRect.bottom - 0.1));
       expect(dividerRect.bottom, lessThanOrEqualTo(lorebookRect.top + 0.1));
-      expect(
-        presetsRect.top - lorebookRect.bottom,
-        lessThan(4),
-        reason: '故事设定库与预设与剧本同属二级区，中间不应再插分隔符',
+      final writingRect = tester.getRect(
+        find.byKey(const Key('main-nav-text-writing')),
       );
+      final resourceLine = tester.getRect(
+        find.byKey(const Key('main-nav-text-resources-line')),
+      );
+      final charactersRect = tester.getRect(
+        find.byKey(const Key('main-nav-text-characters')),
+      );
+      expect(dividerRect.bottom, lessThanOrEqualTo(writingRect.top));
+      expect(writingRect.bottom, lessThanOrEqualTo(lorebookRect.top));
+      expect(resourceLine.top, greaterThanOrEqualTo(lorebookRect.bottom));
+      expect(resourceLine.bottom, lessThanOrEqualTo(charactersRect.top));
+      expect(presetsRect.top - charactersRect.bottom, lessThan(4));
 
-      for (final tp in NavTextPage.values) {
+      for (final tp in NavTextPage.destinations) {
         final btn = find.byKey(Key('main-nav-text-${tp.name}'));
         final icon = find.byKey(Key('main-nav-text-icon-${tp.name}'));
 
@@ -334,12 +349,24 @@ void main() {
         await tester.pumpWidget(buildShell());
         await tester.pump(const Duration(milliseconds: 140));
 
+        if (tp == NavTextPage.statistics) {
+          final stats = tester.widget<StudioAnimatedIcon>(
+            find.descendant(
+              of: icon,
+              matching: find.byType(StudioAnimatedIcon),
+            ),
+          );
+          expect(stats.icon, StudioIcons.statistics);
+          expect(stats.trigger, greaterThan(0));
+          expect(
+            find.byKey(const Key('main-nav-text-statistics-line')),
+            findsOneWidget,
+          );
+          await tester.pump(const Duration(milliseconds: 800));
+          continue;
+        }
         final painter = _painterOf(tester, icon);
-        expect(
-          painter.playing,
-          isTrue,
-          reason: '点击 ${tp.name} 应触发图标矢量动效',
-        );
+        expect(painter.playing, isTrue, reason: '点击 ${tp.name} 应触发图标矢量动效');
         expect(painter.progress.value, greaterThan(0));
 
         await tester.pump(const Duration(milliseconds: 620));
@@ -350,7 +377,7 @@ void main() {
         );
       }
 
-      expect(opened, NavTextPage.values);
+      expect(opened, NavTextPage.destinations);
       expect(tester.takeException(), isNull);
     });
 
@@ -362,7 +389,7 @@ void main() {
         size: const Size(960, 720),
       );
 
-      for (final tp in NavTextPage.values) {
+      for (final tp in NavTextPage.destinations) {
         final row = find.byKey(Key('main-nav-panel-text-${tp.name}'));
         expect(row, findsOneWidget);
         expect(
@@ -373,6 +400,10 @@ void main() {
 
       final storiesRect = tester.getRect(
         find.byKey(const Key('main-nav-panel-text-stories')),
+      );
+      expect(
+        find.byKey(const Key('main-nav-panel-text-statistics-line')),
+        findsOneWidget,
       );
       final dividerFinder = find.byKey(const Key('main-nav-panel-text-line'));
       expect(dividerFinder, findsOneWidget);
@@ -418,14 +449,14 @@ void main() {
 
       await pumpNav(
         tester,
-        data: _textNavData(textPage: NavTextPage.presets),
+        data: _textNavData(textPage: NavTextPage.workshop),
         dark: true,
         size: const Size(640, 560),
       );
       await captureUiuxRegion(
         tester,
         find.byKey(boundary),
-        'text-nav-rail-dark-presets',
+        'text-nav-rail-dark-workshop',
         const Rect.fromLTWH(0, 0, 120, 420),
       );
 
@@ -452,12 +483,12 @@ void main() {
         tester,
         find.byKey(boundary),
         'text-nav-panel-dark',
-        const Rect.fromLTWH(0, 0, 260, 420),
+        const Rect.fromLTWH(0, 0, 260, 494),
       );
 
-      // 关键帧放大检视图（4 枚图标 × t=0 / 0.32 / 0.54 / 1.0）
+      // 关键帧放大检视图（6 枚图标 × t=0 / 0.32 / 0.54 / 1.0）
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(480, 400);
+      tester.view.physicalSize = const Size(480, 560);
       await tester.pumpWidget(
         RepaintBoundary(
           key: const Key('icons-closeup-capture'),
@@ -470,7 +501,9 @@ void main() {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    for (final page in NavTextPage.values)
+                    for (final page in NavTextPage.destinations.where(
+                      (p) => p != NavTextPage.statistics,
+                    ))
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [

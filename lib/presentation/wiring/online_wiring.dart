@@ -8,8 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/tag_expansion/tag_expansion_providers.dart';
-import '../../core/wiki/auto_tag_translation_controller.dart';
+import '../providers/local_tag_expansion_provider.dart';
+import '../providers/auto_tag_translation_controller.dart';
 import '../../core/utils/file_picker_utils.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/datasources/remote/danbooru_api_service.dart';

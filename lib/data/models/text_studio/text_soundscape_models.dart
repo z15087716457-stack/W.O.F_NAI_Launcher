@@ -180,7 +180,15 @@ const List<TextSoundAssetSpec> kTextBuiltinAmbSounds = [
     labelZh: '酒馆微噪',
     labelEn: 'Tavern & cafe murmur',
     assetPath: 'assets/sounds/text_studio/amb_tavern_murmur.ogg',
-    aliases: ['tavern', 'cafe', 'coffee_shop', 'bar', 'inn', 'crowd', 'chatter'],
+    aliases: [
+      'tavern',
+      'cafe',
+      'coffee_shop',
+      'bar',
+      'inn',
+      'crowd',
+      'chatter',
+    ],
   ),
   TextSoundAssetSpec(
     id: 'cave_drip',
@@ -272,7 +280,14 @@ const List<TextSoundAssetSpec> kTextBuiltinAmbSounds = [
     labelZh: '舱室低频',
     labelEn: 'Spaceship / cabin hum',
     assetPath: 'assets/sounds/text_studio/amb_ship_hum.ogg',
-    aliases: ['spaceship', 'cabin', 'engine_hum', 'orbit', 'reactor', 'airplane'],
+    aliases: [
+      'spaceship',
+      'cabin',
+      'engine_hum',
+      'orbit',
+      'reactor',
+      'airplane',
+    ],
   ),
   TextSoundAssetSpec(
     id: 'submarine_sonar',
@@ -842,7 +857,10 @@ class TextSoundscapeCatalog {
     final s = (raw ?? '').trim();
     if (s.isEmpty) return null;
     final lower = s.toLowerCase();
-    if (lower == 'off' || lower == 'none' || lower == 'stop' || lower == 'clear') {
+    if (lower == 'off' ||
+        lower == 'none' ||
+        lower == 'stop' ||
+        lower == 'clear') {
       return 'off';
     }
     if (isCustomId(s)) {
@@ -962,8 +980,7 @@ class TextSoundAmbLayer {
     );
     if (resolved == null || resolved == 'off') return null;
     final rawVol = (json['vol'] as num?)?.toDouble() ?? 0.60;
-    final rawFade =
-        ((json['fadeMs'] ?? json['fade']) as num?)?.toInt() ?? 900;
+    final rawFade = ((json['fadeMs'] ?? json['fade']) as num?)?.toInt() ?? 900;
     final rawPan = (json['pan'] as num?)?.toDouble() ?? 0.0;
     final rawPitch = (json['pitch'] as num?)?.toDouble() ?? 1.0;
     return TextSoundAmbLayer(
@@ -1104,8 +1121,7 @@ class TextSoundBgmState {
     );
     if (resolved == null || resolved == 'off') return null;
     final rawVol = (json['vol'] as num?)?.toDouble() ?? 0.65;
-    final rawFade =
-        ((json['fadeMs'] ?? json['fade']) as num?)?.toInt() ?? 1200;
+    final rawFade = ((json['fadeMs'] ?? json['fade']) as num?)?.toInt() ?? 1200;
     return TextSoundBgmState(
       id: resolved,
       vol: rawVol.clamp(0.05, 1.0).toDouble(),
@@ -1324,6 +1340,7 @@ class TextSoundscapeLiveState {
     this.activeBgm,
     this.activeLayers = const [],
     this.previewingId,
+    this.previewDuration,
   });
 
   final bool muted;
@@ -1347,6 +1364,7 @@ class TextSoundscapeLiveState {
 
   /// 设定集音频库独立试听通道当前正在试听的音轨 ID（不干扰故事声场快照）。
   final String? previewingId;
+  final Duration? previewDuration;
 
   TextSoundscapeLiveState copyWith({
     bool? muted,
@@ -1360,6 +1378,7 @@ class TextSoundscapeLiveState {
     bool clearActiveBgm = false,
     List<TextSoundAmbLayer>? activeLayers,
     String? previewingId,
+    Duration? previewDuration,
     bool clearPreviewingId = false,
   }) => TextSoundscapeLiveState(
     muted: muted ?? this.muted,
@@ -1371,6 +1390,9 @@ class TextSoundscapeLiveState {
     suspended: suspended ?? this.suspended,
     activeBgm: clearActiveBgm ? null : (activeBgm ?? this.activeBgm),
     activeLayers: activeLayers ?? this.activeLayers,
+    previewDuration: clearPreviewingId
+        ? null
+        : (previewDuration ?? this.previewDuration),
     previewingId: clearPreviewingId
         ? null
         : (previewingId ?? this.previewingId),

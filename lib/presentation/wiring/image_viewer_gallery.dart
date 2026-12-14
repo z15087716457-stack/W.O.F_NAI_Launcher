@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/datasources/gallery_data_source.dart';
 import '../../core/utils/app_logger.dart';
-import '../../data/services/gallery/gallery_delete_pool_store.dart';
+import '../../data/services/gallery/gallery_trash_service.dart';
 import '../providers/bulk_operation_provider.dart';
 import '../providers/collection_provider.dart';
 import '../../core/database/database_providers.dart';
@@ -52,15 +52,8 @@ class ImageViewerGallery {
     final manager = await ref.read(databaseManagerProvider.future);
     final dataSource = manager.getDataSource<GalleryDataSource>('gallery');
     if (dataSource == null) throw StateError('GalleryDataSource not found');
-    const pool = GalleryDeletePoolStore();
-    final pending = (await pool.load()).contains(path);
-    await pool.removeAll([path]);
-    try {
-      await dataSource.batchRestoreDeleted([path]);
-    } catch (_) {
-      if (pending) await pool.addAll([path]);
-      rethrow;
-    }
+    await GalleryTrashService(restoreIndex: dataSource.batchRestoreDeleted)
+        .undoDelete([path]);
     await ref.read(localGalleryNotifierProvider.notifier).clearRecentlyDeleted([
       path,
     ]);

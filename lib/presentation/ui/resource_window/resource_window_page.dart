@@ -767,6 +767,7 @@ class _ToolbarState extends State<_Toolbar> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 140),
             child: UiSearchField(
+              showSlashHint: true,
               key: const Key('rw-search'),
               value: d.query,
               hint: d.queryHint,

@@ -22,7 +22,7 @@ async function fixture(run) {
     assert.equal(code, 0); assert.equal(stderr, ''); lines.close();
   }
 }
-test('stdio initialization and listing are offline and reuse exact internal schemas', async () => fixture(async send => {
+test('stdio initialization and listing are offline and only advertise supported operations', async () => fixture(async send => {
   const init = await send({ jsonrpc:'2.0', id:1, method:'initialize', params:{ protocolVersion:'2025-11-25' } });
   assert.equal(init.result.protocolVersion, '2025-11-25');
   assert.deepEqual(init.result.capabilities, { tools:{}, resources:{} });
@@ -31,8 +31,19 @@ test('stdio initialization and listing are offline and reuse exact internal sche
   const list = await send({ jsonrpc:'2.0', id:2, method:'tools/list' });
   const native = studioTools(() => {}, [...domainTools.map(t => t.name), 'ask_user']);
   const business = list.result.tools.filter(t => !['studio_session', 'studio_skills'].includes(t.name));
-  assert.deepEqual(business, JSON.parse(JSON.stringify(native.map(t => ({ name:t.name,description:t.description,inputSchema:t.parameters })))));
-  assert.equal(business.length, 25);
+  const restricted = ['image_generate','image_tool','explore_manage'];
+  for (const t of business) {
+    const internal = native.find(tool => tool.name === t.name);
+    if (restricted.includes(t.name)) {
+      assert.ok(!t.inputSchema.properties.action.enum.includes('run'));
+      assert.ok(!t.inputSchema.properties.quote_id);
+      assert.match(t.description, /manually in Studio/);
+    } else {
+      assert.deepEqual(t.inputSchema, JSON.parse(JSON.stringify(internal.parameters)));
+    }
+  }
+  assert.ok(!business.some(t => t.name === 'generation_run'));
+  assert.equal(business.length, 24);
   assert.ok(business.some(tool => tool.name === 'online_gallery'));
   assert.ok(!business.some(t => ['read','write','edit','bash','agent_manage'].includes(t.name)));
 }));
@@ -50,7 +61,21 @@ test('CLI help, list and schema run offline without entering MCP mode', async ()
   const list = await run(['--list']);
   assert.equal(list.code, 0);
   const names = JSON.parse(list.out).map(t => t.name);
-  assert.equal(names.length, 27); assert.ok(names.includes('prompt_set') && names.includes('studio_session'));
+  assert.equal(names.length, 26); assert.ok(names.includes('prompt_set') && names.includes('studio_session'));
+  const target = scope => Buffer.from(JSON.stringify({scope, id:'demo', world:'中文'})).toString('base64url');
+  for (const [scope, first, size] of [['writing','novel_status',9], ['game','game_read',7]]) {
+    const response = await run(['--target', target(scope), '--list']);
+    assert.equal(response.code, 0, response.err);
+    const tools = JSON.parse(response.out).map(t => t.name);
+    assert.equal(tools.length, size);
+    assert.ok(tools.includes(first));
+    for (const name of ['studio_skills','game_delegate','novel_archivist','studio_context']) assert.ok(!tools.includes(name));
+  }
+  const patch = JSON.parse((await run(['--target',target('writing'),'--schema','novel_edit_lines'])).out);
+  assert.ok(patch.inputSchema.required.includes('version'));
+  const trial = JSON.parse((await run(['--target',target('game'),'--schema','game_trial'])).out);
+  assert.ok(!trial.inputSchema.properties.mode.enum.includes('blind'));
+  assert.notEqual((await run(['--target', 'bad', '--list'])).code, 0);
   const schema = JSON.parse((await run(['--schema', 'prompt_set'])).out);
   assert.equal(schema.name, 'prompt_set'); assert.equal(schema.inputSchema.type, 'object');
   assert.match(schema.description, /empty fields clear/);

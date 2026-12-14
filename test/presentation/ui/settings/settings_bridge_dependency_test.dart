@@ -11,7 +11,7 @@ import 'settings_test_harness.dart';
 void main() {
   setUpAll(loadStudioCaptureFonts);
 
-  testWidgets('外部 Agent 跟随桥接开关，无需 Krita 插件已连接', (t) async {
+  testWidgets('外部 Agent 与 Krita 独立启停', (t) async {
     final fixture = SettingsFixture.view(page: SettingsPageId.bridges);
     late SettingsHostState host;
     final rec = await pumpSettings(
@@ -23,33 +23,33 @@ void main() {
       onHost: (value) => host = value,
     );
     final row = find.byKey(const Key('external-agent-bridge'));
-    final hint = find.byKey(const Key('agent-krita-required'));
     final copy = find.byKey(const Key('agent-copy-takeover'));
     final end = find.byKey(const Key('agent-end-connections'));
     final bridge = find.byKey(const Key('switch-kritaBridge'));
 
-    expect(t.widget<SettingsRow>(row).disabled, isTrue);
-    expect(hint, findsOneWidget);
-    expect(t.widget<SettingsBtn>(copy).onTap, isNull);
-    expect(t.widget<SettingsBtn>(end).onTap, isNull);
-
-    await t.tap(bridge);
-    await t.pumpAndSettle();
-    expect(rec.changes.single, (SettingKey.kritaBridge, true));
-    expect(host.data.bridges.kritaConnected, isFalse);
-    expect(t.widget<SettingsRow>(row).disabled, isFalse);
-    expect(hint, findsNothing);
+    final agent = find.byKey(const Key('switch-agentBridge'));
+    expect(row, findsOneWidget);
+    expect(t.getRect(agent).left, greaterThan(t.getRect(end).right));
+    expect(t.getRect(copy).center.dy, closeTo(t.getRect(agent).center.dy, 1));
     await t.tap(copy);
     await t.tap(end);
     expect(rec.calls, ['copyAgentTakeover', 'endAgentConnections']);
-
     await t.tap(bridge);
     await t.pumpAndSettle();
-    expect(t.widget<SettingsRow>(row).disabled, isTrue);
-    expect(hint, findsOneWidget);
-    expect(t.widget<SettingsBtn>(copy).onTap, isNull);
-    expect(t.widget<SettingsBtn>(end).onTap, isNull);
-
+    expect(t.widget<SettingsBtn>(copy).onTap, isNotNull);
+    await t.tap(agent);
+    await t.pumpAndSettle();
+    expect(row, findsOneWidget);
+    expect(end, findsNothing);
+    expect(t.widget<SettingsBtn>(copy).onTap, isNotNull);
+    expect(host.data.values.flag(SettingKey.kritaBridge), isTrue);
+    await t.tap(agent);
+    await t.pumpAndSettle();
+    expect(rec.changes, [
+      (SettingKey.kritaBridge, true),
+      (SettingKey.agentBridge, false),
+      (SettingKey.agentBridge, true),
+    ]);
     host.updateData(
       host.data.copyWith(
         values: host.data.values.copyWith(SettingKey.kritaBridge, true),
@@ -58,14 +58,14 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(t.widget<SettingsBtn>(copy).onTap, isNotNull);
-    expect(t.widget<SettingsBtn>(end).onTap, isNull);
+    expect(end, findsNothing);
     await t.pump(const Duration(seconds: 5));
     expect(t.takeException(), isNull);
   });
 
   for (final locale in ['zh', 'zh_TW', 'en', 'ja', 'ko']) {
     for (final dark in [false, true]) {
-      testWidgets('桥接关闭提示布局 $locale dark=$dark', (t) async {
+      testWidgets('只开启外部 Agent 的桥接布局 $locale dark=$dark', (t) async {
         final fixture = SettingsFixture.view(page: SettingsPageId.bridges);
         await pumpSettings(
           t,
@@ -77,9 +77,8 @@ void main() {
             bridges: const SettingsBridgesData(),
           ),
         );
-        final hint = find.byKey(const Key('agent-krita-required'));
-        expect(hint, findsOneWidget);
-        expect(t.widget<Text>(hint).style!.fontSize, 11);
+        expect(find.byKey(const Key('switch-agentBridge')), findsOneWidget);
+        expect(find.byKey(const Key('agent-copy-takeover')), findsOneWidget);
         expect(t.takeException(), isNull);
         if (locale == 'zh') {
           final boundary = find.byKey(const Key('settings-capture'));

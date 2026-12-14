@@ -20,6 +20,7 @@ import '../common/app_toast.dart';
 import '../common/studio_icons.dart';
 import '../common/image_detail/components/detail_prompt_section.dart';
 import 'local_image_context_menu.dart';
+import '../../ui/viewer/viewer_reuse_button.dart';
 
 /// 详情面板宽度
 const double galleryInspectorWidth = 340;
@@ -32,6 +33,7 @@ class GalleryInspectorPanel extends ConsumerStatefulWidget {
   const GalleryInspectorPanel({
     super.key,
     required this.onAction,
+    this.reuseShortcut,
     required this.onOpenViewer,
     required this.onClose,
     required this.onFavoriteMenu,
@@ -39,6 +41,7 @@ class GalleryInspectorPanel extends ConsumerStatefulWidget {
   });
 
   /// 复用参数、发送、在文件夹中显示、删除等操作（由宿主执行确认与跳转）
+  final SingleActivator? reuseShortcut;
   final Future<void> Function(
     LocalImageRecord record,
     LocalImageContextAction action,
@@ -495,11 +498,11 @@ class _GalleryInspectorPanelState extends ConsumerState<GalleryInspectorPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FilledButton.icon(
+          ViewerReuseButton(
             key: const Key('gallery-inspector-reuse'),
             onPressed: () => run(LocalImageContextAction.sendToTextToImage),
-            icon: const Icon(StudioIcons.gallerySpark, size: 16),
-            label: Text(l10n.localGallery_reuseParams),
+            label: l10n.localGallery_reuseParams,
+            shortcut: widget.reuseShortcut,
           ),
           const SizedBox(height: 8),
           GridView.count(

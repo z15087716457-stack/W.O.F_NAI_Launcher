@@ -19,7 +19,13 @@ import 'text_agent_wiring.dart';
 /// - 宽度限制在 `340–640px`（默认 `420px`），拖拽结束后持久化至 `text-agent-data/settings.json`；
 /// - 未展开前不挂载 `TextAgentWiring`，避免未开启时拉起子进程。
 class TextAgentDockHost extends ConsumerStatefulWidget {
-  const TextAgentDockHost({super.key, required this.child});
+  const TextAgentDockHost({
+    super.key,
+    required this.child,
+    this.overlayHandle = false,
+  });
+
+  final bool overlayHandle;
 
   final Widget child;
 
@@ -171,6 +177,26 @@ class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost>
           }
           final dockWidth = closingWidth ?? effectiveWidth;
           final totalDockWidth = dockWidth + AgentPanelLayout.handle;
+          // 保持原生窗口扩展尺寸不变。写作模式把原先留给把手的宽度并入资料员面板。
+          double boundary(double width) =>
+              constraints.maxWidth -
+              width -
+              (widget.overlayHandle
+                  ? AgentPanelLayout.handle
+                  : AgentPanelLayout.handle / 2);
+          void start() =>
+              _preview.start(effectiveWidth, boundary(effectiveWidth));
+          void move(double dx) => _preview.move(
+            -dx,
+            resolve: (v) => _resolveWidth(constraints.maxWidth, v),
+            position: boundary,
+          );
+          void finish() {
+            final preferred = _preview.finish();
+            if (preferred == null) return;
+            setState(() => _dragWidth = preferred);
+            _commitWidth(preferred);
+          }
 
           return AnimatedBuilder(
             animation: _reveal,
@@ -219,49 +245,25 @@ class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost>
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
                                             children: [
-                                              ResizeHandle(
-                                                key: const Key(
-                                                  'text-agent-resize',
-                                                ),
-                                                width: AgentPanelLayout.handle,
-                                                onDragStart: () =>
-                                                    _preview.start(
-                                                      effectiveWidth,
-                                                      constraints.maxWidth -
-                                                          effectiveWidth -
-                                                          AgentPanelLayout
-                                                                  .handle /
-                                                              2,
-                                                    ),
-                                                onDrag: (dx) => _preview.move(
-                                                  -dx,
-                                                  resolve: (v) => _resolveWidth(
-                                                    constraints.maxWidth,
-                                                    v,
+                                              if (!widget.overlayHandle)
+                                                ResizeHandle(
+                                                  key: const Key(
+                                                    'text-agent-resize',
                                                   ),
-                                                  position: (v) =>
-                                                      constraints.maxWidth -
-                                                      v -
-                                                      AgentPanelLayout.handle /
-                                                          2,
+                                                  width:
+                                                      AgentPanelLayout.handle,
+                                                  onDragStart: start,
+                                                  onDrag: move,
+                                                  onDragCancel: _preview.cancel,
+                                                  onDragEnd: finish,
                                                 ),
-                                                onDragCancel: _preview.cancel,
-                                                onDragEnd: () {
-                                                  final preferred = _preview
-                                                      .finish();
-                                                  if (preferred == null) return;
-                                                  setState(
-                                                    () =>
-                                                        _dragWidth = preferred,
-                                                  );
-                                                  _commitWidth(preferred);
-                                                },
-                                              ),
                                               SizedBox(
                                                 key: const Key(
                                                   'text-agent-dock',
                                                 ),
-                                                width: dockWidth,
+                                                width: widget.overlayHandle
+                                                    ? totalDockWidth
+                                                    : dockWidth,
                                                 child: ClipRect(
                                                   child: DecoratedBox(
                                                     position: DecorationPosition
@@ -309,6 +311,24 @@ class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost>
                       ),
                     ],
                   ),
+                  if (widget.overlayHandle && expanded && fraction == 1)
+                    ValueListenableBuilder<double?>(
+                      valueListenable: _preview,
+                      builder: (context, position, _) => Positioned(
+                        left: (position ?? boundary(dockWidth)) - 6,
+                        top: 0,
+                        bottom: 0,
+                        width: 12,
+                        child: _FloatingGrip(
+                          key: const Key('text-agent-resize'),
+                          dragging: position != null,
+                          onStart: start,
+                          onMove: move,
+                          onEnd: finish,
+                          onCancel: _preview.cancel,
+                        ),
+                      ),
+                    ),
                   DragPreviewDivider(
                     key: const Key('text-agent-resize-preview'),
                     controller: _preview,
@@ -319,6 +339,60 @@ class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost>
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _FloatingGrip extends StatefulWidget {
+  const _FloatingGrip({
+    super.key,
+    required this.dragging,
+    required this.onStart,
+    required this.onMove,
+    required this.onEnd,
+    required this.onCancel,
+  });
+
+  final bool dragging;
+  final VoidCallback onStart, onEnd, onCancel;
+  final ValueChanged<double> onMove;
+
+  @override
+  State<_FloatingGrip> createState() => _FloatingGripState();
+}
+
+class _FloatingGripState extends State<_FloatingGrip> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: (_) => widget.onStart(),
+        onHorizontalDragUpdate: (e) => widget.onMove(e.delta.dx),
+        onHorizontalDragEnd: (_) => widget.onEnd(),
+        onHorizontalDragCancel: widget.onCancel,
+        child: Center(
+          child: AnimatedOpacity(
+            opacity: widget.dragging || _hover ? 1 : 0,
+            duration: const Duration(milliseconds: 100),
+            child: Container(
+              key: const Key('writing-resize-grip'),
+              width: 2,
+              height: 24,
+              decoration: BoxDecoration(
+                color: colors.onSurfaceVariant.withValues(alpha: .7),
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

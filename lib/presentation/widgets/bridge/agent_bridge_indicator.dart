@@ -1,49 +1,25 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/krita/bridge_session.dart';
-import '../../../core/utils/app_bundle_paths.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers/krita/krita_bridge_notifier.dart';
 import '../../providers/krita/bridge_agent_feedback.dart';
+import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
 import '../../providers/settings_navigation_provider.dart';
 import '../../router/app_router.dart';
 import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_glyph.dart';
+import '../../ui/kit/ui_lib_controls.dart';
 import '../../ui/kit/ui_studio_dialog.dart';
 import '../../ui/kit/ui_text.dart';
-import '../common/app_toast.dart';
 import 'bridge_link_icon.dart';
+import 'bridge_takeover.dart';
 
-class BridgeClientBundle {
-  const BridgeClientBundle(this.path, {required this.available});
-  final String path;
-  final bool available;
-}
-
-final bridgeClientBundleProvider = FutureProvider<BridgeClientBundle>((
-  ref,
-) async {
-  final sep = Platform.pathSeparator;
-  final path =
-      '${AppBundlePaths.toolsDirectory}${sep}studio-bridge${Platform.isWindows ? '.exe' : ''}';
-  return BridgeClientBundle(path, available: await File(path).exists());
-});
-
-/// Takeover text, naming the bundled business-tool adapter beside the client.
-String bridgeTakeoverGuide(AppLocalizations l, String clientPath) {
-  final sep = Platform.pathSeparator;
-  final dir = '${File(clientPath).parent.path}${sep}nai-agent';
-  return l.bridge_guide(
-    clientPath,
-    '$dir${sep}node${Platform.isWindows ? '.exe' : ''}',
-    '$dir${sep}external-mcp.mjs',
-  );
-}
+export 'bridge_takeover.dart';
 
 String bridgeOperationLabel(AppLocalizations l, String operation) =>
     switch (operation) {
@@ -79,16 +55,18 @@ String bridgeAgentStatus(
   AppLocalizations l,
   KritaBridgeState state,
   BridgeAgentFeedback feedback,
-) => switch (feedback.phase) {
-  BridgeAgentPhase.synced => l.bridge_synced,
-  BridgeAgentPhase.changed => l.bridge_changed,
-  BridgeAgentPhase.working || BridgeAgentPhase.failed =>
-    feedback.activity == null
-        ? l.bridge_ready
-        : bridgeActivityLabel(l, feedback.activity!),
-  BridgeAgentPhase.waiting =>
-    state.session.agents.isEmpty ? l.bridge_waiting : l.bridge_ready,
-};
+) => !state.agentEnabled
+    ? '${l.bridge_agent} · ${l.set_brOff}'
+    : switch (feedback.phase) {
+        BridgeAgentPhase.synced => l.bridge_synced,
+        BridgeAgentPhase.changed => l.bridge_changed,
+        BridgeAgentPhase.working || BridgeAgentPhase.failed =>
+          feedback.activity == null
+              ? l.bridge_ready
+              : bridgeActivityLabel(l, feedback.activity!),
+        BridgeAgentPhase.waiting =>
+          state.session.agents.isEmpty ? l.bridge_waiting : l.bridge_ready,
+      };
 
 class AgentBridgeIndicator extends ConsumerWidget {
   const AgentBridgeIndicator({super.key});
@@ -96,7 +74,6 @@ class AgentBridgeIndicator extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(kritaBridgeNotifierProvider);
-    if (!state.enabled) return const SizedBox.shrink();
     final feedback = ref.watch(bridgeAgentFeedbackProvider);
     final scheme = Theme.of(context).colorScheme;
     final color = switch (feedback.phase) {
@@ -165,6 +142,7 @@ class AgentBridgeIndicator extends ConsumerWidget {
         minWidth: math.min(300, overlay.size.width - 24),
         maxWidth: math.min(340, overlay.size.width - 24),
       ),
+      color: context.ui.panel,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       menuPadding: EdgeInsets.zero,
       items: [
@@ -210,7 +188,7 @@ class BridgeAgentPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final theme = Theme.of(context);
+    final c = context.ui;
     final state = ref.watch(kritaBridgeNotifierProvider);
     final feedback = ref.watch(bridgeAgentFeedbackProvider);
     final bundle = ref.watch(bridgeClientBundleProvider).asData?.value;
@@ -224,83 +202,104 @@ class BridgeAgentPanel extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(l.bridge_agent, style: theme.textTheme.titleSmall),
+          Row(
+            spacing: 10,
+            children: [
+              Text(
+                l.bridge_agent,
+                style: UiText.sans(14, color: c.ink, weight: FontWeight.w600),
+              ),
+              Expanded(
+                child: Text(
+                  state.agentEnabled
+                      ? bridgeAgentStatus(l, state, feedback)
+                      : l.set_brOff,
+                  textAlign: TextAlign.end,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(11.5, color: c.muted),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 6),
           Text(
-            bridgeAgentStatus(l, state, feedback),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall,
+            state.session.agents.isNotEmpty
+                ? l.bridge_clients(state.session.agents.length)
+                : l.bridge_agentHint,
+            style: UiText.sans(12, color: c.muted, height: 1.45),
           ),
-          if (state.session.agents.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              l.bridge_clients(state.session.agents.length),
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-          const SizedBox(height: 12),
-          Text(
-            l.bridge_agentHint,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
+          const SizedBox(height: 13),
+          UiBtn(
             key: const Key('bridge-copy-guide'),
-            icon: const Icon(Icons.copy_outlined, size: 16),
-            label: Text(l.bridge_copyGuide),
-            onPressed: bundle?.available == true
-                ? () async {
-                    await Clipboard.setData(
-                      ClipboardData(text: bridgeTakeoverGuide(l, bundle!.path)),
-                    );
-                    if (context.mounted) {
-                      AppToast.success(context, l.bridge_copied);
-                    }
-                  }
+            expand: true,
+            onTap: bundle?.available == true
+                ? () => copyBridgeTakeover(context, ref)
                 : null,
+            children: [const UiGlyph(UiGlyphs.copy), Text(l.bridge_copyGuide)],
           ),
           if (bundle != null && !bundle.available)
-            Text(l.bridge_clientMissing, style: theme.textTheme.bodySmall),
-          if (bundle?.available == true)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => showStudioDialog<void>(
-                  context: context,
-                  builder: (ctx) => StudioDialogFrame(
-                    width: 580,
-                    title: l.bridge_copyGuide,
-                    icon: Icons.menu_book_outlined,
-                    body: SingleChildScrollView(
-                      child: SelectableText(
-                        bridgeTakeoverGuide(l, bundle!.path),
-                        style: UiText.mono(
-                          12,
-                          color: ctx.ui.ink,
-                          height: 1.55,
+            Text(
+              l.bridge_clientMissing,
+              style: UiText.sans(12, color: c.muted),
+            ),
+          const SizedBox(height: 5),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 4,
+            children: [
+              if (bundle?.available == true)
+                UiBtn(
+                  size: UiBtnSize.small,
+                  tone: UiBtnTone.ghost,
+                  onTap: () => showStudioDialog<void>(
+                    context: context,
+                    builder: (ctx) => StudioDialogFrame(
+                      width: 580,
+                      title: l.bridge_copyGuide,
+                      glyph: UiGlyphs.link,
+                      body: SingleChildScrollView(
+                        child: SelectableText(
+                          bridgeTakeoverGuide(
+                            l,
+                            bundle!.path,
+                            workspaceId: ref
+                                .read(naiAgentUiPreferencesProvider)
+                                .settings
+                                .selectedWorkspaceId,
+                          ),
+                          style: UiText.mono(
+                            12,
+                            color: ctx.ui.ink,
+                            height: 1.55,
+                          ),
                         ),
                       ),
+                      actions: [
+                        StudioDialogBtn(
+                          label: l.common_close,
+                          tone: StudioDialogBtnTone.primary,
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
                     ),
-                    actions: [
-                      StudioDialogBtn(
-                        label: l.common_close,
-                        tone: StudioDialogBtnTone.primary,
-                        onPressed: () => Navigator.of(ctx).pop(),
-                      ),
-                    ],
                   ),
+                  children: [Text(l.bridge_showGuide)],
                 ),
-                child: Text(l.bridge_showGuide),
-              ),
-            ),
-          const Divider(height: 18),
-          Text(l.bridge_recent, style: theme.textTheme.labelMedium),
-          const SizedBox(height: 6),
-          if (activities.isEmpty)
-            Text(l.bridge_empty, style: theme.textTheme.bodySmall),
+              if (onSettings != null)
+                UiBtn(
+                  tone: UiBtnTone.ghost,
+                  size: UiBtnSize.small,
+                  onTap: onSettings,
+                  children: [Text(l.bridge_settings)],
+                ),
+            ],
+          ),
+          if (activities.isNotEmpty) ...[
+            Divider(height: 18, color: c.line),
+            Text(l.bridge_recent, style: UiText.sans(12, color: c.muted)),
+            const SizedBox(height: 6),
+          ],
           for (final a in activities)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -312,29 +311,27 @@ class BridgeAgentPanel extends ConsumerWidget {
                       bridgeActivityLabel(l, a),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall,
+                      style: UiText.sans(12, color: c.ink),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Text(
                     TimeOfDay.fromDateTime(a.at.toLocal()).format(context),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                    style: UiText.mono(11, color: c.faint),
                   ),
                 ],
               ),
             ),
           if (state.session.agents.isNotEmpty)
-            TextButton(
+            UiBtn(
+              tone: UiBtnTone.ghost,
+              size: UiBtnSize.small,
               key: const Key('bridge-disconnect-agents'),
-              onPressed: () => ref
+              onTap: () => ref
                   .read(kritaBridgeNotifierProvider.notifier)
                   .disconnectAgents(),
-              child: Text(l.bridge_disconnect),
+              children: [Text(l.bridge_disconnect)],
             ),
-          if (onSettings != null)
-            TextButton(onPressed: onSettings, child: Text(l.bridge_settings)),
         ],
       ),
     );

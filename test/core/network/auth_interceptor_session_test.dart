@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/network/dio_client.dart';
 import 'package:nai_launcher/core/storage/secure_storage_service.dart';
-import 'package:nai_launcher/presentation/providers/auth_provider.dart';
+import 'package:nai_launcher/data/providers/auth_provider.dart';
 import 'package:nai_launcher/data/services/token_refresh_service.dart';
 
 import '../../helpers/app_logger_test_isolation.dart';

@@ -108,35 +108,30 @@ class _DockIconButton extends StatelessWidget {
     final c = context.ui;
     return Tooltip(
       message: tooltip,
-      child: UiPressable(
-        onTap: onTap,
-        builder: (context, hover) => Container(
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(9),
+          focusColor: c.accent.withValues(alpha: .23),
+          child: Container(
           width: 32,
           height: 32,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: active
-                ? c.accent.withValues(alpha: .16)
-                : hover && onTap != null
-                ? c.hover
-                : Colors.transparent,
+            color: active ? c.accent.withValues(alpha: .16) : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
           ),
-          alignment: Alignment.center,
           child: UiGlyph(
-            glyph,
-            size: glyphSize,
-            strokeWidth: 1.9,
-            color: active
-                ? c.accent
-                : onTap == null
-                ? c.faint
-                : hover
-                ? c.ink
-                : c.muted,
+            glyph, size: glyphSize, strokeWidth: 1.9,
+            color: active ? c.accent : onTap == null ? c.faint : c.muted,
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 }
 

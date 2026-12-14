@@ -4,7 +4,7 @@ import 'package:nai_launcher/core/utils/localization_extension.dart';
 
 import '../../../core/services/avatar_service.dart';
 import '../../../data/models/auth/saved_account.dart';
-import '../../providers/account_manager_provider.dart';
+import '../../../data/providers/account_manager_provider.dart';
 import '../auth/account_avatar.dart';
 import '../auth/subscription_expiry_text.dart';
 import '../common/app_toast.dart';

@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/network/nai_api_endpoint_service.dart';
 import '../../core/constants/model_spec.dart';
-import '../providers/auth_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import '../providers/cost_estimate_provider.dart';
 import '../providers/opus_battery_provider.dart';
 import '../providers/share_image_settings_provider.dart';

@@ -16,7 +16,7 @@ import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/hive_storage_helper.dart';
 import '../../../data/models/settings/proxy_settings.dart';
 import '../../../data/models/upscale/local_upscale_models.dart';
-import '../../providers/account_manager_provider.dart';
+import '../../../data/providers/account_manager_provider.dart';
 import '../../providers/auth_mode_provider.dart';
 import '../../providers/canvas_settings_provider.dart';
 import '../../providers/comfyui/comfyui_provider.dart';
@@ -28,13 +28,13 @@ import '../../providers/history_click_behavior_provider.dart';
 import '../../providers/image_save_settings_provider.dart';
 import '../../providers/krita/krita_bridge_notifier.dart';
 import '../../providers/local_gallery_provider.dart';
-import '../../providers/locale_provider.dart';
+import '../../../data/providers/locale_provider.dart';
 import '../../providers/nai_agent/nai_agent_management.dart';
 import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
 import '../../providers/nai_agent/nai_text_agent_provider.dart';
 import '../../providers/notification_settings_provider.dart';
 import '../../providers/online_gallery_blacklist_provider.dart';
-import '../../providers/proxy_settings_provider.dart';
+import '../../../data/providers/proxy_settings_provider.dart';
 import '../../providers/ui_scale_provider.dart';
 import '../../providers/workspace_text_settings_provider.dart';
 import '../../providers/share_image_settings_provider.dart';
@@ -165,7 +165,8 @@ final settingsValuesProvider = Provider<SettingsValues>((ref) {
     SettingKey.seedVaeTile: seed.vaeTileSize.toString(),
     SettingKey.seedInputNoise: seed.inputNoise,
     SettingKey.seedLatentNoise: seed.latentNoise,
-    SettingKey.kritaBridge: ref.watch(kritaBridgeNotifierProvider).enabled,
+    SettingKey.kritaBridge: ref.watch(kritaBridgeNotifierProvider).kritaEnabled,
+    SettingKey.agentBridge: ref.watch(kritaBridgeNotifierProvider).agentEnabled,
     SettingKey.agentExternalGuidance: imageAgent.externalGuidance,
     SettingKey.comfyEnabled: comfy.enabled,
     SettingKey.comfyUrl: comfy.serverUrl,
@@ -464,6 +465,8 @@ class SettingsValueStore {
             .setLocalSeedvr2Options(id, next);
       case SettingKey.kritaBridge:
         await ref.read(kritaBridgeNotifierProvider.notifier).setEnabled(b);
+      case SettingKey.agentBridge:
+        await ref.read(kritaBridgeNotifierProvider.notifier).setAgentEnabled(b);
       case SettingKey.agentExternalGuidance:
         await ref.read(naiAgentManagementProvider).update({
           'externalGuidance': b,

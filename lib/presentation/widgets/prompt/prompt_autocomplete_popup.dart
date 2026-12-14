@@ -12,7 +12,7 @@ import '../../../core/autocomplete/completion_models.dart';
 import '../../../core/autocomplete/prompt_autocomplete_controller.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/tag_normalizer.dart';
-import '../../../core/wiki/auto_tag_translation_controller.dart';
+import '../../providers/auto_tag_translation_controller.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_glyph.dart';
 import '../../ui/kit/ui_popover.dart';

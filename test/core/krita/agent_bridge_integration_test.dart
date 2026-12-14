@@ -8,9 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/krita/bridge_draft_guard.dart';
 import 'package:nai_launcher/core/krita/krita_bridge_server.dart';
 import 'package:nai_launcher/core/krita/bridge_session.dart';
-import 'package:nai_launcher/core/models/image_generation_artifact.dart';
 import 'package:nai_launcher/data/models/image/image_params.dart';
-import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
 import 'package:nai_launcher/presentation/providers/krita/bridge_draft_snapshot.dart';
 import 'package:nai_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
 import 'package:nai_launcher/presentation/providers/krita/krita_bridge_service.dart';
@@ -45,19 +43,11 @@ class Peer {
 class Fixture {
   late Directory dir;
   late KritaBridgeNotifier notifier;
-  late KritaBridgeService service;
   ImageParams params = const ImageParams(prompt: 'original', steps: 28);
   final peers = <Peer>[];
   final backups = <String>[];
-  final generated = <ImageParams>[];
-  int cancelled = 0;
-  bool uiBusy = false, alive = true, holdImage = false;
-  String account = 'fake-account';
-  String preset = '';
-  DateTime now = DateTime.utc(2026, 10, 4);
+  bool uiBusy = false, alive = true;
   Completer<void>? backupGate;
-  final imageEntered = Completer<void>();
-  final imageGate = Completer<ImageGenerationArtifact>();
   final image = Uint8List.fromList(
     base64Decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJZkAAAAASUVORK5CYII=',
@@ -78,15 +68,12 @@ class Fixture {
         discoveryDirectory: dir,
         secretGenerator: () => 'isolated-secret',
       ),
-      serviceFactory: (server) => service = KritaBridgeService(
+      serviceFactory: (server) => KritaBridgeService(
         readBaseParams: () => params,
         acknowledgeDraft: server.acknowledgeDraft,
-        prepareParams: (p, _) => p.copyWith(prompt: p.prompt + preset),
         send: server.send,
         isUiGenerating: () => uiBusy,
         isAgentRequest: () => server.currentClient?.isAgent ?? false,
-        requesterName: () => server.currentClient?.name ?? '',
-        readAccountIdentity: () => account,
         isRequestAlive: () =>
             alive &&
             server.session.clients.any((c) => c.id == server.currentClient?.id),
@@ -96,7 +83,6 @@ class Fixture {
           'balance_anlas': 100,
           'samples': 1,
         },
-        clock: () => now,
         backupDraft: (d) async {
           final path = await backupBridgeDraft(dir, d);
           backups.add(path);
@@ -110,30 +96,6 @@ class Fixture {
             seed: p['seed'] as int? ?? params.seed,
           );
           return p.keys.toList();
-        },
-        generateStream: (request) {
-          generated.add(request.params);
-          if (!imageEntered.isCompleted) imageEntered.complete();
-          return holdImage
-              ? Stream.fromFuture(
-                  imageGate.future.then(
-                    (a) => ImageStreamChunk.complete(a.displayImageBytes),
-                  ),
-                )
-              : Stream.value(ImageStreamChunk.complete(image));
-        },
-        generateFallback: (_) async => [
-          ImageGenerationArtifact(displayImageBytes: image),
-        ],
-        registerExternalImage: (_, {required params, addToDisplay}) async =>
-            'fake.png',
-        cancelGeneration: () {
-          cancelled++;
-          if (!imageGate.isCompleted) {
-            imageGate.complete(
-              ImageGenerationArtifact(displayImageBytes: image),
-            );
-          }
         },
       ),
     );
@@ -161,9 +123,6 @@ class Fixture {
 
   Future<void> close() async {
     if (backupGate?.isCompleted == false) backupGate!.complete();
-    if (!imageGate.isCompleted) {
-      imageGate.complete(ImageGenerationArtifact(displayImageBytes: image));
-    }
     for (final peer in peers) {
       await peer.close();
     }
@@ -260,7 +219,7 @@ void main() {
     },
   );
 
-  test('Agent读写和报价确认精确快照；正常断连保留完成，错误不确认', () async {
+  test('Agent读写确认精确快照；正常断连保留完成，错误不确认', () async {
     final peer = await f.connect('Codex');
     final read = await peer.rpc('get_params');
     await Future<void>.delayed(Duration.zero);
@@ -274,13 +233,6 @@ void main() {
     );
     await Future<void>.delayed(Duration.zero);
     expect(f.params.steps, 29);
-    expect(
-      f.notifier.state.session.latestAgentOutcome!.confirmedDraftVersion,
-      f.draft().acknowledgementVersion,
-    );
-    await peer.rpc('quote');
-    await Future<void>.delayed(Duration.zero);
-    expect(f.notifier.state.session.latestAgentOutcome!.operation, 'quote');
     expect(
       f.notifier.state.session.latestAgentOutcome!.confirmedDraftVersion,
       f.draft().acknowledgementVersion,
@@ -316,7 +268,7 @@ void main() {
       expect(f.notifier.state.connectedClientLabel, 'Krita');
       await a.close();
       expect((await k.rpc('get_params'))['type'], 'params');
-      expect(f.cancelled, 0);
+      expect(f.notifier.state.isBridgeGenerating, isFalse);
     },
   );
   test('image pushes never go to an Agent-only connection', () async {
@@ -440,137 +392,55 @@ void main() {
     );
     expect(f.params.steps, 28);
   });
-  test(
-    'quote is offline; authorization and quote are required to generate',
-    () async {
-      final a = await f.connect('Codex');
-      final q = await a.rpc('quote');
-      expect(q['billing']['estimated_anlas'], 28);
-      expect(f.generated, isEmpty);
-      expect((await a.rpc('generate'))['code'], 'invalid_request');
-      expect(
-        (await a.rpc('generate', payload: {'_authorized': true}))['code'],
-        'conflict',
-      );
-      expect(f.generated, isEmpty);
-    },
-  );
-  test(
-    'generation uses the frozen quote; caller cannot alter its price',
-    () async {
-      final a = await f.connect('Codex');
-      final q = await a.rpc('quote', payload: {'steps': 32});
-      final r = await a.rpc(
-        'generate',
-        payload: {
-          '_authorized': true,
-          '_quote_id': q['quote_id'],
-          'steps': 100,
-        },
-      );
-      expect(r['type'], 'result');
-      expect(f.generated.single.steps, 32);
-      expect(f.params.steps, 28);
-      expect(
-        (await a.rpc(
-          'generate',
-          payload: {'_authorized': true, '_quote_id': q['quote_id']},
-        ))['code'],
-        'conflict',
-      );
-    },
-  );
-  test(
-    'quote rejects changed effective presets while raw draft is unchanged',
-    () async {
-      final a = await f.connect('Codex');
-      final q = await a.rpc('quote');
-      f.preset = ', changed custom quality';
-      final result = await a.rpc(
-        'generate',
-        payload: {'_authorized': true, '_quote_id': q['quote_id']},
-      );
-      expect(result['code'], 'conflict');
-      expect(f.generated, isEmpty);
-    },
-  );
-  for (final change in ['draft', 'account', 'expiry', 'client']) {
-    test('quote rejects changed $change', () async {
-      final a = await f.connect('Codex');
-      final q = await a.rpc('quote');
-      if (change == 'draft') {
-        f.params = f.params.copyWith(prompt: 'user change');
-      }
-      if (change == 'account') f.account = 'other-account';
-      if (change == 'expiry') f.now = f.now.add(const Duration(minutes: 6));
-      final sender = change == 'client' ? await f.connect('Other Agent') : a;
-      expect(
-        (await sender.rpc(
-          'generate',
-          payload: {'_authorized': true, '_quote_id': q['quote_id']},
-        ))['code'],
-        'conflict',
-      );
-      expect(f.generated, isEmpty);
+  for (final operation in ['quote', 'generate', 'cancel']) {
+    test(
+      'retired $operation refuses even an authorized legacy request',
+      () async {
+        final peer = await f.connect('Codex');
+        final before = f.draft().acknowledgementVersion;
+        final reply = await peer.rpc(
+          operation,
+          payload: {'_authorized': true, '_quote_id': 'retired', 'steps': 32},
+        );
+        expect(reply['type'], 'error');
+        expect(reply['code'], 'invalid_request');
+        expect(f.draft().acknowledgementVersion, before);
+        expect(f.backups, isEmpty);
+        expect(f.notifier.state.isBridgeGenerating, isFalse);
+        final outcome = f.notifier.state.session.latestAgentOutcome!;
+        expect(outcome.status, BridgeActivityStatus.failed);
+        expect(outcome.confirmedDraftVersion, isNull);
+        expect((await peer.rpc('get_params'))['steps'], 28);
+      },
+    );
+  }
+
+  for (final command in [
+    'gen',
+    'ui-gen',
+    'quote',
+    'cancel',
+    'img2img',
+    'inpaint',
+  ]) {
+    test('CLI rejects $command before discovering or connecting', () async {
+      final errors = <String>[];
+      final code = await cli.studioBridgeMain([
+        command,
+        '--authorized',
+        '--quote',
+        'old.json',
+        '--discovery',
+        'missing.json',
+      ], errorOutput: errors.add);
+      expect(code, 2);
+      expect(jsonDecode(errors.single)['code'], 'invalid_request');
+      expect(errors.single, contains('manually in Studio'));
+      expect(f.notifier.state.session.clients, isEmpty);
+      expect(f.backups, isEmpty);
     });
   }
-  test(
-    'busy writes are rejected; another Agent disconnect does not cancel owner',
-    () async {
-      final a = await f.connect('Codex');
-      final b = await f.connect('Other Agent');
-      final k = await f.connect('Krita', krita: true);
-      f.holdImage = true;
-      final q = await a.rpc('quote');
-      final generating = a.rpc(
-        'generate',
-        payload: {'_authorized': true, '_quote_id': q['quote_id']},
-      );
-      await f.imageEntered.future;
-      expect(
-        (await b.rpc(
-          'set_params',
-          payload: {'steps': 32, '_expected': f.draft().fieldVersions},
-        ))['code'],
-        'busy',
-      );
-      expect((await b.rpc('get_params'))['type'], 'params');
-      for (var i = 0; i < 12; i++) {
-        await b.rpc('get_params');
-      }
-      expect(f.notifier.state.session.activities, hasLength(8));
-      expect(f.notifier.state.session.agentActivity?.operation, 'generate');
-      await b.close();
-      await k.close();
-      expect(f.cancelled, 0);
-      expect(f.service.isBridgeGenerating, isTrue);
-      f.notifier.cancelActiveRequest();
-      expect((await generating)['type'], 'cancelled');
-      expect(f.cancelled, 1);
-    },
-  );
-  test(
-    'separate cancellation command checks Agent name and request ID',
-    () async {
-      final a = await f.connect('Codex');
-      f.holdImage = true;
-      final q = await a.rpc('quote');
-      final generating = a.rpc(
-        'generate',
-        id: 'generation-handle',
-        payload: {'_authorized': true, '_quote_id': q['quote_id']},
-      );
-      await f.imageEntered.future;
-      final b = await f.connect('Other');
-      expect((await b.rpc('cancel', id: 'generation-handle'))['code'], 'busy');
-      final same = await f.connect('Codex');
-      expect(
-        (await same.rpc('cancel', id: 'generation-handle'))['type'],
-        'cancelled',
-      );
-      expect((await generating)['type'], 'cancelled');
-    },
-  );
+
   test(
     'activity records never include prompts, patches, images or secrets',
     () async {
@@ -609,7 +479,7 @@ void main() {
       expect(f.params.steps, 40);
       expect(out.join(), isNot(contains('isolated-secret')));
       expect(await run(['gen']), 2);
-      expect(f.generated, isEmpty);
+      expect(f.notifier.state.isBridgeGenerating, isFalse);
     },
   );
   if (Platform.environment['BRIDGE_CLIENT_EXE'] != null) {
@@ -649,7 +519,7 @@ void main() {
       expect(written.exitCode, 0, reason: written.stderr.toString());
       expect(f.params.steps, 32);
       expect((await Process.run(executable, ['gen'])).exitCode, isNot(0));
-      expect(f.generated, isEmpty);
+      expect(f.notifier.state.isBridgeGenerating, isFalse);
     });
   }
 }

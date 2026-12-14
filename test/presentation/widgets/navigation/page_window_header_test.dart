@@ -195,8 +195,12 @@ void main() {
               if (name == 'gen-positioning') {
                 await drag(tester, canvas.topLeft + const Offset(6, 6));
                 calls.clear();
-                await tester.tap(find.byKey(const Key('gen-position-done')));
+                final done = find.byKey(const Key('gen-position-done'));
+                final controls = find.byKey(const Key('window-caption-controls'));
+                expect(tester.getRect(done).overlaps(tester.getRect(controls)), isFalse);
+                await tester.tap(done);
                 await tester.pump();
+                expect(actions, contains('onPositioningChanged(false)'));
                 expect(calls, isNot(contains('startDragging')));
               } else {
                 await drag(tester, canvas.topLeft + const Offset(12, 6));

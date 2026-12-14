@@ -435,6 +435,7 @@ class GenerationPage extends StatelessWidget {
   final GenSlots slots;
 
   static const minCanvas = 360.0;
+
   /// 折叠态改为悬浮迷你功能岛，不再占据侧边实体列宽。
   static const strip = 0.0;
   static const dockWidth = 300.0;
@@ -461,6 +462,7 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
   final _leftPreview = DragPreviewController();
   final _historyPreview = DragPreviewController();
   GenLayout? _committedLayout, _sourceLayout;
+  double? _expandedHistoryWidth;
 
   @override
   void dispose() {
@@ -490,7 +492,7 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
     bool historyOpen,
     bool canvasVisible,
   })
-  _geometry(GenLayout layout, double w, bool keepHistory, bool hasDock) {
+  _geometry(GenLayout layout, double w, bool agentDocked, bool hasDock) {
     var dock = layout.dockOpen && hasDock ? GenerationPage.dockWidth : 0.0;
     var leftOpen = layout.leftOpen;
     var left = leftOpen
@@ -500,11 +502,16 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
     var history = historyOpen
         ? layout.historyWidth.clamp(GenLayout.minHistory, GenLayout.maxHistory)
         : GenerationPage.strip;
-    final minimumCanvas = keepHistory ? 160.0 : GenerationPage.minCanvas;
-    if (keepHistory) {
-      // The Agent has its own width budget. Preserve the user's history pane,
-      // compacting the editor/dock only for this viewport (no settings writes).
-      if (w - left - dock - history < minimumCanvas) dock = 0;
+    final minimumCanvas = agentDocked ? 160.0 : GenerationPage.minCanvas;
+    if (agentDocked) {
+      // Keep the editor usable. A temporary collapse never changes the saved layout.
+      if (w - left - dock - history < GenerationPage.minCanvas) dock = 0;
+      if (historyOpen &&
+          _expandedHistoryWidth != w &&
+          w - left - history < GenerationPage.minCanvas) {
+        historyOpen = false;
+        history = GenerationPage.strip;
+      }
       if (leftOpen && w - left - history < minimumCanvas) {
         left = math.max(GenLayout.minLeft, w - history - minimumCanvas);
         if (w - left - history < minimumCanvas) {
@@ -520,21 +527,21 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
       }
     }
     // Without an Agent, retain the original page's responsive behavior.
-    if (!keepHistory &&
+    if (!agentDocked &&
         w - left - dock - history < minimumCanvas &&
         historyOpen) {
       historyOpen = false;
       history = GenerationPage.strip;
     }
-    if (!keepHistory && w - left - dock - history < minimumCanvas && leftOpen) {
+    if (!agentDocked && w - left - dock - history < minimumCanvas && leftOpen) {
       left = math.max(GenLayout.minLeft, w - dock - history - minimumCanvas);
     }
-    if (keepHistory && w < GenerationPage.strip + GenLayout.minHistory) {
+    if (agentDocked && w < GenerationPage.strip + GenLayout.minHistory) {
       leftOpen = false;
       left = 0;
     }
     final canvasVisible =
-        !keepHistory || w - left - dock - history >= minimumCanvas;
+        !agentDocked || w - left - dock - history >= minimumCanvas;
     return (
       left: left,
       history: history,
@@ -551,18 +558,21 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
     if (_sourceLayout != scope.data.layout) _committedLayout = null;
     final layout = _committedLayout ?? scope.data.layout;
     final actions = scope.actions;
-    final keepHistory = scope.slots.preserveHistory;
-    final minimumCanvas = keepHistory ? 160.0 : GenerationPage.minCanvas;
+    final agentDocked = scope.slots.preserveHistory;
+    if (!agentDocked || !layout.historyOpen || _expandedHistoryWidth != w) {
+      _expandedHistoryWidth = null;
+    }
+    final minimumCanvas = agentDocked ? 160.0 : GenerationPage.minCanvas;
     final geometry = _geometry(
       layout,
       w,
-      keepHistory,
+      agentDocked,
       scope.slots.dock != null,
     );
     final (:left, :history, :dock, :leftOpen, :historyOpen, :canvasVisible) =
         geometry;
     double previewPosition(GenLayout next, {required bool isLeft}) {
-      final g = _geometry(next, w, keepHistory, scope.slots.dock != null);
+      final g = _geometry(next, w, agentDocked, scope.slots.dock != null);
       return isLeft ? g.left : w - g.history;
     }
 
@@ -579,7 +589,7 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
                     Rect.fromLTWH(
                       left + dock,
                       0,
-                      keepHistory
+                      agentDocked
                           ? math.max(minimumCanvas, w - left - dock - history)
                           : w - left - dock - history,
                       size.height,
@@ -593,158 +603,177 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
                 ),
               ),
             ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (layout.leftOpen)
-              SizedBox(
-                width: left,
-                child: Offstage(
-                  offstage: !leftOpen,
-                  child: ExcludeFocus(
-                    excluding: !leftOpen,
-                    child: OverflowBox(
-                      alignment: Alignment.topLeft,
-                      minWidth: leftOpen ? left : layout.leftWidth,
-                      maxWidth: leftOpen ? left : layout.leftWidth,
-                      child: GenLeftPanel(
-                        width: leftOpen ? left : layout.leftWidth,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (layout.leftOpen)
+                SizedBox(
+                  width: left,
+                  child: Offstage(
+                    offstage: !leftOpen,
+                    child: ExcludeFocus(
+                      excluding: !leftOpen,
+                      child: OverflowBox(
+                        alignment: Alignment.topLeft,
+                        minWidth: leftOpen ? left : layout.leftWidth,
+                        maxWidth: leftOpen ? left : layout.leftWidth,
+                        child: GenLeftPanel(
+                          width: leftOpen ? left : layout.leftWidth,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            if (dock > 0)
-              Container(
-                key: const Key('gen-dock'),
-                width: dock,
-                decoration: BoxDecoration(
-                  border: Border(right: BorderSide(color: context.ui.line)),
+              if (dock > 0)
+                Container(
+                  key: const Key('gen-dock'),
+                  width: dock,
+                  decoration: BoxDecoration(
+                    border: Border(right: BorderSide(color: context.ui.line)),
+                  ),
+                  child: scope.slots.dock,
                 ),
-                child: scope.slots.dock,
-              ),
-            Expanded(
-              key: const Key('gen-canvas-host'),
-              child: ClipRect(
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final width = keepHistory
-                        ? math.max(minimumCanvas, box.maxWidth)
-                        : box.maxWidth;
-                    return OverflowBox(
-                      alignment: Alignment.topLeft,
-                      minWidth: width,
-                      maxWidth: width,
-                      child: TickerMode(
-                        enabled: canvasVisible,
-                        child: Offstage(
-                          offstage: !canvasVisible,
-                          child: const GenCanvas(),
+              Expanded(
+                key: const Key('gen-canvas-host'),
+                child: ClipRect(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final width = agentDocked
+                          ? math.max(minimumCanvas, box.maxWidth)
+                          : box.maxWidth;
+                      return OverflowBox(
+                        alignment: Alignment.topLeft,
+                        minWidth: width,
+                        maxWidth: width,
+                        child: TickerMode(
+                          enabled: canvasVisible,
+                          child: Offstage(
+                            offstage: !canvasVisible,
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: GenCanvas(
+                                    reserveCaption: !historyOpen,
+                                  ),
+                                ),
+                                if (scope.slots.artTray case final tray?) tray,
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    );
+                      );
+                    },
+                  ),
+                ),
+              ),
+              if (historyOpen) GenHistoryPanel(width: history),
+            ],
+          ),
+          if (!leftOpen && canvasVisible)
+            Positioned(
+              left: left + dock + 10,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: GenLeftCollapsedDock(
+                  key: const Key('gen-left-strip'),
+                  onExpand: () =>
+                      actions.onLayoutChanged(layout.copyWith(leftOpen: true)),
+                ),
+              ),
+            ),
+          if (!historyOpen)
+            Positioned(
+              right: 10,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: GenHistoryCollapsedDock(
+                  key: const Key('gen-history-strip'),
+                  onExpand: () {
+                    if (agentDocked) {
+                      setState(() => _expandedHistoryWidth = w);
+                    }
+                    if (!layout.historyOpen) {
+                      actions.onLayoutChanged(
+                        layout.copyWith(historyOpen: true),
+                      );
+                    }
                   },
                 ),
               ),
             ),
-            if (historyOpen) GenHistoryPanel(width: history),
-          ],
-        ),
-        if (!leftOpen && canvasVisible)
-          Positioned(
-            left: left + dock + 10,
-            top: 0,
-            bottom: 0,
-            child: Center(
-              child: GenLeftCollapsedDock(
-                key: const Key('gen-left-strip'),
-                onExpand: () =>
-                    actions.onLayoutChanged(layout.copyWith(leftOpen: true)),
-              ),
-            ),
-          ),
-        if (!historyOpen)
-          Positioned(
-            right: 10,
-            top: 0,
-            bottom: 0,
-            child: Center(
-              child: GenHistoryCollapsedDock(
-                key: const Key('gen-history-strip'),
-                onExpand: () =>
-                    actions.onLayoutChanged(layout.copyWith(historyOpen: true)),
-              ),
-            ),
-          ),
-        if (leftOpen)
-          Positioned(
-            left: left - 4,
-            top: 0,
-            bottom: 0,
-            width: 8,
-            child: _ResizeHandle(
-              key: const Key('gen-left-resize'),
-              onStart: () => _leftPreview.start(left, left),
-              onDrag: (dx) => _leftPreview.move(
-                dx,
-                resolve: (v) => v.clamp(GenLayout.minLeft, GenLayout.maxLeft),
-                position: (v) => previewPosition(
-                  layout.copyWith(leftWidth: v),
-                  isLeft: true,
+          if (leftOpen)
+            Positioned(
+              left: left - 4,
+              top: 0,
+              bottom: 0,
+              width: 8,
+              child: _ResizeHandle(
+                key: const Key('gen-left-resize'),
+                onStart: () => _leftPreview.start(left, left),
+                onDrag: (dx) => _leftPreview.move(
+                  dx,
+                  resolve: (v) => v.clamp(GenLayout.minLeft, GenLayout.maxLeft),
+                  position: (v) => previewPosition(
+                    layout.copyWith(leftWidth: v),
+                    isLeft: true,
+                  ),
+                  collapseThreshold: GenerationPage.leftCollapseThreshold,
+                  collapseHysteresis: GenerationPage.leftCollapseHysteresis,
+                  collapsePosition: 4.0,
                 ),
-                collapseThreshold: GenerationPage.leftCollapseThreshold,
-                collapseHysteresis: GenerationPage.leftCollapseHysteresis,
-                collapsePosition: 4.0,
+                onCancel: _leftPreview.cancel,
+                onEnd: () {
+                  final collapse = _leftPreview.willCollapse;
+                  final v = _leftPreview.finish();
+                  if (collapse) {
+                    _commit(scope, layout.copyWith(leftOpen: false));
+                  } else if (v != null) {
+                    _commit(scope, layout.copyWith(leftWidth: v));
+                  }
+                },
               ),
-              onCancel: _leftPreview.cancel,
-              onEnd: () {
-                final collapse = _leftPreview.willCollapse;
-                final v = _leftPreview.finish();
-                if (collapse) {
-                  _commit(scope, layout.copyWith(leftOpen: false));
-                } else if (v != null) {
-                  _commit(scope, layout.copyWith(leftWidth: v));
-                }
-              },
             ),
-          ),
-        if (historyOpen)
-          Positioned(
-            right: history - 4,
-            top: 0,
-            bottom: 0,
-            width: 8,
-            child: _ResizeHandle(
-              key: const Key('gen-history-resize'),
-              onStart: () => _historyPreview.start(history, w - history),
-              onDrag: (dx) => _historyPreview.move(
-                -dx,
-                resolve: (v) =>
-                    v.clamp(GenLayout.minHistory, GenLayout.maxHistory),
-                position: (v) => previewPosition(
-                  layout.copyWith(historyWidth: v),
-                  isLeft: false,
+          if (historyOpen)
+            Positioned(
+              right: history - 4,
+              top: 0,
+              bottom: 0,
+              width: 8,
+              child: _ResizeHandle(
+                key: const Key('gen-history-resize'),
+                onStart: () => _historyPreview.start(history, w - history),
+                onDrag: (dx) => _historyPreview.move(
+                  -dx,
+                  resolve: (v) =>
+                      v.clamp(GenLayout.minHistory, GenLayout.maxHistory),
+                  position: (v) => previewPosition(
+                    layout.copyWith(historyWidth: v),
+                    isLeft: false,
+                  ),
                 ),
+                onCancel: _historyPreview.cancel,
+                onEnd: () {
+                  final v = _historyPreview.finish();
+                  if (v != null) {
+                    _commit(scope, layout.copyWith(historyWidth: v));
+                  }
+                },
               ),
-              onCancel: _historyPreview.cancel,
-              onEnd: () {
-                final v = _historyPreview.finish();
-                if (v != null) _commit(scope, layout.copyWith(historyWidth: v));
-              },
             ),
+          DragPreviewDivider(
+            key: const Key('gen-left-resize-preview'),
+            controller: _leftPreview,
+            color: context.ui.accent,
+            collapseLabel: context.l10n.gen_releaseToCollapse,
           ),
-        DragPreviewDivider(
-          key: const Key('gen-left-resize-preview'),
-          controller: _leftPreview,
-          color: context.ui.accent,
-          collapseLabel: context.l10n.gen_releaseToCollapse,
-        ),
-        DragPreviewDivider(
-          key: const Key('gen-history-resize-preview'),
-          controller: _historyPreview,
-          color: context.ui.accent,
-        ),
-      ],
+          DragPreviewDivider(
+            key: const Key('gen-history-resize-preview'),
+            controller: _historyPreview,
+            color: context.ui.accent,
+          ),
+        ],
       ),
     );
   }

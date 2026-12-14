@@ -19,38 +19,8 @@ import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
 import 'gallery_scan_progress_panel.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../utils/gallery_category_label.dart';
+import '../../utils/internal_drag_protocol.dart' show galleryInternalDragPathsFromLocalData;
 import '../common/studio_icons.dart';
-
-String? galleryInternalDragPathFromLocalData(Object? localData) {
-  if (localData is! Map) return null;
-
-  final source = localData['source'];
-  final path = localData['path'];
-  if (source == 'gallery_internal' && path is String && path.isNotEmpty) {
-    return path;
-  }
-  return null;
-}
-
-List<String>? galleryInternalDragPathsFromLocalData(Object? localData) {
-  if (localData is! Map) return null;
-
-  final source = localData['source'];
-  if (source != 'gallery_internal') return null;
-
-  final paths = localData['paths'];
-  if (paths is List) {
-    final list = paths.whereType<String>().where((p) => p.isNotEmpty).toList();
-    if (list.isNotEmpty) return list;
-  }
-
-  final path = localData['path'];
-  if (path is String && path.isNotEmpty) {
-    return [path];
-  }
-
-  return null;
-}
 
 /// Gallery category tree view with drag-drop support
 class GalleryCategoryTreeView extends StatefulWidget {

@@ -25,6 +25,7 @@ import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
 import 'package:nai_launcher/data/models/user/user_subscription.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:nai_launcher/presentation/providers/generation/image_workflow_controller.dart';
+import 'package:nai_launcher/presentation/providers/tips_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_save_settings_provider.dart';
 import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
@@ -201,6 +202,7 @@ void main() {
                   .copyWith(prompt: 'fixture'),
             );
         await started.future;
+        final before = container.read(tipJournalProvider).images;
         editor.removeVibeReference(0);
         editor.addVibeReference(
           const VibeReference(displayName: 'B', vibeEncoding: 'Yg=='),
@@ -217,6 +219,7 @@ void main() {
             .read(generationParamsNotifierProvider)
             .vibeReferencesV4
             .single;
+        expect(container.read(tipJournalProvider).images, before + 1);
         expect((current.displayName, current.vibeEncoding), ('B', 'Yg=='));
         final saved = container
             .read(imageGenerationNotifierProvider)
@@ -262,9 +265,7 @@ void main() {
           ],
         );
         final out = await hiveTempDir.createTemp('batch-metadata-');
-        final save = container.read(
-          imageSaveSettingsNotifierProvider.notifier,
-        );
+        final save = container.read(imageSaveSettingsNotifierProvider.notifier);
         await save.setCustomPath(out.path);
         await save.setAutoSave(true);
         final notifier = container.read(
@@ -894,9 +895,9 @@ void main() {
           capturedParams = invocation.positionalArguments.first as ImageParams;
           return ([_validImageBytes(width: 512, height: 768)], <int, String>{});
         });
-        when(
-          () => mockApiService.generateImageStream(any()),
-        ).thenAnswer((_) => const Stream.empty());
+        when(() => mockApiService.generateImageStream(any())).thenAnswer(
+          (_) => Stream.value(ImageStreamChunk.error('Streaming not allowed')),
+        );
 
         container.dispose();
         container = ProviderContainer(
@@ -1270,80 +1271,18 @@ void main() {
       },
     );
 
-    test(
-      'cancellation completes active single request slot once',
-      () async {
-        final mockApiService = MockNAIImageGenerationApiService();
-        final events = <GenerationBatchEvent>[];
-        var requestCount = 0;
-        late ImageGenerationNotifier notifier;
-
-        when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
-          requestCount++;
-          notifier.cancel();
-          return const Stream<ImageStreamChunk>.empty();
-        });
-        when(() => mockApiService.cancelGeneration()).thenReturn(null);
-
-        container.dispose();
-        container = ProviderContainer(
-          overrides: [
-            groupedCanvasBatchesOverride,
-            naiImageGenerationApiServiceProvider.overrideWithValue(
-              mockApiService,
-            ),
-            subscriptionNotifierProvider.overrideWith(
-              TestSubscriptionNotifier.new,
-            ),
-          ],
-        );
-        await container
-            .read(notificationSettingsNotifierProvider.notifier)
-            .setSoundEnabled(false);
-        await container
-            .read(imageSaveSettingsNotifierProvider.notifier)
-            .setAutoSave(false);
-
-        notifier = container.read(imageGenerationNotifierProvider.notifier);
-        await notifier.generate(
-          container
-              .read(generationParamsNotifierProvider)
-              .copyWith(prompt: 'cancel single request', nSamples: 3),
-          imagesPerRequestOverride: 1,
-          onBatchEvent: events.add,
-        );
-
-        expect(requestCount, 1);
-        expect(events.map((event) => event.kind), [
-          GenerationBatchEventKind.start,
-          GenerationBatchEventKind.complete,
-        ]);
-        expect(events.map((event) => event.slotStart), [1, 1]);
-        expect(events.map((event) => event.slotCount), [1, 1]);
-        expect(events.map((event) => event.totalSlots), [1, 1]);
-        expect(events[1].images, isEmpty);
-        expect(events[1].error, 'cancelled');
-        expect(
-          events.map((event) => event.generationRunId).toSet(),
-          hasLength(1),
-        );
-        expect(events.first.generationRunId, greaterThan(0));
-
-        final state = container.read(imageGenerationNotifierProvider);
-        expect(state.status, GenerationStatus.cancelled);
-      },
-    );
-
-    test('429 fails immediately without auto-retry and emits one error event', () async {
+    test('cancellation completes active single request slot once', () async {
       final mockApiService = MockNAIImageGenerationApiService();
       final events = <GenerationBatchEvent>[];
       var requestCount = 0;
+      late ImageGenerationNotifier notifier;
+
       when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
         requestCount++;
-        return Stream<ImageStreamChunk>.value(
-          ImageStreamChunk.error('API_ERROR_429'),
-        );
+        notifier.cancel();
+        return const Stream<ImageStreamChunk>.empty();
       });
+      when(() => mockApiService.cancelGeneration()).thenReturn(null);
 
       container.dispose();
       container = ProviderContainer(
@@ -1364,31 +1303,107 @@ void main() {
           .read(imageSaveSettingsNotifierProvider.notifier)
           .setAutoSave(false);
 
-      await container
-          .read(imageGenerationNotifierProvider.notifier)
-          .generate(
-            container
-                .read(generationParamsNotifierProvider)
-                .copyWith(prompt: 'retry event'),
-            imagesPerRequestOverride: 1,
-            onBatchEvent: (event) => events.add(event),
-          );
+      notifier = container.read(imageGenerationNotifierProvider.notifier);
+      await notifier.generate(
+        container
+            .read(generationParamsNotifierProvider)
+            .copyWith(prompt: 'cancel single request', nSamples: 3),
+        imagesPerRequestOverride: 1,
+        onBatchEvent: events.add,
+      );
 
       expect(requestCount, 1);
-      expect(
-        container.read(imageGenerationNotifierProvider).status,
-        GenerationStatus.error,
-      );
       expect(events.map((event) => event.kind), [
         GenerationBatchEventKind.start,
         GenerationBatchEventKind.complete,
       ]);
-      expect(events.last.error, isNotNull);
+      expect(events.map((event) => event.slotStart), [1, 1]);
+      expect(events.map((event) => event.slotCount), [1, 1]);
+      expect(events.map((event) => event.totalSlots), [1, 1]);
+      expect(events[1].images, isEmpty);
+      expect(events[1].error, 'cancelled');
       expect(
         events.map((event) => event.generationRunId).toSet(),
         hasLength(1),
       );
+      expect(events.first.generationRunId, greaterThan(0));
+
+      final state = container.read(imageGenerationNotifierProvider);
+      expect(state.status, GenerationStatus.cancelled);
     });
+
+    for (final count in [1, 2]) {
+      test(
+        '429 emits one error and preserves all $count samples for explicit retry',
+        () async {
+          final mockApiService = MockNAIImageGenerationApiService();
+          final events = <GenerationBatchEvent>[];
+          final requests = <ImageParams>[];
+          when(() => mockApiService.generateImageStream(any())).thenAnswer((
+            call,
+          ) {
+            requests.add(call.positionalArguments.first as ImageParams);
+            return Stream<ImageStreamChunk>.value(
+              ImageStreamChunk.error('API_ERROR_429'),
+            );
+          });
+
+          container.dispose();
+          container = ProviderContainer(
+            overrides: [
+              groupedCanvasBatchesOverride,
+              naiImageGenerationApiServiceProvider.overrideWithValue(
+                mockApiService,
+              ),
+              subscriptionNotifierProvider.overrideWith(
+                TestSubscriptionNotifier.new,
+              ),
+            ],
+          );
+          await container
+              .read(notificationSettingsNotifierProvider.notifier)
+              .setSoundEnabled(false);
+          await container
+              .read(imageSaveSettingsNotifierProvider.notifier)
+              .setAutoSave(false);
+
+          await container
+              .read(imageGenerationNotifierProvider.notifier)
+              .generate(
+                container
+                    .read(generationParamsNotifierProvider)
+                    .copyWith(prompt: 'retry event'),
+                imagesPerRequestOverride: count,
+                onBatchEvent: (event) => events.add(event),
+              );
+
+          expect(requests.single.nSamples, count);
+          expect(
+            container.read(imageGenerationNotifierProvider).status,
+            GenerationStatus.error,
+          );
+          expect(events.map((event) => event.kind), [
+            GenerationBatchEventKind.start,
+            GenerationBatchEventKind.complete,
+          ]);
+          expect(events.last.error, isNotNull);
+          expect(
+            events.map((event) => event.generationRunId).toSet(),
+            hasLength(1),
+          );
+          final notifier = container.read(
+            imageGenerationNotifierProvider.notifier,
+          );
+          final request = notifier.lastRequest!;
+          expect(request.count, count);
+          await notifier.retry(request);
+          expect(requests, hasLength(2));
+          expect(requests.last.nSamples, count);
+          expect(requests.last.seed, requests.first.seed);
+          expect(requests.last.prompt, requests.first.prompt);
+        },
+      );
+    }
 
     test(
       'registerExternalImage should prepend external result to history',
@@ -2055,9 +2070,9 @@ void main() {
           captured.add(invocation.positionalArguments.first as ImageParams);
           return ([_validImageBytes(width: 512, height: 768)], <int, String>{});
         });
-        when(
-          () => api.generateImageStream(any()),
-        ).thenAnswer((_) => const Stream.empty());
+        when(() => api.generateImageStream(any())).thenAnswer(
+          (_) => Stream.value(ImageStreamChunk.error('Streaming not allowed')),
+        );
         container.dispose();
         container = ProviderContainer(
           overrides: [
@@ -2148,9 +2163,9 @@ void main() {
         capturedParams = invocation.positionalArguments.first as ImageParams;
         return ([_validImageBytes(width: 512, height: 768)], <int, String>{});
       });
-      when(
-        () => mockApiService.generateImageStream(any()),
-      ).thenAnswer((_) => const Stream.empty());
+      when(() => mockApiService.generateImageStream(any())).thenAnswer(
+        (_) => Stream.value(ImageStreamChunk.error('Streaming not allowed')),
+      );
 
       container.dispose();
       container = ProviderContainer(
@@ -2241,9 +2256,9 @@ void main() {
         capturedParams = invocation.positionalArguments.first as ImageParams;
         return ([_validImageBytes(width: 512, height: 768)], <int, String>{});
       });
-      when(
-        () => mockApiService.generateImageStream(any()),
-      ).thenAnswer((_) => const Stream.empty());
+      when(() => mockApiService.generateImageStream(any())).thenAnswer(
+        (_) => Stream.value(ImageStreamChunk.error('Streaming not allowed')),
+      );
 
       container.dispose();
       container = ProviderContainer(

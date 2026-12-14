@@ -5,7 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/api_constants.dart';
 import '../../providers/auth_mode_provider.dart';
-import '../../providers/auth_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import 'entry_controls.dart';
 
 /// 邮箱密码登录表单

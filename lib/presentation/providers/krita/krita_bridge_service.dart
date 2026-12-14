@@ -1,36 +1,16 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import '../../../core/krita/krita_bridge_models.dart';
-import '../../../core/models/image_generation_artifact.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../core/krita/bridge_draft_guard.dart';
-import '../../../data/models/image/image_stream_chunk.dart';
 
 typedef KritaBridgeBaseParamsReader = ImageParams Function();
-typedef KritaBridgeParamsPreparer =
-    ImageParams Function(ImageParams params, Map<String, dynamic> overrides);
 typedef KritaBridgePromptSnapshot = ({String prompt, String negativePrompt});
 typedef KritaBridgePromptSnapshotReader =
     KritaBridgePromptSnapshot Function(ImageParams params);
 typedef KritaBridgeBusyReader = bool Function();
 typedef KritaBridgeSender = void Function(Map<String, dynamic> message);
-typedef KritaBridgeStreamGenerator =
-    Stream<ImageStreamChunk> Function(KritaBridgeGenerateRequest request);
-typedef KritaBridgeFallbackGenerator =
-    Future<List<ImageGenerationArtifact>> Function(
-      KritaBridgeGenerateRequest request,
-    );
-typedef KritaBridgeExternalImageRegistrar =
-    Future<String?> Function(
-      Uint8List image, {
-      required ImageParams params,
-      bool? addToDisplay,
-    });
-typedef KritaBridgeCancelGeneration = void Function();
-typedef KritaBridgeClock = DateTime Function();
-
 typedef KritaBridgeActiveRequestReporter = void Function(String? requestId);
 
 /// AI 接管扩展：将 set_params 载荷写入 UI 参数状态，返回已应用的键列表。
@@ -54,24 +34,11 @@ abstract class KritaBridgeMessageService {
   void setActiveRequestReporter(KritaBridgeActiveRequestReporter reporter) {}
 }
 
-class KritaBridgeGenerateRequest {
-  const KritaBridgeGenerateRequest({required this.id, required this.params});
-
-  final String id;
-  final ImageParams params;
-}
-
 class KritaBridgeService implements KritaBridgeMessageService {
   KritaBridgeService({
     required KritaBridgeBaseParamsReader readBaseParams,
     required KritaBridgeSender send,
     required KritaBridgeBusyReader isUiGenerating,
-    required KritaBridgeStreamGenerator generateStream,
-    required KritaBridgeFallbackGenerator generateFallback,
-    required KritaBridgeExternalImageRegistrar registerExternalImage,
-    required KritaBridgeCancelGeneration cancelGeneration,
-    void Function()? onGenerationEnqueued,
-    KritaBridgeParamsPreparer? prepareParams,
     KritaBridgeParamsWriter? writeParams,
     KritaBridgeSeedLockReader? readSeedLock,
     KritaBridgeCharactersReader? readCharacters,
@@ -81,12 +48,8 @@ class KritaBridgeService implements KritaBridgeMessageService {
     BridgeDraftSnapshot Function()? readDraft,
     Future<String> Function(BridgeDraftSnapshot)? backupDraft,
     Map<String, dynamic> Function(ImageParams)? readBilling,
-    String Function()? requesterName,
-    String? Function()? readAccountIdentity,
     bool Function()? isRequestAlive,
     void Function(String version)? acknowledgeDraft,
-    KritaBridgeClock? clock,
-    Duration failureCooldown = const Duration(seconds: 2),
   }) : _readBaseParams = readBaseParams,
        _readPromptSnapshot =
            readPromptSnapshot ??
@@ -94,7 +57,6 @@ class KritaBridgeService implements KritaBridgeMessageService {
                (prompt: params.prompt, negativePrompt: params.negativePrompt)),
        _send = send,
        _isUiGenerating = isUiGenerating,
-       _cancelGeneration = cancelGeneration,
        _writeParams = writeParams,
        _readSeedLock = readSeedLock,
        _readCharacters = readCharacters,
@@ -110,7 +72,6 @@ class KritaBridgeService implements KritaBridgeMessageService {
   final KritaBridgePromptSnapshotReader _readPromptSnapshot;
   final KritaBridgeSender _send;
   final KritaBridgeBusyReader _isUiGenerating;
-  final KritaBridgeCancelGeneration _cancelGeneration;
   final KritaBridgeParamsWriter? _writeParams;
   final KritaBridgeSeedLockReader? _readSeedLock;
   final KritaBridgeCharactersReader? _readCharacters;
@@ -122,68 +83,38 @@ class KritaBridgeService implements KritaBridgeMessageService {
   final bool Function() _isRequestAlive;
   final void Function(String version)? _acknowledgeDraft;
 
-  final bool _isBridgeGenerating = false;
-  String? _activeRequestId;
   static const String _logTag = 'KritaBridge';
-
-  bool get isBridgeGenerating => _isBridgeGenerating;
 
   @override
   void setActiveRequestReporter(KritaBridgeActiveRequestReporter reporter) {}
 
   @override
-  void handleClientDisconnected() {
-    if (!_isBridgeGenerating) {
-      return;
-    }
-
-    _cancelGeneration();
-    AppLogger.w(
-      'Krita client disconnected during request $_activeRequestId; cancelled',
-      _logTag,
-    );
-  }
+  void handleClientDisconnected() {}
 
   @override
   Future<void> handle(KritaBridgeMessage message) async {
     switch (message) {
       case KritaGetParamsMessage():
         await _sendParams(message);
-      case KritaCancelMessage():
-        _cancel(message);
-      case KritaImg2ImgMessage():
-        _sendError(
-          message.id,
-          KritaBridgeErrorCode.invalidRequest,
-          'Automated external generation is disabled; update the draft via set_params and generate manually in Studio.',
-        );
-      case KritaInpaintMessage():
-        _sendError(
-          message.id,
-          KritaBridgeErrorCode.invalidRequest,
-          'Automated external generation is disabled; update the draft via set_params and generate manually in Studio.',
-        );
       case KritaSetParamsMessage():
         await _setParams(message);
-      case KritaGenerateMessage():
-        _sendError(
-          message.id,
-          KritaBridgeErrorCode.invalidRequest,
-          'Automated external generation is disabled; update the draft via set_params and generate manually in Studio.',
-        );
       case KritaPingMessage():
         break;
-      case KritaQuoteMessage():
+      case KritaCancelMessage(:final id) ||
+          KritaImg2ImgMessage(:final id) ||
+          KritaInpaintMessage(:final id) ||
+          KritaGenerateMessage(:final id) ||
+          KritaQuoteMessage(:final id):
         _sendError(
-          message.id,
+          id,
           KritaBridgeErrorCode.invalidRequest,
-          'Automated external generation is disabled; update the draft via set_params and generate manually in Studio.',
+          'External generation is disabled. Update the draft via set_params and generate manually in Studio.',
         );
     }
   }
 
   Future<void> _setParams(KritaSetParamsMessage message) async {
-    if (_isUiGenerating() || _isBridgeGenerating) {
+    if (_isUiGenerating()) {
       _sendError(
         message.id,
         KritaBridgeErrorCode.busy,
@@ -346,21 +277,6 @@ class KritaBridgeService implements KritaBridgeMessageService {
         'billing': _readBilling(params.copyWith(nSamples: 1)),
     });
     AppLogger.d('Sent params snapshot to Krita: ${message.id}', _logTag);
-  }
-
-  void _cancel(KritaCancelMessage message) {
-    if (!_isBridgeGenerating || _activeRequestId != message.id) {
-      _sendError(
-        message.id,
-        KritaBridgeErrorCode.invalidRequest,
-        'No active Krita request matches this id.',
-      );
-      return;
-    }
-
-    _cancelGeneration();
-    _send({'type': 'cancelled', 'id': message.id});
-    AppLogger.i('Cancelled Krita request: ${message.id}', _logTag);
   }
 
   void _acknowledge(String? version) {

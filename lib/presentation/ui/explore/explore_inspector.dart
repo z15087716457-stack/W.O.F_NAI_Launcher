@@ -484,17 +484,19 @@ class _SingleState extends State<_Single> {
                 const SizedBox(height: 8),
                 ExploreActGrid(children: acts),
                 const SizedBox(height: 14),
-                ExploreSect(
-                  l.explore_groups,
-                  trailing: Text(
-                    l.explore_groupsHint,
-                    style: UiText.sans(11, color: c.faint),
+                UiDisclosure(
+                  key: const Key('explore-inspector-details'),
+                  label: '${l.explore_groups} · ${l.explore_params}',
+                  summary: l.explore_groupsHint,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _GroupChips(keys: [x.key], current: x.groupId),
+                      const SizedBox(height: 14),
+                      for (final (k, v) in kv) ExploreKVRow(label: k, value: v),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 6),
-                _GroupChips(keys: [x.key], current: x.groupId),
-                const SizedBox(height: 14),
-                for (final (k, v) in kv) ExploreKVRow(label: k, value: v),
                 if (_prompt) ...[
                   const SizedBox(height: 14),
                   ExploreSect(

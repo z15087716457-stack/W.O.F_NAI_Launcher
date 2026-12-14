@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 /// 写作工坊项目形态：单书独立项目 vs 系列多世界合集（如《苍羽澪的旅行》）。
@@ -38,7 +39,7 @@ enum WritingEngineMode {
   };
 }
 
-/// 写作工坊中栏主视图态（2.0 精简为「主笔写作 | 稿纸正文」，大改旧章 Diff 直接内嵌主笔对话流）。
+/// 写作工坊中栏主视图态（2.0 精简为「主笔写作 | 稿纸正文」，按需打开逐章审稿）。
 enum WritingStageMode { writer, document, diff }
 
 /// 自由资料区节点类型：折叠分组 + 4 种核心组件原语。
@@ -130,8 +131,7 @@ class WritingFreeNode {
     if (bookKey != null && bookKey!.isNotEmpty) 'bookKey': bookKey,
     if (kind == WritingFreeNodeKind.folder) 'expanded': expanded,
     if (wordLimit != null) 'wordLimit': wordLimit,
-    if (children.isNotEmpty)
-      'children': [for (final c in children) c.toJson()],
+    if (children.isNotEmpty) 'children': [for (final c in children) c.toJson()],
   };
 
   factory WritingFreeNode.fromJson(Map<String, dynamic> json) {
@@ -154,8 +154,8 @@ class WritingFreeNode {
   }
 }
 
-/// 章节实时 Harness 状态（与静态未入库/编码异常合并渲染为 6 态极简图标）。
-enum WritingChapterActivity { none, writing, indexing, completed, error }
+/// 章节写入状态。索引覆盖和编码异常单独从磁盘快照读取。
+enum WritingChapterActivity { none, writing, completed, error }
 
 /// 阅读态划选引用片段（可挂载到主笔输入框上方作为可移除引用胶囊，或直发资料员核查）。
 @immutable
@@ -174,9 +174,48 @@ class WritingQuoteRef {
   final int endLine;
   final String snippet;
 
-  String get displayRef => startLine == endLine
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'path': relativePath,
+    'from': startLine,
+    'to': endLine,
+    'snippet': snippet,
+  };
+  factory WritingQuoteRef.fromJson(Map<String, dynamic> raw) => WritingQuoteRef(
+    id: raw['id'],
+    relativePath: raw['path'],
+    startLine: raw['from'],
+    endLine: raw['to'],
+    snippet: raw['snippet'],
+  );
+
+  String get displayRef => startLine <= 0
+      ? relativePath
+      : startLine == endLine
       ? '$relativePath:$startLine'
       : '$relativePath:$startLine-$endLine';
+}
+
+const defaultWritingNoteLimit = 15000;
+
+const writingSharedNote = '共享札记.md';
+
+/// 直铺正文的作品保留原路径。子目录作品与正文使用同一个稳定的作品键。
+String writingNotePath(String? book) =>
+    book == null ? 'note.md' : '草稿纸/$book.md';
+
+String writerSessionName(String world) =>
+    world.isEmpty ? '主笔（整个工作区）' : '主笔 · $world';
+
+bool isWritingNotePath(String path) =>
+    path.toLowerCase() == 'note.md' ||
+    (path.startsWith('草稿纸/') && path.toLowerCase().endsWith('.md'));
+
+Iterable<WritingFreeNode> writingTreeNodes(List<WritingFreeNode> nodes) sync* {
+  for (final node in nodes) {
+    yield node;
+    if (node.children.isNotEmpty) yield* writingTreeNodes(node.children);
+  }
 }
 
 /// 已登记的写作项目元数据（持久化于启动器数据目录，不污染外部挂载的 Git 工作区）。
@@ -196,11 +235,10 @@ class WritingProjectEntry {
     this.archivistProviderId = '',
     this.archivistModelId = '',
     this.archivistReasoningEffort = 'low',
-    this.autoIndexEnabled = true,
     this.styleInstruction = '',
     this.lastOpenedDocPath,
     this.writePermission = WritingWritePermission.standard,
-    this.noteLimit = 5000,
+    this.noteLimit = defaultWritingNoteLimit,
     this.writerSessionFiles = const {},
     this.archivistSessionFiles = const {},
     this.auditSessions = const [],
@@ -215,6 +253,7 @@ class WritingProjectEntry {
   final bool isExternalMount;
 
   /// 系列项目当前选中的世界名；单书项目为空或默认书名。
+  /// null preserves legacy automatic selection. Empty means the whole workspace.
   final String? activeWorld;
 
   /// 主笔独立模型槽位（写作工坊主笔始终默认保留历史思维链，无关闭开关）。
@@ -228,10 +267,7 @@ class WritingProjectEntry {
   final String archivistModelId;
   final String archivistReasoningEffort;
 
-  /// 写完 / 确认 Diff / 手改保存后默认后台自动增量入库（3.1 默认开启，无需常驻横幅）。
-  final bool autoIndexEnabled;
-
-  /// 本项目专属文风 / 叙事视角补充指令（3.3，叠加于全局文风指令之后）。
+  /// 兼容旧项目，原样保留已填写的内容，不再注入主笔提示词。
   final String styleInstruction;
 
   /// 上次打开的稿纸/资料文档相对路径（关闭重启后恢复）。
@@ -240,7 +276,15 @@ class WritingProjectEntry {
   /// 主笔落盘审批权限。
   final WritingWritePermission writePermission;
 
-  /// 草稿纸 `note.md` 字符上限（默认 5000 字）。
+  String bookTitle(String world) => world.isEmpty
+      ? '工作区「$name」'
+      : world == name
+      ? '《$name》'
+      : '《$name》中的《$world》';
+
+  bool get agentReadOnly => writePermission == WritingWritePermission.discuss;
+
+  /// 草稿纸字数提醒，超过后仍可写入和读取全文。
   final int noteLimit;
 
   /// 按世界（或单书 `__default__`）记录的主笔当前活跃 Pi 会话 `.jsonl` 路径。
@@ -257,7 +301,11 @@ class WritingProjectEntry {
 
   String worldBucketKey(String? world) {
     final trimmed = world?.trim() ?? '';
-    return trimmed.isEmpty ? '__default__' : trimmed;
+    return world == ''
+        ? ':workspace'
+        : trimmed.isEmpty
+        ? '__default__'
+        : trimmed;
   }
 
   String? writerSessionFor(String? world) =>
@@ -281,7 +329,6 @@ class WritingProjectEntry {
     String? archivistProviderId,
     String? archivistModelId,
     String? archivistReasoningEffort,
-    bool? autoIndexEnabled,
     String? styleInstruction,
     String? lastOpenedDocPath,
     bool clearLastOpenedDocPath = false,
@@ -301,14 +348,12 @@ class WritingProjectEntry {
     activeWorld: clearActiveWorld ? null : (activeWorld ?? this.activeWorld),
     writerProviderId: writerProviderId ?? this.writerProviderId,
     writerModelId: writerModelId ?? this.writerModelId,
-    writerReasoningEffort:
-        writerReasoningEffort ?? this.writerReasoningEffort,
+    writerReasoningEffort: writerReasoningEffort ?? this.writerReasoningEffort,
     archivistEnabled: archivistEnabled ?? this.archivistEnabled,
     archivistProviderId: archivistProviderId ?? this.archivistProviderId,
     archivistModelId: archivistModelId ?? this.archivistModelId,
     archivistReasoningEffort:
         archivistReasoningEffort ?? this.archivistReasoningEffort,
-    autoIndexEnabled: autoIndexEnabled ?? this.autoIndexEnabled,
     styleInstruction: styleInstruction ?? this.styleInstruction,
     lastOpenedDocPath: clearLastOpenedDocPath
         ? null
@@ -316,8 +361,7 @@ class WritingProjectEntry {
     writePermission: writePermission ?? this.writePermission,
     noteLimit: noteLimit ?? this.noteLimit,
     writerSessionFiles: writerSessionFiles ?? this.writerSessionFiles,
-    archivistSessionFiles:
-        archivistSessionFiles ?? this.archivistSessionFiles,
+    archivistSessionFiles: archivistSessionFiles ?? this.archivistSessionFiles,
     auditSessions: auditSessions ?? this.auditSessions,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -337,8 +381,7 @@ class WritingProjectEntry {
     'archivistProviderId': archivistProviderId,
     'archivistModelId': archivistModelId,
     'archivistReasoningEffort': archivistReasoningEffort,
-    'autoIndexEnabled': autoIndexEnabled,
-    'styleInstruction': styleInstruction,
+    if (styleInstruction.isNotEmpty) 'styleInstruction': styleInstruction,
     'lastOpenedDocPath': lastOpenedDocPath,
     'writePermission': writePermission.name,
     'noteLimit': noteLimit,
@@ -354,7 +397,9 @@ class WritingProjectEntry {
       if (raw is! Map) return const {};
       return {
         for (final e in raw.entries)
-          if (e.key is String && e.value is String && (e.value as String).isNotEmpty)
+          if (e.key is String &&
+              e.value is String &&
+              (e.value as String).isNotEmpty)
             e.key as String: e.value as String,
       };
     }
@@ -383,13 +428,15 @@ class WritingProjectEntry {
       archivistModelId: (json['archivistModelId'] as String?) ?? '',
       archivistReasoningEffort:
           (json['archivistReasoningEffort'] as String?) ?? 'low',
-      autoIndexEnabled: json['autoIndexEnabled'] != false,
       styleInstruction: (json['styleInstruction'] as String?) ?? '',
       lastOpenedDocPath: json['lastOpenedDocPath'] as String?,
       writePermission: WritingWritePermission.fromName(
         json['writePermission'] as String?,
       ),
-      noteLimit: (json['noteLimit'] as num?)?.toInt() ?? 5000,
+      noteLimit: switch ((json['noteLimit'] as num?)?.toInt()) {
+        null || 5000 => defaultWritingNoteLimit,
+        final limit => limit,
+      },
       writerSessionFiles: strMap(json['writerSessionFiles']),
       archivistSessionFiles: strMap(json['archivistSessionFiles']),
       auditSessions: audits,
@@ -501,10 +548,15 @@ class WritingLocationRef {
   final int endLine;
   final String description;
 
-  String get displayRef =>
-      startLine == endLine
-          ? '$relativePath:$startLine'
-          : '$relativePath:$startLine-$endLine';
+  String get displayRef => startLine == endLine
+      ? '$relativePath:$startLine'
+      : '$relativePath:$startLine-$endLine';
+
+  Map<String, dynamic> toReadArgs() => {
+    'path': relativePath,
+    'start_line': startLine,
+    'end_line': endLine,
+  };
 
   Map<String, dynamic> toJson() => {
     'relativePath': relativePath,
@@ -608,7 +660,8 @@ class WritingWorkspaceSnapshot {
     this.missingRoot = false,
     this.freeNodes = const [],
     this.indexRelativePaths = const {},
-    this.workspaceTreeMapText = '',
+    this.rootBook,
+    this.bodyDirectory = '正文',
   });
 
   final WritingProjectEntry project;
@@ -616,8 +669,33 @@ class WritingWorkspaceSnapshot {
   final String activeWorld;
   final String? personaPath;
   final int personaCharCount;
+
+  /// 现有文件路径。新建前只把目标路径告知主笔，扫描项目不落盘。
   final String? notePath;
   final int noteCharCount;
+  String get noteTarget =>
+      notePath ??
+      (workspaceWide
+          ? writingSharedNote
+          : writingNotePath(bodyDirectory == '正文' ? null : activeWorld));
+
+  bool isOtherNote(String path) {
+    if (workspaceWide || !isWritingNotePath(path)) return false;
+    final lower = path.toLowerCase();
+    if (lower == noteTarget.toLowerCase()) return false;
+    return lower == 'note.md' ||
+        worlds.any((book) => writingNotePath(book).toLowerCase() == lower);
+  }
+
+  int get noteLimit {
+    for (final node in writingTreeNodes(freeNodes)) {
+      if (node.relativePath == notePath && node.isScratchpad) {
+        return node.wordLimit ?? project.noteLimit;
+      }
+    }
+    return project.noteLimit;
+  }
+
   final String? outlinePath;
   final List<WritingMarkdownSection> outlineSections;
   final String? indexPath;
@@ -632,9 +710,113 @@ class WritingWorkspaceSnapshot {
   final bool missingRoot;
   final List<WritingFreeNode> freeNodes;
   final Set<String> indexRelativePaths;
-  final String workspaceTreeMapText;
+  final String bodyDirectory;
+  final String? rootBook;
+  bool get workspaceWide => activeWorld.isEmpty;
+  String noteFor(String book) =>
+      writingNotePath(book == rootBook ? null : book);
+  String get indexTarget =>
+      indexPath ??
+      (workspaceWide
+          ? ''
+          : bodyDirectory == '正文'
+          ? '资料/索引.md'
+          : '资料/$activeWorld.md');
 
-  bool get noteOverLimit => noteCharCount > project.noteLimit;
+  WritingWorkspaceSnapshot withFreeNodes(List<WritingFreeNode> nodes) =>
+      WritingWorkspaceSnapshot(
+        project: project,
+        worlds: worlds,
+        activeWorld: activeWorld,
+        personaPath: personaPath,
+        personaCharCount: personaCharCount,
+        notePath: notePath,
+        noteCharCount: noteCharCount,
+        outlinePath: outlinePath,
+        outlineSections: outlineSections,
+        indexPath: indexPath,
+        indexCoverageLabel: indexCoverageLabel,
+        indexSections: indexSections,
+        compendiumFiles: compendiumFiles,
+        ideaFiles: ideaFiles,
+        referenceImages: referenceImages,
+        chapters: chapters,
+        parts: parts,
+        totalWords: totalWords,
+        missingRoot: missingRoot,
+        freeNodes: nodes,
+        indexRelativePaths: indexRelativePaths,
+        rootBook: rootBook,
+        bodyDirectory: bodyDirectory,
+      );
+
+  /// 构建首轮静默注入给主笔/资料员的紧凑 `<workspace_tree>` 文件树地图（约 120–250 tok）。
+  String get workspaceTreeMapText {
+    final buf = StringBuffer()
+      ..writeln(
+        '<workspace_tree project="${project.name}" active_book="$activeWorld">',
+      );
+    buf.writeln('[自由资料区]');
+    if (freeNodes.isEmpty) {
+      buf.writeln('- （空白书桌，可按需用 novel_workspace_organize 创建分组、文档、索引、草稿纸或作品）');
+    } else {
+      void writeTree(List<WritingFreeNode> nodes, String indent) {
+        for (final n in nodes) {
+          if (n.relativePath != null && isOtherNote(n.relativePath!)) continue;
+          final tag = switch (n.kind) {
+            WritingFreeNodeKind.folder => 'folder',
+            WritingFreeNodeKind.doc => 'doc',
+            WritingFreeNodeKind.indexDoc => 'index',
+            WritingFreeNodeKind.scratchpad => 'scratchpad',
+            WritingFreeNodeKind.book =>
+              (n.bookKey ?? n.label) == activeWorld ? 'book:active' : 'book',
+          };
+          final target = n.relativePath ?? n.bookKey ?? n.label;
+          final meta = <String>[
+            if (n.badgeText.isNotEmpty) n.badgeText,
+            if (n.kind == WritingFreeNodeKind.indexDoc && n.wordCount > 0)
+              '${n.wordCount}字',
+          ];
+          final metaStr = meta.isEmpty ? '' : ' (${meta.join(', ')})';
+          buf.writeln('$indent- [$tag] $target$metaStr');
+          if (n.children.isNotEmpty) {
+            writeTree(n.children, '$indent  ');
+          }
+        }
+      }
+
+      writeTree(freeNodes, '');
+    }
+    if (workspaceWide) {
+      buf.writeln('[整个工作区，未选作品。按作品名传 world，写入目标不明确时先询问。]');
+      for (final name in worlds) {
+        final dir = name == rootBook ? '正文' : '正文/$name';
+        buf.writeln('- $name → $dir/ · 草稿纸目标 ${noteFor(name)}');
+      }
+      buf.write('</workspace_tree>');
+      return buf.toString();
+    }
+    buf.writeln('[正文区 · $activeWorld (${chapters.length}章 · $totalWords字)]');
+    if (chapters.isEmpty) {
+      buf.writeln('- （暂无正文章节）');
+    } else if (chapters.length <= 14) {
+      for (final ch in chapters) {
+        buf.writeln('- ${ch.relativePath} (${ch.wordCount}字)');
+      }
+    } else {
+      for (final ch in chapters.take(2)) {
+        buf.writeln('- ${ch.relativePath} (${ch.wordCount}字)');
+      }
+      buf.writeln('- ...（中间省略 ${chapters.length - 10} 章）...');
+      for (final ch in chapters.skip(chapters.length - 8)) {
+        buf.writeln('- ${ch.relativePath} (${ch.wordCount}字)');
+      }
+    }
+    buf.write('</workspace_tree>');
+    return buf.toString();
+  }
+
+  bool get noteOverLimit => noteCharCount > noteLimit;
 
   int get indexedChapterCount => chapters.where((c) => c.indexed).length;
 
@@ -646,6 +828,14 @@ class WritingWorkspaceSnapshot {
     return maxNum + 1;
   }
 }
+
+/// 延时保存绑定到编辑开始时的文档，切换项目或卷册不会改变目标。
+typedef WritingDocumentTarget = ({
+  String expectedContent,
+  WritingProjectEntry project,
+  String world,
+  String relativePath,
+});
 
 /// 逐行 Diff 单元（用于大改已有旧章确认门禁）。
 enum WritingDiffLineKind { context, removed, added }
@@ -726,6 +916,7 @@ class WritingCheckReport {
   final int fixedCount;
 
   bool get ok => issues.isEmpty;
+  bool get noteOverLimit => noteChars > noteLimit;
 }
 
 /// 导出成书结果。
@@ -746,58 +937,76 @@ class WritingExportResult {
   final String epubPath;
 }
 
+/// 只保存展示名和待发送内容，文件路径不进入 Pi 消息或工作台草稿。
+@immutable
+class WritingAttachment {
+  const WritingAttachment.document(this.name, String content)
+    : text = content,
+      bytes = null,
+      mimeType = null;
+  const WritingAttachment.image(this.name, Uint8List data, String type)
+    : text = null,
+      bytes = data,
+      mimeType = type;
+
+  final String name;
+  final String? text;
+  final Uint8List? bytes;
+  final String? mimeType;
+}
+
 /// 主笔中栏一条协作回合记录（保留思维链与资料员回执的结构化展示模型）。
 @immutable
 class WritingChatTurn {
   const WritingChatTurn({
     required this.id,
     required this.userText,
+    this.attachments = const [],
+    this.workspaceTree,
+    this.answeredAt,
     required this.createdAt,
     this.thinking = '',
     this.assistantText = '',
-    this.prepSummary,
     this.toolSteps = const [],
     this.archivistCalls = const [],
-    this.pendingDiffId,
     this.streaming = false,
     this.error,
   });
 
   final String id;
   final String userText;
+  final List<WritingAttachment> attachments;
+  final String? workspaceTree;
   final DateTime createdAt;
+  final DateTime? answeredAt;
   final String thinking;
   final String assistantText;
-  final String? prepSummary;
   final List<WritingToolStep> toolSteps;
   final List<WritingArchivistCallRecord> archivistCalls;
-  final String? pendingDiffId;
   final bool streaming;
   final String? error;
 
   WritingChatTurn copyWith({
+    DateTime? answeredAt,
+    String? workspaceTree,
     String? thinking,
     String? assistantText,
-    String? prepSummary,
     List<WritingToolStep>? toolSteps,
     List<WritingArchivistCallRecord>? archivistCalls,
-    String? pendingDiffId,
-    bool clearPendingDiff = false,
     bool? streaming,
     String? error,
     bool clearError = false,
   }) => WritingChatTurn(
     id: id,
     userText: userText,
+    attachments: attachments,
+    workspaceTree: workspaceTree ?? this.workspaceTree,
+    answeredAt: answeredAt ?? this.answeredAt,
     createdAt: createdAt,
     thinking: thinking ?? this.thinking,
     assistantText: assistantText ?? this.assistantText,
-    prepSummary: prepSummary ?? this.prepSummary,
     toolSteps: toolSteps ?? this.toolSteps,
     archivistCalls: archivistCalls ?? this.archivistCalls,
-    pendingDiffId: clearPendingDiff
-        ? null
-        : (pendingDiffId ?? this.pendingDiffId),
     streaming: streaming ?? this.streaming,
     error: clearError ? null : (error ?? this.error),
   );
@@ -807,39 +1016,215 @@ class WritingChatTurn {
 class WritingToolStep {
   const WritingToolStep({
     required this.toolName,
-    required this.label,
+    this.location,
     this.detail = '',
+    this.arguments = '',
+    this.output = '',
+    this.thoughtEnd,
     this.done = false,
-    this.failed = false,
+    this.error,
   });
 
   final String toolName;
-  final String label;
+  final WritingLocationRef? location;
   final String detail;
-  final bool done;
-  final bool failed;
+  final String arguments, output;
 
-  WritingToolStep copyWith({String? detail, bool? done, bool? failed}) =>
+  /// Offset in the turn's existing reasoning text immediately before the call.
+  final int? thoughtEnd;
+  final bool done;
+
+  static String _preview(String text) =>
+      text.length > 2500 ? '${text.substring(0, 2500)}…' : text;
+  final String? error;
+
+  static String errorText(Object? content) => switch (content) {
+    [{'text': final String message}, ...] => message,
+    final String message => message,
+    _ => '',
+  };
+
+  /// 有嵌套步骤时不重复计数。纯脚本及脚本自身的错误仍需展示。
+  static bool showScript(Map? details, bool failed) {
+    final calls = details?['calls'] as List? ?? const [];
+    return calls.isEmpty ||
+        (failed && !calls.any((call) => call['status'] == 'error'));
+  }
+
+  factory WritingToolStep.start(String tool, Map args, {int? thoughtEnd}) {
+    final path = args['path'] as String?;
+    final start = args['start_line'] as int? ?? 1;
+    final location = path != null && tool == 'novel_read_lines'
+        ? WritingLocationRef(
+            relativePath: path,
+            startLine: start,
+            endLine: args['end_line'] ?? start,
+          )
+        : null;
+    return WritingToolStep(
+      toolName: tool,
+      thoughtEnd: thoughtEnd,
+      arguments: args.isEmpty
+          ? ''
+          : _preview(const JsonEncoder.withIndent('  ').convert(args)),
+      location: location,
+      detail:
+          location?.displayRef ??
+          path ??
+          args['query'] ??
+          args['action'] ??
+          args['world'] ??
+          args['command'] ??
+          '',
+    );
+  }
+
+  WritingToolStep finish({String? error, String output = ''}) =>
       WritingToolStep(
+        arguments: arguments,
+        thoughtEnd: thoughtEnd,
+        output: _preview(output),
         toolName: toolName,
-        label: label,
-        detail: detail ?? this.detail,
-        done: done ?? this.done,
-        failed: failed ?? this.failed,
+        location: location,
+        detail: detail,
+        done: true,
+        error: error,
       );
 }
 
 @immutable
 class WritingArchivistCallRecord {
   const WritingArchivistCallRecord({
-    required this.prompt,
     required this.reply,
     this.locations = const [],
-    this.running = false,
   });
 
-  final String prompt;
   final String reply;
   final List<WritingLocationRef> locations;
-  final bool running;
 }
+
+// 两种会话都保留发送时的原文。旧会话可能还包含已移除的交接简报。
+final _treePrefix = RegExp(
+  r'^(?:\[工作区文件树已更新\]\s*)?(<workspace_tree project="[\s\S]*?</workspace_tree>)(?:\r?\n){0,2}',
+);
+final _legacyBrief = RegExp(
+  r'^<archivist_handoff_brief>[\s\S]*?</archivist_handoff_brief>\s*',
+);
+
+({String text, String? tree}) splitWritingPrompt(String prompt) {
+  final match = _treePrefix.firstMatch(prompt);
+  final text = prompt.substring(match?.end ?? 0);
+  return (text: text.replaceFirst(_legacyBrief, ''), tree: match?.group(1));
+}
+
+/// The in-progress editor state is separate from Pi transcripts and manuscripts.
+class WritingDesk {
+  WritingDesk({
+    this.document,
+    this.reading = false,
+    this.autoCompact = true,
+    Map<String, double>? pageOffsets,
+    Map<String, WritingDraft>? drafts,
+  }) : pageOffsets = pageOffsets ?? {},
+       drafts = drafts ?? {};
+
+  String? document;
+  bool reading;
+  bool autoCompact;
+  final Map<String, double> pageOffsets;
+  final Map<String, WritingDraft> drafts;
+  WritingDraft draft(String? session) =>
+      drafts.putIfAbsent(session ?? '', WritingDraft.new);
+
+  Map<String, dynamic> toJson() => {
+    'document': document,
+    'reading': reading,
+    'autoCompact': autoCompact,
+    'pages': pageOffsets,
+    'drafts': drafts,
+  };
+
+  factory WritingDesk.fromJson(Map<String, dynamic> raw) => WritingDesk(
+    document: raw['document'],
+    reading: raw['reading'] == true,
+    autoCompact: raw['autoCompact'] != false,
+    pageOffsets: Map<String, double>.from(raw['pages']),
+    drafts: (raw['drafts'] as Map<String, dynamic>).map(
+      (k, v) => MapEntry(k, WritingDraft.fromJson(v)),
+    ),
+  );
+}
+
+/// Pi 当前投影的分类估算，和实际用量分开保存。旧会话可能只有总量。
+class WritingComposition {
+  const WritingComposition({
+    required this.dialog,
+    required this.sources,
+    required this.system,
+    this.tokens,
+  });
+  final int dialog, sources, system;
+  final int? tokens;
+  int get used => tokens ?? total;
+  int get total => dialog + sources + system;
+  Map<String, dynamic> toJson() => {
+    'dialog': dialog,
+    'sources': sources,
+    'system': system,
+    'tokens': tokens,
+  };
+  factory WritingComposition.fromJson(Map<String, dynamic> raw) =>
+      WritingComposition(
+        dialog: raw['dialog'],
+        sources: raw['sources'],
+        system: raw['system'],
+        tokens: raw['tokens'],
+      );
+}
+
+class WritingDraft {
+  WritingDraft({
+    this.input = '',
+    this.offset = 0,
+    this.quotes = const [],
+    this.composition,
+    Set<int>? marks,
+  }) : marks = marks ?? {};
+  String input;
+  double offset;
+  List<WritingQuoteRef> quotes;
+  // 附件只在会话草稿内暂存，不往设置文件写入正文和图片。
+  List<WritingAttachment> attachments = [];
+  final Set<int> marks;
+  WritingComposition? composition;
+  Map<String, dynamic> toJson() => {
+    'input': input,
+    'offset': offset,
+    'quotes': quotes,
+    'marks': marks.toList(),
+    if (composition != null) 'composition': composition,
+  };
+  factory WritingDraft.fromJson(Map<String, dynamic> raw) => WritingDraft(
+    input: raw['input'],
+    offset: (raw['offset'] as num).toDouble(),
+    quotes: [for (final q in raw['quotes']) WritingQuoteRef.fromJson(q)],
+    marks: Set<int>.from(raw['marks']),
+    composition: raw['composition'] == null
+        ? null
+        : WritingComposition.fromJson(raw['composition']),
+  );
+}
+
+enum WritingVersionReason { edit, accept, restore, undo, writer, unknown }
+
+typedef WritingVersion = ({
+  DateTime time,
+  String text,
+  WritingVersionReason reason,
+});
+typedef WritingHistory = ({
+  String file,
+  DateTime updated,
+  bool branch,
+  List<WritingChatTurn> turns,
+});

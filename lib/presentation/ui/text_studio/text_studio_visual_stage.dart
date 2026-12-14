@@ -403,7 +403,15 @@ class TextStudioVisualSpritesLayer extends StatefulWidget {
   final double composerHeight;
   final TextStageImageResolver? imageResolver;
 
-  static const double _sixSlotMinWidth = 1060.0;
+  // The reader and the portrait must use the same width at each breakpoint.
+  static const cornerInset = 14.0;
+  static double cornerSize(double width, TextStageVisualDisplayMode mode) {
+    if (mode == TextStageVisualDisplayMode.off ||
+        (mode != TextStageVisualDisplayMode.singleCorner && width >= 1060)) {
+      return 0;
+    }
+    return math.min(200.0, width * .24);
+  }
 
   @override
   State<TextStudioVisualSpritesLayer> createState() =>
@@ -629,16 +637,16 @@ class _TextStudioVisualSpritesLayerState
           if (w <= 0 || h <= 0) return const SizedBox.shrink();
 
           final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-          final compactCorner =
-              widget.displayMode == TextStageVisualDisplayMode.singleCorner ||
-              w < TextStudioVisualSpritesLayer._sixSlotMinWidth;
-
-          if (compactCorner) {
+          final boxSize = TextStudioVisualSpritesLayer.cornerSize(
+            w,
+            widget.displayMode,
+          );
+          if (boxSize > 0) {
+            final bottomOffset = math.max(16.0, widget.composerHeight + 12.0);
             if (validPlacements.isEmpty) {
               if (_dissolvingGhosts.isEmpty) return const SizedBox.shrink();
               final ghost = _dissolvingGhosts.values.last;
-              final boxSize = math.min(200.0, math.max(132.0, w * 0.24));
-              final bottomOffset = math.max(16.0, widget.composerHeight + 12.0);
+
               return Stack(
                 key: const Key('text-studio-visual-stage-single-corner'),
                 clipBehavior: Clip.none,
@@ -647,7 +655,7 @@ class _TextStudioVisualSpritesLayerState
                     key: ValueKey(
                       'stage-dissolve-${ghost.entity.id}-${ghost.seq}',
                     ),
-                    right: 18,
+                    right: TextStudioVisualSpritesLayer.cornerInset,
                     bottom: bottomOffset,
                     width: boxSize,
                     height: boxSize * 1.15,
@@ -671,8 +679,7 @@ class _TextStudioVisualSpritesLayerState
             }
             final focus = _pickCornerFocus(validPlacements, entityMap);
             final entity = entityMap[focus.entityId]!;
-            final boxSize = math.min(200.0, math.max(132.0, w * 0.24));
-            final bottomOffset = math.max(16.0, widget.composerHeight + 12.0);
+
             return Stack(
               key: const Key('text-studio-visual-stage-single-corner'),
               clipBehavior: Clip.none,
@@ -683,7 +690,7 @@ class _TextStudioVisualSpritesLayerState
                       ? Duration.zero
                       : const Duration(milliseconds: 360),
                   curve: Curves.easeOutCubic,
-                  right: 18,
+                  right: TextStudioVisualSpritesLayer.cornerInset,
                   bottom: bottomOffset,
                   width: boxSize,
                   height: boxSize * 1.15,

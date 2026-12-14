@@ -235,7 +235,7 @@ export async function createStudioModelRuntime(config, { acquireRequest, transfo
     const { release, accessToken } = await acquireRequest?.(options.signal) ?? {};
     const sanitize = redactor(subscription ? { apiKey: accessToken } : config);
     try {
-      if (subscription && !accessToken) throw new Error('Reconnect ChatGPT in Agent settings');
+      if (subscription && !accessToken) throw new Error('Reconnect ChatGPT in Settings > Models & APIs.');
       const stream = adapter[method](current, requestContext, {
         ...options,
         ...(fallbackSessionId ? { sessionId: options.sessionId ?? fallbackSessionId } : {}),

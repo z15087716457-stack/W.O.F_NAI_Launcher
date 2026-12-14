@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/autocomplete/autocomplete_settings.dart';
 import '../../../../core/autocomplete/prompt_autocomplete_controller.dart';
-import '../../../../core/tag_expansion/tag_expansion_providers.dart';
+import '../../../providers/local_tag_expansion_provider.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../providers/workspace_text_settings_provider.dart';
 import '../prompt_autocomplete_binding.dart';

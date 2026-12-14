@@ -10,7 +10,7 @@ import 'package:nai_launcher/core/tag_expansion/tag_expansion_providers.dart';
 import 'package:nai_launcher/core/wiki/tag_wiki_repository.dart';
 import 'package:nai_launcher/core/database/dictionary_revision.dart';
 import 'package:nai_launcher/core/wiki/wiki_example_repository.dart';
-import 'package:nai_launcher/core/wiki/auto_tag_translation_controller.dart';
+import 'package:nai_launcher/presentation/providers/auto_tag_translation_controller.dart';
 import 'package:nai_launcher/core/wiki/wiki_directory.dart';
 import 'package:nai_launcher/core/wiki/wiki_bookmark_store.dart';
 import 'package:nai_launcher/presentation/screens/tag_wiki/wiki_sidebar.dart';

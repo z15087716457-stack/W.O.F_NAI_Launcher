@@ -279,6 +279,9 @@ void main() {
   group('检查器', () {
     testWidgets('检查器：分组胶囊、复制画师串、完整提示词、删除', (t) async {
       await pump(t);
+      expect(find.byKey(const Key('explore-insp-group-g2')), findsNothing);
+      await tapKey(t, 'explore-inspector-details');
+      await t.ensureVisible(find.byKey(const Key('explore-insp-group-g2')));
       await tapKey(t, 'explore-insp-group-g2');
       expect(rec.calls.last, 'group:c38:g2');
       await tapKey(t, 'explore-copy-artists');
@@ -339,11 +342,11 @@ void main() {
       expect(find.byKey(const Key('explore-kids-count-down')), findsNothing);
       await tapKey(t, 'explore-mode-refine');
       await tapKey(t, 'explore-generate-children');
-      expect(rec.calls.last, 'children:l1:1:refine');
+      expect(rec.calls.last, 'children:l1:refine');
 
       await tapKey(t, 'explore-mode-explore');
       await tapKey(t, 'explore-generate-children');
-      expect(rec.calls.last, 'children:l1:1:explore');
+      expect(rec.calls.last, 'children:l1:explore');
     });
 
     testWidgets('基因锁排、父本移除、原地加自定义父本与空代撤销', (t) async {
@@ -965,7 +968,7 @@ void main() {
       await t.ensureVisible(find.byKey(const Key('explore-gen-2-mode-explore')));
       await tapKey(t, 'explore-gen-2-mode-explore');
       await tapKey(t, 'explore-gen-2-generate');
-      expect(rec.calls.last, 'children:l1:l1-g2:1:explore');
+      expect(rec.calls.last, 'children:l1:l1-g2:explore');
 
       final firstGen2Gene = find
           .descendant(

@@ -208,6 +208,8 @@ class PiHostClient {
     'type': 'compact',
     if (instructions != null) 'instructions': instructions,
   });
+  Future<Map<String, dynamic>> forkWriter(int keepTurns) =>
+      _request({'type': 'fork_writer', 'keepTurns': keepTurns});
   Future<Map<String, dynamic>> branchTo(String? entryId) =>
       _request({'type': 'branch_to', 'entryId': entryId});
   Future<Map<String, dynamic>> updateCompaction({

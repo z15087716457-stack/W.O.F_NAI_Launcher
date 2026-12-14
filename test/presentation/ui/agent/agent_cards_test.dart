@@ -383,6 +383,44 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('资料员嵌套查证默认合并，展开后能查看失败步骤', (t) async {
+    await pumpAgent(
+      t,
+      data: _view(const [
+        AgentStepsBlock([
+          AgentStep(
+            id: 'a',
+            tool: 'novel_search',
+            status: AgentStepStatus.done,
+          ),
+          AgentStep(
+            id: 'b',
+            tool: 'novel_read_lines',
+            status: AgentStepStatus.failed,
+            result: 'file_not_found',
+          ),
+          AgentStep(
+            id: 'c',
+            tool: 'novel_read_lines',
+            status: AgentStepStatus.running,
+          ),
+        ]),
+      ], live: true),
+    );
+    expect(find.textContaining('1 项失败', findRichText: true), findsOneWidget);
+    expect(find.byKey(const Key('agent-step-b')), findsNothing);
+    await t.tap(find.textContaining('工作记录', findRichText: true));
+    await t.pump(const Duration(milliseconds: 260));
+    final failed = find.byKey(const Key('agent-step-b'));
+    expect(failed, findsOneWidget);
+    await t.tap(failed);
+    await t.pump();
+    expect(
+      find.textContaining('file_not_found', findRichText: true),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('图库分批调用在展开过程里仍共用一行进度', (t) async {
     await pumpAgent(
       t,

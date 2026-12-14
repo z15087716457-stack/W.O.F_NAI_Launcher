@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../data/models/writing_studio/writing_studio_models.dart';
+import '../../../core/utils/localization_extension.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_text.dart';
 import '../text_studio/text_studio_markdown.dart';
 import 'writing_studio_contract.dart';
+import 'writing_scroll.dart';
 import 'writing_studio_icons.dart';
 
 /// 成品阅读态中的一个逻辑 Markdown 块（严格映射回原始 1-based 行区间，
@@ -64,8 +67,29 @@ class WritingDocumentStage extends StatefulWidget {
   State<WritingDocumentStage> createState() => _WritingDocumentStageState();
 }
 
+// 每次打开文档绑定一份原稿，切换文档后旧保存仍然只更新自己的基准。
+class _DocumentSave {
+  _DocumentSave(this.source);
+  String source;
+  int revision = 0;
+  int submitted = 0;
+  int saved = 0;
+  bool failed = false;
+  Future<void> tail = Future.value();
+}
+
 class _WritingDocumentStageState extends State<WritingDocumentStage> {
   final ScrollController _scrollController = ScrollController();
+  final _pageKeys = <int, GlobalKey>{};
+  int _scrollRequest = 0;
+
+  void _rememberPage() {
+    final data = widget.data;
+    final path = data.activeDocPath;
+    if (path == null || data.desk == null) return;
+    data.desk!.pageOffsets[path] = _scrollController.offset;
+    widget.actions.onSaveDesk?.call();
+  }
 
   List<String> _lines = const [];
   List<_DocMdBlock> _previewBlocks = const [];
@@ -75,9 +99,8 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
   List<FocusNode>? _lineFocusNodes;
 
   int _activeLineIndex = 0;
-  String? _loadedDocKey;
-  int _loadedChapterCount = -1;
-  bool _dirtySinceOpen = false;
+  late _DocumentSave _save;
+  bool get _dirtySinceOpen => _save.revision != _save.saved;
   Timer? _autoSaveTimer;
   String _selectedPlainText = '';
 
@@ -92,7 +115,8 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
   @override
   void initState() {
     super.initState();
-    _syncFromProps(force: true);
+    _scrollController.addListener(_rememberPage);
+    _syncFromProps();
     if (widget.editing) {
       _ensureEditorsInitialized();
     }
@@ -102,27 +126,29 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
   @override
   void didUpdateWidget(covariant WritingDocumentStage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final docChanged = oldWidget.data.activeDocPath != widget.data.activeDocPath;
+    final docChanged =
+        oldWidget.data.scope != widget.data.scope ||
+        oldWidget.data.activeDocPath != widget.data.activeDocPath;
     final chaptersChanged =
         (oldWidget.data.snapshot?.chapters.length ?? 0) !=
         (widget.data.snapshot?.chapters.length ?? 0);
-    final linesChanged = !_listEquals(
-      oldWidget.data.activeDocLines,
-      widget.data.activeDocLines,
-    );
+    final linesChanged =
+        oldWidget.data.activeDocSource != widget.data.activeDocSource ||
+        !_listEquals(oldWidget.data.activeDocLines, widget.data.activeDocLines);
 
+    if (docChanged || widget.editing != oldWidget.editing) _pageKeys.clear();
     if (docChanged) {
       if (_dirtySinceOpen) {
-        _flushSaveNow();
+        _flushSaveNow(oldWidget.data);
       }
       _selectedPlainText = '';
       _disposeEditors();
-      _syncFromProps(force: true);
+      _syncFromProps();
       if (widget.editing) {
         _ensureEditorsInitialized();
       }
     } else if (linesChanged && !_dirtySinceOpen) {
-      _syncFromProps(force: true);
+      _syncFromProps();
       if (widget.editing) {
         _disposeEditors();
         _ensureEditorsInitialized();
@@ -158,7 +184,7 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
 
     if (oldWidget.data.highlightStartLine != widget.data.highlightStartLine ||
         docChanged) {
-      _scheduleScrollToHighlight();
+      _scheduleScrollToHighlight(restore: docChanged);
     }
   }
 
@@ -182,17 +208,8 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
     return true;
   }
 
-  void _syncFromProps({bool force = false}) {
-    final docKey = widget.data.activeDocPath;
-    final chapterCount = widget.data.snapshot?.chapters.length ?? 0;
-    if (!force &&
-        docKey == _loadedDocKey &&
-        chapterCount == _loadedChapterCount) {
-      return;
-    }
-    _loadedDocKey = docKey;
-    _loadedChapterCount = chapterCount;
-    _dirtySinceOpen = false;
+  void _syncFromProps() {
+    _save = _DocumentSave(widget.data.activeDocSource);
     final raw = widget.data.activeDocLines;
     _lines = raw.isEmpty ? [''] : List<String>.from(raw);
     _activeLineIndex = _activeLineIndex.clamp(0, _lines.length - 1);
@@ -249,42 +266,139 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
   }
 
   void _scheduleAutoSave() {
-    _dirtySinceOpen = true;
+    _save.revision++;
     _autoSaveTimer?.cancel();
     _autoSaveTimer = Timer(const Duration(milliseconds: 520), _flushSaveNow);
   }
 
-  void _flushSaveNow() {
+  void _flushSaveNow([WritingStudioViewData? source]) {
     _autoSaveTimer?.cancel();
-    if (!_dirtySinceOpen) return;
-    _dirtySinceOpen = false;
+    final doc = _save;
+    final revision = doc.revision;
+    if (doc.submitted == revision) return;
+    doc.submitted = revision;
     _captureLinesFromEditors();
-    widget.actions.onSaveInlineLines(List<String>.from(_lines));
+    final data = source ?? widget.data;
+    final lines = List<String>.from(_lines);
+    final save = widget.actions.onSaveInlineLines;
+    doc.tail = doc.tail.then((_) async {
+      final ok = await save((
+        project: data.activeProject!,
+        world: data.activeWorld,
+        relativePath: data.activeDocPath!,
+        expectedContent: doc.source,
+      ), lines);
+      if (ok) {
+        doc.source = '${lines.join('\n')}\n';
+        doc.saved = revision;
+        doc.failed = false;
+      } else if (doc.submitted == revision) {
+        doc.submitted = doc.saved;
+        doc.failed = true;
+      }
+      if (mounted && doc == _save) setState(() {});
+    });
   }
 
-  void _scheduleScrollToHighlight() {
-    final targetLine = widget.data.highlightStartLine;
-    if (targetLine == null || targetLine <= 0) return;
+  Future<void> _reviewDraft() async {
+    final review = widget.actions.onReviewInlineDraft!;
+    final doc = _save;
+    final revision = doc.revision;
+    final data = widget.data;
+    _captureLinesFromEditors();
+    final draft = '${_lines.join('\n')}\n';
+    final result = await review((
+      project: data.activeProject!,
+      world: data.activeWorld,
+      relativePath: data.activeDocPath!,
+      expectedContent: doc.source,
+    ), draft);
+    if (!mounted ||
+        doc != _save ||
+        revision != doc.revision ||
+        result == null) {
+      return;
+    }
+    final l = context.l10n;
+    Widget version(String label, String text) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: UiText.sans(13, weight: FontWeight.w600, color: context.ui.ink)),
+          const SizedBox(height: 8),
+          Expanded(child: SingleChildScrollView(primary: false, child: SelectableText(text))),
+        ],
+      ),
+    );
+    final reload = await showStudioDialog<bool>(
+      context: context,
+      builder: (ctx) => StudioDialogFrame(
+        title: l.writing_compareDraft,
+        width: 900,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: Row(spacing: 18, children: [
+              version(l.writing_diskVersion, result.disk),
+              version(l.writing_localDraft, draft),
+            ])),
+            const Divider(),
+            SelectableText('${l.writing_recoverySaved} ${result.copy}'),
+          ],
+        ),
+        actions: [
+          StudioDialogBtn(label: l.common_cancel, onPressed: () => Navigator.pop(ctx)),
+          StudioDialogBtn(
+            key: const Key('writing-reload-copy'),
+            label: l.writing_reloadAfterCopy,
+            tone: StudioDialogBtnTone.primary,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    );
+    if (reload != true ||
+        !mounted ||
+        doc != _save ||
+        revision != doc.revision) {
+      return;
+    }
+    _autoSaveTimer?.cancel();
+    setState(() {
+      _disposeEditors();
+      _syncFromProps();
+      if (widget.editing) _ensureEditorsInitialized();
+    });
+    widget.actions.onOpenDocument(data.activeDocPath!);
+  }
+
+  void _scheduleScrollToHighlight({bool restore = true}) {
+    final request = ++_scrollRequest;
+    final data = widget.data;
+    final line = data.highlightStartLine;
+    final y = data.desk?.pageOffsets[data.activeDocPath] ?? 0;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      double estimated;
-      if (widget.editing) {
-        estimated = ((targetLine - 4).clamp(0, _lines.length) * 32.0);
-      } else {
-        var blockIdx = 0;
-        for (var i = 0; i < _previewBlocks.length; i++) {
-          if (_previewBlocks[i].endLine >= targetLine) {
-            blockIdx = i;
-            break;
-          }
-        }
-        estimated = (blockIdx - 2).clamp(0, _previewBlocks.length) * 46.0;
+      if (!mounted ||
+          request != _scrollRequest ||
+          !_scrollController.hasClients) {
+        return;
       }
-      final maxExt = _scrollController.position.maxScrollExtent;
-      _scrollController.animateTo(
-        estimated.clamp(0.0, maxExt),
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
+      if (line == null || line <= 0) {
+        if (restore) {
+          _scrollController.jumpTo(
+            y.clamp(0.0, _scrollController.position.maxScrollExtent),
+          );
+        }
+        return;
+      }
+      revealWritingItem(
+        scroll: _scrollController,
+        keys: _pageKeys,
+        index: widget.editing
+            ? line - 1
+            : _previewBlocks.indexWhere((b) => b.endLine >= line),
+        count: widget.editing ? _lines.length : _previewBlocks.length,
+        active: () => mounted && request == _scrollRequest,
       );
     });
   }
@@ -711,14 +825,7 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
 
     final archAccent = WritingArchivistPalette.accent(c);
     final archText = WritingArchivistPalette.text(c);
-    final isBodyFile =
-        docPath.startsWith('正文/') || docPath.contains('/正文/');
-
-    final baseStyle = UiText.sans(
-      14.5,
-      color: c.ink,
-      height: 1.85,
-    );
+    final baseStyle = UiText.sans(14.5, color: c.ink, height: 1.85);
     final effectiveFont =
         widget.fontFamily != null && widget.fontFamily!.trim().isNotEmpty
         ? widget.fontFamily!.trim()
@@ -746,6 +853,24 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
 
     return Column(
       children: [
+        if (_save.failed)
+          Semantics(
+            liveRegion: true,
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Text(context.l10n.textStudio_unsaved, style: UiText.sans(12, color: c.error)),
+                TextButton(onPressed: _flushSaveNow, child: Text(context.l10n.common_retry)),
+                if (widget.actions.onReviewInlineDraft != null)
+                  TextButton(
+                    key: const Key('writing-compare-draft'),
+                    onPressed: _reviewDraft,
+                    child: Text(context.l10n.writing_compareDraft),
+                  ),
+              ],
+            ),
+          ),
         // 资料员跳行回溯条（仅在跳行定位时出现）
         if (d.highlightStartLine != null)
           Container(
@@ -824,7 +949,6 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
                                   context: context,
                                   docPath: docPath,
                                   totalChars: totalChars,
-                                  isBodyFile: isBodyFile,
                                 ),
                               ),
                             ),
@@ -834,6 +958,10 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
                         if (widget.editing) {
                           final lineIndex = itemIndex - 1;
                           return Center(
+                            key: _pageKeys.putIfAbsent(
+                              lineIndex,
+                              GlobalKey.new,
+                            ),
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 740),
                               child: SizedBox(
@@ -852,6 +980,10 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
 
                         final block = _previewBlocks[itemIndex - 1];
                         return Center(
+                          key: _pageKeys.putIfAbsent(
+                            itemIndex - 1,
+                            GlobalKey.new,
+                          ),
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 740),
                             child: SizedBox(
@@ -992,10 +1124,8 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
     required BuildContext context,
     required String docPath,
     required int totalChars,
-    required bool isBodyFile,
   }) {
     final c = context.ui;
-    final d = widget.data;
     final archAccent = WritingArchivistPalette.accent(c);
     final archText = WritingArchivistPalette.text(c);
 
@@ -1011,63 +1141,34 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
           ),
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              docPath,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      child: LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Expanded(
+              child: Text(
+                docPath,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.mono(
+                  11.5,
+                  color: widget.editing ? archText : c.faint,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              box.maxWidth < 520
+                  ? '$totalChars 字'
+                  : widget.editing
+                  ? '$totalChars 字 · UTF-8 LF · 原地行编辑（回车换行 · Esc 退出）'
+                  : '$totalChars 字 · UTF-8 LF · 双击段落原地手改',
               style: UiText.mono(
-                11.5,
-                color: widget.editing ? archText : c.faint,
+                11,
+                color: widget.editing ? archAccent : c.faint,
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          if (d.activeDocEditedDirty && isBodyFile) ...[
-            InkWell(
-              key: const Key('writing-recheck-pill'),
-              onTap: widget.actions.onNotifyArchivistRecheck,
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: WritingArchivistPalette.soft(c),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: WritingArchivistPalette.border(c),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    WritingArchivistIcon(size: 12, color: archAccent),
-                    const SizedBox(width: 5),
-                    Text(
-                      '已自动保存 · 通知资料员重核行号',
-                      style: UiText.sans(
-                        11,
-                        color: archText,
-                        weight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
           ],
-          Text(
-            widget.editing
-                ? '$totalChars 字 · UTF-8 LF · 原地行编辑（回车换行 · Esc 退出）'
-                : '$totalChars 字 · UTF-8 LF · 双击段落原地手改',
-            style: UiText.mono(
-              11,
-              color: widget.editing ? archAccent : c.faint,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1284,185 +1385,6 @@ class _WritingDocumentStageState extends State<WritingDocumentStage> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 修订 Diff 审批舞台（当主笔修改已有旧章且处于「常规写入」模式时呈现）。
-class WritingDiffStage extends StatelessWidget {
-  const WritingDiffStage({
-    super.key,
-    required this.diff,
-    required this.archivistEnabled,
-    required this.onApprove,
-    required this.onReject,
-  });
-
-  final WritingPendingDiff? diff;
-  final bool archivistEnabled;
-  final VoidCallback onApprove;
-  final VoidCallback onReject;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    if (diff == null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.check_circle_outline_rounded,
-              size: 30,
-              color: c.faint.withValues(alpha: 0.6),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '当前没有待审阅的旧章修订 Diff',
-              style: UiText.sans(13.5, weight: FontWeight.w500, color: c.muted),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '当主笔在「常规写入」模式下大幅修改已有章节时，会在这里展示逐行红绿对照供你一键确认。',
-              style: UiText.sans(12, color: c.faint),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final d = diff!;
-    return Column(
-      children: [
-        Container(
-          key: const Key('writing-diff-banner'),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          decoration: BoxDecoration(
-            color: c.panel,
-            border: Border(bottom: BorderSide(color: c.border)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.difference_outlined, size: 16, color: c.amber),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${d.relativePath} · ${d.reason}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: UiText.sans(
-                        13,
-                        weight: FontWeight.w600,
-                        color: c.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '+${d.addedCount} 行  -${d.removedCount} 行'
-                      '${archivistEnabled ? ' · 确认写入后将自动通知资料员复核行号' : ''}',
-                      style: UiText.mono(11, color: c.muted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              OutlinedButton(
-                onPressed: onReject,
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: c.border),
-                  foregroundColor: c.muted,
-                ),
-                child: const Text('驳回修订'),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                key: const Key('writing-diff-approve-btn'),
-                onPressed: onApprove,
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.ink,
-                  foregroundColor: c.bg,
-                ),
-                child: Text(
-                  archivistEnabled ? '确认写入并重核行号' : '确认写入磁盘',
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(28, 18, 28, 48),
-            itemCount: d.diffLines.length,
-            itemBuilder: (ctx, i) {
-              final h = d.diffLines[i];
-              final isAdd = h.kind == WritingDiffLineKind.added;
-              final isDel = h.kind == WritingDiffLineKind.removed;
-              final bg = isAdd
-                  ? c.ok.withValues(alpha: 0.12)
-                  : (isDel
-                        ? c.error.withValues(alpha: 0.12)
-                        : Colors.transparent);
-              final prefix = isAdd ? '+' : (isDel ? '-' : ' ');
-              final prefixColor = isAdd
-                  ? c.ok
-                  : (isDel ? c.error : c.faint);
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 780),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Container(
-                      color: bg,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 2,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                            width: 38,
-                            child: Text(
-                              h.lineNumber > 0 ? '${h.lineNumber}' : '',
-                              textAlign: TextAlign.right,
-                              style: UiText.mono(10.5, color: c.faint),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            prefix,
-                            style: UiText.mono(
-                              12.5,
-                              color: prefixColor,
-                              weight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: SelectableText(
-                              h.text.isEmpty ? ' ' : h.text,
-                              style: UiText.sans(
-                                13.5,
-                                color: isDel
-                                    ? c.muted.withValues(alpha: 0.85)
-                                    : c.ink,
-                                height: 1.65,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
     );
   }
 }

@@ -8,13 +8,7 @@ abstract final class LorebookCategories {
   static const String uncategorized = '';
 
   /// 新建故事或共享世界观组时的默认预置分类（本质为普通字符串标签，可任意改名、排序或删除）。
-  static const List<String> defaultCategories = [
-    '角色',
-    '地点',
-    '道具',
-    '势力',
-    '规则',
-  ];
+  static const List<String> defaultCategories = ['角色', '地点', '道具', '势力', '规则'];
 
   /// 兼容历史 6 项固定枚举值，其他自定义分类原样保留（去首尾空白）。
   static String normalize(String? raw) {
@@ -91,7 +85,9 @@ abstract final class LorebookCategories {
         lower.contains('scp')) {
       return 'anomaly';
     }
-    if (lower.contains('角色') || lower.contains('人物') || lower.contains('char')) {
+    if (lower.contains('角色') ||
+        lower.contains('人物') ||
+        lower.contains('char')) {
       return 'person';
     }
     if (lower.contains('地点') ||
@@ -222,8 +218,11 @@ enum TextPersonaKind {
   static TextPersonaKind fromName(String? raw) {
     final s = (raw ?? '').trim().toLowerCase();
     return switch (s) {
-      'entity' || 'prop' || 'object' || 'item' || 'giant' =>
-        TextPersonaKind.entity,
+      'entity' ||
+      'prop' ||
+      'object' ||
+      'item' ||
+      'giant' => TextPersonaKind.entity,
       _ => TextPersonaKind.character,
     };
   }
@@ -268,6 +267,7 @@ class TextPersona {
     this.avatarZoom = 1.0,
     this.avatarOffsetX = 0.0,
     this.avatarOffsetY = 0.0,
+    this.speechStyle = '',
     this.sayTone = '',
     this.subHint = '',
     this.visualPrompt = '',
@@ -327,6 +327,8 @@ class TextPersona {
 
   /// 自定义 PNG 头像垂直取景偏移（-1.0 ~ 1.0）。
   final double avatarOffsetY;
+
+  final String speechStyle;
 
   /// 可选：默认 `<say>` 对话色调提示（如 `#38BDF8`；留空则由模型自由决定）。
   final String sayTone;
@@ -496,7 +498,8 @@ class TextPersona {
     return out;
   }
 
-  int get estimatedTokens => estimateTextTokens(description);
+  int get estimatedTokens =>
+      estimateTextTokens(description) + estimateTextTokens(speechStyle);
 
   /// 绑定为故事主角（`{{user}}`）时的上下文块（保留 `povHint`）。
   String toContextBlock() {
@@ -505,7 +508,9 @@ class TextPersona {
     final cleanPov = povHint.trim();
     if (cleanName.isNotEmpty) {
       lines.add(
-        cleanPov.isNotEmpty ? 'Name: $cleanName ($cleanPov)' : 'Name: $cleanName',
+        cleanPov.isNotEmpty
+            ? 'Name: $cleanName ($cleanPov)'
+            : 'Name: $cleanName',
       );
     } else if (cleanPov.isNotEmpty) {
       lines.add('POV: $cleanPov');
@@ -514,6 +519,7 @@ class TextPersona {
     if (cleanDesc.isNotEmpty) {
       lines.add(cleanDesc);
     }
+    if (speechStyle.isNotEmpty) lines.add('Speech style: $speechStyle');
     final styleHints = <String>[
       if (sayTone.trim().isNotEmpty) 'say_tone=${sayTone.trim()}',
       if (subHint.trim().isNotEmpty) 'say_sub=${subHint.trim()}',
@@ -533,9 +539,10 @@ class TextPersona {
       if (sayTone.trim().isNotEmpty) 'say_tone=${sayTone.trim()}',
       if (subHint.trim().isNotEmpty) 'say_sub=${subHint.trim()}',
     ];
-    final body = description.trim().isNotEmpty
-        ? description.trim()
-        : summary.trim();
+    final body = [
+      description.trim().isNotEmpty ? description.trim() : summary.trim(),
+      if (speechStyle.isNotEmpty) 'Speech style: $speechStyle',
+    ].where((row) => row.isNotEmpty).join(' ');
     if (body.isEmpty) {
       return '- $cleanName (${meta.join(', ')})';
     }
@@ -556,6 +563,7 @@ class TextPersona {
     double? avatarOffsetX,
     double? avatarOffsetY,
     bool resetAvatarCrop = false,
+    String? speechStyle,
     String? sayTone,
     String? subHint,
     String? visualPrompt,
@@ -583,6 +591,7 @@ class TextPersona {
     avatarOffsetY: resetAvatarCrop
         ? 0.0
         : (avatarOffsetY ?? this.avatarOffsetY).clamp(-1.0, 1.0).toDouble(),
+    speechStyle: speechStyle ?? this.speechStyle,
     sayTone: sayTone ?? this.sayTone,
     subHint: subHint ?? this.subHint,
     visualPrompt: visualPrompt ?? this.visualPrompt,
@@ -609,6 +618,7 @@ class TextPersona {
       'avatarOffsetX': double.parse(avatarOffsetX.toStringAsFixed(3)),
     if (avatarOffsetY.abs() >= 0.005)
       'avatarOffsetY': double.parse(avatarOffsetY.toStringAsFixed(3)),
+    if (speechStyle.isNotEmpty) 'speechStyle': speechStyle,
     if (sayTone.isNotEmpty) 'sayTone': sayTone,
     if (subHint.isNotEmpty) 'subHint': subHint,
     if (visualPrompt.isNotEmpty) 'visualPrompt': visualPrompt,
@@ -644,6 +654,7 @@ class TextPersona {
       avatarOffsetY: ((json['avatarOffsetY'] as num?)?.toDouble() ?? 0.0)
           .clamp(-1.0, 1.0)
           .toDouble(),
+      speechStyle: (json['speechStyle'] as String?)?.trim() ?? '',
       sayTone: (json['sayTone'] as String?)?.trim() ?? '',
       subHint: (json['subHint'] as String?)?.trim() ?? '',
       visualPrompt: (json['visualPrompt'] as String?)?.trim() ?? '',
@@ -1180,7 +1191,7 @@ class TextLorebookEvaluator {
     }
 
     int entryTokens(TextLorebookEntry e) =>
-        estimateTextTokens(expander.expand(e.content));
+        estimateTextTokens(expander.expand(e.narration));
 
     // Pass 0
     for (final e in candidates) {
@@ -1254,7 +1265,7 @@ class TextLorebookEvaluator {
             continue;
           }
           for (final src in frontier) {
-            final srcText = expander.expand(src.entry.content);
+            final srcText = expander.expand(src.entry.narration);
             final matched = matchEntryKeys(srcText, e);
             if (matched != null) {
               final rec = LorebookTriggeredItem(

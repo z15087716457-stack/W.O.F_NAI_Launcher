@@ -9,6 +9,3543 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get gwRules => 'Game rules';
+
+  @override
+  String get gwStats => 'Attributes';
+
+  @override
+  String get gwStat => 'Attribute name';
+
+  @override
+  String get gwInitial => 'Initial value';
+
+  @override
+  String get gwLower => 'Minimum';
+
+  @override
+  String get gwUpper => 'Maximum';
+
+  @override
+  String get gwDecimals => 'Decimal places';
+
+  @override
+  String get gwVisible => 'Visible to players';
+
+  @override
+  String get gwEvents => 'Scheduled events';
+
+  @override
+  String get gwStartTime => 'Start time (minutes)';
+
+  @override
+  String get gwMinute => 'Trigger time (minutes)';
+
+  @override
+  String get gwPriority => 'Priority';
+
+  @override
+  String get gwMessage => 'Event message';
+
+  @override
+  String get gwCost => 'Duration (minutes)';
+
+  @override
+  String get gwEffects => 'Conditions and effects';
+
+  @override
+  String get gwAtLeast => 'At least';
+
+  @override
+  String get gwAtMost => 'At most';
+
+  @override
+  String get gwSetValue => 'Set to';
+
+  @override
+  String get gwChange => 'Change';
+
+  @override
+  String get gwDie => 'Die sides';
+
+  @override
+  String get gwInvalid => 'Check names, ranges and times';
+
+  @override
+  String get gwLocked => 'Requirements not met';
+
+  @override
+  String get gwTimeHelp =>
+      'Time advances in game minutes. Higher priority runs first at the same time.';
+
+  @override
+  String get gwNewStat => 'Add attribute';
+
+  @override
+  String get gwNewEvent => 'Add event';
+
+  @override
+  String get gwRuleHelp =>
+      'Check conditions, set the value, apply changes, then add a roll. Blank fields are ignored.';
+
+  @override
+  String get gwMap => 'Star map';
+
+  @override
+  String get gwList => 'Route list';
+
+  @override
+  String get gwSkin => 'Map style';
+
+  @override
+  String get gwFolds => 'Fold uninterrupted paths';
+
+  @override
+  String get gwUnfold => 'Show all steps';
+
+  @override
+  String get gwSkinInvalid => 'Could not read the map style';
+
+  @override
+  String get gwSkinWrite => 'Could not save the map style';
+
+  @override
+  String get gwDirection => 'Direction';
+
+  @override
+  String get gwMarkers => 'Markers';
+
+  @override
+  String get gwLocate => 'Locate selection';
+
+  @override
+  String get gwNewPanel => 'Add panel';
+
+  @override
+  String get gwPanel => 'Panel';
+
+  @override
+  String get gwStay => 'Stay here';
+
+  @override
+  String get gwPanelHelp =>
+      'Choose values to display. All pages share the same progress.';
+
+  @override
+  String get gwDock => 'Dock to the side';
+
+  @override
+  String get gwFloat => 'Float panel';
+
+  @override
+  String get gwInline => 'Show inline';
+
+  @override
+  String get gwShowAction => 'Show action';
+
+  @override
+  String get gwHideAction => 'Hide action';
+
+  @override
+  String get gwAppearance => 'Panel layout';
+
+  @override
+  String get gwPanelName => 'Panel name';
+
+  @override
+  String get gwMove => 'Move panel';
+
+  @override
+  String get gwNoPanelBody => 'Optional introduction for players';
+
+  @override
+  String get gwImportPage => 'Import project file';
+
+  @override
+  String get gwExportPage => 'Export project file';
+
+  @override
+  String get gwPageEditor => 'Authoring page';
+
+  @override
+  String get gwPageHint =>
+      'Local scripts run only when you open the editor or play. Export includes authoring code and settings, excluding private notes and saves.';
+
+  @override
+  String get gwPageFailed => 'Page failed. Check the project script.';
+
+  @override
+  String get gwPageTimeout => 'Script timed out. Action stopped.';
+
+  @override
+  String get gwPageRejected => 'Change not saved. Reopen this page.';
+
+  @override
+  String get gwPageFileError => 'Check the project file format or path.';
+
+  @override
+  String get gwPageUndo => 'Undo settings';
+
+  @override
+  String get gwPagePlatform => 'Custom pages currently require Windows';
+
+  @override
+  String get gwPageSource => 'Edit project file';
+
+  @override
+  String get gwDesigner => 'Game designer';
+
+  @override
+  String get gwDesignerHello => 'What shall we make?';
+
+  @override
+  String get gwDesignerHint =>
+      'Start with an idea or work on the current page.';
+
+  @override
+  String get gwPlan => 'Explore an idea';
+
+  @override
+  String get gwPlanHint => 'Decide what players can do';
+
+  @override
+  String get gwPlanAsk =>
+      'Review the project and references. Discuss a playable idea with me before editing.';
+
+  @override
+  String get gwTrial => 'Check and playtest';
+
+  @override
+  String get gwTrialHint => 'Check routes and try key actions';
+
+  @override
+  String get gwTrialAsk =>
+      'Check this draft and play through a key route. Distinguish verified actions from untested ones.';
+
+  @override
+  String get gwDesign => 'Designer';
+
+  @override
+  String get gwDesignChanges => 'Design changes';
+
+  @override
+  String get gwDesignUndo => 'Undo this change';
+
+  @override
+  String get gwDesignNoUndo => 'No designer changes yet';
+
+  @override
+  String get gwDesignManual => 'Later edits were kept';
+
+  @override
+  String get gwCheck => 'Game check';
+
+  @override
+  String get gwUnreachable => 'Disconnected';
+
+  @override
+  String get gwIncomplete => 'Incomplete';
+
+  @override
+  String get gwManagePages => 'Organize pages';
+
+  @override
+  String get gwPageName => 'Page name';
+
+  @override
+  String get gwHidePage => 'Hide from sidebar';
+
+  @override
+  String get gwShowPage => 'Show in sidebar';
+
+  @override
+  String get gwBlank => 'Blank project';
+
+  @override
+  String get gwNewConcept => 'What world will you create?';
+
+  @override
+  String get gwNewPrompt =>
+      'Describe a game or add a story, lorebook, or portrait…';
+
+  @override
+  String get gwDraft => 'Create draft';
+
+  @override
+  String get gwCoDesign => 'Co-design';
+
+  @override
+  String get gwDelegate => 'Delegate';
+
+  @override
+  String get gwBlind => 'Spoiler-free design';
+
+  @override
+  String get gwReference => 'Add references';
+
+  @override
+  String get gwDocuments => 'References';
+
+  @override
+  String get gwAddDoc => 'New document';
+
+  @override
+  String get gwTemplate => 'Other ways to start';
+
+  @override
+  String get gwMemory => 'Design notes';
+
+  @override
+  String get gwNoModel => 'Choose a model in Designer. Your idea is saved.';
+
+  @override
+  String get gwInspectHint =>
+      'Only connections and required fields are checked here. Playtest to verify behavior.';
+
+  @override
+  String get gwDesignHistory => 'Last design change';
+
+  @override
+  String get gwBasic => 'Basic fields';
+
+  @override
+  String get gwBasicHint =>
+      'Edit settings directly. Start a new playtest to use them.';
+
+  @override
+  String get gwFieldError => 'Check the highlighted values';
+
+  @override
+  String get gwGraph => 'Story map';
+
+  @override
+  String get gwSearchScenes => 'Find a scene, passage, or choice';
+
+  @override
+  String get gwFit => 'Fit view';
+
+  @override
+  String get gwZoomIn => 'Zoom in';
+
+  @override
+  String get gwZoomOut => 'Zoom out';
+
+  @override
+  String get gwReveal => 'Reveal';
+
+  @override
+  String get gwConceal => 'Hide details';
+
+  @override
+  String get gwOnDemand => 'References load on demand';
+
+  @override
+  String get gwEntryHint =>
+      'Build a playable opening from the attached references.';
+
+  @override
+  String get gwTeamHint => 'Discuss the gameplay with me before building.';
+
+  @override
+  String get gwOwnHint => 'Build a playable draft, check it, and playtest it.';
+
+  @override
+  String get gwBlindHint =>
+      'Avoid spoilers about unseen characters, events and endings.';
+
+  @override
+  String get gwBriefSaved => 'Saved to references';
+
+  @override
+  String get gwSettingsSaved => 'Settings applied';
+
+  @override
+  String get gwPlayPreview => 'Play from start';
+
+  @override
+  String get gwContinuePreview => 'Continue playtest';
+
+  @override
+  String get gwPlayScene => 'Play from this scene';
+
+  @override
+  String get gwTryPast => 'Past playtests';
+
+  @override
+  String get gwFeedbackHint => 'What happened and what did you expect?';
+
+  @override
+  String get gwReplay => 'Retest on a copy';
+
+  @override
+  String get gwSimulate => 'Simulate routes';
+
+  @override
+  String get gwRuns => 'Runs';
+
+  @override
+  String get gwBlocked => 'Blocked';
+
+  @override
+  String get gwMaySpoil => 'Includes unseen details';
+
+  @override
+  String get gwIndependent => 'Playtest progress is separate';
+
+  @override
+  String get rpGames => 'Branch gameplay';
+
+  @override
+  String get rpMakeGame => 'Design gameplay';
+
+  @override
+  String get rpGameHint =>
+      'Pick a playable draft from the workshop or design one for this conversation.';
+
+  @override
+  String get rpGameAllow => 'Enable on this branch';
+
+  @override
+  String get rpGameScope =>
+      'A copy of the draft runs here. Actions and public results stay on this branch and go to the GM on the next turn.';
+
+  @override
+  String get rpGameStop => 'Disable gameplay';
+
+  @override
+  String get rpGameStarted => 'Enabled';
+
+  @override
+  String get rpGameStopped => 'Disabled';
+
+  @override
+  String get rpGameReturn => 'Back to chat';
+
+  @override
+  String get rpGameError =>
+      'Couldn’t start. Your progress is safe. Check the draft in the workshop.';
+
+  @override
+  String get rpGameElsewhere => 'Progress has changed. Reopen branch gameplay.';
+
+  @override
+  String get rpGameOpening => 'For this conversation';
+
+  @override
+  String get gwTeam => 'Assistants';
+
+  @override
+  String get gwBudget => 'Request allowance';
+
+  @override
+  String get gwParallel => 'In parallel';
+
+  @override
+  String get gwTeamHelp =>
+      'For this project until exit. Each task reads a selected fragment and uses one request. Provider rates apply.';
+
+  @override
+  String get gwAuthorize => 'Allow requests';
+
+  @override
+  String get gwRevoke => 'Stop and revoke';
+
+  @override
+  String get gwConsumed => 'Started';
+
+  @override
+  String get gwLeft => 'Remaining';
+
+  @override
+  String get gwActive => 'Running';
+
+  @override
+  String get gwRole => 'Story direction';
+
+  @override
+  String get gwFixed => 'Scripted';
+
+  @override
+  String get gwGuided => 'Guided';
+
+  @override
+  String get gwFree => 'Freeform';
+
+  @override
+  String get gwRoleHint =>
+      'Applies in standard RP. Offline play follows local rules.';
+
+  @override
+  String get gwRoleBrief => 'GM guidance and limits';
+
+  @override
+  String get gwKnownEnds => 'Allowed endings, one per line';
+
+  @override
+  String get gwExtraEnds => 'Allow new endings';
+
+  @override
+  String get gwCue => 'Director';
+
+  @override
+  String get gwCueHelp =>
+      'With player permission, a matching phrase and all conditions trigger one director request per branch.';
+
+  @override
+  String get gwCueNotes => 'Director-only background';
+
+  @override
+  String get gwCuePermit =>
+      'Allow the director to use the current GM model. At most one extra request per trigger. Provider rates apply.';
+
+  @override
+  String get gwCueUnavailable =>
+      'Director unavailable. Keeping the current storyline.';
+
+  @override
+  String get gwEnding => 'Branch ending';
+
+  @override
+  String get gwCueKey => 'e.g. listen to the tape';
+
+  @override
+  String get gwCueLines => 'Visible changes for the GM, one per line';
+
+  @override
+  String get gwCueNew => 'Add a trigger';
+
+  @override
+  String get gwCueCheck =>
+      'Give each event a unique phrase and at least one visible change.';
+
+  @override
+  String get gwRoleOff => 'Follow the conversation';
+
+  @override
+  String get gwHostRequired => 'GM model required';
+
+  @override
+  String get gwHostOptional => 'GM model optional';
+
+  @override
+  String get gwHostMode => 'Standard RP';
+
+  @override
+  String get gwLocalMode => 'Offline play';
+
+  @override
+  String get gwHostStart => 'Start with GM';
+
+  @override
+  String get gwHostReady =>
+      'Starting loads the game. The current GM model runs when you send an action.';
+
+  @override
+  String get gwHostHint =>
+      'The GM advances the story. You can still read existing turns offline.';
+
+  @override
+  String get gwArt => 'Art requests';
+
+  @override
+  String get gwCommission => 'New request';
+
+  @override
+  String get gwArtName => 'Asset name';
+
+  @override
+  String get gwArtTarget => 'Scene';
+
+  @override
+  String get gwArtNote => 'Composition, lighting, clear space…';
+
+  @override
+  String get gwArtSubmit => 'Deliver';
+
+  @override
+  String get gwArtSent => 'Delivered';
+
+  @override
+  String get gwArtApplied => 'In use';
+
+  @override
+  String get gwArtCurrent => 'Use current image';
+
+  @override
+  String get gwArtPick => 'Choose file';
+
+  @override
+  String get gwArtCompare => 'Compare';
+
+  @override
+  String get gwArtClose => 'Close request';
+
+  @override
+  String get gwArtCancelHint =>
+      'Remove the request and its candidates. Installed artwork is kept.';
+
+  @override
+  String get gwArtApply => 'Use in project';
+
+  @override
+  String get gwArtRestore => 'Redeliver';
+
+  @override
+  String get gwArtDrafts => 'Candidates';
+
+  @override
+  String get gwArtDrop => 'Drop an image or choose a file';
+
+  @override
+  String get gwArtRef => 'Use as reference';
+
+  @override
+  String get gwArtUnref => 'Remove reference';
+
+  @override
+  String get gwArtNext => 'Open image studio';
+
+  @override
+  String get gwArtWorkshop => 'Open project';
+
+  @override
+  String get gwArtKeep => 'Include in delivery';
+
+  @override
+  String get gwArtTray =>
+      'Drop images here from history or the gallery, or choose a file.';
+
+  @override
+  String get gwArtUsage =>
+      'Reference images leave generation settings unchanged.';
+
+  @override
+  String get gwArtRefImages => 'References';
+
+  @override
+  String get gwArtCover => 'Cover';
+
+  @override
+  String get gwArtBanner => 'Banner';
+
+  @override
+  String get gwArtLogo => 'Logo';
+
+  @override
+  String get gwArtBackground => 'Background';
+
+  @override
+  String get gwArtPortrait => 'Portrait';
+
+  @override
+  String get gwArtExpression => 'Expression layer';
+
+  @override
+  String get gwArtStyle => 'Style guide';
+
+  @override
+  String get gwArtOther => 'Project asset';
+
+  @override
+  String get gwArtTrans => 'Transparent, uncropped canvas';
+
+  @override
+  String get gwArtNoTarget =>
+      'The scene no longer exists. Choose a new target.';
+
+  @override
+  String get gwArtOld => 'Current';
+
+  @override
+  String get gwArtPreview => 'Preview';
+
+  @override
+  String get gwArtWidth => 'Width';
+
+  @override
+  String get gwArtHeight => 'Height';
+
+  @override
+  String get rpPhoto => 'Illustrate scene';
+
+  @override
+  String get rpStill => 'Illustrate';
+
+  @override
+  String get rpPhotoMoment => 'Composition';
+
+  @override
+  String get rpPhotoAsk => 'Ask artist';
+
+  @override
+  String get rpPhotoInvite => 'Suggested scene';
+
+  @override
+  String get rpPhotoSuggested => 'Show scene suggestions';
+
+  @override
+  String get rpPhotoRequest => 'Request artwork';
+
+  @override
+  String get rpPhotoModel =>
+      'One model request for the composition only. No image generation.';
+
+  @override
+  String get rpPhotoPick => 'Use in this order';
+
+  @override
+  String get rpPhotoIntro => 'Choose an image or describe the moment.';
+
+  @override
+  String get rpPhotoSave => 'Keep candidates';
+
+  @override
+  String get rpPhotoWaiting => 'Composing';
+
+  @override
+  String get rpPhotoAdd => 'Add local images';
+
+  @override
+  String get rpPhotoSelect => 'Select images in order. Originals are kept.';
+
+  @override
+  String get rpPhotoDiscard => 'Remove candidate';
+
+  @override
+  String get rpPhotoProject => 'Add to project';
+
+  @override
+  String get rpPhotoCopy => 'Copy description';
+
+  @override
+  String get gwSoundLab => 'Sound & staging';
+
+  @override
+  String get gwAudioAmb => 'Ambience loop';
+
+  @override
+  String get gwAudioFx => 'Entrance cue';
+
+  @override
+  String get gwAudioVoice => 'Dialogue recording';
+
+  @override
+  String get gwAudioMusic => 'Music';
+
+  @override
+  String get gwAudioRemove => 'Detach';
+
+  @override
+  String get gwAudioPick => 'Choose audio';
+
+  @override
+  String get gwAudioPreview => 'Preview cue';
+
+  @override
+  String get gwAudioMissing => 'Audio unavailable. Text is still visible.';
+
+  @override
+  String get gwAudioMuted => 'Muted';
+
+  @override
+  String get gwAudioMute => 'Mute';
+
+  @override
+  String get gwAudioWake => 'Unmute';
+
+  @override
+  String get gwAudioStop => 'Skip cue';
+
+  @override
+  String get gwAudioRepeat => 'Replay';
+
+  @override
+  String get gwAudioSpeech => 'System narration';
+
+  @override
+  String get gwAudioVoiceHint =>
+      'Recordings take priority. Narration uses device voices.';
+
+  @override
+  String get gwAudioIntro =>
+      'Cues stay with this scene. Preview leaves progress unchanged.';
+
+  @override
+  String get wlBy => 'Byline';
+
+  @override
+  String get wlSubtitle => 'Subtitle';
+
+  @override
+  String get wlAbout => 'Synopsis';
+
+  @override
+  String get wlPreset => 'Jacket style';
+
+  @override
+  String get wlRecentTab => 'Recent';
+
+  @override
+  String get wlOrder => 'Date added';
+
+  @override
+  String get wlLength => 'Length';
+
+  @override
+  String get wlMoreChapters => 'All chapters';
+
+  @override
+  String get wlBookCount => 'books';
+
+  @override
+  String get wlGameCount => 'works';
+
+  @override
+  String get gwIntro => 'Overview';
+
+  @override
+  String get gwEditIntro => 'Edit details';
+
+  @override
+  String get gwDeskTools => 'Project settings';
+
+  @override
+  String get gwBlankPage => 'Add a page';
+
+  @override
+  String get gwDeskFocus => 'Collapse project sidebar';
+
+  @override
+  String get gwDeskExpand => 'Show project sidebar';
+
+  @override
+  String get gwFind => 'Search projects';
+
+  @override
+  String get gwWelcome => 'New game project';
+
+  @override
+  String get gwControls => 'Authoring tools';
+
+  @override
+  String get gwSections => 'Pages';
+
+  @override
+  String get gwViews => 'Player panels';
+
+  @override
+  String get gwCover => 'Cover & banner';
+
+  @override
+  String get gwStoryFlow => 'Story path';
+
+  @override
+  String get gwMediaAssets => 'Assets';
+
+  @override
+  String get gwBuild => 'Draft version';
+
+  @override
+  String get gwHiddenStart => 'Unexplored content hidden';
+
+  @override
+  String get gwStartStory => 'Opening';
+
+  @override
+  String get gwAddScene => 'New scene';
+
+  @override
+  String get gwPlot => 'Story & endings';
+
+  @override
+  String get gwScenes => 'Scenes';
+
+  @override
+  String get gwOptions => 'Choices';
+
+  @override
+  String get gwEditScene => 'Edit scene';
+
+  @override
+  String get gwReadScene => 'Preview scene';
+
+  @override
+  String get gwGoGraph => 'Back to map';
+
+  @override
+  String get gwNoOptions => 'End of scene';
+
+  @override
+  String get gwNoDestination => 'No destination';
+
+  @override
+  String get gwNextOption => 'Next match';
+
+  @override
+  String get gwPageCount => 'Scenes';
+
+  @override
+  String get gwEndCount => 'Endings';
+
+  @override
+  String get gwPathCount => 'Choices';
+
+  @override
+  String get gwChain => 'Branch map';
+
+  @override
+  String get gwReturnDesk => 'Back to workshop';
+
+  @override
+  String get gwExpandScene => 'Full image';
+
+  @override
+  String get gwTextView => 'Reading mode';
+
+  @override
+  String get gwStageView => 'Immersive mode';
+
+  @override
+  String get gwNarration => 'Narration';
+
+  @override
+  String get gwHistoryAt => 'Return to present';
+
+  @override
+  String get gwStep => 'Step';
+
+  @override
+  String get gwBind => 'Adjustable value';
+
+  @override
+  String get gwStatDisplay => 'Display only';
+
+  @override
+  String get gwShownIn => 'Show in';
+
+  @override
+  String get gwAnyScene => 'All scenes';
+
+  @override
+  String get gwGlyph => 'Panel icon';
+
+  @override
+  String get gwMarkDevice => 'Device';
+
+  @override
+  String get gwMarkJournal => 'Journal';
+
+  @override
+  String get gwMarkBox => 'Items';
+
+  @override
+  String get gwMarkClock => 'Clock';
+
+  @override
+  String get gwMarkMap => 'Map';
+
+  @override
+  String get gwMarkActor => 'Character';
+
+  @override
+  String get gwAdjustHelp =>
+      'Choose a player-visible value with both limits set.';
+
+  @override
+  String get gwStepUp => 'Increase';
+
+  @override
+  String get gwStepDown => 'Decrease';
+
+  @override
+  String get gwEditTemplate => 'Panel templates';
+
+  @override
+  String get gwSaveTemplate => 'Save as template';
+
+  @override
+  String get gwChooseTemplate => 'Add from template';
+
+  @override
+  String get gwTemplateValues => 'Bind values';
+
+  @override
+  String get gwTemplateReady => 'Panel template saved';
+
+  @override
+  String get gwTemplatePick => 'Choose a binding';
+
+  @override
+  String get gwNewSessionRules =>
+      'Changes apply to new games. Existing saves keep their rules.';
+
+  @override
+  String get gwPrevPage => 'Previous page';
+
+  @override
+  String get gwNextPage => 'Next page';
+
+  @override
+  String get gwArtEnlarge => 'Enlarge preview';
+
+  @override
+  String get gwArtArrange => 'Art direction';
+
+  @override
+  String get gwArtEdit => 'Edit brief';
+
+  @override
+  String get gwArtStage => 'Composite preview';
+
+  @override
+  String get gwArtPrompt => 'Copy art brief';
+
+  @override
+  String get gwArtNeutral => 'Hide story';
+
+  @override
+  String get gwArtUnveil => 'Reveal this brief';
+
+  @override
+  String get gwAddTrack => 'Add track';
+
+  @override
+  String get gwAudioSolo => 'Listen to track';
+
+  @override
+  String get gwReplaceTrack => 'Replace track';
+
+  @override
+  String get gwTakeOver => 'Take over';
+
+  @override
+  String get gwHandoff => 'Hand to designer';
+
+  @override
+  String get gwTryPause => 'Pause test';
+
+  @override
+  String get gwObserve => 'Watching';
+
+  @override
+  String get gwTryGoal => 'What do you want to test?';
+
+  @override
+  String get gwPreviewPoint => 'Mark an area or pick a control';
+
+  @override
+  String get gwPreviewIssue => 'Issues';
+
+  @override
+  String get gwPreviewEmpty => 'No playtest history yet';
+
+  @override
+  String get gwPreviewTrace => 'Show actions';
+
+  @override
+  String get gwPreviewReplayed => 'Restored before the issue';
+
+  @override
+  String get gwPreviewMismatch =>
+      'The game changed. Restored to the last matching step.';
+
+  @override
+  String get gwPreviewFlag => 'Mark issue';
+
+  @override
+  String get gwPreviewSummary => 'Playtest report';
+
+  @override
+  String get gwPreviewSession => 'Playtest';
+
+  @override
+  String get gwPreviewOrigin => 'Draft revision';
+
+  @override
+  String get gwPreviewFrozen => 'Playback and input paused';
+
+  @override
+  String get gwTryHandoffHint =>
+      'Share this playtest and its goal with the designer. Take over at any time.';
+
+  @override
+  String get gwTrialSend => 'Send feedback';
+
+  @override
+  String get gwTrialFixed => 'Verified fix';
+
+  @override
+  String get gwTrialRetry => 'Still an issue';
+
+  @override
+  String get gwTrialIncomplete => 'Some paths are untested';
+
+  @override
+  String get gwTrialSteps => 'Steps per run';
+
+  @override
+  String get gwTrialReach => 'Reached';
+
+  @override
+  String get gwTrialSave => 'Save and restore';
+
+  @override
+  String get gwTrialHold => 'Awaiting handoff';
+
+  @override
+  String get gwTrialIssueSaved => 'Saved to the test report';
+
+  @override
+  String get gwImageDeskTitle => 'How should this scene look?';
+
+  @override
+  String get gwImageDeskHint =>
+      'Plan the framing, light and variants. Submit the images you choose.';
+
+  @override
+  String get gwImageBrief => 'Plan assets';
+
+  @override
+  String get gwImageBriefHint => 'Specify size, use and composition';
+
+  @override
+  String get gwImageBriefAsk =>
+      'Read the project, focus and existing briefs. Plan the image, dimensions, alpha and composition for this scene. Do not duplicate briefs or generate images.';
+
+  @override
+  String get gwImageCheck => 'Check deliveries';
+
+  @override
+  String get gwImageCheckHint => 'Review scene bindings';
+
+  @override
+  String get gwImageCheckAsk =>
+      'Check the current project’s submitted art against scene references. Report missing or unused deliveries without revealing spoilers. Do not edit yet.';
+
+  @override
+  String get gwTryDeskTitle => 'Try the game together';
+
+  @override
+  String get gwTryDeskHint =>
+      'Review the goal and feedback for this run. Pause at any time.';
+
+  @override
+  String get gwTryDeskAsk =>
+      'Review goals and feedback in this playtest. After handoff, use player actions to test the goal and stop at issues. Distinguish tested and untested paths.';
+
+  @override
+  String get gwRouteName => 'Route name';
+
+  @override
+  String get gwRenameRoute => 'Rename route';
+
+  @override
+  String get gwRouteCount => 'routes';
+
+  @override
+  String get gwVisited => 'visits';
+
+  @override
+  String get gwRoutePrev => 'Previous step';
+
+  @override
+  String get gwRouteNext => 'Next step';
+
+  @override
+  String get gwTrail => 'Route album';
+
+  @override
+  String get gwHideLabels => 'Hide captions';
+
+  @override
+  String get gwShowLabels => 'Show captions';
+
+  @override
+  String get gwMainRoute => 'Beginning';
+
+  @override
+  String get gwForkPoint => 'Go to fork';
+
+  @override
+  String get gwRouteSave => 'Mark this point';
+
+  @override
+  String get gwArchived => 'Manual save';
+
+  @override
+  String get gwClearMark => 'Remove mark';
+
+  @override
+  String get rpBeginHere => 'Where does it begin?';
+
+  @override
+  String get rpBeginCompact => 'Begin here';
+
+  @override
+  String get rpInspector => 'Sidebar';
+
+  @override
+  String get rpMoveOut => 'Move to root';
+
+  @override
+  String get rpNewFolder => 'New folder';
+
+  @override
+  String get rpHero => 'Player';
+
+  @override
+  String get rpNobody => 'No player character';
+
+  @override
+  String get rpTicket => 'Tomorrow’s ferry';
+
+  @override
+  String get rpInn => 'Midnight inn';
+
+  @override
+  String get rpLetter => 'Two letters';
+
+  @override
+  String get rpTicketStart =>
+      'I wake on the pier, clutching a ticket for tomorrow’s ferry.';
+
+  @override
+  String get rpInnStart =>
+      'At midnight I take over an inn that only opens when it snows.';
+
+  @override
+  String get rpLetterStart =>
+      'Two letters arrived in the same hand. One invites me to a meeting. The other begs me to stay away.';
+
+  @override
+  String get rpBindTitle => 'Choose protagonist';
+
+  @override
+  String get rpBindHint => 'Play with a character from your library';
+
+  @override
+  String get rpCurrentLead => 'Playing as';
+
+  @override
+  String get rpPanelHint => 'Items, clues and status will appear as you play.';
+
+  @override
+  String get gwInspectLocal => 'Local checks';
+
+  @override
+  String get gwInspectScene =>
+      'Starting here checks this scene only. It does not prove a route from the opening.';
+
+  @override
+  String get gwInspectChanged => 'Draft changed · retest needed';
+
+  @override
+  String get gwInspectScope =>
+      'Check the controls, sound and visuals separately in the player.';
+
+  @override
+  String get gwInspectPath => 'Shortest observed route';
+
+  @override
+  String get gwInspectNoRun => 'No rehearsal yet';
+
+  @override
+  String get gwInspectRoll => 'Random choices';
+
+  @override
+  String get gwInspectBranch => 'Explore first';
+
+  @override
+  String get gwInspectFirst => 'First available';
+
+  @override
+  String get gwInspectSeed => 'Initial seed';
+
+  @override
+  String get gwInspectUnseen => 'Not visited';
+
+  @override
+  String get gwInspectPrevious => 'Previous run, same settings';
+
+  @override
+  String get gwInspectBlind => 'Blind play';
+
+  @override
+  String get gwInspectBlindHelp =>
+      'An independent player sees only the current text and choices. Each step uses one approved model request.';
+
+  @override
+  String get gwInspectContext =>
+      'Read the trial and goal for this project. Follow my notes and reproduce issues on a copy, keeping my progress.';
+
+  @override
+  String get gwInspectControl =>
+      'Read the trial I handed over, follow its goal and pause at the requested point.';
+
+  @override
+  String get gwInspectMissing => 'Review missing assets and entry points';
+
+  @override
+  String get gwInspectPathHint =>
+      'Starts at the opening. Unvisited routes may still be possible.';
+
+  @override
+  String get gwInspectCard => 'Playtest options';
+
+  @override
+  String get gwCheckSummary => 'Findings';
+
+  @override
+  String get gwCheckLinks => 'Connected scenes';
+
+  @override
+  String get gwCheckAssets => 'Media files';
+
+  @override
+  String get gwCheckValid => 'Connected';
+
+  @override
+  String get gwCheckLocked =>
+      'This condition cannot be met under current rules';
+
+  @override
+  String get gwCheckGoal => 'Reached an ending';
+
+  @override
+  String get gwCheckReveal => 'Reveal next';
+
+  @override
+  String get gwCheckStart => 'Run simulation';
+
+  @override
+  String get gwCheckLook => 'Start blind play';
+
+  @override
+  String get gwCheckControl => 'Adjust control';
+
+  @override
+  String get gwCheckForecast => 'Final values';
+
+  @override
+  String get gwCheckSpan => 'Range';
+
+  @override
+  String get gwCheckMean => 'Average';
+
+  @override
+  String get gwCheckCustom =>
+      'Check the custom interface and controls in a playtest';
+
+  @override
+  String get gwCheckRest => 'In progress';
+
+  @override
+  String get gwCheckReplay => 'Replay this route';
+
+  @override
+  String get gwPendingFeedback =>
+      'Feedback saved. Send the message to notify your designer.';
+
+  @override
+  String get gwPendingGoal => 'Send the goal in chat to start the playtest.';
+
+  @override
+  String get gwShareTitle => 'Share game';
+
+  @override
+  String get gwShareWrite => 'Save game package';
+
+  @override
+  String get gwShareCredit => 'Author credit (optional)';
+
+  @override
+  String get gwShareReceive => 'Import game';
+
+  @override
+  String get gwShareNew => 'Add to library';
+
+  @override
+  String get gwShareLaunch => 'Add and play';
+
+  @override
+  String get gwSharePatch => 'Install update';
+
+  @override
+  String get gwShareReplay => 'View game';
+
+  @override
+  String get gwShareReady => 'Already in your library';
+
+  @override
+  String get gwShareOwner => 'This copy is managed by your workshop.';
+
+  @override
+  String get gwShareUpgrade =>
+      'New games use this edition. Existing saves keep their original edition.';
+
+  @override
+  String get gwShareOlder => 'Your library already has a newer edition.';
+
+  @override
+  String get gwShareConflict =>
+      'This edition differs from the installed one. Nothing was replaced.';
+
+  @override
+  String get gwShareInvalid => 'The game package is incomplete or damaged';
+
+  @override
+  String get gwShareNeeds => 'This package needs a different launcher version';
+
+  @override
+  String get gwShareNeedsPC =>
+      'This custom interface needs the Windows launcher';
+
+  @override
+  String get gwShareLocal => 'Play offline in a compatible W.O.F launcher.';
+
+  @override
+  String get gwShareOptional => 'Play offline or opt in to model narration.';
+
+  @override
+  String get gwShareRequired =>
+      'Use your own host model. Requests begin when you send an action.';
+
+  @override
+  String get gwSharePublish => 'Also update this library on save';
+
+  @override
+  String get gwSharePrivate => 'Play content only';
+
+  @override
+  String get gwShareOmit =>
+      'Excludes notes, designer chats, accounts and saves.';
+
+  @override
+  String get gwShareParts => 'Script and media included';
+
+  @override
+  String get gwSharePicture => 'images';
+
+  @override
+  String get gwShareSound => 'audio clips';
+
+  @override
+  String get gwSharePreparing => 'Preparing the game…';
+
+  @override
+  String get gwShareDone => 'Game package saved';
+
+  @override
+  String get gwShareWriteError =>
+      'Unable to save. Check the folder and free space.';
+
+  @override
+  String get gwShareReadError => 'Cannot read the file. Choose another file.';
+
+  @override
+  String get gwShareCheck =>
+      'Check the opening, rules and media before exporting.';
+
+  @override
+  String get gwShareNoModel => 'Set up a host model from the library.';
+
+  @override
+  String get csActions => 'Game actions';
+
+  @override
+  String get csReplies => 'Model replies';
+
+  @override
+  String get csUndated =>
+      'Earlier actions without dates are outside the calendar';
+
+  @override
+  String get csTask => 'Delegated tasks';
+
+  @override
+  String get csUsageUnknown => 'Usage not reported';
+
+  @override
+  String get gwWorld => 'World & cast';
+
+  @override
+  String get gwWorldHint => 'Find a name, keyword or passage…';
+
+  @override
+  String get gwWorldCast => 'characters';
+
+  @override
+  String get gwWorldCount => 'entries';
+
+  @override
+  String get gwWorldAdd => 'New entry';
+
+  @override
+  String get gwWorldTrigger => 'Triggers';
+
+  @override
+  String get gwWorldTest => 'Test triggers';
+
+  @override
+  String get gwWorldScene => 'Setting';
+
+  @override
+  String get gwWorldChoose => 'Link characters & entities';
+
+  @override
+  String get gwWorldLink => 'Linked books';
+
+  @override
+  String get gwWorldStore => 'Copy to library';
+
+  @override
+  String get gwWorldImport => 'Import lorebook';
+
+  @override
+  String get gwWorldAttach => 'Link';
+
+  @override
+  String get gwWorldDetach => 'Unlink';
+
+  @override
+  String get gwWorldLinked => 'Linked';
+
+  @override
+  String get gwWorldMine => 'Local entries';
+
+  @override
+  String get gwWorldNone => 'No entries yet';
+
+  @override
+  String get gwWorldStart =>
+      'Add a character or location, or link a book from your library.';
+
+  @override
+  String get gwWorldViews => 'Card view';
+
+  @override
+  String get gwWorldRows => 'List & bulk actions';
+
+  @override
+  String get gwWorldType => 'Edit categories';
+
+  @override
+  String get gwWorldEmpty => 'No lorebooks in your library';
+
+  @override
+  String get gwWorldPlayer => 'Play as this character';
+
+  @override
+  String get gwWorldNPC => 'Clear player role';
+
+  @override
+  String get gwWorldCastEmpty => 'Your cast library is empty';
+
+  @override
+  String get gwWorldLocalize => 'Keep a local copy';
+
+  @override
+  String get gwWorldPin => 'Pinned version';
+
+  @override
+  String get gwWorldChanged => 'Library changes';
+
+  @override
+  String get gwWorldMissing => 'Original removed. Local copy kept.';
+
+  @override
+  String get gwWorldAdopt => 'Apply changes';
+
+  @override
+  String get gwWorldConfirm => 'Delete the selected entries?';
+
+  @override
+  String get gwWorldNoMatch => 'No match';
+
+  @override
+  String get gwWorldHit => 'Matched';
+
+  @override
+  String get gwWorldContext => 'Include recent story text';
+
+  @override
+  String get gwWorldRecursive => 'Recursive matches';
+
+  @override
+  String get gwWorldDepth => 'Scan depth';
+
+  @override
+  String get gwWorldBudget => 'Token budget · 0 for unlimited';
+
+  @override
+  String get gwWorldInput =>
+      'Enter an action to test which entries will activate…';
+
+  @override
+  String get gwWorldTry => 'Text adventure rehearsal';
+
+  @override
+  String get gwWorldTryHint => 'Local matches only. No model calls or saves.';
+
+  @override
+  String get gwWorldTransfer => 'Choose a destination book';
+
+  @override
+  String get gwWorldCopied => 'Saved to library';
+
+  @override
+  String get gwWorldFileError =>
+      'Could not read this lorebook. Check the file format and entries.';
+
+  @override
+  String get gwWorldEditImage => 'Change artwork';
+
+  @override
+  String get gwWorldRemoveImage => 'Remove artwork';
+
+  @override
+  String get gwWorldCreate => 'Make a game from this book';
+
+  @override
+  String get gwWorldBooks => 'Lorebooks';
+
+  @override
+  String get gwWorldNew => 'New lorebook';
+
+  @override
+  String get gwWorldShowSource => 'Open original';
+
+  @override
+  String get gwWorldGroup => 'Ungrouped';
+
+  @override
+  String get gwWorldShelfHint => 'Find a title or entry…';
+
+  @override
+  String get gwWorldCatalog => 'Library';
+
+  @override
+  String get gwWorldStored => 'Linked';
+
+  @override
+  String get gwWorldEntry => 'Lore entry';
+
+  @override
+  String get gwWorldPicture => 'Choose project artwork';
+
+  @override
+  String get gwWorldBookTitle => 'Lorebook title';
+
+  @override
+  String get gwWorldDraft => 'Link only what this project uses.';
+
+  @override
+  String get gwWorldBrowse => 'Open cast library';
+
+  @override
+  String get gwWorldLocate => 'Open library';
+
+  @override
+  String get gwShelfCast => 'Cast library';
+
+  @override
+  String get gwShelfCastNew => 'New character';
+
+  @override
+  String get gwShelfCastFile => 'Import cast';
+
+  @override
+  String get gwShelfLoose => 'Loose entries';
+
+  @override
+  String get gwShelfAudio => 'Audio';
+
+  @override
+  String get gwShelfCastLinked => 'Cast';
+
+  @override
+  String get gwShelfFolder => 'New folder';
+
+  @override
+  String get gwShelfFolderName => 'Folder name';
+
+  @override
+  String get gwShelfDescription => 'Description';
+
+  @override
+  String get gwShelfPack => 'Multimedia pack';
+
+  @override
+  String get gwShelfExtra => 'Manage backdrops, sound and cast with the book';
+
+  @override
+  String get gwShelfRemove => 'Delete this lorebook?';
+
+  @override
+  String get gwShelfRemoveInfo =>
+      'Entries move to Loose entries. Media in the book will be deleted. Copies linked to games are kept.';
+
+  @override
+  String get gwShelfPick => 'Link to a game';
+
+  @override
+  String get gwShelfUsed => 'linked projects';
+
+  @override
+  String get gwShelfNoMatch => 'No matching lorebooks';
+
+  @override
+  String get gwShelfDrop => 'Drop a lorebook here';
+
+  @override
+  String get gwShelfMove => 'Move to folder';
+
+  @override
+  String get gwShelfKeep => 'Save to cast library';
+
+  @override
+  String get gwShelfIcon => 'More actions';
+
+  @override
+  String get gwShelfIntoGeneral => 'Move to loose entries';
+
+  @override
+  String get gwSoundAmbient => 'Looping ambience';
+
+  @override
+  String get gwSoundShort => 'Scene effects';
+
+  @override
+  String get gwSoundLoop => 'Music';
+
+  @override
+  String get gwSoundLoad => 'Import audio';
+
+  @override
+  String get gwSoundLookup => 'Find a sound…';
+
+  @override
+  String get gwSoundBase => 'Built-in & global';
+
+  @override
+  String get gwSoundCustom => 'Local imports';
+
+  @override
+  String get gwSoundScope =>
+      'Every adventure can use global audio. Local imports are enabled per story.';
+
+  @override
+  String get gwSoundUsed => 'Add to scene';
+
+  @override
+  String get gwSoundUse => 'Use';
+
+  @override
+  String get gwSoundOff => 'Mute';
+
+  @override
+  String get gwSoundOn => 'Unmute';
+
+  @override
+  String get gwSoundPreview => 'Preview';
+
+  @override
+  String get gwSoundStop => 'Stop preview';
+
+  @override
+  String get gwSoundEmpty => 'No sounds yet';
+
+  @override
+  String get gwSoundLess => 'Show less';
+
+  @override
+  String get gwSoundAll => 'View all';
+
+  @override
+  String get gwSoundAdd => 'Choose a game and scene';
+
+  @override
+  String get gwSoundNoGame => 'Create a scene in the workshop first.';
+
+  @override
+  String get gwSoundFailed =>
+      'Could not add this sound. Check its source file.';
+
+  @override
+  String get gwSoundAttached => 'Added to scene';
+
+  @override
+  String get gwSoundReady => 'Plays once on entry';
+
+  @override
+  String get gwSoundReplace => 'Replace the current track';
+
+  @override
+  String get gwSoundTitle => 'Clip name';
+
+  @override
+  String get gwSoundKind => 'Playback';
+
+  @override
+  String get gwSoundNote => 'Note (optional)';
+
+  @override
+  String get gwSoundHint => 'For example, rain on the lantern room';
+
+  @override
+  String get gwShelfExpand => 'Add media and characters';
+
+  @override
+  String get gwShelfExpanded => 'Scenes, sounds and characters enabled';
+
+  @override
+  String get gwRoleBasics => 'Entry';
+
+  @override
+  String get gwRoleRules => 'Triggers';
+
+  @override
+  String get gwRoleArt => 'Artwork';
+
+  @override
+  String get gwRoleProfile => 'Profile';
+
+  @override
+  String get gwRoleIdentity => 'Identity and relationships';
+
+  @override
+  String get gwRoleVoice => 'Speech style';
+
+  @override
+  String get gwRoleLook => 'Appearance and art notes';
+
+  @override
+  String get gwRolePlay => 'Roleplaying cues';
+
+  @override
+  String get gwRoleStore => 'Also save to characters and entities';
+
+  @override
+  String get gwRoleCopy =>
+      'Save a separate profile to reuse in other projects.';
+
+  @override
+  String get gwRoleName => 'e.g. Nora or Northbank Light';
+
+  @override
+  String get gwRoleArtNote =>
+      'Shown on the entry card and included in the game package.';
+
+  @override
+  String get gwActionBox => 'Action box';
+
+  @override
+  String get gwActionOptions => 'Ways to trigger';
+
+  @override
+  String get gwActionCommand => 'Dialogue phrase';
+
+  @override
+  String get gwActionExact => 'Match this exact line';
+
+  @override
+  String get gwActionBatch => 'Allow quantities';
+
+  @override
+  String get gwActionBatchHelp =>
+      'Scale changes and duration by quantity. Use deltas only, without dice or assignments.';
+
+  @override
+  String get gwActionTimer => 'Schedule once';
+
+  @override
+  String get gwActionMinute => 'Game minute';
+
+  @override
+  String get gwActionTimerHelp =>
+      'Try once when due. Requires an instant action that stays here.';
+
+  @override
+  String get gwActionType => 'Enter a phrase or choose an action';
+
+  @override
+  String get gwActionUnknown => 'No unique match. Choose an action below.';
+
+  @override
+  String get gwActionQuantity => 'Quantity';
+
+  @override
+  String get gwActionApply => 'Confirm action';
+
+  @override
+  String get gwFocusPanel => 'Expand on stage';
+
+  @override
+  String get gwUnfocusPanel => 'Return to story';
+
+  @override
+  String get gwPanelIcon => 'Change panel icon';
+
+  @override
+  String get gwPanelOriginal => 'Use project icon';
+
+  @override
+  String get gwPlayPause => 'Pause game';
+
+  @override
+  String get gwPlayResume => 'Resume game';
+
+  @override
+  String get gwPlayLeave => 'Leave game';
+
+  @override
+  String get gwPlaySafe => 'Progress saved automatically';
+
+  @override
+  String get gwPlayMemo => 'Save note';
+
+  @override
+  String get gwActionHeld => 'Current';
+
+  @override
+  String get rpCastEmpty => 'No characters or props yet';
+
+  @override
+  String get rpCastHint =>
+      'Add portraits and poses to reuse a character or prop across stories.';
+
+  @override
+  String get rpStCard => 'Import Tavern card';
+
+  @override
+  String get rpStPreset => 'Import Tavern preset';
+
+  @override
+  String rpOpenerCount(Object count) {
+    return '$count openings';
+  }
+
+  @override
+  String get rpStatusPrompt => 'Status prompt';
+
+  @override
+  String get rpPresetModules => 'Edit prompt modules';
+
+  @override
+  String rpModuleCount(Object count) {
+    return 'Modules $count';
+  }
+
+  @override
+  String get rpNeedModel => 'Set up a Pi model first';
+
+  @override
+  String get rpImportStory => 'Import story or text';
+
+  @override
+  String get rpImportStoryHint =>
+      'Open a story or start an RP from text or Markdown';
+
+  @override
+  String get rpInvalidStory =>
+      'No readable story found. Check the file format.';
+
+  @override
+  String rpOmittedAssets(Object count) {
+    return '$count assets left out of the file';
+  }
+
+  @override
+  String rpMissingAssets(Object count) {
+    return '$count assets could not be restored';
+  }
+
+  @override
+  String get rpAssetLimit =>
+      'Files may be missing, damaged or over the limit. The story text is intact. Media limits are 12 MB per file and 40 MB in total.';
+
+  @override
+  String get rpBranchShare =>
+      'Share this value with new mechanics on this route';
+
+  @override
+  String get rpBranchNew => 'Request a mechanic';
+
+  @override
+  String get rpBranchTitle => 'Host proposal';
+
+  @override
+  String get rpBranchDecline => 'Decline';
+
+  @override
+  String get rpBranchPrompt => 'What would you like to add to this route?';
+
+  @override
+  String get rpBranchContext => 'Only this brief and these values will be sent';
+
+  @override
+  String get rpBranchPrivate =>
+      'Only your brief is sent. Chat and project files stay here.';
+
+  @override
+  String get rpBranchCost =>
+      'One model request at your provider’s rates. Progress is saved only when you apply the result.';
+
+  @override
+  String get rpBranchApprove => 'Allow once';
+
+  @override
+  String get rpBranchWaiting => 'Designing and checking the result…';
+
+  @override
+  String get rpBranchInvalid =>
+      'The design failed validation. Edit the brief and try again. Progress is unchanged.';
+
+  @override
+  String get rpBranchFailed =>
+      'Request failed. Check your connection or change models. Progress is unchanged.';
+
+  @override
+  String get rpBranchReview =>
+      'Preview actions are discarded. Apply to this route only. Return to this point on the timeline at any time.';
+
+  @override
+  String get rpBranchApply => 'Apply to this route';
+
+  @override
+  String get rpBranchLive => 'Route preview';
+
+  @override
+  String get rpBranchNoModel => 'Add a model in Settings → Models & APIs.';
+
+  @override
+  String get gwUnreadableProjects => 'Some drafts could not be opened';
+
+  @override
+  String get gwUnreadableDetail =>
+      'The original records are intact. Copy these project IDs to check your backup. You can keep editing other projects.';
+
+  @override
+  String get wlVisited => 'Timeline points';
+
+  @override
+  String get wlEndings => 'Endings found';
+
+  @override
+  String get wlViewHistory => 'Timeline & saves';
+
+  @override
+  String get wlViewStory => 'Original conversation';
+
+  @override
+  String get wlPlayingOn => 'Current save';
+
+  @override
+  String get wlNewOn => 'New game';
+
+  @override
+  String get wlLastVisit => 'Last stop';
+
+  @override
+  String get wlVisitedPictures => 'Illustrations';
+
+  @override
+  String get gwSecretEnd => 'Secret ending';
+
+  @override
+  String get gwSecretEndHint =>
+      'Keep the total hidden until this ending is found';
+
+  @override
+  String get gwStatLinks => 'Linked rules';
+
+  @override
+  String get gwPanelPreview => 'Panel preview';
+
+  @override
+  String get gwPanelInitial => 'Set starting values';
+
+  @override
+  String get gwGoToPanel => 'Edit panel';
+
+  @override
+  String get gwOpenBounds => 'No limits';
+
+  @override
+  String get gwInitialStats => 'Starting values';
+
+  @override
+  String get wlWorldlineBusy =>
+      'Wait for this turn to finish before opening the timeline';
+
+  @override
+  String get gwFirstIdea => 'Where would you like to start?';
+
+  @override
+  String get gwDraftWorldHint => 'People, ties and rules';
+
+  @override
+  String get gwDraftWorldAsk =>
+      'Help me design a place, two characters and one rule of the world that changes their relationship. Discuss the idea before adding entries.';
+
+  @override
+  String get gwDraftShop => 'Build a shop';
+
+  @override
+  String get gwDraftShopHint => 'Items, stock and sales';
+
+  @override
+  String get gwDraftShopAsk =>
+      'Design a working shop. Let me edit product images, prices, stock and availability in the workshop. Players should find purchases in their inventory.';
+
+  @override
+  String get gwDraftSide => 'Design a sidebar';
+
+  @override
+  String get gwDraftSideHint => 'Show relevant player stats';
+
+  @override
+  String get gwDraftSideAsk =>
+      'Design a collapsible in-game sidebar with me. First identify the information players need most often, then plan the layout and controls.';
+
+  @override
+  String get roleSetLead => 'Make lead';
+
+  @override
+  String get roleJoin => 'Add to story';
+
+  @override
+  String get roleJoined => 'In cast';
+
+  @override
+  String get roleCast => 'Characters';
+
+  @override
+  String get roleCharacter => 'Character';
+
+  @override
+  String get roleProps => 'Objects';
+
+  @override
+  String get roleEntered => 'In story';
+
+  @override
+  String get rolePortraits => 'With art';
+
+  @override
+  String get roleSearch => 'Search names, profiles or stage IDs';
+
+  @override
+  String get roleFindNone => 'No matching characters or objects';
+
+  @override
+  String get rolePOV => 'Point of view';
+
+  @override
+  String get roleDelete => 'Remove from the library?';
+
+  @override
+  String get roleDeleteHint =>
+      'Linked stories and world books will lose this reference.';
+
+  @override
+  String get roleActive => 'Current story';
+
+  @override
+  String get roleOpen => 'Back to story';
+
+  @override
+  String get roleNoCast => 'No cast selected';
+
+  @override
+  String get roleNoLead => 'No lead';
+
+  @override
+  String get roleLead => 'Lead';
+
+  @override
+  String get roleOthers => 'Cast';
+
+  @override
+  String get rolePack => 'Export character';
+
+  @override
+  String get roleResize => 'Drag to resize, double-click to reset';
+
+  @override
+  String get roleIdentity => 'Profile';
+
+  @override
+  String get roleStage => 'Stage & dialogue';
+
+  @override
+  String get rolePicture => 'Avatar';
+
+  @override
+  String get roleInitial => 'Initial';
+
+  @override
+  String get roleChangePicture => 'Choose avatar';
+
+  @override
+  String get roleFromSprite => 'Use sprite';
+
+  @override
+  String get roleReframe => 'Frame';
+
+  @override
+  String get roleArt => 'Sprite';
+
+  @override
+  String get roleStageId => 'Stage ID';
+
+  @override
+  String get roleAuto => 'Auto';
+
+  @override
+  String get roleKind => 'Type';
+
+  @override
+  String get roleNewDefault => 'Lead in new stories';
+
+  @override
+  String get roleShort => 'Short introduction';
+
+  @override
+  String get roleBriefHint => 'On cards and lists';
+
+  @override
+  String get roleProfile => 'Character profile';
+
+  @override
+  String get roleProfileHint =>
+      'Appearance, personality, history and belongings';
+
+  @override
+  String get rolePOVHint => 'Only when playing as this character';
+
+  @override
+  String get rolePOVExample =>
+      'Describe what I see in the second person. Leave my choices to me.';
+
+  @override
+  String get roleColor => 'Dialogue color';
+
+  @override
+  String get roleNameplate => 'Nameplate';
+
+  @override
+  String get roleNameplateHint => 'Main channel · Dispatcher';
+
+  @override
+  String get roleFixedArt => 'Illustration details';
+
+  @override
+  String get roleFixedHint => 'Features to keep consistent in illustrations';
+
+  @override
+  String get rolePreview => 'Live preview';
+
+  @override
+  String get roleBackClear => 'Grid';
+
+  @override
+  String get roleBackDark => 'Stage';
+
+  @override
+  String get roleBust => 'Portrait';
+
+  @override
+  String get roleBustFocus => 'Focus';
+
+  @override
+  String get roleBustZoom => 'Zoom';
+
+  @override
+  String get rolePreviewAvatar => 'Avatar preview';
+
+  @override
+  String get roleNoArt => 'No sprite yet';
+
+  @override
+  String get roleImport => 'Add sprite';
+
+  @override
+  String get roleSlots => 'Position';
+
+  @override
+  String get roleArtSize => 'Scale';
+
+  @override
+  String get roleFlip => 'Flip';
+
+  @override
+  String get roleFlipped => 'Flipped';
+
+  @override
+  String get roleProp => 'Object';
+
+  @override
+  String get roleGiant => 'Wide';
+
+  @override
+  String get roleVariants => 'Variants';
+
+  @override
+  String get roleLayers => 'Layered';
+
+  @override
+  String get roleFlats => 'Full image';
+
+  @override
+  String get roleBodyLayers => 'Body poses · 1:1 base';
+
+  @override
+  String get roleKeepCanvas => 'Keeps canvas and position';
+
+  @override
+  String get roleAddPose => 'Add pose';
+
+  @override
+  String get roleFaceLayers => 'Expressions';
+
+  @override
+  String get roleFaceHint => 'Override per pose';
+
+  @override
+  String get roleAddFace => 'Add face';
+
+  @override
+  String get roleTrim => 'Trims transparent edges';
+
+  @override
+  String get roleEditCue => 'Select an image to edit its cue';
+
+  @override
+  String get roleAddArt => 'Add image';
+
+  @override
+  String get rolePose => 'Pose';
+
+  @override
+  String get roleFace => 'Expression';
+
+  @override
+  String get roleLook => 'State';
+
+  @override
+  String get roleCalm => 'Calm';
+
+  @override
+  String get roleReplaceHead => 'Replace override';
+
+  @override
+  String get roleAddHead => 'Set override';
+
+  @override
+  String get roleClearHead => 'Clear override';
+
+  @override
+  String get roleOwn => 'Custom';
+
+  @override
+  String get roleStateKey => 'State key';
+
+  @override
+  String get roleLabel => 'Display name';
+
+  @override
+  String get roleWhen => 'When to show';
+
+  @override
+  String get roleWhenHint => 'For example, on hearing a familiar voice';
+
+  @override
+  String get roleCue => 'Cue';
+
+  @override
+  String get roleClearSlot => 'Select again to clear';
+
+  @override
+  String get roleCrop => 'Frame avatar';
+
+  @override
+  String get roleCropHint => 'Drag to position. Scroll to zoom.';
+
+  @override
+  String get roleCardAvatar => 'Profile card';
+
+  @override
+  String get roleSmallAvatar => 'Sidebar';
+
+  @override
+  String get roleUseCrop => 'Apply';
+
+  @override
+  String get roleMirrored => 'Mirrored';
+
+  @override
+  String roleStacked(int pose, int face) {
+    return 'Layered · $pose × $face';
+  }
+
+  @override
+  String roleFlatCount(int count) {
+    return 'Full images · $count';
+  }
+
+  @override
+  String get roleAnchorLT => 'Top L';
+
+  @override
+  String get roleAnchorLM => 'Mid L';
+
+  @override
+  String get roleAnchorLB => 'Low L';
+
+  @override
+  String get roleAnchorRT => 'Top R';
+
+  @override
+  String get roleAnchorRM => 'Mid R';
+
+  @override
+  String get roleAnchorRB => 'Low R';
+
+  @override
+  String get roleAnchorMid => 'Mid';
+
+  @override
+  String get rpMixerTitle => 'Soundscape';
+
+  @override
+  String get rpFadeAudio => 'Fade all';
+
+  @override
+  String get rpAudioDesk => 'Sound library';
+
+  @override
+  String get rpAmbience => 'Ambience';
+
+  @override
+  String get rpEffects => 'Effects';
+
+  @override
+  String get rpStopSound => 'Stop';
+
+  @override
+  String get rpAudioTracks => 'Story';
+
+  @override
+  String get rpSoundStack => 'Add layer';
+
+  @override
+  String get rpSoundEdit => 'Cue notes';
+
+  @override
+  String get rpSoundHint => 'When should this sound play?';
+
+  @override
+  String get rpRemoveTrack => 'Remove this track?';
+
+  @override
+  String get rpFilterNatural => 'Original';
+
+  @override
+  String get rpFilterSoft => 'Muffled';
+
+  @override
+  String get rpFilterRadio => 'Radio';
+
+  @override
+  String get rpFilterEcho => 'Echo';
+
+  @override
+  String get rpAmbNature => 'Weather';
+
+  @override
+  String get rpAmbIndoor => 'Interiors & fantasy';
+
+  @override
+  String get rpAmbCity => 'City & transit';
+
+  @override
+  String get rpAmbTension => 'Suspense & sci-fi';
+
+  @override
+  String get rpFxRoom => 'Doors & steps';
+
+  @override
+  String get rpFxItems => 'Clues & items';
+
+  @override
+  String get rpFxHaunt => 'Apparitions';
+
+  @override
+  String get rpFxAction => 'Action & wilds';
+
+  @override
+  String get rpFxTech => 'Tech & daily life';
+
+  @override
+  String get rpFxCheck => 'Checks & events';
+
+  @override
+  String rpTrackCount(int count) {
+    return '$count tracks';
+  }
+
+  @override
+  String get rpAudioBase => 'Built-in';
+
+  @override
+  String get rpAudioTint => 'Filter';
+
+  @override
+  String get rpAudioLocal => 'Local';
+
+  @override
+  String get rpAudioUse => 'Play music';
+
+  @override
+  String get rpStageTitle => 'Visual stage';
+
+  @override
+  String rpStageContents(int cast, int pictures) {
+    return '$cast on file · $pictures scenes';
+  }
+
+  @override
+  String get rpStageClear => 'Clear stage';
+
+  @override
+  String get rpStageGallery => 'Scene gallery';
+
+  @override
+  String get rpStageAssets => 'From the cast library';
+
+  @override
+  String get rpCastManage => 'Manage';
+
+  @override
+  String get rpCastPlain => 'Text profile';
+
+  @override
+  String get rpStageOut => 'Exit stage';
+
+  @override
+  String get rpStageShow => 'Show on stage';
+
+  @override
+  String get rpStageLive => 'On stage';
+
+  @override
+  String get rpStageProps => 'Props';
+
+  @override
+  String get rpStageSets => 'Scenes';
+
+  @override
+  String get rpStageNewProp => 'New local prop';
+
+  @override
+  String get rpStageNewPerson => 'New local character';
+
+  @override
+  String get rpStageLiveFx => 'Preview';
+
+  @override
+  String get rpStageReveal => 'Reveal';
+
+  @override
+  String get rpStageLook => 'Style';
+
+  @override
+  String get rpStageEffect => 'Motion';
+
+  @override
+  String get rpStyleNatural => 'Original';
+
+  @override
+  String get rpStyleSilhouette => 'Silhouette';
+
+  @override
+  String get rpStyleComms => 'Signal';
+
+  @override
+  String get rpStyleGlitch => 'Glitch';
+
+  @override
+  String get rpStyleMemory => 'Memory';
+
+  @override
+  String get rpStyleLight => 'Backlit';
+
+  @override
+  String get rpFxRecoil => 'Recoil';
+
+  @override
+  String get rpFxNod => 'Nod';
+
+  @override
+  String get rpFxTense => 'Tremble';
+
+  @override
+  String get rpFxLoom => 'Approach';
+
+  @override
+  String get rpFxHit => 'Flash';
+
+  @override
+  String get rpFxStartle => 'Startle';
+
+  @override
+  String get rpFxFlash => 'Appear';
+
+  @override
+  String get rpFxVanish => 'Dissolve';
+
+  @override
+  String get rpStageFade => 'Fade in';
+
+  @override
+  String get rpStageBlack => 'Cut to black';
+
+  @override
+  String get rpStageBlur => 'Blur';
+
+  @override
+  String get rpStageSharp => 'Remove blur';
+
+  @override
+  String get rpStageHide => 'Hide background';
+
+  @override
+  String get rpStageImport => 'Import background';
+
+  @override
+  String get rpStageLabel => 'Name';
+
+  @override
+  String get rpStageSceneName => 'Scene name';
+
+  @override
+  String get rpStageMood => 'Atmosphere';
+
+  @override
+  String get rpStageMoodHint => 'A corridor at night with a blinking red light';
+
+  @override
+  String get rpStageBind => 'Layered sprite';
+
+  @override
+  String get rpStageBindHint =>
+      'Use matching transparent canvases for poses and faces to keep them aligned.';
+
+  @override
+  String get rpStageCreation => 'Create & edit';
+
+  @override
+  String get rpStageEmptyArt => 'No images yet';
+
+  @override
+  String get rpStageImportImage => 'Choose image';
+
+  @override
+  String get rpStageRemove => 'Remove from this story?';
+
+  @override
+  String get rpStageEdit => 'Edit and import images';
+
+  @override
+  String get rpStageFilters => 'Category';
+
+  @override
+  String get rpStageCastFrom => 'Choose from library';
+
+  @override
+  String get rpStageAssetId => 'State ID';
+
+  @override
+  String get rpStageAssetNote => 'Cue notes';
+
+  @override
+  String get rpStageTarget => 'Target';
+
+  @override
+  String get gwDirectorHost => 'GM & endings';
+
+  @override
+  String get gwDirectorActors => 'Witnesses';
+
+  @override
+  String get gwDirectorWho =>
+      'Names of witnesses. Leave blank for the GM to decide.';
+
+  @override
+  String get gwDirectorLimit => 'Stat limits';
+
+  @override
+  String get gwDirectorAddLimit => 'Add condition';
+
+  @override
+  String get gwDirectorTrigger => 'Trigger phrase';
+
+  @override
+  String get gwDirectorNoEnd => 'Leave blank for open-ended play';
+
+  @override
+  String get gwDirectorPlan =>
+      'The manager looks for a replacement when Zhou misses his shift.';
+
+  @override
+  String get gwDirectorNotice => 'A note appears under the door.';
+
+  @override
+  String get gwDirectorLimitsHelp =>
+      'Set at least one bound per condition. The minimum cannot exceed the maximum.';
+
+  @override
+  String get gwRuleRange => 'The minimum must not exceed the maximum.';
+
+  @override
+  String get gwBackdropGuide =>
+      'Preview the reading view by selecting an image. Copy its cue to use it in a story.';
+
+  @override
+  String get gwBackdropImport => 'Import backdrop';
+
+  @override
+  String get gwBackdropEmpty => 'No backdrops yet';
+
+  @override
+  String get gwBackdropFirst =>
+      'Import a landscape image to preview it behind the text.';
+
+  @override
+  String get gwBackdropNote => 'Scene cue for the GM';
+
+  @override
+  String get gwBackdropHint =>
+      'Describe the mood or when to switch to this scene';
+
+  @override
+  String get gwBackdropEdit => 'Edit backdrop';
+
+  @override
+  String get gwBackdropPreview => 'Reading preview';
+
+  @override
+  String get gwBackdropTag => 'Copy scene cue';
+
+  @override
+  String get gwAssetCopied => 'Cue copied';
+
+  @override
+  String get gwBackdropDefault => 'Opening scene';
+
+  @override
+  String get gwBackdropClear => 'Clear opening scene';
+
+  @override
+  String get gwBackdropDim => 'Shade';
+
+  @override
+  String get gwBackdropBlur => 'Blur';
+
+  @override
+  String get gwBackdropText => 'Preview text';
+
+  @override
+  String get gwBackdropLookup => 'Search names or notes…';
+
+  @override
+  String get gwBackdropMissing => 'Backdrop unavailable';
+
+  @override
+  String get gwBackdropNoteEmpty => 'This is where the story begins.';
+
+  @override
+  String get gwAssetUnfile => 'Drop here to move out of this folder';
+
+  @override
+  String get gwAssetNoMatch => 'No matching assets';
+
+  @override
+  String get gwAudioModified => 'Modified';
+
+  @override
+  String get gwAudioUser => 'My sounds';
+
+  @override
+  String get gwAudioReplace => 'Replace file';
+
+  @override
+  String get gwAudioReplaced => 'Replaced';
+
+  @override
+  String get gwAudioRestore => 'Restore defaults';
+
+  @override
+  String get gwAudioRestoreRemoved => 'Restore hidden tracks';
+
+  @override
+  String get gwAudioDb => 'Gain';
+
+  @override
+  String get gwAudioNormalize => 'Normalize volume';
+
+  @override
+  String get gwAudioNormalizeHint =>
+      'Match levels before applying track gain for playback and previews. Ambience uses −18 dBFS. Music and effects use −15 dBFS.';
+
+  @override
+  String get gwAudioSource => 'Source';
+
+  @override
+  String get gwAudioCopyTag => 'Copy cue';
+
+  @override
+  String get gwAudioHide => 'Hide from library';
+
+  @override
+  String get gwAudioPreviewing => 'Previewing';
+
+  @override
+  String get gwAudioNote => 'Playback cue';
+
+  @override
+  String get gwAssetCastHint =>
+      'Linked stories use these portraits and profiles.';
+
+  @override
+  String get gwAssetCastEmpty =>
+      'Create a character in the library to link them here.';
+
+  @override
+  String get gwAssetCastImages => 'Portraits';
+
+  @override
+  String get gwAssetCastPlain => 'Text only';
+
+  @override
+  String get gwAssetLinked => 'Linked';
+
+  @override
+  String get gwAssetLink => 'Link';
+
+  @override
+  String get gwAssetView => 'View';
+
+  @override
+  String get gwAssetRemoveInfo =>
+      'This deletes the file from the library. Copies in games are kept.';
+
+  @override
+  String get gwAssetImported => 'Imported';
+
+  @override
+  String get gwAssetRestored => 'Default sound restored';
+
+  @override
+  String get gwAssetUnhidden => 'Hidden sounds restored';
+
+  @override
+  String get gwAssetRefreshed => 'Library reloaded from disk';
+
+  @override
+  String get gwAssetSwapError => 'Could not replace the file';
+
+  @override
+  String get gwAssetImportError => 'Could not import';
+
+  @override
+  String get gwAudioChange => 'Audio file replaced';
+
+  @override
+  String get gwArtUnkeep => 'Exclude from delivery';
+
+  @override
+  String get rpLineContinue => 'Continue from here';
+
+  @override
+  String get rpLineCurrent => 'Current position';
+
+  @override
+  String get rpLineReadonly => 'View only';
+
+  @override
+  String get rpLineMissing =>
+      'Could not restore this turn. Your progress is unchanged.';
+
+  @override
+  String get rpLineAll => 'All turns';
+
+  @override
+  String get rpLineMarked => 'Marked';
+
+  @override
+  String get rpLineSearch => 'Find text, routes or notes';
+
+  @override
+  String get rpLineNoMatch => 'No matching turns';
+
+  @override
+  String get rpLineAction => 'Player action';
+
+  @override
+  String get rpLineCompare => 'Compare';
+
+  @override
+  String get rpLineCompareEnd => 'End comparison';
+
+  @override
+  String get rpLineAlbum => 'Gallery';
+
+  @override
+  String get rpLineEmptyAlbum => 'No illustrations yet';
+
+  @override
+  String get rpLineProse => 'Back to text';
+
+  @override
+  String get gwWorkshop => 'Game workshop';
+
+  @override
+  String get gwWriting => 'Story workshop';
+
+  @override
+  String get gwAssets => 'Shared assets';
+
+  @override
+  String get gwNew => 'New project';
+
+  @override
+  String get gwAddPage => 'Add page';
+
+  @override
+  String get gwScene => 'Scene';
+
+  @override
+  String get gwSceneName => 'Scene title';
+
+  @override
+  String get gwEntry => 'Opening';
+
+  @override
+  String get gwMakeEntry => 'Set as opening';
+
+  @override
+  String get gwBody => 'What happens here?';
+
+  @override
+  String get gwTitle => 'Project title';
+
+  @override
+  String get gwSummary => 'Description';
+
+  @override
+  String get gwNext => 'Destination';
+
+  @override
+  String get gwChoice => 'Add choice';
+
+  @override
+  String get gwAction => 'Player action';
+
+  @override
+  String get gwNotes => 'Private notes';
+
+  @override
+  String get gwPrivate => 'For the creator only';
+
+  @override
+  String get gwPreview => 'Test play';
+
+  @override
+  String get gwPublish => 'Publish to library';
+
+  @override
+  String get gwReleased => 'Published to library';
+
+  @override
+  String get gwEdit => 'Edit project';
+
+  @override
+  String get gwStart => 'Play';
+
+  @override
+  String get gwRestart => 'New playthrough';
+
+  @override
+  String get gwSaved => 'Saved';
+
+  @override
+  String get gwProblem => 'Complete the title, scenes and choice destinations';
+
+  @override
+  String get gwConflict => 'Project changed. Reopen before editing.';
+
+  @override
+  String get gwEnd => 'Ending';
+
+  @override
+  String get gwWorlds => 'Timelines';
+
+  @override
+  String get gwEmptyHint => 'Add a scene or jot down an idea.';
+
+  @override
+  String get gwUnlink => 'Remove references to this scene first';
+
+  @override
+  String get gwConfirm => 'Confirm removal';
+
+  @override
+  String get gwSaves => 'Saves';
+
+  @override
+  String get gwMemo => 'Save note';
+
+  @override
+  String get wlBooks => 'Bookshelf';
+
+  @override
+  String get wlGames => 'Games';
+
+  @override
+  String get wlCharacters => 'Characters & entities';
+
+  @override
+  String get wlPublish => 'Publish to bookshelf';
+
+  @override
+  String get wlPublished => 'Bookshelf updated';
+
+  @override
+  String get wlPublishError =>
+      'Check the manuscript and folder before publishing';
+
+  @override
+  String get wlSaveFirst => 'Save your changes first';
+
+  @override
+  String get wlUnavailable => 'Source unavailable. Check the mounted folder.';
+
+  @override
+  String get wlOpenSource => 'Open manuscript';
+
+  @override
+  String get wlEmptyBooks =>
+      'Choose “Publish to bookshelf” from the Export book menu.';
+
+  @override
+  String get wlEmptyGames => 'Start a conversation or open an adventure.';
+
+  @override
+  String get wlAll => 'All';
+
+  @override
+  String get wlFavorites => 'Favorites';
+
+  @override
+  String get wlUnfavorite => 'Remove favorite';
+
+  @override
+  String get wlHidden => 'Removed';
+
+  @override
+  String get wlRestore => 'Restore';
+
+  @override
+  String get wlRemove => 'Remove from shelf';
+
+  @override
+  String get wlSearch => 'Search titles';
+
+  @override
+  String get wlNoMatch => 'No matches';
+
+  @override
+  String get wlRecent => 'Recently opened';
+
+  @override
+  String get wlTitle => 'By title';
+
+  @override
+  String get wlDensity => 'Adjust density';
+
+  @override
+  String get wlSpines => 'Spines';
+
+  @override
+  String get wlCovers => 'Covers';
+
+  @override
+  String get wlGroup => 'Group';
+
+  @override
+  String get wlUngrouped => 'No group';
+
+  @override
+  String get wlRead => 'Start reading';
+
+  @override
+  String get wlResume => 'Resume reading';
+
+  @override
+  String get wlLocate => 'Chapter changed. Choose a chapter to resume.';
+
+  @override
+  String get wlToc => 'Contents';
+
+  @override
+  String get wlMark => 'Bookmark';
+
+  @override
+  String get wlUnmark => 'Remove bookmark';
+
+  @override
+  String get wlMarks => 'Bookmarks';
+
+  @override
+  String get wlPaperTitle => 'Paper';
+
+  @override
+  String get wlWhite => 'Ivory';
+
+  @override
+  String get wlTea => 'Walnut';
+
+  @override
+  String get wlNight => 'Midnight';
+
+  @override
+  String get wlParchment => 'Parchment';
+
+  @override
+  String get wlRice => 'Rice paper';
+
+  @override
+  String get wlCarbon => 'Charcoal';
+
+  @override
+  String get wlSample => 'Moon';
+
+  @override
+  String get wlFindChapter => 'Find chapter';
+
+  @override
+  String get wsWhole => 'Entire workspace';
+
+  @override
+  String get wsBackScope => 'Back to workspace';
+
+  @override
+  String get wsSwitchScope => 'Writing scope';
+
+  @override
+  String wsBookCount(int count) {
+    return 'Works · $count';
+  }
+
+  @override
+  String get wsChooseSave => 'Choose where to save';
+
+  @override
+  String get wsSharedNotes => 'Shared notes';
+
+  @override
+  String get wsProgress => 'Work log';
+
+  @override
+  String get wsReads => 'Checked manuscript and contents';
+
+  @override
+  String get wsCheckSources => 'Checked sources';
+
+  @override
+  String get wsDetails => 'Arguments';
+
+  @override
+  String get wsOutput => 'Result';
+
+  @override
+  String wsBadArg(String field) {
+    return 'Unknown field $field';
+  }
+
+  @override
+  String get wsProcessRetry => 'Recheck failed steps';
+
+  @override
+  String get wsRetryRequest =>
+      'Recheck failed calls. Correct arguments or paths and retry only failures without duplicating writes.';
+
+  @override
+  String get wsProcessThought => 'Thinking';
+
+  @override
+  String wsNestedCalls(int count) {
+    return 'Calls · $count';
+  }
+
+  @override
+  String get wlPaper => 'Change paper';
+
+  @override
+  String get wlLarger => 'Larger type';
+
+  @override
+  String get wlSmaller => 'Smaller type';
+
+  @override
+  String get wlPrevious => 'Previous chapter';
+
+  @override
+  String get wlNext => 'Next chapter';
+
+  @override
+  String get wlBack => 'Back';
+
+  @override
+  String get wlClose => 'Close';
+
+  @override
+  String get wlRP => 'Standard RP';
+
+  @override
+  String get wlNewAdventure => 'New adventure';
+
+  @override
+  String get wlContinue => 'Continue playing';
+
+  @override
+  String get wlArchives => 'Adventure history';
+
+  @override
+  String get wlResetCover => 'Reset cover';
+
+  @override
+  String get wlDesign => 'Appearance';
+
+  @override
+  String get wlBanner => 'Banner';
+
+  @override
+  String get wlLogo => 'Logo';
+
+  @override
+  String get wlOverlay => 'Overlay title and trim';
+
+  @override
+  String get wlInvalidImage => 'Unable to read image';
+
+  @override
+  String get wlReady => 'Done';
+
+  @override
+  String get csWord => 'words';
+
+  @override
+  String get csTurn => 'turns';
+
+  @override
+  String get csBook => 'works';
+
+  @override
+  String get csChapter => 'ch.';
+
+  @override
+  String get csDaysUnit => 'days';
+
+  @override
+  String get csBranch => 'branches';
+
+  @override
+  String csBranchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get csWritingAverage => 'Words per writing day';
+
+  @override
+  String get csGameAverage => 'Turns per play day';
+
+  @override
+  String csNew(String month) {
+    return 'Added in $month';
+  }
+
+  @override
+  String get csComplete => 'Chapters';
+
+  @override
+  String get csLongest => 'Longest';
+
+  @override
+  String get csCount => 'By activity';
+
+  @override
+  String get csHigh => 'Peak hour';
+
+  @override
+  String get csWritingDays => 'Writing days';
+
+  @override
+  String get csGameDays => 'Play days';
+
+  @override
+  String get csViewAll => 'View all';
+
+  @override
+  String get csTotal => 'Total';
+
+  @override
+  String get csDistribution => 'Token split';
+
+  @override
+  String get csStart => 'Start';
+
+  @override
+  String get csLast => 'Recent';
+
+  @override
+  String get csAverage => ' avg';
+
+  @override
+  String get csYear => ' ';
+
+  @override
+  String get csChartWords => 'Words';
+
+  @override
+  String get csMonthSuffix => ' ';
+
+  @override
+  String get csStoryCount => 'stories';
+
+  @override
+  String get csPlay => 'sessions';
+
+  @override
+  String get csSessions =>
+      'Consecutive turns in one story within an hour count as one session.';
+
+  @override
+  String get csTitle => 'Creative statistics';
+
+  @override
+  String get csOverview => 'Overview';
+
+  @override
+  String get csWriting => 'Writing';
+
+  @override
+  String get csGame => 'Adventure';
+
+  @override
+  String get csExportBook => 'Export book';
+
+  @override
+  String get csOpenDir => 'Open folder';
+
+  @override
+  String get csExternal => 'External tools';
+
+  @override
+  String get csSync => 'Sync new files';
+
+  @override
+  String get csSynced => 'Added to sidebar';
+
+  @override
+  String get csNone => 'No new files';
+
+  @override
+  String get csSyncHint =>
+      'Add these files to the sidebar, preserving groups and order.';
+
+  @override
+  String get csAbout => 'About the data';
+
+  @override
+  String get csHelp =>
+      'Writing includes NAI continuations. Daily increases start with the first scan and use the detection date. Deletions leave earlier days intact. Adventure turns include saved replies and committed game actions. Shared openings count once. Switching replies, loading, previews and simulations add no turns. Only model replies contribute to mean length. Pi usage includes reported retries. Blank means no report. Latency measures time to the first text from the assistant.';
+
+  @override
+  String get csSince => 'Writing tracked since';
+
+  @override
+  String get csMissing => 'Unavailable folders skipped';
+
+  @override
+  String get csEmpty => 'No records yet';
+
+  @override
+  String get csPlate => 'Bookplate';
+
+  @override
+  String get csAnnual => 'Yearly bookplate';
+
+  @override
+  String get csGold => 'Gilded night';
+
+  @override
+  String get csPaper => 'Paper hills';
+
+  @override
+  String get csBlue => 'Indigo sky';
+
+  @override
+  String get csSave => 'Save PNG';
+
+  @override
+  String get csSaved => 'Saved';
+
+  @override
+  String get csCsv => 'Export daily CSV';
+
+  @override
+  String get csWords => 'Current words';
+
+  @override
+  String get csAdded => 'Words added';
+
+  @override
+  String get csBooks => 'Works';
+
+  @override
+  String get csGames => 'Stories';
+
+  @override
+  String get csTurns => 'Turns';
+
+  @override
+  String get csDays => 'Active days';
+
+  @override
+  String get csLength => 'Avg. chapter';
+
+  @override
+  String get csIndex => 'Indexed';
+
+  @override
+  String get csIndexed => 'Indexed';
+
+  @override
+  String get csPending => 'Unindexed';
+
+  @override
+  String get csForks => 'Branches';
+
+  @override
+  String get csMean => 'Mean reply length';
+
+  @override
+  String get csCalendar => 'Activity calendar';
+
+  @override
+  String get csStreak => 'Longest streak';
+
+  @override
+  String get csAvg => 'Per active day';
+
+  @override
+  String get csPeak => 'Best day';
+
+  @override
+  String get csTrend => 'Activity';
+
+  @override
+  String get csClock => 'Creative hours';
+
+  @override
+  String get csDay => 'Day';
+
+  @override
+  String get csWeek => 'Week';
+
+  @override
+  String get csMonth => 'Month';
+
+  @override
+  String get csMore => 'More';
+
+  @override
+  String get csLess => 'Less';
+
+  @override
+  String get csStrip => 'Chapter index';
+
+  @override
+  String get csModels => 'Model usage';
+
+  @override
+  String get csModel => 'Model';
+
+  @override
+  String get csCalls => 'Calls';
+
+  @override
+  String get csLatency => 'First text';
+
+  @override
+  String get csInput => 'Input';
+
+  @override
+  String get csOutput => 'Output';
+
+  @override
+  String get csCache => 'Cache read';
+
+  @override
+  String get csWriter => 'Writer';
+
+  @override
+  String get csArchivist => 'Archivist';
+
+  @override
+  String get csHost => 'Host';
+
+  @override
+  String get csAll => 'All';
+
+  @override
+  String get csAllBooks => 'All works';
+
+  @override
+  String get csAllGames => 'All stories';
+
+  @override
+  String get csDawn => 'Night';
+
+  @override
+  String get csMorning => 'Morning';
+
+  @override
+  String get csAfternoon => 'Afternoon';
+
+  @override
+  String get csEvening => 'Evening';
+
+  @override
+  String get csNow => 'Current';
+
+  @override
+  String get csOut => 'Of the year';
+
+  @override
+  String get csTheme => 'Light / dark';
+
+  @override
   String get set_importInstallation => 'Migrate from an older installation';
 
   @override
@@ -3929,11 +7466,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_studio_trick_1 =>
-      'The seed decides which image you pull. Same settings plus the same seed means the same picture. Want to recreate a masterpiece? Keep the seed. Want new luck? Stop staring at that seed.';
+      'Keep the seed, model and settings fixed. Change one thing at a time to see what makes a difference.';
 
   @override
   String get tips_studio_trick_2 =>
-      'Reusing a pre-encoded Vibe skips the 2 Anlas encoding fee. Two Anlas doesn\'t sound like much — until you count how many Vibes you use in a day.';
+      'Keep encoded Vibes for reuse. Check compatibility when switching models.';
 
   @override
   String get tips_studio_trick_3 =>
@@ -3945,7 +7482,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_studio_trick_5 =>
-      'Requests per click and images per request are two different numbers. The button shows the total, and Anlas is charged on the total too. Check before you click. Don\'t ask how I know.';
+      'Check the image count and estimated cost before generating. One image is enough to test a composition.';
 
   @override
   String get tips_studio_trick_6 =>
@@ -3989,47 +7526,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_lab_guide_1 =>
-      'Each image stays in the current exploration. Pick a few favorites as parents to start an evolution line.';
+      'In Style Explorer, choose parents from your candidates to start a lineage.';
 
   @override
   String get tips_lab_guide_2 =>
-      'Hearts and folders are for your own organizing; they don\'t affect inheritance. What decides the next generation is the set you pick with \"Select for branch.\"';
+      'Favorites and groups organize candidates. Select parents when branching.';
 
   @override
   String get tips_lab_guide_3 =>
-      'Cannot decide? Use the A/B comparison: two parent images appear side by side and you only answer which is closer to the style you want. Parents ranked higher are more likely to get children next round.';
+      'Use A/B to compare styles and pick the one closest to your goal.';
 
   @override
   String get tips_lab_guide_4 =>
-      'To generate a child, enable inheritance on at least one random block in the main prompt.';
+      'Enable inheritance on a random block in the main prompt before breeding.';
 
   @override
   String get tips_lab_guide_5 =>
-      'Found a candidate with a great combination? Adopt as block saves it to the block library so you can use it on the Generate page too. Select several and Merge & adopt combines them into one block.';
+      'Save favorite candidates as blocks to use in the studio.';
 
   @override
   String get tips_lab_guide_6 =>
-      'Deleting an explore run only removes the candidate copies in its run folder; originals in the gallery stay untouched. Clean up freely — a lab is supposed to be a bit messy.';
+      'Switch the sort order in Style Explorer to revisit early candidates.';
 
   @override
   String get tips_lab_trick_1 =>
-      'To evolve your favorites together, filter by Favorites, then choose Select and Select all.';
+      'Filter by favorites before comparing a selection.';
 
   @override
   String get tips_lab_trick_2 =>
-      'You can only branch from the latest generation\'s pile. You can look back, but you can\'t fork from halfway. Evolution is ruthless like that.';
+      'Star candidates and look back a few generations later to spot patterns.';
 
   @override
   String get tips_lab_trick_3 =>
-      'Sometimes the mutation engine says it can\'t produce enough distinct children. It isn\'t slacking — the gene pool is just too small. Add a few more options to the random block and it gets right back to work.';
+      'Offspring too similar? Add variety to the inherited blocks.';
 
   @override
   String get tips_lab_trick_4 =>
-      'Hover a thumbnail in the candidate pile to see it large. No need to open them one by one; a judge has to be efficient.';
+      'Judge the composition in thumbnails, then zoom in for brushwork.';
 
   @override
   String get tips_lab_trick_5 =>
-      'Like a candidate\'s whole setup? Import metadata moves its prompt and settings straight back into the editor so you can keep tweaking from there.';
+      'Import a candidate’s metadata, then try changing only the lighting.';
 
   @override
   String get tips_lab_wolf_1 =>
@@ -4128,7 +7665,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_prompt_wolf_3 =>
-      'I\'m watching you type. Relax, I can\'t read.';
+      'Start with what should catch the eye. Add details later.';
 
   @override
   String get tips_prompt_wolf_4 =>
@@ -4203,68 +7740,52 @@ class AppLocalizationsEn extends AppLocalizations {
       'I don\'t know much genetics, but I know this: picky judges raise the best-looking pups.';
 
   @override
-  String get tips_character_guide_1 =>
-      'A character box is really a placement box: cats, lamps, signs — it doesn\'t have to be a person.';
+  String get tips_character_guide_1 => 'Place a person or an object';
 
   @override
-  String get tips_character_guide_2 =>
-      'Switch Position above to Custom, then drag the anchor on the preview. It applies when you let go.';
+  String get tips_character_guide_2 => 'Drag anchors in manual mode';
 
   @override
-  String get tips_character_guide_3 =>
-      'AI\'s Choice lets the model handle placement. Switch back to Custom and your earlier positions are still there.';
+  String get tips_character_guide_3 => 'Auto lets the model position them';
 
   @override
-  String get tips_character_guide_4 =>
-      'Every character box has its own Undesired Content tab that only applies to that character.';
+  String get tips_character_guide_4 => 'Each has its own negatives';
 
   @override
-  String get tips_character_guide_5 =>
-      'The check mark at the top right disables this character for now — no need to delete and retype.';
+  String get tips_character_guide_5 => 'Disable to keep for later';
 
   @override
-  String get tips_character_guide_6 =>
-      'Click the title to rename this character. Much easier to tell apart than numbers.';
+  String get tips_character_guide_6 => 'Click the title to rename';
 
   @override
-  String get tips_character_guide_7 =>
-      'Use the ⋯ menu at the top right to add this character to the block library and reuse its description later.';
+  String get tips_character_guide_7 => 'Save descriptions as blocks';
 
   @override
-  String get tips_character_trick_1 =>
-      'Keep scene and style in the main prompt and only this character here. Write an outfit twice and the model assumes you love it.';
+  String get tips_character_trick_1 => 'Set style in the main prompt';
 
   @override
-  String get tips_character_trick_2 =>
-      'Two people placed too close tend to merge. Pulling their anchors apart works better than writing \"separate\" ten times.';
+  String get tips_character_trick_2 => 'Too close? Space the anchors out';
 
   @override
-  String get tips_character_trick_3 =>
-      'Want a tree on the left? Give it a character box and drag it there. The tree won\'t complain about not being a character.';
+  String get tips_character_trick_3 => 'Even a tree can have its own spot';
 
   @override
-  String get tips_character_trick_4 =>
-      'Blocks and weight syntax work in character boxes too, just like the main prompt.';
+  String get tips_character_trick_4 => 'Blocks and weights work here too';
 
   @override
-  String get tips_character_trick_5 =>
-      'Too many characters? Disable a few. In a crowded frame the model picks who stays — usually not the one you wanted.';
+  String get tips_character_trick_5 => 'Place the lead first';
 
   @override
-  String get tips_character_wolf_1 =>
-      'I\'d like a character box too, but I think I\'m better off watching from outside the frame.';
+  String get tips_character_wolf_1 => 'Room for a surprise guest';
 
   @override
-  String get tips_character_wolf_2 =>
-      'One box, one place, one job. Sounds like a good philosophy for life.';
+  String get tips_character_wolf_2 => 'One slot, one idea';
 
   @override
-  String get tips_character_wolf_3 =>
-      'You handle the blocking; I\'ll stand on the side yelling \"a little more to the left.\"';
+  String get tips_character_wolf_3 => 'A little more to the left';
 
   @override
-  String get tips_character_wolf_4 =>
-      'Even a wolf pack moves in formation. With lots of characters, decide who stands in the middle first.';
+  String get tips_character_wolf_4 => 'Who takes center stage?';
 
   @override
   String get tips_gallery_guide_1 => 'Search filenames or prompt text';
@@ -4297,7 +7818,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tips_gallery_trick_3 => 'Your prompts are the best keywords';
 
   @override
-  String get tips_gallery_trick_4 => 'Trash empties at next launch';
+  String get tips_gallery_trick_4 => 'Search the rarest word first';
 
   @override
   String get tips_gallery_trick_5 => 'masterpiece matches everything';
@@ -4324,7 +7845,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tips_online_guide_3 => 'Blacklisted tags stay hidden';
 
   @override
-  String get tips_online_guide_4 => 'Sign in to Danbooru for favorites';
+  String get tips_online_guide_4 => 'Start with one tag and narrow down';
 
   @override
   String get tips_online_trick_1 => 'Multi-word tags: blue_eyes';
@@ -4433,8 +7954,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tips_generating_trick_2 => 'The preview sharpens frame by frame';
 
   @override
-  String get tips_generating_trick_3 =>
-      'Finished images save to the gallery by default';
+  String get tips_generating_trick_3 => 'Check auto-save to keep originals';
 
   @override
   String get tips_generating_trick_4 =>
@@ -4457,11 +7977,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips_splash_trick_1 =>
-      'That STEP /28 up there is a nod to the default 28 sampling steps.';
+      'Pick the one thing the image needs. Then decide what to cut.';
 
   @override
   String get tips_splash_trick_2 =>
-      'Pre-encoded Vibes can be reused for free — that\'s 2 Anlas saved.';
+      'Fix the seed and change one setting at a time.';
 
   @override
   String get tips_splash_trick_3 =>
@@ -4471,7 +7991,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tips_splash_wolf_1 => 'Five more minutes… fine, I\'m up.';
 
   @override
-  String get tips_splash_wolf_2 => 'Tidying up the den. Almost ready.';
+  String get tips_splash_wolf_2 => 'A blank page awaits today’s ideas.';
 
   @override
   String get tips_splash_wolf_3 =>
@@ -4481,7 +8001,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tips_splash_wolf_4 => 'Smell that? Fresh prompts.';
 
   @override
-  String get tips_splash_wolf_5 => 'Let\'s have some good pulls today.';
+  String get tips_splash_wolf_5 => 'Yesterday’s spare idea might fit today.';
 
   @override
   String genButton_normal(int count) {
@@ -4495,40 +8015,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get genButton_one_1 => 'Just this one';
+  String get genButton_one_1 => 'Study';
 
   @override
-  String get genButton_one_2 => 'One good one, please';
+  String get genButton_one_2 => 'Inspire';
 
   @override
-  String get genButton_one_3 => 'Single pull, leap of faith';
+  String get genButton_one_3 => 'New angle';
 
   @override
-  String get genButton_one_4 => 'Testing the waters';
+  String get genButton_one_4 => 'Test';
 
   @override
-  String get genButton_one_5 => 'One shot, one verdict';
+  String get genButton_one_5 => 'Still';
 
   @override
-  String get genButton_one_6 => 'This one is a masterpiece';
+  String get genButton_one_6 => 'Sketch';
 
   @override
-  String get genButton_one_7 => 'Just one, I swear';
+  String get genButton_one_7 => 'First mark';
 
   @override
-  String get genButton_one_8 => 'New avatar incoming';
+  String get genButton_one_8 => 'Portrait';
 
   @override
-  String get genButton_one_9 => 'One and done';
+  String get genButton_one_9 => 'Lighting';
 
   @override
-  String get genButton_one_10 => 'Wallpaper material, please';
+  String get genButton_one_10 => 'Frame';
 
   @override
-  String get genButton_one_11 => 'A gentle single pull';
+  String get genButton_one_11 => 'Space';
 
   @override
-  String get genButton_one_12 => 'Fetch me one';
+  String get genButton_one_12 => 'Preview';
 
   @override
   String genButton_few_1(int count) {
@@ -4582,7 +8102,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String genButton_batch_3(int count) {
-    return '$count images, getting hooked';
+    return '$count views to compare';
   }
 
   @override
@@ -4602,7 +8122,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String genButton_batch_7(int count) {
-    return '$count images, the pack is out';
+    return '$count storyboard frames';
   }
 
   @override
@@ -4632,7 +8152,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String genButton_many_5(int count) {
-    return '$count images, Anlas burning';
+    return '$count images in a row';
   }
 
   @override
@@ -4647,7 +8167,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String genButton_many_8(int count) {
-    return '$count images, the wolf is stunned';
+    return 'Lay out $count images';
   }
 
   @override
@@ -4687,50 +8207,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String genButton_huge_8(int count) {
-    return '$count images, the wolf went for backup';
+    return '$count images to arrange';
   }
 
   @override
-  String get genButton_rare_1 => 'SSR guaranteed';
+  String get genButton_rare_1 => 'Blue hour';
 
   @override
-  String get genButton_rare_2 => 'The AI feels lucky today';
+  String get genButton_rare_2 => 'Glimmer';
 
   @override
-  String get genButton_rare_3 => 'Today\'s fortune: excellent';
+  String get genButton_rare_3 => 'Daylight';
 
   @override
-  String get genButton_rare_4 => 'They say this button likes you';
+  String get genButton_rare_4 => 'Chance';
 
   @override
-  String get genButton_rare_5 => 'The wolf howled at the moon';
+  String get genButton_rare_5 => 'Postcard';
 
   @override
-  String get genButton_rare_6 => 'Luck buff active';
+  String get genButton_rare_6 => 'Parallel';
 
   @override
-  String get genButton_rare_7 => 'Luck recharged';
+  String get genButton_rare_7 => 'Sunbeam';
 
   @override
-  String get genButton_rare_8 => 'This pull is sponsored by the wolf';
+  String get genButton_rare_8 => 'Breeze';
 
   @override
-  String get genButton_rare_9 => 'Come on, luck!';
+  String get genButton_rare_9 => 'Focus';
 
   @override
-  String get genButton_rare_10 => 'Press to believe';
+  String get genButton_rare_10 => 'A moment';
 
   @override
-  String get genButton_night_1 => 'Late night, last pull';
+  String get genButton_night_1 => 'Night';
 
   @override
-  String get genButton_night_2 => 'One more batch, then bed';
+  String get genButton_night_2 => 'Lamplight';
 
   @override
-  String get genButton_night_3 => '3 a.m. taste is wild';
+  String get genButton_night_3 => 'Stardust';
 
   @override
-  String get genButton_night_4 => 'The wolf is up with you';
+  String get genButton_night_4 => 'Moonlight';
 
   @override
   String genButton_special_7(int count) {
@@ -5558,7 +9078,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelService_chooseInterfaceModel =>
-      'Choose a service and model in Settings → Models & APIs → Interfaces first.';
+      'Choose a provider and model in Settings → Models & APIs → Feature models.';
 
   @override
   String get modelService_enableServiceModel =>
@@ -7513,9 +11033,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bridge_recent => 'Recent activity';
 
   @override
-  String get bridge_empty => 'No activity yet';
-
-  @override
   String get bridge_copyGuide => 'Copy connection instructions';
 
   @override
@@ -7550,8 +11067,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bridge_timeout => 'Operation timed out. Retry.';
 
   @override
-  String bridge_guide(Object clientPath, Object nodePath, Object scriptPath) {
-    return 'Use the local bridge to assist with W.O.F NAI Studio.\nClient: $clientPath\n\n1. Quote the path correctly for your shell. Run status --name <your-name> and verify success; copying these instructions does not connect.\n2. Run get --name <your-name> --out current.json. Editable original text is in _draft.fields; field_versions protect against concurrent edits. Other fields may include effective quality tags. Do not duplicate them into the original text.\n3. Change only user-authorized fields. Save a patch to changes.json, then run set-json changes.json --base current.json --name <your-name>. Studio backs up and rechecks the edited fields. On conflict, stop and read again; never automatically overwrite newer user edits. Verify readback. characters replaces the entire list: preserve unrelated names, enabled flags, positions, and IDs. Reference images are currently read-only.\n4. Connecting or editing does not authorize generation. Only after an explicit generation request, run quote --out quote.json --name <your-name> and report the estimated Anlas price and cached account balance; server billing is authoritative. After authorization and reporting, run gen --quote quote.json --authorized --name <your-name>. One image per request; a changed draft invalidates the quote.\n5. Each command disconnects when done. Krita can remain connected. Wait on busy and avoid immediate retry loops after errors. Stop generation in Studio, use Ctrl+C, or cancel <request_id> --name <same-name> using the returned request ID. Never print the discovery-file session secret.\n6. Prompt cards, blocks, gallery, references, settings and other business tools are not in this client. Use the business tools entry in the same package: $nodePath $scriptPath. Run it with --help first. CLI calls look like --client <your-name> --session-file task.json --summary \"<task>\" --call <tool> --args args.json; MCP hosts can start it over stdio instead. Begin by reading the skill with key builtin/nai-studio through --call studio_skills. A new session returns Studio guidance (studio_guidance); follow it.\n';
+  String get bridge_offCopied =>
+      'Copied. Enable the external agent in Settings → Bridges & integrations before connecting.';
+
+  @override
+  String get bridge_toolsOff => 'Enable Studio tools in Agent settings first.';
+
+  @override
+  String bridge_start(Object command, Object first) {
+    return 'Use the local W.O.F NAI Studio bridge. Keep Studio and Settings → Bridges & integrations → External agent enabled. Your host provides inference. Quote paths for your shell and retain all options.\n$command\nAppend --list or --schema TOOL. Start with --client Agent --session-file task.json --call $first and add --args args.json for a UTF-8 object. Use one temporary session file per task and reuse it for sequential calls. The same command supports stdio MCP.\nFollow current permissions and only do authorized work. Re-read on conflict. Stop on denial. Never print secrets or edit internal storage.';
+  }
+
+  @override
+  String bridge_gameGuide(Object title) {
+    return 'Game Workshop draft “$title”. Read preferences and revision via game_read, then guide, changes and relevant design sections. Respect spoiler settings and manual edits. Use game_edit with revision, verify via game_check and game_trial. game_art submits briefs only. Never publish or modify player saves.';
+  }
+
+  @override
+  String bridge_guide(Object clientPath) {
+    return 'Use studio_skills to read builtin/nai-studio and, for prompts, builtin/nai-prompt. Read raw fields and versions with studio_context scope=draft. Use prompt_update or prompt cards. Preserve unrelated characters, references and blocks. Only the user starts generation in Studio.\nDraft-only client \"$clientPath\" supports get --name Agent --out current.json then set-json changes.json --base current.json --name Agent.';
   }
 
   @override
@@ -14270,14 +17804,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get naiAgent_chatGptHint =>
-      'Use your ChatGPT plan for eligible Agent requests.';
+      'Requests use your ChatGPT plan allowance.';
 
   @override
   String get naiAgent_chatGptBrowser => 'Complete sign-in in your browser.';
 
   @override
   String get naiAgent_chatGptConnected =>
-      'Connected. Choose a model in the Agent model picker.';
+      'Connected. You can select these models in your workspace.';
 
   @override
   String get naiAgent_chatGptNoModels =>
@@ -16223,8 +19757,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get set_mdTasks => 'Feature models';
 
   @override
-  String get set_mdTaskHint =>
-      'Even without translation, models can support semantic grouping, structured sorting and other tasks.';
+  String get set_mdTaskHint => 'Choose each agent’s model in its workspace.';
 
   @override
   String get set_mdPresets => 'Prompt presets';
@@ -17081,7 +20614,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_brKritaSub =>
-      'Generate from Krita; results come back as layers.';
+      'Connect the local Krita plug-in independently of external agents.';
 
   @override
   String get set_brKrita => 'Krita bridge';
@@ -17106,21 +20639,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_brAgentsSub =>
-      'Let local agents such as Claude Code or Codex read and edit parameters and generate.';
+      'For agents with local command access. Copy writing and game instructions from the project itself.';
 
   @override
-  String get set_brAgentsRequiresKrita =>
-      'Enable the Krita bridge above to use this feature.';
-
-  @override
-  String get set_brGuidance => 'Send Studio guidance to external agents';
+  String get set_brGuidance => 'Include image workspace guidance';
 
   @override
   String get set_brGuidanceSub =>
-      'When an external agent connects, send the external base prompt, the system prompt prefix, your global instructions and the enabled skill list. Turn off to offer tools only.';
+      'Send the prompt prefix, global instructions and enabled skills to image sessions.';
 
   @override
-  String get set_brLocal => 'Local bridge';
+  String get set_brLocal => 'External agent bridge';
 
   @override
   String set_brClients(Object n) {
@@ -17129,9 +20658,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_brNoClients => 'No agents connected';
-
-  @override
-  String get set_brTakeover => 'Copy setup prompt';
 
   @override
   String get set_brEnd => 'Disconnect';
@@ -18140,19 +21666,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ag_sloganBase =>
-      'Grinding pigments…\nFlipping through the artist book…\nCounting tags…\nWeighing the weights…\nChecking the composition…\nPosing the characters…\nSharpening pencils…\nNudging the color temperature…\nPicking a brush…\nSqueezing paint onto the palette…\nStepping back to see the whole…\nLaying down a base coat…\nUntangling ideas…\nHunting for references…\nMeasuring proportions…\nTrying another angle…\nCleaning up the lines…\nSipping coffee…\nNegotiating with the light…\nSketching in the margins…';
+      'Gathering thoughts…\nConnecting the dots…\nThinking a step ahead…\nTrying another angle…\nPutting things in order…\nFinding a starting point…';
 
   @override
   String get ag_sloganEgg =>
-      'Convincing the AI to draw hands right…\nDrew an extra finger… erased it\nZero Anlas spent (so far)\nSigned the corner of the canvas… no, erasing\nExchanging glances with Krita…\nFinding the right angle for cat ears…\nStopped counting at finger six…\nmasterpiece, best quality, please…';
+      'Inspiration is looking for its keys…\nWaiting for the right pause…\nA thought just turned a corner…\nCounting the dots in the ellipsis…';
 
   @override
   String get ag_sloganThink =>
-      'Mulling it over…\nDrawing it in my head first…\nThinking from another angle…\nSorting out the plan…';
+      'Thinking…\nSorting through ideas…\nConsidering possibilities…\nLooking at it another way…';
 
   @override
   String get ag_sloganRead =>
-      'Reading up…\nChecking the tag dictionary…\nSeeing what the draft says…\nLeafing through old work…';
+      'Reading…\nChecking the details…\nReading it through…\nLooking at the context…';
 
   @override
   String get ag_sloganRun =>
@@ -18164,7 +21690,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ag_sloganWrite =>
-      'Putting pen to paper…\nEditing the prompt…\nRedrawing a stroke…\nTuning the weights…';
+      'Writing…\nOrganizing the content…\nPutting ideas into words…\nChoosing words…';
 
   @override
   String get ag_sloganGen =>
@@ -19527,9 +23053,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mp_chatGptPlan => 'ChatGPT plan';
-
-  @override
-  String get mp_chatGptAgentOnly => 'For NAI Agent';
 
   @override
   String get mp_manageAccount => 'Manage account';
@@ -21249,15 +24772,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navShell_group_textStudio => 'Text Studio';
 
   @override
-  String get navShell_text_writing => 'Writing Studio';
-
-  @override
-  String get navShell_text_stories => 'Adventure';
-
-  @override
-  String get navShell_text_lorebook => 'Story Codex';
-
-  @override
   String get navShell_text_presets => 'Presets & Scenarios';
 
   @override
@@ -21268,9 +24782,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_newStoryTitle => 'New Local Story';
-
-  @override
-  String get textStudio_importStory => 'Import .story';
 
   @override
   String get textStudio_exportStory => 'Export .story';
@@ -21414,26 +24925,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_rewindHere => 'Rewind here';
 
   @override
-  String get textStudio_sceneIllus => 'Scene image';
-
-  @override
-  String get textStudio_sendToImage => 'Send to Image';
-
-  @override
-  String get textStudio_attachLocalImage => 'Attach image';
-
-  @override
   String get textStudio_collapseIllus => 'Collapse';
 
   @override
   String get textStudio_expandIllus => 'Show scene image';
-
-  @override
-  String get textStudio_removeIllus => 'Detach';
-
-  @override
-  String get textStudio_sentToImageDraft =>
-      'Sent scene excerpt to Image Studio prompt draft';
 
   @override
   String get textStudio_tabStatusMemory => 'Status & Memory';
@@ -21487,10 +24982,468 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_loreContent => 'Entry content';
 
   @override
-  String get textStudio_loreTriggered => 'Triggered';
+  String get localGallery_trashSkipped =>
+      'Some files changed, are in use, or lack a deletion record. Restore and review them first.';
 
   @override
-  String get textStudio_loreIdle => 'Standby';
+  String get wsContext => 'Context';
+
+  @override
+  String get wsDialog => 'Conversation';
+
+  @override
+  String get wsSources => 'Sources & references';
+
+  @override
+  String get wsSystem => 'System instructions';
+
+  @override
+  String get wsComposition => 'Shares estimated by Pi from the active context';
+
+  @override
+  String get wsAutoOn => 'Summarize near the limit and keep the original chat.';
+
+  @override
+  String get wsAutoOff => 'Off. You can still compact manually.';
+
+  @override
+  String get wsNoData => 'Usage appears once you start a chat';
+
+  @override
+  String get wsUsed => 'Used';
+
+  @override
+  String get wsAvailable => 'Available';
+
+  @override
+  String get wsPick => 'Selected';
+
+  @override
+  String get wsDone => 'Done';
+
+  @override
+  String get wsHereHint => 'Find in the current document';
+
+  @override
+  String get wsBookHint => 'Search chapters, outlines and notes';
+
+  @override
+  String get wsPathHint => 'Enter a chapter, file or path';
+
+  @override
+  String get wsNoMatch => 'No matches';
+
+  @override
+  String get wsReadFailed =>
+      'Could not read this file. Check its location and permissions.';
+
+  @override
+  String get wsOpen => 'Open';
+
+  @override
+  String get wsWriterChat => 'Writer chat';
+
+  @override
+  String get wsFinished => 'Review complete';
+
+  @override
+  String get wsAccepted => 'Accepted. The original is in version history.';
+
+  @override
+  String get wsDeclined => 'Declined. The manuscript is unchanged.';
+
+  @override
+  String get wsRevisit => 'Review again';
+
+  @override
+  String get wsStale =>
+      'The manuscript changed. Check the latest text before reviewing this proposal.';
+
+  @override
+  String get wsLive => 'Current text';
+
+  @override
+  String get wsPicked => 'Selected version';
+
+  @override
+  String get wsSame => 'Identical to the current text';
+
+  @override
+  String get wsSaved => 'Saved version';
+
+  @override
+  String get wsBeforeEdit => 'Before edit';
+
+  @override
+  String get wsBeforeAccept => 'Before acceptance';
+
+  @override
+  String get wsBeforeRestore => 'Before restore';
+
+  @override
+  String get wsBeforeUndo => 'Before undo';
+
+  @override
+  String get wsBeforeWrite => 'Before writer edit';
+
+  @override
+  String get wsRemoveRef => 'Remove reference';
+
+  @override
+  String wsChapterNumber(int number) {
+    return 'Chapter $number';
+  }
+
+  @override
+  String get wsPaused => 'Writer paused';
+
+  @override
+  String get wsNoCheckpoint =>
+      'No checkpoint. Edit and resend to keep the original chat.';
+
+  @override
+  String get wsRestored => 'Restored. Previous draft saved.';
+
+  @override
+  String get wsForked => 'Branch created. Original chat kept.';
+
+  @override
+  String get wsBranch => 'Branch from here';
+
+  @override
+  String get wsEdit => 'Edit and resend';
+
+  @override
+  String get wsMark => 'Bookmark turn';
+
+  @override
+  String get wsUnmark => 'Remove bookmark';
+
+  @override
+  String get wsResume => 'Resume';
+
+  @override
+  String get wsAuto => 'Auto-compact';
+
+  @override
+  String get wsCompact => 'Compact now';
+
+  @override
+  String get wsArchivist => 'Archivist';
+
+  @override
+  String get wsArchivistWorking => 'Searching…';
+
+  @override
+  String get wsSplit => 'Split';
+
+  @override
+  String get wsSplitOpen => 'Manuscript on the left, writer on the right';
+
+  @override
+  String get wsSplitClose => 'Exit split view';
+
+  @override
+  String get wsStyleTitle => 'Writing preferences';
+
+  @override
+  String get wsStyleScope =>
+      'Applies to the writer in every project starting with your next message.';
+
+  @override
+  String get wsBeforePrompt => 'Before the built-in prompt';
+
+  @override
+  String get wsBeforeHint =>
+      'Describe the audience, background, or narrative conventions…';
+
+  @override
+  String get wsAfterPrompt => 'After the built-in prompt';
+
+  @override
+  String get wsGlobalStyle => 'Default style';
+
+  @override
+  String get wsGlobalStyleHint =>
+      'For example, use limited third person and convey thoughts through gestures and details…';
+
+  @override
+  String get wsStyleSaved => 'Writing preferences saved';
+
+  @override
+  String get wsStyle => 'Style';
+
+  @override
+  String get wsCollapseTree => 'Hide sidebar';
+
+  @override
+  String get wsExpandTree => 'Show sidebar';
+
+  @override
+  String get wsNewScratchpad => 'New scratchpad';
+
+  @override
+  String get wsScratchpadHint =>
+      'Keep recent facts, creative decisions and next steps here. You can still save past the reminder.';
+
+  @override
+  String get wsScratchpadName => 'Scratchpad name';
+
+  @override
+  String get wsScratchpadLimit => 'Character reminder';
+
+  @override
+  String get wsAddFile => 'Add images or files';
+
+  @override
+  String get wsFilePrompt => 'Please review the attached material.';
+
+  @override
+  String get wsFileTypes =>
+      'Choose a PNG, JPEG, WebP, GIF or BMP image, or a UTF-8 TXT, MD, CSV or JSON file.';
+
+  @override
+  String get wsImageModel =>
+      'Switch to a model that accepts images or remove the images.';
+
+  @override
+  String get wsWriteMode => 'Writing mode';
+
+  @override
+  String get wsDiscuss => 'Discuss';
+
+  @override
+  String get wsStandard => 'Standard';
+
+  @override
+  String get wsDirect => 'Direct';
+
+  @override
+  String get wsDiscussHint => 'Read and discuss without changing files.';
+
+  @override
+  String get wsStandardHint =>
+      'Write new chapters, notes and outlines. Review edits to existing chapters first.';
+
+  @override
+  String get wsDirectHint =>
+      'Write all chapters directly and keep the previous version.';
+
+  @override
+  String get wsNew => 'New chat';
+
+  @override
+  String get wsHistory => 'Chat history';
+
+  @override
+  String get wsSearch => 'Search chats in this book';
+
+  @override
+  String get wsCurrent => 'Current';
+
+  @override
+  String get wsOpening => 'Quick open';
+
+  @override
+  String get wsFull => 'Search book';
+
+  @override
+  String get wsHere => 'Find in chapter';
+
+  @override
+  String get wsCite => 'Reference files';
+
+  @override
+  String get wsFind => 'Search chapters and files';
+
+  @override
+  String get wsReview => 'Review';
+
+  @override
+  String get wsVersions => 'Versions';
+
+  @override
+  String get wsRestore => 'Restore version';
+
+  @override
+  String get wsRestoreHint => 'Keeps a copy of the current draft';
+
+  @override
+  String get wsVersionEmpty => 'No previous versions';
+
+  @override
+  String get wsApprove => 'Accept';
+
+  @override
+  String get wsReject => 'Reject';
+
+  @override
+  String get wsOriginal => 'The original chat is kept.';
+
+  @override
+  String get wsStopAsk => 'Pause the writer and switch?';
+
+  @override
+  String get wsReading => 'Open manuscript';
+
+  @override
+  String get wsQuoteHint => 'Continue using the references.';
+
+  @override
+  String get wsHistoryBusy => 'Pause the writer before changing chats.';
+
+  @override
+  String get wsSwitch => 'Pause and switch';
+
+  @override
+  String get wsMe => 'You';
+
+  @override
+  String get wsToolBatch => 'Activity';
+
+  @override
+  String wsReadChapters(int chapters, int count) {
+    return '$count passages in $chapters chapters';
+  }
+
+  @override
+  String wsReadCount(int files, int count) {
+    return '$count passages in $files files';
+  }
+
+  @override
+  String wsToolFailed(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String get wsToolRunning => 'Working';
+
+  @override
+  String get wsToolStatus => 'Check manuscript status';
+
+  @override
+  String get wsToolToc => 'Read contents';
+
+  @override
+  String get wsToolPrep => 'Prepare references';
+
+  @override
+  String get wsToolRead => 'Read passage';
+
+  @override
+  String get wsToolSearch => 'Search manuscript and index';
+
+  @override
+  String get wsToolCheck => 'Check manuscript';
+
+  @override
+  String get wsToolIndex => 'Update index';
+
+  @override
+  String get wsToolPatch => 'Edit index';
+
+  @override
+  String get wsToolWrite => 'Write file';
+
+  @override
+  String get wsToolEdit => 'Revise text';
+
+  @override
+  String get wsToolOrganize => 'Organize workspace';
+
+  @override
+  String get wsToolExport => 'Export book';
+
+  @override
+  String get wsToolAsk => 'Ask archivist';
+
+  @override
+  String get wsToolAudit => 'Check consistency';
+
+  @override
+  String get wsToolReceipt => 'Archivist reply';
+
+  @override
+  String get wsAuthor => 'Writer';
+
+  @override
+  String get writing_map => 'Workspace map';
+
+  @override
+  String get writing_resources => 'Resources';
+
+  @override
+  String get writing_body => 'Manuscript';
+
+  @override
+  String writing_chapters(String count) {
+    return '$count ch.';
+  }
+
+  @override
+  String writing_chars(String count) {
+    return '$count characters';
+  }
+
+  @override
+  String writing_largeChars(String count) {
+    return '${count}k characters';
+  }
+
+  @override
+  String get writing_begin => 'Where would you like to start?';
+
+  @override
+  String get writing_continue => 'Continue the conversation…';
+
+  @override
+  String get writing_writeError => 'Write failed';
+
+  @override
+  String get writing_mountNotice =>
+      'Connecting a Markdown folder reads your files and stores project settings separately. Direct edits are saved automatically to the original files. Applying a revision updates the selected chapter.';
+
+  @override
+  String get writing_restoreRegistry =>
+      'Back up the original and restore a project list…';
+
+  @override
+  String get writing_registryReadFailed =>
+      'Cannot read the writing project list. Saves are paused. Back up and repair registry.json, then retry.';
+
+  @override
+  String get writing_compareDraft => 'Compare draft';
+
+  @override
+  String get writing_diskVersion => 'On disk';
+
+  @override
+  String get writing_localDraft => 'Current draft';
+
+  @override
+  String get writing_reloadAfterCopy => 'Keep copy and reload';
+
+  @override
+  String get textStudio_backupUnreadable => 'Back up damaged files';
+
+  @override
+  String get textStudio_writeFailed =>
+      'Save failed. Check disk space and file permissions, then retry.';
+
+  @override
+  String get textStudio_retryScope =>
+      'Retry the last request and keep existing text.';
+
+  @override
+  String get writing_recoverySaved => 'A recovery copy was saved';
+
+  @override
+  String get textStudio_storageReadFailed =>
+      'Writes paused for unreadable files. Back them up, repair, then reload.';
+
+  @override
+  String get textStudio_unsaved => 'Unsaved';
 
   @override
   String get textStudio_importLorebook => 'Import .lorebook';
@@ -21546,6 +25499,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_startFromScenario => 'Start this scenario';
+
+  @override
+  String get textStudio_storyReadFailed =>
+      'Cannot read the story library. Saving is paused. Back up and repair stories.json, then retry.';
+
+  @override
+  String get writing_fileChanged =>
+      'The file has changed. No changes were written. Review the current version first.';
+
+  @override
+  String get writing_invalidUtf8 =>
+      'Invalid UTF-8. No changes were written. Check the encoding on a copy first.';
+
+  @override
+  String get writing_readOnly =>
+      'Project files are read-only in discussion mode.';
+
+  @override
+  String get writing_revisionExpired =>
+      'Original preserved. Review the file and request a new revision.';
+
+  @override
+  String get writing_saveFailed =>
+      'Save failed. Check the file and write permissions.';
 
   @override
   String get textStudio_missingTokenError =>
@@ -21635,23 +25612,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_widthWide => 'Wide';
 
   @override
-  String get textStudio_viewLargeImage => 'Zoom';
-
-  @override
-  String get textStudio_redrawInImage => 'Redraw';
-
-  @override
-  String get textStudio_loreLibraryTitle => 'Story Codex';
-
-  @override
-  String get textStudio_loreHitCurrentStory => 'Active in story';
-
-  @override
   String get textStudio_presetsPageTitle => 'Scenarios & Engine Presets';
-
-  @override
-  String get textStudio_presetsPageSubtitle =>
-      'Manage dual-engine starter scenarios and maintain engine-specific style & sampling presets';
 
   @override
   String get textStudio_presetDefaultBadge => 'Default';
@@ -21669,10 +25630,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get textStudio_presetCreativeDesc =>
       'Boosts vivid imagery and unexpected twists for open-ended exploration and fantasy.';
-
-  @override
-  String get textStudio_scenariosSectionTitle =>
-      'Quick-Start Scenarios (click to create a local story)';
 
   @override
   String get textStudio_refreshSuggestions =>
@@ -21862,7 +25819,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_noThirdPartyModelsHint =>
-      'No third-party models configured yet. Add one in Settings → Models & Providers';
+      'Add a third-party model in Settings → Models & APIs.';
 
   @override
   String get textStudio_suggestionsConfigTitle => 'Action Suggestions (Global)';
@@ -21878,31 +25835,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_suggestionsEffortLowest => 'Lowest available';
-
-  @override
-  String get textStudio_codexSharedSection => 'Worlds & Codex Packs';
-
-  @override
-  String get textStudio_codexGroupName => 'Codex pack name';
-
-  @override
-  String get textStudio_codexGroupDesc => 'Description (optional)';
-
-  @override
-  String get textStudio_codexOpenWorkbench => 'Open in Workbench';
-
-  @override
-  String get textStudio_codexMoveToGroup => 'Move to group';
-
-  @override
-  String get textStudio_codexMountSharedGroups => 'Mounted Codex Packs';
-
-  @override
-  String get textStudio_codexEmptyGroup =>
-      'No lorebook entries in this pack yet. Click \"+ New entry\" to create one.';
-
-  @override
-  String get textStudio_codexStoryDossier => 'Story Dossier';
 
   @override
   String get textStudio_keepThinkingToggle => 'Keep reasoning history';
@@ -22119,9 +26051,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get textStudio_presetNaiSectionDesc =>
       'Controls temperature, top-p, and max output tokens for official NovelAI models';
-
-  @override
-  String get textStudio_presetMatchActive => 'Active engine';
 
   @override
   String get textStudio_presetCrossEngineGuard =>
@@ -22344,4 +26273,352 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_enableStageFx => 'Stage & canvas FX';
+
+  @override
+  String get ag_sloganImageWork =>
+      'Placing the light…\nStepping back to see the composition…\nTrying a swatch…\nFinding the camera angle…\nThinking in layers…\nFinding the focal point…\nImagining the backlight…\nFraming the shot…';
+
+  @override
+  String get ag_sloganAuthor =>
+      'Weighing the words…\nThinking through motives…\nReading it silently…\nListening for the character’s voice…\nFeeling the rhythm…\nLeaving room between lines…\nConsidering callbacks…\nFinding the opening line…';
+
+  @override
+  String get ag_sloganArchivist =>
+      'Tracing the timeline…\nLooking through the archives…\nLining up clues…\nCross-checking details…\nSeparating fact from rumor…\nTracing a reference…\nRecalling who was there…\nSorting clues…';
+
+  @override
+  String get ag_sloganDesigner =>
+      'Thinking through rules…\nTracing branches…\nTaking the player’s view…\nLooking for trade-offs…\nImagining the first move…\nTiming the feedback…\nExploring another path…\nConnecting mechanics…';
+
+  @override
+  String get ag_sloganGm =>
+      'The world stirs…\nThe next scene awaits…\nA distant echo…\nFate hovers over the page…\nTime ticks forward…\nThe page turns…\nThe curtain stirs…\nThe wind shifts…';
+
+  @override
+  String get tips_writing_guide_1 =>
+      'Start with the writer in your workspace. Pick a book when you are ready for chapters.';
+
+  @override
+  String get tips_writing_guide_2 =>
+      'Keep exact phrasing on the scratchpad so the writer can check it later.';
+
+  @override
+  String get tips_writing_guide_3 =>
+      'Open the ring by the input to see context usage and auto-compaction.';
+
+  @override
+  String get tips_writing_trick_1 =>
+      'Try turning the words a character cannot say into a gesture.';
+
+  @override
+  String get tips_writing_trick_2 =>
+      'Stuck on a chapter? Give someone a decision that cannot wait.';
+
+  @override
+  String get tips_writing_trick_3 =>
+      'Ask the archivist for both passages before changing the lore.';
+
+  @override
+  String get tips_reading_guide_1 =>
+      'Change the reading paper and the contents and bookmarks change with it.';
+
+  @override
+  String get tips_reading_guide_2 =>
+      'Search chapter titles in the contents to jump to a passage.';
+
+  @override
+  String get tips_reading_guide_3 =>
+      'The shelf keeps the published edition. Publish again after revising.';
+
+  @override
+  String get tips_reading_trick_1 =>
+      'Read the opening again in a week, as if someone else wrote it.';
+
+  @override
+  String get tips_reading_trick_2 =>
+      'Bookmark possible edits. Finish the chapter before revisiting them.';
+
+  @override
+  String get tips_reading_trick_3 =>
+      'Read dialogue aloud. Your ear often finds the pauses first.';
+
+  @override
+  String get tips_workshop_guide_1 =>
+      'Design editor and player views separately. Each can show a different side of the same shop.';
+
+  @override
+  String get tips_workshop_guide_2 =>
+      'Start with a blank workshop. Ask the designer for pages as you need them.';
+
+  @override
+  String get tips_workshop_guide_3 =>
+      'Ask the designer for an art list, then assign each image to its slot.';
+
+  @override
+  String get tips_workshop_trick_1 =>
+      'Get one little shop running before building an entire economy.';
+
+  @override
+  String get tips_workshop_trick_2 =>
+      'For every new rule, try one unexpected move in playtesting.';
+
+  @override
+  String get tips_workshop_trick_3 =>
+      'Two choices can lead to one door. Someone behind it can remember which you chose.';
+
+  @override
+  String get tips_adventure_guide_1 =>
+      'Start standard RP with a sentence. Add characters and lore as needed.';
+
+  @override
+  String get tips_adventure_guide_2 =>
+      'During an adventure, find your lorebook in the side panel.';
+
+  @override
+  String get tips_adventure_guide_3 =>
+      'Press Tab in the adventure input to switch between actions, speech and more.';
+
+  @override
+  String get tips_adventure_trick_1 =>
+      'Before a decision you might regret is a fine time to save.';
+
+  @override
+  String get tips_adventure_trick_2 =>
+      'A question in your save note can be more useful than a timestamp.';
+
+  @override
+  String get tips_adventure_trick_3 =>
+      'Walk a familiar path again. Try staying silent this time.';
+
+  @override
+  String get tips_agent_guide_1 =>
+      'Copy the handoff instructions for an external agent with local tool access.';
+
+  @override
+  String get tips_agent_guide_2 =>
+      'Expand the work trace to inspect tool results.';
+
+  @override
+  String get tips_agent_guide_3 =>
+      'For manuscript feedback alone, set the writing mode to read-only.';
+
+  @override
+  String get tips_agent_trick_1 =>
+      'Describe the result you want and leave the steps to the agent.';
+
+  @override
+  String get tips_agent_trick_2 =>
+      'Name the details that must stay exactly as they are.';
+
+  @override
+  String get tips_agent_trick_3 =>
+      'Share one example you like and say what works about it.';
+
+  @override
+  String get tips_note => 'Note';
+
+  @override
+  String get tips_note_game =>
+      'Your game is on the shelf. Someone can step into this world now.';
+
+  @override
+  String get tips_note_book =>
+      'Another book on the shelf. This one started as a blank page, too.';
+
+  @override
+  String get tips_note_chapter => 'The first lines give this world a history.';
+
+  @override
+  String get tips_note_words1 =>
+      '10,000 characters. That first idea has grown into a little volume.';
+
+  @override
+  String get tips_note_words2 => '100,000 characters. Remember the first line?';
+
+  @override
+  String get tips_note_words3 =>
+      'A million characters. Time to make room for a whole bookcase.';
+
+  @override
+  String get tips_note_images1 =>
+      'A hundred images. Enough moments to fill a wall.';
+
+  @override
+  String get tips_note_images2 =>
+      'A thousand images. How thick would that album be?';
+
+  @override
+  String get tips_note_images3 =>
+      '10,000 images. We will need a very long gallery.';
+
+  @override
+  String get tips_note_seed => 'That number looks familiar.';
+
+  @override
+  String get tips_note_batch => 'Enough for a little exhibition.';
+
+  @override
+  String get tips_note_year =>
+      'The date has come around again. A page for another year of making things.';
+
+  @override
+  String get tips_note_month =>
+      'It has been a while. The window seat is still yours.';
+
+  @override
+  String get tips_note_week =>
+      'Welcome back. A few days away can bring out new details.';
+
+  @override
+  String get tips_note_january => 'The first blank page of the year is yours.';
+
+  @override
+  String get tips_note_again => 'Shall we leave the door ajar?';
+
+  @override
+  String get tips_note_night => 'Let morning decide about tonight’s sentences.';
+
+  @override
+  String get tips_note_early =>
+      'Daybreak. A trace of blue lingers on the page.';
+
+  @override
+  String get tips_note_tea =>
+      'Afternoon light just reached the spines of the books.';
+
+  @override
+  String get tips_story_1 => 'An unaddressed letter on the sill.';
+
+  @override
+  String get tips_story_2 => 'Inside the letter, a blank ticket.';
+
+  @override
+  String get tips_story_3 => 'The ticket now reads “Tomorrow.”';
+
+  @override
+  String get tips_story_4 => 'A star fell into the ink last night.';
+
+  @override
+  String get tips_story_5 => 'That ink leaves glowing full stops.';
+
+  @override
+  String get tips_story_6 => 'Join the glowing dots. A river.';
+
+  @override
+  String get tips_story_7 => 'A key between the pages.';
+
+  @override
+  String get tips_story_8 => 'The key fits none of the doors.';
+
+  @override
+  String get tips_story_9 => 'It turns. The lock was on the cover.';
+
+  @override
+  String get tips_story_10 => 'Someone drew a sea in a glass.';
+
+  @override
+  String get tips_story_11 => 'At night, the tide rises in the glass.';
+
+  @override
+  String get tips_story_12 => 'A boat docked on the rim at dawn.';
+
+  @override
+  String get tips_story_13 => 'A new day appeared after Sunday.';
+
+  @override
+  String get tips_story_14 => 'Nothing is planned for that new day.';
+
+  @override
+  String get tips_story_15 => 'That day fits neatly in a pocket.';
+
+  @override
+  String get tips_story_16 => 'No light on the far ridge yesterday.';
+
+  @override
+  String get tips_story_17 => 'The light flashes twice, then waits.';
+
+  @override
+  String get tips_story_18 => 'Two flashes back. The valley lit up.';
+
+  @override
+  String get tips_story_19 => 'The last grain of sand hangs in midair.';
+
+  @override
+  String get tips_story_20 => 'Tea, while we wait for that grain.';
+
+  @override
+  String get tips_story_21 => 'The tea is cold. The grain floats up.';
+
+  @override
+  String get tips_story_22 => 'A leaf fell into a map.';
+
+  @override
+  String get tips_story_23 => 'The veins on the leaf became trails.';
+
+  @override
+  String get tips_story_24 => 'At the end of the trail, all of autumn.';
+
+  @override
+  String get tips_story_25 => 'A note went missing from the wind chime.';
+
+  @override
+  String get tips_story_26 => 'The lost note fell into a piano key.';
+
+  @override
+  String get tips_story_27 => 'Press the black key. A summer breeze.';
+
+  @override
+  String get tips_story_28 => 'A pencil sharpened up for a journey.';
+
+  @override
+  String get tips_story_29 => 'A fine line follows the pencil.';
+
+  @override
+  String get tips_story_30 => 'Back at the start. An island on paper.';
+
+  @override
+  String get tips_story_31 => 'One cloud fits the window perfectly.';
+
+  @override
+  String get tips_story_32 => 'Behind the cloud, another window.';
+
+  @override
+  String get tips_story_33 => 'Someone over there is moving clouds too.';
+
+  @override
+  String get tips_story_34 => 'A coin stands on its edge.';
+
+  @override
+  String get tips_story_35 => 'Tiny house numbers line the rim.';
+
+  @override
+  String get tips_story_36 => 'A knock on the coin. Footsteps inside.';
+
+  @override
+  String get tips_story_37 => 'An unfinished dream dries by the window.';
+
+  @override
+  String get tips_story_38 => 'It rained. The dream blurred a little.';
+
+  @override
+  String get tips_story_39 => 'Once dry, the dream had two endings.';
+
+  @override
+  String get tips_story_40 => 'A comma planted in the margin.';
+
+  @override
+  String get tips_story_41 => 'The comma sprouted two quotation marks.';
+
+  @override
+  String get tips_story_42 => 'The quotes bloomed and said good morning.';
+
+  @override
+  String get tips_story_43 => 'An empty bottle at the seaside post office.';
+
+  @override
+  String get tips_story_44 => 'Inside the bottle, a little silence.';
+
+  @override
+  String get tips_story_45 =>
+      'Uncorked. The waves fell silent for three seconds.';
 }

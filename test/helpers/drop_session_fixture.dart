@@ -94,7 +94,7 @@ class FixtureDropItem extends DropItem {
   @override
   bool canProvide(DataFormat format) => dataReader?.canProvide(format) ?? false;
   @override
-  Object? get localData => null;
+  Object? localData;
   @override
   List<PlatformFormat> get platformFormats => const [];
 }

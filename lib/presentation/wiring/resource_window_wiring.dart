@@ -21,7 +21,7 @@ import '../providers/gallery_category_provider.dart';
 import '../providers/gallery_scan_progress_provider.dart';
 import '../providers/image_generation_provider.dart';
 import '../providers/local_gallery_provider.dart';
-import '../providers/locale_provider.dart';
+import '../../data/providers/locale_provider.dart';
 import '../providers/precise_ref_library_provider.dart';
 import '../providers/prompt_block_library_provider.dart';
 import '../providers/pill_workspace_provider.dart' show PillScopes;

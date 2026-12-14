@@ -139,7 +139,6 @@ class DatabaseManager {
       await AssetDatabaseManager.initialize();
 
       _cooccurrenceDataSource = CooccurrenceDataSource();
-      await _cooccurrenceDataSource!.initialize();
 
       _dbPath = await _getDatabasePath(_danbooruDbName);
 

@@ -1,7 +1,10 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/providers/text_studio/text_studio_provider.dart';
+import 'package:nai_launcher/presentation/wiring/text_studio_wiring.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/integrated_title_bar.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_scale.dart';
@@ -102,6 +105,74 @@ void main() {
       expect(calls.last.method, 'clear');
     },
   );
+
+  testWidgets('文字工作台的窗口按钮跟随右上角首行，分隔线下可以点到正文', (t) async {
+    var bodyTaps = 0;
+    final controls = find.byKey(const Key('window-caption-controls'));
+    Future<void> show(
+      TextStudioSubPage page, {
+      bool pi = false,
+      bool agent = false,
+      double inherited = 62,
+    }) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: IntegratedTitleBarShell(
+            deferToRoute: true,
+            captionHeight: inherited,
+            child: textStudioWindow(
+              page: page,
+              writingPi: pi,
+              agentOpen: agent,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => bodyTaps++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    for (final inherited in [36.0, 61.0, 62.0]) {
+      await show(TextStudioSubPage.writing, pi: true, inherited: inherited);
+      expect(t.getRect(controls), const Rect.fromLTWH(662, 0, 138, 45));
+    }
+    windowCalls.clear();
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    for (final icon in [Icons.remove, Icons.crop_square, Icons.close]) {
+      final center = t.getCenter(find.byIcon(icon));
+      expect(center.dy, 22.5);
+      await mouse.moveTo(center);
+      await t.pump(const Duration(milliseconds: 450));
+      final tip = find.descendant(of: controls, matching: find.byType(Text));
+      expect(t.getRect(tip).right, lessThanOrEqualTo(800));
+      await mouse.moveTo(Offset(center.dx, 51));
+      await t.pump();
+      expect(tip, findsNothing);
+      await t.tapAt(Offset(center.dx, 51));
+      await t.tapAt(Offset(center.dx, 44));
+      await t.pump();
+    }
+    await mouse.removePointer();
+    expect(bodyTaps, 3);
+    expect(windowCalls, ['minimize', 'maximize', 'close']);
+
+    await show(TextStudioSubPage.writing, pi: true, agent: true);
+    expect(t.getSize(controls).height, 46);
+    await show(TextStudioSubPage.statistics, agent: true);
+    expect(t.getSize(controls).height, 57);
+    await show(TextStudioSubPage.stories);
+    expect(t.getSize(controls).height, 43);
+    await show(TextStudioSubPage.writing);
+    expect(t.getSize(controls).height, 43);
+    await show(TextStudioSubPage.lorebook);
+    expect(t.getSize(controls).height, WindowChromeScope.height);
+    await show(TextStudioSubPage.presets);
+    expect(t.getSize(controls).height, WindowChromeScope.height);
+  });
 
   testWidgets('entry has native drag area; workspace clears it on transition', (
     tester,

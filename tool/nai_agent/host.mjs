@@ -2,12 +2,12 @@
 import { createInterface } from 'node:readline';
 import * as http from 'node:http';
 import { createStudioSession } from './lib/session.mjs';
-import { createTranslationSession } from './lib/translation-session.mjs';
+import { createGameTaskSession, createTranslationSession } from './lib/translation-session.mjs';
 import { publicModel } from './lib/model.mjs';
 import { NextSuggestion } from './lib/next-suggestion.mjs';
 import { findResumePlan, continueSessionRun } from './lib/resume.mjs';
 import { mcpRedactor } from './lib/mcp.mjs';
-import { SessionManager } from '@earendil-works/pi-coding-agent';
+import { estimateTokens, SessionManager } from '@earendil-works/pi-coding-agent';
 
 // Extension diagnostics cannot corrupt the private JSONL transport.
 console.log = console.info = console.debug = (...values) => console.error(...values);
@@ -16,7 +16,7 @@ let session, workspaceId, redact = Object.assign(value => value, { json: text =>
 let initializing = false, suggestions;
 let extensionsReady = Promise.resolve(), stopEpoch = 0;
 let created, requestCount = 0, requestLimit = 32, permitSequence = 0;
-let pagedHistory = false, lastSnapshotTurn;
+let writer = false, pagedHistory = false, lastSnapshotTurn;
 const pending = new Map();
 const permits = new Map();
 let queued = [], activePromptId;
@@ -290,8 +290,34 @@ function state(advanceHistory = false) {
       .map(entry => ({ id: entry.id, parentId: entry.parentId, role: entry.message.role, timestamp: entry.message.timestamp })),
     userMessages: session.getUserMessagesForForking(), ...sessionState() };
 }
+// Only the writer needs a breakdown. Use the live projection after compaction,
+// never the full transcript. Return counts, not another copy of the prompt.
+function writingParts() {
+  let dialog = 0, sources = 0, system;
+  for (const message of session.agent.state.messages) {
+    const tokens = estimateTokens(message);
+    switch (message.role) {
+      case 'system': system = tokens; break;
+      case 'toolResult': case 'custom': case 'bashExecution': sources += tokens; break;
+      case 'user': {
+        const text = typeof message.content === 'string' ? message.content :
+          message.content.filter(block => block.type === 'text').map(block => block.text).join('\n');
+        const body = text.replace(/^(?:\[工作区文件树已更新\]\s*)?<workspace_tree project="[\s\S]*?<\/workspace_tree>\s*/, '')
+          .replace(/^(?:@[^\n]+\n|> \[引用 [^\n]+\]\n(?:> [^\n]*\n)+\n)*/, '');
+        const refs = Math.min(tokens, estimateTokens({ role: 'user', content: text.slice(0, text.length - body.length) }));
+        sources += refs;
+        dialog += tokens - refs;
+        break;
+      }
+      default: dialog += tokens;
+    }
+  }
+  return { dialog, sources, system: system ?? estimateTokens({ role: 'system', content: session.systemPrompt }) };
+}
+
 function sessionState() {
   return { sessionFile: session.sessionFile, queue: queueState(),
+    ...(writer ? { writingParts: writingParts() } : {}),
     streaming: session.isStreaming, permissionMode: created.getPermissionMode(), ...usage(),
     extensions: created.extensions, skills: created.skills, commands: created.commands ?? [], mcpStatus };
 }
@@ -327,10 +353,12 @@ async function handle(message) {
         ? { HTTP_PROXY: proxy, HTTPS_PROXY: proxy, NO_PROXY: 'localhost,127.0.0.1,[::1]' }
         : {});
     }
+    writer = message.config?.agentProfile === 'novel_writer';
     pagedHistory = message.pagedHistory === true && message.sessionKind !== 'translation';
     redact = mcpRedactor(message.config, message.mcp);
     requestLimit = Math.max(1, Math.min(200, message.config.maxRequestsPerRun ?? 32));
-    const create = message.sessionKind === 'translation' ? createTranslationSession : createStudioSession;
+    const create = message.config.agentProfile === 'game_task' ? createGameTaskSession
+      : message.sessionKind === 'translation' ? createTranslationSession : createStudioSession;
     created = await create({ ...message, executeTool, acquireRequest, deferBinding: true,
       onSession: value => { session = value; },
       onCacheWarmingChange: () => queueMicrotask(() => {
@@ -354,6 +382,8 @@ async function handle(message) {
       'board_agent',
       'scene_forge',
       'novel_writer',
+      'game_designer',
+      'game_task',
       'novel_archivist',
       'novel_archivist_readonly',
     ]);
@@ -393,7 +423,7 @@ async function handle(message) {
     permits.delete(message.requestId);
     permit.signal?.removeEventListener('abort', permit.abort);
     if (message.error) permit.reject(new Error(message.error === 'chatgpt'
-      ? 'ChatGPT connection unavailable. Check Agent settings.'
+      ? 'Reconnect ChatGPT in Settings > Models & APIs.'
       : 'Model request permit cancelled'));
     else permit.resolve(message.accessToken);
     return;
@@ -584,6 +614,22 @@ async function handle(message) {
       if (!navigation.cancelled) lastSnapshotTurn = undefined;
       send({ type: 'response', id, ...navigation, editorImages, ...state(true) });
       break; }
+    case 'fork_writer': {
+      await extensionsReady;
+      requireIdle();
+      // Fork on a second manager so this connection keeps its original session id.
+      const manager = SessionManager.open(created.manager.getSessionFile(), created.sessionDirectory);
+      const branch = manager.getBranch();
+      const users = branch.filter(e => e.type === 'message' && e.message.role === 'user');
+      const n = message.keepTurns;
+      if (!Number.isInteger(n) || n < 1 || n > users.length) throw new Error('Invalid fork point');
+      const leaf = n === users.length ? branch.at(-1).id : users[n].parentId;
+      const name = manager.getSessionName();
+      const sessionFile = manager.createBranchedSession(leaf);
+      if (name && manager.getSessionName() !== name) manager.appendSessionInfo(name);
+      send({ type: 'response', id, sessionFile });
+      break;
+    }
     case 'branch_to': {
       suggestions?.invalidate();
       await extensionsReady;

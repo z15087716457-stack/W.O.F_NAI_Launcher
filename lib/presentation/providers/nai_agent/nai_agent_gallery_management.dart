@@ -427,29 +427,19 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
         }
         await _refreshManagedLibrary(service);
       } else if (action == 'delete') {
-        await source.batchMarkAsDeleted([path]);
-        applied.add('index_deleted');
+        await GalleryTrashService(restoreIndex: source.batchRestoreDeleted)
+            .delete([path], markDeleted: source.batchMarkAsDeleted);
+        applied.addAll(['index_deleted', 'delete_pool_added']);
         service.removeImagesFromMemory([path]);
         if (isAlive() && ref.exists(localGalleryNotifierProvider)) {
           await ref
               .read(localGalleryNotifierProvider.notifier)
               .removeDeletedImagesFromMemory([path]);
         }
-        await const GalleryDeletePoolStore().addAll([path]);
-        if (!(await const GalleryDeletePoolStore().load()).contains(path)) {
-          throw const NaiAgentToolError(
-            'delete_pool_failed',
-            'Delete-pool persistence failed',
-          );
-        }
-        applied.add('delete_pool_added');
       } else {
-        // Stop pending physical cleanup before making the index visible again.
-        await const GalleryDeletePoolStore().restore([path], () async {
-          applied.add('delete_pool_removed');
-          await source.batchRestoreDeleted([path]);
-          applied.add('index_restored');
-        });
+        await GalleryTrashService(restoreIndex: source.batchRestoreDeleted)
+            .undoDelete([path]);
+        applied.addAll(['delete_pool_removed', 'index_restored']);
         if (isAlive() && ref.exists(localGalleryNotifierProvider)) {
           await ref
               .read(localGalleryNotifierProvider.notifier)
@@ -550,7 +540,7 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
 
     if (!read) {
       final files = paths.values.toList();
-      const pool = GalleryDeletePoolStore();
+      final trash = GalleryTrashService(restoreIndex: source.batchRestoreDeleted);
       await GalleryStreamScanner.instance(
         dataSource: source,
       ).withFilesystemMutation(() async {
@@ -561,15 +551,9 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
         }
         _admit(token);
         if (deleting) {
-          await source.batchMarkAsDeleted(files);
-          try {
-            await pool.addAll(files);
-          } catch (_) {
-            await source.batchRestoreDeleted(files);
-            rethrow;
-          }
+          await trash.delete(files, markDeleted: source.batchMarkAsDeleted);
         } else {
-          await pool.restore(files, () => source.batchRestoreDeleted(files));
+          await trash.undoDelete(files);
         }
       });
 

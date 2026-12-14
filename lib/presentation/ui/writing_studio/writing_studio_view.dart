@@ -1,26 +1,41 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show FontVariation, ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
+import '../kit/ui_anchored_menu.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_controls.dart' show UiSwitch;
+import '../kit/ui_glyph.dart';
 import '../kit/ui_lib_controls.dart';
+import '../kit/ui_menu.dart';
 import '../kit/ui_popover.dart';
 import '../kit/ui_text.dart';
-import '../text_studio/text_studio_composer_fx.dart';
 import '../text_studio/text_studio_markdown.dart';
+import 'ridge_sky.dart';
 import 'writing_document_stage.dart';
 import 'writing_orchestrator_popover.dart';
 import 'writing_studio_contract.dart';
+import 'writing_scroll.dart';
 import 'writing_studio_icons.dart';
 import 'writing_studio_v2_widgets.dart';
+import 'writing_workspace_map.dart';
+import 'writing_tool_summary.dart';
+
+part 'writing_workflow.dart';
+part 'writing_context.dart';
+part 'writing_attachments.dart';
+part 'writing_conversation.dart';
 
 /// 写作工坊纯 UI 主视图（严禁直接 import Riverpod / providers）：
-/// - 左侧：可拖拽目录树（项目切换、系列世界切换、核心档案与 note.md 5000 字容量条、按卷折叠正文、底部校验/导出）；
+/// - 左侧：可拖拽目录树（项目切换、系列世界切换、核心档案与当前作品草稿纸容量条、按卷折叠正文、底部校验/导出）；
 /// - 中央：主笔创作流（恒定保留历史思维链，无开关） / 稿纸正文（#2 无框原地行编辑） / 修订 Diff 审批；
-///   底部方案 C 磨砂悬浮输入栏（无上方快捷胶囊条，左下上下文与右下写入权限均为 #1/#3 无胶囊纯图标+文字）；
+///   主笔输入栏左侧添加附件、引用与切换写入模式，右侧管理上下文与发送。
 /// - 顶栏：方案 C「极简书签叠层」编排器 + 右侧暖棕常驻资料员抽屉开关（单主笔模式自动淡出隐藏）。
 class WritingStudioView extends StatefulWidget {
   const WritingStudioView({
@@ -28,6 +43,8 @@ class WritingStudioView extends StatefulWidget {
     required this.data,
     required this.actions,
   });
+
+  static const toolbarHeight = 45.0;
 
   final WritingStudioViewData data;
   final WritingStudioActions actions;
@@ -40,17 +57,108 @@ class _WritingStudioViewState extends State<WritingStudioView> {
   final TextEditingController _composerCtrl = TextEditingController();
   final FocusNode _composerFocus = FocusNode();
   final ScrollController _writerScrollCtrl = ScrollController();
-  final GlobalKey _contextTriggerKey = GlobalKey();
-  OverlayEntry? _contextPopoverEntry;
+  UiPopoverAnchor? _contextAnchor;
+  UiPopoverAnchor? _addAnchor;
+  UiPopoverAnchor? _folderAnchor, _publishAnchor;
+  UiPopoverAnchor? _permissionAnchor;
+  bool _readingAttachments = false;
+
+  // 每组六幅随机排列，组与组相接时避免连用同一幅。
+  final _ridges = <int>[];
+  late int _ridge = _nextRidge();
+  late RidgeSky _sky = _chooseSky();
+  RidgeSky _chooseSky() =>
+      RidgeSky.choose(DateTime.now(), math.Random().nextInt(100));
+
+  int _nextRidge([int? last]) {
+    if (_ridges.isEmpty) {
+      _ridges.addAll(List.generate(6, (i) => i)..shuffle());
+      if (_ridges.last == last) _ridges.insert(0, _ridges.removeLast());
+    }
+    return _ridges.removeLast();
+  }
 
   bool _sidebarOpen = true;
+  bool _treeOverlay = false;
   double _sidebarWidth = 248;
   bool _docEditing = false;
   double? _draggingSplitRatio;
   final List<WritingQuoteRef> _pendingQuotes = [];
+  final _localDrafts = <(String?, String), WritingDraft>{};
+  WritingDraft _draft(WritingStudioViewData data) =>
+      data.draft ?? _localDrafts.putIfAbsent(data.scope, WritingDraft.new);
+  final _turnKeys = <int, GlobalKey>{};
+  String? _reviewId;
+  bool _deciding = false;
+  int? _jumpTarget;
+  int _jumpEpoch = 0;
+  final _activeTick = ValueNotifier<int>(0);
+  void _mutate(VoidCallback action) => setState(action);
+
+  @override
+  void initState() {
+    super.initState();
+    _writerScrollCtrl.addListener(_rememberScroll);
+    _restoreInput();
+  }
+
+  void _rememberScroll() {
+    if (!_writerScrollCtrl.hasClients) return;
+    final p = _writerScrollCtrl.position;
+    _draft(widget.data).offset = p.pixels;
+    widget.actions.onSaveDesk?.call();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_writerScrollCtrl.hasClients ||
+          widget.data.writerTurns.isEmpty) {
+        return;
+      }
+      var current = widget.data.writerTurns.length - 1;
+      if (_writerScrollCtrl.position.extentAfter > 4) {
+        for (final entry in _turnKeys.entries) {
+          if (entry.key >= current) continue;
+          final box =
+              entry.value.currentContext?.findRenderObject() as RenderBox?;
+          if (box != null &&
+              box.hasSize &&
+              box.localToGlobal(Offset.zero).dy + box.size.height > 100) {
+            current = entry.key;
+          }
+        }
+      }
+      _activeTick.value = current;
+    });
+  }
+
+  void _restoreInput() {
+    final draft = _draft(widget.data);
+    _composerCtrl.text = draft.input;
+    _pendingQuotes
+      ..clear()
+      ..addAll(draft.quotes);
+    _restoreThreadScroll();
+  }
+
+  void _restoreThreadScroll() {
+    final y = _draft(widget.data).offset;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_writerScrollCtrl.hasClients) return;
+      _writerScrollCtrl.jumpTo(
+        y.clamp(0.0, _writerScrollCtrl.position.maxScrollExtent),
+      );
+    });
+  }
+
+  void _saveInput() {
+    final draft = _draft(widget.data);
+    draft.input = _composerCtrl.text;
+    draft.quotes = List.of(_pendingQuotes);
+    widget.actions.onSaveDesk?.call();
+  }
+
   final Set<String> _collapsedParts = {};
-  final Set<String> _expandedThinkingIds = {};
-  final Set<String> _expandedPrepIds = {};
+
+  bool _composerDragOver = false;
 
   @override
   void didUpdateWidget(covariant WritingStudioView oldWidget) {
@@ -60,13 +168,42 @@ class _WritingStudioViewState extends State<WritingStudioView> {
         widget.data.stageMode != WritingStageMode.document) {
       _docEditing = false;
     }
+    final changed =
+        oldWidget.data.scope != widget.data.scope ||
+        oldWidget.data.session != widget.data.session ||
+        oldWidget.data.desk != widget.data.desk;
+    if (changed) {
+      _clearComposerMenus();
+      _jumpEpoch++;
+      _jumpTarget = null;
+      _turnKeys.clear();
+      _reviewId = null;
+      _restoreInput();
+      if (oldWidget.data.scope != widget.data.scope) _docEditing = false;
+      _collapsedParts.clear();
+    }
+    if (widget.data.reviewed.length > oldWidget.data.reviewed.length) {
+      _reviewId =
+          widget.data.proposals.firstOrNull?.id ??
+          widget.data.reviewed.keys.last.id;
+    }
     if (oldWidget.data.activeDocPath != widget.data.activeDocPath) {
       _docEditing = false;
     }
     if (widget.data.autoEnterDocEditSeq != oldWidget.data.autoEnterDocEditSeq) {
       _docEditing = true;
     }
-    if (widget.data.writerTurns.length > oldWidget.data.writerTurns.length) {
+    if (!changed &&
+        widget.data.stageMode == WritingStageMode.writer &&
+        (oldWidget.data.stageMode != widget.data.stageMode ||
+            (!widget.data.writerRunning &&
+                oldWidget.data.writerTurns.isEmpty &&
+                widget.data.writerTurns.isNotEmpty))) {
+      _restoreThreadScroll();
+    }
+    if (!changed &&
+        widget.data.writerTurns.length > oldWidget.data.writerTurns.length &&
+        widget.data.writerRunning) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_writerScrollCtrl.hasClients) {
           _writerScrollCtrl.animateTo(
@@ -81,41 +218,69 @@ class _WritingStudioViewState extends State<WritingStudioView> {
 
   @override
   void dispose() {
-    _closeContextPopover();
     _composerCtrl.dispose();
     _composerFocus.dispose();
     _writerScrollCtrl.dispose();
+    _activeTick.dispose();
     super.dispose();
   }
 
-  void _closeContextPopover() {
-    _contextPopoverEntry?.remove();
-    _contextPopoverEntry = null;
+  void _clearComposerMenus() {
+    _contextAnchor = null;
+    _addAnchor = null;
+    _permissionAnchor = null;
   }
 
   void _submitWriterPrompt() {
-    final text = _composerCtrl.text.trim();
-    if ((text.isEmpty && _pendingQuotes.isEmpty) || widget.data.writerRunning) {
+    if (_composerCtrl.value.isComposingRangeValid &&
+        !_composerCtrl.value.composing.isCollapsed) {
       return;
     }
+    final text = _composerCtrl.text.trim();
+    final draft = _draft(widget.data);
+    final files = draft.attachments;
+    if ((text.isEmpty && _pendingQuotes.isEmpty && files.isEmpty) ||
+        _readingAttachments ||
+        widget.data.writerRunning) {
+      return;
+    }
+    if (widget.data.resolvedWriterProviderId.isEmpty ||
+        widget.data.resolvedWriterModelId.isEmpty) {
+      widget.actions.onOpenModelSettings();
+      return;
+    }
+    if (!_canSendFiles(files)) return;
     final buf = StringBuffer();
     for (final q in _pendingQuotes) {
+      if (q.startLine == 0) {
+        buf.writeln('@${q.relativePath}');
+        continue;
+      }
       buf.writeln('> [引用 ${q.displayRef}]');
       for (final line in q.snippet.split('\n')) {
         buf.writeln('> $line');
       }
       buf.writeln();
     }
-    buf.write(text.isEmpty ? '请参考以上引用片段继续推进或给出修改建议。' : text);
+    buf.write(
+      text.isNotEmpty
+          ? text
+          : files.isNotEmpty
+          ? context.l10n.wsFilePrompt
+          : context.l10n.wsQuoteHint,
+    );
+    draft.attachments = [];
     _composerCtrl.clear();
     _pendingQuotes.clear();
-    widget.actions.onSendWriterMessage(buf.toString().trim());
+    _saveInput();
+    widget.actions.onSendWriterMessage(buf.toString().trim(), files);
     setState(() {});
   }
 
   void _handleQuoteSelection(WritingQuoteRef ref) {
     setState(() {
       _pendingQuotes.add(ref);
+      _saveInput();
     });
     if (!widget.data.splitViewEnabled &&
         widget.data.stageMode != WritingStageMode.writer) {
@@ -172,7 +337,7 @@ class _WritingStudioViewState extends State<WritingStudioView> {
           kind: WritingFreeNodeKind.scratchpad,
           label: '草稿纸 ${snap.notePath!}',
           relativePath: snap.notePath,
-          wordLimit: project.noteLimit,
+          wordLimit: snap.noteLimit,
           wordCount: snap.noteCharCount,
         ),
       );
@@ -201,89 +366,6 @@ class _WritingStudioViewState extends State<WritingStudioView> {
     return fallback;
   }
 
-  void _insertMention(String token) {
-    final cur = _composerCtrl.text;
-    final spacer = cur.isEmpty || cur.endsWith(' ') || cur.endsWith('\n')
-        ? ''
-        : ' ';
-    final next = '$cur$spacer$token ';
-    _composerCtrl.value = TextEditingValue(
-      text: next,
-      selection: TextSelection.collapsed(offset: next.length),
-    );
-    _composerFocus.requestFocus();
-    setState(() {});
-  }
-
-  void _toggleContextPopover(BuildContext context) {
-    if (_contextPopoverEntry != null) {
-      _closeContextPopover();
-      return;
-    }
-    final box =
-        _contextTriggerKey.currentContext?.findRenderObject() as RenderBox?;
-    final overlayState = Overlay.of(context, rootOverlay: true);
-    final overlayBox = overlayState.context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize || overlayBox == null) return;
-
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
-    final triggerRect = topLeft & box.size;
-    final screen = overlayBox.size;
-    final d = widget.data;
-    final snap = d.snapshot;
-
-    // 估算四项已用占比并确保总和与 writerContextTokens 一致
-    final total = math.max(0, d.writerContextTokens);
-    final window = math.max(1, d.writerContextWindow);
-    final remaining = math.max(0, window - total);
-
-    int systemTok = 0;
-    int prepTok = 0;
-    int thinkingTok = 0;
-    int dialogTok = 0;
-    if (total > 0) {
-      final rawThinkingChars = d.writerTurns.fold<int>(
-        0,
-        (sum, t) => sum + t.thinking.length,
-      );
-      final rawPrepChars =
-          (snap?.noteCharCount ?? 0) +
-          d.writerTurns.fold<int>(
-            0,
-            (sum, t) => sum + (t.prepSummary?.length ?? 0),
-          );
-      systemTok = math.min(total, math.max(400, (total * 0.14).round()));
-      final afterSys = math.max(0, total - systemTok);
-      thinkingTok = math.min(afterSys, (rawThinkingChars * 0.55).round());
-      final afterThink = math.max(0, afterSys - thinkingTok);
-      prepTok = math.min(afterThink, (rawPrepChars * 0.55).round());
-      dialogTok = math.max(0, afterThink - prepTok);
-    }
-
-    const popoverWidth = 224.0;
-    final left = triggerRect.left
-        .clamp(10.0, math.max(10.0, screen.width - popoverWidth - 10.0))
-        .toDouble();
-    final bottomOffset = screen.height - triggerRect.top + 8.0;
-
-    _contextPopoverEntry = OverlayEntry(
-      builder: (_) => _WritingContextUpwardPopover(
-        left: left,
-        bottom: bottomOffset,
-        width: popoverWidth,
-        totalTokens: total,
-        windowTokens: window,
-        systemTokens: systemTok,
-        prepTokens: prepTok,
-        thinkingTokens: thinkingTok,
-        dialogTokens: dialogTok,
-        remainingTokens: remaining,
-        onDismiss: _closeContextPopover,
-      ),
-    );
-    overlayState.insert(_contextPopoverEntry!);
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
@@ -297,55 +379,105 @@ class _WritingStudioViewState extends State<WritingStudioView> {
     }
 
     if (d.activeProject == null) {
-      return ColoredBox(
-        color: c.page,
-        child: _buildEmptyOnboarding(context),
-      );
+      return ColoredBox(color: c.page, child: _buildEmptyOnboarding(context));
     }
 
-    return ColoredBox(
-      color: c.page,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_sidebarOpen) ...[
-            SizedBox(
-              width: _sidebarWidth,
-              child: _buildLeftTree(context),
-            ),
-            MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onHorizontalDragUpdate: (details) {
-                  setState(() {
-                    _sidebarWidth = (_sidebarWidth + details.delta.dx).clamp(
-                      210.0,
-                      340.0,
-                    );
-                  });
-                },
-                child: Container(
-                  width: 4,
-                  decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: c.border, width: 1),
-                    ),
+    return CallbackShortcuts(
+      bindings: {
+        if (_addAnchor != null ||
+            _permissionAnchor != null ||
+            _contextAnchor != null)
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              setState(_clearComposerMenus),
+        const SingleActivator(LogicalKeyboardKey.keyP, control: true): () =>
+            _find(_Find.quick),
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+            _find(_Find.chapter),
+        const SingleActivator(
+          LogicalKeyboardKey.keyF,
+          control: true,
+          shift: true,
+        ): () =>
+            _find(_Find.book),
+        const SingleActivator(
+          LogicalKeyboardKey.keyO,
+          control: true,
+          shift: true,
+        ): () =>
+            _newSession(),
+      },
+      child: Focus(
+        autofocus: true,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final narrow = box.maxWidth - _sidebarWidth - 4 < 900;
+            return ColoredBox(
+              color: c.page,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!narrow && _sidebarOpen) ...[
+                        SizedBox(
+                          width: _sidebarWidth,
+                          child: _buildLeftTree(context),
+                        ),
+                        MouseRegion(
+                          cursor: SystemMouseCursors.resizeColumn,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onHorizontalDragUpdate: (details) {
+                              setState(() {
+                                _sidebarWidth =
+                                    (_sidebarWidth + details.delta.dx).clamp(
+                                      210.0,
+                                      340.0,
+                                    );
+                              });
+                            },
+                            child: Container(
+                              width: 4,
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(color: c.border, width: 1),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildCenterTopbar(context, narrow: narrow),
+                            Expanded(child: _buildCenterBody(context)),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                  if (narrow && _treeOverlay) ...[
+                    ModalBarrier(
+                      dismissible: true,
+                      color: Colors.black26,
+                      onDismiss: () => setState(() => _treeOverlay = false),
+                    ),
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: _sidebarWidth,
+                      child: _buildLeftTree(context),
+                    ),
+                  ],
+                ],
               ),
-            ),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildCenterTopbar(context),
-                Expanded(child: _buildCenterBody(context)),
-              ],
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -361,7 +493,7 @@ class _WritingStudioViewState extends State<WritingStudioView> {
       children: [
         Container(
           width: double.infinity,
-          height: 46,
+          height: WritingStudioView.toolbarHeight + 1,
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: c.border)),
           ),
@@ -399,121 +531,126 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: WritingArchivistPalette.soft(c),
-                      borderRadius: BorderRadius.circular(9),
-                      border: Border.all(
-                        color: WritingArchivistPalette.border(c),
-                      ),
-                    ),
-                    child: WritingWriterIcon(
-                      size: 18,
-                      color: archAccent,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        Text(
-                          '写作工坊',
-                          style: UiText.sans(
-                            17,
-                            weight: FontWeight.w700,
-                            color: c.ink,
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: WritingArchivistPalette.soft(c),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: WritingArchivistPalette.border(c),
+                            ),
                           ),
+                          child: WritingWriterIcon(size: 18, color: archAccent),
                         ),
-                        Text(
-                          '主笔专注创作 · 资料员常驻建索引 · 纯本地 Markdown 零锁死',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiText.sans(12, color: c.muted),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '写作工坊',
+                                style: UiText.sans(
+                                  17,
+                                  weight: FontWeight.w700,
+                                  color: c.ink,
+                                ),
+                              ),
+                              Text(
+                                '主笔专注创作 · 资料员常驻建索引 · 纯本地 Markdown 零锁死',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: UiText.sans(12, color: c.muted),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: c.page,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: c.border),
-                ),
-                child: Text(
-                  '可以直接挂载你电脑上已有的 Markdown 写作目录（如单书目录或含「正文 / 大纲 / 资料」的系列多世界工作区），启动器不会往你的书稿目录写入任何多余配置或污染 Git 仓库；也可以新建标准项目一键落盘。',
-                  style: UiText.sans(12.5, color: c.muted).copyWith(height: 1.65),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      key: const Key('writing-mount-folder-btn'),
-                      onPressed: widget.actions.onMountFolder,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: c.ink,
-                        foregroundColor: c.bg,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9),
-                        ),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: c.page,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: c.border),
                       ),
-                      icon: const Icon(Icons.folder_open_rounded, size: 17),
-                      label: Text(
-                        '挂载本地写作文件夹',
+                      child: Text(
+                        context.l10n.writing_mountNotice,
                         style: UiText.sans(
-                          13,
-                          weight: FontWeight.w600,
-                          color: c.bg,
-                        ),
+                          12.5,
+                          color: c.muted,
+                        ).copyWith(height: 1.65),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      key: const Key('writing-create-project-btn'),
-                      onPressed: widget.actions.onCreateProject,
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: WritingArchivistPalette.border(c)),
-                        backgroundColor: WritingArchivistPalette.soft(c),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            key: const Key('writing-mount-folder-btn'),
+                            onPressed: widget.actions.onMountFolder,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: c.ink,
+                              foregroundColor: c.bg,
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.folder_open_rounded,
+                              size: 17,
+                            ),
+                            label: Text(
+                              '挂载本地写作文件夹',
+                              style: UiText.sans(
+                                13,
+                                weight: FontWeight.w600,
+                                color: c.bg,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      icon: Icon(
-                        Icons.add_rounded,
-                        size: 17,
-                        color: archText,
-                      ),
-                      label: Text(
-                        '新建写作项目',
-                        style: UiText.sans(
-                          13,
-                          weight: FontWeight.w600,
-                          color: archText,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const Key('writing-create-project-btn'),
+                            onPressed: widget.actions.onCreateProject,
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(
+                                color: WritingArchivistPalette.border(c),
+                              ),
+                              backgroundColor: WritingArchivistPalette.soft(c),
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                            ),
+                            icon: Icon(
+                              Icons.add_rounded,
+                              size: 17,
+                              color: archText,
+                            ),
+                            label: Text(
+                              '新建写作项目',
+                              style: UiText.sans(
+                                13,
+                                weight: FontWeight.w600,
+                                color: archText,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-    ),
         ),
       ],
     );
@@ -539,7 +676,7 @@ class _WritingStudioViewState extends State<WritingStudioView> {
           // 46px 顶栏（对齐中栏 1px 细线）：固定 `[ Pi 写作 | NAI 续写 ]` 切换胶囊
           if (widget.actions.onSetEngineMode != null)
             Container(
-              height: 46,
+              height: WritingStudioView.toolbarHeight + 1,
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: c.border)),
               ),
@@ -567,126 +704,182 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: [
-                Expanded(
-                  child: PopupMenuButton<String>(
-                    tooltip: '切换或管理写作项目',
-                    color: c.panel,
-                    offset: const Offset(0, 38),
-                    onSelected: (value) {
-                      if (value == '__mount__') {
-                        widget.actions.onMountFolder();
-                      } else if (value == '__create__') {
-                        widget.actions.onCreateProject();
-                      } else if (value == '__unlink__') {
-                        widget.actions.onUnlinkProject(project.id);
-                      } else {
-                        widget.actions.onSelectProject(value);
-                      }
-                    },
-                    itemBuilder: (ctx) => [
-                      for (final p in d.projects)
-                        PopupMenuItem<String>(
-                          value: p.id,
-                          child: Row(
-                            children: [
-                              Icon(
-                                p.id == project.id
-                                    ? Icons.check_rounded
-                                    : Icons.book_outlined,
-                                size: 15,
-                                color: p.id == project.id ? archAccent : c.muted,
+                    Expanded(
+                      child: PopupMenuButton<String>(
+                        tooltip: '切换或管理写作项目',
+                        color: c.panel,
+                        offset: const Offset(0, 38),
+                        onSelected: (value) {
+                          if (value == '__mount__') {
+                            widget.actions.onMountFolder();
+                          } else if (value == '__create__') {
+                            widget.actions.onCreateProject();
+                          } else if (value == '__unlink__') {
+                            widget.actions.onUnlinkProject(project.id);
+                          } else {
+                            _switchSafely(
+                              () => widget.actions.onSelectProject(value),
+                            );
+                          }
+                        },
+                        itemBuilder: (ctx) => [
+                          for (final p in d.projects)
+                            PopupMenuItem<String>(
+                              value: p.id,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    p.id == project.id
+                                        ? Icons.check_rounded
+                                        : Icons.book_outlined,
+                                    size: 15,
+                                    color: p.id == project.id
+                                        ? archAccent
+                                        : c.muted,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      p.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: UiText.sans(12.5, color: c.ink),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  p.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                            ),
+                          const PopupMenuDivider(),
+                          PopupMenuItem<String>(
+                            value: '__mount__',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.folder_open_rounded,
+                                  size: 15,
+                                  color: c.muted,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '挂载本地写作文件夹…',
                                   style: UiText.sans(12.5, color: c.ink),
                                 ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem<String>(
+                            value: '__create__',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.add_rounded,
+                                  size: 15,
+                                  color: c.muted,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '新建写作项目…',
+                                  style: UiText.sans(12.5, color: c.ink),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem<String>(
+                            value: '__unlink__',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.link_off_rounded,
+                                  size: 15,
+                                  color: c.error,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '移出列表（保留原文件）',
+                                  style: UiText.sans(12, color: c.error),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            children: [
+                              WritingArchivistIcon(
+                                size: 14.5,
+                                color: archAccent,
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Tooltip(
+                                  message: d.activeWorld.isEmpty
+                                      ? context.l10n.wsWhole
+                                      : context.l10n.wsBackScope,
+                                  child: InkWell(
+                                    key: const Key('writing-back-workspace'),
+                                    onTap: d.activeWorld.isEmpty
+                                        ? null
+                                        : () => _switchSafely(
+                                            () => widget.actions.onSelectWorld(
+                                              '',
+                                            ),
+                                          ),
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: Text(
+                                      project.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: UiText.sans(
+                                        13,
+                                        weight: FontWeight.w600,
+                                        color: d.activeWorld.isEmpty
+                                            ? archAccent
+                                            : c.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.unfold_more_rounded,
+                                size: 15,
+                                color: c.faint,
                               ),
                             ],
                           ),
                         ),
-                      const PopupMenuDivider(),
-                      PopupMenuItem<String>(
-                        value: '__mount__',
-                        child: Row(
-                          children: [
-                            Icon(Icons.folder_open_rounded, size: 15, color: c.muted),
-                            const SizedBox(width: 8),
-                            Text('挂载本地写作文件夹…', style: UiText.sans(12.5, color: c.ink)),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem<String>(
-                        value: '__create__',
-                        child: Row(
-                          children: [
-                            Icon(Icons.add_rounded, size: 15, color: c.muted),
-                            const SizedBox(width: 8),
-                            Text('新建写作项目…', style: UiText.sans(12.5, color: c.ink)),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem<String>(
-                        value: '__unlink__',
-                        child: Row(
-                          children: [
-                            Icon(Icons.link_off_rounded, size: 15, color: c.error),
-                            const SizedBox(width: 8),
-                            Text('移出列表（保留原文件）', style: UiText.sans(12, color: c.error)),
-                          ],
-                        ),
-                      ),
-                    ],
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        children: [
-                          WritingArchivistIcon(
-                            size: 14.5,
-                            color: archAccent,
-                          ),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: Text(
-                              project.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: UiText.sans(
-                                13,
-                                weight: FontWeight.w600,
-                                color: c.ink,
-                              ),
-                            ),
-                          ),
-                          Icon(
-                            Icons.unfold_more_rounded,
-                            size: 15,
-                            color: c.faint,
-                          ),
-                        ],
                       ),
                     ),
-                  ),
+                    _smallIcon(
+                      'writing-quick-find',
+                      Icons.search_rounded,
+                      context.l10n.wsOpening,
+                      () => _find(_Find.quick),
+                    ),
+                    IconButton(
+                      tooltip: '刷新本地目录',
+                      onPressed: widget.actions.onRefreshWorkspace,
+                      icon: Icon(
+                        Icons.refresh_rounded,
+                        size: 15,
+                        color: c.muted,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 26,
+                        minHeight: 26,
+                      ),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: '刷新本地目录',
-                  onPressed: widget.actions.onRefreshWorkspace,
-                  icon: Icon(Icons.refresh_rounded, size: 15, color: c.muted),
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
 
           // 自由资料区 + 正文区（写作工坊 2.0 统一结构）
           Expanded(
@@ -768,7 +961,7 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                                   color: c.muted,
                                 ),
                                 Text(
-                                  '新建草稿纸（带字数上限）',
+                                  context.l10n.wsNewScratchpad,
                                   style: UiText.sans(12, color: c.ink),
                                 ),
                               ],
@@ -780,9 +973,9 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                             child: Row(
                               spacing: 8,
                               children: [
-                                Icon(
-                                  Icons.auto_stories_outlined,
-                                  size: 14.5,
+                                UiGlyph(
+                                  WritingGlyphs.volume,
+                                  size: 16,
                                   color: archAccent,
                                 ),
                                 Text(
@@ -802,8 +995,15 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                             mainAxisSize: MainAxisSize.min,
                             spacing: 2,
                             children: [
-                              Icon(Icons.add_rounded, size: 13.5, color: c.muted),
-                              Text('新建', style: UiText.sans(11, color: c.muted)),
+                              Icon(
+                                Icons.add_rounded,
+                                size: 13.5,
+                                color: c.muted,
+                              ),
+                              Text(
+                                '新建',
+                                style: UiText.sans(11, color: c.muted),
+                              ),
                             ],
                           ),
                         ),
@@ -816,7 +1016,8 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                   docViewVisible: docVisible,
                   activeWorld: d.activeWorld,
                   onOpenDocument: widget.actions.onOpenDocument,
-                  onSelectBook: widget.actions.onSelectWorld,
+                  onSelectBook: (name) =>
+                      _switchSafely(() => widget.actions.onSelectWorld(name)),
                   onToggleFolder: widget.actions.onToggleFreeFolder,
                   onRenameNode: widget.actions.onRenameFreeNode,
                   onSetNodeKind: widget.actions.onSetFreeNodeKind,
@@ -824,81 +1025,83 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                   onRemoveNode: widget.actions.onRemoveFreeNode,
                 ),
 
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SectionHeader(
-                        label: d.activeWorld.isNotEmpty &&
-                                d.activeWorld != project.name
-                            ? '正文 · ${d.activeWorld}（${snap?.chapters.length ?? 0}）'
-                            : '正文卷章（${snap?.chapters.length ?? 0}）',
-                      ),
-                    ),
-                    InkWell(
-                      key: const Key('writing-new-chapter-btn'),
-                      onTap: widget.actions.onCreateChapter,
-                      borderRadius: BorderRadius.circular(4),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          '+ 新章',
-                          style: UiText.sans(11, color: c.muted),
+                if (d.activeWorld.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SectionHeader(
+                          label: d.activeWorld != project.name
+                              ? '正文 · ${d.activeWorld}（${snap?.chapters.length ?? 0}）'
+                              : '正文卷章（${snap?.chapters.length ?? 0}）',
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                if (snap == null || snap.chapters.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    child: Text(
-                      '暂无正文章节，可让主笔开写或点击「+ 新章」创建。',
-                      style: UiText.sans(11.5, color: c.faint),
-                    ),
-                  )
-                else
-                  for (final part in snap.parts) ...[
-                    if (snap.parts.length > 1)
-                      _PartHeader(
-                        title: part.title,
-                        count: part.chapters.length,
-                        collapsed: _collapsedParts.contains(part.title),
-                        onTap: () => setState(() {
-                          if (!_collapsedParts.remove(part.title)) {
-                            _collapsedParts.add(part.title);
-                          }
-                        }),
+                      InkWell(
+                        key: const Key('writing-new-chapter-btn'),
+                        onTap: widget.actions.onCreateChapter,
+                        borderRadius: BorderRadius.circular(4),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            '+ 新章',
+                            style: UiText.sans(11, color: c.muted),
+                          ),
+                        ),
                       ),
-                    if (!_collapsedParts.contains(part.title))
-                      for (final ch in part.chapters)
-                        _ChapterTreeRow(
-                          chapter: ch,
-                          active:
-                              d.activeDocPath == ch.relativePath && docVisible,
-                          activity:
-                              d.chapterActivities[ch.relativePath] ??
-                              WritingChapterActivity.none,
-                          hasPendingDiff:
-                              d.pendingDiff?.relativePath == ch.relativePath,
-                          onTapPendingDiff: () {
-                            if (!d.splitViewEnabled &&
-                                d.stageMode != WritingStageMode.writer) {
-                              widget.actions.onSetStageMode(
-                                WritingStageMode.writer,
-                              );
+                    ],
+                  ),
+                  if (snap == null || snap.chapters.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: Text(
+                        '暂无正文章节，可让主笔开写或点击「+ 新章」创建。',
+                        style: UiText.sans(11.5, color: c.faint),
+                      ),
+                    )
+                  else
+                    for (final part in snap.parts) ...[
+                      if (snap.parts.length > 1)
+                        _PartHeader(
+                          title: part.title,
+                          count: part.chapters.length,
+                          collapsed: _collapsedParts.contains(part.title),
+                          onTap: () => setState(() {
+                            if (!_collapsedParts.remove(part.title)) {
+                              _collapsedParts.add(part.title);
                             }
-                          },
-                          onTap: () =>
-                              widget.actions.onOpenDocument(ch.relativePath),
+                          }),
                         ),
-                  ],
+                      if (!_collapsedParts.contains(part.title))
+                        for (final ch in part.chapters)
+                          _ChapterTreeRow(
+                            chapter: ch,
+                            active:
+                                d.activeDocPath == ch.relativePath &&
+                                docVisible,
+                            activity:
+                                d.chapterActivities[ch.relativePath] ??
+                                WritingChapterActivity.none,
+                            hasPendingDiff: d.proposals.any(
+                              (item) => item.relativePath == ch.relativePath,
+                            ),
+                            onTapPendingDiff: () => _openReview(
+                              d.proposals
+                                  .firstWhere(
+                                    (p) => p.relativePath == ch.relativePath,
+                                  )
+                                  .id,
+                            ),
+                            onTap: () =>
+                                widget.actions.onOpenDocument(ch.relativePath),
+                          ),
+                    ],
+                ],
               ],
             ),
           ),
@@ -916,27 +1119,37 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                 Row(
                   children: [
                     Text(
-                      '共 ${_formatWords(snap?.totalWords ?? 0)} 字',
+                      d.activeWorld.isEmpty
+                          ? context.l10n.wsWhole
+                          : '共 ${_formatWords(snap?.totalWords ?? 0)} 字',
                       style: UiText.mono(11, color: c.muted),
                     ),
                     const Spacer(),
                     Text(
-                      '${snap?.chapters.length ?? 0} 章',
+                      d.activeWorld.isEmpty
+                          ? context.l10n.wsBookCount(snap?.worlds.length ?? 0)
+                          : '${snap?.chapters.length ?? 0} 章',
                       style: UiText.mono(11, color: c.faint),
                     ),
                   ],
                 ),
                 Row(
                   children: [
+                    if (d.activeWorld.isNotEmpty) ...[
+                      _FooterToolButton(
+                        icon: UiGlyphs.book,
+                        label: context.l10n.csExportBook,
+                        onTap: widget.actions.onRunExport,
+                        arrow: widget.actions.onPublishBook == null
+                            ? null
+                            : _footerMenu(publish: true),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
                     _FooterToolButton(
-                      icon: Icons.book_outlined,
-                      label: '导出成书',
-                      onTap: widget.actions.onRunExport,
-                    ),
-                    const SizedBox(width: 6),
-                    _FooterToolButton(
-                      icon: Icons.folder_outlined,
-                      label: '打开目录',
+                      icon: UiGlyphs.folder,
+                      label: context.l10n.csOpenDir,
+                      arrow: _footerMenu(publish: false),
                       onTap: widget.actions.onOpenWorkspaceFolder,
                     ),
                   ],
@@ -949,9 +1162,10 @@ class _WritingStudioViewState extends State<WritingStudioView> {
     );
   }
 
-  // ──────────────────────── 中央顶栏（46px） ────────────────────────
+  // ──────────────────────── 中央顶栏 ────────────────────────
 
-  Widget _buildCenterTopbar(BuildContext context) {
+  Widget _buildCenterTopbar(BuildContext context, {required bool narrow}) {
+    final treeVisible = narrow ? _treeOverlay : _sidebarOpen;
     final c = context.ui;
     final d = widget.data;
     final archAccent = WritingArchivistPalette.accent(c);
@@ -960,267 +1174,377 @@ class _WritingStudioViewState extends State<WritingStudioView> {
         ? WindowChromeScope.reservedWidthOf(context)
         : 0.0;
 
-    return Container(
-      height: 46,
-      decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(bottom: BorderSide(color: c.border)),
+    final l = context.l10n;
+    final path = d.stageMode == WritingStageMode.document || d.splitViewEnabled
+        ? d.activeDocPath
+        : null;
+    final project = d.activeProject!.name;
+    final book = d.activeWorld.isEmpty ? project : d.activeWorld;
+    final title = path ?? (project == book ? book : '$project · $book');
+    final splitColor = d.splitViewEnabled ? archText : c.muted;
+    final navigation = <Widget>[
+      IconButton(
+        key: const Key('writing-tree-toggle'),
+        tooltip: treeVisible ? l.wsCollapseTree : l.wsExpandTree,
+        onPressed: () => setState(() {
+          if (narrow) {
+            _treeOverlay = !_treeOverlay;
+          } else {
+            _sidebarOpen = !_sidebarOpen;
+          }
+        }),
+        icon: UiGlyph(
+          treeVisible ? WritingGlyphs.collapse : WritingGlyphs.expand,
+          size: 18,
+          color: c.muted,
+        ),
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
       ),
-      child: WindowHeaderDragSurface(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(12, 0, 12 + chromeReserve, 0),
-          child: Row(
-            children: [
-          IconButton(
-            tooltip: _sidebarOpen ? '收起目录树' : '展开目录树',
-            onPressed: () => setState(() => _sidebarOpen = !_sidebarOpen),
-            icon: Icon(
-              _sidebarOpen
-                  ? Icons.view_sidebar_outlined
-                  : Icons.menu_open_rounded,
-              size: 17,
-              color: c.muted,
-            ),
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-          ),
-          const SizedBox(width: 8),
+      SizedBox(width: narrow ? 4 : 8),
 
-          // 双态主舞台分段器（主笔写作 | 稿纸正文）+ 一键分屏按钮
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: c.dark ? const Color(0xFF151515) : c.control,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: c.border),
+      // 双态主舞台分段器（主笔写作 | 稿纸正文）+ 一键分屏按钮
+      Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: c.dark ? const Color(0xFF151515) : c.control,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: c.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _StageTab(
+              label: narrow ? '主笔' : '主笔写作',
+              active:
+                  !d.splitViewEnabled &&
+                  d.stageMode != WritingStageMode.document,
+              onTap: () {
+                if (d.splitViewEnabled) {
+                  widget.actions.onSetSplitViewEnabled?.call(false);
+                }
+                widget.actions.onSetStageMode(WritingStageMode.writer);
+              },
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _StageTab(
-                  label: '主笔写作',
-                  active: !d.splitViewEnabled &&
-                      d.stageMode != WritingStageMode.document,
-                  hasDot: d.pendingDiff != null,
-                  onTap: () {
-                    if (d.splitViewEnabled) {
-                      widget.actions.onSetSplitViewEnabled?.call(false);
-                    }
-                    widget.actions.onSetStageMode(WritingStageMode.writer);
-                  },
-                ),
-                _StageTab(
-                  label: '稿纸正文',
-                  active: !d.splitViewEnabled &&
-                      d.stageMode == WritingStageMode.document,
-                  onTap: () {
-                    if (d.splitViewEnabled) {
-                      widget.actions.onSetSplitViewEnabled?.call(false);
-                    }
-                    widget.actions.onSetStageMode(WritingStageMode.document);
-                  },
-                ),
-              ],
+            _StageTab(
+              label: narrow ? '正文' : '稿纸正文',
+              active:
+                  !d.splitViewEnabled &&
+                  d.stageMode == WritingStageMode.document,
+              onTap: () {
+                if (d.splitViewEnabled) {
+                  widget.actions.onSetSplitViewEnabled?.call(false);
+                }
+                widget.actions.onSetStageMode(WritingStageMode.document);
+              },
             ),
-          ),
-          if (widget.actions.onSetSplitViewEnabled != null) ...[
-            const SizedBox(width: 6),
-            Tooltip(
-              message: d.splitViewEnabled ? '退出分屏' : '左稿纸 / 右主笔 一键分屏',
-              child: InkWell(
-                key: const Key('writing-split-toggle-btn'),
-                onTap: () => widget.actions.onSetSplitViewEnabled!(
-                  !d.splitViewEnabled,
-                ),
-                borderRadius: BorderRadius.circular(7),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 110),
-                  height: 28,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: d.splitViewEnabled
-                        ? c.selectedSegment
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(
-                      color: d.splitViewEnabled ? c.strong : c.border,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      Icon(
-                        Icons.vertical_split_outlined,
-                        size: 13.5,
-                        color: d.splitViewEnabled ? c.ink : c.muted,
-                      ),
+          ],
+        ),
+      ),
+      if (widget.actions.onSetSplitViewEnabled case final toggle?) ...[
+        const SizedBox(width: 6),
+        Semantics(
+          toggled: d.splitViewEnabled,
+          child: Tooltip(
+            message: d.splitViewEnabled ? l.wsSplitClose : l.wsSplitOpen,
+            child: InkWell(
+              key: const Key('writing-split-toggle-btn'),
+              onTap: () => toggle(!d.splitViewEnabled),
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    UiGlyph(WritingGlyphs.split, size: 16, color: splitColor),
+                    if (!narrow)
                       Text(
-                        '分屏',
+                        l.wsSplit,
                         style: UiText.sans(
-                          11.5,
+                          12,
                           weight: d.splitViewEnabled
                               ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: d.splitViewEnabled ? c.ink : c.muted,
+                              : FontWeight.w500,
+                          color: splitColor,
                         ),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
+        ),
+      ],
 
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              (d.stageMode == WritingStageMode.document || d.splitViewEnabled) &&
-                      d.activeDocPath != null
-                  ? d.activeDocPath!
-                  : (d.activeWorld.isNotEmpty &&
-                            d.activeWorld != d.activeProject!.name
-                        ? '${d.activeProject!.name} · ${d.activeWorld}'
-                        : d.activeProject!.name),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: UiText.sans(12.5, weight: FontWeight.w500, color: c.ink),
+      SizedBox(width: narrow ? 4 : 10),
+      if (d.stageMode == WritingStageMode.writer &&
+          !d.splitViewEnabled &&
+          d.writerTurns.isEmpty &&
+          d.proposals.isEmpty)
+        const Spacer()
+      else
+        Expanded(
+          child: Tooltip(
+            message: title,
+            child: LayoutBuilder(
+              builder: (ctx, box) => Text(
+                box.maxWidth < 150 ? path?.split('/').last ?? book : title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.sans(12.5, weight: FontWeight.w500, color: c.ink),
+              ),
             ),
           ),
+        ),
 
+      if (d.proposals.isNotEmpty && d.stageMode != WritingStageMode.diff)
+        TextButton(
+          key: const Key('writing-review'),
+          style: TextButton.styleFrom(
+            foregroundColor: archAccent,
+            minimumSize: const Size(30, 28),
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+          ),
+          onPressed: () => _openReview(null),
+          child: Text(
+            '${context.l10n.wsReview} ${d.proposals.length}',
+            style: UiText.sans(12, color: archAccent),
+          ),
+        ),
+    ];
+    final writer = d.stageMode == WritingStageMode.writer || d.splitViewEnabled;
+    final models = WritingOrchestratorButton(data: d, actions: widget.actions);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = box.maxWidth - 24;
+        final available = width - chromeReserve;
+        final split = d.splitViewEnabled;
+        final toolsOwnRow = available < (split ? 578 : 460);
+        final toolsWidth = toolsOwnRow ? width : available;
+        final compact = toolsWidth < (split ? 980 : 730);
+        final showLabels = toolsWidth >= (split ? 470 : 310);
+        Widget action(
+          String id,
+          String path,
+          String label,
+          VoidCallback tap, {
+          bool show = true,
+          bool configured = false,
+        }) {
+          final ink = configured ? archText : c.muted;
+          return Tooltip(
+            message: label,
+            child: InkWell(
+              key: Key('writing-$id'),
+              borderRadius: BorderRadius.circular(6),
+              onTap: tap,
+              child: Container(
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: 7),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    UiGlyph(path, size: 15, color: ink),
+                    if (show) ...[
+                      const SizedBox(width: 5),
+                      Text(
+                        label,
+                        style: UiText.sans(
+                          12,
+                          color: ink,
+                          weight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        final tools = <Widget>[
           // 文档阅读上下文操作：#6 系统字体选择器 + 明确切换态「手改 / 编辑中 · 完成编辑」
           if ((d.stageMode == WritingStageMode.document ||
                   d.splitViewEnabled) &&
               d.activeDocPath != null) ...[
+            action(
+              'versions',
+              WritingGlyphs.history,
+              context.l10n.wsVersions,
+              () => _versions(d.activeDocPath!),
+              show: false,
+            ),
             _WritingFontPickerButton(
+              compact: compact,
               currentFont: d.docFontFamily,
               systemFonts: d.availableSystemFonts,
               onSelect: (font) => widget.actions.onSetDocFontFamily?.call(font),
             ),
             const SizedBox(width: 6),
             _DocEditModeButton(
+              compact: compact,
               editing: _docEditing,
               onTap: () => setState(() => _docEditing = !_docEditing),
             ),
             const SizedBox(width: 8),
           ],
 
-          // #3 加宽编排器触发区：完整露出主笔/资料员模型全称与双方思考档位
-          Flexible(
-            flex: 3,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: WritingOrchestratorButton(data: d, actions: widget.actions),
+          if (widget.actions.onOpenStyleInstructions case final open?)
+            action(
+              'style-btn',
+              WritingGlyphs.style,
+              l.wsStyle,
+              open,
+              show: !compact,
+              configured: d.hasAnyStyleInstruction,
             ),
-          ),
-
-          // 3.3 全局/本项目文风偏好入口
-          if (widget.actions.onOpenStyleInstructions != null) ...[
-            const SizedBox(width: 4),
-            Tooltip(
-              message: d.hasAnyStyleInstruction
-                  ? '文风与写作偏好（已配置）'
-                  : '配置全局与本项目文风指令',
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  IconButton(
-                    key: const Key('writing-style-btn'),
-                    onPressed: widget.actions.onOpenStyleInstructions,
-                    icon: Icon(
-                      Icons.tune_rounded,
-                      size: 16,
-                      color: d.hasAnyStyleInstruction ? c.ink : c.muted,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
-                    ),
-                  ),
-                  if (d.hasAnyStyleInstruction)
-                    Positioned(
-                      right: 4,
-                      top: 4,
-                      child: Container(
-                        width: 5.5,
-                        height: 5.5,
-                        decoration: BoxDecoration(
-                          color: archAccent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
+          if (writer) ...[
+            action(
+              'new-session-btn',
+              UiGlyphs.plus,
+              l.wsNew,
+              _newSession,
+              show: showLabels,
+            ),
+            Builder(
+              builder: (ctx) => action(
+                'history',
+                WritingGlyphs.history,
+                l.wsHistory,
+                () => _history(ctx),
+                show: showLabels,
               ),
             ),
           ],
-
-          if (d.stageMode != WritingStageMode.document ||
-              d.splitViewEnabled) ...[
-            const SizedBox(width: 2),
-            Tooltip(
-              message: '开启干净的新主笔会话（历史会话仍保留在本地）',
-              child: IconButton(
-                key: const Key('writing-new-session-btn'),
-                onPressed: widget.actions.onStartNewWriterSession,
-                icon: Icon(Icons.add_rounded, size: 17, color: c.muted),
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              ),
-            ),
-          ],
-
           // 右侧常驻资料员抽屉开关（单主笔模式自动隐藏）
           if (d.archivistEnabled) ...[
             const SizedBox(width: 4),
-            InkWell(
-              key: const Key('writing-archivist-dock-toggle'),
-              onTap: widget.actions.onToggleArchivistDock,
-              borderRadius: BorderRadius.circular(7),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                height: 28,
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                decoration: BoxDecoration(
-                  color: d.archivistDockOpen
-                      ? WritingArchivistPalette.soft(c)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(
+            Tooltip(
+              message: d.archivistBusy ? l.wsArchivistWorking : l.wsArchivist,
+              child: InkWell(
+                key: const Key('writing-archivist-dock-toggle'),
+                onTap: widget.actions.onToggleArchivistDock,
+                borderRadius: BorderRadius.circular(7),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  height: 28,
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  decoration: BoxDecoration(
                     color: d.archivistDockOpen
-                        ? WritingArchivistPalette.border(c)
+                        ? WritingArchivistPalette.soft(c)
                         : Colors.transparent,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(
+                      color: d.archivistDockOpen
+                          ? WritingArchivistPalette.border(c)
+                          : Colors.transparent,
+                    ),
                   ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    WritingArchivistIcon(
-                      size: 14,
-                      color: archAccent,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      d.archivistBusy ? '资料员检索中' : '资料员',
-                      style: UiText.sans(
-                        12,
-                        weight: FontWeight.w500,
-                        color: d.archivistDockOpen ? archText : c.muted,
-                      ),
-                    ),
-                  ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      WritingArchivistIcon(size: 14, color: archAccent),
+                      if (!compact) const SizedBox(width: 5),
+                      if (!compact)
+                        Text(
+                          d.archivistBusy
+                              ? l.wsArchivistWorking
+                              : l.wsArchivist,
+                          style: UiText.sans(
+                            12,
+                            weight: FontWeight.w500,
+                            color: d.archivistDockOpen ? archText : c.muted,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ],
-        ],
-      ),
-        ),
-      ),
+        ];
+        // 两翼始终等宽，系统窗口按钮只从右侧扣除，不改变模型选择器的中心。
+        final wing = split
+            ? 510.0
+            : writer
+            ? 320.0
+            : 350.0;
+        final modelWidth = math.min(380.0, width - 2 * (wing + chromeReserve));
+        final separateModels = toolsOwnRow || modelWidth < 280;
+        final actions = FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Row(mainAxisSize: MainAxisSize.min, children: tools),
+        );
+        return Container(
+          decoration: BoxDecoration(
+            color: c.bg,
+            border: Border(bottom: BorderSide(color: c.border)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: WritingStudioView.toolbarHeight,
+                child: WindowHeaderDragSurface(
+                  child: Row(
+                    children: [
+                      Expanded(child: Row(children: navigation)),
+                      if (!separateModels)
+                        SizedBox(
+                          width: modelWidth,
+                          child: Center(child: models),
+                        ),
+                      if (!separateModels)
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: chromeReserve),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: actions,
+                            ),
+                          ),
+                        )
+                      else ...[
+                        if (!toolsOwnRow)
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: available * .56,
+                            ),
+                            child: actions,
+                          ),
+                        SizedBox(width: chromeReserve),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (separateModels)
+                SizedBox(
+                  height: 36,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: models,
+                    ),
+                  ),
+                ),
+              if (toolsOwnRow)
+                SizedBox(
+                  height: 36,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: actions,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1229,6 +1553,10 @@ class _WritingStudioViewState extends State<WritingStudioView> {
   Widget _buildCenterBody(BuildContext context) {
     final c = context.ui;
     final d = widget.data;
+    if (d.stageMode == WritingStageMode.diff &&
+        (d.proposals.isNotEmpty || d.reviewed.isNotEmpty)) {
+      return _reviewPage();
+    }
     final docWidget = WritingDocumentStage(
       data: d,
       actions: widget.actions,
@@ -1249,7 +1577,11 @@ class _WritingStudioViewState extends State<WritingStudioView> {
       return LayoutBuilder(
         key: const Key('writing-split-stage'),
         builder: (ctx, box) {
-          final ratio = (_draggingSplitRatio ?? d.splitRatio).clamp(0.28, 0.72);
+          final minRatio = (320 / (box.maxWidth - 5)).clamp(0.28, 0.5);
+          final ratio = (_draggingSplitRatio ?? d.splitRatio).clamp(
+            minRatio,
+            1 - minRatio,
+          );
           final leftWidth = (box.maxWidth - 5) * ratio;
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1262,10 +1594,11 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                   onHorizontalDragUpdate: (details) {
                     if (box.maxWidth <= 10) return;
                     setState(() {
-                      final cur = _draggingSplitRatio ?? d.splitRatio;
                       _draggingSplitRatio =
-                          (cur + details.delta.dx / box.maxWidth)
-                              .clamp(0.28, 0.72);
+                          (ratio + details.delta.dx / box.maxWidth).clamp(
+                            minRatio,
+                            1 - minRatio,
+                          );
                     });
                   },
                   onHorizontalDragEnd: (_) {
@@ -1300,264 +1633,72 @@ class _WritingStudioViewState extends State<WritingStudioView> {
 
   // ──────────────────────── 中央主笔创作舞台 + 方案 C 磨砂输入栏 ────────────────────────
 
-  Widget _buildWriterStage(BuildContext context) {
-    final c = context.ui;
-    final d = widget.data;
-    final hasStandaloneDiff =
-        d.pendingDiff != null &&
-        !d.writerTurns.any((t) => t.pendingDiffId == d.pendingDiff!.id);
-
-    return Stack(
-      children: [
-        // 创作对话流（无文件树注入横幅；内联红绿修订 Diff 卡直接嵌在流中）
-        Positioned.fill(
-          child: (d.writerTurns.isEmpty && !hasStandaloneDiff)
-              ? _buildWriterWelcome(context)
-              : Scrollbar(
-                  controller: _writerScrollCtrl,
-                  child: ListView.builder(
-                    controller: _writerScrollCtrl,
-                    padding: const EdgeInsets.fromLTRB(28, 24, 28, 178),
-                    itemCount:
-                        d.writerTurns.length + (hasStandaloneDiff ? 1 : 0),
-                    itemBuilder: (ctx, i) {
-                      if (i < d.writerTurns.length) {
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 740),
-                            child: _buildWriterTurn(ctx, d.writerTurns[i]),
-                          ),
-                        );
-                      }
-                      return Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 740),
-                          child: WritingInlineDiffCard(
-                            diff: d.pendingDiff!,
-                            archivistEnabled: d.archivistEnabled,
-                            autoIndexEnabled: d.autoIndexEnabled,
-                            onApprove: widget.actions.onApprovePendingDiff,
-                            onReject: widget.actions.onRejectPendingDiff,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-        ),
-
-        // 顶部轻提示条（如撤销上一次写入）
-        if (d.lastNotice != null && d.lastNotice!.isNotEmpty)
-          Positioned(
-            top: 10,
-            left: 24,
-            right: 24,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.card,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          d.lastNotice!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiText.sans(11.5, color: c.muted),
-                        ),
-                      ),
-                      if (d.canUndoWrite) ...[
-                        const SizedBox(width: 10),
-                        InkWell(
-                          onTap: widget.actions.onUndoLastWrite,
-                          child: Text(
-                            '撤回写入',
-                            style: UiText.sans(
-                              11.5,
-                              color: c.ink,
-                              weight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
+  Widget _noteMenu(WritingNoteChoice choice) {
+    final l = context.l10n;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: UiAnchoredMenu(
+        items: [
+          for (final path in choice.paths)
+            UiMenuItem(
+              glyph: path == writingSharedNote
+                  ? UiGlyphs.folder
+                  : UiGlyphs.book,
+              label: path == writingSharedNote ? l.wsSharedNotes : path,
+              onTap: () => choice.select(path),
             ),
+          UiMenuItem(
+            divider: true,
+            label: l.common_cancel,
+            onTap: () => choice.select(null),
           ),
-
-        // 底部方案 C 磨砂悬浮主笔输入栏（绝无上方快捷胶囊条，且上下文/落盘权限完全无胶囊）
-        Positioned(
-          left: 24,
-          right: 24,
-          bottom: 18,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 740),
-              child: _buildSchemeCFloatingComposer(context),
-            ),
-          ),
+        ],
+        trigger: (open) => UiBtn(
+          key: const Key('writing-choose-note'),
+          onTap: open,
+          children: [
+            const UiGlyph(UiGlyphs.folder),
+            Text(l.wsChooseSave),
+            const UiGlyph(UiGlyphs.chevronDown),
+          ],
         ),
-      ],
+      ),
     );
   }
 
-  Widget _buildWriterWelcome(BuildContext context) {
-    final c = context.ui;
+  Widget _scopePicker(Widget title) {
+    final l = context.l10n;
     final d = widget.data;
-    final snap = d.snapshot;
-    final archAccent = WritingArchivistPalette.accent(c);
-    final archText = WritingArchivistPalette.text(c);
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 130, left: 24, right: 24),
-          child: Column(
+    final books = d.snapshot?.worlds ?? const <String>[];
+    return UiAnchoredMenu(
+      items: [
+        for (final name in ['', ...books])
+          UiMenuItem(
+            key: Key('writing-scope-$name'),
+            glyph: name.isEmpty ? UiGlyphs.folder : UiGlyphs.book,
+            label: name.isEmpty ? l.wsWhole : name,
+            subtitle: name.isEmpty ? l.wsBookCount(books.length) : null,
+            checked: name == d.activeWorld,
+            divider: name.isNotEmpty && books.first == name,
+            onTap: () {
+              if (name != d.activeWorld) {
+                _switchSafely(() => widget.actions.onSelectWorld(name));
+              }
+            },
+          ),
+      ],
+      trigger: (open) => Tooltip(
+        message: l.wsSwitchScope,
+        child: InkWell(
+          key: const Key('writing-scope-picker'),
+          borderRadius: BorderRadius.circular(6),
+          onTap: open,
+          child: Row(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 7,
             children: [
-              Text(
-                '${d.activeProject!.name} · ${d.activeWorld}',
-                style: UiText.sans(20, weight: FontWeight.w700, color: c.ink),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '已载入 ${snap?.chapters.length ?? 0} 章（${_formatWords(snap?.totalWords ?? 0)} 字）· 历史思维链默认持续保留',
-                style: UiText.mono(11.5, color: c.faint),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: c.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 8,
-                  children: [
-                    Row(
-                      children: [
-                        WritingWriterIcon(
-                          size: 14,
-                          color: c.ink,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '专注叙事与落笔',
-                          style: UiText.sans(
-                            12.5,
-                            weight: FontWeight.w600,
-                            color: c.ink,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      '直接告诉我接下来要写的章节、切口或想讨论的剧情。新会话首轮会自动静默同步工作区文件树，开写时主笔按需切片备稿，不会吞读无关旧章污染上下文。',
-                      style: UiText.sans(12, color: c.muted).copyWith(height: 1.6),
-                    ),
-                    if (d.archivistEnabled &&
-                        (snap?.chapters.isNotEmpty ?? false) &&
-                        widget.actions.onRequestHandoffBrief != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: InkWell(
-                          key: const Key('writing-handoff-brief-btn'),
-                          onTap: d.handoffBriefLoading
-                              ? null
-                              : widget.actions.onRequestHandoffBrief,
-                          borderRadius: BorderRadius.circular(7),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: WritingArchivistPalette.soft(c),
-                              borderRadius: BorderRadius.circular(7),
-                              border: Border.all(
-                                color: WritingArchivistPalette.border(c),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 7,
-                              children: [
-                                if (d.handoffBriefLoading)
-                                  SizedBox(
-                                    width: 12,
-                                    height: 12,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 1.6,
-                                      color: archAccent,
-                                    ),
-                                  )
-                                else
-                                  WritingArchivistIcon(
-                                    size: 13.5,
-                                    color: archAccent,
-                                  ),
-                                Text(
-                                  d.handoffBriefLoading
-                                      ? '资料员正在整理前情简报…'
-                                      : '请资料员递交前情简报',
-                                  style: UiText.sans(
-                                    12,
-                                    weight: FontWeight.w500,
-                                    color: archText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (d.archivistEnabled) ...[
-                      Divider(height: 12, color: c.border),
-                      Row(
-                        children: [
-                          WritingArchivistIcon(
-                            size: 14,
-                            color: archAccent,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '右侧常驻资料员已待命',
-                            style: UiText.sans(
-                              12.5,
-                              weight: FontWeight.w600,
-                              color: archText,
-                            ),
-                          ),
-                          const Spacer(),
-                          InkWell(
-                            onTap: widget.actions.onOpenArchivistDock,
-                            child: Text(
-                              '打开右侧图书馆 ↗',
-                              style: UiText.sans(11.5, color: archAccent),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              Flexible(child: title),
+              UiGlyph(UiGlyphs.chevronDown, color: context.ui.muted, size: 14),
             ],
           ),
         ),
@@ -1565,276 +1706,312 @@ class _WritingStudioViewState extends State<WritingStudioView> {
     );
   }
 
-  Widget _buildWriterTurn(BuildContext context, WritingChatTurn turn) {
+  Widget _buildWriterStage(BuildContext context) {
     final c = context.ui;
     final d = widget.data;
-    final archAccent = WritingArchivistPalette.accent(c);
-    final archText = WritingArchivistPalette.text(c);
-    final thinkingOpen = _expandedThinkingIds.contains(turn.id);
-    final prepOpen = _expandedPrepIds.contains(turn.id);
+    final welcome = d.writerTurns.isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!welcome)
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 20),
+              child: _scopePicker(
+                Text(
+                  d.activeWorld.isEmpty ? context.l10n.wsWhole : d.activeWorld,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(12, color: c.muted),
+                ),
+              ),
+            ),
+          ),
+        Expanded(
+          child: Stack(
+            key: const Key('writing-writer-stage'),
+            children: [
+              Positioned.fill(
+                child: welcome
+                    ? _buildWriterWelcome(context)
+                    : Scrollbar(
+                        controller: _writerScrollCtrl,
+                        child: ListView.builder(
+                          controller: _writerScrollCtrl,
+                          padding: const EdgeInsets.fromLTRB(34, 24, 28, 10),
+                          itemCount: d.writerTurns.length,
+                          itemBuilder: (ctx, i) => Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 760),
+                              key: _turnKeys.putIfAbsent(i, GlobalKey.new),
+                              child: _buildWriterTurn(ctx, d.writerTurns[i], i),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
 
-    return Padding(
+              if (d.writerTurns.length > 1)
+                Positioned(
+                  left: 0,
+                  top: 10,
+                  right: 0,
+                  bottom: 10,
+                  child: _TurnRail(
+                    key: ValueKey((d.scope, d.session)),
+                    turns: d.writerTurns,
+                    marks: _draft(d).marks,
+                    current: _activeTick,
+                    jump: _jump,
+                    toggle: _bookmark,
+                  ),
+                ),
+              // 顶部轻提示条（如撤销上一次写入）
+              if (d.lastNotice?.isNotEmpty == true || d.canUndoWrite)
+                Positioned(
+                  top: 10,
+                  left: 24,
+                  right: 24,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.card,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: c.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                d.lastNotice ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: UiText.sans(11.5, color: c.muted),
+                              ),
+                            ),
+                            if (d.canUndoWrite) ...[
+                              const SizedBox(width: 10),
+                              InkWell(
+                                onTap: widget.actions.onUndoLastWrite,
+                                child: Text(
+                                  '撤回写入',
+                                  style: UiText.sans(
+                                    11.5,
+                                    color: c.ink,
+                                    weight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (!welcome)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 18),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: _buildSchemeCFloatingComposer(context),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildWriterWelcome(BuildContext context) {
+    final c = context.ui;
+    final d = widget.data;
+    final project = d.activeProject!.name;
+    final book = d.activeWorld.isEmpty ? project : d.activeWorld;
+    final snap = d.snapshot;
+    final l = context.l10n;
+    final words = snap?.totalWords ?? 0;
+    final unit = l.localeName == 'en' ? 1000 : 10000;
+    final summary = [
+      if (d.activeWorld.isEmpty) ...[
+        l.wsWhole,
+        l.wsBookCount(snap?.worlds.length ?? 0),
+      ] else ...[
+        if (book != project) project,
+        l.writing_chapters('${snap?.chapters.length ?? 0}'),
+        words < unit
+            ? l.writing_chars('$words')
+            : l.writing_largeChars((words / unit).toStringAsFixed(1)),
+      ],
+    ].join('  ·  ');
+    return LayoutBuilder(
+      builder: (context, box) {
+        const inset = 18.0;
+        const gap = 14.0;
+        final side = math.max(22.0, (box.maxWidth - 760) / 2);
+        final width = math.max(0.0, box.maxWidth - 2 * side);
+        final shortWindow = box.maxHeight < 520;
+        final compact = width < 560 || shortWindow;
+        final art = width >= 310;
+        final headingHeight = shortWindow
+            ? (box.maxHeight * .18).clamp(64.0, 80.0)
+            : compact
+            ? (box.maxHeight * .22).clamp(84.0, 116.0)
+            : math.min(width * .28, box.maxHeight * .30);
+        // 从居中范围的底部扣掉题头和间距，输入框增高时仍以自身为中心。
+        // 短窗按内容自然撑开，只滚动实际溢出的部分。
+        final minHeight = box.maxHeight - 2 * inset - headingHeight - gap;
+        return SingleChildScrollView(
+          padding: EdgeInsets.symmetric(horizontal: side, vertical: inset),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: math.max(0.0, minHeight)),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: headingHeight),
+                  child: Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      if (art)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: RidgeSkyArt(
+                            key: ValueKey(_ridge),
+                            sky: _sky,
+                            color: WritingArchivistPalette.landscape(c),
+                            child: Image.asset(
+                              'assets/images/writing_ridge_$_ridge.png',
+                              key: const Key('writing-welcome-ridge'),
+                              width: width * (compact ? .51 : .67),
+                              height: headingHeight,
+                              fit: BoxFit.contain,
+                              alignment: Alignment.centerRight,
+                              color: WritingArchivistPalette.landscape(c),
+                              excludeFromSemantics: true,
+                              gaplessPlayback: true,
+                              filterQuality: FilterQuality.medium,
+                            ),
+                          ),
+                        ),
+                      SizedBox(
+                        width: width * (art ? (compact ? .56 : .49) : 1),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _scopePicker(
+                              Text(
+                                book,
+                                key: const Key('writing-welcome-title'),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    UiText.sans(
+                                      compact ? 28 : 40,
+                                      weight: FontWeight.w600,
+                                      color: c.ink,
+                                      height: 1.28,
+                                    ).copyWith(
+                                      fontFamily: 'Cormorant Garamond',
+                                      fontFamilyFallback: const [
+                                        'Noto Serif SC',
+                                        'HarmonyOS Sans SC',
+                                        'Pretendard',
+                                      ],
+                                      fontVariations: const [
+                                        FontVariation('wght', 600),
+                                      ],
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              summary,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                compact ? 12 : 14.5,
+                                color: c.faint,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: gap),
+                _buildSchemeCFloatingComposer(context),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildWriterTurn(
+    BuildContext context,
+    WritingChatTurn turn,
+    int index,
+  ) {
+    final c = context.ui;
+    final d = widget.data;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      color: _jumpTarget == index
+          ? WritingArchivistPalette.soft(c)
+          : Colors.transparent,
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 用户输入
-          Align(
-            alignment: Alignment.centerRight,
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 560),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: c.dark ? const Color(0xFF1E1E20) : c.control,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.border),
-              ),
-              child: SelectableText(
-                turn.userText,
-                style: UiText.sans(13.5, color: c.ink).copyWith(height: 1.6),
-              ),
+          if (turn.userText.isNotEmpty || turn.attachments.isNotEmpty)
+            _question(index, turn),
+          if (turn.workspaceTree case final tree?)
+            Align(
+              alignment: Alignment.centerRight,
+              child: WritingWorkspaceMap(key: ValueKey(turn.id), tree: tree),
             ),
-          ),
-
           const SizedBox(height: 12),
 
-          // 切片备稿提示条
-          if (turn.prepSummary != null && turn.prepSummary!.isNotEmpty) ...[
-            InkWell(
-              onTap: () => setState(() {
-                if (!_expandedPrepIds.remove(turn.id)) {
-                  _expandedPrepIds.add(turn.id);
-                }
-              }),
-              borderRadius: BorderRadius.circular(6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.layers_outlined, size: 13.5, color: c.faint),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        turn.prepSummary!,
-                        style: UiText.mono(11, color: c.muted),
-                      ),
-                    ),
-                    if (prepOpen) ...[
-                      const SizedBox(width: 6),
-                      Text('· 切片完成', style: UiText.mono(10.5, color: c.ok)),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-          ],
-
-          // 思考过程（默认恒定保留历史思维链，绝无开关按钮）
-          if (turn.thinking.trim().isNotEmpty) ...[
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              decoration: BoxDecoration(
-                color: c.card,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: c.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  InkWell(
-                    onTap: () => setState(() {
-                      if (!_expandedThinkingIds.remove(turn.id)) {
-                        _expandedThinkingIds.add(turn.id);
-                      }
-                    }),
-                    borderRadius: BorderRadius.circular(9),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 7,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.psychology_alt_outlined,
-                            size: 14,
-                            color: c.faint,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '思考过程 · 默认保留历史思维链',
-                            style: UiText.sans(11.5, color: c.muted),
-                          ),
-                          const Spacer(),
-                          Icon(
-                            thinkingOpen
-                                ? Icons.keyboard_arrow_up_rounded
-                                : Icons.keyboard_arrow_down_rounded,
-                            size: 15,
-                            color: c.faint,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (thinkingOpen)
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                      child: SelectableText(
-                        turn.thinking.trim(),
-                        style: UiText.sans(12, color: c.muted).copyWith(
-                          height: 1.65,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-
-          // 暖棕资料员回执卡（带可点击跳行 ↗ + 右侧完整对话跳转）
-          for (final call in turn.archivistCalls)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: WritingArchivistPalette.bannerBg(c),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: WritingArchivistPalette.border(c)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
-                children: [
-                  Row(
-                    children: [
-                      WritingArchivistIcon(
-                        size: 14,
-                        color: archAccent,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        call.running
-                            ? '资料员正在查阅图书馆索引…'
-                            : '资料员回执 · 右侧常驻图书馆',
-                        style: UiText.sans(
-                          12,
-                          weight: FontWeight.w600,
-                          color: archText,
-                        ),
-                      ),
-                      const Spacer(),
-                      InkWell(
-                        onTap: widget.actions.onOpenArchivistDock,
-                        child: Text(
-                          '在右侧查看完整对话 ↗',
-                          style: UiText.sans(11, color: archAccent),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (!call.running && call.reply.trim().isNotEmpty)
-                    TextStudioMarkdown(
-                      data: call.reply.trim(),
-                      fontSize: 12.5,
-                      lineHeight: 1.6,
-                      textColor: c.ink,
-                    ),
-                  if (call.locations.isNotEmpty)
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final loc in call.locations)
-                          InkWell(
-                            onTap: () => widget.actions.onJumpToLocation(loc),
-                            borderRadius: BorderRadius.circular(5),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: WritingArchivistPalette.soft(c),
-                                borderRadius: BorderRadius.circular(5),
-                                border: Border.all(
-                                  color: WritingArchivistPalette.border(c),
-                                ),
-                              ),
-                              child: Text(
-                                '${loc.displayRef} 跳行 ↗',
-                                style: UiText.mono(10.5, color: archText),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-
-          // 工具执行步骤摘要
-          if (turn.toolSteps.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final s in turn.toolSteps)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          s.failed
-                              ? Icons.error_outline_rounded
-                              : (s.done
-                                    ? Icons.check_rounded
-                                    : Icons.more_horiz_rounded),
-                          size: 12.5,
-                          color: s.failed
-                              ? c.error
-                              : (s.done ? c.ok : c.faint),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          s.label,
-                          style: UiText.mono(11, color: c.faint),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
+          // 完整过程按本轮实际调用顺序排列。
+          WritingProcessTimeline(
+            key: ValueKey('process-${turn.id}'),
+            turn: turn,
+            onRetry:
+                !widget.data.writerRunning &&
+                    index == widget.data.writerTurns.length - 1
+                ? (step) => widget.actions.onSendWriterMessage(
+                    step == null
+                        ? context.l10n.wsRetryRequest
+                        : '${context.l10n.wsRetryRequest}\n[${step + 1}] ${writingToolLabel(context.l10n, turn.toolSteps[step].toolName)}',
+                    const [],
+                  )
+                : null,
+            onJump: widget.actions.onJumpToLocation,
+            onOpenArchivist: widget.actions.onOpenArchivistDock,
+          ),
 
           // 主笔正文输出（复用 CJK 容错 Markdown 渲染，排版干净无裸星号）
-          if (turn.assistantText.trim().isNotEmpty)
-            TextStudioMarkdown(
-              data: turn.assistantText.trim(),
-              fontSize: 14.5,
-              lineHeight: 1.85,
-              textColor: c.ink,
-            )
-          else if (turn.streaming)
-            Row(
-              children: [
-                SizedBox(
-                  width: 12,
-                  height: 12,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.6,
-                    color: c.muted,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  '主笔正在构思与落笔…',
-                  style: UiText.sans(12.5, color: c.faint),
-                ),
-              ],
-            ),
+          if (turn.assistantText.trim().isNotEmpty) _answer(index, turn),
+          if (index == d.writerTurns.length - 1 &&
+              widget.actions.noteChoice != null)
+            _noteMenu(widget.actions.noteChoice!),
 
           // 错误提示 + 一键重试
           if (turn.error != null && turn.error!.trim().isNotEmpty)
@@ -1854,17 +2031,18 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                       style: UiText.sans(12, color: c.error),
                     ),
                   ),
-                  if (!d.writerRunning) ...[
+                  if (!d.writerRunning &&
+                      index == d.writerTurns.length - 1) ...[
                     const SizedBox(width: 10),
                     TextButton(
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
-                      onPressed: () =>
-                          widget.actions.onSendWriterMessage(turn.userText),
+                      key: const Key('writing-resume'),
+                      onPressed: widget.actions.onResumeWriter,
                       child: Text(
-                        '重试',
+                        context.l10n.wsResume,
                         style: UiText.sans(
                           12,
                           weight: FontWeight.w600,
@@ -1875,18 +2053,6 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                   ],
                 ],
               ),
-            ),
-
-          // 嵌在主笔对话卡片里的小号红绿修订 Diff 审批卡
-          if (turn.pendingDiffId != null &&
-              d.pendingDiff != null &&
-              d.pendingDiff!.id == turn.pendingDiffId)
-            WritingInlineDiffCard(
-              diff: d.pendingDiff!,
-              archivistEnabled: d.archivistEnabled,
-              autoIndexEnabled: d.autoIndexEnabled,
-              onApprove: widget.actions.onApprovePendingDiff,
-              onReject: widget.actions.onRejectPendingDiff,
             ),
         ],
       ),
@@ -1900,395 +2066,536 @@ class _WritingStudioViewState extends State<WritingStudioView> {
     final d = widget.data;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     final frosted = !reducedMotion;
+    final files = _draft(d).attachments;
     final canSend =
-        (_composerCtrl.text.trim().isNotEmpty || _pendingQuotes.isNotEmpty) &&
+        (_composerCtrl.text.trim().isNotEmpty ||
+            _pendingQuotes.isNotEmpty ||
+            files.isNotEmpty) &&
+        !_readingAttachments &&
         !d.writerRunning;
 
     final contentColumn = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (files.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 6,
+                children: [
+                  for (final (i, file) in files.indexed)
+                    _fileChip(
+                      file,
+                      remove: () => setState(() => files.removeAt(i)),
+                      index: i,
+                    ),
+                ],
+              ),
+            ),
+          ),
         // 可移除划选引用胶囊（由稿纸阅读态「引用给主笔」注入）
         if (_pendingQuotes.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (var i = 0; i < _pendingQuotes.length; i++)
-                  Container(
-                    key: Key('writing-composer-quote-$i'),
-                    padding: const EdgeInsets.fromLTRB(8, 3, 5, 3),
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: c.strong),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 5,
-                      children: [
-                        Icon(
-                          Icons.format_quote_rounded,
-                          size: 12.5,
-                          color: WritingArchivistPalette.accent(c),
-                        ),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 260),
-                          child: Text(
-                            _pendingQuotes[i].displayRef,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: UiText.mono(10.5, color: c.ink),
-                          ),
-                        ),
-                        InkWell(
-                          onTap: () =>
-                              setState(() => _pendingQuotes.removeAt(i)),
-                          borderRadius: BorderRadius.circular(4),
-                          child: Icon(
-                            Icons.close_rounded,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 6,
+                children: [
+                  for (var i = 0; i < _pendingQuotes.length; i++)
+                    Container(
+                      key: Key('writing-composer-quote-$i'),
+                      padding: const EdgeInsets.fromLTRB(8, 3, 5, 3),
+                      decoration: BoxDecoration(
+                        color: c.control,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: c.strong),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 5,
+                        children: [
+                          Icon(
+                            Icons.format_quote_rounded,
                             size: 12.5,
-                            color: c.faint,
+                            color: WritingArchivistPalette.accent(c),
                           ),
-                        ),
-                      ],
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 260),
+                            child: Text(
+                              _pendingQuotes[i].displayRef,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.mono(10.5, color: c.ink),
+                            ),
+                          ),
+                          Tooltip(
+                            message: context.l10n.wsRemoveRef,
+                            child: InkWell(
+                              onTap: () => setState(() {
+                                _pendingQuotes.removeAt(i);
+                                _saveInput();
+                              }),
+                              borderRadius: BorderRadius.circular(4),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 12.5,
+                                color: c.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
 
         // 上层：全宽纯无框透明输入区（显式使用 uiBareDecoration 关闭全局 filled 灰底）
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 13, 16, 5),
-          child: Focus(
-            onKeyEvent: (_, event) {
-              if (event is KeyDownEvent &&
-                  (event.logicalKey == LogicalKeyboardKey.enter ||
-                      event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
-                  !HardwareKeyboard.instance.isShiftPressed) {
-                _submitWriterPrompt();
-                return KeyEventResult.handled;
-              }
-              return KeyEventResult.ignored;
+          padding: const EdgeInsets.fromLTRB(16, 13, 16, 6),
+          child: Shortcuts(
+            shortcuts: const {
+              SingleActivator(LogicalKeyboardKey.keyV, control: true):
+                  _WritingPasteIntent(),
+              SingleActivator(LogicalKeyboardKey.keyV, meta: true):
+                  _WritingPasteIntent(),
             },
-            child: TextField(
-              key: const Key('writing-composer-input'),
-              controller: _composerCtrl,
-              focusNode: _composerFocus,
-              minLines: 2,
-              maxLines: 5,
-              onChanged: (_) => setState(() {}),
-              style: UiText.sans(13.5, color: c.ink, height: 1.62),
-              decoration: uiBareDecoration(
-                hintText: d.archivistEnabled
-                    ? '和主笔讨论剧情切口、节奏或直接下笔；需要查旧事时主笔会自动委托右侧资料员…'
-                    : '和主笔讨论剧情切口、节奏或直接下笔（单主笔直管模式）…',
-                hintStyle: UiText.sans(13.5, color: c.faint, height: 1.62),
+            child: Actions(
+              actions: {
+                _WritingPasteIntent: CallbackAction<_WritingPasteIntent>(
+                  onInvoke: (_) {
+                    unawaited(_pasteAttachments());
+                    return null;
+                  },
+                ),
+                PasteTextIntent: CallbackAction<PasteTextIntent>(
+                  onInvoke: (_) {
+                    unawaited(_pasteAttachments());
+                    return null;
+                  },
+                ),
+              },
+              child: Focus(
+                onKeyEvent: (_, event) {
+                  if (event is KeyDownEvent &&
+                      (event.logicalKey == LogicalKeyboardKey.enter ||
+                          event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
+                      !HardwareKeyboard.instance.isShiftPressed) {
+                    _submitWriterPrompt();
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: TextField(
+                  key: const Key('writing-composer-input'),
+                  controller: _composerCtrl,
+                  focusNode: _composerFocus,
+                  minLines: 2,
+                  maxLines: 8,
+                  contextMenuBuilder: (context, editable) =>
+                      AdaptiveTextSelectionToolbar.buttonItems(
+                        anchors: editable.contextMenuAnchors,
+                        buttonItems: [
+                          for (final item in editable.contextMenuButtonItems)
+                            if (item.type == ContextMenuButtonType.paste)
+                              ContextMenuButtonItem(
+                                type: ContextMenuButtonType.paste,
+                                onPressed: () {
+                                  ContextMenuController.removeAny();
+                                  unawaited(_pasteAttachments());
+                                },
+                              )
+                            else
+                              item,
+                        ],
+                      ),
+                  onChanged: (value) {
+                    setState(_saveInput);
+                    final cursor = _composerCtrl.selection.extentOffset;
+                    if (cursor > 0 &&
+                        value[cursor - 1] == '@' &&
+                        _composerCtrl.selection.isCollapsed &&
+                        !_composerCtrl.value.composing.isValid) {
+                      _find(_Find.cite, typed: true);
+                    }
+                  },
+                  style: UiText.sans(14.5, color: c.ink, height: 1.64),
+                  decoration: uiBareDecoration(
+                    hintText: d.writerTurns.isEmpty
+                        ? context.l10n.writing_begin
+                        : context.l10n.writing_continue,
+                    hintStyle: UiText.sans(14.5, color: c.faint, height: 1.64),
+                  ),
+                ),
               ),
             ),
           ),
         ),
 
-        // 下层：左侧无胶囊上下文(#3)+@引用；右侧无胶囊落盘权限(#1)+纯白发送圆钮
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 10, 10),
-          child: Row(
-            children: [
-              // #1 向上弹出 Harness 风格上下文构成浮窗触发器
-              Container(
-                key: _contextTriggerKey,
-                child: _BorderlessActionChip(
-                  key: const Key('writing-context-trigger'),
-                  onTap: () => _toggleContextPopover(context),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _ContextMicroRing(
-                        fraction: d.writerContextWindow > 0
-                            ? (d.writerContextTokens / d.writerContextWindow)
-                                  .clamp(0.0, 1.0)
-                            : 0.0,
-                        color: c.muted,
-                        trackColor: c.border,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${_formatTokens(d.writerContextTokens)} / ${_formatTokens(d.writerContextWindow)}',
-                        style: UiText.mono(11, color: c.faint),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              // `@` 快捷插入引用
-              PopupMenuButton<String>(
-                tooltip: '插入文档引用',
-                color: c.panel,
-                onSelected: _insertMention,
-                itemBuilder: (ctx) => [
-                  if (d.activeDocPath != null)
-                    PopupMenuItem(
-                      value: '@${d.activeDocPath}',
-                      child: Text(
-                        '当前打开文档（${d.activeDocPath}）',
-                        style: UiText.sans(12, color: c.ink),
-                      ),
-                    ),
-                  if (d.snapshot?.notePath != null)
-                    PopupMenuItem(
-                      value: '@${d.snapshot!.notePath}',
-                      child: Text(
-                        '草稿纸 note.md',
-                        style: UiText.sans(12, color: c.ink),
-                      ),
-                    ),
-                  if (d.snapshot?.outlinePath != null)
-                    PopupMenuItem(
-                      value: '@${d.snapshot!.outlinePath}',
-                      child: Text('当前大纲', style: UiText.sans(12, color: c.ink)),
-                    ),
-                  if (d.snapshot?.indexPath != null)
-                    PopupMenuItem(
-                      value: '@${d.snapshot!.indexPath}',
-                      child: Text('资料索引', style: UiText.sans(12, color: c.ink)),
-                    ),
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final stacked = box.maxWidth < 186;
+              final inputs = Row(
+                children: [
+                  _addMenu(),
+                  Flexible(child: _permissionMenu()),
                 ],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  child: Icon(
-                    Icons.alternate_email_rounded,
-                    size: 15,
-                    color: c.faint,
-                  ),
-                ),
-              ),
+              );
+              final actions = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _capacity(),
+                  const SizedBox(width: 4),
 
-              const Spacer(),
-
-              // #1 无胶囊三档写入权限选择器（灰色图标 + 灰色文字 + 细小下箭头）
-              PopupMenuButton<WritingWritePermission>(
-                key: const Key('writing-permission-trigger'),
-                tooltip: '选择主笔落盘写入权限',
-                color: c.panel,
-                offset: const Offset(0, -172),
-                onSelected: widget.actions.onSetWritePermission,
-                itemBuilder: (ctx) => [
-                  _permMenuItem(
-                    context,
-                    WritingWritePermission.discuss,
-                    Icons.chat_bubble_outline_rounded,
-                    '只讨论（只读）',
-                    '仅推敲剧情与查资料，物理拦截任何写文件操作',
-                    d.writePermission == WritingWritePermission.discuss,
-                  ),
-                  _permMenuItem(
-                    context,
-                    WritingWritePermission.standard,
-                    Icons.edit_note_rounded,
-                    '常规写入（默认）',
-                    '新章 / note / 大纲直写；改旧章先生成 Diff 审阅确认',
-                    d.writePermission == WritingWritePermission.standard,
-                  ),
-                  _permMenuItem(
-                    context,
-                    WritingWritePermission.yolo,
-                    Icons.bolt_rounded,
-                    '全自动直写（YOLO）',
-                    '新章与旧章均直接落盘（保留单步撤回快照）',
-                    d.writePermission == WritingWritePermission.yolo,
-                  ),
-                ],
-                child: _BorderlessHoverWrap(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _permIcon(d.writePermission),
-                        size: 14,
-                        color: d.writePermission == WritingWritePermission.yolo
-                            ? c.amber
-                            : c.faint,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        _permLabel(d.writePermission),
-                        style: UiText.sans(
-                          12,
-                          color:
-                              d.writePermission == WritingWritePermission.yolo
-                              ? c.amber
-                              : c.muted,
+                  // 右端唯一高对比圆形发送/停止按钮（32×32 精干比例）
+                  Tooltip(
+                    message: d.writerRunning
+                        ? context.l10n.ag_stop
+                        : context.l10n.ag_send,
+                    child: InkWell(
+                      key: const Key('writing-send-btn'),
+                      onTap: d.writerRunning
+                          ? widget.actions.onStopWriter
+                          : (canSend ? _submitWriterPrompt : null),
+                      borderRadius: BorderRadius.circular(16),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 120),
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: d.writerRunning
+                              ? c.error
+                              : (canSend ? c.ink : c.border),
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: UiGlyph(
+                          d.writerRunning ? UiGlyphs.stop : UiGlyphs.arrowUp,
+                          filled: d.writerRunning,
+                          size: 16,
+                          color: d.writerRunning
+                              ? c.onError
+                              : (canSend ? c.bg : c.faint),
                         ),
                       ),
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 14,
-                        color: c.faint,
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
-
-              const SizedBox(width: 8),
-
-              // 右端唯一高对比圆形发送/停止按钮（对齐互动冒险 32×32）
-              InkWell(
-                key: const Key('writing-send-btn'),
-                onTap: d.writerRunning
-                    ? widget.actions.onStopWriter
-                    : (canSend ? _submitWriterPrompt : null),
-                borderRadius: BorderRadius.circular(16),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: d.writerRunning
-                        ? c.error
-                        : (canSend ? c.ink : c.border),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    d.writerRunning
-                        ? Icons.stop_rounded
-                        : Icons.arrow_upward_rounded,
-                    size: 16,
-                    color: d.writerRunning
-                        ? c.onError
-                        : (canSend ? c.bg : c.faint),
-                  ),
-                ),
-              ),
-            ],
+                ],
+              );
+              if (stacked) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [inputs, actions],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: inputs),
+                  actions,
+                ],
+              );
+            },
           ),
         ),
       ],
     );
 
-    return ListenableBuilder(
+    final composer = ListenableBuilder(
       listenable: _composerFocus,
       child: contentColumn,
       builder: (context, child) {
-        final cardBorder = _composerFocus.hasFocus
-            ? c.strong
-            : TextStudioGlassStyle.rim(c);
-        final innerWithTopHl = Stack(
-          children: [
-            child!,
-            Positioned(
-              top: 0,
-              left: 10,
-              right: 10,
-              height: 1,
-              child: IgnorePointer(
-                child: ColoredBox(
-                  color: TextStudioGlassStyle.topHighlight(c),
-                ),
-              ),
-            ),
-          ],
+        // 磨砂层先取背景，再铺均匀的半透底。Pi 不复用冒险模式的高光与投影。
+        final fill = c.dark ? Color.lerp(c.card, c.ink, .025)! : c.card;
+        final surface = ColoredBox(
+          color: fill.withValues(alpha: frosted ? .84 : 1),
+          child: child!,
         );
-        final body = frosted
-            ? BackdropFilter(
-                filter: buildTextStudioGlassFilter(
-                  sigma: 20,
-                  saturation: 1.52,
-                ),
-                child: innerWithTopHl,
-              )
-            : innerWithTopHl;
-
+        final radius = BorderRadius.circular(18);
+        final dragBlue = c.dark
+            ? const Color(0xFF60A5FA)
+            : const Color(0xFF2563EB);
         return AnimatedContainer(
           key: const Key('writing-scheme-c-composer'),
-          duration: const Duration(milliseconds: 160),
+          duration: const Duration(milliseconds: 140),
           decoration: BoxDecoration(
-            color: TextStudioGlassStyle.composerFill(c, frosted: frosted),
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: TextStudioGlassStyle.composerShadows(c),
+            borderRadius: radius,
+            boxShadow: _composerDragOver
+                ? [
+                    BoxShadow(
+                      color: dragBlue.withValues(alpha: 0.18),
+                      spreadRadius: 2,
+                      blurRadius: 12,
+                    ),
+                  ]
+                : null,
           ),
           foregroundDecoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: cardBorder),
+            borderRadius: radius,
+            border: Border.all(
+              color: _composerDragOver
+                  ? dragBlue
+                  : (_composerFocus.hasFocus ? c.strong : c.border),
+              width: _composerDragOver ? 1.5 : 1,
+            ),
           ),
           clipBehavior: Clip.antiAlias,
-          child: body,
+          child: frosted
+              ? BackdropFilter(
+                  key: const Key('writing-composer-glass'),
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: surface,
+                )
+              : surface,
         );
       },
     );
+    final wrapDrop = widget.actions.wrapComposerDrop;
+    if (wrapDrop == null) return composer;
+    return wrapDrop(context, composer, _appendAttachments, (over) {
+      if (_composerDragOver != over && mounted) {
+        setState(() => _composerDragOver = over);
+      }
+    });
   }
 
-  PopupMenuItem<WritingWritePermission> _permMenuItem(
-    BuildContext context,
-    WritingWritePermission value,
-    IconData icon,
-    String title,
-    String subtitle,
-    bool selected,
-  ) {
-    final c = context.ui;
-    return PopupMenuItem<WritingWritePermission>(
-      value: value,
-      child: SizedBox(
-        width: 276,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Icon(
-                icon,
-                size: 15,
-                color: selected ? c.ink : c.muted,
+  UiPopoverAnchor _aboveControl(BuildContext ctx) {
+    final box = ctx.findRenderObject()! as RenderBox;
+    return UiPopoverAnchor(
+      box.localToGlobal(const Offset(0, -8)),
+      alignBottom: true,
+    );
+  }
+
+  Widget _footerMenu({required bool publish}) {
+    final l = context.l10n;
+    void anchor(UiPopoverAnchor? value) => setState(() {
+      if (publish) {
+        _publishAnchor = value;
+      } else {
+        _folderAnchor = value;
+      }
+    });
+    void close() => anchor(null);
+    return UiPopover(
+      anchor: publish ? _publishAnchor : _folderAnchor,
+      onDismiss: close,
+      builder: (_) => UiMenu(
+        width: 232,
+        onClose: close,
+        items: publish
+            ? [
+                UiMenuItem(
+                  glyph: UiGlyphs.book,
+                  label: l.wlPublish,
+                  subtitle: _docEditing ? l.wlSaveFirst : null,
+                  enabled: !_docEditing,
+                  onTap: () => widget.actions.onPublishBook?.call(),
+                ),
+              ]
+            : [
+                UiMenuItem(
+                  glyph: UiGlyphs.copy,
+                  label: l.bridge_copyGuide,
+                  enabled: widget.actions.onCopyInstructions != null,
+                  onTap: () => widget.actions.onCopyInstructions?.call(),
+                ),
+                UiMenuItem(
+                  glyph: UiGlyphs.refresh,
+                  label: l.csSync,
+                  enabled: widget.actions.onSyncFiles != null,
+                  onTap: () => widget.actions.onSyncFiles?.call(),
+                ),
+              ],
+      ),
+      child: Builder(
+        builder: (ctx) => Tooltip(
+          message: publish ? l.wlPublish : l.csExternal,
+          child: InkWell(
+            key: Key(publish ? 'writing-publish-more' : 'writing-folder-more'),
+            onTap: () => anchor(_aboveControl(ctx)),
+            child: SizedBox(
+              width: 22,
+              height: 26,
+              child: Center(
+                child: UiGlyph(
+                  UiGlyphs.chevronUp,
+                  color: context.ui.muted,
+                  size: 13,
+                ),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: UiText.sans(
-                      12.5,
-                      weight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: c.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: UiText.sans(11, color: c.faint).copyWith(height: 1.4),
-                  ),
-                ],
-              ),
-            ),
-            if (selected) Icon(Icons.check_rounded, size: 15, color: c.ink),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  static IconData _permIcon(WritingWritePermission perm) => switch (perm) {
-    WritingWritePermission.discuss => Icons.chat_bubble_outline_rounded,
-    WritingWritePermission.standard => Icons.edit_note_rounded,
-    WritingWritePermission.yolo => Icons.bolt_rounded,
-  };
+  Widget _addMenu() {
+    final l = context.l10n, c = context.ui;
+    void close() => setState(() => _addAnchor = null);
+    return UiPopover(
+      anchor: _addAnchor,
+      onDismiss: close,
+      builder: (_) => UiMenu(
+        key: const Key('writing-add-menu'),
+        width: 196,
+        onClose: close,
+        items: [
+          UiMenuItem(
+            key: const Key('writing-add-file'),
+            glyph: UiGlyphs.file,
+            label: l.wsAddFile,
+            enabled: widget.actions.onPickAttachments != null,
+            onTap: _pickFiles,
+          ),
+          if (widget.actions.onPasteAttachments != null)
+            UiMenuItem(
+              key: const Key('writing-add-paste'),
+              glyph: UiGlyphs.copy,
+              label: l.ag_attachPaste,
+              onTap: () => unawaited(_pasteAttachments()),
+            ),
+          UiMenuItem(
+            key: const Key('writing-cite'),
+            glyph: WritingGlyphs.mention,
+            label: l.wsCite,
+            onTap: () => _find(_Find.cite),
+          ),
+        ],
+      ),
+      child: Builder(
+        builder: (ctx) => Tooltip(
+          message: l.common_add,
+          child: _HoverPill(
+            key: const Key('writing-add'),
+            onTap: _readingAttachments
+                ? null
+                : () => setState(() => _addAnchor = _aboveControl(ctx)),
+            child: SizedBox.square(
+              dimension: 32,
+              child: Center(
+                child: _readingAttachments
+                    ? SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(
+                          color: c.muted,
+                          strokeWidth: 1.5,
+                        ),
+                      )
+                    : UiGlyph(UiGlyphs.plus, size: 19, color: c.muted),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-  static String _permLabel(WritingWritePermission perm) => switch (perm) {
-    WritingWritePermission.discuss => '只讨论',
-    WritingWritePermission.standard => '常规写入',
-    WritingWritePermission.yolo => '全自动直写',
-  };
+  Widget _permissionMenu() {
+    final l = context.l10n,
+        c = context.ui,
+        current = widget.data.writePermission;
+    final modes = {
+      WritingWritePermission.discuss: (l.wsDiscuss, l.wsDiscussHint),
+      WritingWritePermission.standard: (l.wsStandard, l.wsStandardHint),
+      WritingWritePermission.yolo: (l.wsDirect, l.wsDirectHint),
+    };
+    void close() => setState(() => _permissionAnchor = null);
+    Widget option(
+      WritingWritePermission mode,
+      String label,
+      String description,
+    ) {
+      final selected = mode == current;
+      return Semantics(
+        selected: selected,
+        child: Material(
+          borderRadius: BorderRadius.circular(8),
+          color: selected ? c.hover : Colors.transparent,
+          child: InkWell(
+            key: Key('writing-permission-${mode.name}'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              close();
+              if (!selected) widget.actions.onSetWritePermission(mode);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: UiText.sans(
+                      13,
+                      weight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: c.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    description,
+                    style: UiText.sans(11.5, height: 1.45, color: c.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return UiPopover(
+      anchor: _permissionAnchor,
+      onDismiss: close,
+      builder: (ctx) => UiPopoverSurface(
+        key: const Key('writing-permission-menu'),
+        width: 288,
+        padding: const EdgeInsets.all(6),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final e in modes.entries)
+                option(e.key, e.value.$1, e.value.$2),
+            ],
+          ),
+        ),
+      ),
+      child: Builder(
+        builder: (ctx) => Tooltip(
+          message: l.wsWriteMode,
+          child: _HoverPill(
+            key: const Key('writing-permission-trigger'),
+            onTap: () => setState(() => _permissionAnchor = _aboveControl(ctx)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+              child: Text(
+                modes[current]!.$1,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.sans(
+                  12.5,
+                  color: current == WritingWritePermission.yolo
+                      ? WritingArchivistPalette.landscape(c)
+                      : c.muted,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   static String _formatTokens(int value) {
     if (value >= 1000000) {
@@ -2317,7 +2624,12 @@ class _WritingStudioViewState extends State<WritingStudioView> {
 // ──────────────────────── 细粒度纯 UI 辅助部件 ────────────────────────
 
 class _DocEditModeButton extends StatelessWidget {
-  const _DocEditModeButton({required this.editing, required this.onTap});
+  const _DocEditModeButton({
+    required this.editing,
+    required this.compact,
+    required this.onTap,
+  });
+  final bool compact;
 
   final bool editing;
   final VoidCallback onTap;
@@ -2356,7 +2668,7 @@ class _DocEditModeButton extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                '编辑中 · 完成编辑',
+                compact ? '完成' : '编辑中 · 完成编辑',
                 style: UiText.sans(
                   11.5,
                   weight: FontWeight.w600,
@@ -2379,11 +2691,13 @@ class _DocEditModeButton extends StatelessWidget {
 /// 点击弹出带搜索过滤的浮层，首项「跟随默认字体」，下方完整列出本机已安装系统字体并支持实时字体预览。
 class _WritingFontPickerButton extends StatefulWidget {
   const _WritingFontPickerButton({
+    required this.compact,
     required this.currentFont,
     required this.systemFonts,
     required this.onSelect,
   });
 
+  final bool compact;
   final String? currentFont;
   final List<String> systemFonts;
   final ValueChanged<String?> onSelect;
@@ -2494,23 +2808,25 @@ class _WritingFontPickerButtonState extends State<_WritingFontPickerButton> {
                       color: hasCustom ? c.ink : c.faint,
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    label,
-                    style: UiText.sans(
-                      11.5,
-                      weight: hasCustom ? FontWeight.w600 : FontWeight.w400,
-                      color: hasCustom ? c.ink : c.muted,
+                  if (!widget.compact) ...[
+                    const SizedBox(width: 5),
+                    Text(
+                      label,
+                      style: UiText.sans(
+                        11.5,
+                        weight: hasCustom ? FontWeight.w600 : FontWeight.w400,
+                        color: hasCustom ? c.ink : c.muted,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    _open
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 13.5,
-                    color: c.faint,
-                  ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      _open
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 13.5,
+                      color: c.faint,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -2751,13 +3067,11 @@ class _StageTab extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onTap,
-    this.hasDot = false,
   });
 
   final String label;
   final bool active;
   final VoidCallback onTap;
-  final bool hasDot;
 
   @override
   Widget build(BuildContext context) {
@@ -2783,17 +3097,6 @@ class _StageTab extends StatelessWidget {
                 color: active ? c.ink : c.muted,
               ),
             ),
-            if (hasDot) ...[
-              const SizedBox(width: 5),
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: c.amber,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -2942,32 +3245,56 @@ class _FooterToolButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.arrow,
   });
-
-  final IconData icon;
-  final String label;
+  final String icon, label;
   final VoidCallback onTap;
-
+  final Widget? arrow;
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
+      child: Material(
+        color: c.card,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(color: c.border),
+        ),
+        child: SizedBox(
           height: 26,
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: c.border),
-          ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 12.5, color: c.muted),
-              const SizedBox(width: 4),
-              Text(label, style: UiText.sans(11, color: c.muted)),
+              Expanded(
+                child: Tooltip(
+                  message: label,
+                  child: InkWell(
+                    onTap: onTap,
+                    hoverColor: c.hover,
+                    child: SizedBox.expand(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          UiGlyph(icon, size: 12.5, color: c.muted),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(11, color: c.muted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (arrow != null) ...[
+                Container(width: 1, height: 13, color: c.line),
+                arrow!,
+              ],
             ],
           ),
         ),
@@ -2976,379 +3303,52 @@ class _FooterToolButton extends StatelessWidget {
   }
 }
 
-class _BorderlessActionChip extends StatefulWidget {
-  const _BorderlessActionChip({
-    super.key,
-    required this.onTap,
-    required this.child,
-  });
-
-  final VoidCallback onTap;
+class _HoverPill extends StatefulWidget {
+  const _HoverPill({super.key, required this.onTap, required this.child});
+  final VoidCallback? onTap;
   final Widget child;
-
   @override
-  State<_BorderlessActionChip> createState() => _BorderlessActionChipState();
+  State<_HoverPill> createState() => _HoverPillState();
 }
 
-class _BorderlessActionChipState extends State<_BorderlessActionChip> {
-  bool _hover = false;
-
+class _HoverPillState extends State<_HoverPill> {
+  bool hovering = false, blocked = false;
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 110),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: _hover ? c.hover : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-          ),
+      onEnter: (_) {
+        if (!blocked) setState(() => hovering = true);
+      },
+      onExit: (event) {
+        // A popover can take the pointer without the mouse leaving the button.
+        final box = context.findRenderObject()! as RenderBox;
+        if (!box.size.contains(box.globalToLocal(event.position))) {
+          blocked = false;
+        }
+        setState(() => hovering = false);
+      },
+      child: Material(
+        color: hovering && widget.onTap != null ? c.hover : Colors.transparent,
+        animationDuration: Duration.zero,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          hoverColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
+          borderRadius: BorderRadius.circular(999),
+          onTap: widget.onTap == null
+              ? null
+              : () {
+                  setState(() {
+                    hovering = false;
+                    blocked = true;
+                  });
+                  widget.onTap!();
+                },
           child: widget.child,
         ),
       ),
-    );
-  }
-}
-
-class _BorderlessHoverWrap extends StatefulWidget {
-  const _BorderlessHoverWrap({required this.child});
-  final Widget child;
-
-  @override
-  State<_BorderlessHoverWrap> createState() => _BorderlessHoverWrapState();
-}
-
-class _BorderlessHoverWrapState extends State<_BorderlessHoverWrap> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 110),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-        decoration: BoxDecoration(
-          color: _hover ? c.hover : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: widget.child,
-      ),
-    );
-  }
-}
-
-class _ContextMicroRing extends StatelessWidget {
-  const _ContextMicroRing({
-    required this.fraction,
-    required this.color,
-    required this.trackColor,
-  });
-
-  final double fraction;
-  final Color color;
-  final Color trackColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: const Size.square(13),
-      painter: _MicroRingPainter(
-        fraction: fraction,
-        color: color,
-        trackColor: trackColor,
-      ),
-    );
-  }
-}
-
-class _MicroRingPainter extends CustomPainter {
-  const _MicroRingPainter({
-    required this.fraction,
-    required this.color,
-    required this.trackColor,
-  });
-
-  final double fraction;
-  final Color color;
-  final Color trackColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width - 2.2) / 2;
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = trackColor,
-    );
-    if (fraction > 0) {
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        -math.pi / 2,
-        math.pi * 2 * fraction.clamp(0.02, 1.0),
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8
-          ..strokeCap = StrokeCap.round
-          ..color = color,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MicroRingPainter oldDelegate) =>
-      oldDelegate.fraction != fraction ||
-      oldDelegate.color != color ||
-      oldDelegate.trackColor != trackColor;
-}
-
-/// #1 主笔上下文向上弹出极简浮窗（224px Harness 风格：顶部标题+% + 6px 多色条 + 自然短词 5 项）。
-class _WritingContextUpwardPopover extends StatelessWidget {
-  const _WritingContextUpwardPopover({
-    required this.left,
-    required this.bottom,
-    required this.width,
-    required this.totalTokens,
-    required this.windowTokens,
-    required this.systemTokens,
-    required this.prepTokens,
-    required this.thinkingTokens,
-    required this.dialogTokens,
-    required this.remainingTokens,
-    required this.onDismiss,
-  });
-
-  final double left;
-  final double bottom;
-  final double width;
-  final int totalTokens;
-  final int windowTokens;
-  final int systemTokens;
-  final int prepTokens;
-  final int thinkingTokens;
-  final int dialogTokens;
-  final int remainingTokens;
-  final VoidCallback onDismiss;
-
-  static String _fmt(int tok) {
-    if (tok >= 1000000) {
-      final raw = (tok / 1000000).toStringAsFixed(tok % 1000000 == 0 ? 0 : 1);
-      return '${raw.replaceFirst(RegExp(r'\.0$'), '')}M';
-    }
-    if (tok >= 1000) {
-      final raw = (tok / 1000).toStringAsFixed(tok % 1000 == 0 ? 0 : 1);
-      return '${raw.replaceFirst(RegExp(r'\.0$'), '')}k';
-    }
-    return '$tok';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final pct = windowTokens > 0
-        ? (totalTokens / windowTokens * 100).clamp(0.0, 100.0)
-        : 0.0;
-    final pctLabel = pct > 0 && pct < 1
-        ? '${pct.toStringAsFixed(1)}%'
-        : '${pct.toStringAsFixed(pct == 0 ? 0 : 1)}%';
-
-    final sysColor = c.dark
-        ? const Color(0xFFA78BFA)
-        : const Color(0xFF7C3AED);
-    final prepColor = c.dark
-        ? const Color(0xFFD99B52)
-        : const Color(0xFFB4691E);
-    final thinkColor = c.dark
-        ? const Color(0xFF60A5FA)
-        : const Color(0xFF2563EB);
-    final dialogColor = c.dark
-        ? const Color(0xFF34D399)
-        : const Color(0xFF059669);
-
-    final segments = <(Color, int)>[
-      (sysColor, systemTokens),
-      (prepColor, prepTokens),
-      (thinkColor, thinkingTokens),
-      (dialogColor, dialogTokens),
-    ];
-
-    return Positioned.fill(
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): onDismiss,
-        },
-        child: Focus(
-          autofocus: true,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: (_) => onDismiss(),
-                  onSecondaryTapDown: (_) => onDismiss(),
-                ),
-              ),
-              Positioned(
-                left: left,
-                bottom: bottom,
-                width: width,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 130),
-                  curve: Curves.easeOutCubic,
-                  builder: (ctx, t, child) => Opacity(
-                    opacity: t,
-                    child: Transform.translate(
-                      offset: Offset(0, 6 * (1 - t)),
-                      child: child,
-                    ),
-                  ),
-                  child: UiPopoverSurface(
-                    key: const Key('writing-context-popover'),
-                    width: width,
-                    radius: 10,
-                    padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              '上下文',
-                              style: UiText.sans(
-                                12,
-                                weight: FontWeight.w600,
-                                color: c.ink,
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              pctLabel,
-                              style: UiText.mono(11.5, color: c.muted),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(99),
-                          child: Container(
-                            height: 6,
-                            color: c.control,
-                            child: totalTokens <= 0
-                                ? null
-                                : LayoutBuilder(
-                                    builder: (ctx, box) {
-                                      final usedRatio =
-                                          (totalTokens / windowTokens).clamp(
-                                            0.04,
-                                            1.0,
-                                          );
-                                      final usedW = box.maxWidth * usedRatio;
-                                      return Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: SizedBox(
-                                          width: usedW,
-                                          height: 6,
-                                          child: Row(
-                                            children: [
-                                              for (final (col, tok) in segments)
-                                                if (tok > 0)
-                                                  Expanded(
-                                                    flex: tok,
-                                                    child: Container(
-                                                      color: col,
-                                                    ),
-                                                  ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        _row(c, sysColor, '系统', _fmt(systemTokens)),
-                        const SizedBox(height: 6),
-                        _row(c, prepColor, '备稿资料', _fmt(prepTokens)),
-                        const SizedBox(height: 6),
-                        _row(c, thinkColor, '思维链', _fmt(thinkingTokens)),
-                        const SizedBox(height: 6),
-                        _row(c, dialogColor, '对话', _fmt(dialogTokens)),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          child: Container(height: 1, color: c.border),
-                        ),
-                        _row(
-                          c,
-                          c.border,
-                          '剩余',
-                          _fmt(remainingTokens),
-                          hollow: true,
-                          dimValue: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _row(
-    UiColors c,
-    Color swatch,
-    String label,
-    String value, {
-    bool hollow = false,
-    bool dimValue = false,
-  }) {
-    return Row(
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: hollow ? Colors.transparent : swatch,
-            border: hollow ? Border.all(color: c.strong, width: 1.2) : null,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            style: UiText.sans(12, color: hollow ? c.faint : c.muted),
-          ),
-        ),
-        Text(
-          value,
-          style: UiText.mono(
-            11.5,
-            color: dimValue ? c.faint : c.ink,
-          ),
-        ),
-      ],
     );
   }
 }

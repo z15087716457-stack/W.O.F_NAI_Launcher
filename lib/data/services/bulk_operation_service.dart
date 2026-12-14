@@ -10,7 +10,7 @@ import '../../core/database/datasources/gallery_data_source.dart';
 import '../../core/utils/app_logger.dart';
 import '../models/gallery/local_image_record.dart';
 import '../models/gallery/nai_image_metadata.dart';
-import 'gallery/gallery_delete_pool_store.dart';
+import 'gallery/gallery_trash_service.dart';
 
 part 'bulk_operation_service.g.dart';
 
@@ -45,7 +45,7 @@ class BulkOperationService {
   /// 批量删除图片（软删语义）
   ///
   /// 不再逐张物理删除：① DB 立即标记 is_deleted=1（防扫描/搜索复活）；
-  /// ② 路径进删除池（下次启动时物理清理）。无物理 IO，瞬时完成，
+  /// ② 路径进删除池（下次启动时物理清理）。不删除原图，
   /// 内存列表的即时移除由调用方（provider）负责。
   Future<BulkOperationResult> bulkDelete(
     List<String> imagePaths, {
@@ -62,18 +62,10 @@ class BulkOperationService {
       'BulkOperationService',
     );
 
-    final deletable = imagePaths;
-
-    try {
-      // ① DB 软删标记
-      final dataSource = await _getDataSource();
-      await dataSource.batchMarkAsDeleted(deletable);
-      // ② 路径进删除池
-      await const GalleryDeletePoolStore().addAll(deletable);
-    } catch (e) {
-      AppLogger.e('Bulk delete (soft) failed', e, null, 'BulkOperationService');
-      rethrow;
-    }
+    final deletable = imagePaths.toSet().toList();
+    final dataSource = await _getDataSource();
+    await GalleryTrashService(restoreIndex: dataSource.batchRestoreDeleted)
+        .delete(deletable, markDeleted: dataSource.batchMarkAsDeleted);
 
     onProgress?.call(
       current: deletable.length,

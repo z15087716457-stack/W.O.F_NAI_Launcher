@@ -12,7 +12,7 @@ import '../../core/services/anlas_calculator.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../data/models/director/director_tool_type.dart';
 import '../../data/services/director/pixel_snap_service.dart';
-import '../providers/auth_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import '../providers/director_tools_notifier.dart';
 import '../providers/image_generation_provider.dart';
 import '../providers/subscription_provider.dart';

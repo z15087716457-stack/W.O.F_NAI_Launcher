@@ -84,7 +84,6 @@ void main() {
     var streamError = false;
     var streamUnsupported = false;
     var rollCalls = 0;
-    Map<String, String> Function()? onRoll;
     void Function()? onStream;
 
     setUp(() async {
@@ -94,13 +93,12 @@ void main() {
       streamError = false;
       streamUnsupported = false;
       rollCalls = 0;
-      onRoll = null;
       onStream = null;
       mockApiService = MockNAIImageGenerationApiService();
       final rollCoordinator = _MockPillRollCoordinator();
       when(rollCoordinator.rollAllLanesAndSync).thenAnswer((_) {
         rollCalls++;
-        return onRoll?.call() ?? {};
+        return {};
       });
 
       when(
@@ -127,10 +125,11 @@ void main() {
           ]);
         }
         return Stream<ImageStreamChunk>.fromIterable([
-          ImageStreamChunk.complete(
-            _validImageBytes(width: 512, height: 768),
-            sampleIndex: 0,
-          ),
+          for (var i = 0; i < capturedParams!.nSamples; i++)
+            ImageStreamChunk.complete(
+              _validImageBytes(width: 512, height: 768),
+              sampleIndex: i,
+            ),
         ]);
       });
 
@@ -193,18 +192,16 @@ void main() {
                 expect(await notifier.generateForExplore(params), isNotNull);
               } else {
                 await notifier.generate(
-                  params.copyWith(nSamples: entry == 'batch' ? 3 : 1),
-                  imagesPerRequestOverride: 1,
+                  params,
+                  imagesPerRequestOverride: entry == 'batch' ? 3 : 1,
                 );
               }
-              expect(capturedRequests, hasLength(entry == 'batch' ? 3 : 1));
-              for (final request in capturedRequests) {
-                expectNormalizedPromptParams(
-                  request,
-                  autoFormat: autoFormat,
-                  sdAutoConvert: sdAutoConvert,
-                );
-              }
+              expectNormalizedPromptParams(
+                capturedRequests.single,
+                samples: entry == 'batch' ? 3 : 1,
+                autoFormat: autoFormat,
+                sdAutoConvert: sdAutoConvert,
+              );
               expect(
                 container.read(generationParamsNotifierProvider).prompt,
                 normalizationPrompt,
@@ -221,14 +218,7 @@ void main() {
                 container.read(pillWorkspaceProvider(PillScopes.main)).document,
                 documentBefore,
               );
-              expect(
-                rollCalls,
-                entry == 'explore'
-                    ? 0
-                    : entry == 'batch'
-                    ? 2
-                    : 1,
-              );
+              expect(rollCalls, entry == 'single' ? 1 : 0);
               expect(
                 container.read(imageGenerationNotifierProvider).status,
                 GenerationStatus.completed,
@@ -251,14 +241,12 @@ void main() {
             expect(await notifier.generateForExplore(params), isNotNull);
           } else {
             await notifier.generate(
-              params.copyWith(nSamples: entry == 'batch' ? 2 : 1),
-              imagesPerRequestOverride: 1,
+              params,
+              imagesPerRequestOverride: entry == 'batch' ? 2 : 1,
             );
           }
-          expect(capturedRequests, hasLength(entry == 'batch' ? 2 : 1));
-          for (final request in capturedRequests) {
-            expectComposedPromptParams(request);
-          }
+          expect(capturedRequests.single.nSamples, entry == 'batch' ? 2 : 1);
+          expectComposedPromptParams(capturedRequests.single);
           expect(
             container.read(generationParamsNotifierProvider).prompt,
             '<lighting>，blue eyes',
@@ -268,7 +256,7 @@ void main() {
     }
 
     test(
-      'batch normalizes each new roll and keeps slot-to-request pairing',
+      'one multi-image request shares a normalized prompt and covers all slots',
       () async {
         final params = await configurePromptNormalization(
           container,
@@ -276,55 +264,26 @@ void main() {
           sdAutoConvert: true,
         );
         final events = <GenerationBatchEvent>[];
-        onRoll = () {
-          final next = 'roll $rollCalls，(cinematic lighting:1.3)';
-          final chars = container.read(characterPromptNotifierProvider);
-          container
-              .read(characterPromptNotifierProvider.notifier)
-              .updateCharacter(
-                chars.characters.first.copyWith(
-                  prompt: '(artist$rollCalls:1.4)',
-                ),
-              );
-          return {
-            PillScopes.main: next,
-            PillScopes.negative: '(bad hands:1.2)，roll $rollCalls',
-          };
-        };
         await container
             .read(imageGenerationNotifierProvider.notifier)
             .generate(
-              params.copyWith(nSamples: 3),
-              imagesPerRequestOverride: 1,
+              params,
+              imagesPerRequestOverride: 3,
               onBatchEvent: events.add,
             );
-        expect(capturedRequests.map((p) => p.prompt), [
-          'girl, blue dress',
-          'roll 1, 1.3::cinematic lighting::',
-          'roll 2, 1.3::cinematic lighting::',
-        ]);
-        expect(capturedRequests.map((p) => p.characters.first.prompt), [
-          '1.4::ralada747372 ::',
-          '1.4::artist1 ::',
-          '1.4::artist2 ::',
-        ]);
-        expect(capturedRequests.skip(1).map((p) => p.negativePrompt), [
-          '1.2::bad hands::, roll 1',
-          '1.2::bad hands::, roll 2',
-        ]);
-        expect(rollCalls, 2);
-        expect(
-          events
-              .where((e) => e.kind == GenerationBatchEventKind.start)
-              .map((e) => e.slotStart),
-          [1, 2, 3],
+        final request = capturedRequests.single;
+        expectNormalizedPromptParams(
+          request,
+          samples: 3,
+          autoFormat: true,
+          sdAutoConvert: true,
         );
-        expect(
-          events
-              .where((e) => e.kind == GenerationBatchEventKind.complete)
-              .map((e) => e.slotStart),
-          [1, 2, 3],
-        );
+        expect(rollCalls, 0);
+        expect(events.map((e) => (e.kind, e.slotStart, e.slotCount)), [
+          (GenerationBatchEventKind.start, 1, 3),
+          (GenerationBatchEventKind.complete, 1, 3),
+        ]);
+        expect(events.last.images.map((image) => image.batchIndex), [0, 1, 2]);
       },
     );
 

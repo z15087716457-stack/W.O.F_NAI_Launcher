@@ -15,6 +15,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_preview_image.dart';
 import 'package:nai_launcher/presentation/utils/generation_error_presentation.dart';
 import 'package:nai_launcher/l10n/app_localizations_zh.dart';
 
+import '../../../helpers/keyboard_traversal.dart';
 import '../../../helpers/studio_capture_fonts.dart';
 import '../../../helpers/uiux_frontend_capture.dart';
 import 'gen_test_harness.dart';
@@ -38,6 +39,14 @@ void main() {
   );
 
   group('布局', () {
+    testWidgets('历史与编辑折叠按钮支持 Tab 和 Enter', (t) async {
+      await pump(t, GenFixture.view(layout: const GenLayout(leftOpen: false, historyOpen: false)));
+      for (final key in ['gen-left-expand', 'gen-history-expand']) {
+        await activateByKeyboard(t, key);
+        expect(r.called('onLayoutChanged'), isTrue);
+      }
+    });
+
     testWidgets('三栏宽度：左 420、历史 210，画布吃剩下的', (t) async {
       await pump(t);
       expect(t.getSize(find.byKey(const Key('gen-left'))).width, 420);
@@ -1077,6 +1086,7 @@ void main() {
         620,
       );
       await tapKey(t, 'gen-display');
+      await tapKey(t, 'gen-channel-details');
       final pop = t.getRect(find.byKey(const Key('gen-display-popover')));
       expect(pop.height, lessThanOrEqualTo(620));
       expect(t.takeException(), isNull);

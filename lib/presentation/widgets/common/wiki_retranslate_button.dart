@@ -1,7 +1,7 @@
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/wiki/auto_tag_translation_controller.dart';
+import '../../providers/auto_tag_translation_controller.dart';
 import 'translation_icon.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../autocomplete/tag_candidate_title.dart';

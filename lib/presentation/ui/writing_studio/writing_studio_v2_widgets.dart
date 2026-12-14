@@ -2,21 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_glyph.dart';
 import '../kit/ui_text.dart';
-import 'writing_document_stage.dart';
 import 'writing_studio_contract.dart';
 import 'writing_studio_icons.dart';
 
-/// #6 Harness 6 态极简章节状态图标（彻底消除 50 颗荧光绿点视觉疲劳）：
-/// 1. writing（中性银旋转弧）
-/// 2. indexing（暖棕旋转弧）
-/// 3. diff（琥珀待审 Diff 徽标，点击可直达内联 Diff 卡）
-/// 4. completed（克制绿圆勾 ✓，打开该章查看后即刻自动消退）
-/// 5. error（克制红圆感叹号 !，编码 BOM/CRLF 或写入异常）
-/// 6. unindexed（极淡暖棕虚线空心圆 ○，有正文但尚未入库）
-/// 7. settled（正常归档历史章：完全零图标，右侧仅留等宽字数）
+/// 章节写入、待审、异常和索引状态。已归档章节不额外显示图标。
 class WritingChapterStatusIcon extends StatefulWidget {
   const WritingChapterStatusIcon({
     super.key,
@@ -38,7 +32,6 @@ class WritingChapterStatusIcon extends StatefulWidget {
 
 enum _ChapterVisualStatus {
   writing,
-  indexing,
   diff,
   completed,
   error,
@@ -57,9 +50,6 @@ class _WritingChapterStatusIconState extends State<WritingChapterStatusIcon>
     if (widget.activity == WritingChapterActivity.writing) {
       return _ChapterVisualStatus.writing;
     }
-    if (widget.activity == WritingChapterActivity.indexing) {
-      return _ChapterVisualStatus.indexing;
-    }
     if (widget.hasPendingDiff) {
       return _ChapterVisualStatus.diff;
     }
@@ -77,9 +67,7 @@ class _WritingChapterStatusIconState extends State<WritingChapterStatusIcon>
     return _ChapterVisualStatus.settled;
   }
 
-  bool get _needsSpin =>
-      _status == _ChapterVisualStatus.writing ||
-      _status == _ChapterVisualStatus.indexing;
+  bool get _needsSpin => _status == _ChapterVisualStatus.writing;
 
   void _syncAnimation() {
     final disabled = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -138,21 +126,6 @@ class _WritingChapterStatusIconState extends State<WritingChapterStatusIcon>
           ),
         ),
       ),
-      _ChapterVisualStatus.indexing => Tooltip(
-        message: '资料员增量入库中',
-        child: AnimatedBuilder(
-          key: Key('writing-ch-status-indexing-${widget.chapter.numberLabel}'),
-          animation: _spinCtrl,
-          builder: (_, _) => CustomPaint(
-            size: const Size.square(12),
-            painter: _SpinnerArcPainter(
-              progress: _spinCtrl.value,
-              color: archAccent,
-              trackColor: archAccent.withValues(alpha: 0.2),
-            ),
-          ),
-        ),
-      ),
       _ChapterVisualStatus.diff => Tooltip(
         message: '待审阅修订 Diff（点击查看）',
         child: InkWell(
@@ -180,7 +153,7 @@ class _WritingChapterStatusIconState extends State<WritingChapterStatusIcon>
       _ChapterVisualStatus.error => Tooltip(
         message: widget.chapter.hasBom || widget.chapter.hasCrlf
             ? '编码格式异常（含 BOM 或 CRLF）'
-            : '写入或入库异常',
+            : context.l10n.writing_writeError,
         child: CustomPaint(
           key: Key('writing-ch-status-error-${widget.chapter.numberLabel}'),
           size: const Size.square(12),
@@ -400,7 +373,8 @@ class WritingFreeAreaTree extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < nodes.length; i++)
-          _FreeNodeSubtree(
+          _FreeNodeRow(
+            key: ValueKey(nodes[i].id),
             node: nodes[i],
             parentId: null,
             indexInParent: i,
@@ -416,25 +390,18 @@ class WritingFreeAreaTree extends StatelessWidget {
             onMoveNode: onMoveNode,
             onRemoveNode: onRemoveNode,
           ),
-        // 底部顶层落点：拖到此处可将子项拖回自由资料区顶层末尾
         if (onMoveNode != null)
-          DragTarget<String>(
-            onWillAcceptWithDetails: (d) => d.data.isNotEmpty,
-            onAcceptWithDetails: (d) =>
-                onMoveNode!(d.data, null, nodes.length),
-            builder: (ctx, candidates, _) => AnimatedContainer(
-              duration: const Duration(milliseconds: 110),
-              height: candidates.isNotEmpty ? 18 : 6,
-              margin: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                color: candidates.isNotEmpty
-                    ? WritingArchivistPalette.soft(c)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(4),
-                border: candidates.isNotEmpty
-                    ? Border.all(color: WritingArchivistPalette.border(c))
-                    : null,
-              ),
+          DragTarget<_DraggedNode>(
+            onAcceptWithDetails: (d) => onMoveNode!(d.data.node.id, null, null),
+            builder: (ctx, candidates, _) => Container(
+              height: 10,
+              alignment: Alignment.center,
+              child: candidates.isEmpty
+                  ? null
+                  : Container(
+                      height: 2,
+                      color: WritingArchivistPalette.accent(c),
+                    ),
             ),
           ),
       ],
@@ -442,86 +409,13 @@ class WritingFreeAreaTree extends StatelessWidget {
   }
 }
 
-class _FreeNodeSubtree extends StatelessWidget {
-  const _FreeNodeSubtree({
-    required this.node,
-    required this.parentId,
-    required this.indexInParent,
-    required this.depth,
-    required this.activeDocPath,
-    required this.docViewVisible,
-    required this.activeWorld,
-    required this.onOpenDocument,
-    required this.onSelectBook,
-    required this.onToggleFolder,
-    required this.onRenameNode,
-    required this.onSetNodeKind,
-    required this.onMoveNode,
-    required this.onRemoveNode,
-  });
+typedef _DraggedNode = ({WritingFreeNode node, String? parent, int index});
 
-  final WritingFreeNode node;
-  final String? parentId;
-  final int indexInParent;
-  final int depth;
-  final String? activeDocPath;
-  final bool docViewVisible;
-  final String activeWorld;
-  final ValueChanged<String> onOpenDocument;
-  final ValueChanged<String> onSelectBook;
-  final ValueChanged<String>? onToggleFolder;
-  final ValueChanged<WritingFreeNode>? onRenameNode;
-  final void Function(String nodeId, WritingFreeNodeKind kind)? onSetNodeKind;
-  final void Function(String nodeId, String? targetParentId, int? targetIndex)?
-  onMoveNode;
-  final ValueChanged<WritingFreeNode>? onRemoveNode;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _FreeNodeRow(
-          node: node,
-          parentId: parentId,
-          indexInParent: indexInParent,
-          depth: depth,
-          activeDocPath: activeDocPath,
-          docViewVisible: docViewVisible,
-          activeWorld: activeWorld,
-          onOpenDocument: onOpenDocument,
-          onSelectBook: onSelectBook,
-          onToggleFolder: onToggleFolder,
-          onRenameNode: onRenameNode,
-          onSetNodeKind: onSetNodeKind,
-          onMoveNode: onMoveNode,
-          onRemoveNode: onRemoveNode,
-        ),
-        if (node.isFolder && node.expanded && node.children.isNotEmpty)
-          for (var i = 0; i < node.children.length; i++)
-            _FreeNodeSubtree(
-              node: node.children[i],
-              parentId: node.id,
-              indexInParent: i,
-              depth: depth + 1,
-              activeDocPath: activeDocPath,
-              docViewVisible: docViewVisible,
-              activeWorld: activeWorld,
-              onOpenDocument: onOpenDocument,
-              onSelectBook: onSelectBook,
-              onToggleFolder: onToggleFolder,
-              onRenameNode: onRenameNode,
-              onSetNodeKind: onSetNodeKind,
-              onMoveNode: onMoveNode,
-              onRemoveNode: onRemoveNode,
-            ),
-      ],
-    );
-  }
-}
+enum _DropZone { before, inside, after }
 
 class _FreeNodeRow extends StatefulWidget {
   const _FreeNodeRow({
+    super.key,
     required this.node,
     required this.parentId,
     required this.indexInParent,
@@ -559,7 +453,34 @@ class _FreeNodeRow extends StatefulWidget {
 }
 
 class _FreeNodeRowState extends State<_FreeNodeRow> {
+  _DropZone? _zone;
+  bool _canDrop(WritingFreeNode source) =>
+      source.id != widget.node.id && source.children.every(_canDrop);
+
+  _DropZone _zoneAt(BuildContext row, Offset offset) {
+    final box = row.findRenderObject()! as RenderBox;
+    final y = box.globalToLocal(offset).dy / box.size.height;
+    if (widget.node.isFolder && y > .28 && y < .72) return _DropZone.inside;
+    return y < .5 ? _DropZone.before : _DropZone.after;
+  }
+
+  void _move(_DraggedNode source, _DropZone zone) {
+    final move = widget.onMoveNode!;
+    if (zone == _DropZone.inside) {
+      move(source.node.id, widget.node.id, null);
+      return;
+    }
+    // 存储层先移除源项，向下移动时插入位置需前移一位。
+    var index = widget.indexInParent + (zone == _DropZone.after ? 1 : 0);
+    if (source.parent == widget.parentId) {
+      if (source.index < index) index--;
+      if (source.index == index) return;
+    }
+    move(source.node.id, widget.parentId, index);
+  }
+
   bool _hover = false;
+  bool _menuOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -617,9 +538,9 @@ class _FreeNodeRowState extends State<_FreeNodeRow> {
           color: overLimit ? c.amber : (isActive ? c.ink : c.muted),
         );
       case WritingFreeNodeKind.book:
-        leading = Icon(
-          Icons.auto_stories_outlined,
-          size: 14,
+        leading = UiGlyph(
+          WritingGlyphs.volume,
+          size: 16,
           color: isActiveBook ? archAccent : c.muted,
         );
       case WritingFreeNodeKind.doc:
@@ -686,6 +607,69 @@ class _FreeNodeRowState extends State<_FreeNodeRow> {
         widget.onSetNodeKind != null ||
         widget.onRemoveNode != null;
 
+    Widget menuButton() => PopupMenuButton<String>(
+      tooltip: '节点操作',
+      // 指针移入弹出菜单时仍需保留按钮，否则 Flutter 会丢弃选中回调。
+      onOpened: () => _menuOpen = true,
+      onCanceled: () => setState(() => _menuOpen = false),
+      padding: EdgeInsets.zero,
+      color: c.panel,
+      icon: Icon(Icons.more_horiz_rounded, size: 13.5, color: c.faint),
+      onSelected: (act) {
+        setState(() => _menuOpen = false);
+        switch (act) {
+          case 'rename':
+            widget.onRenameNode?.call(node);
+          case 'kind_index':
+            widget.onSetNodeKind?.call(node.id, WritingFreeNodeKind.indexDoc);
+          case 'kind_scratchpad':
+            widget.onSetNodeKind?.call(node.id, WritingFreeNodeKind.scratchpad);
+          case 'kind_doc':
+            widget.onSetNodeKind?.call(node.id, WritingFreeNodeKind.doc);
+          case 'move_root':
+            widget.onMoveNode?.call(node.id, null, null);
+          case 'remove':
+            widget.onRemoveNode?.call(node);
+        }
+      },
+      itemBuilder: (_) => [
+        if (widget.onRenameNode != null)
+          PopupMenuItem(
+            value: 'rename',
+            child: Text('重命名', style: UiText.sans(12, color: c.ink)),
+          ),
+        if (widget.onSetNodeKind != null && !node.isFolder && !node.isBook) ...[
+          if (!node.isIndex)
+            PopupMenuItem(
+              value: 'kind_index',
+              child: Text('标记为资料索引', style: UiText.sans(12, color: archText)),
+            ),
+          if (!node.isScratchpad)
+            PopupMenuItem(
+              value: 'kind_scratchpad',
+              child: Text('标记为草稿纸', style: UiText.sans(12, color: c.ink)),
+            ),
+          if (node.kind != WritingFreeNodeKind.doc)
+            PopupMenuItem(
+              value: 'kind_doc',
+              child: Text('恢复为普通文档', style: UiText.sans(12, color: c.ink)),
+            ),
+        ],
+        if (widget.onMoveNode != null && widget.depth > 0)
+          PopupMenuItem(
+            value: 'move_root',
+            child: Text('移出到顶层', style: UiText.sans(12, color: c.ink)),
+          ),
+        if (widget.onRemoveNode != null)
+          PopupMenuItem(
+            value: 'remove',
+            child: Text('从侧栏移除', style: UiText.sans(12, color: c.error)),
+          ),
+      ],
+    );
+
+    // 菜单只切换可见性，悬停位移只作用于本行内容，不移动点击和拖放区域。
+    final lift = _hover && !MediaQuery.disableAnimationsOf(context);
     Widget rowCard({bool dragHighlight = false}) => MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -698,138 +682,66 @@ class _FreeNodeRowState extends State<_FreeNodeRow> {
             onTap: handleTap,
             borderRadius: BorderRadius.circular(6),
             child: Container(
-              padding: EdgeInsets.fromLTRB(leftPad, 5.5, 6, 5.5),
+              padding: EdgeInsets.fromLTRB(leftPad, 5, 6, 5),
               decoration: BoxDecoration(
-                color: dragHighlight
+                color: dragHighlight || isActiveBook
                     ? WritingArchivistPalette.soft(c)
-                    : (isActiveBook
-                          ? WritingArchivistPalette.soft(c)
-                          : (isActive ? c.hover : Colors.transparent)),
+                    : isActive
+                    ? c.hover
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(6),
-                border: dragHighlight
-                    ? Border.all(color: WritingArchivistPalette.border(c))
-                    : (isActiveBook
-                          ? Border.all(
-                              color: WritingArchivistPalette.border(c),
-                            )
-                          : null),
               ),
-              child: Row(
-                children: [
-                  leading,
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      node.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: UiText.sans(
-                        12,
-                        weight: (isActive || node.isFolder)
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: isActiveBook
-                            ? archText
-                            : (isActive ? c.ink : c.muted),
+              foregroundDecoration: dragHighlight || isActiveBook
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: dragHighlight
+                            ? archAccent
+                            : WritingArchivistPalette.border(c),
                       ),
-                    ),
-                  ),
-                  if (trailing != null) ...[const SizedBox(width: 5), trailing],
-                  if (hasMenu && _hover)
-                    SizedBox(
-                      width: 20,
-                      height: 18,
-                      child: PopupMenuButton<String>(
-                        tooltip: '节点操作',
-                        padding: EdgeInsets.zero,
-                        color: c.panel,
-                        icon: Icon(
-                          Icons.more_horiz_rounded,
-                          size: 13.5,
-                          color: c.faint,
+                    )
+                  : null,
+              child: TweenAnimationBuilder<double>(
+                duration: const Duration(milliseconds: 110),
+                curve: Curves.easeOutCubic,
+                tween: Tween(end: lift && !dragHighlight ? -1.0 : 0.0),
+                builder: (_, dy, child) => Transform.translate(
+                  offset: Offset(0, dy),
+                  transformHitTests: false,
+                  child: child,
+                ),
+                child: Row(
+                  children: [
+                    leading,
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        node.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(
+                          12,
+                          weight: (isActive || node.isFolder)
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: isActiveBook
+                              ? archText
+                              : (isActive ? c.ink : c.muted),
                         ),
-                        onSelected: (act) {
-                          switch (act) {
-                            case 'rename':
-                              widget.onRenameNode?.call(node);
-                            case 'kind_index':
-                              widget.onSetNodeKind?.call(
-                                node.id,
-                                WritingFreeNodeKind.indexDoc,
-                              );
-                            case 'kind_scratchpad':
-                              widget.onSetNodeKind?.call(
-                                node.id,
-                                WritingFreeNodeKind.scratchpad,
-                              );
-                            case 'kind_doc':
-                              widget.onSetNodeKind?.call(
-                                node.id,
-                                WritingFreeNodeKind.doc,
-                              );
-                            case 'move_root':
-                              widget.onMoveNode?.call(node.id, null, null);
-                            case 'remove':
-                              widget.onRemoveNode?.call(node);
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          if (widget.onRenameNode != null)
-                            PopupMenuItem(
-                              value: 'rename',
-                              child: Text(
-                                '重命名',
-                                style: UiText.sans(12, color: c.ink),
-                              ),
-                            ),
-                          if (widget.onSetNodeKind != null &&
-                              !node.isFolder &&
-                              !node.isBook) ...[
-                            if (!node.isIndex)
-                              PopupMenuItem(
-                                value: 'kind_index',
-                                child: Text(
-                                  '标记为资料索引',
-                                  style: UiText.sans(12, color: archText),
-                                ),
-                              ),
-                            if (!node.isScratchpad)
-                              PopupMenuItem(
-                                value: 'kind_scratchpad',
-                                child: Text(
-                                  '标记为草稿纸',
-                                  style: UiText.sans(12, color: c.ink),
-                                ),
-                              ),
-                            if (node.kind != WritingFreeNodeKind.doc)
-                              PopupMenuItem(
-                                value: 'kind_doc',
-                                child: Text(
-                                  '恢复为普通文档',
-                                  style: UiText.sans(12, color: c.ink),
-                                ),
-                              ),
-                          ],
-                          if (widget.onMoveNode != null && widget.depth > 0)
-                            PopupMenuItem(
-                              value: 'move_root',
-                              child: Text(
-                                '移出到顶层',
-                                style: UiText.sans(12, color: c.ink),
-                              ),
-                            ),
-                          if (widget.onRemoveNode != null)
-                            PopupMenuItem(
-                              value: 'remove',
-                              child: Text(
-                                '从侧栏移除',
-                                style: UiText.sans(12, color: c.error),
-                              ),
-                            ),
-                        ],
                       ),
                     ),
-                ],
+                    if (trailing != null) ...[
+                      const SizedBox(width: 5),
+                      trailing,
+                    ],
+                    if (hasMenu)
+                      SizedBox(
+                        width: 20,
+                        height: 18,
+                        child: _hover || _menuOpen ? menuButton() : null,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -852,324 +764,104 @@ class _FreeNodeRowState extends State<_FreeNodeRow> {
       ),
     );
 
-    if (widget.onMoveNode == null) {
-      return rowCard();
-    }
-
-    // 支持行内拖拽排序与拖入折叠分组
-    return DragTarget<String>(
-      onWillAcceptWithDetails: (d) => d.data.isNotEmpty && d.data != node.id,
-      onAcceptWithDetails: (d) {
-        if (node.isFolder) {
-          widget.onMoveNode!(d.data, node.id, null);
-        } else {
-          widget.onMoveNode!(d.data, widget.parentId, widget.indexInParent);
-        }
-      },
-      builder: (ctx, candidates, _) {
-        final draggingOver = candidates.isNotEmpty;
-        return LongPressDraggable<String>(
-          data: node.id,
-          delay: const Duration(milliseconds: 160),
-          dragAnchorStrategy: pointerDragAnchorStrategy,
-          feedback: Material(
-            color: Colors.transparent,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: c.panel,
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(color: c.strong),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.28),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Text(
-                node.label,
-                style: UiText.sans(12, weight: FontWeight.w500, color: c.ink),
-              ),
-            ),
-          ),
-          childWhenDragging: Opacity(opacity: 0.38, child: rowCard()),
-          child: rowCard(dragHighlight: draggingOver),
-        );
-      },
-    );
-  }
-}
-
-// ──────────────────────── 写作工坊 2.0：内联红绿修订 Diff 卡 ────────────────────────
-
-/// 嵌在主笔对话流中的小号红绿修订 Diff 审批卡（替代顶栏第 3 个常驻 Tab，保留全屏展开入口）。
-class WritingInlineDiffCard extends StatelessWidget {
-  const WritingInlineDiffCard({
-    super.key,
-    required this.diff,
-    required this.archivistEnabled,
-    required this.autoIndexEnabled,
-    required this.onApprove,
-    required this.onReject,
-  });
-
-  final WritingPendingDiff diff;
-  final bool archivistEnabled;
-  final bool autoIndexEnabled;
-  final VoidCallback onApprove;
-  final VoidCallback onReject;
-
-  void _openFullDiffDialog(BuildContext context) {
-    final c = context.ui;
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: c.bg,
-        insetPadding: const EdgeInsets.all(28),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: c.strong),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: 860,
-          height: 620,
-          child: WritingDiffStage(
-            diff: diff,
-            archivistEnabled: archivistEnabled,
-            onApprove: () {
-              Navigator.pop(ctx);
-              onApprove();
-            },
-            onReject: () {
-              Navigator.pop(ctx);
-              onReject();
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final previewLines = diff.diffLines.take(28).toList();
-    final truncated = diff.diffLines.length > previewLines.length;
-
-    return Container(
-      key: const Key('writing-inline-diff-card'),
-      margin: const EdgeInsets.only(top: 12),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.strong),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-            decoration: BoxDecoration(
-              color: c.panel,
-              border: Border(bottom: BorderSide(color: c.border)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.difference_outlined, size: 14, color: c.amber),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    diff.relativePath,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.mono(11.5, weight: FontWeight.w600, color: c.ink),
-                  ),
+    final row = widget.onMoveNode == null
+        ? rowCard()
+        : Builder(
+            builder: (rowContext) => DragTarget<_DraggedNode>(
+              onWillAcceptWithDetails: (d) => _canDrop(d.data.node),
+              onMove: (d) {
+                if (!_canDrop(d.data.node)) return;
+                final zone = _zoneAt(rowContext, d.offset);
+                if (zone != _zone) setState(() => _zone = zone);
+              },
+              onLeave: (_) => setState(() => _zone = null),
+              onAcceptWithDetails: (d) {
+                setState(() => _zone = null);
+                _move(d.data, _zoneAt(rowContext, d.offset));
+              },
+              builder: (ctx, candidates, _) => Draggable<_DraggedNode>(
+                data: (
+                  node: node,
+                  parent: widget.parentId,
+                  index: widget.indexInParent,
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  '-${diff.removedCount}',
-                  style: UiText.mono(11, weight: FontWeight.w600, color: c.error),
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  '+${diff.addedCount}',
-                  style: UiText.mono(11, weight: FontWeight.w600, color: c.ok),
-                ),
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: '展开完整修订对比',
-                  child: InkWell(
-                    key: const Key('writing-inline-diff-expand'),
-                    onTap: () => _openFullDiffDialog(context),
-                    borderRadius: BorderRadius.circular(5),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.open_in_full_rounded,
-                        size: 13.5,
-                        color: c.muted,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          if (diff.reason.trim().isNotEmpty)
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: c.border)),
-              ),
-              child: Text(
-                diff.reason.trim(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: UiText.sans(11.5, color: c.muted),
-              ),
-            ),
-
-          // Compact red/green hunk viewport
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 220),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final line in previewLines) _buildDiffRow(c, line),
-                  if (truncated)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
-                      child: Text(
-                        '… 其余 ${diff.diffLines.length - previewLines.length} 行变动可点击右上角展开查看',
-                        style: UiText.mono(10.5, color: c.faint),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-
-          // Footer actions (monochrome Geist primary)
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
-            decoration: BoxDecoration(
-              color: c.panel,
-              border: Border(top: BorderSide(color: c.border)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    archivistEnabled && autoIndexEnabled
-                        ? '确认后落盘 UTF-8 LF 并后台自动重核行号'
-                        : '确认后落盘 UTF-8 LF（可单步撤回）',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.sans(11, color: c.faint),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  key: const Key('writing-inline-diff-reject'),
-                  onTap: onReject,
-                  borderRadius: BorderRadius.circular(6),
+                dragAnchorStrategy: pointerDragAnchorStrategy,
+                feedback: Material(
+                  color: Colors.transparent,
                   child: Container(
-                    height: 26,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: c.border),
+                      color: c.panel,
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: c.strong),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
                     child: Text(
-                      '打回',
-                      style: UiText.sans(11.5, color: c.muted),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                InkWell(
-                  key: const Key('writing-inline-diff-approve'),
-                  onTap: onApprove,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Container(
-                    height: 26,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: c.ink,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '确认写入',
+                      node.label,
                       style: UiText.sans(
-                        11.5,
-                        weight: FontWeight.w600,
-                        color: c.bg,
+                        12,
+                        weight: FontWeight.w500,
+                        color: c.ink,
                       ),
                     ),
                   ),
                 ),
-              ],
+                childWhenDragging: Opacity(opacity: 0.38, child: rowCard()),
+                child: rowCard(dragHighlight: _zone == _DropZone.inside),
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDiffRow(UiColors c, WritingDiffLine h) {
-    final isAdd = h.kind == WritingDiffLineKind.added;
-    final isDel = h.kind == WritingDiffLineKind.removed;
-    final bg = isAdd
-        ? c.ok.withValues(alpha: c.dark ? 0.14 : 0.11)
-        : (isDel
-              ? c.error.withValues(alpha: c.dark ? 0.14 : 0.11)
-              : Colors.transparent);
-    final prefix = isAdd ? '+' : (isDel ? '-' : ' ');
-    final prefixColor = isAdd ? c.ok : (isDel ? c.error : c.faint);
-    return Container(
-      color: bg,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 1.5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 30,
-            child: Text(
-              h.lineNumber > 0 ? '${h.lineNumber}' : '',
-              textAlign: TextAlign.right,
-              style: UiText.mono(10, color: c.faint),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            prefix,
-            style: UiText.mono(11.5, weight: FontWeight.w700, color: prefixColor),
-          ),
-          const SizedBox(width: 5),
-          Expanded(
-            child: SelectableText(
-              h.text.isEmpty ? ' ' : h.text,
-              style: UiText.sans(
-                12.5,
-                color: isDel ? c.muted.withValues(alpha: 0.85) : c.ink,
-                height: 1.55,
+          );
+    return Stack(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row,
+            if (node.isFolder && node.expanded)
+              for (var i = 0; i < node.children.length; i++)
+                _FreeNodeRow(
+                  key: ValueKey(node.children[i].id),
+                  node: node.children[i],
+                  parentId: node.id,
+                  indexInParent: i,
+                  depth: widget.depth + 1,
+                  activeDocPath: widget.activeDocPath,
+                  docViewVisible: widget.docViewVisible,
+                  activeWorld: widget.activeWorld,
+                  onOpenDocument: widget.onOpenDocument,
+                  onSelectBook: widget.onSelectBook,
+                  onToggleFolder: widget.onToggleFolder,
+                  onRenameNode: widget.onRenameNode,
+                  onSetNodeKind: widget.onSetNodeKind,
+                  onMoveNode: widget.onMoveNode,
+                  onRemoveNode: widget.onRemoveNode,
+                ),
+          ],
+        ),
+        if (_zone == _DropZone.before || _zone == _DropZone.after)
+          Positioned(
+            left: widget.depth * 14.0 + 4,
+            right: 4,
+            top: _zone == _DropZone.before ? 0 : null,
+            bottom: _zone == _DropZone.after ? 0 : null,
+            child: IgnorePointer(
+              child: Container(
+                key: Key('writing-insert-${_zone!.name}'),
+                height: 2,
+                color: archAccent,
               ),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

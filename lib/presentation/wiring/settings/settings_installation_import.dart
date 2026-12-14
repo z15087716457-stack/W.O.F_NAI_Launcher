@@ -14,7 +14,7 @@ import '../../../data/repositories/gallery_folder_repository.dart';
 import '../../../data/services/installation_profile_import.dart';
 import '../../../data/services/precise_ref_library_storage_service.dart';
 import '../../../data/services/vibe_library_storage_service.dart';
-import '../../providers/account_manager_provider.dart';
+import '../../../data/providers/account_manager_provider.dart';
 import '../../providers/image_save_settings_provider.dart';
 import '../../providers/gallery_category_provider.dart';
 import '../../providers/precise_ref_library_provider.dart';

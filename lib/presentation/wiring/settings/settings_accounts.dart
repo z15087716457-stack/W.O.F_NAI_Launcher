@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/models/auth/saved_account.dart';
-import '../../providers/account_manager_provider.dart';
-import '../../providers/auth_provider.dart';
+import '../../../data/providers/account_manager_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../widgets/auth/account_switch_helper.dart';
 import '../../widgets/auth/add_account_dialog.dart';

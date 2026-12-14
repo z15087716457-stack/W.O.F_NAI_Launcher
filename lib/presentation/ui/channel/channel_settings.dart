@@ -136,16 +136,6 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          spacing: 6,
-          children: [
-            Text(
-              l.channel_title,
-              style: UiText.sans(13, weight: FontWeight.w700, color: c.ink),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
         Text(
           l.channel_subtitle,
           style: UiText.sans(11.5, color: c.muted, height: 1.45),

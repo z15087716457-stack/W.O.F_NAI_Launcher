@@ -433,6 +433,13 @@ class _SingleState extends State<_Single> {
                 ),
             ],
           ),
+          UiDisclosure(
+            key: const Key('blocks-insp-advanced'),
+            label: '${l10n.blocks_appearance} · ${l10n.blocks_classify}',
+            child: Column(
+              spacing: 14,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           section(l10n.blocks_appearance, [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -569,6 +576,9 @@ class _SingleState extends State<_Single> {
               ],
             ),
           ]),
+              ],
+            ),
+          ),
           Text(
             [
               '${l10n.blocks_usedTimes(b.useCount)} · ${l10n.blocks_modifiedAt(BlocksFormat.dateTime(b.updatedAt))} · ${l10n.blocks_createdAt(BlocksFormat.date(b.createdAt))}',

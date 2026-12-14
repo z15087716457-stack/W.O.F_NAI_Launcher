@@ -14,7 +14,7 @@ import '../../core/utils/app_logger.dart';
 import '../../data/repositories/gallery_folder_repository.dart';
 import '../../data/services/gallery/unified_gallery_service.dart';
 import '../../data/services/thumbnail_service.dart';
-import 'auth_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import 'canvas_channel_provider.dart';
 import 'font_provider.dart';
 import 'subscription_provider.dart';

@@ -423,7 +423,6 @@ void main() {
       ExploreManualCaptureState capture = const ExploreManualCaptureState(),
       bool busy = false,
     }) => styleExploreGenerate(
-      count: 10,
       cost: 20,
       balance: 5,
       generation: const ImageGenerationState(),

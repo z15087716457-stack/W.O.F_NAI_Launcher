@@ -15,6 +15,8 @@ import 'agent_scope.dart';
 
 /// 顶栏两层：标志 + 「工作区 / 编号 · 聊天名 ▾」+ 新聊天 / 更多 / 收起；下面 对话 / 产物 / 指令 + 上下文。
 class AgentHeader extends StatefulWidget {
+  static const toolbarHeight = 46.0;
+
   const AgentHeader({
     super.key,
     required this.tab,
@@ -28,7 +30,7 @@ class AgentHeader extends StatefulWidget {
   final AgentTab tab;
   final ValueChanged<AgentTab> onTab;
 
-  static const height = 46.0 + 34;
+  static const height = toolbarHeight + 34;
 
   @override
   State<AgentHeader> createState() => _AgentHeaderState();
@@ -74,9 +76,9 @@ class _AgentHeaderState extends State<AgentHeader> {
       child: Column(
         children: [
           SizedBox(
-            height: 46,
+            height: AgentHeader.toolbarHeight,
             child: WindowPanelHeader(
-              headerHeight: 46,
+              headerHeight: AgentHeader.toolbarHeight,
               child: Padding(
                 padding: const EdgeInsets.only(left: 14, right: 10),
                 child: LayoutBuilder(
@@ -169,13 +171,14 @@ class _AgentHeaderState extends State<AgentHeader> {
                         onTap: () => widget.onTab(AgentTab.chat),
                       ),
                       SizedBox(width: gap),
-                      _Tab(
-                        key: const Key('agent-tab-shelf'),
-                        label: l.ag_tabShelf,
-                        count: d.shelf.count,
-                        on: widget.tab == AgentTab.shelf,
-                        onTap: () => widget.onTab(AgentTab.shelf),
-                      ),
+                      if (!d.projectBound)
+                        _Tab(
+                          key: const Key('agent-tab-shelf'),
+                          label: l.ag_tabShelf,
+                          count: d.shelf.count,
+                          on: widget.tab == AgentTab.shelf,
+                          onTap: () => widget.onTab(AgentTab.shelf),
+                        ),
                       if (d.memory != null) ...[
                         SizedBox(width: gap),
                         _Tab(
@@ -264,20 +267,22 @@ class _AgentHeaderState extends State<AgentHeader> {
             save: (v) => a.onRenameChat(d.chat.id, v),
           ),
         ),
-        UiMenuItem(
-          label: l.ag_menuRenameWorkspace,
-          glyph: AgentGlyphs.pen,
-          onTap: () => s.rename(
-            title: l.ag_menuRenameWorkspace,
-            value: d.workspace.name,
-            save: (v) => a.onRenameWorkspace(d.workspace.id, v),
+        if (!d.projectBound) ...[
+          UiMenuItem(
+            label: l.ag_menuRenameWorkspace,
+            glyph: AgentGlyphs.pen,
+            onTap: () => s.rename(
+              title: l.ag_menuRenameWorkspace,
+              value: d.workspace.name,
+              save: (v) => a.onRenameWorkspace(d.workspace.id, v),
+            ),
           ),
-        ),
-        UiMenuItem(
-          label: l.ag_menuOpenFolder,
-          glyph: AgentGlyphs.folder,
-          onTap: a.onOpenWorkspaceFolder,
-        ),
+          UiMenuItem(
+            label: l.ag_menuOpenFolder,
+            glyph: AgentGlyphs.folder,
+            onTap: a.onOpenWorkspaceFolder,
+          ),
+        ],
         UiMenuItem(
           key: const Key('agent-menu-compact'),
           divider: true,
@@ -312,17 +317,18 @@ class _AgentHeaderState extends State<AgentHeader> {
           onTap: () =>
               chatArmed ? agentDeleteChat(context, d.chat) : arm('chat'),
         ),
-        UiMenuItem(
-          key: const Key('agent-menu-delete-workspace'),
-          danger: true,
-          label: l.ag_menuDeleteWorkspace,
-          glyph: AgentGlyphs.trash,
-          enabled:
-              !busy &&
-              d.workspaces.length > 1 &&
-              d.chats.every((x) => x.state == AgentChatState.idle),
-          onTap: () => agentDeleteWorkspace(context, d.workspace),
-        ),
+        if (!d.projectBound)
+          UiMenuItem(
+            key: const Key('agent-menu-delete-workspace'),
+            danger: true,
+            label: l.ag_menuDeleteWorkspace,
+            glyph: AgentGlyphs.trash,
+            enabled:
+                !busy &&
+                d.workspaces.length > 1 &&
+                d.chats.every((x) => x.state == AgentChatState.idle),
+            onTap: () => agentDeleteWorkspace(context, d.workspace),
+          ),
       ],
     );
   }

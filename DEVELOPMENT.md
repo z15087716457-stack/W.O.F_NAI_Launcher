@@ -92,7 +92,9 @@ flutter gen-l10n
 
 正文在 ARB 的 `tips_<位置>_<类型>_<序号>` / `genButton_<分档>_<序号>`；`tip_catalog.dart` 登记位置、guide / trick / wolf、short 与 night，生成按钮规则在 `generate_button_copy.dart`。四份手工 ARB同步维护，再生成台湾正体。
 
-教程只写真实功能，`@description` 记录依赖；功能改名 / 删除时同步搜索。狼采用温和第一人称，英日韩按各自语言成文；欢迎页可成段，角色提示最多三行，搜索和生成占位只一行。报错、扣费、删除和设置说明不加梗，避免 NSFW、真实画师与催消费内容。布局检查见 `test/presentation/tips/tip_layout_test.dart`，`CAPTURE_TIPS=1` 可保存部件实绘。
+教程只写真实功能，`@description` 记录依赖；功能改名 / 删除时同步搜索。狼采用温和第一人称，英日韩按各自语言成文；欢迎页可成段，角色提示、搜索和生成占位保持单行。报错、扣费、删除和设置说明不加梗，避免 NSFW、真实画师与催消费内容。布局检查见 `test/presentation/tips/tip_layout_test.dart`，`CAPTURE_TIPS=1` 可保存部件实绘。
+
+启动提示按最近使用的工作区和主题轮换。连续随笔及里程碑由 `TipJournal` 统一控制频率，本机只存日期、计数和进度，不记录提示词、正文、聊天或种子。生成与上架只在成功后计入，书稿按已载入的最高字数档位计算。Agent 等待文案由 `AgentWorkRole` 区分，已有真实进度、工具调用或错误时优先显示实际状态。行为回归见 `test/presentation/tips/tip_journal_test.dart`。
 
 ## 字体、图标与窗口身份
 

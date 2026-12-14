@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,81 +65,123 @@ class _StateTrackerState extends State<_StateTracker> {
   }
 
   @override
-  Widget build(BuildContext context) => const SizedBox(
-    key: Key('tracked-text-page'),
-    child: Text('text-page'),
-  );
+  Widget build(BuildContext context) =>
+      const SizedBox(key: Key('tracked-text-page'), child: Text('text-page'));
 }
 
 void main() {
-  testWidgets(
-    'TextAgentDockHost preserves child state across toggle and grows/restores window bounds',
-    (tester) async {
-      final host = _FakeWindowHost(
-        currentBounds: const Rect.fromLTWH(100, 100, 1200, 800),
-        screenWorkArea: const Rect.fromLTWH(0, 0, 2560, 1440),
-      );
-      var initCount = 0;
-      var disposeCount = 0;
+  for (final floating in [false, true]) {
+    testWidgets(
+      'TextAgentDockHost preserves state and window bounds (floating grip: $floating)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(1200, 800);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final host = _FakeWindowHost(
+          currentBounds: const Rect.fromLTWH(100, 100, 1200, 800),
+          screenWorkArea: const Rect.fromLTWH(0, 0, 2560, 1440),
+        );
+        var initCount = 0;
+        var disposeCount = 0;
 
-      late NaiAgentWindowController windowController;
-      final container = ProviderContainer(
-        overrides: [
-          naiAgentWindowHostProvider.overrideWithValue(host),
-          textAgentWindowControllerProvider.overrideWith((ref) {
-            windowController = NaiAgentWindowController(
-              host: host,
-              readSettings: () async => AgentSettings(
-                panelExpanded: ref.read(textAgentDockExpandedProvider),
-                panelWidth: 420,
-              ),
-              saveExpanded: (expanded) async {
-                ref.read(textAgentDockExpandedProvider.notifier).state =
-                    expanded;
-              },
-            );
-            return windowController;
-          }),
-        ],
-      );
-      addTearDown(container.dispose);
+        late NaiAgentWindowController windowController;
+        final container = ProviderContainer(
+          overrides: [
+            naiAgentWindowHostProvider.overrideWithValue(host),
+            textAgentWindowControllerProvider.overrideWith((ref) {
+              windowController = NaiAgentWindowController(
+                host: host,
+                readSettings: () async => AgentSettings(
+                  panelExpanded: ref.read(textAgentDockExpandedProvider),
+                  panelWidth: 420,
+                ),
+                saveExpanded: (expanded) async {
+                  ref.read(textAgentDockExpandedProvider.notifier).state =
+                      expanded;
+                },
+              );
+              return windowController;
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            home: Scaffold(
-              body: TextAgentDockHost(
-                child: _StateTracker(
-                  onInit: () => initCount++,
-                  onDispose: () => disposeCount++,
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: Scaffold(
+                body: TextAgentDockHost(
+                  overlayHandle: floating,
+                  child: _StateTracker(
+                    onInit: () => initCount++,
+                    onDispose: () => disposeCount++,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
-      expect(initCount, 1);
-      expect(disposeCount, 0);
+        );
+        await tester.pump();
+        expect(initCount, 1);
+        expect(disposeCount, 0);
 
-      // 展开：触发原生窗口向右扩容，且不卸载重建子页面（保护小水滴动画）
-      await tester.runAsync(() => windowController.open());
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(host.revealedTargets, hasLength(1));
-      expect(host.revealedTargets.single.width, greaterThan(1200));
-      expect(initCount, 1);
-      expect(disposeCount, 0);
+        // 展开：触发原生窗口向右扩容，且不卸载重建子页面（保护小水滴动画）
+        await tester.runAsync(() => windowController.open());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(host.revealedTargets, hasLength(1));
+        expect(host.revealedTargets.single.width, greaterThan(1200));
+        expect(initCount, 1);
+        expect(disposeCount, 0);
 
-      // 收起：恢复原始窗口宽度，同样不卸载重建子页面
-      await tester.runAsync(() => windowController.close());
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(host.setBoundsCalls, isNotEmpty);
-      expect(host.currentBounds.width, 1200);
-      expect(initCount, 1);
-      expect(disposeCount, 0);
-    },
-  );
+        if (floating) {
+          tester.view.physicalSize = host.currentBounds.size;
+          await tester.pump();
+          final dock = find.byKey(const Key('text-agent-dock'));
+          final handle = find.byKey(const Key('text-agent-resize'));
+          final page = find.byKey(const Key('tracked-text-page'));
+          final left = tester.getTopLeft(dock).dx;
+          expect(tester.getTopRight(page).dx, left);
+          expect(tester.getCenter(handle).dx, left);
+          final grip = find.byKey(const Key('writing-resize-grip'));
+          double opacity() => tester
+              .widget<AnimatedOpacity>(
+                find
+                    .ancestor(of: grip, matching: find.byType(AnimatedOpacity))
+                    .first,
+              )
+              .opacity;
+          expect(opacity(), 0);
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: Offset.zero);
+          await mouse.moveTo(tester.getCenter(handle));
+          await tester.pump();
+          expect(opacity(), 1);
+          expect(tester.getSize(grip), const Size(2, 24));
+          expect(tester.getSize(handle).width, 12);
+          await mouse.moveTo(tester.getCenter(handle) + const Offset(18, 0));
+          await tester.pump();
+          expect(opacity(), 0);
+          await mouse.removePointer();
+          await tester.drag(handle, const Offset(-56, 0));
+          await tester.pump();
+          expect(tester.getTopLeft(dock).dx, lessThan(left));
+          expect(tester.getTopRight(page).dx, tester.getTopLeft(dock).dx);
+        }
+
+        // 收起：恢复原始窗口宽度，同样不卸载重建子页面
+        await tester.runAsync(() => windowController.close());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(host.setBoundsCalls, isNotEmpty);
+        expect(host.currentBounds.width, 1200);
+        expect(initCount, 1);
+        expect(disposeCount, 0);
+      },
+    );
+  }
 }

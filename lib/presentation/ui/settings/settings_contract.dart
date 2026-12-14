@@ -126,6 +126,7 @@ enum SettingKey {
   seedLatentNoise, // 0–1
   // 桥接
   kritaBridge,
+  agentBridge,
   agentExternalGuidance,
   comfyEnabled,
   comfyUrl,
@@ -371,6 +372,7 @@ class SettingSpec {
       defaultValue: 0.0,
     ),
     SettingKey.kritaBridge: SettingSpec._(_t, _br, defaultValue: false),
+    SettingKey.agentBridge: SettingSpec._(_t, _br, defaultValue: false),
     SettingKey.agentExternalGuidance: SettingSpec._(
       _t,
       _br,

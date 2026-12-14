@@ -33,9 +33,9 @@ import '../../data/models/image/image_params.dart';
 import '../../data/models/image/image_stream_chunk.dart';
 import '../../data/repositories/gallery_folder_repository.dart';
 import '../../data/services/statistics_cache_service.dart';
-import '../../data/services/alias_resolver_service.dart';
+import 'alias_resolver_service.dart';
 import 'character_prompt_provider.dart';
-import 'auth_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import 'canvas_settings_provider.dart';
 import 'image_save_settings_provider.dart';
 import 'local_gallery_provider.dart';
@@ -43,6 +43,7 @@ import 'pill_roll_coordinator.dart';
 import 'pill_workspace_provider.dart';
 import 'quality_preset_provider.dart';
 import 'subscription_provider.dart';
+import 'tips_provider.dart';
 import 'uc_preset_provider.dart';
 
 import 'generation/generation_models.dart';
@@ -72,7 +73,6 @@ class GenerationRetryRequest {
     required this.accountId,
     this.operation,
     this.original,
-    this.pendingBatches = const [],
   });
   final ImageParams params;
   final int count;
@@ -81,21 +81,15 @@ class GenerationRetryRequest {
   final ImageOperation? operation;
   final GeneratedImage? original;
 
-  /// Prepared requests for failed or unsent batches, in their original order.
-  final List<ImageParams> pendingBatches;
-
-  GenerationRetryRequest withParams(
-    ImageParams value, {
-    List<ImageParams>? pendingBatches,
-  }) => GenerationRetryRequest(
-    params: value,
-    count: count,
-    workflow: workflow,
-    accountId: accountId,
-    operation: operation,
-    original: original,
-    pendingBatches: pendingBatches ?? this.pendingBatches,
-  );
+  GenerationRetryRequest withParams(ImageParams value) =>
+      GenerationRetryRequest(
+        params: value,
+        count: count,
+        workflow: workflow,
+        accountId: accountId,
+        operation: operation,
+        original: original,
+      );
 }
 
 class _RememberedStreamPreview {
@@ -134,13 +128,8 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     );
   }
 
-  /// 生成图像
-  /// 重试延迟策略 (毫秒)
-  static const List<int> _retryDelays = [1000, 2000, 4000];
   static const int _randomSeedExclusiveUpperBound = 4294967295;
 
-  Timer? _retryTimer;
-  Completer<void>? _retryWait;
   bool _isCancelled = false;
   bool _disposed = false;
   int _generationRunCounter = 0;
@@ -157,8 +146,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       operation: request.operation,
       variationOriginal: request.original,
       workflowOverride: request.workflow,
-      pendingBatches: request.pendingBatches,
-      preserveSnapshot: true,
+      retry: true,
     ),
   );
   List<GeneratedImage> _pendingLocalEnhanceImages = [];
@@ -180,10 +168,6 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
 
   void _invalidateGenerationRun() {
     _isCancelled = true;
-    _retryTimer?.cancel();
-    _retryTimer = null;
-    _retryWait?.complete();
-    _retryWait = null;
     _activeGenerationRunId = ++_generationRunCounter;
   }
 
@@ -206,62 +190,6 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         error,
         stackTrace,
         'Generation',
-      );
-    }
-  }
-
-  Future<void> _emitBatchComplete({
-    required GenerationBatchCallback? callback,
-    required Set<int> completedBatches,
-    required int generationRunId,
-    required int batchIndex,
-    required int slotStart,
-    required int slotCount,
-    required int totalSlots,
-    List<GeneratedImage> images = const [],
-    ImageParams? actualParams,
-    Object? error,
-    int? elapsedMs,
-  }) async {
-    if (!completedBatches.add(batchIndex)) return;
-    await _emitBatchEvent(
-      callback,
-      GenerationBatchEvent(
-        kind: GenerationBatchEventKind.complete,
-        generationRunId: generationRunId,
-        batchIndex: batchIndex,
-        slotStart: slotStart,
-        slotCount: slotCount,
-        totalSlots: totalSlots,
-        images: images,
-        actualParams: actualParams,
-        error: error,
-        elapsedMs: elapsedMs,
-      ),
-    );
-  }
-
-  Future<void> _emitUnsentBatchEvents({
-    required GenerationBatchCallback? callback,
-    required Set<int> completedBatches,
-    required int generationRunId,
-    required int firstBatch,
-    required int batchCount,
-    required int batchSize,
-    required int totalSlots,
-    Object error = 'cancelled',
-  }) async {
-    if (callback == null) return;
-    for (var batch = firstBatch; batch < batchCount; batch++) {
-      await _emitBatchComplete(
-        callback: callback,
-        completedBatches: completedBatches,
-        generationRunId: generationRunId,
-        batchIndex: batch,
-        slotStart: batch * batchSize + 1,
-        slotCount: batchSize,
-        totalSlots: totalSlots,
-        error: error,
       );
     }
   }
@@ -931,11 +859,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     ImageOperation? operation,
     GeneratedImage? variationOriginal,
     ImageWorkflowState? workflowOverride,
-    bool preserveSnapshot = false,
+    bool retry = false,
     bool preservePromptSnapshot = false,
-    List<ImageParams> pendingBatches = const [],
   }) async {
-    preserveSnapshot = preserveSnapshot || preservePromptSnapshot;
+    final preserveSnapshot = retry || preservePromptSnapshot;
     // 同步在途门禁：已有生成进行中时直接丢弃本次调用。
     // 必须先于冷却扣减与 _startGenerationRun——重入若走到 run 创建，
     // 会顶替当前 run 标识，使在途请求脱离取消/陈旧更新防护；
@@ -981,40 +908,21 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
           : Uint8List.fromList(params.maskImage!),
     );
 
-    // A later batch can reroll prompt blocks, but keeps the presets selected at submit.
     final preparedPrompt =
         preserveSnapshot || operation == ImageOperation.variations;
     final resolvePresets = preparedPrompt
         ? null
         : _capturePromptPresets(params.model);
 
-    // Automatic rolls may update an untouched draft between batches. Once the
-    // user edits it, leave that next-request draft alone and finish this run
-    // with its already prepared prompts (including characters and presets).
+    // 只有没有新编辑的草稿才能在提交后重抽。
     Map<String, PillWorkspaceState> readPromptLanes() => {
       for (final scope in PillWorkspaceNotifier.activeScopes)
         if (ref.exists(pillWorkspaceProvider(scope)))
           scope: ref.read(pillWorkspaceProvider(scope)),
     };
-    var promptCharacters = ref.read(characterPromptNotifierProvider);
-    var promptLanes = readPromptLanes();
-    var draftEdited = false;
-    Map<String, String> rollPromptDraft() {
-      draftEdited =
-          draftEdited ||
-          ref.read(characterPromptNotifierProvider) != promptCharacters ||
-          !mapEquals(readPromptLanes(), promptLanes);
-      if (draftEdited) return const {};
-      final rolled = ref
-          .read(pillRollCoordinatorProvider)
-          .rollAllLanesAndSync();
-      promptCharacters = ref.read(characterPromptNotifierProvider);
-      promptLanes = readPromptLanes();
-      return rolled;
-    }
+    final promptCharacters = ref.read(characterPromptNotifierProvider);
+    final promptLanes = readPromptLanes();
 
-    // 严格单次人工点击 = 单次请求，不再执行客户端重复请求循环。
-    const batchCount = 1;
     final configuredBatchSize =
         imagesPerRequestOverride ?? ref.read(imagesPerRequestProvider) ?? 1;
     final maxBatchSize = AnlasCalculator.maxImagesPerRequest(
@@ -1022,7 +930,6 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       effectiveParams.height,
     );
     final batchSize = configuredBatchSize.clamp(1, maxBatchSize).toInt();
-    final totalImages = batchCount * batchSize;
     _lastRequest = GenerationRetryRequest(
       params: effectiveParams,
       count: batchSize,
@@ -1032,7 +939,6 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
           : null,
       operation: operation,
       original: variationOriginal,
-      pendingBatches: pendingBatches,
     );
     state = state.copyWith(
       generationRunId: generationRunId,
@@ -1040,7 +946,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       status: GenerationStatus.generating,
       progress: 0.0,
       currentImage: 1,
-      totalImages: totalImages,
+      totalImages: batchSize,
       clearStreamPreview: true,
       batchWidth: effectiveParams.width,
       batchHeight: effectiveParams.height,
@@ -1081,348 +987,137 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     if (preparedParams == null || _shouldAbortGenerationRun(generationRunId)) {
       return;
     }
-    _lastRequest = _lastRequest!.withParams(preparedParams);
-
-    // 如果只生成 1 张，直接生成；随机种子在进入请求前实体化，便于失败快照保留真实 seed。
-    if (batchCount == 1 && batchSize == 1) {
-      final materializedParams = _materializeRandomSeed(
-        preparedParams.copyWith(nSamples: 1),
+    // 一次点击对应一次请求。多图共享一组参数，失败重试复用实际发送的种子。
+    final ImageParams request;
+    if (batchSize == 1) {
+      request = _materializeRandomSeed(preparedParams.copyWith(nSamples: 1));
+    } else if (retry && preparedParams.seed != -1) {
+      request = preparedParams.copyWith(nSamples: batchSize);
+    } else {
+      final noiseSeed = Random().nextInt(_randomSeedExclusiveUpperBound);
+      final variations = operation == ImageOperation.variations;
+      request = preparedParams.copyWith(
+        nSamples: batchSize,
+        seed: variations ? noiseSeed + 1 : noiseSeed,
+        extraNoiseSeed: variations ? noiseSeed : null,
       );
-      _lastRequest = _lastRequest!.withParams(materializedParams);
-      await _emitBatchEvent(
-        onBatchEvent,
-        GenerationBatchEvent(
-          kind: GenerationBatchEventKind.start,
-          generationRunId: generationRunId,
-          batchIndex: 0,
-          slotStart: 1,
-          slotCount: 1,
-          totalSlots: 1,
-        ),
-      );
-      if (_shouldAbortGenerationRun(generationRunId)) {
-        await _emitBatchEvent(
-          onBatchEvent,
-          GenerationBatchEvent(
-            kind: GenerationBatchEventKind.complete,
-            generationRunId: generationRunId,
-            batchIndex: 0,
-            slotStart: 1,
-            slotCount: 1,
-            totalSlots: 1,
-            error: 'cancelled',
-          ),
-        );
-        return;
-      }
-
-      final stopwatch = Stopwatch()..start();
-      final singleFuture = _generateSingle(
-        materializedParams,
-        1,
-        1,
-        generationRunId,
-      );
-      // P2.5：入队后即刻重 roll 随机块实例——本张用入队前的投影，
-      // UI 随即显示下一张的内容（roll 时机 4）。
-      if (!preserveSnapshot && operation != ImageOperation.variations) {
-        rollPromptDraft();
-      }
-      await singleFuture;
-      stopwatch.stop();
-      await _emitBatchEvent(
-        onBatchEvent,
-        GenerationBatchEvent(
-          kind: GenerationBatchEventKind.complete,
-          generationRunId: generationRunId,
-          batchIndex: 0,
-          slotStart: 1,
-          slotCount: 1,
-          totalSlots: 1,
-          images: state.status == GenerationStatus.completed
-              ? state.currentImages
-              : const [],
-          error: state.status == GenerationStatus.error
-              ? state.errorMessage
-              : state.status == GenerationStatus.cancelled
-              ? 'cancelled'
-              : null,
-          elapsedMs: stopwatch.elapsedMilliseconds,
-        ),
-      );
-      // 注意：生成完成音效由 GenerationCompletionWatcher 统一监听
-      // 点数消耗由 AnlasBalanceWatcher 自动监听余额变化记录
-      return;
     }
+    _lastRequest = _lastRequest!.withParams(request);
 
-    // 多张图片：按批次循环请求
-    state = state.copyWith(
-      status: GenerationStatus.generating,
-      progress: 0.0,
-      errorMessage: null,
-      currentImage: 1,
-      totalImages: totalImages,
-      currentImages: withOriginal([]),
-      batchWidth: preparedParams.width,
-      batchHeight: preparedParams.height,
+    Future<void> emit(
+      GenerationBatchEventKind kind, {
+      List<GeneratedImage> images = const [],
+      ImageParams? actualParams,
+      Object? error,
+      int? elapsedMs,
+    }) => _emitBatchEvent(
+      onBatchEvent,
+      GenerationBatchEvent(
+        kind: kind,
+        generationRunId: generationRunId,
+        batchIndex: 0,
+        slotStart: 1,
+        slotCount: batchSize,
+        totalSlots: batchSize,
+        images: images,
+        actualParams: actualParams,
+        error: error,
+        elapsedMs: elapsedMs,
+      ),
     );
 
-    final allImages = <GeneratedImage>[];
-    final random = Random();
-    int generatedImages = 0;
-    GenerationFailure? lastBatchError;
-    final retryBatches = <ImageParams>[];
-    final startedBatches = <int>{};
-    final completedBatches = <int>{};
+    const complete = GenerationBatchEventKind.complete;
+    await emit(GenerationBatchEventKind.start);
+    if (_shouldAbortGenerationRun(generationRunId)) {
+      return emit(complete, error: 'cancelled');
+    }
 
-    // 当前使用的参数（P2.5：批次间重 roll 块实例后重跑提示词管线，逐张换内容）
-    var currentParams = preparedParams;
-
-    ImageParams paramsForBatch(int index) {
-      if (pendingBatches.isNotEmpty) return pendingBatches[index];
-      final noiseSeed = random.nextInt(_randomSeedExclusiveUpperBound);
-      return currentParams.copyWith(
-        nSamples: batchSize,
-        seed: operation == ImageOperation.variations
-            ? noiseSeed + 1
-            : noiseSeed,
-        extraNoiseSeed: operation == ImageOperation.variations
-            ? noiseSeed
+    final stopwatch = Stopwatch()..start();
+    if (batchSize == 1) {
+      final singleFuture = _generateSingle(request, 1, 1, generationRunId);
+      if (!preparedPrompt &&
+          ref.read(characterPromptNotifierProvider) == promptCharacters &&
+          mapEquals(readPromptLanes(), promptLanes)) {
+        ref.read(pillRollCoordinatorProvider).rollAllLanesAndSync();
+      }
+      await singleFuture;
+      if (_shouldAbortGenerationRun(generationRunId)) {
+        await emit(complete, error: 'cancelled');
+        return;
+      }
+      return emit(
+        complete,
+        images: state.status == GenerationStatus.completed
+            ? state.currentImages
+            : const [],
+        error: state.status == GenerationStatus.error
+            ? state.errorMessage
+            : state.status == GenerationStatus.cancelled
+            ? 'cancelled'
             : null,
+        elapsedMs: stopwatch.elapsedMilliseconds,
       );
     }
 
-    var batch = 0;
-    for (; batch < batchCount; batch++) {
+    state = state.copyWith(
+      batchWidth: request.width,
+      batchHeight: request.height,
+    );
+    var allImages = <GeneratedImage>[];
+    GenerationFailure? lastBatchError;
+    ImageParams? actualParams;
+    var retryable = false;
+    try {
+      final (bytes, interruption, actual) = await _generateBatchWithStream(
+        request,
+        1,
+        batchSize,
+        generationRunId,
+      );
       if (_shouldAbortGenerationRun(generationRunId)) {
-        await _emitUnsentBatchEvents(
-          callback: onBatchEvent,
-          completedBatches: completedBatches,
-          generationRunId: generationRunId,
-          firstBatch: batch,
-          batchCount: batchCount,
-          batchSize: batchSize,
-          totalSlots: totalImages,
-        );
+        await emit(complete, error: 'cancelled');
         return;
       }
-
-      // 更新当前进度
-      state = state.copyWith(
-        currentImage: generatedImages + 1,
-        progress: generatedImages / totalImages,
+      final generated = await _completeGeneratedImages(
+        bytes,
+        actual,
+        generationRunId,
+        offset: 0,
       );
-
-      final slotStart = batch * batchSize + 1;
-      if (startedBatches.add(batch)) {
-        await _emitBatchEvent(
-          onBatchEvent,
-          GenerationBatchEvent(
-            kind: GenerationBatchEventKind.start,
-            generationRunId: generationRunId,
-            batchIndex: batch,
-            slotStart: slotStart,
-            slotCount: batchSize,
-            totalSlots: totalImages,
-          ),
-        );
-      }
       if (_shouldAbortGenerationRun(generationRunId)) {
-        await _emitUnsentBatchEvents(
-          callback: onBatchEvent,
-          completedBatches: completedBatches,
-          generationRunId: generationRunId,
-          firstBatch: batch,
-          batchCount: batchCount,
-          batchSize: batchSize,
-          totalSlots: totalImages,
-        );
+        await emit(complete, error: 'cancelled');
         return;
       }
-
-      final batchParams = paramsForBatch(batch);
-      final batchStopwatch = Stopwatch()..start();
-
-      try {
-        // 使用流式 API 生成，支持预览
-        final (
-          imageBytes,
-          interruption,
-          actualParams,
-        ) = await _generateBatchWithStream(
-          batchParams,
-          slotStart,
-          totalImages,
-          generationRunId,
+      if (generated.isNotEmpty) {
+        state = state.copyWith(
+          currentImages: withOriginal(generated),
+          history: _prependCompletedHistory(withOriginal(generated)),
+          clearStreamPreview: true,
         );
-        if (_shouldAbortGenerationRun(generationRunId)) {
-          batchStopwatch.stop();
-          await _emitUnsentBatchEvents(
-            callback: onBatchEvent,
-            completedBatches: completedBatches,
-            generationRunId: generationRunId,
-            firstBatch: batch,
-            batchCount: batchCount,
-            batchSize: batchSize,
-            totalSlots: totalImages,
-          );
-          return;
-        }
-        final generatedList = await _completeGeneratedImages(
-          imageBytes,
-          actualParams,
-          generationRunId,
-          offset: slotStart - 1,
-        );
-        if (_shouldAbortGenerationRun(generationRunId)) {
-          batchStopwatch.stop();
-          await _emitUnsentBatchEvents(
-            callback: onBatchEvent,
-            completedBatches: completedBatches,
-            generationRunId: generationRunId,
-            firstBatch: batch,
-            batchCount: batchCount,
-            batchSize: batchSize,
-            totalSlots: totalImages,
-          );
-          return;
-        }
-        var emittedImages = generatedList;
-        if (generatedList.isNotEmpty) {
-          // 将字节数据包装成带唯一ID的 GeneratedImage
-          // 立即更新显示和历史
-          state = state.copyWith(
-            currentImages: withOriginal([...allImages, ...generatedList]),
-            history: _prependCompletedHistory(withOriginal(generatedList)),
-            clearStreamPreview: true,
-          );
-          _retainSharePreparationCacheForCurrentHistory();
-          emittedImages = await _autoSaveIfEnabled(generatedList, actualParams);
-          allImages.addAll(emittedImages);
-        }
-        generatedImages += generatedList.length;
-        batchStopwatch.stop();
-        await _emitBatchComplete(
-          callback: onBatchEvent,
-          completedBatches: completedBatches,
-          generationRunId: generationRunId,
-          batchIndex: batch,
-          slotStart: slotStart,
-          slotCount: batchSize,
-          totalSlots: totalImages,
-          images: emittedImages,
-          actualParams: actualParams,
-          error: interruption,
-          elapsedMs: batchStopwatch.elapsedMilliseconds,
-        );
-        if (_shouldAbortGenerationRun(generationRunId)) {
-          await _emitUnsentBatchEvents(
-            callback: onBatchEvent,
-            completedBatches: completedBatches,
-            generationRunId: generationRunId,
-            firstBatch: batch + 1,
-            batchCount: batchCount,
-            batchSize: batchSize,
-            totalSlots: totalImages,
-          );
-          return;
-        }
-        if (interruption != null) {
-          lastBatchError = interruption;
-          break;
-        }
-      } catch (e) {
-        if (_shouldAbortGenerationRun(generationRunId)) {
-          batchStopwatch.stop();
-          await _emitUnsentBatchEvents(
-            callback: onBatchEvent,
-            completedBatches: completedBatches,
-            generationRunId: generationRunId,
-            firstBatch: batch,
-            batchCount: batchCount,
-            batchSize: batchSize,
-            totalSlots: totalImages,
-          );
-          if (_isCurrentGenerationRun(generationRunId)) {
-            _appendFailedStreamSnapshotsForCurrentSlots(generationRunId);
-            state = state.copyWith(
-              status: GenerationStatus.cancelled,
-              progress: 0.0,
-              currentImage: 0,
-              totalImages: 0,
-              clearStreamPreview: true,
-            );
-          }
-          // 点数消耗由 AnlasBalanceWatcher 自动监听余额变化记录
-          return;
-        }
-        _appendFailedStreamSnapshotsForCurrentSlots(generationRunId);
-        final failure = GenerationFailure.from(e);
-        lastBatchError = failure;
-        AppLogger.e('生成第 ${batch + 1} 批失败: $failure');
-        generatedImages += batchSize;
-        if (failure.canRetry) retryBatches.add(batchParams);
-        batchStopwatch.stop();
-        await _emitBatchComplete(
-          callback: onBatchEvent,
-          completedBatches: completedBatches,
-          generationRunId: generationRunId,
-          batchIndex: batch,
-          slotStart: slotStart,
-          slotCount: batchSize,
-          totalSlots: totalImages,
-          error: failure,
-          elapsedMs: batchStopwatch.elapsedMilliseconds,
-        );
-        if (_shouldAbortGenerationRun(generationRunId)) return;
-        if (failure.stopsRun) break;
+        _retainSharePreparationCacheForCurrentHistory();
+        allImages = await _autoSaveIfEnabled(generated, actual);
       }
-
-      // P2.5 逐张重抽：本批已结束（成功或失败），重 roll 随机块实例并把
-      // 新投影重跑提示词管线，下一批生效。请求内重试不消耗 roll。
-      if (!preserveSnapshot && batch + 1 < batchCount) {
-        final rolled = rollPromptDraft();
-        if (rolled.isNotEmpty) {
-          final freshParams = ref.read(generationParamsNotifierProvider);
-          currentParams =
-              preparePromptParams(
-                params.copyWith(
-                  prompt: rolled[PillScopes.main] ?? freshParams.prompt,
-                  negativePrompt:
-                      rolled[PillScopes.negative] ?? freshParams.negativePrompt,
-                ),
-                resolvePresets: resolvePresets,
-              )
-              // vibes 编码只跑一次：保留已准备结果，不被管线重建覆盖
-              .copyWith(vibeReferencesV4: currentParams.vibeReferencesV4);
-        }
+      actualParams = actual;
+      lastBatchError = interruption;
+    } catch (e) {
+      if (_shouldAbortGenerationRun(generationRunId)) {
+        await emit(complete, error: 'cancelled');
+        return;
       }
+      _appendFailedStreamSnapshotsForCurrentSlots(generationRunId);
+      lastBatchError = GenerationFailure.from(e);
+      retryable = lastBatchError.canRetry;
+      AppLogger.e('生成请求失败: $lastBatchError');
     }
-
-    if (batch + 1 < batchCount && lastBatchError != null) {
-      for (var unsent = batch + 1; unsent < batchCount; unsent++) {
-        retryBatches.add(paramsForBatch(unsent));
-      }
-      await _emitUnsentBatchEvents(
-        callback: onBatchEvent,
-        completedBatches: completedBatches,
-        generationRunId: generationRunId,
-        firstBatch: batch + 1,
-        batchCount: batchCount,
-        batchSize: batchSize,
-        totalSlots: totalImages,
-        error: lastBatchError,
-      );
-    }
-
-    if (!_isCurrentGenerationRun(generationRunId)) return;
-
-    _lastRequest = retryBatches.isEmpty
-        ? null
-        : _lastRequest?.withParams(
-            retryBatches.first.copyWith(nSamples: retryBatches.length),
-            pendingBatches: List.unmodifiable(retryBatches),
-          );
+    await emit(
+      complete,
+      images: allImages,
+      actualParams: actualParams,
+      error: lastBatchError,
+      elapsedMs: stopwatch.elapsedMilliseconds,
+    );
+    if (_shouldAbortGenerationRun(generationRunId)) return;
+    if (!retryable) _lastRequest = null;
     state = state.copyWith(
       status: lastBatchError == null
           ? GenerationStatus.completed
@@ -1436,7 +1131,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       displayHeight: allImages.isEmpty
           ? preparedParams.height
           : allImages.first.height,
-      progress: lastBatchError == null ? 1.0 : allImages.length / totalImages,
+      progress: lastBatchError == null ? 1.0 : allImages.length / batchSize,
       currentImage: 0,
       totalImages: 0,
       clearStreamPreview: true,
@@ -1477,7 +1172,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       ...images,
       ...state.history.where((image) => !ids.contains(image.id)),
     ];
-    return _boundedHistory(merged, currentImages: [...images, ...state.currentImages]);
+    return _boundedHistory(
+      merged,
+      currentImages: [...images, ...state.currentImages],
+    );
   }
 
   /// Only publish the final enhanced image. Raw bytes stay temporary during
@@ -1561,6 +1259,9 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         history: _prependCompletedHistory([completed]),
         clearStreamPreview: true,
       );
+    }
+    if (!_shouldAbortGenerationRun(runId) && result.isNotEmpty) {
+      ref.read(tipJournalProvider).generated(result.length, params.seed);
     }
     return result;
   }
@@ -1913,19 +1614,6 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     return results;
   }
 
-  Future<bool> _waitBeforeRetry(Duration delay, int runId) async {
-    if (_shouldAbortGenerationRun(runId)) return false;
-    final wait = Completer<void>();
-    _retryWait = wait;
-    _retryTimer = Timer(delay, () {
-      _retryTimer = null;
-      _retryWait = null;
-      wait.complete();
-    });
-    await wait.future;
-    return !_shouldAbortGenerationRun(runId);
-  }
-
   bool _isStreamingNotAllowed(String error) {
     final lower = error.toLowerCase();
     return lower.contains('streaming is not allowed') ||
@@ -1973,7 +1661,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     final apiService = ref.read(naiImageGenerationApiServiceProvider);
     final requestParams = _materializeRandomSeed(params);
     final batchSize = max(1, requestParams.nSamples);
-    var useNonStreamFallback = false;
+    var receivedProgress = false;
 
     int imageNumberForSample(int sampleIndex) {
       final sampleOffset = sampleIndex.clamp(0, batchSize - 1).toInt();
@@ -2005,164 +1693,143 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       clearStreamPreview: true,
     );
 
-    var retry = 0;
-    while (!_shouldAbortGenerationRun(generationRunId)) {
-      final finalImages = <int, Uint8List>{};
+    final finalImages = <int, Uint8List>{};
 
-      var resultParams = requestParams;
-      (Map<int, Uint8List>, GenerationFailure?, ImageParams) finish(
-        GenerationFailure? interruption,
-      ) {
-        final indices = finalImages.keys.toList()..sort();
-        for (final index in indices) {
-          _clearRememberedStreamPreview(
+    var resultParams = requestParams;
+    (Map<int, Uint8List>, GenerationFailure?, ImageParams) finish(
+      GenerationFailure? interruption,
+    ) {
+      final indices = finalImages.keys.toList()..sort();
+      for (final index in indices) {
+        _clearRememberedStreamPreview(
+          generationRunId: generationRunId,
+          imageNumber: imageNumberForSample(index),
+        );
+      }
+      final partial = finalImages.length < batchSize;
+      if (partial) {
+        _appendFailedStreamSnapshotsForCurrentSlots(generationRunId);
+      }
+      return (
+        {for (final index in indices) index: finalImages[index]!},
+        partial || interruption?.stopsRun == true
+            ? interruption ?? GenerationFailure.missingImages
+            : null,
+        resultParams,
+      );
+    }
+
+    try {
+      await for (final chunk in apiService.generateImageStream(requestParams)) {
+        if (_shouldAbortGenerationRun(generationRunId)) {
+          return (const <int, Uint8List>{}, null, requestParams);
+        }
+        if (chunk.hasError) {
+          throw chunk.failure ?? GenerationFailure.stream(chunk.error!);
+        }
+
+        receivedProgress = true;
+        final imageNumber = imageNumberForSample(chunk.sampleIndex);
+        if (chunk.hasPreview) {
+          _rememberStreamPreview(
+            bytes: chunk.previewImage!,
+            params: requestParams,
             generationRunId: generationRunId,
-            imageNumber: imageNumberForSample(index),
+            imageNumber: imageNumber,
+            inpaintPreviewPlacement: chunk.inpaintPreviewPlacement,
+          );
+          final slot = StreamPreviewSlot(
+            imageNumber: imageNumber,
+            totalImages: total,
+            progress: chunk.progress.clamp(0.0, 0.99).toDouble(),
+            previewBytes: chunk.previewImage,
+            inpaintPreviewPlacement: chunk.inpaintPreviewPlacement,
+          );
+          state = state.copyWith(
+            currentImage: imageNumber,
+            progress: progressForBatch(
+              completedSamples: finalImages.length,
+              inFlightProgress: slot.progress,
+            ),
+            streamPreview: chunk.previewImage,
+            inpaintPreviewPlacement: chunk.inpaintPreviewPlacement,
+            streamPreviewSlots: _replaceStreamPreviewSlot(
+              state.streamPreviewSlots,
+              slot,
+            ),
           );
         }
-        final partial = finalImages.length < batchSize;
-        if (partial) {
-          _appendFailedStreamSnapshotsForCurrentSlots(generationRunId);
+
+        if (chunk.isComplete && chunk.hasFinalImage) {
+          finalImages[chunk.sampleIndex] = chunk.finalImage!;
+          if (chunk.vibeEncodings?.isNotEmpty == true) {
+            resultParams = _applyVibeEncodings(
+              resultParams,
+              chunk.vibeEncodings!,
+            );
+          }
+          _rememberStreamPreview(
+            bytes: chunk.finalImage!,
+            params: requestParams,
+            generationRunId: generationRunId,
+            imageNumber: imageNumber,
+          );
+          final slot = StreamPreviewSlot(
+            imageNumber: imageNumber,
+            totalImages: total,
+            progress: 1.0,
+            previewBytes: chunk.finalImage,
+          );
+          state = state.copyWith(
+            currentImage: imageNumber,
+            progress: progressForBatch(completedSamples: finalImages.length),
+            streamPreview: chunk.finalImage,
+            clearInpaintPreviewPlacement: true,
+            streamPreviewSlots: _replaceStreamPreviewSlot(
+              state.streamPreviewSlots,
+              slot,
+            ),
+          );
         }
-        return (
-          {for (final index in indices) index: finalImages[index]!},
-          partial || interruption?.stopsRun == true
-              ? interruption ?? GenerationFailure.missingImages
-              : null,
-          resultParams,
-        );
       }
 
-      try {
-        if (useNonStreamFallback) {
-          final images = batchSize == 1
-              ? await apiService.generateImage(
-                  requestParams,
-                  onProgress: (_, __) {},
-                )
-              : (
-                  await apiService.generateImageCancellable(
-                    requestParams,
-                    onProgress: (_, __) {},
-                  ),
-                  const <int, String>{},
-                );
-          if (_shouldAbortGenerationRun(generationRunId)) break;
-          finalImages.addAll(images.$1.asMap());
-          if (finalImages.isEmpty) {
-            throw const GenerationFailure('No images returned from generation');
-          }
-          if (images.$2.isNotEmpty) {
-            resultParams = _applyVibeEncodings(resultParams, images.$2);
-          }
-          return finish(null);
-        }
-
-        await for (final chunk in apiService.generateImageStream(
-          requestParams,
-        )) {
-          if (_shouldAbortGenerationRun(generationRunId)) {
-            return (const <int, Uint8List>{}, null, requestParams);
-          }
-          if (chunk.hasError) {
-            throw chunk.failure ?? GenerationFailure.stream(chunk.error!);
-          }
-
-          final imageNumber = imageNumberForSample(chunk.sampleIndex);
-          if (chunk.hasPreview) {
-            _rememberStreamPreview(
-              bytes: chunk.previewImage!,
-              params: requestParams,
-              generationRunId: generationRunId,
-              imageNumber: imageNumber,
-              inpaintPreviewPlacement: chunk.inpaintPreviewPlacement,
-            );
-            final slot = StreamPreviewSlot(
-              imageNumber: imageNumber,
-              totalImages: total,
-              progress: chunk.progress.clamp(0.0, 0.99).toDouble(),
-              previewBytes: chunk.previewImage,
-              inpaintPreviewPlacement: chunk.inpaintPreviewPlacement,
-            );
-            state = state.copyWith(
-              currentImage: imageNumber,
-              progress: progressForBatch(
-                completedSamples: finalImages.length,
-                inFlightProgress: slot.progress,
-              ),
-              streamPreview: chunk.previewImage,
-              inpaintPreviewPlacement: chunk.inpaintPreviewPlacement,
-              streamPreviewSlots: _replaceStreamPreviewSlot(
-                state.streamPreviewSlots,
-                slot,
-              ),
-            );
-          }
-
-          if (chunk.isComplete && chunk.hasFinalImage) {
-            finalImages[chunk.sampleIndex] = chunk.finalImage!;
-            if (chunk.vibeEncodings?.isNotEmpty == true) {
-              resultParams = _applyVibeEncodings(
-                resultParams,
-                chunk.vibeEncodings!,
-              );
-            }
-            _rememberStreamPreview(
-              bytes: chunk.finalImage!,
-              params: requestParams,
-              generationRunId: generationRunId,
-              imageNumber: imageNumber,
-            );
-            final slot = StreamPreviewSlot(
-              imageNumber: imageNumber,
-              totalImages: total,
-              progress: 1.0,
-              previewBytes: chunk.finalImage,
-            );
-            state = state.copyWith(
-              currentImage: imageNumber,
-              progress: progressForBatch(completedSamples: finalImages.length),
-              streamPreview: chunk.finalImage,
-              clearInpaintPreviewPlacement: true,
-              streamPreviewSlots: _replaceStreamPreviewSlot(
-                state.streamPreviewSlots,
-                slot,
-              ),
-            );
-          }
-        }
-
-        if (_shouldAbortGenerationRun(generationRunId)) break;
-        if (finalImages.isNotEmpty) return finish(null);
-        useNonStreamFallback = true;
-      } catch (error) {
-        if (_shouldAbortGenerationRun(generationRunId)) break;
-        final failure = GenerationFailure.from(error);
-        if (finalImages.isNotEmpty) return finish(failure);
-
-        if (!useNonStreamFallback && _isStreamingNotAllowed(failure.message)) {
-          useNonStreamFallback = true;
-          continue;
-        }
-
-        // 遇 429 并发占用或限流直接向用户报错，不再后台自动循环死磕重试。
-        final Duration delay;
-        if (failure.statusCode == 429) {
-          throw failure;
-        } else if (failure.isTransient && retry < _retryDelays.length) {
-          delay = Duration(milliseconds: _retryDelays[retry++]);
-        } else {
-          throw failure;
-        }
-
-        AppLogger.w(
-          '生成请求失败，${delay.inMilliseconds}ms 后重试: $failure',
-          'Generation',
-        );
-        if (!await _waitBeforeRetry(delay, generationRunId)) break;
+      if (_shouldAbortGenerationRun(generationRunId)) {
+        return (const <int, Uint8List>{}, null, requestParams);
+      }
+      if (finalImages.isEmpty) throw GenerationFailure.missingImages;
+      return finish(null);
+    } catch (error) {
+      if (_shouldAbortGenerationRun(generationRunId)) {
+        return (const <int, Uint8List>{}, null, requestParams);
+      }
+      final failure = GenerationFailure.from(error);
+      if (finalImages.isNotEmpty) return finish(failure);
+      // 仅服务端明确拒绝流式且尚无进度时切换协议。断流时请求可能已计费。
+      if (receivedProgress || !_isStreamingNotAllowed(failure.message)) {
+        throw failure;
       }
     }
-    return (const <int, Uint8List>{}, null, requestParams);
+
+    final images = batchSize == 1
+        ? await apiService.generateImage(requestParams, onProgress: (_, __) {})
+        : (
+            await apiService.generateImageCancellable(
+              requestParams,
+              onProgress: (_, __) {},
+            ),
+            const <int, String>{},
+          );
+    if (_shouldAbortGenerationRun(generationRunId)) {
+      return (const <int, Uint8List>{}, null, requestParams);
+    }
+    finalImages.addAll(images.$1.asMap());
+    if (finalImages.isEmpty) {
+      throw const GenerationFailure('No images returned from generation');
+    }
+    if (images.$2.isNotEmpty) {
+      resultParams = _applyVibeEncodings(resultParams, images.$2);
+    }
+    return finish(null);
   }
 
   Future<GenerationFailure?> _generateSingle(

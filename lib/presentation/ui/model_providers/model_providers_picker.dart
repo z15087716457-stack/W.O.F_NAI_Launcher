@@ -122,6 +122,7 @@ class _ProvidersPickerState extends State<ProvidersPicker> {
                 ),
                 Expanded(
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
@@ -134,14 +135,15 @@ class _ProvidersPickerState extends State<ProvidersPicker> {
                           color: c.ink,
                         ),
                       ),
-                      Text(
-                        p.host,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: p.custom || p.browserSignIn
-                            ? UiText.sans(11, color: c.faint)
-                            : UiText.mono(11, color: c.faint),
-                      ),
+                      if (p.host.isNotEmpty)
+                        Text(
+                          p.host,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: p.custom
+                              ? UiText.sans(11, color: c.faint)
+                              : UiText.mono(11, color: c.faint),
+                        ),
                     ],
                   ),
                 ),

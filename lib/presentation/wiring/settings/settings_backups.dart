@@ -17,7 +17,7 @@ import '../../providers/canvas_settings_provider.dart';
 import '../../providers/font_provider.dart';
 import '../../providers/generation/generation_settings_notifiers.dart';
 import '../../providers/history_click_behavior_provider.dart';
-import '../../providers/locale_provider.dart';
+import '../../../data/providers/locale_provider.dart';
 import '../../providers/notification_settings_provider.dart';
 import '../../providers/ui_scale_provider.dart';
 import '../../providers/workspace_text_settings_provider.dart';

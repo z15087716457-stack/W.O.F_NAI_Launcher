@@ -17,6 +17,7 @@ class UiSlider extends StatelessWidget {
     this.onChanged,
     this.onChangeEnd,
     this.defaultValue,
+    this.activeColor,
     this.divisions = 100,
     this.compact = false,
     this.empty = false,
@@ -26,6 +27,7 @@ class UiSlider extends StatelessWidget {
   final ValueChanged<double>? onChanged;
   final ValueChanged<double>? onChangeEnd;
   final double? defaultValue;
+  final Color? activeColor;
   final int divisions;
 
   /// 组合包网格里的小号：16 高、13px 圆钮。
@@ -64,7 +66,7 @@ class UiSlider extends StatelessWidget {
                 value: value.clamp(0, 1).toDouble(),
                 defaultValue: defaultValue?.clamp(0, 1).toDouble(),
                 track: c.control,
-                fill: enabled ? c.accent : c.strong,
+                fill: enabled ? activeColor ?? c.accent : c.strong,
                 tick: c.strong,
                 compact: compact,
                 empty: empty,

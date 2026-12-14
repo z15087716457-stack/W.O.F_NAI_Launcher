@@ -14,6 +14,7 @@ import '../ui/refs/refs_contract.dart';
 import '../ui/refs/refs_picker.dart';
 import 'refs_library_wiring.dart';
 import 'refs_generation_target.dart';
+import 'lazy_bytes_image.dart';
 import 'refs_mapping.dart';
 import 'refs_platform.dart';
 
@@ -98,7 +99,7 @@ class _RefsPickerWiringState extends ConsumerState<RefsPickerWiring> {
             entry,
             model: params.model,
             status: statuses[entry.id],
-            thumb: RefsLazyImage(
+            thumb: LazyBytesImage(
               storage,
               entry.id,
               storage.getDisplayThumbnailRevision(entry.id),
@@ -118,7 +119,7 @@ class _RefsPickerWiringState extends ConsumerState<RefsPickerWiring> {
         for (final entry in state.entries)
           mapPreciseEntry(
             entry,
-            thumb: RefsLazyImage(
+            thumb: LazyBytesImage(
               storage,
               entry.id,
               entry.hashCode,

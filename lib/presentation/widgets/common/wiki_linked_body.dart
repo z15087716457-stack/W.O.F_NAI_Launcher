@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/autocomplete/completion_models.dart';
 import '../../../core/utils/tag_normalizer.dart';
-import '../../../core/wiki/auto_tag_translation_controller.dart';
+import '../../providers/auto_tag_translation_controller.dart';
 import '../../../core/wiki/wiki_example_repository.dart';
 import '../../../core/wiki/wiki_tag_links.dart';
 import '../autocomplete/tag_category_visuals.dart';

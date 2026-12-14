@@ -16,24 +16,81 @@ import 'text_studio_provider.dart';
 
 /// 委托给组件工匠子代理（Scene Forge / Board Subagent）的单卡锻造请求（供右侧常规文本 Agent 复用）。
 class SceneForgeRequest {
-  const SceneForgeRequest({
-    required this.storyId,
-    required this.cardId,
-    required this.title,
-    required this.isEdit,
-    required this.briefOrInstruction,
-    this.initialState = const {},
-    this.pinned = true,
-  });
+  const SceneForgeRequest._(
+    this.cardId,
+    this.title,
+    this.isEdit,
+    this.initialState,
+    this.pinned,
+  );
 
-  final String storyId;
+  factory SceneForgeRequest.fromParams(Map<String, dynamic> params, TextStory story) {
+    final id = (params['id'] as String).trim();
+    if (id.isEmpty) {
+      throw const NaiAgentToolError('invalid_args', 'Scene id is required.');
+    }
+    final edit = params['action'] == 'edit';
+    final existing = story.boardCards
+        .where((card) => card.id == id)
+        .firstOrNull;
+    if (edit && existing?.isScene != true) {
+      throw NaiAgentToolError(
+        'not_found',
+        'No interactive scene "$id" to edit.',
+      );
+    }
+    if (!edit && existing != null) {
+      throw NaiAgentToolError(
+        'already_exists',
+        'Board card "$id" already exists.',
+      );
+    }
+    final name = (params['title'] as String? ?? '').trim();
+    return SceneForgeRequest._(
+      id,
+      name.isEmpty ? existing?.title ?? id : name,
+      edit,
+      (params['initial_state'] as Map?)?.cast<String, dynamic>() ??
+          existing?.sceneState ??
+          const {},
+      params['pinned'] as bool? ?? existing?.pinToContext ?? true,
+    );
+  }
+
   final String cardId;
   final String title;
   final bool isEdit;
-  final String briefOrInstruction;
   final Map<String, dynamic> initialState;
   final bool pinned;
+
+  String prompt(String message) =>
+      '${isEdit ? "Edit" : "Create"} interactive offline scene "$title" (id="$cardId").\n'
+      '$message\nState: ${jsonEncode(initialState)}\n'
+      'Use board_get_card if needed. Wire window.storyHost and publish via board_commit_scene for "$cardId".';
+
+  Map<String, dynamic> receipt(TextStoryBoardCard? committed) {
+    if (committed == null || committed.id != cardId) {
+      throw NaiAgentToolError(
+        'forge_not_committed',
+        'No scene was committed for "$cardId".',
+      );
+    }
+    return {
+      ..._sceneReceipt(committed),
+      'action': isEdit ? 'edit' : 'create',
+    };
+  }
 }
+
+Map<String, dynamic> _sceneReceipt(TextStoryBoardCard card) => {
+  'ok': true,
+  'id': card.id,
+  'title': card.title,
+  'summary': card.summary,
+  'state': card.sceneState,
+  'state_schema': card.stateSchema,
+  'actions_emitted': card.actionsEmitted,
+};
 
 /// 故事专属「面板与组件子代理（Board & Scene Craft Subagent）」服务：
 /// - 每部第三方故事持久化 1 个独立隔离的 Pi `board_agent` 会话（`<story>/sessions/board_agent*.jsonl`，开启自动压缩），
@@ -140,35 +197,18 @@ class TextSceneForgeService {
         ? '${story.memory.trim().substring(0, 800)}…'
         : story.memory.trim();
     return '''
-You are the dedicated Board & Scene Craft Subagent for the story "${story.title}" in W.O.F NAI Studio.
-You own the entire Dynamic Story Board on the right side of the workspace—keeping it clean, cohesive, well-ordered, and visually crafted—while the main Story GM focuses purely on narrative prose.
+You design and maintain the Dynamic Story Board for "${story.title}". Keep the GM focused on narration. Use the story’s language for titles and the user's language in chat. Respect requested styling.
 
 Story Context:
 - Mode: ${story.mode == TextStoryMode.adventure ? 'Interactive Text Adventure' : 'Fiction Story'}
 ${memorySnippet.isNotEmpty ? '- Background Notes:\n$memorySnippet\n' : ''}${focusedCardId != null ? '- Current UI Focus Card: id="$focusedCardId"${focusedCardTitle != null ? ' ("$focusedCardTitle")' : ''}\n' : ''}
-Board Craft & Organization Rules:
-1. Zero fixed templates: build only cards that genuinely elevate this story. Always give cards clear, readable titles in the story's language (never raw snake_case IDs as titles!).
-2. Choose the right primitive:
-   - `kv` / `meters` / `list` / `tags` / `text`: crisp native cards via `board_set_card` for statuses, vitals/countdowns, clues, inventory, objectives, or notes.
-   - `svg`: compact, bespoke inline vector props/emblems/sketches via `board_set_card` (always include a concise `summary`; use `var(--bg)`, `var(--panel)`, `var(--ink)`, `var(--muted)`, `var(--accent)`, `var(--ok)`, `var(--warn)`, `var(--err)`, `var(--border)` so it adapts automatically to both dark and light themes).
-   - `scene`: rich offline interactive HTML/CSS/SVG/Canvas/JS micro-scenes (maps, radar, ambient pixel scenes, locks, custom interactive game UIs) via `board_commit_scene`. Drive existing scenes on later turns using fast `board_patch_state` unless visual redesign is requested!
-   - Optional title styling on any card (`board_set_card` / `board_commit_scene`): `icon` (any key from the 204-icon pixel library, e.g. `scroll`, `heart`, `tower`, `eye`, `skull`, `key`, `sword`, `radio`, `lantern`, `compass`, or `""` for plain text), `tone` (semantic color or `#RRGGBB`), `title_border` (bool), `title_fill` (bool). Keep defaults clean and match the story's palette tastefully.
-3. Clean visual ordering:
-   - Keep high-priority glanceable cards (vitals/meters, core status) near the top, active clues/inventory in the middle, and secondary reference items below.
-   - Respect existing user-arranged card order: update existing cards in place without jumping positions; use `position` (`"top"`/`"bottom"`), `after_id`, or `board_reorder` only when placing new cards thoughtfully or tidying a cluttered board.
-4. Strict Offline CSP Sandbox for `board_commit_scene`:
-   - NO external CDNs, NO `<script src=...>`, NO external `<link>`, NO `fetch()`, NO `XMLHttpRequest`, NO `WebSocket`, NO `<iframe>`, NO `localStorage`/`sessionStorage`, NO `window.open()`.
-   - Dual responsive layout: fills `100%` width/height (`overflow: hidden`) smoothly in BOTH a compact 310×215 docked side stage AND a spacious 740×460 floating window (resize `<canvas>` via `ResizeObserver` + `devicePixelRatio`).
-   - Native Geist theme CSS variables: `--bg`, `--panel`, `--raised`, `--control`, `--hover`, `--border`, `--strong`, `--ink`, `--muted`, `--faint`, `--accent`, `--ok`, `--warn`, `--err`, `--evo`, `--dark`.
-   - Pre-injected `window.storyHost` SDK:
-     - `storyHost.getState()` / `storyHost.onState(state => ...)`: react smoothly to `board_patch_state` without reloading.
-     - `storyHost.setState(patch)`: persist local UI toggles/floors/tabs at zero cost.
-     - `storyHost.sendAction(text, mode?)`: trigger a live story turn (`'do'` or `'say'`). Respect `storyHost.isGenerating` & `storyHost.onGenerating(flag => ...)`.
-     - `storyHost.fillInput(text, mode?)`, `storyHost.onTheme(({ dark, vars }) => ...)`, `storyHost.isPaused` / `storyHost.onPause(flag => ...)`.
-   - If `board_commit_scene` returns validation errors, immediately fix them and re-commit.
-5. Concise reporting:
-   - When talking to the main Story GM, call `board_list` first if unsure what cards exist, perform the needed updates cleanly, and reply in 1–3 concise sentences summarizing what changed and any `scene` actions/state keys the GM should know about.
-   - When talking directly with the user in 1-on-1 Craft Mode, collaborate naturally in the user's language and preserve any custom artistic styling they ask for on future turns.
+Use only cards that serve this story. Inspect unfamiliar boards with board_list and fetch source with board_get_card before revising. Preserve manual ordering and existing IDs. Place new status cards above secondary references. Use readable titles, optional pixel icons, tone, title_border and title_fill.
+Use native cards for data, SVG with summary for custom art, and board_commit_scene for interactive scenes. Prefer board_patch_state for live changes. Fix validation errors before reporting success. Use board tools for cards, read/write/edit/bash for workspace files and codemode for batches.
+
+Scenes must be self-contained and offline. No external resources, network calls, frames, browser storage or popups. Fit both 310×215 docked and 740×460 popout viewports at 100% width and height without scrolling. Resize canvas with ResizeObserver and devicePixelRatio.
+Use theme variables in scenes and SVG such as var(--ink). Available variables include --bg, --panel, --raised, --control, --hover, --border, --strong, --ink, --muted, --faint, --accent, --ok, --warn, --err, --evo and --dark.
+window.storyHost provides getState(), onState(fn) for patches, setState(patch) for local UI, sendAction(text, mode) for a story turn and fillInput(text, mode) for drafts. Modes are 'do' and 'say'. Honor isGenerating, onGenerating(fn), isPaused, onPause(fn) and onTheme(({dark, vars}) => ...).
+For the GM, briefly report confirmed changes, available actions and relevant state keys. In direct chat, collaborate with the user.
 ''';
   }
 
@@ -242,7 +282,7 @@ Board Craft & Organization Rules:
     required void Function(String storyId, List<String> orderedIds)
     reorderBoardCards,
     String? boardSessionFile,
-    void Function(TextStoryBoardCard committed)? onSceneCommitted,
+    SceneForgeRequest? scene,
   }) {
     final story = readStory(storyId);
     if (story == null) {
@@ -530,6 +570,12 @@ Board Craft & Organization Rules:
             'board_commit_scene requires non-empty id, title, and summary.',
           );
         }
+        if (scene != null && scene.cardId != id) {
+          throw NaiAgentToolError(
+            'invalid_args',
+            'Commit only the requested scene "${scene.cardId}".',
+          );
+        }
         final validation = SceneHtmlSanitizer.validateSceneHtml(rawHtml);
         if (!validation.ok) {
           throw NaiAgentToolError(
@@ -539,7 +585,7 @@ Board Craft & Organization Rules:
           );
         }
         final existing = story.boardCards.where((c) => c.id == id).firstOrNull;
-        final rawState = params['state'];
+        final rawState = params['state'] ?? scene?.initialState;
         final nextState = rawState is Map
             ? Map<String, dynamic>.from(rawState)
             : (existing?.sceneState ?? const <String, dynamic>{});
@@ -567,9 +613,11 @@ Board Craft & Organization Rules:
                 existing.html.trim() != validation.sanitizedHtml)
             ? existing.html
             : (existing?.previousHtml ?? '');
-        final pinned = params.containsKey('pinned')
-            ? params['pinned'] != false
-            : (existing?.pinToContext ?? true);
+        final pinned =
+            scene?.pinned ??
+            params['pinned'] as bool? ??
+            existing?.pinToContext ??
+            true;
         final nextIcon = params.containsKey('icon')
             ? (params['icon']?.toString() ?? '').trim()
             : (existing?.icon ?? '');
@@ -613,15 +661,8 @@ Board Craft & Organization Rules:
           position: (params['position'] as String?)?.trim(),
           afterId: (params['after_id'] as String?)?.trim(),
         );
-        onSceneCommitted?.call(committed);
         return naiAgentTextResult({
-          'ok': true,
-          'id': committed.id,
-          'title': committed.title,
-          'summary': committed.summary,
-          'state': committed.sceneState,
-          'state_schema': committed.stateSchema,
-          'actions_emitted': committed.actionsEmitted,
+          ..._sceneReceipt(committed),
           'card': _serializeCardCompact(committed),
           'html_bytes': utf8.encode(committed.html).length,
         });
@@ -667,45 +708,6 @@ Board Craft & Organization Rules:
     }
   }
 
-  /// 兼容旧单测/旧调用名 `executeForgeTool`（路由到 `board_get_card` / `board_commit_scene`）。
-  static Map<String, dynamic> executeForgeTool({
-    required String toolName,
-    required Map<String, dynamic> params,
-    required String storyId,
-    required String cardId,
-    required String defaultTitle,
-    required bool defaultPinned,
-    required TextStory? Function(String storyId) readStory,
-    required void Function(String storyId, TextStoryBoardCard card)
-    upsertBoardCard,
-    String? forgeSessionFile,
-    void Function(TextStoryBoardCard committed)? onCommitted,
-  }) {
-    final mappedTool = switch (toolName) {
-      'forge_read_scene' => 'board_get_card',
-      'forge_commit_scene' => 'board_commit_scene',
-      _ => toolName,
-    };
-    final nextParams = <String, dynamic>{
-      ...params,
-      if (!params.containsKey('id')) 'id': cardId,
-      if (!params.containsKey('title')) 'title': defaultTitle,
-      if (!params.containsKey('pinned')) 'pinned': defaultPinned,
-    };
-    return executeBoardAgentTool(
-      toolName: mappedTool,
-      params: nextParams,
-      storyId: storyId,
-      readStory: readStory,
-      upsertBoardCard: (sid, card, {position, afterId}) =>
-          upsertBoardCard(sid, card),
-      removeBoardCard: (_, _) => false,
-      reorderBoardCards: (_, _) {},
-      boardSessionFile: forgeSessionFile,
-      onSceneCommitted: onCommitted,
-    );
-  }
-
   /// 主代理 `story_gm` 通过 `board_agent(message)` 与本故事专属组件子代理双向沟通：
   /// 续传/新建 `<story>/sessions/` 下的独立持久化 `board_agent` 会话，执行全部面板与组件操作，
   /// 仅向主代理返回精炼回复与最新面板摘要（零 HTML/SVG 源码污染主线）。
@@ -713,9 +715,7 @@ Board Craft & Organization Rules:
     required String storyId,
     required String message,
     required NaiAgentCancellation cancellation,
-    String? focusedCardId,
-    String? focusedCardTitle,
-    void Function(TextStoryBoardCard committed)? onSceneCommitted,
+    SceneForgeRequest? scene,
   }) => runExclusive(storyId, () async {
     cancellation.check();
     if (!_isAlive()) {
@@ -752,11 +752,12 @@ Board Craft & Organization Rules:
     final textSettings = await _textAgentStore.readSettings();
     final systemPrompt = buildBoardAgentSystemPrompt(
       story: story,
-      focusedCardId: focusedCardId,
-      focusedCardTitle: focusedCardTitle,
+      focusedCardId: scene?.cardId,
+      focusedCardTitle: scene?.title,
     );
 
     String? resolvedSessionFile = resumeFile?.path;
+    TextStoryBoardCard? committed;
     final changedIds = <String>{};
     final workspaceId = 'board_agent_${story.id}';
 
@@ -779,19 +780,15 @@ Board Craft & Organization Rules:
       agentProfile: 'board_agent',
       executeDomainTool: (name, params, toolCancel) async {
         cancellation.check();
-        final res = executeBoardAgentTool(
+        return executeBoardAgentTool(
           toolName: name,
           params: params,
           storyId: story.id,
           readStory: _readStory,
           upsertBoardCard: (sid, card, {position, afterId}) {
+            _upsertBoardCard(sid, card, position: position, afterId: afterId);
+            if (name == 'board_commit_scene') committed = card;
             changedIds.add(card.id);
-            _upsertBoardCard(
-              sid,
-              card,
-              position: position,
-              afterId: afterId,
-            );
           },
           removeBoardCard: (sid, cid) {
             final ok = _removeBoardCard(sid, cid);
@@ -803,13 +800,11 @@ Board Craft & Organization Rules:
             _reorderBoardCards(sid, ids);
           },
           boardSessionFile: resolvedSessionFile,
-          onSceneCommitted: onSceneCommitted,
+          scene: scene,
         );
-        return res;
       },
       domainToolNames: const [],
       extraToolNames: const [],
-      executeExtraTool: (_, _, _) async => const {'ok': false},
       nodeExecutable: _runtimePaths.node,
       hostScript: _runtimePaths.host,
       systemPrompt: systemPrompt,
@@ -837,7 +832,7 @@ Board Craft & Organization Rules:
 
     var wroteSession = false;
     try {
-      final response = await client.prompt(message);
+      final response = await client.prompt(scene?.prompt(message) ?? message);
       wroteSession = true;
       final finalSession =
           (response['sessionFile'] as String?)?.trim() ?? resolvedSessionFile;
@@ -855,6 +850,7 @@ Board Craft & Organization Rules:
         }
       }
 
+      if (scene != null) return scene.receipt(committed);
       final reply = _extractLastAssistantText(response);
       final updatedStory = _readStory(story.id);
       // 8.7 精简回执：只返回子代理回复、变更卡片 ID 与面板总数，避免每轮全量重复快照膨胀主线上下文
@@ -901,81 +897,6 @@ Board Craft & Organization Rules:
     return '';
   }
 
-  /// 供右侧常规文本 Agent 的 `story_board(build_scene / edit_scene)` 复用的封装，
-  /// 共享同一个故事专属 `board_agent` 会话，彻底统一持久化记忆。
-  Future<Map<String, dynamic>> forgeScene(
-    SceneForgeRequest req,
-    NaiAgentCancellation cancellation,
-  ) async {
-    final story = _readStory(req.storyId);
-    final existing = story?.boardCards
-        .where((c) => c.id == req.cardId)
-        .firstOrNull;
-    if (req.isEdit && (existing == null || !existing.isScene)) {
-      throw NaiAgentToolError(
-        'not_found',
-        'Scene card "${req.cardId}" does not exist. Use build_scene first.',
-      );
-    }
-    final promptBuf = StringBuffer();
-    if (req.isEdit && existing != null) {
-      promptBuf
-        ..writeln(
-          'Refine the existing interactive scene card "${existing.title}" (id="${existing.id}").',
-        )
-        ..writeln('Requested changes:\n${req.briefOrInstruction}')
-        ..writeln('Current state JSON: ${jsonEncode(existing.sceneState)}')
-        ..writeln(
-          'Inspect it with board_get_card if needed, then publish the updated scene via board_commit_scene.',
-        );
-    } else {
-      promptBuf
-        ..writeln(
-          'Build a new interactive offline HTML/Canvas/SVG scene card titled "${req.title}" (id="${req.cardId}").',
-        )
-        ..writeln('Creative brief:\n${req.briefOrInstruction}');
-      if (req.initialState.isNotEmpty) {
-        promptBuf.writeln(
-          'Initial state JSON: ${jsonEncode(req.initialState)}',
-        );
-      }
-      promptBuf.writeln(
-        'Wire window.storyHost and publish via board_commit_scene.',
-      );
-    }
-
-    TextStoryBoardCard? committedCard;
-    await delegateBoardMessage(
-      storyId: req.storyId,
-      message: promptBuf.toString(),
-      cancellation: cancellation,
-      focusedCardId: req.cardId,
-      focusedCardTitle: req.title,
-      onSceneCommitted: (card) => committedCard = card,
-    );
-
-    final result =
-        committedCard ??
-        _readStory(req.storyId)?.boardCards
-            .where((c) => c.id == req.cardId && c.isScene)
-            .firstOrNull;
-    if (result == null) {
-      throw const NaiAgentToolError(
-        'forge_not_committed',
-        'Board & Scene Craft subagent finished without calling board_commit_scene.',
-      );
-    }
-    return {
-      'ok': true,
-      'action': req.isEdit ? 'edit_scene' : 'build_scene',
-      'id': result.id,
-      'title': result.title,
-      'summary': result.summary,
-      'state': result.sceneState,
-      'state_schema': result.stateSchema,
-      'actions_emitted': result.actionsEmitted,
-    };
-  }
 }
 
 /// 全局故事专属面板与组件子代理服务 Provider。

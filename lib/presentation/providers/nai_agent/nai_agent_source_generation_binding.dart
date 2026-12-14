@@ -18,7 +18,7 @@ import '../../../data/services/metadata/unified_metadata_parser.dart';
 import '../../../data/services/nai_agent/agent_workspace_files.dart';
 import '../../utils/native_image_enhance.dart';
 import '../../utils/official_image_variations.dart';
-import '../auth_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../subscription_provider.dart';
 import '../generation/image_workflow_controller.dart';
 import '../image_generation_provider.dart';

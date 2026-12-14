@@ -138,7 +138,7 @@ export const domainTools = [
     }),
   },
   { name: 'block_manage',
-    description: 'Manage library blocks and inline instances. Create/update can append previews with changes.appendThumbnails. Temporary and translation instances need no library entry; translations keep source for generation and zh for reading. instance_convert wraps text while preserving generation text. Use temporary icon keys and native instance.settings keys. Supply expected_version, expected_library_version or expected_draft_version from the matching read. Action fields and workflows: skills/nai-studio/references/blocks.md.',
+    description: 'Manage library blocks and inline instances. Supply expected_version, expected_library_version or expected_draft_version from the matching read. Temporary and translation instances need no library entry. Create/update previews with changes.appendThumbnails. Translations generate from source. instance_convert preserves prompt text. See skills/nai-studio/references/blocks.md.',
     parameters: Type.Object({
       action: E(['create', 'update', 'delete', 'insert', 'instance_create', 'instance_convert', 'instance_update', 'instance_unwrap', 'instance_delete', 'instance_promote', 'folder_create', 'folder_update', 'folder_move', 'folder_delete', 'folder_reorder', 'block_reorder', 'collection_create', 'collection_update', 'collection_move', 'collection_delete', 'collection_reorder', 'collection_add', 'collection_remove']),
       id: Type.Optional(Type.String()), expected_version: Type.Optional(Type.String()),
@@ -163,7 +163,7 @@ export const domainTools = [
     parameters: Type.Object({changes: Type.Record(Type.String(), Type.Unknown()), expected_version: Type.String()}),
   },
   { name: 'explore_manage',
-    description: 'Native style exploration runs. list/read paged (default 20); read includes roll snapshots and candidate image IDs. create(name, count, expected_draft_version) records the current recipe. Edits need id + expected_version: rename, complete, heart(candidate_id, heart), folder_create/folder_rename(name), folder_delete(folder_id), candidate_move(candidate_id, folder_id|null). prepare(id, expected_version, mode basic|retry|deep; deep also family_id, parent_set_id, count) returns a 5-minute quote; run(quote_id) follows the Studio confirmation policy. status; pause/cancel affect this chat\'s run only.',
+    description: 'Explore styles. read includes roll snapshots and candidates. create needs name, count and expected_draft_version. Edits and prepare need id and expected_version. Deep prepare also needs family_id, parent_set_id and count. run uses a 5-minute quote with Studio confirmation. Pause/cancel affect this chat only. See references/explore.md.',
     parameters: Type.Object({action: E(['list','read','create','rename','complete','heart','folder_create','folder_rename','folder_delete','candidate_move','prepare','run','status','pause','cancel']),
       id: Type.Optional(Type.String()), name: Type.Optional(Type.String({minLength: 1, maxLength: 200})),
       count: Type.Optional(Type.Integer({minimum: 1, maximum: 999})), expected_version: Type.Optional(Type.String()),
@@ -188,7 +188,7 @@ export const domainTools = [
     parameters: Type.Object({run_id: Type.Optional(Type.String())}),
   },
   { name: 'online_gallery',
-    description: 'Studio online gallery. current reads the selected work and displayed page. search uses the current or specified source and gallery filters without changing the UI; continue by passing the returned next_cursor as cursor with the same query. detail reads page-specific metadata. View returned online image_id with image_read. download saves the original only when requested; workspace returns reusable relative paths, library saves into a configured gallery folder. Pages are 1-based; all_pages downloads an entire work. See references/gallery.md.',
+    description: 'Read selected online work or search without changing the UI. Reuse next_cursor as cursor with the same query. Pages start at 1. Inspect detail and view image_id via image_read. Download originals only on request to workspace or a configured library folder. all_pages saves the whole work. See references/gallery.md.',
     parameters: Type.Object({
       action: E(['current', 'search', 'detail', 'download']),
       source: Type.Optional(E(['ai_tag','danbooru','safebooru','gelbooru'])),
@@ -199,7 +199,7 @@ export const domainTools = [
     }, {additionalProperties:false}),
   },
   { name: 'gallery_query',
-    description: 'Find canvas/history images (default) or local gallery (scope=library). image_id returns full metadata; selected = current canvas selection. Library filters: folder_id from gallery_manage folders, text, tags, models, favorites, inclusive YYYY-MM-DD dates; newest first. Returns gallery:<ID>. For organizing, collect a list first, then use batch gallery_manage read and write. Default limit 30.',
+    description: 'Find canvas/history or local library images. Pass image_id for metadata or selected for canvas selection. Library results use gallery:<ID>, newest first. Get folder_id from gallery_manage and collect IDs before batch edits. Dates are inclusive YYYY-MM-DD.',
     parameters: Type.Object({
       scope: Type.Optional(E(['history', 'library'])),
       image_id: Type.Optional(Type.String({minLength: 1})),
@@ -214,7 +214,7 @@ export const domainTools = [
     }),
   },
   { name: 'studio_search',
-    description: 'Search existing gallery/blocks/wiki/tags vectors by meaning. query≤500; one image_id/path for gallery only. Gallery mode defaults to visual with an image, else mixed; filters apply first. Gallery IDs are gallery:<ID>; block/wiki IDs work with block_query/wiki_query. limit 1–50, default 20. Tags accept per-call tag_options: budget, layers, categories, segmentation, popularity. disabled=global RAG off; not_indexed=build required; busy=loading/resources; partial=true=indexed content only. No per-source switches. Details: references/search.md.',
+    description: 'Semantic search of existing gallery, block, wiki and tag indexes. Gallery accepts image_id or path for visual search and defaults to mixed for text. Tags support per-call tag_options. disabled means global RAG off, not_indexed needs a build, busy indicates loading and partial covers indexed content only. See references/search.md.',
     parameters: Type.Object({
       source: E(['gallery', 'blocks', 'wiki', 'tags']),
       query: Type.Optional(Type.String({maxLength: 500})),
@@ -235,7 +235,7 @@ export const domainTools = [
     }),
   },
   { name: 'gallery_manage',
-    description: 'Organize images, collections and folders. For library batches use 1–50 image_ids in read to get image_versions, then pass the same image_ids and expected_image_versions to delete (recycle), restore, move_file or copy_file. Group transfers by absolute target_folder from folders. Prefer batches over single-ID loops. Collections add/remove take 1–20 IDs. Versions protect writes. At most ONE Studio confirmation per call. See references/gallery.md.',
+    description: 'Manage images, collections and folders. Read 1–50 image_ids then pass the same IDs and expected_image_versions to delete (recycle), restore, move_file or copy_file. Group transfers by absolute target_folder from folders. Collection edits take 1–20 IDs. At most ONE Studio confirmation per call. See references/gallery.md.',
     parameters: Type.Object({
       action: E(['read', 'update', 'delete', 'restore', 'export', 'trash', 'collections', 'collection_members', 'collection_create', 'collection_update', 'collection_delete', 'collection_reorder', 'collection_add', 'collection_remove', 'folders', 'folder_create', 'folder_rename', 'folder_move', 'folder_delete_empty', 'folder_sync', 'move_file', 'copy_file']),
       scope: Type.Optional(E(['history', 'library'])),
@@ -264,7 +264,7 @@ export const domainTools = [
     }),
   },
   { name: 'reference_manage',
-    description: 'Draft source, mask, Vibe and Precise Reference. list returns capabilities, indices, draft_version and draft:* IDs. Writes need expected_draft_version. Image inputs take one image_id or workspace path. set_source enters img2img. set_mask enters inpaint (source-sized, white=repaint). Max 16 references. V4.5 precise strength/fidelity accept 0–10. V5 precise strength 0–5, supports outfit and prefer_same_outfit on character/characterAndStyle. V5 suspends PR in inpaint, has no fidelity or Vibe, and switches Turbo to Full for active PR. update/remove by index.',
+    description: 'Draft source, mask, Vibe and Precise Reference. list returns draft:* IDs, indices and draft_version. Write with expected_draft_version. Use image_id or workspace path, update by index. set_source enters img2img, set_mask enters inpaint (source size, white repaints). Max 16 refs. V4.5 strength/fidelity 0–10. V5 precise strength 0–5 with outfit support. V5 suspends PR in inpaint, disables fidelity and Vibe, and switches Turbo to Full for PR. See references/references.md.',
     parameters: Type.Object({
       action: Type.Optional(E(['list','set_source','clear_source','set_mask','clear_mask','add_vibe','update_vibe','remove_vibe','clear_vibes','add_precise','update_precise','remove_precise','clear_precise'])),
       expected_draft_version: Type.Optional(Type.String()),
@@ -280,7 +280,7 @@ export const domainTools = [
     }),
   },
   { name: 'reference_library',
-    description: 'Reusable Vibe and Precise Reference library. apply needs expected_draft_version and expected_entry_version (max 16 refs). update/delete need expected_entry_version and create a backup. Vibe category writes need expected_category_version. Bundles use child_index. encoding_required means apply, generate, then save. Precise entries support outfit and prefer_same_outfit on character/characterAndStyle. V5 applies precise entries outside inpaint, strength up to 5, no fidelity or Vibe. Outfit applies on V5. Paths are workspace-relative.',
+    description: 'Manage reusable Vibe and Precise references. apply needs expected_draft_version and expected_entry_version (max 16). update/delete back up and require expected_entry_version. Vibe categories need expected_category_version. Use child_index for bundles. For encoding_required, apply first and save after authorized generation. V5 supports outfit outside inpaint, no Vibe or fidelity. See references/references.md.',
     parameters: Type.Object({
       kind: Type.Optional(E(['vibe','precise'])),
       action: Type.Optional(E(['query','read','apply','import','save','export','update','delete','categories','category_create','category_update','category_delete'])),
@@ -305,7 +305,7 @@ export const domainTools = [
     }),
   },
   { name: 'image_tool',
-    description: 'Local and cloud image tools; draft unchanged. list: models, methods, scales, SeedVR2 defaults. upscale(model_id, scale 1–4, one image_id or path) and pixel_snap(pixel options) run locally for free; status/cancel(job_id). seedvr2.blocksToSwap is 0–32 (0–36 for 7B models). Cloud tools (cloud_upscale, removeBackground, extractLineArt, toSketch, colorize, fixEmotion, declutter): prepare freezes source/prompt/price, run(quote_id) follows the Studio confirmation policy. Outputs go to workspace .W.O.F/outputs/ and history. Use image_generate for variations/enhance.',
+    description: 'Process an image_id or workspace path without changing the draft. list shows models and scales. upscale and pixel_snap are free local jobs. SeedVR2 blocksToSwap ranges from 0 to 32 (36 for 7B). Cloud actions require prepare then run(quote_id) with Studio confirmation. Check status or cancel by job_id. Outputs go to .W.O.F/outputs/ and history. For variations or enhance use image_generate. See references/image-tools.md.',
     parameters: Type.Object({
       action: E(['list', 'status', 'upscale', 'cancel', 'pixel_snap', 'prepare', 'run']),
       tool: Type.Optional(E(['cloud_upscale','removeBackground','extractLineArt','toSketch','colorize','fixEmotion','declutter'])),
@@ -332,7 +332,7 @@ export const domainTools = [
     }),
   },
   { name: 'image_generate',
-    description: 'Variations or enhance from one image_id or workspace path; draft unchanged. prepare(operation): variations makes three images from source metadata (current prompts as fallback); enhance uses current prompts/references with magnitude 1–5 or strength/noise 0–1, scale 1/1.5/2, or V5 max=true. Reports prompts, size, count, Anlas and balance; run(quote_id) follows the Studio confirmation policy. status/cancel target this chat\'s run.',
+    description: 'Prepare variations or enhance from one image_id or workspace path without changing the draft. Variations use source metadata with prompt fallback. Enhance uses current prompts and references. Review price and balance before run(quote_id) with Studio confirmation. Status and cancel target this chat. See references/image-tools.md.',
     parameters: Type.Object({
       action: E(['prepare', 'run', 'status', 'cancel']),
       operation: Type.Optional(E(['variations', 'enhance'])),

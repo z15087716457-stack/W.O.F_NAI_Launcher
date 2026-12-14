@@ -7,6 +7,8 @@ void registerStudioAssetLicenses() {
     for (final entry in const {
       'Geist / Geist Mono / Geist Pixel': 'Geist-OFL.txt',
       'HarmonyOS Sans SC': 'HarmonyOS-Sans-LICENSE.txt',
+      'Noto Serif SC': 'NotoSerifSC-OFL.txt',
+      'Cormorant Garamond': 'CormorantGaramond-OFL.txt',
       'Pretendard': 'Pretendard-OFL.txt',
       'Lobe Icons (provider brand assets)': 'LobeIcons-LICENSE.txt',
       'SeedVR (ByteDance-Seed project logo)': 'SeedVR-Logo-LICENSE.txt',

@@ -10,6 +10,7 @@ import '../../../core/services/titlebar_region_service.dart';
 import '../../../core/services/window_material_service.dart';
 import 'window_chrome_layout.dart';
 import '../../ui/kit/ui_scale.dart';
+import '../../ui/kit/ui_text.dart';
 
 /// Borderless window shell: page surfaces reach the top, with a fixed caption
 /// cluster. Existing headers reserve its footprint through WindowChromeScope.
@@ -454,7 +455,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
               if (_tipVisible)
                 Positioned(
                   top: widget.height + 4,
-                  left: 0,
+                  right: 4,
                   child: IgnorePointer(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -467,10 +468,10 @@ class _CaptionButtonState extends State<_CaptionButton> {
                       ),
                       child: Text(
                         widget.tooltip,
-                        style: TextStyle(
-                          fontSize: 11,
+                        style: UiText.sans(
+                          11,
                           color: colorScheme.onInverseSurface,
-                        ),
+                        ).copyWith(decoration: TextDecoration.none),
                       ),
                     ),
                   ),

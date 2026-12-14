@@ -5,17 +5,12 @@ import '../../../data/models/text_studio/scene_html_sanitizer.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import 'text_scene_forge_service.dart';
 
-typedef SceneForgeExecutor =
-    Future<Map<String, dynamic>> Function(
-      SceneForgeRequest request,
-      NaiAgentCancellation cancellation,
-    );
-
 typedef BoardAgentExecutor =
     Future<Map<String, dynamic>> Function({
       required String storyId,
       required String message,
       required NaiAgentCancellation cancellation,
+      SceneForgeRequest? scene,
     });
 
 /// 第三方 Pi `story_gm` 引擎直连工具执行器（`board_agent` 极简双代理沟通 + 严格单故事隔离的 `lorebook_manage`），
@@ -23,6 +18,10 @@ typedef BoardAgentExecutor =
 class TextStoryGmTools {
   TextStoryGmTools({
     required this.storyId,
+    this.proposePicture,
+    this.proposeEnding,
+    this.gameAction,
+    this.proposeGame,
     required TextStory? Function(String storyId) readStory,
     required List<TextLorebookEntry> Function() readLorebooks,
     required void Function(
@@ -45,7 +44,6 @@ class TextStoryGmTools {
     required void Function(TextLorebookEntry updated) updateLorebook,
     required void Function(String id) deleteLorebook,
     BoardAgentExecutor? delegateBoard,
-    SceneForgeExecutor? forgeScene,
     TextScheduledEvent Function(String storyId, TextScheduledEvent event)?
     upsertScheduledEvent,
     int Function(String storyId, {String? eventId})? cancelScheduledEvent,
@@ -80,7 +78,6 @@ class TextStoryGmTools {
        _updateLorebook = updateLorebook,
        _deleteLorebook = deleteLorebook,
        _delegateBoard = delegateBoard,
-       _forgeScene = forgeScene,
        _upsertScheduledEvent = upsertScheduledEvent,
        _cancelScheduledEvent = cancelScheduledEvent,
        _setPendingRollCheck = setPendingRollCheck,
@@ -94,6 +91,11 @@ class TextStoryGmTools {
   static bool _alwaysAlive() => true;
 
   final String storyId;
+  final bool Function(String, String)? proposePicture;
+  final bool Function(String, String)? proposeEnding;
+  final bool Function(String, String)? proposeGame;
+  final Map<String, dynamic> Function(String id, String? command, int quantity)?
+  gameAction;
   final TextStory? Function(String storyId) _readStory;
   final List<TextLorebookEntry> Function() _readLorebooks;
   final void Function(
@@ -117,7 +119,6 @@ class TextStoryGmTools {
   final void Function(TextLorebookEntry updated) _updateLorebook;
   final void Function(String id) _deleteLorebook;
   final BoardAgentExecutor? _delegateBoard;
-  final SceneForgeExecutor? _forgeScene;
   final TextScheduledEvent Function(String storyId, TextScheduledEvent event)?
   _upsertScheduledEvent;
   final int Function(String storyId, {String? eventId})? _cancelScheduledEvent;
@@ -163,7 +164,7 @@ class TextStoryGmTools {
     }
     return switch (name) {
       'board_agent' => _handleBoardAgent(story, params, cancellation),
-      'story_board' => _handleStoryBoard(story, params, cancellation),
+      'story_board' => Future.value(_handleStoryBoard(story, params)),
       'lorebook_manage' => Future.value(_handleLorebookManage(story, params)),
       'schedule_event' => Future.value(_handleScheduleEvent(story, params)),
       'roll_check' => Future.value(_handleRollCheck(story, params)),
@@ -195,8 +196,12 @@ class TextStoryGmTools {
         'board_agent requires a non-empty message.',
       );
     }
+    final target = params['scene'] as Map<String, dynamic>?;
     final result = await delegate(
       storyId: story.id,
+      scene: target == null
+          ? null
+          : SceneForgeRequest.fromParams(target, story),
       message: msg,
       cancellation: cancellation,
     );
@@ -239,18 +244,18 @@ class TextStoryGmTools {
       'summary': card.summary,
       'state': card.sceneState,
       if (card.stateSchema.isNotEmpty) 'state_schema': card.stateSchema,
-      if (card.actionsEmitted.isNotEmpty) 'actions_emitted': card.actionsEmitted,
+      if (card.actionsEmitted.isNotEmpty)
+        'actions_emitted': card.actionsEmitted,
       if (includeVisualSource) 'html': card.html,
     },
     'pinned': card.pinToContext,
     'updated_at': card.updatedAt.toIso8601String(),
   };
 
-  Future<Map<String, dynamic>> _handleStoryBoard(
+  Map<String, dynamic> _handleStoryBoard(
     TextStory story,
     Map<String, dynamic> params,
-    NaiAgentCancellation cancellation,
-  ) async {
+  ) {
     final action = (params['action'] as String? ?? '').trim();
     switch (action) {
       case 'list':
@@ -271,10 +276,7 @@ class TextStoryGmTools {
         }
         final found = story.boardCards.where((c) => c.id == id).firstOrNull;
         if (found == null) {
-          throw NaiAgentToolError(
-            'not_found',
-            'Board card "$id" not found.',
-          );
+          throw NaiAgentToolError('not_found', 'Board card "$id" not found.');
         }
         return naiAgentTextResult({
           'ok': true,
@@ -292,10 +294,7 @@ class TextStoryGmTools {
         }
         final existing = story.boardCards.where((c) => c.id == id).firstOrNull;
         if (existing == null) {
-          throw NaiAgentToolError(
-            'not_found',
-            'Board card "$id" not found.',
-          );
+          throw NaiAgentToolError('not_found', 'Board card "$id" not found.');
         }
         if (!existing.isScene) {
           throw NaiAgentToolError(
@@ -328,63 +327,6 @@ class TextStoryGmTools {
           'state': updated.sceneState,
         });
 
-      case 'build_scene':
-      case 'edit_scene':
-        final isEdit = action == 'edit_scene';
-        final forge = _forgeScene;
-        if (forge == null) {
-          throw const NaiAgentToolError(
-            'unavailable',
-            'Scene Forge subagent is not configured in this runtime.',
-          );
-        }
-        final rawId = (params['id'] as String? ?? '').trim();
-        final rawTitle = (params['title'] as String? ?? '').trim();
-        final id = rawId.isNotEmpty ? rawId : _slugifyCardId(rawTitle);
-        if (id.isEmpty) {
-          throw NaiAgentToolError(
-            'invalid_args',
-            'story_board $action requires id or title.',
-          );
-        }
-        final existing = story.boardCards.where((c) => c.id == id).firstOrNull;
-        final title = rawTitle.isNotEmpty ? rawTitle : (existing?.title ?? id);
-        final briefOrInstr =
-            ((isEdit ? params['instruction'] : params['brief']) ??
-                    params['brief'] ??
-                    params['instruction'] ??
-                    params['content'] ??
-                    '')
-                .toString()
-                .trim();
-        if (briefOrInstr.isEmpty) {
-          throw NaiAgentToolError(
-            'invalid_args',
-            'story_board $action requires ${isEdit ? "instruction" : "brief"}.',
-          );
-        }
-        final rawInit = params['initial_state'] ?? params['state'];
-        final initialState = rawInit is Map
-            ? Map<String, dynamic>.from(rawInit)
-            : const <String, dynamic>{};
-        final pinned = params.containsKey('pinned')
-            ? params['pinned'] != false
-            : (existing?.pinToContext ?? true);
-
-        final contract = await forge(
-          SceneForgeRequest(
-            storyId: story.id,
-            cardId: id,
-            title: title,
-            isEdit: isEdit,
-            briefOrInstruction: briefOrInstr,
-            initialState: initialState,
-            pinned: pinned,
-          ),
-          cancellation,
-        );
-        return naiAgentTextResult(contract);
-
       case 'set_card':
         final rawId = (params['id'] as String? ?? '').trim();
         final rawTitle = (params['title'] as String? ?? '').trim();
@@ -404,8 +346,8 @@ class TextStoryGmTools {
 
         if (kind == TextStoryBoardCardKind.scene) {
           throw const NaiAgentToolError(
-            'use_build_scene',
-            'Do not pass raw scene HTML via set_card. Delegate interactive scenes to story_board(action="build_scene" or "edit_scene") to keep main story context clean.',
+            'use_board_agent',
+            'Use board_agent with message and scene {id, action: "create" or "edit"} for interactive scenes.',
           );
         }
 
@@ -432,8 +374,9 @@ class TextStoryGmTools {
               items = List.unmodifiable(
                 rawTags
                     .map(
-                      (e) =>
-                          e is Map ? (e['text'] ?? '').toString() : e.toString(),
+                      (e) => e is Map
+                          ? (e['text'] ?? '').toString()
+                          : e.toString(),
                     )
                     .map((e) => e.trim())
                     .where((e) => e.isNotEmpty),
@@ -617,7 +560,8 @@ class TextStoryGmTools {
           'ok': true,
           'action': 'reorder',
           'order': [
-            for (final c in refreshed?.boardCards ?? const <TextStoryBoardCard>[])
+            for (final c
+                in refreshed?.boardCards ?? const <TextStoryBoardCard>[])
               c.id,
           ],
         });
@@ -922,7 +866,8 @@ class TextStoryGmTools {
           return naiAgentTextResult({
             'ok': false,
             'reason': 'disabled',
-            'message': 'Proactive world events are disabled by the player for this story.',
+            'message':
+                'Proactive world events are disabled by the player for this story.',
           });
         }
         if (story.proactiveBurstLimitReached) {
@@ -956,7 +901,9 @@ class TextStoryGmTools {
         final label = kind == TextProactiveEventKind.deadline
             ? (rawLabel.isNotEmpty
                   ? rawLabel
-                  : (prompt.length <= 36 ? prompt : '${prompt.substring(0, 35)}…'))
+                  : (prompt.length <= 36
+                        ? prompt
+                        : '${prompt.substring(0, 35)}…'))
             : rawLabel;
         final rawId = (params['id'] as String? ?? '').trim();
         final id = rawId.isNotEmpty
@@ -971,8 +918,10 @@ class TextStoryGmTools {
         final sfxFilter = TextAudioFilter.fromName(
           params['sfx_filter'] as String?,
         );
-        final sfxPan =
-            ((params['sfx_pan'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0);
+        final sfxPan = ((params['sfx_pan'] as num?)?.toDouble() ?? 0.0).clamp(
+          -1.0,
+          1.0,
+        );
         final event = TextScheduledEvent(
           id: id,
           kind: kind,
@@ -1119,6 +1068,36 @@ class TextStoryGmTools {
     Map<String, dynamic> params,
   ) {
     final action = (params['action'] as String? ?? '').trim().toLowerCase();
+    if (action == 'propose') {
+      final brief = params['brief'];
+      final accepted =
+          brief is String && proposeGame?.call(story.id, brief) == true;
+      return naiAgentTextResult({
+        'status': accepted ? 'awaiting-player' : 'unavailable',
+      });
+    }
+    if (action == 'commands' || action == 'perform') {
+      final command = params['command'];
+      final quantity = params['quantity'] ?? 1;
+      if (action == 'perform' &&
+          (command is! String ||
+              command.isEmpty ||
+              quantity is! int ||
+              quantity <= 0)) {
+        throw const NaiAgentToolError(
+          'invalid_arguments',
+          'Provide a command and a positive whole quantity.',
+        );
+      }
+      return naiAgentTextResult(
+        gameAction?.call(
+              story.id,
+              action == 'commands' ? null : command,
+              action == 'commands' ? 1 : quantity,
+            ) ??
+            {'status': 'unavailable'},
+      );
+    }
     final current = story.actionDeck ?? const TextActionDeck();
 
     TextActionDeck saveDeck(TextActionDeck next) {
@@ -1281,17 +1260,21 @@ class TextStoryGmTools {
           final rawCap = (params['capacity'] as num?)?.toInt();
           updatedTab = existing.copyWith(
             title: rawTabTitle.isNotEmpty ? rawTabTitle : null,
-            capacity: params.containsKey('capacity') && rawCap != null && rawCap > 0
+            capacity:
+                params.containsKey('capacity') && rawCap != null && rawCap > 0
                 ? rawCap
                 : null,
             clearCapacity:
-                params.containsKey('capacity') && (rawCap == null || rawCap <= 0),
+                params.containsKey('capacity') &&
+                (rawCap == null || rawCap <= 0),
             items: List.unmodifiable(newItems),
           );
           tabs[existingIdx] = updatedTab;
         } else {
           final rawTabTitle =
-              (params['tab_title'] as String? ?? params['title'] as String? ?? '')
+              (params['tab_title'] as String? ??
+                      params['title'] as String? ??
+                      '')
                   .trim();
           final rawCap = (params['capacity'] as num?)?.toInt();
           updatedTab = TextActionTab(
@@ -1353,9 +1336,7 @@ class TextStoryGmTools {
             : (current.tabs.length == 1
                   ? current.tabs.first.id
                   : _slugifyCardId(
-                      (params['tab_title'] as String? ??
-                              current.title)
-                          .trim(),
+                      (params['tab_title'] as String? ?? current.title).trim(),
                     ));
         if (tabId.isEmpty) {
           throw const NaiAgentToolError(
@@ -1537,6 +1518,26 @@ class TextStoryGmTools {
     TextStory story,
     Map<String, dynamic> params,
   ) {
+    if (params['picture'] case final String subject) {
+      if (params.length != 1) {
+        throw const NaiAgentToolError(
+          'picture',
+          'Submit the composition alone',
+        );
+      }
+      return naiAgentTextResult({
+        'recommended': proposePicture?.call(story.id, subject) ?? false,
+      });
+    }
+    if (params['ending'] case final String ending) {
+      if (params.length != 1 || proposeEnding?.call(story.id, ending) != true) {
+        throw const NaiAgentToolError(
+          'ending',
+          'Submit an allowed ending alone, on an active directed branch.',
+        );
+      }
+      return naiAgentTextResult({'pending': ending.trim()});
+    }
     final updater = _updateStage;
     if (updater == null) {
       throw const NaiAgentToolError(
@@ -1676,10 +1677,11 @@ class TextStoryGmTools {
           parsedBgm = TextSoundBgmState(
             id: resolved,
             vol: ((m['vol'] as num?)?.toDouble() ?? 0.65).clamp(0.05, 1.0),
-            fadeMs: ((m['fade'] as num?)?.toInt() ??
-                    (m['fadeMs'] as num?)?.toInt() ??
-                    1200)
-                .clamp(80, 6000),
+            fadeMs:
+                ((m['fade'] as num?)?.toInt() ??
+                        (m['fadeMs'] as num?)?.toInt() ??
+                        1200)
+                    .clamp(80, 6000),
             loop: m['loop'] != false,
           );
         }
@@ -1703,10 +1705,11 @@ class TextStoryGmTools {
           TextSoundAmbLayer(
             id: resolvedId,
             vol: ((m['vol'] as num?)?.toDouble() ?? 0.60).clamp(0.05, 1.0),
-            fadeMs: ((m['fade'] as num?)?.toInt() ??
-                    (m['fadeMs'] as num?)?.toInt() ??
-                    900)
-                .clamp(60, 6000),
+            fadeMs:
+                ((m['fade'] as num?)?.toInt() ??
+                        (m['fadeMs'] as num?)?.toInt() ??
+                        900)
+                    .clamp(60, 6000),
             filter: TextAudioFilter.fromName(m['filter']?.toString()),
             pan: ((m['pan'] as num?)?.toDouble() ?? 0.0).clamp(-1.0, 1.0),
             pitch: ((m['pitch'] as num?)?.toDouble() ?? 1.0).clamp(0.75, 1.30),

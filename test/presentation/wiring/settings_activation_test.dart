@@ -24,7 +24,14 @@ void main() {
   });
   tearDown(() async {
     container.dispose();
-    await temp.delete(recursive: true);
+    // Windows 在 prompt-history 轮换后偶尔仍持有 workspace.json。
+    try {
+      await temp.delete(recursive: true);
+    } on PathAccessException catch (error) {
+      if (!Platform.isWindows || error.osError?.errorCode != 32) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await temp.delete(recursive: true);
+    }
   });
 
   test('settings deep links preserve aliases and default to overview', () {

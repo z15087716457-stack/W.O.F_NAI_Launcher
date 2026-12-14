@@ -46,10 +46,8 @@ class TextProactiveIcon extends StatelessWidget {
 }
 
 class TextProactiveIconPainter extends TextPixelIconPainter {
-  const TextProactiveIconPainter({
-    required super.iconKey,
-    required super.color,
-  }) : super(fallback: 'timer');
+  const TextProactiveIconPainter({required super.iconKey, required super.color})
+    : super(fallback: 'timer');
 }
 
 /// 方案 B1 · 主动触发消息的极轻无边框眉标（自动继承事件图标、主题色与自定义短签）。
@@ -66,7 +64,8 @@ class TextProactiveBlockEyebrow extends StatelessWidget {
     final label = meta.tag.trim().isNotEmpty
         ? meta.tag.trim()
         : switch (meta.kind) {
-            TextProactiveEventKind.deadline => l.textStudio_proactiveTagDeadline,
+            TextProactiveEventKind.deadline =>
+              l.textStudio_proactiveTagDeadline,
             TextProactiveEventKind.idle => l.textStudio_proactiveTagIdle,
             TextProactiveEventKind.event => l.textStudio_proactiveTagEvent,
           };
@@ -77,7 +76,11 @@ class TextProactiveBlockEyebrow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 5,
         children: [
-          TextProactiveIcon(iconKey: meta.effectiveIcon, size: 12.5, color: tint),
+          TextProactiveIcon(
+            iconKey: meta.effectiveIcon,
+            size: 12.5,
+            color: tint,
+          ),
           Text(
             label,
             style: UiText.sans(11, weight: FontWeight.w500, color: tint),
@@ -493,9 +496,7 @@ class _StripIconButtonState extends State<_StripIconButton> {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final fg = _hover
-        ? (widget.dangerOnHover ? c.error : c.ink)
-        : c.muted;
+    final fg = _hover ? (widget.dangerOnHover ? c.error : c.ink) : c.muted;
     return Tooltip(
       message: widget.tooltip,
       child: MouseRegion(
@@ -595,7 +596,9 @@ class _ProactiveStripBorderPainter extends CustomPainter {
         case TextProactiveFx.beacon:
           final period = urgent ? 0.82 : 1.55;
           final ang = (nowSec / period) * math.pi * 2;
-          final leftGlow = math.pow(math.max(0.0, math.sin(ang)), 1.6).toDouble();
+          final leftGlow = math
+              .pow(math.max(0.0, math.sin(ang)), 1.6)
+              .toDouble();
           final rightGlow = math
               .pow(math.max(0.0, math.sin(ang + math.pi)), 1.6)
               .toDouble();
@@ -670,7 +673,8 @@ class _ProactiveStripBorderPainter extends CustomPainter {
           }
 
         case TextProactiveFx.glitch:
-          final scanX = ((nowSec * (urgent ? 150.0 : 85.0)) % (w + 90.0)) - 45.0;
+          final scanX =
+              ((nowSec * (urgent ? 150.0 : 85.0)) % (w + 90.0)) - 45.0;
           final sg = LinearGradient(
             colors: [
               color.withValues(alpha: 0.0),
@@ -678,7 +682,10 @@ class _ProactiveStripBorderPainter extends CustomPainter {
               color.withValues(alpha: 0.0),
             ],
           ).createShader(Rect.fromLTWH(scanX - 36, 0, 72, h));
-          canvas.drawRect(Rect.fromLTWH(scanX - 36, 0, 72, h), Paint()..shader = sg);
+          canvas.drawRect(
+            Rect.fromLTWH(scanX - 36, 0, 72, h),
+            Paint()..shader = sg,
+          );
 
           final tick = (nowSec * (urgent ? 9.0 : 5.5)).floor();
           final hash = math.sin(tick * 127.1 + 311.7) * 43758.5453;
@@ -769,7 +776,9 @@ class _ProactiveStripBorderPainter extends CustomPainter {
 
 /// 底栏「• 主动」微按钮与锚定浮层（100% 复用 UiSwitch + UiSegmented + Geist 卡片）。
 class TextProactiveControlButton extends StatefulWidget {
+  final bool compact;
   const TextProactiveControlButton({
+    this.compact = false,
     super.key,
     required this.proactiveEnabled,
     required this.idleFallbackEnabled,
@@ -835,14 +844,10 @@ class _TextProactiveControlButtonState
         _anchorKey.currentContext?.findRenderObject() as RenderBox?;
     if (overlayBox == null || triggerBox == null) return;
 
-    final topLeft = triggerBox.localToGlobal(
-      Offset.zero,
-      ancestor: overlayBox,
-    );
+    final topLeft = triggerBox.localToGlobal(Offset.zero, ancestor: overlayBox);
     final overlaySize = overlayBox.size;
     const popWidth = 312.0;
-    final centeredLeft =
-        topLeft.dx + (triggerBox.size.width - popWidth) / 2.0;
+    final centeredLeft = topLeft.dx + (triggerBox.size.width - popWidth) / 2.0;
     final left = centeredLeft
         .clamp(12.0, math.max(12.0, overlaySize.width - popWidth - 12.0))
         .toDouble();
@@ -935,16 +940,17 @@ class _TextProactiveControlButtonState
                     shape: BoxShape.circle,
                   ),
                 ),
-                Text(
-                  label,
-                  style: UiText.sans(
-                    12,
-                    weight: FontWeight.w500,
-                    color: (_hover || _open)
-                        ? c.ink
-                        : (anyOn ? c.muted : c.faint),
+                if (!widget.compact)
+                  Text(
+                    label,
+                    style: UiText.sans(
+                      12,
+                      weight: FontWeight.w500,
+                      color: (_hover || _open)
+                          ? c.ink
+                          : (anyOn ? c.muted : c.faint),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -1063,7 +1069,9 @@ class _ProactiveSettingsPopoverCard extends StatelessWidget {
                           ),
                           const Spacer(),
                           UiSegmented<int>(
-                            key: const Key('text-studio-proactive-idle-seconds'),
+                            key: const Key(
+                              'text-studio-proactive-idle-seconds',
+                            ),
                             values: idleChoices,
                             selected: selectedIdle,
                             height: 26,

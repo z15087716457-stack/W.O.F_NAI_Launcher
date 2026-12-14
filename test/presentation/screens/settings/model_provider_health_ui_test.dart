@@ -1,3 +1,4 @@
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -127,7 +128,7 @@ void main() {
         before.encode(),
       );
       await harness.tapVisible(tester, find.byKey(const Key('service-delete')));
-      await tester.tap(find.widgetWithText(FilledButton, '删除'));
+      await tester.tap(find.widgetWithText(StudioDialogBtn, '删除'));
       await tester.pumpAndSettle();
       final after = container.read(promptAssistantConfigProvider);
       expect(after.providers.single.id, 'local');

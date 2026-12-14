@@ -1,0 +1,38 @@
+{
+  "format": "wof-game/1",
+  "title": "云外药庐",
+  "description": "药庐初开，松风里有人叩门。",
+  "settings": {
+    "name": "落云丸",
+    "price": 27,
+    "stock": 3
+  },
+  "initial": {
+    "sold": 0,
+    "coins": 0
+  },
+  "editors": [
+    {
+      "id": "store",
+      "title": "药柜",
+      "code": [
+        "if(action){",
+        "  const {price,stock}=action.fields",
+        "  if(!(Number.isSafeInteger(+price)&&+price>0&&Number.isSafeInteger(+stock)&&+stock>=0))return {error:'检查单价与存量'}",
+        "  return {state:{...state,price:+price,stock:+stock},label:'重订价牌'}",
+        "}",
+        "return '<article><small>药庐 · 药柜</small><h1>'+escape(state.name)+'</h1><form><label>单价<input name=\"price\" type=\"number\" value=\"'+state.price+'\"></label><label>开张时存量<input name=\"stock\" type=\"number\" value=\"'+state.stock+'\"></label><button data-action=\"save\">重订价牌</button></form></article>'"
+      ]
+    }
+  ],
+  "player": [
+    "const left=settings.stock-state.sold",
+    "if(action){",
+    "  if(action.id!=='serve'||left<=0)return {error:'已售罄'}",
+    "  state.sold++;state.coins+=settings.price",
+    "  state.summary='库存 '+(left-1)+' 枚，柜上 '+state.coins+' 文'",
+    "  return {state,label:'售出一枚'+settings.name}",
+    "}",
+    "return '<article><small>松下问药</small><h1>'+escape(settings.name)+'</h1><p>余 '+left+' 枚 · 柜上 '+state.coins+' 文</p><button data-action=\"serve\" '+(left?'':'disabled')+'>交药收款 · '+settings.price+' 文</button></article>'"
+  ]
+}

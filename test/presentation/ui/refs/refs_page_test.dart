@@ -303,6 +303,14 @@ void main() {
       expect(rec.calls, contains('rename:c03:星海夜光 2'));
     });
 
+    testWidgets('已编码的模型和费用说明紧跟加入按钮', (t) async {
+      await pump(t);
+      expect(t.getBottomLeft(key('refs-insp-actions')).dy,
+          lessThan(t.getTopLeft(key('refs-encoding')).dy));
+      expect(t.getBottomLeft(key('refs-encoding')).dy,
+          lessThan(t.getTopLeft(key('refs-strength')).dy));
+    });
+
     testWidgets('需要重新编码时可以现在编码', (t) async {
       await pump(t, data: RefsFixture.vibe(selectedKey: 'c11'));
       expect(find.text('需重新编码'), findsWidgets);

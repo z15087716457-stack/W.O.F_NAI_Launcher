@@ -23,6 +23,7 @@ AgentViewData _view(
   int revision, {
   String text = '',
   bool hasEarlierHistory = false,
+  bool hide = false,
   AgentRunStatus status = AgentRunStatus.idle,
 }) {
   final d = AgentFixture.view(AgentScene.chat);
@@ -38,6 +39,7 @@ AgentViewData _view(
       pending: const [],
     ),
     thread: thread,
+    concealReplies: hide,
     hasEarlierHistory: hasEarlierHistory,
     status: status,
     shelf: d.shelf,
@@ -94,6 +96,22 @@ ScrollPosition _position(WidgetTester tester) => tester
     .position;
 
 void main() {
+  testWidgets(
+    'A24 concealed replies reveal one turn, leaving the other out of the tree',
+    (tester) async {
+      await _pump(tester, _view([_turn(1), _turn(2)], 1, hide: true));
+      expect(find.text('查看内容'), findsNWidgets(2));
+      expect(find.textContaining('answer', findRichText: true), findsNothing);
+      await tester.tap(find.text('查看内容').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('answer 1', findRichText: true), findsNothing);
+      expect(find.textContaining('answer 2', findRichText: true), findsWidgets);
+      await tester.tap(find.text('重新隐藏'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('answer', findRichText: true), findsNothing);
+    },
+  );
+
   testWidgets('scrolling up loads a page without moving the reading anchor', (
     tester,
   ) async {
@@ -781,7 +799,9 @@ void main() {
 
       final scrollFinder = find.byKey(const Key('agent-thinking-scroll'));
       expect(scrollFinder, findsOneWidget);
-      final scroll = tester.widget<SingleChildScrollView>(scrollFinder).controller!;
+      final scroll = tester
+          .widget<SingleChildScrollView>(scrollFinder)
+          .controller!;
       expect(scroll.position.maxScrollExtent, greaterThan(100));
       expect(scroll.offset, closeTo(scroll.position.maxScrollExtent, 1.0));
 

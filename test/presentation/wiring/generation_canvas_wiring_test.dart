@@ -17,12 +17,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/shortcuts/default_shortcuts.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
+import 'package:nai_launcher/data/models/game_project.dart';
+import 'package:nai_launcher/data/services/work_library_service.dart';
+import 'package:nai_launcher/presentation/providers/work_library_provider.dart';
+
 import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
 import 'package:nai_launcher/data/services/canvas_pin_repository.dart';
 import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
 import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/providers/auth_provider.dart';
+import 'package:nai_launcher/data/providers/auth_provider.dart';
 import 'package:nai_launcher/presentation/providers/canvas_settings_provider.dart';
 import 'package:nai_launcher/presentation/providers/canvas_channel_provider.dart';
 import 'package:nai_launcher/presentation/providers/canvas_channel_feed_provider.dart';
@@ -166,6 +170,13 @@ void main() {
     storage.values[StorageKeys.canvasReducedMotion] = true;
     container = ProviderContainer(
       overrides: [
+        workLibraryProvider.overrideWith((ref) {
+          final library = WorkLibraryService(
+            Directory('${directory.path}/library'),
+          );
+          ref.onDispose(library.close);
+          return library;
+        }),
         emptyTagExpansionOverride,
         groupedCanvasBatchesOverride,
         tipDeckProvider.overrideWithValue(deck),
@@ -211,6 +222,7 @@ void main() {
         child: RepaintBoundary(
           key: boundary,
           child: MaterialApp(
+            debugShowCheckedModeBanner: false,
             locale: language == 'zh_TW'
                 ? const Locale('zh', 'TW')
                 : Locale(language),
@@ -470,6 +482,232 @@ void main() {
     expect(events, isEmpty);
   });
 
+  testWidgets(
+    'A20 the art drawer offers the selected canvas tile and delivers only the checked request',
+    (tester) async {
+      final library = container.read(workLibraryProvider);
+      final second = GameProject.blank('长巷的夜班车与最后一位乘客');
+      library.saveDraft(second);
+      final poster = GameArtBrief(
+        project: second.id,
+        name: '限时通行证',
+        role: ArtRole.cover,
+        width: 500,
+        height: 800,
+      );
+      library.requestArt(poster);
+      final game = GameProject.blank('雾海来信');
+      final scene = game.addScene('渡口');
+      library.saveDraft(game);
+      final backdrop = GameArtBrief(
+        project: game.id,
+        name: '渡口 · 入夜',
+        role: ArtRole.backdrop,
+        target: scene.id,
+        width: 1600,
+        height: 900,
+        note: '暖灯在右，留出左侧水面。',
+      );
+      library.requestArt(
+        GameArtBrief(
+          project: game.id,
+          name: '雾海来信',
+          role: ArtRole.cover,
+          width: 800,
+          height: 1200,
+          note: '一封被雨打湿的信。',
+        ),
+      );
+      library.requestArt(
+        GameArtBrief(
+          project: game.id,
+          name: '航海图',
+          role: ArtRole.resource,
+          width: 600,
+          height: 600,
+          note: '折痕与褪色的铅笔标记。',
+        ),
+      );
+      library.requestArt(backdrop);
+      // Supply local artwork to the same history and selection as a finished canvas tile.
+      final local = (await tester.runAsync(
+        () async => (await rootBundle.load(
+          'assets/works/sea.png',
+        )).buffer.asUint8List(),
+      ))!;
+      final tile = GeneratedImage(
+        id: 'evening',
+        bytes: local,
+        width: 1600,
+        height: 900,
+        generationRunId: 32,
+        batchIndex: 0,
+      );
+      await container
+          .read(canvasChannelNotifierProvider.notifier)
+          .set(
+            container
+                .read(canvasChannelNotifierProvider)
+                .copyWith(
+                  mode: ChannelMode.fixed,
+                  fixed: ChannelTheme.searail,
+                  motion: false,
+                ),
+          );
+      publish(ImageGenerationState(history: [tile]));
+      await pump(tester, fullPage: true, dark: true);
+      await tester.runAsync(
+        () => precacheImage(
+          MemoryImage(local),
+          tester.element(find.byType(GenCanvas)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final draft = container.read(generationParamsNotifierProvider);
+      Finder key(String name) => find.byKey(ValueKey(name));
+      Future<void> click(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> shot(String name) async {
+        // The engine may still be decoding the canvas tile or the submitted artwork.
+        for (var i = 0; i < 80; i++) {
+          if (tester
+              .widgetList<RawImage>(find.byType(RawImage))
+              .every((w) => w.image != null)) {
+            break;
+          }
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        await captureUiuxRegion(
+          tester,
+          find.byKey(boundary),
+          name,
+          Offset.zero & tester.view.physicalSize,
+        );
+      }
+
+      final tray = key('art-tray'), card = key('art-card-${backdrop.id}');
+      final viewport = key('canvas-world-viewport');
+      final height = tester.getSize(viewport).height;
+      expect(tray, findsOneWidget);
+      expect(card, findsNothing);
+      await shot('canvas-inbox');
+      await click(tray);
+      expect(tester.getSize(viewport).height, lessThan(height));
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await shot('canvas-open');
+      final use = key('art-use-${backdrop.id}');
+      expect(use, findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(use);
+        for (
+          var i = 0;
+          i < 200 && !library.artBriefs(game.id).any((b) => b.ready);
+          i++
+        ) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+      });
+      await tester.pumpAndSettle();
+      GameArtBrief read() =>
+          library.artBriefs(game.id).firstWhere((e) => e.id == backdrop.id);
+      final selected = read().selected!;
+      final img = pixels.decodePng(
+        library.artwork(selected).readAsBytesSync(),
+      )!;
+      expect((img.width, img.height), (1600, 900));
+      expect(read().delivered, isNull);
+      await click(key('art-in-batch-${backdrop.id}'));
+      expect(key('art-batch'), findsOneWidget);
+      await click(key('art-in-batch-${backdrop.id}'));
+      expect(key('art-batch'), findsNothing);
+      await click(key('art-in-batch-${backdrop.id}'));
+      await shot('canvas-batch');
+      expect(
+        tester
+            .widget<RawImage>(
+              find.descendant(of: card, matching: find.byType(RawImage)),
+            )
+            .image,
+        isNotNull,
+      );
+      for (final size in [
+        const Size(1250, 820),
+        const Size(1024, 700),
+        const Size(770, 680),
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getRect(viewport).bottom,
+          lessThanOrEqualTo(tester.getRect(tray).top),
+        );
+        expect(
+          tester.getRect(key('art-batch')).right,
+          lessThanOrEqualTo(size.width),
+        );
+        await shot('canvas-batch-${size.width.toInt()}');
+        if (size.width == 770) {
+          final strip = tester.getRect(key('art-strip-${game.id}'));
+          final jobs = library.artBriefs(game.id);
+          final middle = key('art-card-${jobs[1].id}');
+          final last = key('art-card-${jobs.last.id}');
+          void fullyVisible(Finder f) {
+            final rect = tester.getRect(f);
+            expect(rect.left, greaterThanOrEqualTo(strip.left));
+            expect(rect.right, lessThanOrEqualTo(strip.right));
+          }
+
+          fullyVisible(card);
+          expect(tester.getRect(card).left, strip.left);
+          expect(tester.getRect(middle).right, strip.right);
+          await click(key('art-tray-next'));
+          fullyVisible(last);
+          expect(tester.getRect(last).right, strip.right);
+          expect(tester.getRect(middle).left, strip.left);
+          await shot('canvas-end-770');
+          await click(key('art-tray-prev'));
+          fullyVisible(card);
+          await click(key('art-projects'));
+          await shot('canvas-projects-770');
+          await click(key('art-project-${second.id}'));
+          expect(key('art-batch'), findsNothing);
+          fullyVisible(key('art-card-${poster.id}'));
+          expect(key('art-tray-next'), findsNothing);
+          await click(key('art-projects'));
+          await click(key('art-project-${game.id}'));
+          fullyVisible(card);
+          expect(key('art-batch'), findsOneWidget);
+        }
+      }
+      tester.view.physicalSize = const Size(1600, 1000);
+      await tester.pumpAndSettle();
+      await click(key('art-batch'));
+      expect(read().delivered, selected);
+      expect(library.artBriefs(second.id).single.delivered, isNull);
+      expect(
+        library.artBriefs(game.id).where((e) => e.delivered != null),
+        hasLength(1),
+      );
+      expect(library.draft(game.id).scenes.single.art, isNull);
+      expect(container.read(generationParamsNotifierProvider), draft);
+      await shot('canvas-delivered');
+      await click(tray);
+      expect(tester.getSize(viewport).height, height);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('首张出图前保留同一背景和画布，出图后欢迎内容退场', (tester) async {
     publish(const ImageGenerationState());
     await pump(tester, fullPage: true);
@@ -710,6 +948,8 @@ void main() {
     final element = tester.element(tile);
     await tester.tap(find.byKey(const Key('gen-display')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('gen-channel-details')));
+    await tester.pumpAndSettle();
     final section = tester.widget<ChannelSettingsSection>(
       find.byType(ChannelSettingsSection),
     );
@@ -827,6 +1067,8 @@ void main() {
         expect(tester.takeException(), isNull);
         await capture(tester, 'channel-$language-$dark-canvas');
         await tester.tap(find.byKey(const Key('gen-display')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('gen-channel-details')));
         await tester.pumpAndSettle();
         expect(
           tester.getSize(find.byKey(const Key('gen-display-popover'))).width,
@@ -1131,9 +1373,7 @@ void main() {
         .read(simpleOutputViewerNotifierProvider.notifier)
         .setSimple(true);
     await tester.pumpAndSettle();
-    final simpleStage = find.byKey(
-      const ValueKey('gen-panel-backdrop-stage'),
-    );
+    final simpleStage = find.byKey(const ValueKey('gen-panel-backdrop-stage'));
     expect(simpleStage, findsOneWidget);
     expect(
       find.ancestor(of: simpleStage, matching: find.byType(ImageFiltered)),

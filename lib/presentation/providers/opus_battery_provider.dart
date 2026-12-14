@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/user/user_subscription.dart';
 import '../../data/services/opus_battery_history.dart';
-import 'auth_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import 'share_image_settings_provider.dart';
 import 'subscription_provider.dart';
 

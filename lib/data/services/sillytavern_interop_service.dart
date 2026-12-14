@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
+import '../models/game_world.dart';
 import '../models/text_studio/text_studio_models.dart';
 
 /// 酒馆角色卡导入结果（CCv2 / CCv3 PNG、`.charx` ZIP 或独立 JSON）。
@@ -113,7 +114,11 @@ class SillyTavernInteropService {
       b[7] == 0x0A;
 
   static bool _isZip(Uint8List b) =>
-      b.length >= 4 && b[0] == 0x50 && b[1] == 0x4B && b[2] == 0x03 && b[3] == 0x04;
+      b.length >= 4 &&
+      b[0] == 0x50 &&
+      b[1] == 0x4B &&
+      b[2] == 0x03 &&
+      b[3] == 0x04;
 
   static ({String jsonText, bool isV3}) _extractPngCardJson(Uint8List bytes) {
     final bd = ByteData.sublistView(bytes);
@@ -179,7 +184,9 @@ class SillyTavernInteropService {
     String decodeB64Json(String raw) {
       final trimmed = raw.trim();
       if (trimmed.startsWith('{')) return trimmed;
-      final normalized = base64.normalize(trimmed.replaceAll(RegExp(r'\s+'), ''));
+      final normalized = base64.normalize(
+        trimmed.replaceAll(RegExp(r'\s+'), ''),
+      );
       return utf8.decode(base64.decode(normalized));
     }
 
@@ -200,7 +207,8 @@ class SillyTavernInteropService {
 
   static bool _isUnsafeZipPath(String rawName) {
     final normalized = rawName.replaceAll('\\', '/');
-    if (normalized.startsWith('/') || RegExp(r'^[a-zA-Z]:').hasMatch(normalized)) {
+    if (normalized.startsWith('/') ||
+        RegExp(r'^[a-zA-Z]:').hasMatch(normalized)) {
       return true;
     }
     final parts = normalized.split('/');
@@ -213,7 +221,9 @@ class SillyTavernInteropService {
   }) {
     final archive = ZipDecoder().decodeBytes(bytes, verify: false);
     if (archive.length > _maxArchiveFiles) {
-      throw const FormatException('CharX archive exceeds 200 files safety limit');
+      throw const FormatException(
+        'CharX archive exceeds 200 files safety limit',
+      );
     }
     var totalUncompressed = 0;
     ArchiveFile? cardFile;
@@ -274,7 +284,8 @@ class SillyTavernInteropService {
       }
     }
     ArchiveFile? coverEntry;
-    if (preferredAssetPath != null && assetFiles.containsKey(preferredAssetPath)) {
+    if (preferredAssetPath != null &&
+        assetFiles.containsKey(preferredAssetPath)) {
       coverEntry = assetFiles[preferredAssetPath];
     } else {
       for (final kv in assetFiles.entries) {
@@ -289,16 +300,19 @@ class SillyTavernInteropService {
     }
     if (coverEntry != null) {
       final raw = coverEntry.content;
-      coverBytes = raw is Uint8List ? raw : Uint8List.fromList(raw as List<int>);
-      final ext = p.extension(coverEntry.name).replaceFirst('.', '').toLowerCase();
+      coverBytes = raw is Uint8List
+          ? raw
+          : Uint8List.fromList(raw as List<int>);
+      final ext = p
+          .extension(coverEntry.name)
+          .replaceFirst('.', '')
+          .toLowerCase();
       if (ext.isNotEmpty) coverExt = ext;
     }
 
     final skippedAssets = assetFiles.length - (coverEntry != null ? 1 : 0);
     final extraWarnings = skippedAssets > 0
-        ? <String>[
-            'CharX 压缩包内其余 $skippedAssets 项非封面内嵌资产未自动提取，可在设定库中按需手动导入',
-          ]
+        ? <String>['CharX 压缩包内其余 $skippedAssets 项非封面内嵌资产未自动提取，可在设定库中按需手动导入']
         : const <String>[];
 
     return _mapCardJson(
@@ -355,7 +369,8 @@ class SillyTavernInteropService {
     }
 
     final sysPrompt = ((data['system_prompt'] as String?) ?? '').trim();
-    final postHist = ((data['post_history_instructions'] as String?) ?? '').trim();
+    final postHist = ((data['post_history_instructions'] as String?) ?? '')
+        .trim();
     final directorParts = <String>[
       if (sysPrompt.isNotEmpty) sysPrompt,
       if (postHist.isNotEmpty) postHist,
@@ -511,6 +526,33 @@ class SillyTavernInteropService {
   }
 
   /// 兼容解析 SillyTavern World Info `.json`（`entries` Map 或 List）与 W.O.F / NAI `.lorebook`。
+  static ({String name, GameWorld world}) readBook(
+    String raw, {
+    required String Function() idGenerator,
+  }) {
+    final data = jsonDecode(raw);
+    final meta = data is Map<String, dynamic>
+        ? data
+        : const <String, dynamic>{};
+    final entries = _parseLoreEntriesRaw(
+      data is List ? data : meta['entries'] ?? meta['lorebook'],
+      idGenerator: idGenerator,
+    );
+    return (
+      name: (meta['name'] as String? ?? '').trim(),
+      world: GameWorld(
+        entries: entries,
+        categories: LorebookCategories.normalizeList(
+          (meta['categories'] as List? ?? const []).whereType<String>(),
+        ),
+        icons: LorebookCategories.normalizeIconMap(
+          Map<String, String>.from(meta['categoryIcons'] ?? {}),
+        ),
+        actorCategory: meta['actorCategory'] ?? '角色',
+      ),
+    );
+  }
+
   static List<TextLorebookEntry> parseWorldInfoJson(
     String rawJson, {
     required String Function() idGenerator,
@@ -556,6 +598,8 @@ class SillyTavernInteropService {
       // Merge SillyTavern/CCv3 extensions cleanly into flat map for TextLorebookEntry.fromJson
       final merged = <String, dynamic>{
         ...raw,
+        // The receiving library assigns IDs and owns local artwork.
+        'id': '', 'illustration': null,
         if (!raw.containsKey('caseSensitive') &&
             !raw.containsKey('case_sensitive') &&
             (ext.containsKey('case_sensitive') ||
@@ -648,11 +692,7 @@ class SillyTavernInteropService {
         if (e.highlightInProse != null) 'highlightInProse': e.highlightInProse,
       };
     }
-    return {
-      'name': name,
-      'entries': entriesMap,
-      'recursiveScanning': true,
-    };
+    return {'name': name, 'entries': entriesMap, 'recursiveScanning': true};
   }
 
   /// 解析 SillyTavern Chat Completion Preset `.json` → 第三方模块化 Pi 静态预设。
@@ -742,7 +782,9 @@ class SillyTavernInteropService {
       final isDepthInject = (pObj['injection_position'] as num?)?.toInt() == 1;
       final depth = (pObj['injection_depth'] as num?)?.toInt() ?? 0;
       var enabled = item.enabledOverride ?? (pObj['enabled'] != false);
-      var finalName = rawName.isNotEmpty ? rawName : (id.isNotEmpty ? id : '模块');
+      var finalName = rawName.isNotEmpty
+          ? rawName
+          : (id.isNotEmpty ? id : '模块');
       if (isDepthInject) {
         downgradedDepth++;
         enabled = false;

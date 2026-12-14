@@ -15,7 +15,7 @@ import 'package:nai_launcher/presentation/providers/rag_provider.dart';
 import 'package:nai_launcher/presentation/providers/gallery_rag_query_provider.dart';
 import 'package:nai_launcher/presentation/widgets/gallery/gallery_rag_search_menu.dart';
 import 'package:nai_launcher/core/tag_expansion/local_tag_expansion_service.dart';
-import 'package:nai_launcher/core/tag_expansion/tag_expansion_providers.dart';
+import 'package:nai_launcher/presentation/providers/local_tag_expansion_provider.dart';
 import 'package:nai_launcher/data/models/gallery/gallery_category.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_filter_service.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_sort.dart';

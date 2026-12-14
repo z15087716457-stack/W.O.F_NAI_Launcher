@@ -365,6 +365,136 @@ void main() {
       }
     });
 
+    for (final seed in [false, true]) {
+      test(
+        'protects damaged lorebooks during load and edit (seed=$seed)',
+        () async {
+          if (!seed) await storage.loadAll();
+          final file = File(
+            '${await storage.resolveRootDirPath()}/lorebooks.json',
+          );
+          const raw = '{"entries":[{"id":"prior"';
+          await file.writeAsString(raw);
+          final controller = TextStudioController(
+            storage: storage,
+            api: _FakeTextApi([]),
+            readExternalApiKey: (_) async => null,
+            readAvailableModels: () => const [],
+          );
+          addTearDown(controller.dispose);
+          await controller.ensureLoaded();
+          expect(controller.state.loaded, isTrue);
+          expect(controller.state.errorMessage, contains('lorebooks.json'));
+          expect(await file.readAsString(), raw);
+          controller.addLorebook(name: 'Another', keys: ['a'], content: 'b');
+          await storage.saveReadingPrefs(const TextReadingPrefs());
+          await storage.flush();
+          expect(storage.saveStatus.value.failed, 'lorebooks.json');
+          expect(await file.readAsString(), raw);
+
+          await file.writeAsString('[]');
+          await storage.loadAll();
+          await storage.saveLorebooks(controller.state.lorebooks);
+          await storage.flush();
+          expect(storage.saveStatus.value.failed, isEmpty);
+          expect(await file.readAsString(), contains('Another'));
+        },
+      );
+    }
+
+    test(
+      'restoring the previous good bytes re-enables writes after reload',
+      () async {
+        final controller = TextStudioController(
+          storage: storage,
+          api: _FakeTextApi([]),
+          readExternalApiKey: (_) async => null,
+          readAvailableModels: () => const [],
+        );
+        addTearDown(controller.dispose);
+        await controller.ensureLoaded();
+        final file = File(
+          '${await storage.resolveRootDirPath()}/lorebooks.json',
+        );
+        final good = await file.readAsBytes();
+        await file.writeAsString('[{}, null]');
+        expect(await controller.reloadFromDisk(), isTrue);
+        expect(controller.state.errorMessage, contains('lorebooks.json'));
+        await file.writeAsBytes(good);
+        expect(await controller.reloadFromDisk(), isTrue);
+        expect(controller.state.errorMessage, isNull);
+        expect(storage.saveStatus.value.failed, isEmpty);
+        await storage.saveLorebooks(controller.state.lorebooks);
+      },
+    );
+
+    test('all stores preserve malformed bytes and recover independently', () async {
+      await storage.loadAll();
+      final root = await storage.resolveRootDirPath();
+      final saves = <String, Future<void> Function()>{
+        'stories.json': () => storage.saveStories([]),
+        'story_folders.json': () => storage.saveFolders([]),
+        'codex_folders.json': () => storage.saveCodexFolders([]),
+        'lorebooks.json': () => storage.saveLorebooks([]),
+        'lorebook_groups.json': () => storage.saveLorebookGroups([]),
+        'general_assets.json': () => storage.saveGeneralAssets(TextGeneralAssetPool.empty),
+        'personas.json': () => storage.savePersonas([]),
+        'regex_rules.json': () => storage.saveRegexRules([]),
+        'director_macros.json': () => storage.saveDirectorMacros([]),
+        'prefs.json': () => storage.saveReadingPrefs(const TextReadingPrefs()),
+        'presets.json': () => storage.saveCustomPresets([]),
+        'scenarios.json': () => storage.saveCustomScenarios([]),
+      };
+      expect(saves.keys.toSet(), TextStudioStorageService.watchedJsonFiles);
+      final originals = <String,List<int>>{};
+      const bad = [0xff, 0x7b, 0x00];
+      for (final entry in saves.entries) {
+        await entry.value();
+        final file = File('$root/${entry.key}');
+        originals[entry.key] = await file.readAsBytes();
+        await file.writeAsBytes(bad);
+      }
+      expect((await storage.loadAll()).failedStores, hasLength(saves.length));
+      final backup = await storage.backupUnreadableFiles();
+      for (final entry in saves.entries) {
+        await expectLater(entry.value(), throwsA(isA<FileSystemException>()));
+        final file = File('$root/${entry.key}');
+        expect(await file.readAsBytes(), bad);
+        expect(await File('${backup.path}/${entry.key}').readAsBytes(), bad);
+        await file.writeAsBytes(originals[entry.key]!);
+      }
+      final snapshot = await storage.loadAll();
+      expect(snapshot.failedStores, isEmpty);
+      expect(snapshot.stories, isEmpty);
+      expect(snapshot.lorebooks, isEmpty);
+      for (final save in saves.values) {
+        await save();
+      }
+      await storage.flush();
+      expect(storage.saveStatus.value.failed, isEmpty);
+    });
+
+    test(
+      'save indicator tracks failed writes until a successful retry',
+      () async {
+        await storage.loadAll();
+        final tmp = Directory(
+          '${await storage.resolveRootDirPath()}/prefs.json.tmp',
+        );
+        await tmp.create();
+        final save = storage.saveReadingPrefs(const TextReadingPrefs());
+        expect(storage.saveStatus.value.saving, isTrue);
+        await expectLater(save, throwsA(isA<FileSystemException>()));
+        await storage.flush();
+        expect(storage.saveStatus.value, (saving: false, failed: 'prefs.json'));
+        await tmp.delete();
+        await storage.retryFailedWrites();
+        expect(await File('${await storage.resolveRootDirPath()}/prefs.json').exists(), isTrue);
+        await storage.flush();
+        expect(storage.saveStatus.value, (saving: false, failed: ''));
+      },
+    );
+
     test('loads defaults, persists turns, retries branches, edits and rewinds', () async {
       final api = _FakeTextApi([
         ['铁门后', '传来水声。'],

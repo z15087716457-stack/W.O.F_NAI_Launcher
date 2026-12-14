@@ -2,7 +2,7 @@ import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/auth/saved_account.dart';
-import '../../providers/auth_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../../ui/kit/ui_studio_dialog.dart';
 
 class AccountCredentialsDialog extends ConsumerStatefulWidget {

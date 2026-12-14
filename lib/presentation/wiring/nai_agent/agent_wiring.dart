@@ -23,7 +23,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../prompt_assistant/models/prompt_task_definitions.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
-import '../../providers/auth_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../../providers/director_tools_notifier.dart';
 import '../../providers/generation/cloud_upscale_provider.dart';
 import '../../providers/generation/image_workflow_controller.dart';
@@ -34,6 +34,7 @@ import '../../providers/krita/bridge_draft_snapshot.dart';
 import '../../providers/nai_agent/nai_agent_generation_approvals.dart';
 import '../../providers/nai_agent/nai_agent_image_approvals.dart';
 import '../../providers/nai_agent/nai_agent_model_provider.dart';
+import '../../providers/tips_provider.dart';
 import '../../providers/nai_agent/nai_agent_chatgpt_provider.dart';
 import '../../providers/nai_agent/nai_agent_questions.dart';
 import '../../providers/nai_agent/nai_agent_quick_messages.dart';
@@ -90,6 +91,7 @@ ImageProvider _agentMentionThumb(Uint8List bytes) => bytes.isEmpty
         height: 256,
         policy: ResizeImagePolicy.fit,
       );
+
 class AgentWiring extends ConsumerStatefulWidget {
   const AgentWiring({super.key});
   @override
@@ -263,6 +265,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
   @override
   void initState() {
     super.initState();
+    ref.read(tipJournalProvider).visit(TipSurface.agent);
     WidgetsBinding.instance.addObserver(this);
     final controller = ref.read(naiAgentControllerProvider);
     unawaited(
@@ -797,7 +800,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
       );
     }
     if (ref.exists(promptBlockLibraryNotifierProvider)) {
-      final blockLib = ref.watch(promptBlockLibraryNotifierProvider).valueOrNull;
+      final blockLib = ref
+          .watch(promptBlockLibraryNotifierProvider)
+          .valueOrNull;
       final recentIds =
           ref.watch(blocksPreferencesProvider).valueOrNull?.recentIds ??
           const <String>[];
@@ -1482,6 +1487,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
+          workRole: AgentWorkRole.image,
           headerMark: const AgentStatusMarkWiring(),
           readBlock: (id) {
             final block = ref

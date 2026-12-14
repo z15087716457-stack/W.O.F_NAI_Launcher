@@ -12,7 +12,7 @@ import 'package:nai_launcher/core/autocomplete/completion_models.dart';
 import 'package:nai_launcher/core/autocomplete/prompt_autocomplete_controller.dart';
 import 'package:nai_launcher/core/tag_expansion/tag_semantics_repository.dart';
 import 'package:nai_launcher/core/utils/tag_normalizer.dart';
-import 'package:nai_launcher/core/wiki/auto_tag_translation_controller.dart';
+import 'package:nai_launcher/presentation/providers/auto_tag_translation_controller.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/app_theme.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_scale.dart';

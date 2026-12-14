@@ -179,10 +179,17 @@ class NavPanel extends StatelessWidget {
                         ),
                       ),
                     ),
-                    for (final (idx, tp) in NavTextPage.values.indexed) ...[
-                      if (idx == 2)
+                    for (final (idx, tp)
+                        in NavTextPage.destinations.indexed) ...[
+                      if (idx == 2 || idx == 4 || tp == NavTextPage.statistics)
                         Container(
-                          key: const Key('main-nav-panel-text-line'),
+                          key: Key(
+                            idx == 4
+                                ? 'main-nav-panel-text-resources-line'
+                                : idx == 2
+                                ? 'main-nav-panel-text-line'
+                                : 'main-nav-panel-text-statistics-line',
+                          ),
                           height: 1,
                           margin: const EdgeInsets.fromLTRB(10, 6, 10, 6),
                           color: c.line,

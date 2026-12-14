@@ -227,6 +227,11 @@ class NaiAgentQuestions extends ChangeNotifier {
   }
 }
 
+// The same child can be called by its parent or through the dock.
+final subagentApprovalsProvider = ChangeNotifierProvider<NaiAgentQuestions>(
+  (ref) => NaiAgentQuestions(),
+);
+
 final naiAgentQuestionsProvider = ChangeNotifierProvider<NaiAgentQuestions>(
   (ref) => NaiAgentQuestions(),
 );

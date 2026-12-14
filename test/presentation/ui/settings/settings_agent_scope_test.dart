@@ -18,16 +18,46 @@ import 'settings_test_harness.dart';
 void main() {
   setUpAll(loadStudioCaptureFonts);
 
-  test('storyGmDefaultSystemPromptFor uses pure narrative GM guidance without image prompt jargon', () {
-    final zh = storyGmDefaultSystemPromptFor(AppLanguage.simplifiedChinese);
-    final en = storyGmDefaultSystemPromptFor(AppLanguage.english);
-    expect(zh, contains('board_agent'));
-    expect(zh, contains('lorebook_manage'));
-    expect(zh, isNot(contains('nai-prompt')));
-    expect(en, contains('board_agent'));
-    expect(en, contains('lorebook_manage'));
-    expect(en, isNot(contains('nai-prompt')));
-  });
+  test(
+    'GM defaults preserve inline cues, interaction hooks and asset deltas',
+    () {
+      final zh = storyGmDefaultSystemPromptFor(AppLanguage.simplifiedChinese);
+      final en = storyGmDefaultSystemPromptFor(AppLanguage.english);
+      for (final prompt in [zh, en]) {
+        for (final tag in [
+          'pace',
+          'pause',
+          'tx',
+          'say',
+          'bgm',
+          'amb',
+          'sfx',
+          'bg',
+          'cue',
+          'expr',
+        ]) {
+          expect(prompt, contains('<$tag '));
+        }
+        for (final entry in [
+          '<ooc_chat>',
+          '<proactive_event>',
+          '<roll_result>',
+          'board_agent',
+          'lorebook_manage',
+          'schedule_event',
+          'roll_check',
+          'deck_manage',
+          'story_stage',
+          'codemode',
+        ]) {
+          expect(prompt, contains(entry));
+        }
+        expect(prompt, isNot(contains('nai-prompt')));
+      }
+      expect(zh, contains('省略表示未变'));
+      expect(en, contains('Omission means unchanged'));
+    },
+  );
 
   testWidgets('SettingsAgentPage renders Image/Text scope switcher in image scope and hides Story GM prompt', (
     tester,

@@ -2,6 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../core/utils/localization_extension.dart';
+import '../kit/ui_controls.dart';
+import '../kit/ui_lib_controls.dart';
+import '../kit/ui_glyph.dart';
+import '../kit/ui_menu.dart';
+import '../kit/ui_anchored_menu.dart';
+import 'rp_controls.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_text.dart';
@@ -46,18 +53,26 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
   var _tab = _VisualPanelTab.persons;
   String? _selectedLiveEntityId;
 
+  bool get _withMedia =>
+      (widget.effectiveBackdrops?.isNotEmpty ?? false) ||
+      widget.story.hasAnyVisualStageAssets(
+        widget.personas,
+        lorebookGroups: widget.lorebookGroups,
+      );
+
   @override
   void initState() {
     super.initState();
-    _expanded = widget.story.hasAnyVisualStageAssets(widget.personas);
+    _expanded = _withMedia;
   }
 
   @override
   void didUpdateWidget(covariant TextStudioVisualPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.story.id != widget.story.id) {
-      _expanded = widget.story.hasAnyVisualStageAssets(widget.personas);
+      _expanded = _withMedia;
       _selectedLiveEntityId = null;
+      _tab = _VisualPanelTab.persons;
     }
   }
 
@@ -76,170 +91,223 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
   Future<void> _openCreateEntityDialog({
     required TextStageEntityKind initialKind,
   }) async {
-    final c = context.ui;
+    final l = context.l10n;
     final reduceAnimations = studioDialogReduceAnimations(context);
     final nameCtrl = TextEditingController();
     final idCtrl = TextEditingController();
     var kind = initialKind;
     var layered = false;
-    TextStageSlot? slot;
-    var scale = initialKind == TextStageEntityKind.giant ? 1.45 : 1.0;
-    var flip = false;
 
     final created = await showStudioDialog<TextStageEntity>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => StudioDialogFrame(
-          width: 448,
+          width: 420,
+          glyph: initialKind == TextStageEntityKind.person
+              ? UiGlyphs.userPlus
+              : UiGlyphs.box,
           title: initialKind == TextStageEntityKind.person
-              ? '新建角色立绘'
-              : '新建道具 / 实体',
+              ? l.rpStageNewPerson
+              : l.rpStageNewProp,
           body: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
+              spacing: 14,
               children: [
                 StudioField(
-                  label: '实体名称',
-                  trailing: '如 阿柊 / 旧无线电',
+                  label: l.rpStageLabel,
                   child: StudioTextField(
                     controller: nameCtrl,
                     autofocus: true,
-                    hint: '输入实体显示名',
+                    onChanged: (_) => setModal(() {}),
                   ),
                 ),
                 StudioField(
-                  label: '调用 ID',
-                  trailing: '留空自动生成',
+                  label: l.roleStageId,
                   child: StudioTextField(
                     controller: idCtrl,
                     mono: true,
-                    hint: 'ahiu / radio / titan',
+                    hint: l.roleAuto,
                   ),
                 ),
-                StudioField(
-                  label: '类型',
-                  child: studioSegmented<TextStageEntityKind>(
-                    values: TextStageEntityKind.values,
-                    selected: kind,
-                    height: 30,
-                    labelOf: (k) => k.labelZh,
-                    onChanged: (k) => setModal(() {
-                      kind = k;
-                      if (k == TextStageEntityKind.giant) {
-                        scale = 1.45;
-                        layered = false;
-                      } else if (k == TextStageEntityKind.prop) {
-                        scale = 1.0;
-                        layered = false;
-                      } else {
-                        scale = 1.0;
-                      }
-                    }),
-                  ),
+                UiSegmented<TextStageEntityKind>(
+                  values: TextStageEntityKind.values,
+                  selected: kind,
+                  expand: true,
+                  height: 30,
+                  itemPadding: 5,
+                  labelOf: (k) => switch (k) {
+                    TextStageEntityKind.person => l.roleCast,
+                    TextStageEntityKind.prop => l.roleProp,
+                    TextStageEntityKind.giant => l.roleGiant,
+                  },
+                  onChanged: (k) => setModal(() => kind = k),
                 ),
                 if (kind == TextStageEntityKind.person)
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'Galgame 身体 + 头部表情分层结构',
-                      style: UiText.sans(12, color: c.ink),
-                    ),
-                    subtitle: Text(
-                      '开启后可分别上传同画布身体图与透明头部表情图，自由组合换装与表情。',
-                      style: UiText.sans(10.5, color: c.muted),
-                    ),
-                    value: layered,
-                    onChanged: (v) => setModal(() => layered = v),
+                  _layerMode(
+                    layered,
+                    (value) => setModal(() => layered = value),
                   ),
-                _SlotPickerRow(
-                  value: slot,
-                  onChanged: (s) => setModal(() => slot = s),
-                ),
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    '默认水平镜像朝向（flip）',
-                    style: UiText.sans(12, color: c.ink),
-                  ),
-                  subtitle: Text(
-                    '适合侧面立绘互相对峙；演出中 GM 也可随时通过 flip 动态转向。',
-                    style: UiText.sans(10.5, color: c.muted),
-                  ),
-                  value: flip,
-                  onChanged: (v) => setModal(() => flip = v),
-                ),
               ],
             ),
           ),
           actions: [
             StudioDialogBtn(
-              label: '取消',
+              label: l.common_cancel,
               onPressed: () => Navigator.pop(ctx),
             ),
             StudioDialogBtn(
-              label: '创建并配置图片',
+              label: l.rpStageCreation,
               tone: StudioDialogBtnTone.primary,
-              onPressed: () {
-                final name = nameCtrl.text.trim();
-                if (name.isEmpty) return;
-                final rawId = idCtrl.text.trim();
-                final baseId = rawId.isNotEmpty
-                    ? _slugify(rawId, kind.name)
-                    : _slugify(name, kind.name);
-                final existingIds = {
-                  for (final e in widget.story.stageEntities) e.id,
-                  if (rawId.isEmpty)
-                    for (final e in widget.story.resolveEffectiveStageEntities(
-                      widget.personas,
-                    ))
-                      e.id,
-                };
-                var id = baseId;
-                var suffix = 2;
-                while (existingIds.contains(id)) {
-                  id = '${baseId}_$suffix';
-                  suffix++;
-                }
-                Navigator.pop(
-                  ctx,
-                  TextStageEntity(
-                    id: id,
-                    name: name,
-                    kind: kind,
-                    layered: kind == TextStageEntityKind.person && layered,
-                    defaultSlot: slot,
-                    defaultScale: scale,
-                    defaultFlip: flip,
-                  ),
-                );
-              },
+              onPressed: nameCtrl.text.trim().isEmpty
+                  ? null
+                  : () {
+                      final name = nameCtrl.text.trim();
+                      final rawId = idCtrl.text.trim();
+                      final baseId = rawId.isNotEmpty
+                          ? _slugify(rawId, kind.name)
+                          : _slugify(name, kind.name);
+                      final existingIds = {
+                        for (final e in widget.story.stageEntities) e.id,
+                        if (rawId.isEmpty)
+                          for (final e
+                              in widget.story.resolveEffectiveStageEntities(
+                                widget.personas,
+                                lorebookGroups: widget.lorebookGroups,
+                              ))
+                            e.id,
+                      };
+                      var id = baseId;
+                      var suffix = 2;
+                      while (existingIds.contains(id)) {
+                        id = '${baseId}_$suffix';
+                        suffix++;
+                      }
+                      Navigator.pop(
+                        ctx,
+                        TextStageEntity(
+                          id: id,
+                          name: name,
+                          kind: kind,
+                          layered:
+                              kind == TextStageEntityKind.person && layered,
+
+                          defaultScale: kind == TextStageEntityKind.giant
+                              ? 1.45
+                              : 1,
+                        ),
+                      );
+                    },
             ),
           ],
         ),
       ),
     );
-    disposeAfterStudioDialog(
-      [nameCtrl, idCtrl],
-      reduceAnimations: reduceAnimations,
-    );
+    disposeAfterStudioDialog([
+      nameCtrl,
+      idCtrl,
+    ], reduceAnimations: reduceAnimations);
 
     if (created != null && mounted) {
+      setState(
+        () => _tab = created.kind == TextStageEntityKind.person
+            ? _VisualPanelTab.persons
+            : _VisualPanelTab.props,
+      );
       widget.actions.onUpsertStageEntity?.call(created);
       await _openEntityEditorDialog(created);
     }
   }
 
+  Widget _layerMode(bool layered, ValueChanged<bool> select) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        UiSegmented<bool>(
+          values: const [false, true],
+          selected: layered,
+          expand: true,
+          itemPadding: 5,
+          labelOf: (value) => value ? l.rpStageBind : l.roleFlats,
+          onChanged: select,
+        ),
+        if (layered)
+          Text(
+            l.rpStageBindHint,
+            style: UiText.sans(11.5, color: context.ui.muted),
+          ),
+      ],
+    );
+  }
+
+  Widget _preview(TextStageEntity entity) {
+    final files = entity.resolveRenderFiles();
+    final body = files.bodyFile == null
+        ? null
+        : widget.imageResolver?.call(widget.story.id, files.bodyFile!);
+    if (body == null) return const SizedBox.shrink();
+    final head = files.headFile == null
+        ? null
+        : widget.imageResolver?.call(widget.story.id, files.headFile!);
+    final person = entity.kind == TextStageEntityKind.person;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        height: 190,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const TextStageCheckerboard(),
+            Align(
+              alignment: person ? Alignment.bottomCenter : Alignment.center,
+              child: SizedBox(
+                width: 186,
+                height: person ? 176 : 152,
+                child: StagePortraitPreview(
+                  entity: entity,
+                  body: body,
+                  head: head,
+                ),
+              ),
+            ),
+            if (person)
+              Positioned(
+                right: 10,
+                bottom: 10,
+                child: Container(
+                  width: 72,
+                  height: 84,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: context.ui.raised,
+                    border: Border.all(color: context.ui.line),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: StagePortraitPreview(
+                    entity: entity,
+                    body: body,
+                    head: head,
+                    bust: true,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _openEntityEditorDialog(TextStageEntity initial) async {
     final c = context.ui;
+    final l = context.l10n;
     final reduceAnimations = studioDialogReduceAnimations(context);
     var draft = initial;
     final nameCtrl = TextEditingController(text: initial.name);
 
-    await showDialog<void>(
+    await showStudioDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) {
@@ -251,13 +319,12 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
 
           Future<void> addVariant() async {
             final meta = await _promptAssetMeta(
-              title: draft.layered ? '添加头部表情层 PNG' : '添加立绘 / 状态 PNG',
+              title: draft.layered ? l.roleAddFace : l.roleAddArt,
               idHint: draft.kind == TextStageEntityKind.person
                   ? 'calm / smirk / shock'
                   : 'active / overload',
-              noteHint: '给 GM 的简短触发提示（如「惊愕后仰」「红灯过载」）',
             );
-            if (meta == null) return;
+            if (meta == null || !ctx.mounted) return;
             final importCb = widget.actions.onImportStageEntityVariant;
             if (importCb == null) return;
             final fileName = await importCb(
@@ -265,7 +332,7 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
               suggestedSlug: '${draft.id}_${meta.id}',
               layered: draft.layered,
             );
-            if (fileName == null || fileName.isEmpty) return;
+            if (fileName == null || fileName.isEmpty || !ctx.mounted) return;
             final nextVariant = TextStageSpriteVariant(
               id: meta.id,
               label: meta.label,
@@ -289,18 +356,17 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
 
           Future<void> addPose() async {
             final meta = await _promptAssetMeta(
-              title: '添加身体 / 服装姿态层 PNG',
+              title: l.roleAddPose,
               idHint: 'default / coat / action',
-              noteHint: '给 GM 的姿态备注（如「常服站姿」「扶耳麦警觉」）',
             );
-            if (meta == null) return;
+            if (meta == null || !ctx.mounted) return;
             final importCb = widget.actions.onImportStageEntityPose;
             if (importCb == null) return;
             final fileName = await importCb(
               draft.id,
               suggestedSlug: '${draft.id}_pose_${meta.id}',
             );
-            if (fileName == null || fileName.isEmpty) return;
+            if (fileName == null || fileName.isEmpty || !ctx.mounted) return;
             final nextPose = TextStagePoseLayer(
               id: meta.id,
               label: meta.label,
@@ -322,259 +388,187 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
             );
           }
 
-          return StudioDialogFrame(
-            width: 510,
-            title: '配置实体 · ${draft.name}',
-            subtitle: '调用 ID：${draft.id}',
-            headerTrailing: StudioDialogBtn(
-              small: true,
-              icon: Icons.visibility_outlined,
-              label: '试演上台',
-              onPressed: () => widget.actions.onPreviewStageVisual?.call(
+          Widget assets({required bool poses}) {
+            final items = poses
+                ? [
+                    for (final pose in draft.poses)
+                      (
+                        id: pose.id,
+                        name: pose.displayLabel,
+                        note: pose.note,
+                        path: pose.bodyFileName,
+                      ),
+                  ]
+                : [
+                    for (final v in draft.variants)
+                      (
+                        id: v.id,
+                        name: v.displayLabel,
+                        note: v.note,
+                        path: v.fileName,
+                      ),
+                  ];
+            final selected = poses ? draft.defaultPoseId : draft.defaultExprId;
+
+            Future<void> remove(String id, String name) async {
+              if (!await confirmStageRemoval(ctx, name) || !ctx.mounted) return;
+              if (poses) {
+                final list = draft.poses
+                    .where((p) => p.id != id)
+                    .toList(growable: false);
+                commit(
+                  draft.copyWith(
+                    poses: list,
+                    defaultPoseId: selected == id
+                        ? list.firstOrNull?.id ?? ''
+                        : selected,
+                  ),
+                );
+              } else {
+                final list = draft.variants
+                    .where((v) => v.id != id)
+                    .toList(growable: false);
+                commit(
+                  draft.copyWith(
+                    variants: list,
+                    defaultExprId: selected == id
+                        ? list.firstOrNull?.id ?? ''
+                        : selected,
+                  ),
+                );
+              }
+            }
+
+            void select(String id) {
+              commit(
+                poses
+                    ? draft.copyWith(defaultPoseId: id)
+                    : draft.copyWith(defaultExprId: id),
+              );
+              widget.actions.onPreviewStageVisual?.call(
                 TextStageCueOp(
                   opIndex: -1,
                   id: draft.id,
-                  pose: draft.defaultPoseId.isEmpty
-                      ? null
-                      : draft.defaultPoseId,
-                  expr: draft.defaultExprId.isEmpty
-                      ? null
-                      : draft.defaultExprId,
                   slot: draft.defaultSlot,
-                  scale: draft.defaultScale,
-                  flip: draft.defaultFlip,
+                  pose: poses ? id : null,
+                  expr: poses ? null : id,
                 ),
-              ),
-            ),
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      poses
+                          ? l.rolePose
+                          : draft.layered
+                          ? l.roleFace
+                          : l.roleArt,
+                      style: UiText.sans(
+                        12,
+                        color: c.ink,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    UiBtn(
+                      size: UiBtnSize.small,
+                      onTap: poses ? addPose : addVariant,
+                      children: [
+                        const UiGlyph(UiGlyphs.plus, size: 13),
+                        Text(
+                          poses
+                              ? l.roleAddPose
+                              : draft.layered
+                              ? l.roleAddFace
+                              : l.roleAddArt,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                for (final item in items)
+                  RpAssetLine(
+                    leading: _thumb(item.path),
+                    title: item.name,
+                    active: item.id == selected,
+                    detail: item.note.isEmpty ? item.id : item.note,
+                    onTap: () => select(item.id),
+                    actions: [
+                      if (item.id == selected)
+                        UiGlyph(UiGlyphs.check, size: 14, color: c.goldInk),
+                      UiIconBox(
+                        glyph: UiGlyphs.trash,
+                        tooltip: l.common_delete,
+                        onTap: () => remove(item.id, item.name),
+                      ),
+                    ],
+                  ),
+              ],
+            );
+          }
+
+          return StudioDialogFrame(
+            width: 568,
+            title: draft.name,
+            subtitle: '${l.roleStageId} · ${draft.id}',
             body: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
+                spacing: 14,
                 children: [
+                  if (draft.hasAnyAssets) _preview(draft),
                   StudioField(
-                    label: '显示名',
-                    child: StudioTextField(
-                      controller: nameCtrl,
-                      onChanged: (v) {
-                        final trimmed = v.trim();
-                        if (trimmed.isNotEmpty && trimmed != draft.name) {
-                          commit(draft.copyWith(name: trimmed));
-                        }
-                      },
+                    label: l.rpStageLabel,
+                    child: StudioTextField(controller: nameCtrl),
+                  ),
+                  StageFraming(
+                    entity: draft,
+                    update: (fn) => commit(fn(draft)),
+                  ),
+                  Divider(height: 1, color: c.border),
+                  if (draft.kind == TextStageEntityKind.person)
+                    _layerMode(
+                      draft.layered,
+                      (on) => commit(draft.copyWith(layered: on)),
+                    ),
+                  if (draft.layered) assets(poses: true),
+                  assets(poses: false),
+                ],
+              ),
+            ),
+            actions: [
+              if (draft.hasAnyAssets &&
+                  widget.actions.onPreviewStageVisual != null)
+                StudioDialogBtn(
+                  glyph: UiGlyphs.eye,
+                  label: l.rpStageShow,
+                  onPressed: () => widget.actions.onPreviewStageVisual?.call(
+                    TextStageCueOp(
+                      opIndex: -1,
+                      id: draft.id,
+                      pose: draft.defaultPoseId.isEmpty
+                          ? null
+                          : draft.defaultPoseId,
+                      expr: draft.defaultExprId.isEmpty
+                          ? null
+                          : draft.defaultExprId,
+                      slot: draft.defaultSlot,
+                      scale: draft.defaultScale,
+                      flip: draft.defaultFlip,
                     ),
                   ),
-                    _SlotPickerRow(
-                      value: draft.defaultSlot,
-                      onChanged: (s) => commit(
-                        s == null
-                            ? draft.copyWith(clearDefaultSlot: true)
-                            : draft.copyWith(defaultSlot: s),
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Text(
-                          '默认缩放 ${draft.defaultScale.toStringAsFixed(2)}x',
-                          style: UiText.sans(11.5, color: c.muted),
-                        ),
-                        Expanded(
-                          child: Slider(
-                            value: draft.defaultScale.clamp(0.5, 2.0),
-                            min: 0.5,
-                            max: 2.0,
-                            divisions: 30,
-                            onChanged: (v) =>
-                                commit(draft.copyWith(defaultScale: v)),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '默认水平镜像（flip）',
-                        style: UiText.sans(12, color: c.ink),
-                      ),
-                      value: draft.defaultFlip,
-                      onChanged: (v) => commit(draft.copyWith(defaultFlip: v)),
-                    ),
-                    if (draft.kind == TextStageEntityKind.person) ...[
-                      SwitchListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          '分层立绘模式（身体 + 头部表情叠加）',
-                          style: UiText.sans(12, color: c.ink),
-                        ),
-                        value: draft.layered,
-                        onChanged: (v) => commit(draft.copyWith(layered: v)),
-                      ),
-                      Row(
-                        children: [
-                          Text(
-                            '胸像焦点 Y ${(draft.focusY * 100).round()}%',
-                            style: UiText.sans(11, color: c.muted),
-                          ),
-                          Expanded(
-                            child: Slider(
-                              value: draft.focusY.clamp(0.0, 0.8),
-                              min: 0.0,
-                              max: 0.8,
-                              onChanged: (v) =>
-                                  commit(draft.copyWith(focusY: v)),
-                            ),
-                          ),
-                          Text(
-                            '放大 ${draft.focusZoom.toStringAsFixed(1)}x',
-                            style: UiText.sans(11, color: c.muted),
-                          ),
-                          SizedBox(
-                            width: 100,
-                            child: Slider(
-                              value: draft.focusZoom.clamp(1.0, 2.6),
-                              min: 1.0,
-                              max: 2.6,
-                              onChanged: (v) =>
-                                  commit(draft.copyWith(focusZoom: v)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-
-                    if (draft.layered) ...[
-                      Row(
-                        children: [
-                          Text(
-                            '身体 / 服装姿态层 (${draft.poses.length})',
-                            style: UiText.sans(
-                              12,
-                              weight: FontWeight.w600,
-                              color: c.ink,
-                            ),
-                          ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: addPose,
-                            icon: const Icon(Icons.add_photo_alternate_outlined, size: 14),
-                            label: const Text('导入身体 PNG'),
-                          ),
-                        ],
-                      ),
-                      if (draft.poses.isEmpty)
-                        Text(
-                          '尚未导入身体层 PNG（需与头部层同画布尺寸以保持 1:1 对齐）。',
-                          style: UiText.sans(11, color: c.faint),
-                        )
-                      else
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final pose in draft.poses)
-                              _AssetChip(
-                                label: pose.displayLabel,
-                                sub: pose.note,
-                                imageProvider: widget.imageResolver?.call(
-                                  widget.story.id,
-                                  pose.bodyFileName,
-                                ),
-                                selected: draft.defaultPoseId == pose.id,
-                                onTap: () {
-                                  commit(draft.copyWith(defaultPoseId: pose.id));
-                                  widget.actions.onPreviewStageVisual?.call(
-                                    TextStageCueOp(
-                                      opIndex: -1,
-                                      id: draft.id,
-                                      pose: pose.id,
-                                      slot: draft.defaultSlot,
-                                    ),
-                                  );
-                                },
-                                onDelete: () => commit(
-                                  draft.copyWith(
-                                    poses: List.unmodifiable(
-                                      draft.poses
-                                          .where((p) => p.id != pose.id)
-                                          .toList(),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                    ],
-
-                    Row(
-                      children: [
-                        Text(
-                          draft.layered
-                              ? '头部表情覆盖层 (${draft.variants.length})'
-                              : '差分 / 状态图 (${draft.variants.length})',
-                          style: UiText.sans(
-                            12,
-                            weight: FontWeight.w600,
-                            color: c.ink,
-                          ),
-                        ),
-                        const Spacer(),
-                        TextButton.icon(
-                          onPressed: addVariant,
-                          icon: const Icon(Icons.add_photo_alternate_outlined, size: 14),
-                          label: Text(draft.layered ? '导入头部 PNG' : '导入状态 PNG'),
-                        ),
-                      ],
-                    ),
-                    if (draft.variants.isEmpty)
-                      Text(
-                        '导入透明背景 PNG 后，GM 即可在正文流式演出中按状态 ID 自由调用。',
-                        style: UiText.sans(11, color: c.faint),
-                      )
-                    else
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final v in draft.variants)
-                            _AssetChip(
-                              label: v.displayLabel,
-                              sub: v.note,
-                              imageProvider: widget.imageResolver?.call(
-                                widget.story.id,
-                                v.fileName,
-                              ),
-                              selected: draft.defaultExprId == v.id,
-                              onTap: () {
-                                commit(draft.copyWith(defaultExprId: v.id));
-                                widget.actions.onPreviewStageVisual?.call(
-                                  TextStageCueOp(
-                                    opIndex: -1,
-                                    id: draft.id,
-                                    expr: v.id,
-                                    slot: draft.defaultSlot,
-                                  ),
-                                );
-                              },
-                              onDelete: () => commit(
-                                draft.copyWith(
-                                  variants: List.unmodifiable(
-                                    draft.variants
-                                        .where((x) => x.id != v.id)
-                                        .toList(),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                  ],
                 ),
-              ),
-            actions: [
               StudioDialogBtn(
-                label: '完成',
+                label: l.wlReady,
                 tone: StudioDialogBtnTone.primary,
                 onPressed: () {
                   final nextName = nameCtrl.text.trim();
@@ -595,81 +589,84 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
   Future<({String id, String label, String note})?> _promptAssetMeta({
     required String title,
     required String idHint,
-    required String noteHint,
   }) async {
+    final l = context.l10n;
     final reduceAnimations = studioDialogReduceAnimations(context);
     final idCtrl = TextEditingController();
     final labelCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
-    final res = await showStudioDialog<({String id, String label, String note})>(
-      context: context,
-      builder: (ctx) => StudioDialogFrame(
-        width: 410,
-        title: title,
-        body: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            StudioField(
-              label: '状态 ID',
-              trailing: '英文短键，如 $idHint',
-              child: StudioTextField(
-                controller: idCtrl,
-                autofocus: true,
-                mono: true,
-                hint: idHint,
+    final res =
+        await showStudioDialog<({String id, String label, String note})>(
+          context: context,
+          builder: (ctx) => StudioDialogFrame(
+            width: 410,
+            title: title,
+            body: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  StudioField(
+                    label: l.rpStageAssetId,
+
+                    child: StudioTextField(
+                      controller: idCtrl,
+                      autofocus: true,
+                      mono: true,
+                      hint: idHint,
+                    ),
+                  ),
+                  StudioField(
+                    label: l.roleLabel,
+                    trailing: l.tools_optional,
+                    child: StudioTextField(controller: labelCtrl),
+                  ),
+                  StudioField(
+                    label: l.rpStageAssetNote,
+                    trailing: l.tools_optional,
+                    child: StudioTextField(
+                      controller: noteCtrl,
+                      hint: l.roleWhenHint,
+                    ),
+                  ),
+                ],
               ),
             ),
-            StudioField(
-              label: '中文短名',
-              trailing: '可选',
-              child: StudioTextField(
-                controller: labelCtrl,
-                hint: '用于面板显示',
+            actions: [
+              StudioDialogBtn(
+                label: l.common_cancel,
+                onPressed: () => Navigator.pop(ctx),
               ),
-            ),
-            StudioField(
-              label: '给 GM 的简短备注',
-              trailing: '可选 · 最多 60 字',
-              child: StudioTextField(
-                controller: noteCtrl,
-                hint: noteHint,
+              StudioDialogBtn(
+                label: l.rpStageImportImage,
+                tone: StudioDialogBtnTone.primary,
+                onPressed: () {
+                  final raw = idCtrl.text.trim();
+                  final label = labelCtrl.text.trim();
+                  final id = raw.isNotEmpty
+                      ? _slugify(raw, 'state')
+                      : _slugify(label, 'state');
+                  Navigator.pop(ctx, (
+                    id: id,
+                    label: label,
+                    note: noteCtrl.text.trim(),
+                  ));
+                },
               ),
-            ),
-          ],
-        ),
-        actions: [
-          StudioDialogBtn(
-            label: '取消',
-            onPressed: () => Navigator.pop(ctx),
+            ],
           ),
-          StudioDialogBtn(
-            label: '选择图片',
-            tone: StudioDialogBtnTone.primary,
-            onPressed: () {
-              final raw = idCtrl.text.trim();
-              final label = labelCtrl.text.trim();
-              final id = raw.isNotEmpty
-                  ? _slugify(raw, 'state')
-                  : _slugify(label, 'state');
-              Navigator.pop(
-                ctx,
-                (id: id, label: label, note: noteCtrl.text.trim()),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-    disposeAfterStudioDialog(
-      [idCtrl, labelCtrl, noteCtrl],
-      reduceAnimations: reduceAnimations,
-    );
+        );
+    disposeAfterStudioDialog([
+      idCtrl,
+      labelCtrl,
+      noteCtrl,
+    ], reduceAnimations: reduceAnimations);
     return res;
   }
 
   Future<void> _editBackdropNote(TextStageBackdropAsset bg) async {
+    final l = context.l10n;
     final reduceAnimations = studioDialogReduceAnimations(context);
     final nameCtrl = TextEditingController(text: bg.name);
     final noteCtrl = TextEditingController(text: bg.note);
@@ -677,38 +674,38 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
       context: context,
       builder: (ctx) => StudioDialogFrame(
         width: 410,
-        title: '场景背景信息 · ${bg.id}',
-        body: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            StudioField(
-              label: '场景名',
-              child: StudioTextField(
-                controller: nameCtrl,
-                autofocus: true,
+        title: l.rpStageSets,
+        subtitle: bg.id,
+        body: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              StudioField(
+                label: l.rpStageSceneName,
+                child: StudioTextField(controller: nameCtrl, autofocus: true),
               ),
-            ),
-            StudioField(
-              label: '给 GM 的氛围备注',
-              trailing: '可选',
-              child: StudioTextField(
-                controller: noteCtrl,
-                minLines: 2,
-                maxLines: 3,
-                hint: '如「深夜冷色调 13F 走廊，应急红灯闪烁」',
+              StudioField(
+                label: l.rpStageMood,
+                trailing: l.tools_optional,
+                child: StudioTextField(
+                  controller: noteCtrl,
+                  minLines: 2,
+                  maxLines: 3,
+                  hint: l.rpStageMoodHint,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           StudioDialogBtn(
-            label: '取消',
+            label: l.common_cancel,
             onPressed: () => Navigator.pop(ctx),
           ),
           StudioDialogBtn(
-            label: '保存',
+            label: l.common_save,
             tone: StudioDialogBtnTone.primary,
             onPressed: () => Navigator.pop(
               ctx,
@@ -723,302 +720,13 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
         ],
       ),
     );
-    disposeAfterStudioDialog(
-      [nameCtrl, noteCtrl],
-      reduceAnimations: reduceAnimations,
-    );
+    disposeAfterStudioDialog([
+      nameCtrl,
+      noteCtrl,
+    ], reduceAnimations: reduceAnimations);
     if (saved != null) {
       widget.actions.onUpdateStageBackdrop?.call(saved);
     }
-  }
-
-  Widget _buildMountedLibrarySection(
-    BuildContext context, {
-    required TextPersona? boundProtag,
-    required List<TextPersona> linkedItems,
-    required List<TextPersona> candidates,
-    required Set<String> activeIds,
-  }) {
-    final c = context.ui;
-    return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: c.panel,
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 7,
-        children: [
-          Row(
-            spacing: 6,
-            children: [
-              Text(
-                '来自角色与实体库',
-                style: UiText.sans(
-                  11,
-                  weight: FontWeight.w600,
-                  color: c.ink,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: c.control,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: c.border),
-                ),
-                child: Text(
-                  '${linkedItems.length}',
-                  style: UiText.mono(9.5, color: c.muted),
-                ),
-              ),
-              const Spacer(),
-              if (candidates.isNotEmpty &&
-                  widget.actions.onToggleStoryMountedPersona != null)
-                PopupMenuButton<String>(
-                  tooltip: '从角色与实体库挂载或移出本故事',
-                  color: c.raised,
-                  onSelected: (pid) =>
-                      widget.actions.onToggleStoryMountedPersona!(
-                        widget.story.id,
-                        pid,
-                      ),
-                  itemBuilder: (_) => [
-                    for (final item in candidates)
-                      PopupMenuItem<String>(
-                        value: item.id,
-                        child: Row(
-                          spacing: 8,
-                          children: [
-                            TextPersonaAvatar(
-                              persona: item,
-                              imageResolver: widget.imageResolver,
-                              size: 22,
-                              radius: 5,
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    item.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: UiText.sans(12, color: c.ink),
-                                  ),
-                                  Text(
-                                    item.hasStageAssets
-                                        ? (item.stageEntity!.layered
-                                              ? '分层 · ${item.stageEntity!.poses.length}姿 ${item.stageEntity!.variants.length}表'
-                                              : '单图 · ${item.stageEntity!.variants.length}张')
-                                        : '纯文字档案',
-                                    style: UiText.mono(9.5, color: c.faint),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (widget.story.mountedPersonaIds.contains(
-                              item.id,
-                            ))
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: CharacterLibraryTone.castDot(c),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Text(
-                      '+ 挂载',
-                      style: UiText.sans(10.5, color: c.ink),
-                    ),
-                  ),
-                ),
-              if (widget.actions.onOpenCharacterLibrary != null)
-                InkWell(
-                  borderRadius: BorderRadius.circular(4),
-                  onTap: () => widget.actions.onOpenCharacterLibrary!(null),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ),
-                    child: Text(
-                      '管理库',
-                      style: UiText.sans(10.5, color: c.muted),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if (linkedItems.isEmpty)
-            Text(
-              '点右上角「+ 挂载」即可零拷贝引入全局角色与立绘差分',
-              style: UiText.sans(10.5, color: c.faint),
-            )
-          else
-            for (final item in linkedItems)
-              (() {
-                final isLead = item.id == boundProtag?.id;
-                final eff = item.toEffectiveStageEntity();
-                final onStage = eff != null && activeIds.contains(eff.id);
-                final slotLabel = eff?.defaultSlot?.labelZh;
-                final spriteSummary = eff == null
-                    ? '纯文字档案'
-                    : (eff.layered
-                          ? '${eff.poses.length}姿 ${eff.variants.length}表${slotLabel != null ? ' · $slotLabel' : ''}'
-                          : '${eff.variants.length}张${slotLabel != null ? ' · $slotLabel' : ''}');
-                return InkWell(
-                  borderRadius: BorderRadius.circular(6),
-                  onTap: eff == null
-                      ? () => widget.actions.onOpenCharacterLibrary?.call(
-                          item.id,
-                        )
-                      : () {
-                          if (onStage) {
-                            widget.actions.onPreviewStageVisual?.call(
-                              TextStageCueOp(
-                                opIndex: -1,
-                                id: eff.id,
-                                isLeave: true,
-                              ),
-                            );
-                          } else {
-                            widget.actions.onPreviewStageVisual?.call(
-                              TextStageCueOp(
-                                opIndex: -1,
-                                id: eff.id,
-                                slot: eff.defaultSlot,
-                                scale: eff.defaultScale,
-                                flip: eff.defaultFlip,
-                              ),
-                            );
-                          }
-                        },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: onStage ? c.raised : c.card,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: onStage ? c.strong : c.border,
-                      ),
-                    ),
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        TextPersonaAvatar(
-                          persona: item,
-                          imageResolver: widget.imageResolver,
-                          size: 30,
-                          radius: 6,
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 2,
-                            children: [
-                              Row(
-                                spacing: 5,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      item.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: UiText.sans(
-                                        11.5,
-                                        weight: FontWeight.w600,
-                                        color: c.ink,
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4.5,
-                                      vertical: 0.5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isLead
-                                          ? CharacterLibraryTone.leadBg(c)
-                                          : CharacterLibraryTone.castBg(c),
-                                      borderRadius: BorderRadius.circular(4),
-                                      border: Border.all(
-                                        color: isLead
-                                            ? CharacterLibraryTone.leadRim(c)
-                                            : CharacterLibraryTone.castRim(c),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      isLead
-                                          ? '主角'
-                                          : (item.isEntity ? '实体' : '参演'),
-                                      style: UiText.sans(
-                                        9,
-                                        weight: FontWeight.w600,
-                                        color: isLead
-                                            ? CharacterLibraryTone.leadFg(c)
-                                            : CharacterLibraryTone.castFg(c),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Text(
-                                '$spriteSummary${eff != null ? (onStage ? ' · 台上' : ' · 点此上台') : ''}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: UiText.mono(9.5, color: c.faint),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (widget.actions.onOpenCharacterLibrary != null)
-                          Tooltip(
-                            message: '去角色与实体库编辑',
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(4),
-                              onTap: () => widget
-                                  .actions
-                                  .onOpenCharacterLibrary!(item.id),
-                              child: Padding(
-                                padding: const EdgeInsets.all(3),
-                                child: Icon(
-                                  Icons.tune_rounded,
-                                  size: 13.5,
-                                  color: c.muted,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              })(),
-        ],
-      ),
-    );
   }
 
   Widget _buildLiveFxPreviewSection(
@@ -1048,162 +756,361 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
         return sorted.first;
       },
     );
-    final targetEntity = entityMap[target.entityId]!;
 
-    Widget miniChip({
-      Key? key,
-      required String label,
-      required bool active,
-      required VoidCallback onTap,
-    }) {
-      return InkWell(
-        key: key,
-        borderRadius: BorderRadius.circular(5),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 3.5),
-          decoration: BoxDecoration(
-            color: active ? c.accent.withValues(alpha: .16) : c.control,
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(
-              color: active ? c.accent.withValues(alpha: .55) : c.border,
-            ),
+    final l = context.l10n;
+    void cue({TextStageSpriteStyle? style, TextStageSpriteFx? fx}) =>
+        widget.actions.onPreviewStageVisual?.call(
+          TextStageCueOp(
+            opIndex: -1,
+            id: target.entityId,
+            style: style,
+            fx: fx,
           ),
-          child: Text(
-            label,
-            style: UiText.sans(
-              10.5,
-              weight: active ? FontWeight.w600 : FontWeight.w500,
-              color: active ? c.ink : c.muted,
-            ),
-          ),
-        ),
-      );
-    }
+        );
+    String title(TextStageEntityPlacement p) => entityMap[p.entityId]!.name;
 
-    const previewFxList = <TextStageSpriteFx>[
-      TextStageSpriteFx.hit,
-      TextStageSpriteFx.startle,
-      TextStageSpriteFx.flashIn,
-      TextStageSpriteFx.dissolve,
-      TextStageSpriteFx.recoil,
-      TextStageSpriteFx.nod,
-      TextStageSpriteFx.tense,
-      TextStageSpriteFx.loom,
-    ];
-
-    return Container(
+    return Column(
       key: const Key('text-studio-visual-live-fx-card'),
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: c.panel,
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 7,
-        children: [
-          Row(
-            spacing: 6,
-            children: [
-              Text(
-                '台上特效试演',
-                style: UiText.sans(11, weight: FontWeight.w600, color: c.ink),
-              ),
-              Text(
-                '${targetEntity.name} · ${target.slot.labelZh}',
-                style: UiText.sans(10.5, color: c.faint),
-              ),
-              const Spacer(),
-              if (target.style == TextStageSpriteStyle.silhouette)
-                InkWell(
-                  key: const Key('text-studio-visual-reveal-btn'),
-                  borderRadius: BorderRadius.circular(5),
-                  onTap: () => widget.actions.onPreviewStageVisual?.call(
-                    TextStageCueOp(
-                      opIndex: -1,
-                      id: target.entityId,
-                      style: TextStageSpriteStyle.none,
-                    ),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6.5,
-                      vertical: 2.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      '揭晓真容',
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Row(
+          spacing: 5,
+          children: [
+            Text(l.rpStageLiveFx, style: UiText.sans(11.5, color: c.muted)),
+            Expanded(
+              child: visible.length == 1
+                  ? Text(
+                      title(target),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: UiText.sans(
-                        10.5,
+                        11.5,
+                        color: c.goldInk,
                         weight: FontWeight.w600,
-                        color: Colors.white,
                       ),
+                    )
+                  : RpSelector(
+                      label: l.rpStageTarget,
+                      options: visible,
+                      current: target,
+                      name: title,
+                      select: (p) =>
+                          setState(() => _selectedLiveEntityId = p.entityId),
                     ),
-                  ),
-                ),
-            ],
-          ),
-          if (visible.length > 1)
-            Wrap(
-              spacing: 5,
-              runSpacing: 5,
-              children: [
-                for (final p in visible)
-                  miniChip(
-                    label: '${entityMap[p.entityId]!.name}·${p.slot.labelZh}',
-                    active: p.entityId == target.entityId,
-                    onTap: () =>
-                        setState(() => _selectedLiveEntityId = p.entityId),
-                  ),
-              ],
             ),
-          Text('视觉材质 (style)', style: UiText.sans(10, color: c.faint)),
-          Wrap(
+            if (target.style == TextStageSpriteStyle.silhouette)
+              UiBtn(
+                key: const Key('text-studio-visual-reveal-btn'),
+                size: UiBtnSize.small,
+                tone: UiBtnTone.solid,
+                onTap: () => cue(style: TextStageSpriteStyle.none),
+                children: [Text(l.rpStageReveal)],
+              ),
+          ],
+        ),
+        Semantics(
+          label: l.rpStageLook,
+          child: Wrap(
             spacing: 5,
             runSpacing: 5,
             children: [
               for (final st in TextStageSpriteStyle.values)
-                miniChip(
+                UiFilterChip(
                   key: Key('text-studio-visual-style-${st.wireName}'),
-                  label: st.labelZh,
-                  active: target.style == st,
-                  onTap: () => widget.actions.onPreviewStageVisual?.call(
-                    TextStageCueOp(
-                      opIndex: -1,
-                      id: target.entityId,
-                      style: st,
-                    ),
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  label: switch (st) {
+                    TextStageSpriteStyle.none => l.rpStyleNatural,
+                    TextStageSpriteStyle.silhouette => l.rpStyleSilhouette,
+                    TextStageSpriteStyle.comms => l.rpStyleComms,
+                    TextStageSpriteStyle.glitch => l.rpStyleGlitch,
+                    TextStageSpriteStyle.memory => l.rpStyleMemory,
+                    TextStageSpriteStyle.backlight => l.rpStyleLight,
+                  },
+                  selected: target.style == st,
+                  onTap: () => cue(style: st),
                 ),
             ],
           ),
-          Text('瞬发反馈 (fx)', style: UiText.sans(10, color: c.faint)),
-          Wrap(
-            spacing: 5,
-            runSpacing: 5,
-            children: [
-              for (final fx in previewFxList)
-                miniChip(
-                  key: Key('text-studio-visual-fx-${fx.wireName}'),
-                  label: fx.labelZh,
-                  active: false,
-                  onTap: () => widget.actions.onPreviewStageVisual?.call(
-                    TextStageCueOp(
-                      opIndex: -1,
-                      id: target.entityId,
-                      fx: fx,
+        ),
+        Semantics(
+          label: l.rpStageEffect,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final columns =
+                  MediaQuery.textScalerOf(context).scale(12) > 14 ||
+                      box.maxWidth < 240 ||
+                      l.localeName.startsWith('en')
+                  ? 2
+                  : 4;
+              return Wrap(
+                spacing: 4,
+                runSpacing: 2,
+                children: [
+                  for (final (fx, label) in [
+                    (TextStageSpriteFx.recoil, l.rpFxRecoil),
+                    (TextStageSpriteFx.nod, l.rpFxNod),
+                    (TextStageSpriteFx.tense, l.rpFxTense),
+                    (TextStageSpriteFx.loom, l.rpFxLoom),
+                    (TextStageSpriteFx.hit, l.rpFxHit),
+                    (TextStageSpriteFx.startle, l.rpFxStartle),
+                    (TextStageSpriteFx.flashIn, l.rpFxFlash),
+                    (TextStageSpriteFx.dissolve, l.rpFxVanish),
+                  ])
+                    SizedBox(
+                      width: (box.maxWidth + 4) / columns - 4,
+                      child: UiBtn(
+                        expand: true,
+                        key: Key('text-studio-visual-fx-${fx.wireName}'),
+                        tone: UiBtnTone.ghost,
+                        size: UiBtnSize.small,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        onTap: () => cue(fx: fx),
+                        children: [
+                          Flexible(
+                            child: Text(label, overflow: TextOverflow.ellipsis),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              );
+            },
           ),
-        ],
+        ),
+        Divider(height: 1, color: c.border),
+      ],
+    );
+  }
+
+  Widget _thumb(String? file, {bool background = false}) {
+    final c = context.ui;
+    final image = file == null
+        ? null
+        : widget.imageResolver?.call(widget.story.id, file);
+    final empty = Center(
+      child: UiGlyph(
+        background ? UiGlyphs.landscape : UiGlyphs.picture,
+        size: 15,
+        color: c.muted,
       ),
+    );
+    return Container(
+      height: background ? 38 : 40,
+      width: background ? 58 : 34,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: c.bg,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: image == null
+          ? empty
+          : Image(
+              image: image,
+              fit: background ? BoxFit.cover : BoxFit.contain,
+              errorBuilder: (_, _, _) => empty,
+            ),
+    );
+  }
+
+  Widget _performer(TextStageEntity? sprite, {TextPersona? linked}) {
+    final l = context.l10n;
+    final a = widget.actions;
+    final placement = widget.liveSnapshot.placements
+        .where((p) => p.entityId == sprite?.id)
+        .firstOrNull;
+    final files = sprite?.resolveRenderFiles();
+    final slot = sprite?.defaultSlot;
+    final detail = [
+      if (linked != null && linked.id == widget.story.personaId) l.roleLead,
+      if (sprite == null)
+        l.rpCastPlain
+      else if (!sprite.hasAnyAssets)
+        l.rpStageEmptyArt
+      else ...[
+        if (placement != null) l.rpStageLive,
+        if (placement == null && slot != null)
+          '${l.common_default} · ${roleSlotName(context, slot)}',
+        if (placement == null)
+          sprite.layered
+              ? l.roleStacked(sprite.poses.length, sprite.variants.length)
+              : l.roleFlatCount(sprite.variants.length),
+      ],
+    ].join(' · ');
+    void edit() {
+      if (linked != null) {
+        a.onOpenCharacterLibrary?.call(linked.id);
+      } else {
+        _openEntityEditorDialog(sprite!);
+      }
+    }
+
+    final active = placement != null;
+    return RpAssetLine(
+      leading: linked != null
+          ? TextPersonaAvatar(
+              persona: linked,
+              imageResolver: widget.imageResolver,
+              size: 34,
+              radius: 6,
+            )
+          : _thumb(files?.bodyFile ?? files?.headFile),
+      title: linked?.name ?? sprite!.name,
+      detail: detail,
+      active: active,
+      onTap: edit,
+      actions: [
+        if (sprite != null &&
+            (sprite.hasAnyAssets || active) &&
+            a.onPreviewStageVisual != null)
+          UiIconBox(
+            key: Key('rp-cue-${linked?.id ?? sprite.id}'),
+            glyph: active ? UiGlyphs.eyeOff : UiGlyphs.play,
+            tooltip: active ? l.rpStageOut : l.rpStageShow,
+            color: active ? context.ui.goldInk : null,
+            onTap: () => a.onPreviewStageVisual?.call(
+              active
+                  ? TextStageCueOp(opIndex: -1, id: sprite.id, isLeave: true)
+                  : TextStageCueOp(
+                      opIndex: -1,
+                      id: sprite.id,
+                      slot: sprite.defaultSlot,
+                      scale: sprite.defaultScale,
+                      flip: sprite.defaultFlip,
+                    ),
+            ),
+          ),
+        if (linked != null && a.onOpenCharacterLibrary != null)
+          UiIconBox(
+            glyph: UiGlyphs.external,
+            tooltip: l.common_edit,
+            onTap: edit,
+          ),
+      ],
+      more: linked != null
+          ? const []
+          : [
+              UiMenuItem(
+                glyph: UiGlyphs.pencil,
+                label: l.rpStageEdit,
+                onTap: edit,
+              ),
+              if (a.onDeleteStageEntity != null)
+                UiMenuItem(
+                  danger: true,
+                  glyph: UiGlyphs.trash,
+                  label: l.common_delete,
+                  onTap: () async {
+                    if (await confirmStageRemoval(context, sprite!.name) &&
+                        mounted) {
+                      a.onDeleteStageEntity!(sprite.id);
+                    }
+                  },
+                ),
+            ],
+    );
+  }
+
+  Widget _backdrop(TextStageBackdropAsset bg) {
+    final l = context.l10n;
+    final live = widget.liveSnapshot;
+    final a = widget.actions;
+    final active = live.bgId == bg.id;
+    final blurred = active && live.bgBlur;
+    final scoped = TextWorldAssetRef.isScopedRef(bg.fileName);
+    void apply(TextStageBgTransition transition) =>
+        a.onPreviewStageVisual?.call(
+          TextStageBgOp(
+            opIndex: -1,
+            id: bg.id,
+            transition: transition,
+            blur: false,
+          ),
+        );
+    void manage() {
+      if (!scoped) {
+        _editBackdropNote(bg);
+        return;
+      }
+      final world = TextWorldAssetRef.parseWorldRef(bg.fileName);
+      a.onOpenCodexSection?.call(
+        world != null
+            ? 'group:${world.groupId}:backdrops'
+            : TextWorldAssetRef.parseGeneralRef(bg.fileName) != null
+            ? 'general:backdrops'
+            : 'story:${widget.story.id}:backdrops',
+      );
+    }
+
+    return RpAssetLine(
+      key: Key('rp-bg-${bg.id}'),
+      leading: _thumb(bg.fileName, background: true),
+      title: bg.name,
+      detail: [
+        if (active) l.rpStageLive,
+        if (blurred) l.rpStageBlur,
+        if (bg.note.isNotEmpty) bg.note,
+      ].join(' · '),
+      active: active,
+      onTap: () => apply(TextStageBgTransition.fade),
+      actions: [
+        if (active)
+          UiIconBox(
+            key: const Key('rp-bg-hide'),
+            glyph: UiGlyphs.eyeOff,
+            tooltip: l.rpStageHide,
+            color: context.ui.goldInk,
+            onTap: () => a.onPreviewStageVisual?.call(
+              const TextStageBgOp(
+                opIndex: -1,
+                id: 'none',
+                transition: TextStageBgTransition.fade,
+              ),
+            ),
+          )
+        else
+          UiIconBox(
+            glyph: UiGlyphs.play,
+            tooltip: l.rpStageFade,
+            onTap: () => apply(TextStageBgTransition.fade),
+          ),
+      ],
+      more: [
+        UiMenuItem(
+          glyph: UiGlyphs.landscape,
+          label: l.rpStageFade,
+          onTap: () => apply(TextStageBgTransition.fade),
+        ),
+        UiMenuItem(
+          glyph: UiGlyphs.square,
+          label: l.rpStageBlack,
+          onTap: () => apply(TextStageBgTransition.black),
+        ),
+        UiMenuItem(
+          glyph: UiGlyphs.layers,
+          label: blurred ? l.rpStageSharp : l.rpStageBlur,
+          onTap: () => a.onPreviewStageVisual?.call(
+            TextStageBgOp(opIndex: -1, id: bg.id, blur: !blurred),
+          ),
+        ),
+        UiMenuItem(
+          divider: true,
+          glyph: scoped ? UiGlyphs.external : UiGlyphs.pencil,
+          label: scoped ? l.rpStageGallery : l.common_edit,
+          onTap: manage,
+        ),
+        if (!scoped && a.onDeleteStageBackdrop != null)
+          UiMenuItem(
+            danger: true,
+            glyph: UiGlyphs.trash,
+            label: l.common_delete,
+            onTap: () async {
+              if (await confirmStageRemoval(context, bg.name) && mounted) {
+                a.onDeleteStageBackdrop!(bg.id);
+              }
+            },
+          ),
+      ],
     );
   }
 
@@ -1219,7 +1126,6 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
     final totalEntities = effectiveEntities.length;
     final totalBgs = backdrops.length;
     final live = widget.liveSnapshot;
-    final activeIds = {for (final p in live.placements) p.entityId};
 
     final boundProtag =
         widget.story.personaId != null && widget.story.personaId!.isNotEmpty
@@ -1246,772 +1152,152 @@ class _TextStudioVisualPanelState extends State<TextStudioVisualPanel> {
         .where((e) => e.kind != TextStageEntityKind.person)
         .toList(growable: false);
 
-    return Container(
+    final l = context.l10n;
+    final a = widget.actions;
+    final isCast = _tab == _VisualPanelTab.persons;
+    return RpSection(
       key: const Key('text-studio-visual-stage-params-card'),
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 9,
-        children: [
-          // 顶部标题行
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            borderRadius: BorderRadius.circular(6),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.theater_comedy_outlined,
-                  size: 14,
-                  color: live.isNotEmpty ? c.accent : c.muted,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '视觉舞台素材',
-                  style: UiText.sans(12, weight: FontWeight.w600, color: c.ink),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5.5,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: (totalEntities + totalBgs) > 0
-                        ? c.accent.withValues(alpha: .14)
-                        : c.control,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    (totalEntities + totalBgs) == 0
-                        ? '未配置'
-                        : '$totalEntities 实体 · $totalBgs 背景',
-                    style: UiText.sans(
-                      10,
-                      color: (totalEntities + totalBgs) > 0
-                          ? c.accent
-                          : c.faint,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                if (widget.actions.onOpenCodexSection != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: InkWell(
-                      key: const Key('text-studio-visual-open-codex-btn'),
-                      onTap: () => widget.actions.onOpenCodexSection?.call(
-                        'story:${widget.story.id}:backdrops',
-                      ),
-                      borderRadius: BorderRadius.circular(4),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          '场景画廊 →',
-                          style: UiText.sans(10.5, color: c.accent),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (live.isNotEmpty && widget.actions.onClearStageVisual != null)
-                  Tooltip(
-                    message: '清空当前舞台与背景',
-                    child: InkWell(
-                      onTap: widget.actions.onClearStageVisual,
-                      borderRadius: BorderRadius.circular(4),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          '清台',
-                          style: UiText.sans(10.5, color: c.muted),
-                        ),
-                      ),
-                    ),
-                  ),
-                Icon(
-                  _expanded
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  size: 16,
-                  color: c.muted,
-                ),
-              ],
-            ),
+      title: l.rpStageTitle,
+      summary: l.rpStageContents(totalEntities, totalBgs),
+      open: _expanded,
+      toggle: () => setState(() => _expanded = !_expanded),
+      actions: [
+        if (a.onOpenCodexSection != null)
+          UiIconBox(
+            key: const Key('text-studio-visual-open-codex-btn'),
+            glyph: UiGlyphs.picture,
+            tooltip: l.rpStageGallery,
+            onTap: () =>
+                a.onOpenCodexSection!('story:${widget.story.id}:backdrops'),
           ),
-
-          if (_expanded) ...[
-            if (live.placements.isNotEmpty)
-              _buildLiveFxPreviewSection(
-                context,
-                placements: live.placements,
-                effectiveEntities: effectiveEntities,
-              ),
-            if (widget.story.isThirdPartyEngine &&
-                (linkedLibraryItems.isNotEmpty ||
-                    widget.personas.isNotEmpty ||
-                    widget.actions.onOpenCharacterLibrary != null))
-              _buildMountedLibrarySection(
-                context,
-                boundProtag: boundProtag,
-                linkedItems: linkedLibraryItems,
-                candidates: mountableCandidates,
-                activeIds: activeIds,
-              ),
-
-            // 三分类微型切换条（本故事临时专属素材）
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: c.control,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Row(
-                children: [
-                  _MiniTabBtn(
-                    label: '角色 (${persons.length})',
-                    selected: _tab == _VisualPanelTab.persons,
-                    onTap: () => setState(() => _tab = _VisualPanelTab.persons),
-                  ),
-                  _MiniTabBtn(
-                    label: '道具·实体 (${propsAndGiants.length})',
-                    selected: _tab == _VisualPanelTab.props,
-                    onTap: () => setState(() => _tab = _VisualPanelTab.props),
-                  ),
-                  _MiniTabBtn(
-                    label: '背景图 ($totalBgs)',
-                    selected: _tab == _VisualPanelTab.backdrops,
-                    onTap: () =>
-                        setState(() => _tab = _VisualPanelTab.backdrops),
-                  ),
-                ],
-              ),
-            ),
-
-            if (_tab == _VisualPanelTab.persons) ...[
-              for (final entity in persons)
-                _EntityRow(
-                  storyId: widget.story.id,
-                  entity: entity,
-                  onStage: activeIds.contains(entity.id),
-                  imageResolver: widget.imageResolver,
-                  onEdit: () => _openEntityEditorDialog(entity),
-                  onToggleStage: () {
-                    if (activeIds.contains(entity.id)) {
-                      widget.actions.onPreviewStageVisual?.call(
-                        TextStageCueOp(
-                          opIndex: -1,
-                          id: entity.id,
-                          isLeave: true,
-                        ),
-                      );
-                    } else {
-                      widget.actions.onPreviewStageVisual?.call(
-                        TextStageCueOp(
-                          opIndex: -1,
-                          id: entity.id,
-                          slot: entity.defaultSlot,
-                          scale: entity.defaultScale,
-                          flip: entity.defaultFlip,
-                        ),
-                      );
-                    }
-                  },
-                  onDelete: () =>
-                      widget.actions.onDeleteStageEntity?.call(entity.id),
-                ),
-              _AddRowButton(
-                label: '新建角色立绘（支持单图 / 身体+头分层）',
-                onTap: () => _openCreateEntityDialog(
-                  initialKind: TextStageEntityKind.person,
-                ),
-              ),
-            ] else if (_tab == _VisualPanelTab.props) ...[
-              for (final entity in propsAndGiants)
-                _EntityRow(
-                  storyId: widget.story.id,
-                  entity: entity,
-                  onStage: activeIds.contains(entity.id),
-                  imageResolver: widget.imageResolver,
-                  onEdit: () => _openEntityEditorDialog(entity),
-                  onToggleStage: () {
-                    if (activeIds.contains(entity.id)) {
-                      widget.actions.onPreviewStageVisual?.call(
-                        TextStageCueOp(
-                          opIndex: -1,
-                          id: entity.id,
-                          isLeave: true,
-                        ),
-                      );
-                    } else {
-                      widget.actions.onPreviewStageVisual?.call(
-                        TextStageCueOp(
-                          opIndex: -1,
-                          id: entity.id,
-                          slot: entity.defaultSlot,
-                          scale: entity.defaultScale,
-                          flip: entity.defaultFlip,
-                        ),
-                      );
-                    }
-                  },
-                  onDelete: () =>
-                      widget.actions.onDeleteStageEntity?.call(entity.id),
-                ),
-              _AddRowButton(
-                label: '新建道具 / 实体',
-                onTap: () => _openCreateEntityDialog(
-                  initialKind: TextStageEntityKind.prop,
-                ),
-              ),
-            ] else ...[
-              if (live.hasBg)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: InkWell(
-                    onTap: () => widget.actions.onPreviewStageVisual?.call(
-                      const TextStageBgOp(
-                        opIndex: -1,
-                        id: 'none',
-                        transition: TextStageBgTransition.fade,
-                      ),
-                    ),
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      child: Text(
-                        '移除当前背景（保留立绘）',
-                        style: UiText.sans(10.5, color: c.muted),
-                      ),
-                    ),
-                  ),
-                ),
-              for (final bg in backdrops)
-                _BackdropRow(
-                  storyId: widget.story.id,
-                  backdrop: bg,
-                  active: live.bgId == bg.id,
-                  blurred: live.bgId == bg.id && live.bgBlur,
-                  imageResolver: widget.imageResolver,
-                  onApplyFade: () => widget.actions.onPreviewStageVisual?.call(
-                    TextStageBgOp(
-                      opIndex: -1,
-                      id: bg.id,
-                      transition: TextStageBgTransition.fade,
-                      blur: false,
-                    ),
-                  ),
-                  onApplyBlack: () => widget.actions.onPreviewStageVisual?.call(
-                    TextStageBgOp(
-                      opIndex: -1,
-                      id: bg.id,
-                      transition: TextStageBgTransition.black,
-                      blur: false,
-                    ),
-                  ),
-                  onToggleBlur: () => widget.actions.onPreviewStageVisual?.call(
-                    TextStageBgOp(
-                      opIndex: -1,
-                      id: bg.id,
-                      blur: !(live.bgId == bg.id && live.bgBlur),
-                    ),
-                  ),
-                  onEdit: TextWorldAssetRef.isScopedRef(bg.fileName)
-                      ? null
-                      : () => _editBackdropNote(bg),
-                  onDelete: TextWorldAssetRef.isScopedRef(bg.fileName)
-                      ? null
-                      : () => widget.actions.onDeleteStageBackdrop?.call(bg.id),
-                  onManageInCodex: TextWorldAssetRef.isScopedRef(bg.fileName)
-                      ? () {
-                          final worldRef = TextWorldAssetRef.parseWorldRef(
-                            bg.fileName,
-                          );
-                          final targetKey = worldRef != null
-                              ? 'group:${worldRef.groupId}:backdrops'
-                              : (TextWorldAssetRef.parseGeneralRef(
-                                        bg.fileName,
-                                      ) !=
-                                      null
-                                  ? 'general:backdrops'
-                                  : 'story:${widget.story.id}:backdrops');
-                          widget.actions.onOpenCodexSection?.call(targetKey);
-                        }
-                      : null,
-                ),
-              _AddRowButton(
-                label: '导入场景背景图（PNG / JPG / WebP）',
-                onTap: () => widget.actions.onImportStageBackdrop?.call(),
-              ),
-            ],
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniTabBtn extends StatelessWidget {
-  const _MiniTabBtn({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4.5),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? c.card : Colors.transparent,
-            borderRadius: BorderRadius.circular(5),
+        if (live.isNotEmpty && a.onClearStageVisual != null)
+          UiIconBox(
+            key: const Key('rp-clear-stage'),
+            glyph:
+                'M15 9l6-6m-9 4l5 5-3 4-6-6zM8 10c-1 4-3 6-6 7 3 3 8 4 13 3l-1-4M6 19l3-3',
+            tooltip: l.rpStageClear,
+            onTap: a.onClearStageVisual,
           ),
-          child: Text(
-            label,
-            style: UiText.sans(
-              10.5,
-              weight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: selected ? c.ink : c.muted,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SlotPickerRow extends StatelessWidget {
-  const _SlotPickerRow({required this.value, required this.onChanged});
-
-  final TextStageSlot? value;
-  final ValueChanged<TextStageSlot?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Text(
-          value == null
-              ? '默认槽位（未指定 · 由 GM 决定）'
-              : '默认槽位（${value!.labelZh} · 再点取消）',
-          style: UiText.sans(11.5, color: c.muted),
-        ),
-        Wrap(
-          spacing: 5,
-          runSpacing: 5,
-          children: [
-            for (final s in TextStageSlot.values)
-              ChoiceChip(
-                label: Text(
-                  '${s.labelZh}(${s.wireName})',
-                  style: UiText.sans(10.5, color: c.ink),
-                ),
-                selected: value == s,
-                onSelected: (_) => onChanged(value == s ? null : s),
-              ),
-          ],
-        ),
       ],
-    );
-  }
-}
-
-class _EntityRow extends StatelessWidget {
-  const _EntityRow({
-    required this.storyId,
-    required this.entity,
-    required this.onStage,
-    required this.imageResolver,
-    required this.onEdit,
-    required this.onToggleStage,
-    required this.onDelete,
-  });
-
-  final String storyId;
-  final TextStageEntity entity;
-  final bool onStage;
-  final TextStageImageResolver? imageResolver;
-  final VoidCallback onEdit;
-  final VoidCallback onToggleStage;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final files = entity.resolveRenderFiles();
-    final thumbFile = files.bodyFile ?? files.headFile;
-    final thumbProvider = thumbFile == null
-        ? null
-        : imageResolver?.call(storyId, thumbFile);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: onStage ? c.accent.withValues(alpha: .08) : c.control,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: onStage ? c.accent.withValues(alpha: .35) : c.border,
-        ),
-      ),
-      child: Row(
-        spacing: 8,
-        children: [
-          Container(
-            width: 30,
-            height: 36,
-            decoration: BoxDecoration(
-              color: c.page,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: c.border),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: thumbProvider == null
-                ? Icon(Icons.person_outline, size: 15, color: c.faint)
-                : Image(image: thumbProvider, fit: BoxFit.contain),
+      children: [
+        if (live.placements.isNotEmpty)
+          _buildLiveFxPreviewSection(
+            context,
+            placements: live.placements,
+            effectiveEntities: effectiveEntities,
           ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                Row(
-                  spacing: 5,
+        if (widget.story.isThirdPartyEngine &&
+            (linkedLibraryItems.isNotEmpty ||
+                a.onOpenCharacterLibrary != null ||
+                mountableCandidates.isNotEmpty)) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l.rpStageAssets,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(11.5, color: c.muted),
+                ),
+              ),
+              if (a.onOpenCharacterLibrary != null)
+                UiBtn(
+                  size: UiBtnSize.small,
+                  tone: UiBtnTone.ghost,
+                  onTap: () => a.onOpenCharacterLibrary!(null),
                   children: [
-                    Flexible(
-                      child: Text(
-                        entity.name,
-                        style: UiText.sans(
-                          11.5,
-                          weight: FontWeight.w600,
-                          color: c.ink,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (entity.defaultSlot != null)
-                      Text(
-                        entity.defaultSlot!.labelZh,
-                        style: UiText.sans(10, color: c.faint),
-                      ),
-                    if (entity.layered)
-                      Text('分层', style: UiText.sans(9.5, color: c.accent)),
-                    if (entity.defaultFlip)
-                      Text('镜像', style: UiText.sans(9.5, color: c.muted)),
+                    Text(l.rpCastManage),
+                    const UiGlyph(UiGlyphs.external, size: 11),
                   ],
                 ),
-                Text(
-                  entity.layered
-                      ? '${entity.id} · ${entity.poses.length}身体 / ${entity.variants.length}头'
-                      : '${entity.id} · ${entity.variants.length} 张状态图',
-                  style: UiText.mono(10, color: c.muted),
-                  overflow: TextOverflow.ellipsis,
+              if (mountableCandidates.isNotEmpty &&
+                  a.onToggleStoryMountedPersona != null)
+                UiAnchoredMenu(
+                  right: true,
+                  items: [
+                    for (final item in mountableCandidates)
+                      UiMenuItem(
+                        label: item.name,
+                        leading: TextPersonaAvatar(
+                          persona: item,
+                          imageResolver: widget.imageResolver,
+                          size: 23,
+                          radius: 5,
+                        ),
+                        subtitle: item.hasStageAssets
+                            ? l.roleArt
+                            : l.rpCastPlain,
+                        checked: widget.story.mountedPersonaIds.contains(
+                          item.id,
+                        ),
+                        onTap: () => a.onToggleStoryMountedPersona!(
+                          widget.story.id,
+                          item.id,
+                        ),
+                      ),
+                  ],
+                  trigger: (open) => UiIconBox(
+                    glyph: UiGlyphs.userPlus,
+                    tooltip: l.rpStageCastFrom,
+                    onTap: open,
+                  ),
                 ),
-              ],
-            ),
+            ],
           ),
-          IconButton(
-            tooltip: onStage ? '退场' : '试演上台',
-            onPressed: entity.hasAnyAssets ? onToggleStage : null,
-            icon: Icon(
-              onStage
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined,
-              size: 15,
-              color: onStage ? c.accent : c.muted,
-            ),
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            padding: EdgeInsets.zero,
-          ),
-          IconButton(
-            tooltip: '编辑与导入图片',
-            onPressed: onEdit,
-            icon: Icon(Icons.tune_rounded, size: 14, color: c.muted),
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-            padding: EdgeInsets.zero,
-          ),
-          IconButton(
-            tooltip: '删除实体',
-            onPressed: onDelete,
-            icon: Icon(Icons.delete_outline_rounded, size: 14, color: c.faint),
-            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-            padding: EdgeInsets.zero,
-          ),
+          for (final item in linkedLibraryItems)
+            _performer(item.toEffectiveStageEntity(), linked: item),
         ],
-      ),
-    );
-  }
-}
-
-class _BackdropRow extends StatelessWidget {
-  const _BackdropRow({
-    required this.storyId,
-    required this.backdrop,
-    required this.active,
-    required this.blurred,
-    required this.imageResolver,
-    required this.onApplyFade,
-    required this.onApplyBlack,
-    required this.onToggleBlur,
-    this.onEdit,
-    this.onDelete,
-    this.onManageInCodex,
-  });
-
-  final String storyId;
-  final TextStageBackdropAsset backdrop;
-  final bool active;
-  final bool blurred;
-  final TextStageImageResolver? imageResolver;
-  final VoidCallback onApplyFade;
-  final VoidCallback onApplyBlack;
-  final VoidCallback onToggleBlur;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
-  final VoidCallback? onManageInCodex;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final provider = imageResolver?.call(storyId, backdrop.fileName);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: active ? c.accent.withValues(alpha: .08) : c.control,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: active ? c.accent.withValues(alpha: .35) : c.border,
+        UiSegmented<_VisualPanelTab>(
+          key: const Key('rp-stage-tabs'),
+          values: _VisualPanelTab.values,
+          selected: _tab,
+          expand: true,
+          height: 30,
+          itemPadding: 4,
+          labelOf: (tab) => switch (tab) {
+            _VisualPanelTab.persons => l.roleCast,
+            _VisualPanelTab.props => l.rpStageProps,
+            _VisualPanelTab.backdrops => l.rpStageSets,
+          },
+          onChanged: (tab) => setState(() => _tab = tab),
         ),
-      ),
-      child: Row(
-        spacing: 8,
-        children: [
-          Container(
-            width: 46,
-            height: 28,
-            decoration: BoxDecoration(
-              color: c.page,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: c.border),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: provider == null
-                ? Icon(Icons.landscape_outlined, size: 14, color: c.faint)
-                : Image(image: provider, fit: BoxFit.cover),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 1,
+        if (_tab == _VisualPanelTab.backdrops) ...[
+          for (final bg in backdrops) _backdrop(bg),
+          if (a.onImportStageBackdrop != null)
+            UiBtn(
+              key: const Key('rp-stage-import'),
+              size: UiBtnSize.small,
+              tone: UiBtnTone.ghost,
+              expand: true,
+              onTap: () => a.onImportStageBackdrop!(),
               children: [
-                Text(
-                  backdrop.name,
-                  style: UiText.sans(
-                    11.5,
-                    weight: FontWeight.w600,
-                    color: c.ink,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  backdrop.note.isNotEmpty
-                      ? '${backdrop.id} · ${backdrop.note}'
-                      : backdrop.id,
-                  style: UiText.mono(10, color: c.muted),
-                  overflow: TextOverflow.ellipsis,
+                const UiGlyph(UiGlyphs.plus, size: 13),
+                Text(l.rpStageImport),
+              ],
+            ),
+        ] else ...[
+          for (final entity in isCast ? persons : propsAndGiants)
+            _performer(entity),
+          if (a.onUpsertStageEntity != null)
+            UiBtn(
+              key: const Key('rp-stage-add'),
+              size: UiBtnSize.small,
+              tone: UiBtnTone.ghost,
+              expand: true,
+              onTap: () => _openCreateEntityDialog(
+                initialKind: isCast
+                    ? TextStageEntityKind.person
+                    : TextStageEntityKind.prop,
+              ),
+              children: [
+                const UiGlyph(UiGlyphs.plus, size: 13),
+                Flexible(
+                  child: Text(isCast ? l.rpStageNewPerson : l.rpStageNewProp),
                 ),
               ],
             ),
-          ),
-          IconButton(
-            tooltip: '渐隐切入',
-            onPressed: onApplyFade,
-            icon: Icon(
-              Icons.wallpaper_rounded,
-              size: 14,
-              color: active ? c.accent : c.muted,
-            ),
-            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-            padding: EdgeInsets.zero,
-          ),
-          IconButton(
-            tooltip: '黑场硬切',
-            onPressed: onApplyBlack,
-            icon: Icon(Icons.movie_filter_outlined, size: 14, color: c.muted),
-            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-            padding: EdgeInsets.zero,
-          ),
-          IconButton(
-            tooltip: blurred ? '取消背景虚化' : '背景微虚化',
-            onPressed: onToggleBlur,
-            icon: Icon(
-              Icons.blur_on_rounded,
-              size: 14,
-              color: blurred ? c.accent : c.faint,
-            ),
-            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-            padding: EdgeInsets.zero,
-          ),
-          if (onManageInCodex != null)
-            IconButton(
-              tooltip: '在设定库中管理',
-              onPressed: onManageInCodex,
-              icon: Icon(Icons.open_in_new_rounded, size: 13.5, color: c.muted),
-              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-              padding: EdgeInsets.zero,
-            )
-          else ...[
-            if (onEdit != null)
-              IconButton(
-                tooltip: '编辑备注',
-                onPressed: onEdit,
-                icon: Icon(Icons.edit_outlined, size: 13.5, color: c.muted),
-                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                padding: EdgeInsets.zero,
-              ),
-            if (onDelete != null)
-              IconButton(
-                tooltip: '删除背景',
-                onPressed: onDelete,
-                icon: Icon(
-                  Icons.delete_outline_rounded,
-                  size: 14,
-                  color: c.faint,
-                ),
-                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-                padding: EdgeInsets.zero,
-              ),
-          ],
         ],
-      ),
-    );
-  }
-}
-
-class _AssetChip extends StatelessWidget {
-  const _AssetChip({
-    required this.label,
-    required this.sub,
-    required this.imageProvider,
-    required this.selected,
-    required this.onTap,
-    required this.onDelete,
-  });
-
-  final String label;
-  final String sub;
-  final ImageProvider? imageProvider;
-  final bool selected;
-  final VoidCallback onTap;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 4, 4, 4),
-        decoration: BoxDecoration(
-          color: selected ? c.accent.withValues(alpha: .14) : c.control,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: selected ? c.accent.withValues(alpha: .45) : c.border,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 5,
-          children: [
-            if (imageProvider != null)
-              SizedBox(
-                width: 20,
-                height: 24,
-                child: Image(image: imageProvider!, fit: BoxFit.contain),
-              ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: UiText.sans(
-                    11,
-                    weight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: c.ink,
-                  ),
-                ),
-                if (sub.isNotEmpty)
-                  Text(
-                    sub,
-                    style: UiText.sans(9.5, color: c.muted),
-                  ),
-              ],
-            ),
-            InkWell(
-              onTap: onDelete,
-              child: Icon(Icons.close_rounded, size: 13, color: c.faint),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AddRowButton extends StatelessWidget {
-  const _AddRowButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: c.border),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 5,
-          children: [
-            Icon(Icons.add_rounded, size: 14, color: c.muted),
-            Text(label, style: UiText.sans(11, color: c.muted)),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

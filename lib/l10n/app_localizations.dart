@@ -103,6 +103,6804 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @gwRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Game rules'**
+  String get gwRules;
+
+  /// No description provided for @gwStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Attributes'**
+  String get gwStats;
+
+  /// No description provided for @gwStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Attribute name'**
+  String get gwStat;
+
+  /// No description provided for @gwInitial.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial value'**
+  String get gwInitial;
+
+  /// No description provided for @gwLower.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum'**
+  String get gwLower;
+
+  /// No description provided for @gwUpper.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum'**
+  String get gwUpper;
+
+  /// No description provided for @gwDecimals.
+  ///
+  /// In en, this message translates to:
+  /// **'Decimal places'**
+  String get gwDecimals;
+
+  /// No description provided for @gwVisible.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible to players'**
+  String get gwVisible;
+
+  /// No description provided for @gwEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled events'**
+  String get gwEvents;
+
+  /// No description provided for @gwStartTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Start time (minutes)'**
+  String get gwStartTime;
+
+  /// No description provided for @gwMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger time (minutes)'**
+  String get gwMinute;
+
+  /// No description provided for @gwPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority'**
+  String get gwPriority;
+
+  /// No description provided for @gwMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Event message'**
+  String get gwMessage;
+
+  /// No description provided for @gwCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration (minutes)'**
+  String get gwCost;
+
+  /// No description provided for @gwEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Conditions and effects'**
+  String get gwEffects;
+
+  /// No description provided for @gwAtLeast.
+  ///
+  /// In en, this message translates to:
+  /// **'At least'**
+  String get gwAtLeast;
+
+  /// No description provided for @gwAtMost.
+  ///
+  /// In en, this message translates to:
+  /// **'At most'**
+  String get gwAtMost;
+
+  /// No description provided for @gwSetValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Set to'**
+  String get gwSetValue;
+
+  /// No description provided for @gwChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get gwChange;
+
+  /// No description provided for @gwDie.
+  ///
+  /// In en, this message translates to:
+  /// **'Die sides'**
+  String get gwDie;
+
+  /// No description provided for @gwInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check names, ranges and times'**
+  String get gwInvalid;
+
+  /// No description provided for @gwLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Requirements not met'**
+  String get gwLocked;
+
+  /// No description provided for @gwTimeHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Time advances in game minutes. Higher priority runs first at the same time.'**
+  String get gwTimeHelp;
+
+  /// No description provided for @gwNewStat.
+  ///
+  /// In en, this message translates to:
+  /// **'Add attribute'**
+  String get gwNewStat;
+
+  /// No description provided for @gwNewEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Add event'**
+  String get gwNewEvent;
+
+  /// No description provided for @gwRuleHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Check conditions, set the value, apply changes, then add a roll. Blank fields are ignored.'**
+  String get gwRuleHelp;
+
+  /// No description provided for @gwMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Star map'**
+  String get gwMap;
+
+  /// No description provided for @gwList.
+  ///
+  /// In en, this message translates to:
+  /// **'Route list'**
+  String get gwList;
+
+  /// No description provided for @gwSkin.
+  ///
+  /// In en, this message translates to:
+  /// **'Map style'**
+  String get gwSkin;
+
+  /// No description provided for @gwFolds.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold uninterrupted paths'**
+  String get gwFolds;
+
+  /// No description provided for @gwUnfold.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all steps'**
+  String get gwUnfold;
+
+  /// No description provided for @gwSkinInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the map style'**
+  String get gwSkinInvalid;
+
+  /// No description provided for @gwSkinWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the map style'**
+  String get gwSkinWrite;
+
+  /// No description provided for @gwDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Direction'**
+  String get gwDirection;
+
+  /// No description provided for @gwMarkers.
+  ///
+  /// In en, this message translates to:
+  /// **'Markers'**
+  String get gwMarkers;
+
+  /// No description provided for @gwLocate.
+  ///
+  /// In en, this message translates to:
+  /// **'Locate selection'**
+  String get gwLocate;
+
+  /// No description provided for @gwNewPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add panel'**
+  String get gwNewPanel;
+
+  /// No description provided for @gwPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel'**
+  String get gwPanel;
+
+  /// No description provided for @gwStay.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay here'**
+  String get gwStay;
+
+  /// No description provided for @gwPanelHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose values to display. All pages share the same progress.'**
+  String get gwPanelHelp;
+
+  /// No description provided for @gwDock.
+  ///
+  /// In en, this message translates to:
+  /// **'Dock to the side'**
+  String get gwDock;
+
+  /// No description provided for @gwFloat.
+  ///
+  /// In en, this message translates to:
+  /// **'Float panel'**
+  String get gwFloat;
+
+  /// No description provided for @gwInline.
+  ///
+  /// In en, this message translates to:
+  /// **'Show inline'**
+  String get gwInline;
+
+  /// No description provided for @gwShowAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Show action'**
+  String get gwShowAction;
+
+  /// No description provided for @gwHideAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide action'**
+  String get gwHideAction;
+
+  /// No description provided for @gwAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel layout'**
+  String get gwAppearance;
+
+  /// No description provided for @gwPanelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel name'**
+  String get gwPanelName;
+
+  /// No description provided for @gwMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move panel'**
+  String get gwMove;
+
+  /// No description provided for @gwNoPanelBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional introduction for players'**
+  String get gwNoPanelBody;
+
+  /// No description provided for @gwImportPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Import project file'**
+  String get gwImportPage;
+
+  /// No description provided for @gwExportPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Export project file'**
+  String get gwExportPage;
+
+  /// No description provided for @gwPageEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Authoring page'**
+  String get gwPageEditor;
+
+  /// No description provided for @gwPageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Local scripts run only when you open the editor or play. Export includes authoring code and settings, excluding private notes and saves.'**
+  String get gwPageHint;
+
+  /// No description provided for @gwPageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Page failed. Check the project script.'**
+  String get gwPageFailed;
+
+  /// No description provided for @gwPageTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Script timed out. Action stopped.'**
+  String get gwPageTimeout;
+
+  /// No description provided for @gwPageRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Change not saved. Reopen this page.'**
+  String get gwPageRejected;
+
+  /// No description provided for @gwPageFileError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the project file format or path.'**
+  String get gwPageFileError;
+
+  /// No description provided for @gwPageUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo settings'**
+  String get gwPageUndo;
+
+  /// No description provided for @gwPagePlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom pages currently require Windows'**
+  String get gwPagePlatform;
+
+  /// No description provided for @gwPageSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit project file'**
+  String get gwPageSource;
+
+  /// No description provided for @gwDesigner.
+  ///
+  /// In en, this message translates to:
+  /// **'Game designer'**
+  String get gwDesigner;
+
+  /// No description provided for @gwDesignerHello.
+  ///
+  /// In en, this message translates to:
+  /// **'What shall we make?'**
+  String get gwDesignerHello;
+
+  /// No description provided for @gwDesignerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with an idea or work on the current page.'**
+  String get gwDesignerHint;
+
+  /// No description provided for @gwPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore an idea'**
+  String get gwPlan;
+
+  /// No description provided for @gwPlanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide what players can do'**
+  String get gwPlanHint;
+
+  /// No description provided for @gwPlanAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the project and references. Discuss a playable idea with me before editing.'**
+  String get gwPlanAsk;
+
+  /// No description provided for @gwTrial.
+  ///
+  /// In en, this message translates to:
+  /// **'Check and playtest'**
+  String get gwTrial;
+
+  /// No description provided for @gwTrialHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check routes and try key actions'**
+  String get gwTrialHint;
+
+  /// No description provided for @gwTrialAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Check this draft and play through a key route. Distinguish verified actions from untested ones.'**
+  String get gwTrialAsk;
+
+  /// No description provided for @gwDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Designer'**
+  String get gwDesign;
+
+  /// No description provided for @gwDesignChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Design changes'**
+  String get gwDesignChanges;
+
+  /// No description provided for @gwDesignUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo this change'**
+  String get gwDesignUndo;
+
+  /// No description provided for @gwDesignNoUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'No designer changes yet'**
+  String get gwDesignNoUndo;
+
+  /// No description provided for @gwDesignManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Later edits were kept'**
+  String get gwDesignManual;
+
+  /// No description provided for @gwCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Game check'**
+  String get gwCheck;
+
+  /// No description provided for @gwUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
+  String get gwUnreachable;
+
+  /// No description provided for @gwIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Incomplete'**
+  String get gwIncomplete;
+
+  /// No description provided for @gwManagePages.
+  ///
+  /// In en, this message translates to:
+  /// **'Organize pages'**
+  String get gwManagePages;
+
+  /// No description provided for @gwPageName.
+  ///
+  /// In en, this message translates to:
+  /// **'Page name'**
+  String get gwPageName;
+
+  /// No description provided for @gwHidePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide from sidebar'**
+  String get gwHidePage;
+
+  /// No description provided for @gwShowPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in sidebar'**
+  String get gwShowPage;
+
+  /// No description provided for @gwBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank project'**
+  String get gwBlank;
+
+  /// No description provided for @gwNewConcept.
+  ///
+  /// In en, this message translates to:
+  /// **'What world will you create?'**
+  String get gwNewConcept;
+
+  /// No description provided for @gwNewPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe a game or add a story, lorebook, or portrait…'**
+  String get gwNewPrompt;
+
+  /// No description provided for @gwDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Create draft'**
+  String get gwDraft;
+
+  /// No description provided for @gwCoDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Co-design'**
+  String get gwCoDesign;
+
+  /// No description provided for @gwDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegate'**
+  String get gwDelegate;
+
+  /// No description provided for @gwBlind.
+  ///
+  /// In en, this message translates to:
+  /// **'Spoiler-free design'**
+  String get gwBlind;
+
+  /// No description provided for @gwReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Add references'**
+  String get gwReference;
+
+  /// No description provided for @gwDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'References'**
+  String get gwDocuments;
+
+  /// No description provided for @gwAddDoc.
+  ///
+  /// In en, this message translates to:
+  /// **'New document'**
+  String get gwAddDoc;
+
+  /// No description provided for @gwTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Other ways to start'**
+  String get gwTemplate;
+
+  /// No description provided for @gwMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Design notes'**
+  String get gwMemory;
+
+  /// No description provided for @gwNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a model in Designer. Your idea is saved.'**
+  String get gwNoModel;
+
+  /// No description provided for @gwInspectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only connections and required fields are checked here. Playtest to verify behavior.'**
+  String get gwInspectHint;
+
+  /// No description provided for @gwDesignHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Last design change'**
+  String get gwDesignHistory;
+
+  /// No description provided for @gwBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic fields'**
+  String get gwBasic;
+
+  /// No description provided for @gwBasicHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit settings directly. Start a new playtest to use them.'**
+  String get gwBasicHint;
+
+  /// No description provided for @gwFieldError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the highlighted values'**
+  String get gwFieldError;
+
+  /// No description provided for @gwGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Story map'**
+  String get gwGraph;
+
+  /// No description provided for @gwSearchScenes.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a scene, passage, or choice'**
+  String get gwSearchScenes;
+
+  /// No description provided for @gwFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit view'**
+  String get gwFit;
+
+  /// No description provided for @gwZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get gwZoomIn;
+
+  /// No description provided for @gwZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get gwZoomOut;
+
+  /// No description provided for @gwReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal'**
+  String get gwReveal;
+
+  /// No description provided for @gwConceal.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide details'**
+  String get gwConceal;
+
+  /// No description provided for @gwOnDemand.
+  ///
+  /// In en, this message translates to:
+  /// **'References load on demand'**
+  String get gwOnDemand;
+
+  /// No description provided for @gwEntryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Build a playable opening from the attached references.'**
+  String get gwEntryHint;
+
+  /// No description provided for @gwTeamHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Discuss the gameplay with me before building.'**
+  String get gwTeamHint;
+
+  /// No description provided for @gwOwnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Build a playable draft, check it, and playtest it.'**
+  String get gwOwnHint;
+
+  /// No description provided for @gwBlindHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Avoid spoilers about unseen characters, events and endings.'**
+  String get gwBlindHint;
+
+  /// No description provided for @gwBriefSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to references'**
+  String get gwBriefSaved;
+
+  /// No description provided for @gwSettingsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings applied'**
+  String get gwSettingsSaved;
+
+  /// No description provided for @gwPlayPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Play from start'**
+  String get gwPlayPreview;
+
+  /// No description provided for @gwContinuePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue playtest'**
+  String get gwContinuePreview;
+
+  /// No description provided for @gwPlayScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Play from this scene'**
+  String get gwPlayScene;
+
+  /// No description provided for @gwTryPast.
+  ///
+  /// In en, this message translates to:
+  /// **'Past playtests'**
+  String get gwTryPast;
+
+  /// No description provided for @gwFeedbackHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened and what did you expect?'**
+  String get gwFeedbackHint;
+
+  /// No description provided for @gwReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Retest on a copy'**
+  String get gwReplay;
+
+  /// No description provided for @gwSimulate.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate routes'**
+  String get gwSimulate;
+
+  /// No description provided for @gwRuns.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs'**
+  String get gwRuns;
+
+  /// No description provided for @gwBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get gwBlocked;
+
+  /// No description provided for @gwMaySpoil.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes unseen details'**
+  String get gwMaySpoil;
+
+  /// No description provided for @gwIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Playtest progress is separate'**
+  String get gwIndependent;
+
+  /// No description provided for @rpGames.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch gameplay'**
+  String get rpGames;
+
+  /// No description provided for @rpMakeGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Design gameplay'**
+  String get rpMakeGame;
+
+  /// No description provided for @rpGameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a playable draft from the workshop or design one for this conversation.'**
+  String get rpGameHint;
+
+  /// No description provided for @rpGameAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable on this branch'**
+  String get rpGameAllow;
+
+  /// No description provided for @rpGameScope.
+  ///
+  /// In en, this message translates to:
+  /// **'A copy of the draft runs here. Actions and public results stay on this branch and go to the GM on the next turn.'**
+  String get rpGameScope;
+
+  /// No description provided for @rpGameStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable gameplay'**
+  String get rpGameStop;
+
+  /// No description provided for @rpGameStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get rpGameStarted;
+
+  /// No description provided for @rpGameStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get rpGameStopped;
+
+  /// No description provided for @rpGameReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to chat'**
+  String get rpGameReturn;
+
+  /// No description provided for @rpGameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t start. Your progress is safe. Check the draft in the workshop.'**
+  String get rpGameError;
+
+  /// No description provided for @rpGameElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress has changed. Reopen branch gameplay.'**
+  String get rpGameElsewhere;
+
+  /// No description provided for @rpGameOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'For this conversation'**
+  String get rpGameOpening;
+
+  /// No description provided for @gwTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get gwTeam;
+
+  /// No description provided for @gwBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Request allowance'**
+  String get gwBudget;
+
+  /// No description provided for @gwParallel.
+  ///
+  /// In en, this message translates to:
+  /// **'In parallel'**
+  String get gwParallel;
+
+  /// No description provided for @gwTeamHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'For this project until exit. Each task reads a selected fragment and uses one request. Provider rates apply.'**
+  String get gwTeamHelp;
+
+  /// No description provided for @gwAuthorize.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow requests'**
+  String get gwAuthorize;
+
+  /// No description provided for @gwRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and revoke'**
+  String get gwRevoke;
+
+  /// No description provided for @gwConsumed.
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get gwConsumed;
+
+  /// No description provided for @gwLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get gwLeft;
+
+  /// No description provided for @gwActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get gwActive;
+
+  /// No description provided for @gwRole.
+  ///
+  /// In en, this message translates to:
+  /// **'Story direction'**
+  String get gwRole;
+
+  /// No description provided for @gwFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Scripted'**
+  String get gwFixed;
+
+  /// No description provided for @gwGuided.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided'**
+  String get gwGuided;
+
+  /// No description provided for @gwFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeform'**
+  String get gwFree;
+
+  /// No description provided for @gwRoleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies in standard RP. Offline play follows local rules.'**
+  String get gwRoleHint;
+
+  /// No description provided for @gwRoleBrief.
+  ///
+  /// In en, this message translates to:
+  /// **'GM guidance and limits'**
+  String get gwRoleBrief;
+
+  /// No description provided for @gwKnownEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed endings, one per line'**
+  String get gwKnownEnds;
+
+  /// No description provided for @gwExtraEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow new endings'**
+  String get gwExtraEnds;
+
+  /// No description provided for @gwCue.
+  ///
+  /// In en, this message translates to:
+  /// **'Director'**
+  String get gwCue;
+
+  /// No description provided for @gwCueHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'With player permission, a matching phrase and all conditions trigger one director request per branch.'**
+  String get gwCueHelp;
+
+  /// No description provided for @gwCueNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Director-only background'**
+  String get gwCueNotes;
+
+  /// No description provided for @gwCuePermit.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the director to use the current GM model. At most one extra request per trigger. Provider rates apply.'**
+  String get gwCuePermit;
+
+  /// No description provided for @gwCueUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Director unavailable. Keeping the current storyline.'**
+  String get gwCueUnavailable;
+
+  /// No description provided for @gwEnding.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch ending'**
+  String get gwEnding;
+
+  /// No description provided for @gwCueKey.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. listen to the tape'**
+  String get gwCueKey;
+
+  /// No description provided for @gwCueLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible changes for the GM, one per line'**
+  String get gwCueLines;
+
+  /// No description provided for @gwCueNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a trigger'**
+  String get gwCueNew;
+
+  /// No description provided for @gwCueCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Give each event a unique phrase and at least one visible change.'**
+  String get gwCueCheck;
+
+  /// No description provided for @gwRoleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the conversation'**
+  String get gwRoleOff;
+
+  /// No description provided for @gwHostRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'GM model required'**
+  String get gwHostRequired;
+
+  /// No description provided for @gwHostOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'GM model optional'**
+  String get gwHostOptional;
+
+  /// No description provided for @gwHostMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard RP'**
+  String get gwHostMode;
+
+  /// No description provided for @gwLocalMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline play'**
+  String get gwLocalMode;
+
+  /// No description provided for @gwHostStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with GM'**
+  String get gwHostStart;
+
+  /// No description provided for @gwHostReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting loads the game. The current GM model runs when you send an action.'**
+  String get gwHostReady;
+
+  /// No description provided for @gwHostHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The GM advances the story. You can still read existing turns offline.'**
+  String get gwHostHint;
+
+  /// No description provided for @gwArt.
+  ///
+  /// In en, this message translates to:
+  /// **'Art requests'**
+  String get gwArt;
+
+  /// No description provided for @gwCommission.
+  ///
+  /// In en, this message translates to:
+  /// **'New request'**
+  String get gwCommission;
+
+  /// No description provided for @gwArtName.
+  ///
+  /// In en, this message translates to:
+  /// **'Asset name'**
+  String get gwArtName;
+
+  /// No description provided for @gwArtTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get gwArtTarget;
+
+  /// No description provided for @gwArtNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Composition, lighting, clear space…'**
+  String get gwArtNote;
+
+  /// No description provided for @gwArtSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Deliver'**
+  String get gwArtSubmit;
+
+  /// No description provided for @gwArtSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get gwArtSent;
+
+  /// No description provided for @gwArtApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get gwArtApplied;
+
+  /// No description provided for @gwArtCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Use current image'**
+  String get gwArtCurrent;
+
+  /// No description provided for @gwArtPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose file'**
+  String get gwArtPick;
+
+  /// No description provided for @gwArtCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get gwArtCompare;
+
+  /// No description provided for @gwArtClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close request'**
+  String get gwArtClose;
+
+  /// No description provided for @gwArtCancelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the request and its candidates. Installed artwork is kept.'**
+  String get gwArtCancelHint;
+
+  /// No description provided for @gwArtApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Use in project'**
+  String get gwArtApply;
+
+  /// No description provided for @gwArtRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeliver'**
+  String get gwArtRestore;
+
+  /// No description provided for @gwArtDrafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Candidates'**
+  String get gwArtDrafts;
+
+  /// No description provided for @gwArtDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop an image or choose a file'**
+  String get gwArtDrop;
+
+  /// No description provided for @gwArtRef.
+  ///
+  /// In en, this message translates to:
+  /// **'Use as reference'**
+  String get gwArtRef;
+
+  /// No description provided for @gwArtUnref.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove reference'**
+  String get gwArtUnref;
+
+  /// No description provided for @gwArtNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Open image studio'**
+  String get gwArtNext;
+
+  /// No description provided for @gwArtWorkshop.
+  ///
+  /// In en, this message translates to:
+  /// **'Open project'**
+  String get gwArtWorkshop;
+
+  /// No description provided for @gwArtKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Include in delivery'**
+  String get gwArtKeep;
+
+  /// No description provided for @gwArtTray.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop images here from history or the gallery, or choose a file.'**
+  String get gwArtTray;
+
+  /// No description provided for @gwArtUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference images leave generation settings unchanged.'**
+  String get gwArtUsage;
+
+  /// No description provided for @gwArtRefImages.
+  ///
+  /// In en, this message translates to:
+  /// **'References'**
+  String get gwArtRefImages;
+
+  /// No description provided for @gwArtCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get gwArtCover;
+
+  /// No description provided for @gwArtBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Banner'**
+  String get gwArtBanner;
+
+  /// No description provided for @gwArtLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'Logo'**
+  String get gwArtLogo;
+
+  /// No description provided for @gwArtBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get gwArtBackground;
+
+  /// No description provided for @gwArtPortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'Portrait'**
+  String get gwArtPortrait;
+
+  /// No description provided for @gwArtExpression.
+  ///
+  /// In en, this message translates to:
+  /// **'Expression layer'**
+  String get gwArtExpression;
+
+  /// No description provided for @gwArtStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style guide'**
+  String get gwArtStyle;
+
+  /// No description provided for @gwArtOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Project asset'**
+  String get gwArtOther;
+
+  /// No description provided for @gwArtTrans.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent, uncropped canvas'**
+  String get gwArtTrans;
+
+  /// No description provided for @gwArtNoTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'The scene no longer exists. Choose a new target.'**
+  String get gwArtNoTarget;
+
+  /// No description provided for @gwArtOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get gwArtOld;
+
+  /// No description provided for @gwArtPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get gwArtPreview;
+
+  /// No description provided for @gwArtWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get gwArtWidth;
+
+  /// No description provided for @gwArtHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Height'**
+  String get gwArtHeight;
+
+  /// No description provided for @rpPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustrate scene'**
+  String get rpPhoto;
+
+  /// No description provided for @rpStill.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustrate'**
+  String get rpStill;
+
+  /// No description provided for @rpPhotoMoment.
+  ///
+  /// In en, this message translates to:
+  /// **'Composition'**
+  String get rpPhotoMoment;
+
+  /// No description provided for @rpPhotoAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask artist'**
+  String get rpPhotoAsk;
+
+  /// No description provided for @rpPhotoInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested scene'**
+  String get rpPhotoInvite;
+
+  /// No description provided for @rpPhotoSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Show scene suggestions'**
+  String get rpPhotoSuggested;
+
+  /// No description provided for @rpPhotoRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Request artwork'**
+  String get rpPhotoRequest;
+
+  /// No description provided for @rpPhotoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'One model request for the composition only. No image generation.'**
+  String get rpPhotoModel;
+
+  /// No description provided for @rpPhotoPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Use in this order'**
+  String get rpPhotoPick;
+
+  /// No description provided for @rpPhotoIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an image or describe the moment.'**
+  String get rpPhotoIntro;
+
+  /// No description provided for @rpPhotoSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep candidates'**
+  String get rpPhotoSave;
+
+  /// No description provided for @rpPhotoWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Composing'**
+  String get rpPhotoWaiting;
+
+  /// No description provided for @rpPhotoAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add local images'**
+  String get rpPhotoAdd;
+
+  /// No description provided for @rpPhotoSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select images in order. Originals are kept.'**
+  String get rpPhotoSelect;
+
+  /// No description provided for @rpPhotoDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove candidate'**
+  String get rpPhotoDiscard;
+
+  /// No description provided for @rpPhotoProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to project'**
+  String get rpPhotoProject;
+
+  /// No description provided for @rpPhotoCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy description'**
+  String get rpPhotoCopy;
+
+  /// No description provided for @gwSoundLab.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound & staging'**
+  String get gwSoundLab;
+
+  /// No description provided for @gwAudioAmb.
+  ///
+  /// In en, this message translates to:
+  /// **'Ambience loop'**
+  String get gwAudioAmb;
+
+  /// No description provided for @gwAudioFx.
+  ///
+  /// In en, this message translates to:
+  /// **'Entrance cue'**
+  String get gwAudioFx;
+
+  /// No description provided for @gwAudioVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialogue recording'**
+  String get gwAudioVoice;
+
+  /// No description provided for @gwAudioMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get gwAudioMusic;
+
+  /// No description provided for @gwAudioRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Detach'**
+  String get gwAudioRemove;
+
+  /// No description provided for @gwAudioPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose audio'**
+  String get gwAudioPick;
+
+  /// No description provided for @gwAudioPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview cue'**
+  String get gwAudioPreview;
+
+  /// No description provided for @gwAudioMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio unavailable. Text is still visible.'**
+  String get gwAudioMissing;
+
+  /// No description provided for @gwAudioMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Muted'**
+  String get gwAudioMuted;
+
+  /// No description provided for @gwAudioMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get gwAudioMute;
+
+  /// No description provided for @gwAudioWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get gwAudioWake;
+
+  /// No description provided for @gwAudioStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip cue'**
+  String get gwAudioStop;
+
+  /// No description provided for @gwAudioRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay'**
+  String get gwAudioRepeat;
+
+  /// No description provided for @gwAudioSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'System narration'**
+  String get gwAudioSpeech;
+
+  /// No description provided for @gwAudioVoiceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings take priority. Narration uses device voices.'**
+  String get gwAudioVoiceHint;
+
+  /// No description provided for @gwAudioIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Cues stay with this scene. Preview leaves progress unchanged.'**
+  String get gwAudioIntro;
+
+  /// No description provided for @wlBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Byline'**
+  String get wlBy;
+
+  /// No description provided for @wlSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitle'**
+  String get wlSubtitle;
+
+  /// No description provided for @wlAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Synopsis'**
+  String get wlAbout;
+
+  /// No description provided for @wlPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Jacket style'**
+  String get wlPreset;
+
+  /// No description provided for @wlRecentTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get wlRecentTab;
+
+  /// No description provided for @wlOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Date added'**
+  String get wlOrder;
+
+  /// No description provided for @wlLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get wlLength;
+
+  /// No description provided for @wlMoreChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'All chapters'**
+  String get wlMoreChapters;
+
+  /// No description provided for @wlBookCount.
+  ///
+  /// In en, this message translates to:
+  /// **'books'**
+  String get wlBookCount;
+
+  /// No description provided for @wlGameCount.
+  ///
+  /// In en, this message translates to:
+  /// **'works'**
+  String get wlGameCount;
+
+  /// No description provided for @gwIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get gwIntro;
+
+  /// No description provided for @gwEditIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit details'**
+  String get gwEditIntro;
+
+  /// No description provided for @gwDeskTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Project settings'**
+  String get gwDeskTools;
+
+  /// No description provided for @gwBlankPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a page'**
+  String get gwBlankPage;
+
+  /// No description provided for @gwDeskFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse project sidebar'**
+  String get gwDeskFocus;
+
+  /// No description provided for @gwDeskExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Show project sidebar'**
+  String get gwDeskExpand;
+
+  /// No description provided for @gwFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Search projects'**
+  String get gwFind;
+
+  /// No description provided for @gwWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'New game project'**
+  String get gwWelcome;
+
+  /// No description provided for @gwControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Authoring tools'**
+  String get gwControls;
+
+  /// No description provided for @gwSections.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages'**
+  String get gwSections;
+
+  /// No description provided for @gwViews.
+  ///
+  /// In en, this message translates to:
+  /// **'Player panels'**
+  String get gwViews;
+
+  /// No description provided for @gwCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover & banner'**
+  String get gwCover;
+
+  /// No description provided for @gwStoryFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Story path'**
+  String get gwStoryFlow;
+
+  /// No description provided for @gwMediaAssets.
+  ///
+  /// In en, this message translates to:
+  /// **'Assets'**
+  String get gwMediaAssets;
+
+  /// No description provided for @gwBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft version'**
+  String get gwBuild;
+
+  /// No description provided for @gwHiddenStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Unexplored content hidden'**
+  String get gwHiddenStart;
+
+  /// No description provided for @gwStartStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening'**
+  String get gwStartStory;
+
+  /// No description provided for @gwAddScene.
+  ///
+  /// In en, this message translates to:
+  /// **'New scene'**
+  String get gwAddScene;
+
+  /// No description provided for @gwPlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Story & endings'**
+  String get gwPlot;
+
+  /// No description provided for @gwScenes.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes'**
+  String get gwScenes;
+
+  /// No description provided for @gwOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Choices'**
+  String get gwOptions;
+
+  /// No description provided for @gwEditScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit scene'**
+  String get gwEditScene;
+
+  /// No description provided for @gwReadScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview scene'**
+  String get gwReadScene;
+
+  /// No description provided for @gwGoGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to map'**
+  String get gwGoGraph;
+
+  /// No description provided for @gwNoOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'End of scene'**
+  String get gwNoOptions;
+
+  /// No description provided for @gwNoDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'No destination'**
+  String get gwNoDestination;
+
+  /// No description provided for @gwNextOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Next match'**
+  String get gwNextOption;
+
+  /// No description provided for @gwPageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes'**
+  String get gwPageCount;
+
+  /// No description provided for @gwEndCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Endings'**
+  String get gwEndCount;
+
+  /// No description provided for @gwPathCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Choices'**
+  String get gwPathCount;
+
+  /// No description provided for @gwChain.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch map'**
+  String get gwChain;
+
+  /// No description provided for @gwReturnDesk.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to workshop'**
+  String get gwReturnDesk;
+
+  /// No description provided for @gwExpandScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Full image'**
+  String get gwExpandScene;
+
+  /// No description provided for @gwTextView.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading mode'**
+  String get gwTextView;
+
+  /// No description provided for @gwStageView.
+  ///
+  /// In en, this message translates to:
+  /// **'Immersive mode'**
+  String get gwStageView;
+
+  /// No description provided for @gwNarration.
+  ///
+  /// In en, this message translates to:
+  /// **'Narration'**
+  String get gwNarration;
+
+  /// No description provided for @gwHistoryAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to present'**
+  String get gwHistoryAt;
+
+  /// No description provided for @gwStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step'**
+  String get gwStep;
+
+  /// No description provided for @gwBind.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustable value'**
+  String get gwBind;
+
+  /// No description provided for @gwStatDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Display only'**
+  String get gwStatDisplay;
+
+  /// No description provided for @gwShownIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in'**
+  String get gwShownIn;
+
+  /// No description provided for @gwAnyScene.
+  ///
+  /// In en, this message translates to:
+  /// **'All scenes'**
+  String get gwAnyScene;
+
+  /// No description provided for @gwGlyph.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel icon'**
+  String get gwGlyph;
+
+  /// No description provided for @gwMarkDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get gwMarkDevice;
+
+  /// No description provided for @gwMarkJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Journal'**
+  String get gwMarkJournal;
+
+  /// No description provided for @gwMarkBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get gwMarkBox;
+
+  /// No description provided for @gwMarkClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Clock'**
+  String get gwMarkClock;
+
+  /// No description provided for @gwMarkMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get gwMarkMap;
+
+  /// No description provided for @gwMarkActor.
+  ///
+  /// In en, this message translates to:
+  /// **'Character'**
+  String get gwMarkActor;
+
+  /// No description provided for @gwAdjustHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a player-visible value with both limits set.'**
+  String get gwAdjustHelp;
+
+  /// No description provided for @gwStepUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase'**
+  String get gwStepUp;
+
+  /// No description provided for @gwStepDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease'**
+  String get gwStepDown;
+
+  /// No description provided for @gwEditTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel templates'**
+  String get gwEditTemplate;
+
+  /// No description provided for @gwSaveTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as template'**
+  String get gwSaveTemplate;
+
+  /// No description provided for @gwChooseTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Add from template'**
+  String get gwChooseTemplate;
+
+  /// No description provided for @gwTemplateValues.
+  ///
+  /// In en, this message translates to:
+  /// **'Bind values'**
+  String get gwTemplateValues;
+
+  /// No description provided for @gwTemplateReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel template saved'**
+  String get gwTemplateReady;
+
+  /// No description provided for @gwTemplatePick.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a binding'**
+  String get gwTemplatePick;
+
+  /// No description provided for @gwNewSessionRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes apply to new games. Existing saves keep their rules.'**
+  String get gwNewSessionRules;
+
+  /// No description provided for @gwPrevPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get gwPrevPage;
+
+  /// No description provided for @gwNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get gwNextPage;
+
+  /// No description provided for @gwArtEnlarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Enlarge preview'**
+  String get gwArtEnlarge;
+
+  /// No description provided for @gwArtArrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Art direction'**
+  String get gwArtArrange;
+
+  /// No description provided for @gwArtEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit brief'**
+  String get gwArtEdit;
+
+  /// No description provided for @gwArtStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Composite preview'**
+  String get gwArtStage;
+
+  /// No description provided for @gwArtPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy art brief'**
+  String get gwArtPrompt;
+
+  /// No description provided for @gwArtNeutral.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide story'**
+  String get gwArtNeutral;
+
+  /// No description provided for @gwArtUnveil.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal this brief'**
+  String get gwArtUnveil;
+
+  /// No description provided for @gwAddTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Add track'**
+  String get gwAddTrack;
+
+  /// No description provided for @gwAudioSolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to track'**
+  String get gwAudioSolo;
+
+  /// No description provided for @gwReplaceTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace track'**
+  String get gwReplaceTrack;
+
+  /// No description provided for @gwTakeOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Take over'**
+  String get gwTakeOver;
+
+  /// No description provided for @gwHandoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Hand to designer'**
+  String get gwHandoff;
+
+  /// No description provided for @gwTryPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause test'**
+  String get gwTryPause;
+
+  /// No description provided for @gwObserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Watching'**
+  String get gwObserve;
+
+  /// No description provided for @gwTryGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to test?'**
+  String get gwTryGoal;
+
+  /// No description provided for @gwPreviewPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark an area or pick a control'**
+  String get gwPreviewPoint;
+
+  /// No description provided for @gwPreviewIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Issues'**
+  String get gwPreviewIssue;
+
+  /// No description provided for @gwPreviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No playtest history yet'**
+  String get gwPreviewEmpty;
+
+  /// No description provided for @gwPreviewTrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Show actions'**
+  String get gwPreviewTrace;
+
+  /// No description provided for @gwPreviewReplayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored before the issue'**
+  String get gwPreviewReplayed;
+
+  /// No description provided for @gwPreviewMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The game changed. Restored to the last matching step.'**
+  String get gwPreviewMismatch;
+
+  /// No description provided for @gwPreviewFlag.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark issue'**
+  String get gwPreviewFlag;
+
+  /// No description provided for @gwPreviewSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Playtest report'**
+  String get gwPreviewSummary;
+
+  /// No description provided for @gwPreviewSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Playtest'**
+  String get gwPreviewSession;
+
+  /// No description provided for @gwPreviewOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft revision'**
+  String get gwPreviewOrigin;
+
+  /// No description provided for @gwPreviewFrozen.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback and input paused'**
+  String get gwPreviewFrozen;
+
+  /// No description provided for @gwTryHandoffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this playtest and its goal with the designer. Take over at any time.'**
+  String get gwTryHandoffHint;
+
+  /// No description provided for @gwTrialSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send feedback'**
+  String get gwTrialSend;
+
+  /// No description provided for @gwTrialFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified fix'**
+  String get gwTrialFixed;
+
+  /// No description provided for @gwTrialRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Still an issue'**
+  String get gwTrialRetry;
+
+  /// No description provided for @gwTrialIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Some paths are untested'**
+  String get gwTrialIncomplete;
+
+  /// No description provided for @gwTrialSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps per run'**
+  String get gwTrialSteps;
+
+  /// No description provided for @gwTrialReach.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached'**
+  String get gwTrialReach;
+
+  /// No description provided for @gwTrialSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and restore'**
+  String get gwTrialSave;
+
+  /// No description provided for @gwTrialHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting handoff'**
+  String get gwTrialHold;
+
+  /// No description provided for @gwTrialIssueSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to the test report'**
+  String get gwTrialIssueSaved;
+
+  /// No description provided for @gwImageDeskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How should this scene look?'**
+  String get gwImageDeskTitle;
+
+  /// No description provided for @gwImageDeskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan the framing, light and variants. Submit the images you choose.'**
+  String get gwImageDeskHint;
+
+  /// No description provided for @gwImageBrief.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan assets'**
+  String get gwImageBrief;
+
+  /// No description provided for @gwImageBriefHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Specify size, use and composition'**
+  String get gwImageBriefHint;
+
+  /// No description provided for @gwImageBriefAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the project, focus and existing briefs. Plan the image, dimensions, alpha and composition for this scene. Do not duplicate briefs or generate images.'**
+  String get gwImageBriefAsk;
+
+  /// No description provided for @gwImageCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check deliveries'**
+  String get gwImageCheck;
+
+  /// No description provided for @gwImageCheckHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Review scene bindings'**
+  String get gwImageCheckHint;
+
+  /// No description provided for @gwImageCheckAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the current project’s submitted art against scene references. Report missing or unused deliveries without revealing spoilers. Do not edit yet.'**
+  String get gwImageCheckAsk;
+
+  /// No description provided for @gwTryDeskTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try the game together'**
+  String get gwTryDeskTitle;
+
+  /// No description provided for @gwTryDeskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Review the goal and feedback for this run. Pause at any time.'**
+  String get gwTryDeskHint;
+
+  /// No description provided for @gwTryDeskAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Review goals and feedback in this playtest. After handoff, use player actions to test the goal and stop at issues. Distinguish tested and untested paths.'**
+  String get gwTryDeskAsk;
+
+  /// No description provided for @gwRouteName.
+  ///
+  /// In en, this message translates to:
+  /// **'Route name'**
+  String get gwRouteName;
+
+  /// No description provided for @gwRenameRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename route'**
+  String get gwRenameRoute;
+
+  /// No description provided for @gwRouteCount.
+  ///
+  /// In en, this message translates to:
+  /// **'routes'**
+  String get gwRouteCount;
+
+  /// No description provided for @gwVisited.
+  ///
+  /// In en, this message translates to:
+  /// **'visits'**
+  String get gwVisited;
+
+  /// No description provided for @gwRoutePrev.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous step'**
+  String get gwRoutePrev;
+
+  /// No description provided for @gwRouteNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next step'**
+  String get gwRouteNext;
+
+  /// No description provided for @gwTrail.
+  ///
+  /// In en, this message translates to:
+  /// **'Route album'**
+  String get gwTrail;
+
+  /// No description provided for @gwHideLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide captions'**
+  String get gwHideLabels;
+
+  /// No description provided for @gwShowLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'Show captions'**
+  String get gwShowLabels;
+
+  /// No description provided for @gwMainRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Beginning'**
+  String get gwMainRoute;
+
+  /// No description provided for @gwForkPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to fork'**
+  String get gwForkPoint;
+
+  /// No description provided for @gwRouteSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark this point'**
+  String get gwRouteSave;
+
+  /// No description provided for @gwArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual save'**
+  String get gwArchived;
+
+  /// No description provided for @gwClearMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove mark'**
+  String get gwClearMark;
+
+  /// No description provided for @rpBeginHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Where does it begin?'**
+  String get rpBeginHere;
+
+  /// No description provided for @rpBeginCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Begin here'**
+  String get rpBeginCompact;
+
+  /// No description provided for @rpInspector.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidebar'**
+  String get rpInspector;
+
+  /// No description provided for @rpMoveOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to root'**
+  String get rpMoveOut;
+
+  /// No description provided for @rpNewFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New folder'**
+  String get rpNewFolder;
+
+  /// No description provided for @rpHero.
+  ///
+  /// In en, this message translates to:
+  /// **'Player'**
+  String get rpHero;
+
+  /// No description provided for @rpNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'No player character'**
+  String get rpNobody;
+
+  /// No description provided for @rpTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow’s ferry'**
+  String get rpTicket;
+
+  /// No description provided for @rpInn.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight inn'**
+  String get rpInn;
+
+  /// No description provided for @rpLetter.
+  ///
+  /// In en, this message translates to:
+  /// **'Two letters'**
+  String get rpLetter;
+
+  /// No description provided for @rpTicketStart.
+  ///
+  /// In en, this message translates to:
+  /// **'I wake on the pier, clutching a ticket for tomorrow’s ferry.'**
+  String get rpTicketStart;
+
+  /// No description provided for @rpInnStart.
+  ///
+  /// In en, this message translates to:
+  /// **'At midnight I take over an inn that only opens when it snows.'**
+  String get rpInnStart;
+
+  /// No description provided for @rpLetterStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Two letters arrived in the same hand. One invites me to a meeting. The other begs me to stay away.'**
+  String get rpLetterStart;
+
+  /// No description provided for @rpBindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose protagonist'**
+  String get rpBindTitle;
+
+  /// No description provided for @rpBindHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Play with a character from your library'**
+  String get rpBindHint;
+
+  /// No description provided for @rpCurrentLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing as'**
+  String get rpCurrentLead;
+
+  /// No description provided for @rpPanelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Items, clues and status will appear as you play.'**
+  String get rpPanelHint;
+
+  /// No description provided for @gwInspectLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local checks'**
+  String get gwInspectLocal;
+
+  /// No description provided for @gwInspectScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting here checks this scene only. It does not prove a route from the opening.'**
+  String get gwInspectScene;
+
+  /// No description provided for @gwInspectChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft changed · retest needed'**
+  String get gwInspectChanged;
+
+  /// No description provided for @gwInspectScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the controls, sound and visuals separately in the player.'**
+  String get gwInspectScope;
+
+  /// No description provided for @gwInspectPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortest observed route'**
+  String get gwInspectPath;
+
+  /// No description provided for @gwInspectNoRun.
+  ///
+  /// In en, this message translates to:
+  /// **'No rehearsal yet'**
+  String get gwInspectNoRun;
+
+  /// No description provided for @gwInspectRoll.
+  ///
+  /// In en, this message translates to:
+  /// **'Random choices'**
+  String get gwInspectRoll;
+
+  /// No description provided for @gwInspectBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore first'**
+  String get gwInspectBranch;
+
+  /// No description provided for @gwInspectFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First available'**
+  String get gwInspectFirst;
+
+  /// No description provided for @gwInspectSeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial seed'**
+  String get gwInspectSeed;
+
+  /// No description provided for @gwInspectUnseen.
+  ///
+  /// In en, this message translates to:
+  /// **'Not visited'**
+  String get gwInspectUnseen;
+
+  /// No description provided for @gwInspectPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous run, same settings'**
+  String get gwInspectPrevious;
+
+  /// No description provided for @gwInspectBlind.
+  ///
+  /// In en, this message translates to:
+  /// **'Blind play'**
+  String get gwInspectBlind;
+
+  /// No description provided for @gwInspectBlindHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'An independent player sees only the current text and choices. Each step uses one approved model request.'**
+  String get gwInspectBlindHelp;
+
+  /// No description provided for @gwInspectContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the trial and goal for this project. Follow my notes and reproduce issues on a copy, keeping my progress.'**
+  String get gwInspectContext;
+
+  /// No description provided for @gwInspectControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the trial I handed over, follow its goal and pause at the requested point.'**
+  String get gwInspectControl;
+
+  /// No description provided for @gwInspectMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Review missing assets and entry points'**
+  String get gwInspectMissing;
+
+  /// No description provided for @gwInspectPathHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts at the opening. Unvisited routes may still be possible.'**
+  String get gwInspectPathHint;
+
+  /// No description provided for @gwInspectCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Playtest options'**
+  String get gwInspectCard;
+
+  /// No description provided for @gwCheckSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Findings'**
+  String get gwCheckSummary;
+
+  /// No description provided for @gwCheckLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected scenes'**
+  String get gwCheckLinks;
+
+  /// No description provided for @gwCheckAssets.
+  ///
+  /// In en, this message translates to:
+  /// **'Media files'**
+  String get gwCheckAssets;
+
+  /// No description provided for @gwCheckValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get gwCheckValid;
+
+  /// No description provided for @gwCheckLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'This condition cannot be met under current rules'**
+  String get gwCheckLocked;
+
+  /// No description provided for @gwCheckGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached an ending'**
+  String get gwCheckGoal;
+
+  /// No description provided for @gwCheckReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal next'**
+  String get gwCheckReveal;
+
+  /// No description provided for @gwCheckStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Run simulation'**
+  String get gwCheckStart;
+
+  /// No description provided for @gwCheckLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Start blind play'**
+  String get gwCheckLook;
+
+  /// No description provided for @gwCheckControl.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust control'**
+  String get gwCheckControl;
+
+  /// No description provided for @gwCheckForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'Final values'**
+  String get gwCheckForecast;
+
+  /// No description provided for @gwCheckSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get gwCheckSpan;
+
+  /// No description provided for @gwCheckMean.
+  ///
+  /// In en, this message translates to:
+  /// **'Average'**
+  String get gwCheckMean;
+
+  /// No description provided for @gwCheckCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the custom interface and controls in a playtest'**
+  String get gwCheckCustom;
+
+  /// No description provided for @gwCheckRest.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get gwCheckRest;
+
+  /// No description provided for @gwCheckReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay this route'**
+  String get gwCheckReplay;
+
+  /// No description provided for @gwPendingFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback saved. Send the message to notify your designer.'**
+  String get gwPendingFeedback;
+
+  /// No description provided for @gwPendingGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the goal in chat to start the playtest.'**
+  String get gwPendingGoal;
+
+  /// No description provided for @gwShareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share game'**
+  String get gwShareTitle;
+
+  /// No description provided for @gwShareWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Save game package'**
+  String get gwShareWrite;
+
+  /// No description provided for @gwShareCredit.
+  ///
+  /// In en, this message translates to:
+  /// **'Author credit (optional)'**
+  String get gwShareCredit;
+
+  /// No description provided for @gwShareReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Import game'**
+  String get gwShareReceive;
+
+  /// No description provided for @gwShareNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to library'**
+  String get gwShareNew;
+
+  /// No description provided for @gwShareLaunch.
+  ///
+  /// In en, this message translates to:
+  /// **'Add and play'**
+  String get gwShareLaunch;
+
+  /// No description provided for @gwSharePatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Install update'**
+  String get gwSharePatch;
+
+  /// No description provided for @gwShareReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'View game'**
+  String get gwShareReplay;
+
+  /// No description provided for @gwShareReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in your library'**
+  String get gwShareReady;
+
+  /// No description provided for @gwShareOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'This copy is managed by your workshop.'**
+  String get gwShareOwner;
+
+  /// No description provided for @gwShareUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'New games use this edition. Existing saves keep their original edition.'**
+  String get gwShareUpgrade;
+
+  /// No description provided for @gwShareOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library already has a newer edition.'**
+  String get gwShareOlder;
+
+  /// No description provided for @gwShareConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This edition differs from the installed one. Nothing was replaced.'**
+  String get gwShareConflict;
+
+  /// No description provided for @gwShareInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The game package is incomplete or damaged'**
+  String get gwShareInvalid;
+
+  /// No description provided for @gwShareNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'This package needs a different launcher version'**
+  String get gwShareNeeds;
+
+  /// No description provided for @gwShareNeedsPC.
+  ///
+  /// In en, this message translates to:
+  /// **'This custom interface needs the Windows launcher'**
+  String get gwShareNeedsPC;
+
+  /// No description provided for @gwShareLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Play offline in a compatible W.O.F launcher.'**
+  String get gwShareLocal;
+
+  /// No description provided for @gwShareOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Play offline or opt in to model narration.'**
+  String get gwShareOptional;
+
+  /// No description provided for @gwShareRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your own host model. Requests begin when you send an action.'**
+  String get gwShareRequired;
+
+  /// No description provided for @gwSharePublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Also update this library on save'**
+  String get gwSharePublish;
+
+  /// No description provided for @gwSharePrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Play content only'**
+  String get gwSharePrivate;
+
+  /// No description provided for @gwShareOmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Excludes notes, designer chats, accounts and saves.'**
+  String get gwShareOmit;
+
+  /// No description provided for @gwShareParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Script and media included'**
+  String get gwShareParts;
+
+  /// No description provided for @gwSharePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'images'**
+  String get gwSharePicture;
+
+  /// No description provided for @gwShareSound.
+  ///
+  /// In en, this message translates to:
+  /// **'audio clips'**
+  String get gwShareSound;
+
+  /// No description provided for @gwSharePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing the game…'**
+  String get gwSharePreparing;
+
+  /// No description provided for @gwShareDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Game package saved'**
+  String get gwShareDone;
+
+  /// No description provided for @gwShareWriteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to save. Check the folder and free space.'**
+  String get gwShareWriteError;
+
+  /// No description provided for @gwShareReadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the file. Choose another file.'**
+  String get gwShareReadError;
+
+  /// No description provided for @gwShareCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the opening, rules and media before exporting.'**
+  String get gwShareCheck;
+
+  /// No description provided for @gwShareNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a host model from the library.'**
+  String get gwShareNoModel;
+
+  /// No description provided for @csActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Game actions'**
+  String get csActions;
+
+  /// No description provided for @csReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'Model replies'**
+  String get csReplies;
+
+  /// No description provided for @csUndated.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier actions without dates are outside the calendar'**
+  String get csUndated;
+
+  /// No description provided for @csTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Delegated tasks'**
+  String get csTask;
+
+  /// No description provided for @csUsageUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage not reported'**
+  String get csUsageUnknown;
+
+  /// No description provided for @gwWorld.
+  ///
+  /// In en, this message translates to:
+  /// **'World & cast'**
+  String get gwWorld;
+
+  /// No description provided for @gwWorldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a name, keyword or passage…'**
+  String get gwWorldHint;
+
+  /// No description provided for @gwWorldCast.
+  ///
+  /// In en, this message translates to:
+  /// **'characters'**
+  String get gwWorldCast;
+
+  /// No description provided for @gwWorldCount.
+  ///
+  /// In en, this message translates to:
+  /// **'entries'**
+  String get gwWorldCount;
+
+  /// No description provided for @gwWorldAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get gwWorldAdd;
+
+  /// No description provided for @gwWorldTrigger.
+  ///
+  /// In en, this message translates to:
+  /// **'Triggers'**
+  String get gwWorldTrigger;
+
+  /// No description provided for @gwWorldTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test triggers'**
+  String get gwWorldTest;
+
+  /// No description provided for @gwWorldScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Setting'**
+  String get gwWorldScene;
+
+  /// No description provided for @gwWorldChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Link characters & entities'**
+  String get gwWorldChoose;
+
+  /// No description provided for @gwWorldLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked books'**
+  String get gwWorldLink;
+
+  /// No description provided for @gwWorldStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to library'**
+  String get gwWorldStore;
+
+  /// No description provided for @gwWorldImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import lorebook'**
+  String get gwWorldImport;
+
+  /// No description provided for @gwWorldAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get gwWorldAttach;
+
+  /// No description provided for @gwWorldDetach.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get gwWorldDetach;
+
+  /// No description provided for @gwWorldLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked'**
+  String get gwWorldLinked;
+
+  /// No description provided for @gwWorldMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Local entries'**
+  String get gwWorldMine;
+
+  /// No description provided for @gwWorldNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries yet'**
+  String get gwWorldNone;
+
+  /// No description provided for @gwWorldStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a character or location, or link a book from your library.'**
+  String get gwWorldStart;
+
+  /// No description provided for @gwWorldViews.
+  ///
+  /// In en, this message translates to:
+  /// **'Card view'**
+  String get gwWorldViews;
+
+  /// No description provided for @gwWorldRows.
+  ///
+  /// In en, this message translates to:
+  /// **'List & bulk actions'**
+  String get gwWorldRows;
+
+  /// No description provided for @gwWorldType.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit categories'**
+  String get gwWorldType;
+
+  /// No description provided for @gwWorldEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No lorebooks in your library'**
+  String get gwWorldEmpty;
+
+  /// No description provided for @gwWorldPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Play as this character'**
+  String get gwWorldPlayer;
+
+  /// No description provided for @gwWorldNPC.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear player role'**
+  String get gwWorldNPC;
+
+  /// No description provided for @gwWorldCastEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Your cast library is empty'**
+  String get gwWorldCastEmpty;
+
+  /// No description provided for @gwWorldLocalize.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep a local copy'**
+  String get gwWorldLocalize;
+
+  /// No description provided for @gwWorldPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned version'**
+  String get gwWorldPin;
+
+  /// No description provided for @gwWorldChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Library changes'**
+  String get gwWorldChanged;
+
+  /// No description provided for @gwWorldMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Original removed. Local copy kept.'**
+  String get gwWorldMissing;
+
+  /// No description provided for @gwWorldAdopt.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply changes'**
+  String get gwWorldAdopt;
+
+  /// No description provided for @gwWorldConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the selected entries?'**
+  String get gwWorldConfirm;
+
+  /// No description provided for @gwWorldNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No match'**
+  String get gwWorldNoMatch;
+
+  /// No description provided for @gwWorldHit.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched'**
+  String get gwWorldHit;
+
+  /// No description provided for @gwWorldContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Include recent story text'**
+  String get gwWorldContext;
+
+  /// No description provided for @gwWorldRecursive.
+  ///
+  /// In en, this message translates to:
+  /// **'Recursive matches'**
+  String get gwWorldRecursive;
+
+  /// No description provided for @gwWorldDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan depth'**
+  String get gwWorldDepth;
+
+  /// No description provided for @gwWorldBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Token budget · 0 for unlimited'**
+  String get gwWorldBudget;
+
+  /// No description provided for @gwWorldInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an action to test which entries will activate…'**
+  String get gwWorldInput;
+
+  /// No description provided for @gwWorldTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Text adventure rehearsal'**
+  String get gwWorldTry;
+
+  /// No description provided for @gwWorldTryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Local matches only. No model calls or saves.'**
+  String get gwWorldTryHint;
+
+  /// No description provided for @gwWorldTransfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a destination book'**
+  String get gwWorldTransfer;
+
+  /// No description provided for @gwWorldCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to library'**
+  String get gwWorldCopied;
+
+  /// No description provided for @gwWorldFileError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this lorebook. Check the file format and entries.'**
+  String get gwWorldFileError;
+
+  /// No description provided for @gwWorldEditImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change artwork'**
+  String get gwWorldEditImage;
+
+  /// No description provided for @gwWorldRemoveImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove artwork'**
+  String get gwWorldRemoveImage;
+
+  /// No description provided for @gwWorldCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a game from this book'**
+  String get gwWorldCreate;
+
+  /// No description provided for @gwWorldBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Lorebooks'**
+  String get gwWorldBooks;
+
+  /// No description provided for @gwWorldNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New lorebook'**
+  String get gwWorldNew;
+
+  /// No description provided for @gwWorldShowSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Open original'**
+  String get gwWorldShowSource;
+
+  /// No description provided for @gwWorldGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Ungrouped'**
+  String get gwWorldGroup;
+
+  /// No description provided for @gwWorldShelfHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a title or entry…'**
+  String get gwWorldShelfHint;
+
+  /// No description provided for @gwWorldCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get gwWorldCatalog;
+
+  /// No description provided for @gwWorldStored.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked'**
+  String get gwWorldStored;
+
+  /// No description provided for @gwWorldEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Lore entry'**
+  String get gwWorldEntry;
+
+  /// No description provided for @gwWorldPicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose project artwork'**
+  String get gwWorldPicture;
+
+  /// No description provided for @gwWorldBookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lorebook title'**
+  String get gwWorldBookTitle;
+
+  /// No description provided for @gwWorldDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Link only what this project uses.'**
+  String get gwWorldDraft;
+
+  /// No description provided for @gwWorldBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Open cast library'**
+  String get gwWorldBrowse;
+
+  /// No description provided for @gwWorldLocate.
+  ///
+  /// In en, this message translates to:
+  /// **'Open library'**
+  String get gwWorldLocate;
+
+  /// No description provided for @gwShelfCast.
+  ///
+  /// In en, this message translates to:
+  /// **'Cast library'**
+  String get gwShelfCast;
+
+  /// No description provided for @gwShelfCastNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New character'**
+  String get gwShelfCastNew;
+
+  /// No description provided for @gwShelfCastFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Import cast'**
+  String get gwShelfCastFile;
+
+  /// No description provided for @gwShelfLoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Loose entries'**
+  String get gwShelfLoose;
+
+  /// No description provided for @gwShelfAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get gwShelfAudio;
+
+  /// No description provided for @gwShelfCastLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Cast'**
+  String get gwShelfCastLinked;
+
+  /// No description provided for @gwShelfFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New folder'**
+  String get gwShelfFolder;
+
+  /// No description provided for @gwShelfFolderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get gwShelfFolderName;
+
+  /// No description provided for @gwShelfDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get gwShelfDescription;
+
+  /// No description provided for @gwShelfPack.
+  ///
+  /// In en, this message translates to:
+  /// **'Multimedia pack'**
+  String get gwShelfPack;
+
+  /// No description provided for @gwShelfExtra.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage backdrops, sound and cast with the book'**
+  String get gwShelfExtra;
+
+  /// No description provided for @gwShelfRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this lorebook?'**
+  String get gwShelfRemove;
+
+  /// No description provided for @gwShelfRemoveInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries move to Loose entries. Media in the book will be deleted. Copies linked to games are kept.'**
+  String get gwShelfRemoveInfo;
+
+  /// No description provided for @gwShelfPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to a game'**
+  String get gwShelfPick;
+
+  /// No description provided for @gwShelfUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'linked projects'**
+  String get gwShelfUsed;
+
+  /// No description provided for @gwShelfNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching lorebooks'**
+  String get gwShelfNoMatch;
+
+  /// No description provided for @gwShelfDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop a lorebook here'**
+  String get gwShelfDrop;
+
+  /// No description provided for @gwShelfMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to folder'**
+  String get gwShelfMove;
+
+  /// No description provided for @gwShelfKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to cast library'**
+  String get gwShelfKeep;
+
+  /// No description provided for @gwShelfIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get gwShelfIcon;
+
+  /// No description provided for @gwShelfIntoGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to loose entries'**
+  String get gwShelfIntoGeneral;
+
+  /// No description provided for @gwSoundAmbient.
+  ///
+  /// In en, this message translates to:
+  /// **'Looping ambience'**
+  String get gwSoundAmbient;
+
+  /// No description provided for @gwSoundShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene effects'**
+  String get gwSoundShort;
+
+  /// No description provided for @gwSoundLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get gwSoundLoop;
+
+  /// No description provided for @gwSoundLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Import audio'**
+  String get gwSoundLoad;
+
+  /// No description provided for @gwSoundLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a sound…'**
+  String get gwSoundLookup;
+
+  /// No description provided for @gwSoundBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in & global'**
+  String get gwSoundBase;
+
+  /// No description provided for @gwSoundCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Local imports'**
+  String get gwSoundCustom;
+
+  /// No description provided for @gwSoundScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Every adventure can use global audio. Local imports are enabled per story.'**
+  String get gwSoundScope;
+
+  /// No description provided for @gwSoundUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to scene'**
+  String get gwSoundUsed;
+
+  /// No description provided for @gwSoundUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get gwSoundUse;
+
+  /// No description provided for @gwSoundOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get gwSoundOff;
+
+  /// No description provided for @gwSoundOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get gwSoundOn;
+
+  /// No description provided for @gwSoundPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get gwSoundPreview;
+
+  /// No description provided for @gwSoundStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop preview'**
+  String get gwSoundStop;
+
+  /// No description provided for @gwSoundEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No sounds yet'**
+  String get gwSoundEmpty;
+
+  /// No description provided for @gwSoundLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get gwSoundLess;
+
+  /// No description provided for @gwSoundAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get gwSoundAll;
+
+  /// No description provided for @gwSoundAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a game and scene'**
+  String get gwSoundAdd;
+
+  /// No description provided for @gwSoundNoGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a scene in the workshop first.'**
+  String get gwSoundNoGame;
+
+  /// No description provided for @gwSoundFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add this sound. Check its source file.'**
+  String get gwSoundFailed;
+
+  /// No description provided for @gwSoundAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to scene'**
+  String get gwSoundAttached;
+
+  /// No description provided for @gwSoundReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays once on entry'**
+  String get gwSoundReady;
+
+  /// No description provided for @gwSoundReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the current track'**
+  String get gwSoundReplace;
+
+  /// No description provided for @gwSoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clip name'**
+  String get gwSoundTitle;
+
+  /// No description provided for @gwSoundKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback'**
+  String get gwSoundKind;
+
+  /// No description provided for @gwSoundNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get gwSoundNote;
+
+  /// No description provided for @gwSoundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example, rain on the lantern room'**
+  String get gwSoundHint;
+
+  /// No description provided for @gwShelfExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Add media and characters'**
+  String get gwShelfExpand;
+
+  /// No description provided for @gwShelfExpanded.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes, sounds and characters enabled'**
+  String get gwShelfExpanded;
+
+  /// No description provided for @gwRoleBasics.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry'**
+  String get gwRoleBasics;
+
+  /// No description provided for @gwRoleRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Triggers'**
+  String get gwRoleRules;
+
+  /// No description provided for @gwRoleArt.
+  ///
+  /// In en, this message translates to:
+  /// **'Artwork'**
+  String get gwRoleArt;
+
+  /// No description provided for @gwRoleProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get gwRoleProfile;
+
+  /// No description provided for @gwRoleIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Identity and relationships'**
+  String get gwRoleIdentity;
+
+  /// No description provided for @gwRoleVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech style'**
+  String get gwRoleVoice;
+
+  /// No description provided for @gwRoleLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance and art notes'**
+  String get gwRoleLook;
+
+  /// No description provided for @gwRolePlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Roleplaying cues'**
+  String get gwRolePlay;
+
+  /// No description provided for @gwRoleStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Also save to characters and entities'**
+  String get gwRoleStore;
+
+  /// No description provided for @gwRoleCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a separate profile to reuse in other projects.'**
+  String get gwRoleCopy;
+
+  /// No description provided for @gwRoleName.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Nora or Northbank Light'**
+  String get gwRoleName;
+
+  /// No description provided for @gwRoleArtNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown on the entry card and included in the game package.'**
+  String get gwRoleArtNote;
+
+  /// No description provided for @gwActionBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Action box'**
+  String get gwActionBox;
+
+  /// No description provided for @gwActionOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Ways to trigger'**
+  String get gwActionOptions;
+
+  /// No description provided for @gwActionCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialogue phrase'**
+  String get gwActionCommand;
+
+  /// No description provided for @gwActionExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Match this exact line'**
+  String get gwActionExact;
+
+  /// No description provided for @gwActionBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow quantities'**
+  String get gwActionBatch;
+
+  /// No description provided for @gwActionBatchHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale changes and duration by quantity. Use deltas only, without dice or assignments.'**
+  String get gwActionBatchHelp;
+
+  /// No description provided for @gwActionTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule once'**
+  String get gwActionTimer;
+
+  /// No description provided for @gwActionMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'Game minute'**
+  String get gwActionMinute;
+
+  /// No description provided for @gwActionTimerHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Try once when due. Requires an instant action that stays here.'**
+  String get gwActionTimerHelp;
+
+  /// No description provided for @gwActionType.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a phrase or choose an action'**
+  String get gwActionType;
+
+  /// No description provided for @gwActionUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No unique match. Choose an action below.'**
+  String get gwActionUnknown;
+
+  /// No description provided for @gwActionQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity'**
+  String get gwActionQuantity;
+
+  /// No description provided for @gwActionApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm action'**
+  String get gwActionApply;
+
+  /// No description provided for @gwFocusPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand on stage'**
+  String get gwFocusPanel;
+
+  /// No description provided for @gwUnfocusPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to story'**
+  String get gwUnfocusPanel;
+
+  /// No description provided for @gwPanelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Change panel icon'**
+  String get gwPanelIcon;
+
+  /// No description provided for @gwPanelOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Use project icon'**
+  String get gwPanelOriginal;
+
+  /// No description provided for @gwPlayPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause game'**
+  String get gwPlayPause;
+
+  /// No description provided for @gwPlayResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume game'**
+  String get gwPlayResume;
+
+  /// No description provided for @gwPlayLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave game'**
+  String get gwPlayLeave;
+
+  /// No description provided for @gwPlaySafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress saved automatically'**
+  String get gwPlaySafe;
+
+  /// No description provided for @gwPlayMemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get gwPlayMemo;
+
+  /// No description provided for @gwActionHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get gwActionHeld;
+
+  /// No description provided for @rpCastEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No characters or props yet'**
+  String get rpCastEmpty;
+
+  /// No description provided for @rpCastHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add portraits and poses to reuse a character or prop across stories.'**
+  String get rpCastHint;
+
+  /// No description provided for @rpStCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Tavern card'**
+  String get rpStCard;
+
+  /// No description provided for @rpStPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Tavern preset'**
+  String get rpStPreset;
+
+  /// No description provided for @rpOpenerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} openings'**
+  String rpOpenerCount(Object count);
+
+  /// No description provided for @rpStatusPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Status prompt'**
+  String get rpStatusPrompt;
+
+  /// No description provided for @rpPresetModules.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit prompt modules'**
+  String get rpPresetModules;
+
+  /// No description provided for @rpModuleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Modules {count}'**
+  String rpModuleCount(Object count);
+
+  /// No description provided for @rpNeedModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a Pi model first'**
+  String get rpNeedModel;
+
+  /// No description provided for @rpImportStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Import story or text'**
+  String get rpImportStory;
+
+  /// No description provided for @rpImportStoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a story or start an RP from text or Markdown'**
+  String get rpImportStoryHint;
+
+  /// No description provided for @rpInvalidStory.
+  ///
+  /// In en, this message translates to:
+  /// **'No readable story found. Check the file format.'**
+  String get rpInvalidStory;
+
+  /// No description provided for @rpOmittedAssets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} assets left out of the file'**
+  String rpOmittedAssets(Object count);
+
+  /// No description provided for @rpMissingAssets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} assets could not be restored'**
+  String rpMissingAssets(Object count);
+
+  /// No description provided for @rpAssetLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Files may be missing, damaged or over the limit. The story text is intact. Media limits are 12 MB per file and 40 MB in total.'**
+  String get rpAssetLimit;
+
+  /// No description provided for @rpBranchShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this value with new mechanics on this route'**
+  String get rpBranchShare;
+
+  /// No description provided for @rpBranchNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Request a mechanic'**
+  String get rpBranchNew;
+
+  /// No description provided for @rpBranchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Host proposal'**
+  String get rpBranchTitle;
+
+  /// No description provided for @rpBranchDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get rpBranchDecline;
+
+  /// No description provided for @rpBranchPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'What would you like to add to this route?'**
+  String get rpBranchPrompt;
+
+  /// No description provided for @rpBranchContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this brief and these values will be sent'**
+  String get rpBranchContext;
+
+  /// No description provided for @rpBranchPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Only your brief is sent. Chat and project files stay here.'**
+  String get rpBranchPrivate;
+
+  /// No description provided for @rpBranchCost.
+  ///
+  /// In en, this message translates to:
+  /// **'One model request at your provider’s rates. Progress is saved only when you apply the result.'**
+  String get rpBranchCost;
+
+  /// No description provided for @rpBranchApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow once'**
+  String get rpBranchApprove;
+
+  /// No description provided for @rpBranchWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Designing and checking the result…'**
+  String get rpBranchWaiting;
+
+  /// No description provided for @rpBranchInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The design failed validation. Edit the brief and try again. Progress is unchanged.'**
+  String get rpBranchInvalid;
+
+  /// No description provided for @rpBranchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Request failed. Check your connection or change models. Progress is unchanged.'**
+  String get rpBranchFailed;
+
+  /// No description provided for @rpBranchReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview actions are discarded. Apply to this route only. Return to this point on the timeline at any time.'**
+  String get rpBranchReview;
+
+  /// No description provided for @rpBranchApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to this route'**
+  String get rpBranchApply;
+
+  /// No description provided for @rpBranchLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Route preview'**
+  String get rpBranchLive;
+
+  /// No description provided for @rpBranchNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a model in Settings → Models & APIs.'**
+  String get rpBranchNoModel;
+
+  /// No description provided for @gwUnreadableProjects.
+  ///
+  /// In en, this message translates to:
+  /// **'Some drafts could not be opened'**
+  String get gwUnreadableProjects;
+
+  /// No description provided for @gwUnreadableDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The original records are intact. Copy these project IDs to check your backup. You can keep editing other projects.'**
+  String get gwUnreadableDetail;
+
+  /// No description provided for @wlVisited.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline points'**
+  String get wlVisited;
+
+  /// No description provided for @wlEndings.
+  ///
+  /// In en, this message translates to:
+  /// **'Endings found'**
+  String get wlEndings;
+
+  /// No description provided for @wlViewHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline & saves'**
+  String get wlViewHistory;
+
+  /// No description provided for @wlViewStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Original conversation'**
+  String get wlViewStory;
+
+  /// No description provided for @wlPlayingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Current save'**
+  String get wlPlayingOn;
+
+  /// No description provided for @wlNewOn.
+  ///
+  /// In en, this message translates to:
+  /// **'New game'**
+  String get wlNewOn;
+
+  /// No description provided for @wlLastVisit.
+  ///
+  /// In en, this message translates to:
+  /// **'Last stop'**
+  String get wlLastVisit;
+
+  /// No description provided for @wlVisitedPictures.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustrations'**
+  String get wlVisitedPictures;
+
+  /// No description provided for @gwSecretEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret ending'**
+  String get gwSecretEnd;
+
+  /// No description provided for @gwSecretEndHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the total hidden until this ending is found'**
+  String get gwSecretEndHint;
+
+  /// No description provided for @gwStatLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked rules'**
+  String get gwStatLinks;
+
+  /// No description provided for @gwPanelPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Panel preview'**
+  String get gwPanelPreview;
+
+  /// No description provided for @gwPanelInitial.
+  ///
+  /// In en, this message translates to:
+  /// **'Set starting values'**
+  String get gwPanelInitial;
+
+  /// No description provided for @gwGoToPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit panel'**
+  String get gwGoToPanel;
+
+  /// No description provided for @gwOpenBounds.
+  ///
+  /// In en, this message translates to:
+  /// **'No limits'**
+  String get gwOpenBounds;
+
+  /// No description provided for @gwInitialStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting values'**
+  String get gwInitialStats;
+
+  /// No description provided for @wlWorldlineBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for this turn to finish before opening the timeline'**
+  String get wlWorldlineBusy;
+
+  /// No description provided for @gwFirstIdea.
+  ///
+  /// In en, this message translates to:
+  /// **'Where would you like to start?'**
+  String get gwFirstIdea;
+
+  /// No description provided for @gwDraftWorldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'People, ties and rules'**
+  String get gwDraftWorldHint;
+
+  /// No description provided for @gwDraftWorldAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Help me design a place, two characters and one rule of the world that changes their relationship. Discuss the idea before adding entries.'**
+  String get gwDraftWorldAsk;
+
+  /// No description provided for @gwDraftShop.
+  ///
+  /// In en, this message translates to:
+  /// **'Build a shop'**
+  String get gwDraftShop;
+
+  /// No description provided for @gwDraftShopHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Items, stock and sales'**
+  String get gwDraftShopHint;
+
+  /// No description provided for @gwDraftShopAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Design a working shop. Let me edit product images, prices, stock and availability in the workshop. Players should find purchases in their inventory.'**
+  String get gwDraftShopAsk;
+
+  /// No description provided for @gwDraftSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Design a sidebar'**
+  String get gwDraftSide;
+
+  /// No description provided for @gwDraftSideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show relevant player stats'**
+  String get gwDraftSideHint;
+
+  /// No description provided for @gwDraftSideAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Design a collapsible in-game sidebar with me. First identify the information players need most often, then plan the layout and controls.'**
+  String get gwDraftSideAsk;
+
+  /// No description provided for @roleSetLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Make lead'**
+  String get roleSetLead;
+
+  /// No description provided for @roleJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to story'**
+  String get roleJoin;
+
+  /// No description provided for @roleJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'In cast'**
+  String get roleJoined;
+
+  /// No description provided for @roleCast.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters'**
+  String get roleCast;
+
+  /// No description provided for @roleCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'Character'**
+  String get roleCharacter;
+
+  /// No description provided for @roleProps.
+  ///
+  /// In en, this message translates to:
+  /// **'Objects'**
+  String get roleProps;
+
+  /// No description provided for @roleEntered.
+  ///
+  /// In en, this message translates to:
+  /// **'In story'**
+  String get roleEntered;
+
+  /// No description provided for @rolePortraits.
+  ///
+  /// In en, this message translates to:
+  /// **'With art'**
+  String get rolePortraits;
+
+  /// No description provided for @roleSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search names, profiles or stage IDs'**
+  String get roleSearch;
+
+  /// No description provided for @roleFindNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching characters or objects'**
+  String get roleFindNone;
+
+  /// No description provided for @rolePOV.
+  ///
+  /// In en, this message translates to:
+  /// **'Point of view'**
+  String get rolePOV;
+
+  /// No description provided for @roleDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from the library?'**
+  String get roleDelete;
+
+  /// No description provided for @roleDeleteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked stories and world books will lose this reference.'**
+  String get roleDeleteHint;
+
+  /// No description provided for @roleActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Current story'**
+  String get roleActive;
+
+  /// No description provided for @roleOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to story'**
+  String get roleOpen;
+
+  /// No description provided for @roleNoCast.
+  ///
+  /// In en, this message translates to:
+  /// **'No cast selected'**
+  String get roleNoCast;
+
+  /// No description provided for @roleNoLead.
+  ///
+  /// In en, this message translates to:
+  /// **'No lead'**
+  String get roleNoLead;
+
+  /// No description provided for @roleLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Lead'**
+  String get roleLead;
+
+  /// No description provided for @roleOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Cast'**
+  String get roleOthers;
+
+  /// No description provided for @rolePack.
+  ///
+  /// In en, this message translates to:
+  /// **'Export character'**
+  String get rolePack;
+
+  /// No description provided for @roleResize.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize, double-click to reset'**
+  String get roleResize;
+
+  /// No description provided for @roleIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get roleIdentity;
+
+  /// No description provided for @roleStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage & dialogue'**
+  String get roleStage;
+
+  /// No description provided for @rolePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar'**
+  String get rolePicture;
+
+  /// No description provided for @roleInitial.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial'**
+  String get roleInitial;
+
+  /// No description provided for @roleChangePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose avatar'**
+  String get roleChangePicture;
+
+  /// No description provided for @roleFromSprite.
+  ///
+  /// In en, this message translates to:
+  /// **'Use sprite'**
+  String get roleFromSprite;
+
+  /// No description provided for @roleReframe.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame'**
+  String get roleReframe;
+
+  /// No description provided for @roleArt.
+  ///
+  /// In en, this message translates to:
+  /// **'Sprite'**
+  String get roleArt;
+
+  /// No description provided for @roleStageId.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage ID'**
+  String get roleStageId;
+
+  /// No description provided for @roleAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get roleAuto;
+
+  /// No description provided for @roleKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get roleKind;
+
+  /// No description provided for @roleNewDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Lead in new stories'**
+  String get roleNewDefault;
+
+  /// No description provided for @roleShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short introduction'**
+  String get roleShort;
+
+  /// No description provided for @roleBriefHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On cards and lists'**
+  String get roleBriefHint;
+
+  /// No description provided for @roleProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Character profile'**
+  String get roleProfile;
+
+  /// No description provided for @roleProfileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance, personality, history and belongings'**
+  String get roleProfileHint;
+
+  /// No description provided for @rolePOVHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only when playing as this character'**
+  String get rolePOVHint;
+
+  /// No description provided for @rolePOVExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe what I see in the second person. Leave my choices to me.'**
+  String get rolePOVExample;
+
+  /// No description provided for @roleColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialogue color'**
+  String get roleColor;
+
+  /// No description provided for @roleNameplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Nameplate'**
+  String get roleNameplate;
+
+  /// No description provided for @roleNameplateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Main channel · Dispatcher'**
+  String get roleNameplateHint;
+
+  /// No description provided for @roleFixedArt.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustration details'**
+  String get roleFixedArt;
+
+  /// No description provided for @roleFixedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Features to keep consistent in illustrations'**
+  String get roleFixedHint;
+
+  /// No description provided for @rolePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Live preview'**
+  String get rolePreview;
+
+  /// No description provided for @roleBackClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get roleBackClear;
+
+  /// No description provided for @roleBackDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage'**
+  String get roleBackDark;
+
+  /// No description provided for @roleBust.
+  ///
+  /// In en, this message translates to:
+  /// **'Portrait'**
+  String get roleBust;
+
+  /// No description provided for @roleBustFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get roleBustFocus;
+
+  /// No description provided for @roleBustZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get roleBustZoom;
+
+  /// No description provided for @rolePreviewAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar preview'**
+  String get rolePreviewAvatar;
+
+  /// No description provided for @roleNoArt.
+  ///
+  /// In en, this message translates to:
+  /// **'No sprite yet'**
+  String get roleNoArt;
+
+  /// No description provided for @roleImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Add sprite'**
+  String get roleImport;
+
+  /// No description provided for @roleSlots.
+  ///
+  /// In en, this message translates to:
+  /// **'Position'**
+  String get roleSlots;
+
+  /// No description provided for @roleArtSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale'**
+  String get roleArtSize;
+
+  /// No description provided for @roleFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip'**
+  String get roleFlip;
+
+  /// No description provided for @roleFlipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Flipped'**
+  String get roleFlipped;
+
+  /// No description provided for @roleProp.
+  ///
+  /// In en, this message translates to:
+  /// **'Object'**
+  String get roleProp;
+
+  /// No description provided for @roleGiant.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide'**
+  String get roleGiant;
+
+  /// No description provided for @roleVariants.
+  ///
+  /// In en, this message translates to:
+  /// **'Variants'**
+  String get roleVariants;
+
+  /// No description provided for @roleLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Layered'**
+  String get roleLayers;
+
+  /// No description provided for @roleFlats.
+  ///
+  /// In en, this message translates to:
+  /// **'Full image'**
+  String get roleFlats;
+
+  /// No description provided for @roleBodyLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Body poses · 1:1 base'**
+  String get roleBodyLayers;
+
+  /// No description provided for @roleKeepCanvas.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps canvas and position'**
+  String get roleKeepCanvas;
+
+  /// No description provided for @roleAddPose.
+  ///
+  /// In en, this message translates to:
+  /// **'Add pose'**
+  String get roleAddPose;
+
+  /// No description provided for @roleFaceLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Expressions'**
+  String get roleFaceLayers;
+
+  /// No description provided for @roleFaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Override per pose'**
+  String get roleFaceHint;
+
+  /// No description provided for @roleAddFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Add face'**
+  String get roleAddFace;
+
+  /// No description provided for @roleTrim.
+  ///
+  /// In en, this message translates to:
+  /// **'Trims transparent edges'**
+  String get roleTrim;
+
+  /// No description provided for @roleEditCue.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an image to edit its cue'**
+  String get roleEditCue;
+
+  /// No description provided for @roleAddArt.
+  ///
+  /// In en, this message translates to:
+  /// **'Add image'**
+  String get roleAddArt;
+
+  /// No description provided for @rolePose.
+  ///
+  /// In en, this message translates to:
+  /// **'Pose'**
+  String get rolePose;
+
+  /// No description provided for @roleFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Expression'**
+  String get roleFace;
+
+  /// No description provided for @roleLook.
+  ///
+  /// In en, this message translates to:
+  /// **'State'**
+  String get roleLook;
+
+  /// No description provided for @roleCalm.
+  ///
+  /// In en, this message translates to:
+  /// **'Calm'**
+  String get roleCalm;
+
+  /// No description provided for @roleReplaceHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace override'**
+  String get roleReplaceHead;
+
+  /// No description provided for @roleAddHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Set override'**
+  String get roleAddHead;
+
+  /// No description provided for @roleClearHead.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear override'**
+  String get roleClearHead;
+
+  /// No description provided for @roleOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get roleOwn;
+
+  /// No description provided for @roleStateKey.
+  ///
+  /// In en, this message translates to:
+  /// **'State key'**
+  String get roleStateKey;
+
+  /// No description provided for @roleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get roleLabel;
+
+  /// No description provided for @roleWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'When to show'**
+  String get roleWhen;
+
+  /// No description provided for @roleWhenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example, on hearing a familiar voice'**
+  String get roleWhenHint;
+
+  /// No description provided for @roleCue.
+  ///
+  /// In en, this message translates to:
+  /// **'Cue'**
+  String get roleCue;
+
+  /// No description provided for @roleClearSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Select again to clear'**
+  String get roleClearSlot;
+
+  /// No description provided for @roleCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame avatar'**
+  String get roleCrop;
+
+  /// No description provided for @roleCropHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to position. Scroll to zoom.'**
+  String get roleCropHint;
+
+  /// No description provided for @roleCardAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile card'**
+  String get roleCardAvatar;
+
+  /// No description provided for @roleSmallAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidebar'**
+  String get roleSmallAvatar;
+
+  /// No description provided for @roleUseCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get roleUseCrop;
+
+  /// No description provided for @roleMirrored.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirrored'**
+  String get roleMirrored;
+
+  /// No description provided for @roleStacked.
+  ///
+  /// In en, this message translates to:
+  /// **'Layered · {pose} × {face}'**
+  String roleStacked(int pose, int face);
+
+  /// No description provided for @roleFlatCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Full images · {count}'**
+  String roleFlatCount(int count);
+
+  /// No description provided for @roleAnchorLT.
+  ///
+  /// In en, this message translates to:
+  /// **'Top L'**
+  String get roleAnchorLT;
+
+  /// No description provided for @roleAnchorLM.
+  ///
+  /// In en, this message translates to:
+  /// **'Mid L'**
+  String get roleAnchorLM;
+
+  /// No description provided for @roleAnchorLB.
+  ///
+  /// In en, this message translates to:
+  /// **'Low L'**
+  String get roleAnchorLB;
+
+  /// No description provided for @roleAnchorRT.
+  ///
+  /// In en, this message translates to:
+  /// **'Top R'**
+  String get roleAnchorRT;
+
+  /// No description provided for @roleAnchorRM.
+  ///
+  /// In en, this message translates to:
+  /// **'Mid R'**
+  String get roleAnchorRM;
+
+  /// No description provided for @roleAnchorRB.
+  ///
+  /// In en, this message translates to:
+  /// **'Low R'**
+  String get roleAnchorRB;
+
+  /// No description provided for @roleAnchorMid.
+  ///
+  /// In en, this message translates to:
+  /// **'Mid'**
+  String get roleAnchorMid;
+
+  /// No description provided for @rpMixerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Soundscape'**
+  String get rpMixerTitle;
+
+  /// No description provided for @rpFadeAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade all'**
+  String get rpFadeAudio;
+
+  /// No description provided for @rpAudioDesk.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound library'**
+  String get rpAudioDesk;
+
+  /// No description provided for @rpAmbience.
+  ///
+  /// In en, this message translates to:
+  /// **'Ambience'**
+  String get rpAmbience;
+
+  /// No description provided for @rpEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get rpEffects;
+
+  /// No description provided for @rpStopSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get rpStopSound;
+
+  /// No description provided for @rpAudioTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Story'**
+  String get rpAudioTracks;
+
+  /// No description provided for @rpSoundStack.
+  ///
+  /// In en, this message translates to:
+  /// **'Add layer'**
+  String get rpSoundStack;
+
+  /// No description provided for @rpSoundEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Cue notes'**
+  String get rpSoundEdit;
+
+  /// No description provided for @rpSoundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When should this sound play?'**
+  String get rpSoundHint;
+
+  /// No description provided for @rpRemoveTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this track?'**
+  String get rpRemoveTrack;
+
+  /// No description provided for @rpFilterNatural.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get rpFilterNatural;
+
+  /// No description provided for @rpFilterSoft.
+  ///
+  /// In en, this message translates to:
+  /// **'Muffled'**
+  String get rpFilterSoft;
+
+  /// No description provided for @rpFilterRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio'**
+  String get rpFilterRadio;
+
+  /// No description provided for @rpFilterEcho.
+  ///
+  /// In en, this message translates to:
+  /// **'Echo'**
+  String get rpFilterEcho;
+
+  /// No description provided for @rpAmbNature.
+  ///
+  /// In en, this message translates to:
+  /// **'Weather'**
+  String get rpAmbNature;
+
+  /// No description provided for @rpAmbIndoor.
+  ///
+  /// In en, this message translates to:
+  /// **'Interiors & fantasy'**
+  String get rpAmbIndoor;
+
+  /// No description provided for @rpAmbCity.
+  ///
+  /// In en, this message translates to:
+  /// **'City & transit'**
+  String get rpAmbCity;
+
+  /// No description provided for @rpAmbTension.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspense & sci-fi'**
+  String get rpAmbTension;
+
+  /// No description provided for @rpFxRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Doors & steps'**
+  String get rpFxRoom;
+
+  /// No description provided for @rpFxItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Clues & items'**
+  String get rpFxItems;
+
+  /// No description provided for @rpFxHaunt.
+  ///
+  /// In en, this message translates to:
+  /// **'Apparitions'**
+  String get rpFxHaunt;
+
+  /// No description provided for @rpFxAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Action & wilds'**
+  String get rpFxAction;
+
+  /// No description provided for @rpFxTech.
+  ///
+  /// In en, this message translates to:
+  /// **'Tech & daily life'**
+  String get rpFxTech;
+
+  /// No description provided for @rpFxCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks & events'**
+  String get rpFxCheck;
+
+  /// No description provided for @rpTrackCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tracks'**
+  String rpTrackCount(int count);
+
+  /// No description provided for @rpAudioBase.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get rpAudioBase;
+
+  /// No description provided for @rpAudioTint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get rpAudioTint;
+
+  /// No description provided for @rpAudioLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get rpAudioLocal;
+
+  /// No description provided for @rpAudioUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Play music'**
+  String get rpAudioUse;
+
+  /// No description provided for @rpStageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual stage'**
+  String get rpStageTitle;
+
+  /// No description provided for @rpStageContents.
+  ///
+  /// In en, this message translates to:
+  /// **'{cast} on file · {pictures} scenes'**
+  String rpStageContents(int cast, int pictures);
+
+  /// No description provided for @rpStageClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear stage'**
+  String get rpStageClear;
+
+  /// No description provided for @rpStageGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene gallery'**
+  String get rpStageGallery;
+
+  /// No description provided for @rpStageAssets.
+  ///
+  /// In en, this message translates to:
+  /// **'From the cast library'**
+  String get rpStageAssets;
+
+  /// No description provided for @rpCastManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get rpCastManage;
+
+  /// No description provided for @rpCastPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Text profile'**
+  String get rpCastPlain;
+
+  /// No description provided for @rpStageOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit stage'**
+  String get rpStageOut;
+
+  /// No description provided for @rpStageShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on stage'**
+  String get rpStageShow;
+
+  /// No description provided for @rpStageLive.
+  ///
+  /// In en, this message translates to:
+  /// **'On stage'**
+  String get rpStageLive;
+
+  /// No description provided for @rpStageProps.
+  ///
+  /// In en, this message translates to:
+  /// **'Props'**
+  String get rpStageProps;
+
+  /// No description provided for @rpStageSets.
+  ///
+  /// In en, this message translates to:
+  /// **'Scenes'**
+  String get rpStageSets;
+
+  /// No description provided for @rpStageNewProp.
+  ///
+  /// In en, this message translates to:
+  /// **'New local prop'**
+  String get rpStageNewProp;
+
+  /// No description provided for @rpStageNewPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'New local character'**
+  String get rpStageNewPerson;
+
+  /// No description provided for @rpStageLiveFx.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get rpStageLiveFx;
+
+  /// No description provided for @rpStageReveal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal'**
+  String get rpStageReveal;
+
+  /// No description provided for @rpStageLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get rpStageLook;
+
+  /// No description provided for @rpStageEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion'**
+  String get rpStageEffect;
+
+  /// No description provided for @rpStyleNatural.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get rpStyleNatural;
+
+  /// No description provided for @rpStyleSilhouette.
+  ///
+  /// In en, this message translates to:
+  /// **'Silhouette'**
+  String get rpStyleSilhouette;
+
+  /// No description provided for @rpStyleComms.
+  ///
+  /// In en, this message translates to:
+  /// **'Signal'**
+  String get rpStyleComms;
+
+  /// No description provided for @rpStyleGlitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Glitch'**
+  String get rpStyleGlitch;
+
+  /// No description provided for @rpStyleMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get rpStyleMemory;
+
+  /// No description provided for @rpStyleLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Backlit'**
+  String get rpStyleLight;
+
+  /// No description provided for @rpFxRecoil.
+  ///
+  /// In en, this message translates to:
+  /// **'Recoil'**
+  String get rpFxRecoil;
+
+  /// No description provided for @rpFxNod.
+  ///
+  /// In en, this message translates to:
+  /// **'Nod'**
+  String get rpFxNod;
+
+  /// No description provided for @rpFxTense.
+  ///
+  /// In en, this message translates to:
+  /// **'Tremble'**
+  String get rpFxTense;
+
+  /// No description provided for @rpFxLoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Approach'**
+  String get rpFxLoom;
+
+  /// No description provided for @rpFxHit.
+  ///
+  /// In en, this message translates to:
+  /// **'Flash'**
+  String get rpFxHit;
+
+  /// No description provided for @rpFxStartle.
+  ///
+  /// In en, this message translates to:
+  /// **'Startle'**
+  String get rpFxStartle;
+
+  /// No description provided for @rpFxFlash.
+  ///
+  /// In en, this message translates to:
+  /// **'Appear'**
+  String get rpFxFlash;
+
+  /// No description provided for @rpFxVanish.
+  ///
+  /// In en, this message translates to:
+  /// **'Dissolve'**
+  String get rpFxVanish;
+
+  /// No description provided for @rpStageFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade in'**
+  String get rpStageFade;
+
+  /// No description provided for @rpStageBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut to black'**
+  String get rpStageBlack;
+
+  /// No description provided for @rpStageBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur'**
+  String get rpStageBlur;
+
+  /// No description provided for @rpStageSharp.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove blur'**
+  String get rpStageSharp;
+
+  /// No description provided for @rpStageHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide background'**
+  String get rpStageHide;
+
+  /// No description provided for @rpStageImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import background'**
+  String get rpStageImport;
+
+  /// No description provided for @rpStageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get rpStageLabel;
+
+  /// No description provided for @rpStageSceneName.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene name'**
+  String get rpStageSceneName;
+
+  /// No description provided for @rpStageMood.
+  ///
+  /// In en, this message translates to:
+  /// **'Atmosphere'**
+  String get rpStageMood;
+
+  /// No description provided for @rpStageMoodHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A corridor at night with a blinking red light'**
+  String get rpStageMoodHint;
+
+  /// No description provided for @rpStageBind.
+  ///
+  /// In en, this message translates to:
+  /// **'Layered sprite'**
+  String get rpStageBind;
+
+  /// No description provided for @rpStageBindHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use matching transparent canvases for poses and faces to keep them aligned.'**
+  String get rpStageBindHint;
+
+  /// No description provided for @rpStageCreation.
+  ///
+  /// In en, this message translates to:
+  /// **'Create & edit'**
+  String get rpStageCreation;
+
+  /// No description provided for @rpStageEmptyArt.
+  ///
+  /// In en, this message translates to:
+  /// **'No images yet'**
+  String get rpStageEmptyArt;
+
+  /// No description provided for @rpStageImportImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose image'**
+  String get rpStageImportImage;
+
+  /// No description provided for @rpStageRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from this story?'**
+  String get rpStageRemove;
+
+  /// No description provided for @rpStageEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit and import images'**
+  String get rpStageEdit;
+
+  /// No description provided for @rpStageFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get rpStageFilters;
+
+  /// No description provided for @rpStageCastFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from library'**
+  String get rpStageCastFrom;
+
+  /// No description provided for @rpStageAssetId.
+  ///
+  /// In en, this message translates to:
+  /// **'State ID'**
+  String get rpStageAssetId;
+
+  /// No description provided for @rpStageAssetNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Cue notes'**
+  String get rpStageAssetNote;
+
+  /// No description provided for @rpStageTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get rpStageTarget;
+
+  /// No description provided for @gwDirectorHost.
+  ///
+  /// In en, this message translates to:
+  /// **'GM & endings'**
+  String get gwDirectorHost;
+
+  /// No description provided for @gwDirectorActors.
+  ///
+  /// In en, this message translates to:
+  /// **'Witnesses'**
+  String get gwDirectorActors;
+
+  /// No description provided for @gwDirectorWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Names of witnesses. Leave blank for the GM to decide.'**
+  String get gwDirectorWho;
+
+  /// No description provided for @gwDirectorLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Stat limits'**
+  String get gwDirectorLimit;
+
+  /// No description provided for @gwDirectorAddLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Add condition'**
+  String get gwDirectorAddLimit;
+
+  /// No description provided for @gwDirectorTrigger.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger phrase'**
+  String get gwDirectorTrigger;
+
+  /// No description provided for @gwDirectorNoEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank for open-ended play'**
+  String get gwDirectorNoEnd;
+
+  /// No description provided for @gwDirectorPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'The manager looks for a replacement when Zhou misses his shift.'**
+  String get gwDirectorPlan;
+
+  /// No description provided for @gwDirectorNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'A note appears under the door.'**
+  String get gwDirectorNotice;
+
+  /// No description provided for @gwDirectorLimitsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set at least one bound per condition. The minimum cannot exceed the maximum.'**
+  String get gwDirectorLimitsHelp;
+
+  /// No description provided for @gwRuleRange.
+  ///
+  /// In en, this message translates to:
+  /// **'The minimum must not exceed the maximum.'**
+  String get gwRuleRange;
+
+  /// No description provided for @gwBackdropGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview the reading view by selecting an image. Copy its cue to use it in a story.'**
+  String get gwBackdropGuide;
+
+  /// No description provided for @gwBackdropImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import backdrop'**
+  String get gwBackdropImport;
+
+  /// No description provided for @gwBackdropEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No backdrops yet'**
+  String get gwBackdropEmpty;
+
+  /// No description provided for @gwBackdropFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a landscape image to preview it behind the text.'**
+  String get gwBackdropFirst;
+
+  /// No description provided for @gwBackdropNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene cue for the GM'**
+  String get gwBackdropNote;
+
+  /// No description provided for @gwBackdropHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the mood or when to switch to this scene'**
+  String get gwBackdropHint;
+
+  /// No description provided for @gwBackdropEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit backdrop'**
+  String get gwBackdropEdit;
+
+  /// No description provided for @gwBackdropPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading preview'**
+  String get gwBackdropPreview;
+
+  /// No description provided for @gwBackdropTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy scene cue'**
+  String get gwBackdropTag;
+
+  /// No description provided for @gwAssetCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Cue copied'**
+  String get gwAssetCopied;
+
+  /// No description provided for @gwBackdropDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening scene'**
+  String get gwBackdropDefault;
+
+  /// No description provided for @gwBackdropClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear opening scene'**
+  String get gwBackdropClear;
+
+  /// No description provided for @gwBackdropDim.
+  ///
+  /// In en, this message translates to:
+  /// **'Shade'**
+  String get gwBackdropDim;
+
+  /// No description provided for @gwBackdropBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur'**
+  String get gwBackdropBlur;
+
+  /// No description provided for @gwBackdropText.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview text'**
+  String get gwBackdropText;
+
+  /// No description provided for @gwBackdropLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Search names or notes…'**
+  String get gwBackdropLookup;
+
+  /// No description provided for @gwBackdropMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Backdrop unavailable'**
+  String get gwBackdropMissing;
+
+  /// No description provided for @gwBackdropNoteEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This is where the story begins.'**
+  String get gwBackdropNoteEmpty;
+
+  /// No description provided for @gwAssetUnfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop here to move out of this folder'**
+  String get gwAssetUnfile;
+
+  /// No description provided for @gwAssetNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching assets'**
+  String get gwAssetNoMatch;
+
+  /// No description provided for @gwAudioModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get gwAudioModified;
+
+  /// No description provided for @gwAudioUser.
+  ///
+  /// In en, this message translates to:
+  /// **'My sounds'**
+  String get gwAudioUser;
+
+  /// No description provided for @gwAudioReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace file'**
+  String get gwAudioReplace;
+
+  /// No description provided for @gwAudioReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced'**
+  String get gwAudioReplaced;
+
+  /// No description provided for @gwAudioRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore defaults'**
+  String get gwAudioRestore;
+
+  /// No description provided for @gwAudioRestoreRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore hidden tracks'**
+  String get gwAudioRestoreRemoved;
+
+  /// No description provided for @gwAudioDb.
+  ///
+  /// In en, this message translates to:
+  /// **'Gain'**
+  String get gwAudioDb;
+
+  /// No description provided for @gwAudioNormalize.
+  ///
+  /// In en, this message translates to:
+  /// **'Normalize volume'**
+  String get gwAudioNormalize;
+
+  /// No description provided for @gwAudioNormalizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Match levels before applying track gain for playback and previews. Ambience uses −18 dBFS. Music and effects use −15 dBFS.'**
+  String get gwAudioNormalizeHint;
+
+  /// No description provided for @gwAudioSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get gwAudioSource;
+
+  /// No description provided for @gwAudioCopyTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy cue'**
+  String get gwAudioCopyTag;
+
+  /// No description provided for @gwAudioHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide from library'**
+  String get gwAudioHide;
+
+  /// No description provided for @gwAudioPreviewing.
+  ///
+  /// In en, this message translates to:
+  /// **'Previewing'**
+  String get gwAudioPreviewing;
+
+  /// No description provided for @gwAudioNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback cue'**
+  String get gwAudioNote;
+
+  /// No description provided for @gwAssetCastHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked stories use these portraits and profiles.'**
+  String get gwAssetCastHint;
+
+  /// No description provided for @gwAssetCastEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a character in the library to link them here.'**
+  String get gwAssetCastEmpty;
+
+  /// No description provided for @gwAssetCastImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Portraits'**
+  String get gwAssetCastImages;
+
+  /// No description provided for @gwAssetCastPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only'**
+  String get gwAssetCastPlain;
+
+  /// No description provided for @gwAssetLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked'**
+  String get gwAssetLinked;
+
+  /// No description provided for @gwAssetLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get gwAssetLink;
+
+  /// No description provided for @gwAssetView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get gwAssetView;
+
+  /// No description provided for @gwAssetRemoveInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the file from the library. Copies in games are kept.'**
+  String get gwAssetRemoveInfo;
+
+  /// No description provided for @gwAssetImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported'**
+  String get gwAssetImported;
+
+  /// No description provided for @gwAssetRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Default sound restored'**
+  String get gwAssetRestored;
+
+  /// No description provided for @gwAssetUnhidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden sounds restored'**
+  String get gwAssetUnhidden;
+
+  /// No description provided for @gwAssetRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Library reloaded from disk'**
+  String get gwAssetRefreshed;
+
+  /// No description provided for @gwAssetSwapError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not replace the file'**
+  String get gwAssetSwapError;
+
+  /// No description provided for @gwAssetImportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import'**
+  String get gwAssetImportError;
+
+  /// No description provided for @gwAudioChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio file replaced'**
+  String get gwAudioChange;
+
+  /// No description provided for @gwArtUnkeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from delivery'**
+  String get gwArtUnkeep;
+
+  /// No description provided for @rpLineContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue from here'**
+  String get rpLineContinue;
+
+  /// No description provided for @rpLineCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current position'**
+  String get rpLineCurrent;
+
+  /// No description provided for @rpLineReadonly.
+  ///
+  /// In en, this message translates to:
+  /// **'View only'**
+  String get rpLineReadonly;
+
+  /// No description provided for @rpLineMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore this turn. Your progress is unchanged.'**
+  String get rpLineMissing;
+
+  /// No description provided for @rpLineAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All turns'**
+  String get rpLineAll;
+
+  /// No description provided for @rpLineMarked.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked'**
+  String get rpLineMarked;
+
+  /// No description provided for @rpLineSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Find text, routes or notes'**
+  String get rpLineSearch;
+
+  /// No description provided for @rpLineNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching turns'**
+  String get rpLineNoMatch;
+
+  /// No description provided for @rpLineAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Player action'**
+  String get rpLineAction;
+
+  /// No description provided for @rpLineCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get rpLineCompare;
+
+  /// No description provided for @rpLineCompareEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End comparison'**
+  String get rpLineCompareEnd;
+
+  /// No description provided for @rpLineAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get rpLineAlbum;
+
+  /// No description provided for @rpLineEmptyAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'No illustrations yet'**
+  String get rpLineEmptyAlbum;
+
+  /// No description provided for @rpLineProse.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to text'**
+  String get rpLineProse;
+
+  /// No description provided for @gwWorkshop.
+  ///
+  /// In en, this message translates to:
+  /// **'Game workshop'**
+  String get gwWorkshop;
+
+  /// No description provided for @gwWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Story workshop'**
+  String get gwWriting;
+
+  /// No description provided for @gwAssets.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared assets'**
+  String get gwAssets;
+
+  /// No description provided for @gwNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New project'**
+  String get gwNew;
+
+  /// No description provided for @gwAddPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add page'**
+  String get gwAddPage;
+
+  /// No description provided for @gwScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get gwScene;
+
+  /// No description provided for @gwSceneName.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene title'**
+  String get gwSceneName;
+
+  /// No description provided for @gwEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening'**
+  String get gwEntry;
+
+  /// No description provided for @gwMakeEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as opening'**
+  String get gwMakeEntry;
+
+  /// No description provided for @gwBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens here?'**
+  String get gwBody;
+
+  /// No description provided for @gwTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Project title'**
+  String get gwTitle;
+
+  /// No description provided for @gwSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get gwSummary;
+
+  /// No description provided for @gwNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination'**
+  String get gwNext;
+
+  /// No description provided for @gwChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Add choice'**
+  String get gwChoice;
+
+  /// No description provided for @gwAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Player action'**
+  String get gwAction;
+
+  /// No description provided for @gwNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Private notes'**
+  String get gwNotes;
+
+  /// No description provided for @gwPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'For the creator only'**
+  String get gwPrivate;
+
+  /// No description provided for @gwPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Test play'**
+  String get gwPreview;
+
+  /// No description provided for @gwPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish to library'**
+  String get gwPublish;
+
+  /// No description provided for @gwReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'Published to library'**
+  String get gwReleased;
+
+  /// No description provided for @gwEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit project'**
+  String get gwEdit;
+
+  /// No description provided for @gwStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get gwStart;
+
+  /// No description provided for @gwRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'New playthrough'**
+  String get gwRestart;
+
+  /// No description provided for @gwSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get gwSaved;
+
+  /// No description provided for @gwProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the title, scenes and choice destinations'**
+  String get gwProblem;
+
+  /// No description provided for @gwConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Project changed. Reopen before editing.'**
+  String get gwConflict;
+
+  /// No description provided for @gwEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Ending'**
+  String get gwEnd;
+
+  /// No description provided for @gwWorlds.
+  ///
+  /// In en, this message translates to:
+  /// **'Timelines'**
+  String get gwWorlds;
+
+  /// No description provided for @gwEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a scene or jot down an idea.'**
+  String get gwEmptyHint;
+
+  /// No description provided for @gwUnlink.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove references to this scene first'**
+  String get gwUnlink;
+
+  /// No description provided for @gwConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm removal'**
+  String get gwConfirm;
+
+  /// No description provided for @gwSaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves'**
+  String get gwSaves;
+
+  /// No description provided for @gwMemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get gwMemo;
+
+  /// No description provided for @wlBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookshelf'**
+  String get wlBooks;
+
+  /// No description provided for @wlGames.
+  ///
+  /// In en, this message translates to:
+  /// **'Games'**
+  String get wlGames;
+
+  /// No description provided for @wlCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters & entities'**
+  String get wlCharacters;
+
+  /// No description provided for @wlPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish to bookshelf'**
+  String get wlPublish;
+
+  /// No description provided for @wlPublished.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookshelf updated'**
+  String get wlPublished;
+
+  /// No description provided for @wlPublishError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the manuscript and folder before publishing'**
+  String get wlPublishError;
+
+  /// No description provided for @wlSaveFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your changes first'**
+  String get wlSaveFirst;
+
+  /// No description provided for @wlUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Source unavailable. Check the mounted folder.'**
+  String get wlUnavailable;
+
+  /// No description provided for @wlOpenSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Open manuscript'**
+  String get wlOpenSource;
+
+  /// No description provided for @wlEmptyBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose “Publish to bookshelf” from the Export book menu.'**
+  String get wlEmptyBooks;
+
+  /// No description provided for @wlEmptyGames.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a conversation or open an adventure.'**
+  String get wlEmptyGames;
+
+  /// No description provided for @wlAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get wlAll;
+
+  /// No description provided for @wlFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get wlFavorites;
+
+  /// No description provided for @wlUnfavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove favorite'**
+  String get wlUnfavorite;
+
+  /// No description provided for @wlHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get wlHidden;
+
+  /// No description provided for @wlRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get wlRestore;
+
+  /// No description provided for @wlRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from shelf'**
+  String get wlRemove;
+
+  /// No description provided for @wlSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search titles'**
+  String get wlSearch;
+
+  /// No description provided for @wlNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get wlNoMatch;
+
+  /// No description provided for @wlRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently opened'**
+  String get wlRecent;
+
+  /// No description provided for @wlTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'By title'**
+  String get wlTitle;
+
+  /// No description provided for @wlDensity.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust density'**
+  String get wlDensity;
+
+  /// No description provided for @wlSpines.
+  ///
+  /// In en, this message translates to:
+  /// **'Spines'**
+  String get wlSpines;
+
+  /// No description provided for @wlCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers'**
+  String get wlCovers;
+
+  /// No description provided for @wlGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get wlGroup;
+
+  /// No description provided for @wlUngrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'No group'**
+  String get wlUngrouped;
+
+  /// No description provided for @wlRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Start reading'**
+  String get wlRead;
+
+  /// No description provided for @wlResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume reading'**
+  String get wlResume;
+
+  /// No description provided for @wlLocate.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter changed. Choose a chapter to resume.'**
+  String get wlLocate;
+
+  /// No description provided for @wlToc.
+  ///
+  /// In en, this message translates to:
+  /// **'Contents'**
+  String get wlToc;
+
+  /// No description provided for @wlMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark'**
+  String get wlMark;
+
+  /// No description provided for @wlUnmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove bookmark'**
+  String get wlUnmark;
+
+  /// No description provided for @wlMarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks'**
+  String get wlMarks;
+
+  /// No description provided for @wlPaperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get wlPaperTitle;
+
+  /// No description provided for @wlWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'Ivory'**
+  String get wlWhite;
+
+  /// No description provided for @wlTea.
+  ///
+  /// In en, this message translates to:
+  /// **'Walnut'**
+  String get wlTea;
+
+  /// No description provided for @wlNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight'**
+  String get wlNight;
+
+  /// No description provided for @wlParchment.
+  ///
+  /// In en, this message translates to:
+  /// **'Parchment'**
+  String get wlParchment;
+
+  /// No description provided for @wlRice.
+  ///
+  /// In en, this message translates to:
+  /// **'Rice paper'**
+  String get wlRice;
+
+  /// No description provided for @wlCarbon.
+  ///
+  /// In en, this message translates to:
+  /// **'Charcoal'**
+  String get wlCarbon;
+
+  /// No description provided for @wlSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Moon'**
+  String get wlSample;
+
+  /// No description provided for @wlFindChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Find chapter'**
+  String get wlFindChapter;
+
+  /// No description provided for @wsWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'Entire workspace'**
+  String get wsWhole;
+
+  /// No description provided for @wsBackScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to workspace'**
+  String get wsBackScope;
+
+  /// No description provided for @wsSwitchScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing scope'**
+  String get wsSwitchScope;
+
+  /// No description provided for @wsBookCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Works · {count}'**
+  String wsBookCount(int count);
+
+  /// No description provided for @wsChooseSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where to save'**
+  String get wsChooseSave;
+
+  /// No description provided for @wsSharedNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared notes'**
+  String get wsSharedNotes;
+
+  /// No description provided for @wsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Work log'**
+  String get wsProgress;
+
+  /// No description provided for @wsReads.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked manuscript and contents'**
+  String get wsReads;
+
+  /// No description provided for @wsCheckSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked sources'**
+  String get wsCheckSources;
+
+  /// No description provided for @wsDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Arguments'**
+  String get wsDetails;
+
+  /// No description provided for @wsOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get wsOutput;
+
+  /// No description provided for @wsBadArg.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown field {field}'**
+  String wsBadArg(String field);
+
+  /// No description provided for @wsProcessRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Recheck failed steps'**
+  String get wsProcessRetry;
+
+  /// No description provided for @wsRetryRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Recheck failed calls. Correct arguments or paths and retry only failures without duplicating writes.'**
+  String get wsRetryRequest;
+
+  /// No description provided for @wsProcessThought.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get wsProcessThought;
+
+  /// No description provided for @wsNestedCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls · {count}'**
+  String wsNestedCalls(int count);
+
+  /// No description provided for @wlPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Change paper'**
+  String get wlPaper;
+
+  /// No description provided for @wlLarger.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger type'**
+  String get wlLarger;
+
+  /// No description provided for @wlSmaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller type'**
+  String get wlSmaller;
+
+  /// No description provided for @wlPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous chapter'**
+  String get wlPrevious;
+
+  /// No description provided for @wlNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next chapter'**
+  String get wlNext;
+
+  /// No description provided for @wlBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get wlBack;
+
+  /// No description provided for @wlClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get wlClose;
+
+  /// No description provided for @wlRP.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard RP'**
+  String get wlRP;
+
+  /// No description provided for @wlNewAdventure.
+  ///
+  /// In en, this message translates to:
+  /// **'New adventure'**
+  String get wlNewAdventure;
+
+  /// No description provided for @wlContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue playing'**
+  String get wlContinue;
+
+  /// No description provided for @wlArchives.
+  ///
+  /// In en, this message translates to:
+  /// **'Adventure history'**
+  String get wlArchives;
+
+  /// No description provided for @wlResetCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset cover'**
+  String get wlResetCover;
+
+  /// No description provided for @wlDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get wlDesign;
+
+  /// No description provided for @wlBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Banner'**
+  String get wlBanner;
+
+  /// No description provided for @wlLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'Logo'**
+  String get wlLogo;
+
+  /// No description provided for @wlOverlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay title and trim'**
+  String get wlOverlay;
+
+  /// No description provided for @wlInvalidImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to read image'**
+  String get wlInvalidImage;
+
+  /// No description provided for @wlReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get wlReady;
+
+  /// No description provided for @csWord.
+  ///
+  /// In en, this message translates to:
+  /// **'words'**
+  String get csWord;
+
+  /// No description provided for @csTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'turns'**
+  String get csTurn;
+
+  /// No description provided for @csBook.
+  ///
+  /// In en, this message translates to:
+  /// **'works'**
+  String get csBook;
+
+  /// No description provided for @csChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'ch.'**
+  String get csChapter;
+
+  /// No description provided for @csDaysUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'days'**
+  String get csDaysUnit;
+
+  /// No description provided for @csBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'branches'**
+  String get csBranch;
+
+  /// No description provided for @csBranchCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 branch} other{{count} branches}}'**
+  String csBranchCount(int count);
+
+  /// No description provided for @csWritingAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Words per writing day'**
+  String get csWritingAverage;
+
+  /// No description provided for @csGameAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Turns per play day'**
+  String get csGameAverage;
+
+  /// No description provided for @csNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Added in {month}'**
+  String csNew(String month);
+
+  /// No description provided for @csComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get csComplete;
+
+  /// No description provided for @csLongest.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest'**
+  String get csLongest;
+
+  /// No description provided for @csCount.
+  ///
+  /// In en, this message translates to:
+  /// **'By activity'**
+  String get csCount;
+
+  /// No description provided for @csHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak hour'**
+  String get csHigh;
+
+  /// No description provided for @csWritingDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing days'**
+  String get csWritingDays;
+
+  /// No description provided for @csGameDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Play days'**
+  String get csGameDays;
+
+  /// No description provided for @csViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get csViewAll;
+
+  /// No description provided for @csTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get csTotal;
+
+  /// No description provided for @csDistribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Token split'**
+  String get csDistribution;
+
+  /// No description provided for @csStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get csStart;
+
+  /// No description provided for @csLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get csLast;
+
+  /// No description provided for @csAverage.
+  ///
+  /// In en, this message translates to:
+  /// **' avg'**
+  String get csAverage;
+
+  /// No description provided for @csYear.
+  ///
+  /// In en, this message translates to:
+  /// **' '**
+  String get csYear;
+
+  /// No description provided for @csChartWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get csChartWords;
+
+  /// No description provided for @csMonthSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **' '**
+  String get csMonthSuffix;
+
+  /// No description provided for @csStoryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'stories'**
+  String get csStoryCount;
+
+  /// No description provided for @csPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'sessions'**
+  String get csPlay;
+
+  /// No description provided for @csSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Consecutive turns in one story within an hour count as one session.'**
+  String get csSessions;
+
+  /// No description provided for @csTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Creative statistics'**
+  String get csTitle;
+
+  /// No description provided for @csOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get csOverview;
+
+  /// No description provided for @csWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing'**
+  String get csWriting;
+
+  /// No description provided for @csGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Adventure'**
+  String get csGame;
+
+  /// No description provided for @csExportBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Export book'**
+  String get csExportBook;
+
+  /// No description provided for @csOpenDir.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder'**
+  String get csOpenDir;
+
+  /// No description provided for @csExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'External tools'**
+  String get csExternal;
+
+  /// No description provided for @csSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync new files'**
+  String get csSync;
+
+  /// No description provided for @csSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to sidebar'**
+  String get csSynced;
+
+  /// No description provided for @csNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No new files'**
+  String get csNone;
+
+  /// No description provided for @csSyncHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add these files to the sidebar, preserving groups and order.'**
+  String get csSyncHint;
+
+  /// No description provided for @csAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About the data'**
+  String get csAbout;
+
+  /// No description provided for @csHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing includes NAI continuations. Daily increases start with the first scan and use the detection date. Deletions leave earlier days intact. Adventure turns include saved replies and committed game actions. Shared openings count once. Switching replies, loading, previews and simulations add no turns. Only model replies contribute to mean length. Pi usage includes reported retries. Blank means no report. Latency measures time to the first text from the assistant.'**
+  String get csHelp;
+
+  /// No description provided for @csSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing tracked since'**
+  String get csSince;
+
+  /// No description provided for @csMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable folders skipped'**
+  String get csMissing;
+
+  /// No description provided for @csEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No records yet'**
+  String get csEmpty;
+
+  /// No description provided for @csPlate.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookplate'**
+  String get csPlate;
+
+  /// No description provided for @csAnnual.
+  ///
+  /// In en, this message translates to:
+  /// **'Yearly bookplate'**
+  String get csAnnual;
+
+  /// No description provided for @csGold.
+  ///
+  /// In en, this message translates to:
+  /// **'Gilded night'**
+  String get csGold;
+
+  /// No description provided for @csPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper hills'**
+  String get csPaper;
+
+  /// No description provided for @csBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Indigo sky'**
+  String get csBlue;
+
+  /// No description provided for @csSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save PNG'**
+  String get csSave;
+
+  /// No description provided for @csSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get csSaved;
+
+  /// No description provided for @csCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export daily CSV'**
+  String get csCsv;
+
+  /// No description provided for @csWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Current words'**
+  String get csWords;
+
+  /// No description provided for @csAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Words added'**
+  String get csAdded;
+
+  /// No description provided for @csBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Works'**
+  String get csBooks;
+
+  /// No description provided for @csGames.
+  ///
+  /// In en, this message translates to:
+  /// **'Stories'**
+  String get csGames;
+
+  /// No description provided for @csTurns.
+  ///
+  /// In en, this message translates to:
+  /// **'Turns'**
+  String get csTurns;
+
+  /// No description provided for @csDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days'**
+  String get csDays;
+
+  /// No description provided for @csLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg. chapter'**
+  String get csLength;
+
+  /// No description provided for @csIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexed'**
+  String get csIndex;
+
+  /// No description provided for @csIndexed.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexed'**
+  String get csIndexed;
+
+  /// No description provided for @csPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Unindexed'**
+  String get csPending;
+
+  /// No description provided for @csForks.
+  ///
+  /// In en, this message translates to:
+  /// **'Branches'**
+  String get csForks;
+
+  /// No description provided for @csMean.
+  ///
+  /// In en, this message translates to:
+  /// **'Mean reply length'**
+  String get csMean;
+
+  /// No description provided for @csCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity calendar'**
+  String get csCalendar;
+
+  /// No description provided for @csStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest streak'**
+  String get csStreak;
+
+  /// No description provided for @csAvg.
+  ///
+  /// In en, this message translates to:
+  /// **'Per active day'**
+  String get csAvg;
+
+  /// No description provided for @csPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Best day'**
+  String get csPeak;
+
+  /// No description provided for @csTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get csTrend;
+
+  /// No description provided for @csClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Creative hours'**
+  String get csClock;
+
+  /// No description provided for @csDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get csDay;
+
+  /// No description provided for @csWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get csWeek;
+
+  /// No description provided for @csMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get csMonth;
+
+  /// No description provided for @csMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get csMore;
+
+  /// No description provided for @csLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get csLess;
+
+  /// No description provided for @csStrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter index'**
+  String get csStrip;
+
+  /// No description provided for @csModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Model usage'**
+  String get csModels;
+
+  /// No description provided for @csModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get csModel;
+
+  /// No description provided for @csCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls'**
+  String get csCalls;
+
+  /// No description provided for @csLatency.
+  ///
+  /// In en, this message translates to:
+  /// **'First text'**
+  String get csLatency;
+
+  /// No description provided for @csInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Input'**
+  String get csInput;
+
+  /// No description provided for @csOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Output'**
+  String get csOutput;
+
+  /// No description provided for @csCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Cache read'**
+  String get csCache;
+
+  /// No description provided for @csWriter.
+  ///
+  /// In en, this message translates to:
+  /// **'Writer'**
+  String get csWriter;
+
+  /// No description provided for @csArchivist.
+  ///
+  /// In en, this message translates to:
+  /// **'Archivist'**
+  String get csArchivist;
+
+  /// No description provided for @csHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get csHost;
+
+  /// No description provided for @csAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get csAll;
+
+  /// No description provided for @csAllBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'All works'**
+  String get csAllBooks;
+
+  /// No description provided for @csAllGames.
+  ///
+  /// In en, this message translates to:
+  /// **'All stories'**
+  String get csAllGames;
+
+  /// No description provided for @csDawn.
+  ///
+  /// In en, this message translates to:
+  /// **'Night'**
+  String get csDawn;
+
+  /// No description provided for @csMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning'**
+  String get csMorning;
+
+  /// No description provided for @csAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Afternoon'**
+  String get csAfternoon;
+
+  /// No description provided for @csEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Evening'**
+  String get csEvening;
+
+  /// No description provided for @csNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get csNow;
+
+  /// No description provided for @csOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Of the year'**
+  String get csOut;
+
+  /// No description provided for @csTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Light / dark'**
+  String get csTheme;
+
   /// No description provided for @set_importInstallation.
   ///
   /// In en, this message translates to:
@@ -6869,16 +13667,16 @@ abstract class AppLocalizations {
   /// **'Worried about burning a pile of Anlas by accident? Turn on the High Anlas cost warning in Settings, and any generation estimated above your threshold will ask before it runs.'**
   String get tips_studio_guide_8;
 
-  /// NovelAI output is deterministic for identical parameters and seed.
+  /// Seed and generation parameters. Exact reproduction is not guaranteed.
   ///
   /// In en, this message translates to:
-  /// **'The seed decides which image you pull. Same settings plus the same seed means the same picture. Want to recreate a masterpiece? Keep the seed. Want new luck? Stop staring at that seed.'**
+  /// **'Keep the seed, model and settings fixed. Change one thing at a time to see what makes a difference.'**
   String get tips_studio_trick_1;
 
-  /// drop_reuseVibeSubtitle / drop_useAsRawImageSubtitle.
+  /// Encoded Vibe reuse requires compatible models.
   ///
   /// In en, this message translates to:
-  /// **'Reusing a pre-encoded Vibe skips the 2 Anlas encoding fee. Two Anlas doesn\'t sound like much — until you count how many Vibes you use in a day.'**
+  /// **'Keep encoded Vibes for reuse. Check compatibility when switching models.'**
   String get tips_studio_trick_2;
 
   /// UC preset selector on the negative tab (ucPreset_label).
@@ -6893,10 +13691,10 @@ abstract class AppLocalizations {
   /// **'Longer artist strings aren\'t always better. Past ten names, the model probably can\'t tell whose brushwork you actually want. Split them into a few blocks and let random draws rotate them in.'**
   String get tips_studio_trick_4;
 
-  /// Button count = nSamples x imagesPerRequest; estimatedCost uses both.
+  /// Generation button image count and estimated cost.
   ///
   /// In en, this message translates to:
-  /// **'Requests per click and images per request are two different numbers. The button shows the total, and Anlas is charged on the total too. Check before you click. Don\'t ask how I know.'**
+  /// **'Check the image count and estimated cost before generating. One image is enough to test a composition.'**
   String get tips_studio_trick_5;
 
   /// promptTranslation_guideMiddleText.
@@ -6962,67 +13760,67 @@ abstract class AppLocalizations {
   /// ExploreWall and explore_startEvolution.
   ///
   /// In en, this message translates to:
-  /// **'Each image stays in the current exploration. Pick a few favorites as parents to start an evolution line.'**
+  /// **'In Style Explorer, choose parents from your candidates to start a lineage.'**
   String get tips_lab_guide_1;
 
   /// Heart/folder are annotations only (explore_candidate_gallery); styleExplore_branchSelect.
   ///
   /// In en, this message translates to:
-  /// **'Hearts and folders are for your own organizing; they don\'t affect inheritance. What decides the next generation is the set you pick with \"Select for branch.\"'**
+  /// **'Favorites and groups organize candidates. Select parents when branching.'**
   String get tips_lab_guide_2;
 
   /// Preference values weight parent selection in ExploreMutationEngine.
   ///
   /// In en, this message translates to:
-  /// **'Cannot decide? Use the A/B comparison: two parent images appear side by side and you only answer which is closer to the style you want. Parents ranked higher are more likely to get children next round.'**
+  /// **'Use A/B to compare styles and pick the one closest to your goal.'**
   String get tips_lab_guide_3;
 
   /// styleExplore_deepRoundNoInstance.
   ///
   /// In en, this message translates to:
-  /// **'To generate a child, enable inheritance on at least one random block in the main prompt.'**
+  /// **'Enable inheritance on a random block in the main prompt before breeding.'**
   String get tips_lab_guide_4;
 
   /// styleExplore_adoptAsBlock / styleExplore_mergeAdopt.
   ///
   /// In en, this message translates to:
-  /// **'Found a candidate with a great combination? Adopt as block saves it to the block library so you can use it on the Generate page too. Select several and Merge & adopt combines them into one block.'**
+  /// **'Save favorite candidates as blocks to use in the studio.'**
   String get tips_lab_guide_5;
 
-  /// styleExplore_deleteRunMessage.
+  /// Style Explorer chronological order.
   ///
   /// In en, this message translates to:
-  /// **'Deleting an explore run only removes the candidate copies in its run folder; originals in the gallery stay untouched. Clean up freely — a lab is supposed to be a bit messy.'**
+  /// **'Switch the sort order in Style Explorer to revisit early candidates.'**
   String get tips_lab_guide_6;
 
   /// ExploreTabsRow favorites filter, selection and select all.
   ///
   /// In en, this message translates to:
-  /// **'To evolve your favorites together, filter by Favorites, then choose Select and Select all.'**
+  /// **'Filter by favorites before comparing a selection.'**
   String get tips_lab_trick_1;
 
-  /// styleExplore_branchNeedLatest.
+  /// Style exploration favorites and branches.
   ///
   /// In en, this message translates to:
-  /// **'You can only branch from the latest generation\'s pile. You can look back, but you can\'t fork from halfway. Evolution is ruthless like that.'**
+  /// **'Star candidates and look back a few generations later to spot patterns.'**
   String get tips_lab_trick_2;
 
   /// styleExplore_deepRoundEmpty; injection draws new atoms from the block pool.
   ///
   /// In en, this message translates to:
-  /// **'Sometimes the mutation engine says it can\'t produce enough distinct children. It isn\'t slacking — the gene pool is just too small. Add a few more options to the random block and it gets right back to work.'**
+  /// **'Offspring too similar? Add variety to the inherited blocks.'**
   String get tips_lab_trick_3;
 
-  /// Pile thumbnail hover preview (ExploreCandidateHoverSession).
+  /// Style Explorer candidate thumbnail.
   ///
   /// In en, this message translates to:
-  /// **'Hover a thumbnail in the candidate pile to see it large. No need to open them one by one; a judge has to be efficient.'**
+  /// **'Judge the composition in thumbnails, then zoom in for brushwork.'**
   String get tips_lab_trick_4;
 
   /// styleExplore_fixateAsTemplate.
   ///
   /// In en, this message translates to:
-  /// **'Like a candidate\'s whole setup? Import metadata moves its prompt and settings straight back into the editor so you can keep tweaking from there.'**
+  /// **'Import a candidate’s metadata, then try changing only the lighting.'**
   String get tips_lab_trick_5;
 
   /// No description provided for @tips_lab_wolf_1.
@@ -7172,7 +13970,7 @@ abstract class AppLocalizations {
   /// No description provided for @tips_prompt_wolf_3.
   ///
   /// In en, this message translates to:
-  /// **'I\'m watching you type. Relax, I can\'t read.'**
+  /// **'Start with what should catch the eye. Add details later.'**
   String get tips_prompt_wolf_3;
 
   /// No description provided for @tips_prompt_wolf_4.
@@ -7286,97 +14084,97 @@ abstract class AppLocalizations {
   /// Character prompts carry a position; content is free-form.
   ///
   /// In en, this message translates to:
-  /// **'A character box is really a placement box: cats, lamps, signs — it doesn\'t have to be a person.'**
+  /// **'Place a person or an object'**
   String get tips_character_guide_1;
 
   /// CharacterPositionModeSegments / characterCanvas_dragHint.
   ///
   /// In en, this message translates to:
-  /// **'Switch Position above to Custom, then drag the anchor on the preview. It applies when you let go.'**
+  /// **'Drag anchors in manual mode'**
   String get tips_character_guide_2;
 
   /// AI choice hides anchors but keeps position data (character_position_canvas).
   ///
   /// In en, this message translates to:
-  /// **'AI\'s Choice lets the model handle placement. Switch back to Custom and your earlier positions are still there.'**
+  /// **'Auto lets the model position them'**
   String get tips_character_guide_3;
 
   /// CharacterPromptEditor negative tab.
   ///
   /// In en, this message translates to:
-  /// **'Every character box has its own Undesired Content tab that only applies to that character.'**
+  /// **'Each has its own negatives'**
   String get tips_character_guide_4;
 
   /// toggleCharacterEnabled header button.
   ///
   /// In en, this message translates to:
-  /// **'The check mark at the top right disables this character for now — no need to delete and retype.'**
+  /// **'Disable to keep for later'**
   String get tips_character_guide_5;
 
   /// CharacterNameField.
   ///
   /// In en, this message translates to:
-  /// **'Click the title to rename this character. Much easier to tell apart than numbers.'**
+  /// **'Click the title to rename'**
   String get tips_character_guide_6;
 
   /// Character header menu addToLibrary.
   ///
   /// In en, this message translates to:
-  /// **'Use the ⋯ menu at the top right to add this character to the block library and reuse its description later.'**
+  /// **'Save descriptions as blocks'**
   String get tips_character_guide_7;
 
   /// No description provided for @tips_character_trick_1.
   ///
   /// In en, this message translates to:
-  /// **'Keep scene and style in the main prompt and only this character here. Write an outfit twice and the model assumes you love it.'**
+  /// **'Set style in the main prompt'**
   String get tips_character_trick_1;
 
   /// No description provided for @tips_character_trick_2.
   ///
   /// In en, this message translates to:
-  /// **'Two people placed too close tend to merge. Pulling their anchors apart works better than writing \"separate\" ten times.'**
+  /// **'Too close? Space the anchors out'**
   String get tips_character_trick_2;
 
   /// No description provided for @tips_character_trick_3.
   ///
   /// In en, this message translates to:
-  /// **'Want a tree on the left? Give it a character box and drag it there. The tree won\'t complain about not being a character.'**
+  /// **'Even a tree can have its own spot'**
   String get tips_character_trick_3;
 
   /// Character boxes use PromptPillEditor.
   ///
   /// In en, this message translates to:
-  /// **'Blocks and weight syntax work in character boxes too, just like the main prompt.'**
+  /// **'Blocks and weights work here too'**
   String get tips_character_trick_4;
 
   /// No description provided for @tips_character_trick_5.
   ///
   /// In en, this message translates to:
-  /// **'Too many characters? Disable a few. In a crowded frame the model picks who stays — usually not the one you wanted.'**
+  /// **'Place the lead first'**
   String get tips_character_trick_5;
 
   /// No description provided for @tips_character_wolf_1.
   ///
   /// In en, this message translates to:
-  /// **'I\'d like a character box too, but I think I\'m better off watching from outside the frame.'**
+  /// **'Room for a surprise guest'**
   String get tips_character_wolf_1;
 
   /// No description provided for @tips_character_wolf_2.
   ///
   /// In en, this message translates to:
-  /// **'One box, one place, one job. Sounds like a good philosophy for life.'**
+  /// **'One slot, one idea'**
   String get tips_character_wolf_2;
 
   /// No description provided for @tips_character_wolf_3.
   ///
   /// In en, this message translates to:
-  /// **'You handle the blocking; I\'ll stand on the side yelling \"a little more to the left.\"'**
+  /// **'A little more to the left'**
   String get tips_character_wolf_3;
 
   /// No description provided for @tips_character_wolf_4.
   ///
   /// In en, this message translates to:
-  /// **'Even a wolf pack moves in formation. With lots of characters, decide who stands in the middle first.'**
+  /// **'Who takes center stage?'**
   String get tips_character_wolf_4;
 
   /// Local gallery searchable text (gallery_data_source _buildSearchablePromptText).
@@ -7439,10 +14237,10 @@ abstract class AppLocalizations {
   /// **'Your prompts are the best keywords'**
   String get tips_gallery_trick_3;
 
-  /// localGallery_trashHint.
+  /// Gallery keyword search.
   ///
   /// In en, this message translates to:
-  /// **'Trash empties at next launch'**
+  /// **'Search the rarest word first'**
   String get tips_gallery_trick_4;
 
   /// No description provided for @tips_gallery_trick_5.
@@ -7493,10 +14291,10 @@ abstract class AppLocalizations {
   /// **'Blacklisted tags stay hidden'**
   String get tips_online_guide_3;
 
-  /// danbooru_loginHint.
+  /// Reference tag search.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to Danbooru for favorites'**
+  /// **'Start with one tag and narrow down'**
   String get tips_online_guide_4;
 
   /// Danbooru tag syntax.
@@ -7709,10 +14507,10 @@ abstract class AppLocalizations {
   /// **'The preview sharpens frame by frame'**
   String get tips_generating_trick_2;
 
-  /// autoSaveImages default true.
+  /// Image save settings, autoSave.
   ///
   /// In en, this message translates to:
-  /// **'Finished images save to the gallery by default'**
+  /// **'Check auto-save to keep originals'**
   String get tips_generating_trick_3;
 
   /// No description provided for @tips_generating_trick_4.
@@ -7745,16 +14543,16 @@ abstract class AppLocalizations {
   /// **'Save prompts you use often as blocks and reuse them in one click.'**
   String get tips_splash_guide_4;
 
-  /// Splash STEP xx/28 counter.
+  /// Composition advice.
   ///
   /// In en, this message translates to:
-  /// **'That STEP /28 up there is a nod to the default 28 sampling steps.'**
+  /// **'Pick the one thing the image needs. Then decide what to cut.'**
   String get tips_splash_trick_1;
 
-  /// drop_reuseVibeSubtitle.
+  /// Generation seed setting.
   ///
   /// In en, this message translates to:
-  /// **'Pre-encoded Vibes can be reused for free — that\'s 2 Anlas saved.'**
+  /// **'Fix the seed and change one setting at a time.'**
   String get tips_splash_trick_2;
 
   /// localGallery_firstIndexHint.
@@ -7772,7 +14570,7 @@ abstract class AppLocalizations {
   /// No description provided for @tips_splash_wolf_2.
   ///
   /// In en, this message translates to:
-  /// **'Tidying up the den. Almost ready.'**
+  /// **'A blank page awaits today’s ideas.'**
   String get tips_splash_wolf_2;
 
   /// No description provided for @tips_splash_wolf_3.
@@ -7790,7 +14588,7 @@ abstract class AppLocalizations {
   /// No description provided for @tips_splash_wolf_5.
   ///
   /// In en, this message translates to:
-  /// **'Let\'s have some good pulls today.'**
+  /// **'Yesterday’s spare idea might fit today.'**
   String get tips_splash_wolf_5;
 
   /// No description provided for @genButton_normal.
@@ -7802,73 +14600,73 @@ abstract class AppLocalizations {
   /// No description provided for @genButton_one_1.
   ///
   /// In en, this message translates to:
-  /// **'Just this one'**
+  /// **'Study'**
   String get genButton_one_1;
 
   /// No description provided for @genButton_one_2.
   ///
   /// In en, this message translates to:
-  /// **'One good one, please'**
+  /// **'Inspire'**
   String get genButton_one_2;
 
   /// No description provided for @genButton_one_3.
   ///
   /// In en, this message translates to:
-  /// **'Single pull, leap of faith'**
+  /// **'New angle'**
   String get genButton_one_3;
 
   /// No description provided for @genButton_one_4.
   ///
   /// In en, this message translates to:
-  /// **'Testing the waters'**
+  /// **'Test'**
   String get genButton_one_4;
 
   /// No description provided for @genButton_one_5.
   ///
   /// In en, this message translates to:
-  /// **'One shot, one verdict'**
+  /// **'Still'**
   String get genButton_one_5;
 
   /// No description provided for @genButton_one_6.
   ///
   /// In en, this message translates to:
-  /// **'This one is a masterpiece'**
+  /// **'Sketch'**
   String get genButton_one_6;
 
   /// No description provided for @genButton_one_7.
   ///
   /// In en, this message translates to:
-  /// **'Just one, I swear'**
+  /// **'First mark'**
   String get genButton_one_7;
 
   /// No description provided for @genButton_one_8.
   ///
   /// In en, this message translates to:
-  /// **'New avatar incoming'**
+  /// **'Portrait'**
   String get genButton_one_8;
 
   /// No description provided for @genButton_one_9.
   ///
   /// In en, this message translates to:
-  /// **'One and done'**
+  /// **'Lighting'**
   String get genButton_one_9;
 
   /// No description provided for @genButton_one_10.
   ///
   /// In en, this message translates to:
-  /// **'Wallpaper material, please'**
+  /// **'Frame'**
   String get genButton_one_10;
 
   /// No description provided for @genButton_one_11.
   ///
   /// In en, this message translates to:
-  /// **'A gentle single pull'**
+  /// **'Space'**
   String get genButton_one_11;
 
   /// No description provided for @genButton_one_12.
   ///
   /// In en, this message translates to:
-  /// **'Fetch me one'**
+  /// **'Preview'**
   String get genButton_one_12;
 
   /// No description provided for @genButton_few_1.
@@ -7934,7 +14732,7 @@ abstract class AppLocalizations {
   /// No description provided for @genButton_batch_3.
   ///
   /// In en, this message translates to:
-  /// **'{count} images, getting hooked'**
+  /// **'{count} views to compare'**
   String genButton_batch_3(int count);
 
   /// No description provided for @genButton_batch_4.
@@ -7958,7 +14756,7 @@ abstract class AppLocalizations {
   /// No description provided for @genButton_batch_7.
   ///
   /// In en, this message translates to:
-  /// **'{count} images, the pack is out'**
+  /// **'{count} storyboard frames'**
   String genButton_batch_7(int count);
 
   /// No description provided for @genButton_batch_8.
@@ -7994,7 +14792,7 @@ abstract class AppLocalizations {
   /// No description provided for @genButton_many_5.
   ///
   /// In en, this message translates to:
-  /// **'{count} images, Anlas burning'**
+  /// **'{count} images in a row'**
   String genButton_many_5(int count);
 
   /// No description provided for @genButton_many_6.
@@ -8012,7 +14810,7 @@ abstract class AppLocalizations {
   /// No description provided for @genButton_many_8.
   ///
   /// In en, this message translates to:
-  /// **'{count} images, the wolf is stunned'**
+  /// **'Lay out {count} images'**
   String genButton_many_8(int count);
 
   /// No description provided for @genButton_huge_1.
@@ -8060,91 +14858,91 @@ abstract class AppLocalizations {
   /// No description provided for @genButton_huge_8.
   ///
   /// In en, this message translates to:
-  /// **'{count} images, the wolf went for backup'**
+  /// **'{count} images to arrange'**
   String genButton_huge_8(int count);
 
   /// No description provided for @genButton_rare_1.
   ///
   /// In en, this message translates to:
-  /// **'SSR guaranteed'**
+  /// **'Blue hour'**
   String get genButton_rare_1;
 
   /// No description provided for @genButton_rare_2.
   ///
   /// In en, this message translates to:
-  /// **'The AI feels lucky today'**
+  /// **'Glimmer'**
   String get genButton_rare_2;
 
   /// No description provided for @genButton_rare_3.
   ///
   /// In en, this message translates to:
-  /// **'Today\'s fortune: excellent'**
+  /// **'Daylight'**
   String get genButton_rare_3;
 
   /// No description provided for @genButton_rare_4.
   ///
   /// In en, this message translates to:
-  /// **'They say this button likes you'**
+  /// **'Chance'**
   String get genButton_rare_4;
 
   /// No description provided for @genButton_rare_5.
   ///
   /// In en, this message translates to:
-  /// **'The wolf howled at the moon'**
+  /// **'Postcard'**
   String get genButton_rare_5;
 
   /// No description provided for @genButton_rare_6.
   ///
   /// In en, this message translates to:
-  /// **'Luck buff active'**
+  /// **'Parallel'**
   String get genButton_rare_6;
 
   /// No description provided for @genButton_rare_7.
   ///
   /// In en, this message translates to:
-  /// **'Luck recharged'**
+  /// **'Sunbeam'**
   String get genButton_rare_7;
 
   /// No description provided for @genButton_rare_8.
   ///
   /// In en, this message translates to:
-  /// **'This pull is sponsored by the wolf'**
+  /// **'Breeze'**
   String get genButton_rare_8;
 
   /// No description provided for @genButton_rare_9.
   ///
   /// In en, this message translates to:
-  /// **'Come on, luck!'**
+  /// **'Focus'**
   String get genButton_rare_9;
 
   /// No description provided for @genButton_rare_10.
   ///
   /// In en, this message translates to:
-  /// **'Press to believe'**
+  /// **'A moment'**
   String get genButton_rare_10;
 
   /// No description provided for @genButton_night_1.
   ///
   /// In en, this message translates to:
-  /// **'Late night, last pull'**
+  /// **'Night'**
   String get genButton_night_1;
 
   /// No description provided for @genButton_night_2.
   ///
   /// In en, this message translates to:
-  /// **'One more batch, then bed'**
+  /// **'Lamplight'**
   String get genButton_night_2;
 
   /// No description provided for @genButton_night_3.
   ///
   /// In en, this message translates to:
-  /// **'3 a.m. taste is wild'**
+  /// **'Stardust'**
   String get genButton_night_3;
 
   /// No description provided for @genButton_night_4.
   ///
   /// In en, this message translates to:
-  /// **'The wolf is up with you'**
+  /// **'Moonlight'**
   String get genButton_night_4;
 
   /// No description provided for @genButton_special_7.
@@ -9638,7 +16436,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelService_chooseInterfaceModel.
   ///
   /// In en, this message translates to:
-  /// **'Choose a service and model in Settings → Models & APIs → Interfaces first.'**
+  /// **'Choose a provider and model in Settings → Models & APIs → Feature models.'**
   String get modelService_chooseInterfaceModel;
 
   /// No description provided for @modelService_enableServiceModel.
@@ -12885,12 +19683,6 @@ abstract class AppLocalizations {
   /// **'Recent activity'**
   String get bridge_recent;
 
-  /// No description provided for @bridge_empty.
-  ///
-  /// In en, this message translates to:
-  /// **'No activity yet'**
-  String get bridge_empty;
-
   /// No description provided for @bridge_copyGuide.
   ///
   /// In en, this message translates to:
@@ -12957,11 +19749,35 @@ abstract class AppLocalizations {
   /// **'Operation timed out. Retry.'**
   String get bridge_timeout;
 
+  /// No description provided for @bridge_offCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied. Enable the external agent in Settings → Bridges & integrations before connecting.'**
+  String get bridge_offCopied;
+
+  /// No description provided for @bridge_toolsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Studio tools in Agent settings first.'**
+  String get bridge_toolsOff;
+
+  /// No description provided for @bridge_start.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the local W.O.F NAI Studio bridge. Keep Studio and Settings → Bridges & integrations → External agent enabled. Your host provides inference. Quote paths for your shell and retain all options.\n{command}\nAppend --list or --schema TOOL. Start with --client Agent --session-file task.json --call {first} and add --args args.json for a UTF-8 object. Use one temporary session file per task and reuse it for sequential calls. The same command supports stdio MCP.\nFollow current permissions and only do authorized work. Re-read on conflict. Stop on denial. Never print secrets or edit internal storage.'**
+  String bridge_start(Object command, Object first);
+
+  /// No description provided for @bridge_gameGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Game Workshop draft “{title}”. Read preferences and revision via game_read, then guide, changes and relevant design sections. Respect spoiler settings and manual edits. Use game_edit with revision, verify via game_check and game_trial. game_art submits briefs only. Never publish or modify player saves.'**
+  String bridge_gameGuide(Object title);
+
   /// No description provided for @bridge_guide.
   ///
   /// In en, this message translates to:
-  /// **'Use the local bridge to assist with W.O.F NAI Studio.\nClient: {clientPath}\n\n1. Quote the path correctly for your shell. Run status --name <your-name> and verify success; copying these instructions does not connect.\n2. Run get --name <your-name> --out current.json. Editable original text is in _draft.fields; field_versions protect against concurrent edits. Other fields may include effective quality tags. Do not duplicate them into the original text.\n3. Change only user-authorized fields. Save a patch to changes.json, then run set-json changes.json --base current.json --name <your-name>. Studio backs up and rechecks the edited fields. On conflict, stop and read again; never automatically overwrite newer user edits. Verify readback. characters replaces the entire list: preserve unrelated names, enabled flags, positions, and IDs. Reference images are currently read-only.\n4. Connecting or editing does not authorize generation. Only after an explicit generation request, run quote --out quote.json --name <your-name> and report the estimated Anlas price and cached account balance; server billing is authoritative. After authorization and reporting, run gen --quote quote.json --authorized --name <your-name>. One image per request; a changed draft invalidates the quote.\n5. Each command disconnects when done. Krita can remain connected. Wait on busy and avoid immediate retry loops after errors. Stop generation in Studio, use Ctrl+C, or cancel <request_id> --name <same-name> using the returned request ID. Never print the discovery-file session secret.\n6. Prompt cards, blocks, gallery, references, settings and other business tools are not in this client. Use the business tools entry in the same package: {nodePath} {scriptPath}. Run it with --help first. CLI calls look like --client <your-name> --session-file task.json --summary \"<task>\" --call <tool> --args args.json; MCP hosts can start it over stdio instead. Begin by reading the skill with key builtin/nai-studio through --call studio_skills. A new session returns Studio guidance (studio_guidance); follow it.\n'**
-  String bridge_guide(Object clientPath, Object nodePath, Object scriptPath);
+  /// **'Use studio_skills to read builtin/nai-studio and, for prompts, builtin/nai-prompt. Read raw fields and versions with studio_context scope=draft. Use prompt_update or prompt cards. Preserve unrelated characters, references and blocks. Only the user starts generation in Studio.\nDraft-only client \"{clientPath}\" supports get --name Agent --out current.json then set-json changes.json --base current.json --name Agent.'**
+  String bridge_guide(Object clientPath);
 
   /// No description provided for @editor_drawMask.
   ///
@@ -24819,7 +31635,7 @@ abstract class AppLocalizations {
   /// No description provided for @naiAgent_chatGptHint.
   ///
   /// In en, this message translates to:
-  /// **'Use your ChatGPT plan for eligible Agent requests.'**
+  /// **'Requests use your ChatGPT plan allowance.'**
   String get naiAgent_chatGptHint;
 
   /// No description provided for @naiAgent_chatGptBrowser.
@@ -24831,7 +31647,7 @@ abstract class AppLocalizations {
   /// No description provided for @naiAgent_chatGptConnected.
   ///
   /// In en, this message translates to:
-  /// **'Connected. Choose a model in the Agent model picker.'**
+  /// **'Connected. You can select these models in your workspace.'**
   String get naiAgent_chatGptConnected;
 
   /// No description provided for @naiAgent_chatGptNoModels.
@@ -28191,7 +35007,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_mdTaskHint.
   ///
   /// In en, this message translates to:
-  /// **'Even without translation, models can support semantic grouping, structured sorting and other tasks.'**
+  /// **'Choose each agent’s model in its workspace.'**
   String get set_mdTaskHint;
 
   /// No description provided for @set_mdPresets.
@@ -29679,7 +36495,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_brKritaSub.
   ///
   /// In en, this message translates to:
-  /// **'Generate from Krita; results come back as layers.'**
+  /// **'Connect the local Krita plug-in independently of external agents.'**
   String get set_brKritaSub;
 
   /// No description provided for @set_brKrita.
@@ -29727,31 +36543,25 @@ abstract class AppLocalizations {
   /// No description provided for @set_brAgentsSub.
   ///
   /// In en, this message translates to:
-  /// **'Let local agents such as Claude Code or Codex read and edit parameters and generate.'**
+  /// **'For agents with local command access. Copy writing and game instructions from the project itself.'**
   String get set_brAgentsSub;
-
-  /// No description provided for @set_brAgentsRequiresKrita.
-  ///
-  /// In en, this message translates to:
-  /// **'Enable the Krita bridge above to use this feature.'**
-  String get set_brAgentsRequiresKrita;
 
   /// No description provided for @set_brGuidance.
   ///
   /// In en, this message translates to:
-  /// **'Send Studio guidance to external agents'**
+  /// **'Include image workspace guidance'**
   String get set_brGuidance;
 
   /// No description provided for @set_brGuidanceSub.
   ///
   /// In en, this message translates to:
-  /// **'When an external agent connects, send the external base prompt, the system prompt prefix, your global instructions and the enabled skill list. Turn off to offer tools only.'**
+  /// **'Send the prompt prefix, global instructions and enabled skills to image sessions.'**
   String get set_brGuidanceSub;
 
   /// No description provided for @set_brLocal.
   ///
   /// In en, this message translates to:
-  /// **'Local bridge'**
+  /// **'External agent bridge'**
   String get set_brLocal;
 
   /// No description provided for @set_brClients.
@@ -29765,12 +36575,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No agents connected'**
   String get set_brNoClients;
-
-  /// No description provided for @set_brTakeover.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy setup prompt'**
-  String get set_brTakeover;
 
   /// No description provided for @set_brEnd.
   ///
@@ -31551,25 +38355,25 @@ abstract class AppLocalizations {
   /// No description provided for @ag_sloganBase.
   ///
   /// In en, this message translates to:
-  /// **'Grinding pigments…\nFlipping through the artist book…\nCounting tags…\nWeighing the weights…\nChecking the composition…\nPosing the characters…\nSharpening pencils…\nNudging the color temperature…\nPicking a brush…\nSqueezing paint onto the palette…\nStepping back to see the whole…\nLaying down a base coat…\nUntangling ideas…\nHunting for references…\nMeasuring proportions…\nTrying another angle…\nCleaning up the lines…\nSipping coffee…\nNegotiating with the light…\nSketching in the margins…'**
+  /// **'Gathering thoughts…\nConnecting the dots…\nThinking a step ahead…\nTrying another angle…\nPutting things in order…\nFinding a starting point…'**
   String get ag_sloganBase;
 
   /// No description provided for @ag_sloganEgg.
   ///
   /// In en, this message translates to:
-  /// **'Convincing the AI to draw hands right…\nDrew an extra finger… erased it\nZero Anlas spent (so far)\nSigned the corner of the canvas… no, erasing\nExchanging glances with Krita…\nFinding the right angle for cat ears…\nStopped counting at finger six…\nmasterpiece, best quality, please…'**
+  /// **'Inspiration is looking for its keys…\nWaiting for the right pause…\nA thought just turned a corner…\nCounting the dots in the ellipsis…'**
   String get ag_sloganEgg;
 
   /// No description provided for @ag_sloganThink.
   ///
   /// In en, this message translates to:
-  /// **'Mulling it over…\nDrawing it in my head first…\nThinking from another angle…\nSorting out the plan…'**
+  /// **'Thinking…\nSorting through ideas…\nConsidering possibilities…\nLooking at it another way…'**
   String get ag_sloganThink;
 
   /// No description provided for @ag_sloganRead.
   ///
   /// In en, this message translates to:
-  /// **'Reading up…\nChecking the tag dictionary…\nSeeing what the draft says…\nLeafing through old work…'**
+  /// **'Reading…\nChecking the details…\nReading it through…\nLooking at the context…'**
   String get ag_sloganRead;
 
   /// No description provided for @ag_sloganRun.
@@ -31587,7 +38391,7 @@ abstract class AppLocalizations {
   /// No description provided for @ag_sloganWrite.
   ///
   /// In en, this message translates to:
-  /// **'Putting pen to paper…\nEditing the prompt…\nRedrawing a stroke…\nTuning the weights…'**
+  /// **'Writing…\nOrganizing the content…\nPutting ideas into words…\nChoosing words…'**
   String get ag_sloganWrite;
 
   /// No description provided for @ag_sloganGen.
@@ -33791,12 +40595,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'ChatGPT plan'**
   String get mp_chatGptPlan;
-
-  /// No description provided for @mp_chatGptAgentOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'For NAI Agent'**
-  String get mp_chatGptAgentOnly;
 
   /// No description provided for @mp_manageAccount.
   ///
@@ -36792,24 +43590,6 @@ abstract class AppLocalizations {
   /// **'Text Studio'**
   String get navShell_group_textStudio;
 
-  /// No description provided for @navShell_text_writing.
-  ///
-  /// In en, this message translates to:
-  /// **'Writing Studio'**
-  String get navShell_text_writing;
-
-  /// No description provided for @navShell_text_stories.
-  ///
-  /// In en, this message translates to:
-  /// **'Adventure'**
-  String get navShell_text_stories;
-
-  /// No description provided for @navShell_text_lorebook.
-  ///
-  /// In en, this message translates to:
-  /// **'Story Codex'**
-  String get navShell_text_lorebook;
-
   /// No description provided for @navShell_text_presets.
   ///
   /// In en, this message translates to:
@@ -36833,12 +43613,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New Local Story'**
   String get textStudio_newStoryTitle;
-
-  /// No description provided for @textStudio_importStory.
-  ///
-  /// In en, this message translates to:
-  /// **'Import .story'**
-  String get textStudio_importStory;
 
   /// No description provided for @textStudio_exportStory.
   ///
@@ -37104,24 +43878,6 @@ abstract class AppLocalizations {
   /// **'Rewind here'**
   String get textStudio_rewindHere;
 
-  /// No description provided for @textStudio_sceneIllus.
-  ///
-  /// In en, this message translates to:
-  /// **'Scene image'**
-  String get textStudio_sceneIllus;
-
-  /// No description provided for @textStudio_sendToImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Send to Image'**
-  String get textStudio_sendToImage;
-
-  /// No description provided for @textStudio_attachLocalImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Attach image'**
-  String get textStudio_attachLocalImage;
-
   /// No description provided for @textStudio_collapseIllus.
   ///
   /// In en, this message translates to:
@@ -37133,18 +43889,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show scene image'**
   String get textStudio_expandIllus;
-
-  /// No description provided for @textStudio_removeIllus.
-  ///
-  /// In en, this message translates to:
-  /// **'Detach'**
-  String get textStudio_removeIllus;
-
-  /// No description provided for @textStudio_sentToImageDraft.
-  ///
-  /// In en, this message translates to:
-  /// **'Sent scene excerpt to Image Studio prompt draft'**
-  String get textStudio_sentToImageDraft;
 
   /// No description provided for @textStudio_tabStatusMemory.
   ///
@@ -37248,17 +43992,869 @@ abstract class AppLocalizations {
   /// **'Entry content'**
   String get textStudio_loreContent;
 
-  /// No description provided for @textStudio_loreTriggered.
+  /// No description provided for @localGallery_trashSkipped.
   ///
   /// In en, this message translates to:
-  /// **'Triggered'**
-  String get textStudio_loreTriggered;
+  /// **'Some files changed, are in use, or lack a deletion record. Restore and review them first.'**
+  String get localGallery_trashSkipped;
 
-  /// No description provided for @textStudio_loreIdle.
+  /// No description provided for @wsContext.
   ///
   /// In en, this message translates to:
-  /// **'Standby'**
-  String get textStudio_loreIdle;
+  /// **'Context'**
+  String get wsContext;
+
+  /// No description provided for @wsDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get wsDialog;
+
+  /// No description provided for @wsSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources & references'**
+  String get wsSources;
+
+  /// No description provided for @wsSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System instructions'**
+  String get wsSystem;
+
+  /// No description provided for @wsComposition.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares estimated by Pi from the active context'**
+  String get wsComposition;
+
+  /// No description provided for @wsAutoOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Summarize near the limit and keep the original chat.'**
+  String get wsAutoOn;
+
+  /// No description provided for @wsAutoOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off. You can still compact manually.'**
+  String get wsAutoOff;
+
+  /// No description provided for @wsNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage appears once you start a chat'**
+  String get wsNoData;
+
+  /// No description provided for @wsUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get wsUsed;
+
+  /// No description provided for @wsAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get wsAvailable;
+
+  /// No description provided for @wsPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get wsPick;
+
+  /// No description provided for @wsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get wsDone;
+
+  /// No description provided for @wsHereHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in the current document'**
+  String get wsHereHint;
+
+  /// No description provided for @wsBookHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chapters, outlines and notes'**
+  String get wsBookHint;
+
+  /// No description provided for @wsPathHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a chapter, file or path'**
+  String get wsPathHint;
+
+  /// No description provided for @wsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get wsNoMatch;
+
+  /// No description provided for @wsReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this file. Check its location and permissions.'**
+  String get wsReadFailed;
+
+  /// No description provided for @wsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get wsOpen;
+
+  /// No description provided for @wsWriterChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Writer chat'**
+  String get wsWriterChat;
+
+  /// No description provided for @wsFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Review complete'**
+  String get wsFinished;
+
+  /// No description provided for @wsAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted. The original is in version history.'**
+  String get wsAccepted;
+
+  /// No description provided for @wsDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined. The manuscript is unchanged.'**
+  String get wsDeclined;
+
+  /// No description provided for @wsRevisit.
+  ///
+  /// In en, this message translates to:
+  /// **'Review again'**
+  String get wsRevisit;
+
+  /// No description provided for @wsStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The manuscript changed. Check the latest text before reviewing this proposal.'**
+  String get wsStale;
+
+  /// No description provided for @wsLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Current text'**
+  String get wsLive;
+
+  /// No description provided for @wsPicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected version'**
+  String get wsPicked;
+
+  /// No description provided for @wsSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Identical to the current text'**
+  String get wsSame;
+
+  /// No description provided for @wsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved version'**
+  String get wsSaved;
+
+  /// No description provided for @wsBeforeEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Before edit'**
+  String get wsBeforeEdit;
+
+  /// No description provided for @wsBeforeAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Before acceptance'**
+  String get wsBeforeAccept;
+
+  /// No description provided for @wsBeforeRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before restore'**
+  String get wsBeforeRestore;
+
+  /// No description provided for @wsBeforeUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Before undo'**
+  String get wsBeforeUndo;
+
+  /// No description provided for @wsBeforeWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Before writer edit'**
+  String get wsBeforeWrite;
+
+  /// No description provided for @wsRemoveRef.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove reference'**
+  String get wsRemoveRef;
+
+  /// No description provided for @wsChapterNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {number}'**
+  String wsChapterNumber(int number);
+
+  /// No description provided for @wsPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Writer paused'**
+  String get wsPaused;
+
+  /// No description provided for @wsNoCheckpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'No checkpoint. Edit and resend to keep the original chat.'**
+  String get wsNoCheckpoint;
+
+  /// No description provided for @wsRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored. Previous draft saved.'**
+  String get wsRestored;
+
+  /// No description provided for @wsForked.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch created. Original chat kept.'**
+  String get wsForked;
+
+  /// No description provided for @wsBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch from here'**
+  String get wsBranch;
+
+  /// No description provided for @wsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit and resend'**
+  String get wsEdit;
+
+  /// No description provided for @wsMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark turn'**
+  String get wsMark;
+
+  /// No description provided for @wsUnmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove bookmark'**
+  String get wsUnmark;
+
+  /// No description provided for @wsResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get wsResume;
+
+  /// No description provided for @wsAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-compact'**
+  String get wsAuto;
+
+  /// No description provided for @wsCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact now'**
+  String get wsCompact;
+
+  /// No description provided for @wsArchivist.
+  ///
+  /// In en, this message translates to:
+  /// **'Archivist'**
+  String get wsArchivist;
+
+  /// No description provided for @wsArchivistWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get wsArchivistWorking;
+
+  /// No description provided for @wsSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Split'**
+  String get wsSplit;
+
+  /// No description provided for @wsSplitOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Manuscript on the left, writer on the right'**
+  String get wsSplitOpen;
+
+  /// No description provided for @wsSplitClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit split view'**
+  String get wsSplitClose;
+
+  /// No description provided for @wsStyleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing preferences'**
+  String get wsStyleTitle;
+
+  /// No description provided for @wsStyleScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to the writer in every project starting with your next message.'**
+  String get wsStyleScope;
+
+  /// No description provided for @wsBeforePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the built-in prompt'**
+  String get wsBeforePrompt;
+
+  /// No description provided for @wsBeforeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the audience, background, or narrative conventions…'**
+  String get wsBeforeHint;
+
+  /// No description provided for @wsAfterPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'After the built-in prompt'**
+  String get wsAfterPrompt;
+
+  /// No description provided for @wsGlobalStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Default style'**
+  String get wsGlobalStyle;
+
+  /// No description provided for @wsGlobalStyleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example, use limited third person and convey thoughts through gestures and details…'**
+  String get wsGlobalStyleHint;
+
+  /// No description provided for @wsStyleSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing preferences saved'**
+  String get wsStyleSaved;
+
+  /// No description provided for @wsStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get wsStyle;
+
+  /// No description provided for @wsCollapseTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide sidebar'**
+  String get wsCollapseTree;
+
+  /// No description provided for @wsExpandTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Show sidebar'**
+  String get wsExpandTree;
+
+  /// No description provided for @wsNewScratchpad.
+  ///
+  /// In en, this message translates to:
+  /// **'New scratchpad'**
+  String get wsNewScratchpad;
+
+  /// No description provided for @wsScratchpadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep recent facts, creative decisions and next steps here. You can still save past the reminder.'**
+  String get wsScratchpadHint;
+
+  /// No description provided for @wsScratchpadName.
+  ///
+  /// In en, this message translates to:
+  /// **'Scratchpad name'**
+  String get wsScratchpadName;
+
+  /// No description provided for @wsScratchpadLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Character reminder'**
+  String get wsScratchpadLimit;
+
+  /// No description provided for @wsAddFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add images or files'**
+  String get wsAddFile;
+
+  /// No description provided for @wsFilePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Please review the attached material.'**
+  String get wsFilePrompt;
+
+  /// No description provided for @wsFileTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a PNG, JPEG, WebP, GIF or BMP image, or a UTF-8 TXT, MD, CSV or JSON file.'**
+  String get wsFileTypes;
+
+  /// No description provided for @wsImageModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to a model that accepts images or remove the images.'**
+  String get wsImageModel;
+
+  /// No description provided for @wsWriteMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing mode'**
+  String get wsWriteMode;
+
+  /// No description provided for @wsDiscuss.
+  ///
+  /// In en, this message translates to:
+  /// **'Discuss'**
+  String get wsDiscuss;
+
+  /// No description provided for @wsStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get wsStandard;
+
+  /// No description provided for @wsDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct'**
+  String get wsDirect;
+
+  /// No description provided for @wsDiscussHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Read and discuss without changing files.'**
+  String get wsDiscussHint;
+
+  /// No description provided for @wsStandardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write new chapters, notes and outlines. Review edits to existing chapters first.'**
+  String get wsStandardHint;
+
+  /// No description provided for @wsDirectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write all chapters directly and keep the previous version.'**
+  String get wsDirectHint;
+
+  /// No description provided for @wsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
+  String get wsNew;
+
+  /// No description provided for @wsHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat history'**
+  String get wsHistory;
+
+  /// No description provided for @wsSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chats in this book'**
+  String get wsSearch;
+
+  /// No description provided for @wsCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get wsCurrent;
+
+  /// No description provided for @wsOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick open'**
+  String get wsOpening;
+
+  /// No description provided for @wsFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Search book'**
+  String get wsFull;
+
+  /// No description provided for @wsHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in chapter'**
+  String get wsHere;
+
+  /// No description provided for @wsCite.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference files'**
+  String get wsCite;
+
+  /// No description provided for @wsFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Search chapters and files'**
+  String get wsFind;
+
+  /// No description provided for @wsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get wsReview;
+
+  /// No description provided for @wsVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'Versions'**
+  String get wsVersions;
+
+  /// No description provided for @wsRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore version'**
+  String get wsRestore;
+
+  /// No description provided for @wsRestoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps a copy of the current draft'**
+  String get wsRestoreHint;
+
+  /// No description provided for @wsVersionEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No previous versions'**
+  String get wsVersionEmpty;
+
+  /// No description provided for @wsApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get wsApprove;
+
+  /// No description provided for @wsReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get wsReject;
+
+  /// No description provided for @wsOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'The original chat is kept.'**
+  String get wsOriginal;
+
+  /// No description provided for @wsStopAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause the writer and switch?'**
+  String get wsStopAsk;
+
+  /// No description provided for @wsReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Open manuscript'**
+  String get wsReading;
+
+  /// No description provided for @wsQuoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue using the references.'**
+  String get wsQuoteHint;
+
+  /// No description provided for @wsHistoryBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause the writer before changing chats.'**
+  String get wsHistoryBusy;
+
+  /// No description provided for @wsSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause and switch'**
+  String get wsSwitch;
+
+  /// No description provided for @wsMe.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get wsMe;
+
+  /// No description provided for @wsToolBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get wsToolBatch;
+
+  /// No description provided for @wsReadChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} passages in {chapters} chapters'**
+  String wsReadChapters(int chapters, int count);
+
+  /// No description provided for @wsReadCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} passages in {files} files'**
+  String wsReadCount(int files, int count);
+
+  /// No description provided for @wsToolFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String wsToolFailed(int count);
+
+  /// No description provided for @wsToolRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Working'**
+  String get wsToolRunning;
+
+  /// No description provided for @wsToolStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Check manuscript status'**
+  String get wsToolStatus;
+
+  /// No description provided for @wsToolToc.
+  ///
+  /// In en, this message translates to:
+  /// **'Read contents'**
+  String get wsToolToc;
+
+  /// No description provided for @wsToolPrep.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare references'**
+  String get wsToolPrep;
+
+  /// No description provided for @wsToolRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read passage'**
+  String get wsToolRead;
+
+  /// No description provided for @wsToolSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search manuscript and index'**
+  String get wsToolSearch;
+
+  /// No description provided for @wsToolCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check manuscript'**
+  String get wsToolCheck;
+
+  /// No description provided for @wsToolIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Update index'**
+  String get wsToolIndex;
+
+  /// No description provided for @wsToolPatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit index'**
+  String get wsToolPatch;
+
+  /// No description provided for @wsToolWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write file'**
+  String get wsToolWrite;
+
+  /// No description provided for @wsToolEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Revise text'**
+  String get wsToolEdit;
+
+  /// No description provided for @wsToolOrganize.
+  ///
+  /// In en, this message translates to:
+  /// **'Organize workspace'**
+  String get wsToolOrganize;
+
+  /// No description provided for @wsToolExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export book'**
+  String get wsToolExport;
+
+  /// No description provided for @wsToolAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask archivist'**
+  String get wsToolAsk;
+
+  /// No description provided for @wsToolAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Check consistency'**
+  String get wsToolAudit;
+
+  /// No description provided for @wsToolReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Archivist reply'**
+  String get wsToolReceipt;
+
+  /// No description provided for @wsAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Writer'**
+  String get wsAuthor;
+
+  /// No description provided for @writing_map.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace map'**
+  String get writing_map;
+
+  /// No description provided for @writing_resources.
+  ///
+  /// In en, this message translates to:
+  /// **'Resources'**
+  String get writing_resources;
+
+  /// No description provided for @writing_body.
+  ///
+  /// In en, this message translates to:
+  /// **'Manuscript'**
+  String get writing_body;
+
+  /// No description provided for @writing_chapters.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} ch.'**
+  String writing_chapters(String count);
+
+  /// No description provided for @writing_chars.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} characters'**
+  String writing_chars(String count);
+
+  /// No description provided for @writing_largeChars.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}k characters'**
+  String writing_largeChars(String count);
+
+  /// No description provided for @writing_begin.
+  ///
+  /// In en, this message translates to:
+  /// **'Where would you like to start?'**
+  String get writing_begin;
+
+  /// No description provided for @writing_continue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue the conversation…'**
+  String get writing_continue;
+
+  /// No description provided for @writing_writeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Write failed'**
+  String get writing_writeError;
+
+  /// No description provided for @writing_mountNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting a Markdown folder reads your files and stores project settings separately. Direct edits are saved automatically to the original files. Applying a revision updates the selected chapter.'**
+  String get writing_mountNotice;
+
+  /// No description provided for @writing_restoreRegistry.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up the original and restore a project list…'**
+  String get writing_restoreRegistry;
+
+  /// No description provided for @writing_registryReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the writing project list. Saves are paused. Back up and repair registry.json, then retry.'**
+  String get writing_registryReadFailed;
+
+  /// No description provided for @writing_compareDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare draft'**
+  String get writing_compareDraft;
+
+  /// No description provided for @writing_diskVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'On disk'**
+  String get writing_diskVersion;
+
+  /// No description provided for @writing_localDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Current draft'**
+  String get writing_localDraft;
+
+  /// No description provided for @writing_reloadAfterCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep copy and reload'**
+  String get writing_reloadAfterCopy;
+
+  /// No description provided for @textStudio_backupUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up damaged files'**
+  String get textStudio_backupUnreadable;
+
+  /// No description provided for @textStudio_writeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed. Check disk space and file permissions, then retry.'**
+  String get textStudio_writeFailed;
+
+  /// No description provided for @textStudio_retryScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry the last request and keep existing text.'**
+  String get textStudio_retryScope;
+
+  /// No description provided for @writing_recoverySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'A recovery copy was saved'**
+  String get writing_recoverySaved;
+
+  /// No description provided for @textStudio_storageReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Writes paused for unreadable files. Back them up, repair, then reload.'**
+  String get textStudio_storageReadFailed;
+
+  /// No description provided for @textStudio_unsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved'**
+  String get textStudio_unsaved;
 
   /// No description provided for @textStudio_importLorebook.
   ///
@@ -37367,6 +44963,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start this scenario'**
   String get textStudio_startFromScenario;
+
+  /// No description provided for @textStudio_storyReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the story library. Saving is paused. Back up and repair stories.json, then retry.'**
+  String get textStudio_storyReadFailed;
+
+  /// No description provided for @writing_fileChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The file has changed. No changes were written. Review the current version first.'**
+  String get writing_fileChanged;
+
+  /// No description provided for @writing_invalidUtf8.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid UTF-8. No changes were written. Check the encoding on a copy first.'**
+  String get writing_invalidUtf8;
+
+  /// No description provided for @writing_readOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Project files are read-only in discussion mode.'**
+  String get writing_readOnly;
+
+  /// No description provided for @writing_revisionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Original preserved. Review the file and request a new revision.'**
+  String get writing_revisionExpired;
+
+  /// No description provided for @writing_saveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save failed. Check the file and write permissions.'**
+  String get writing_saveFailed;
 
   /// No description provided for @textStudio_missingTokenError.
   ///
@@ -37524,41 +45156,11 @@ abstract class AppLocalizations {
   /// **'Wide'**
   String get textStudio_widthWide;
 
-  /// No description provided for @textStudio_viewLargeImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom'**
-  String get textStudio_viewLargeImage;
-
-  /// No description provided for @textStudio_redrawInImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Redraw'**
-  String get textStudio_redrawInImage;
-
-  /// No description provided for @textStudio_loreLibraryTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Story Codex'**
-  String get textStudio_loreLibraryTitle;
-
-  /// No description provided for @textStudio_loreHitCurrentStory.
-  ///
-  /// In en, this message translates to:
-  /// **'Active in story'**
-  String get textStudio_loreHitCurrentStory;
-
   /// No description provided for @textStudio_presetsPageTitle.
   ///
   /// In en, this message translates to:
   /// **'Scenarios & Engine Presets'**
   String get textStudio_presetsPageTitle;
-
-  /// No description provided for @textStudio_presetsPageSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage dual-engine starter scenarios and maintain engine-specific style & sampling presets'**
-  String get textStudio_presetsPageSubtitle;
 
   /// No description provided for @textStudio_presetDefaultBadge.
   ///
@@ -37589,12 +45191,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Boosts vivid imagery and unexpected twists for open-ended exploration and fantasy.'**
   String get textStudio_presetCreativeDesc;
-
-  /// No description provided for @textStudio_scenariosSectionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Quick-Start Scenarios (click to create a local story)'**
-  String get textStudio_scenariosSectionTitle;
 
   /// No description provided for @textStudio_refreshSuggestions.
   ///
@@ -37917,7 +45513,7 @@ abstract class AppLocalizations {
   /// No description provided for @textStudio_noThirdPartyModelsHint.
   ///
   /// In en, this message translates to:
-  /// **'No third-party models configured yet. Add one in Settings → Models & Providers'**
+  /// **'Add a third-party model in Settings → Models & APIs.'**
   String get textStudio_noThirdPartyModelsHint;
 
   /// No description provided for @textStudio_suggestionsConfigTitle.
@@ -37949,54 +45545,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lowest available'**
   String get textStudio_suggestionsEffortLowest;
-
-  /// No description provided for @textStudio_codexSharedSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Worlds & Codex Packs'**
-  String get textStudio_codexSharedSection;
-
-  /// No description provided for @textStudio_codexGroupName.
-  ///
-  /// In en, this message translates to:
-  /// **'Codex pack name'**
-  String get textStudio_codexGroupName;
-
-  /// No description provided for @textStudio_codexGroupDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Description (optional)'**
-  String get textStudio_codexGroupDesc;
-
-  /// No description provided for @textStudio_codexOpenWorkbench.
-  ///
-  /// In en, this message translates to:
-  /// **'Open in Workbench'**
-  String get textStudio_codexOpenWorkbench;
-
-  /// No description provided for @textStudio_codexMoveToGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Move to group'**
-  String get textStudio_codexMoveToGroup;
-
-  /// No description provided for @textStudio_codexMountSharedGroups.
-  ///
-  /// In en, this message translates to:
-  /// **'Mounted Codex Packs'**
-  String get textStudio_codexMountSharedGroups;
-
-  /// No description provided for @textStudio_codexEmptyGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'No lorebook entries in this pack yet. Click \"+ New entry\" to create one.'**
-  String get textStudio_codexEmptyGroup;
-
-  /// No description provided for @textStudio_codexStoryDossier.
-  ///
-  /// In en, this message translates to:
-  /// **'Story Dossier'**
-  String get textStudio_codexStoryDossier;
 
   /// No description provided for @textStudio_keepThinkingToggle.
   ///
@@ -38387,12 +45935,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Controls temperature, top-p, and max output tokens for official NovelAI models'**
   String get textStudio_presetNaiSectionDesc;
-
-  /// No description provided for @textStudio_presetMatchActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Active engine'**
-  String get textStudio_presetMatchActive;
 
   /// No description provided for @textStudio_presetCrossEngineGuard.
   ///
@@ -38789,6 +46331,606 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stage & canvas FX'**
   String get textStudio_enableStageFx;
+
+  /// No description provided for @ag_sloganImageWork.
+  ///
+  /// In en, this message translates to:
+  /// **'Placing the light…\nStepping back to see the composition…\nTrying a swatch…\nFinding the camera angle…\nThinking in layers…\nFinding the focal point…\nImagining the backlight…\nFraming the shot…'**
+  String get ag_sloganImageWork;
+
+  /// No description provided for @ag_sloganAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Weighing the words…\nThinking through motives…\nReading it silently…\nListening for the character’s voice…\nFeeling the rhythm…\nLeaving room between lines…\nConsidering callbacks…\nFinding the opening line…'**
+  String get ag_sloganAuthor;
+
+  /// No description provided for @ag_sloganArchivist.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracing the timeline…\nLooking through the archives…\nLining up clues…\nCross-checking details…\nSeparating fact from rumor…\nTracing a reference…\nRecalling who was there…\nSorting clues…'**
+  String get ag_sloganArchivist;
+
+  /// No description provided for @ag_sloganDesigner.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking through rules…\nTracing branches…\nTaking the player’s view…\nLooking for trade-offs…\nImagining the first move…\nTiming the feedback…\nExploring another path…\nConnecting mechanics…'**
+  String get ag_sloganDesigner;
+
+  /// No description provided for @ag_sloganGm.
+  ///
+  /// In en, this message translates to:
+  /// **'The world stirs…\nThe next scene awaits…\nA distant echo…\nFate hovers over the page…\nTime ticks forward…\nThe page turns…\nThe curtain stirs…\nThe wind shifts…'**
+  String get ag_sloganGm;
+
+  /// Writing workspace with optional active book
+  ///
+  /// In en, this message translates to:
+  /// **'Start with the writer in your workspace. Pick a book when you are ready for chapters.'**
+  String get tips_writing_guide_1;
+
+  /// Writing scratchpad
+  ///
+  /// In en, this message translates to:
+  /// **'Keep exact phrasing on the scratchpad so the writer can check it later.'**
+  String get tips_writing_guide_2;
+
+  /// Writer context popover
+  ///
+  /// In en, this message translates to:
+  /// **'Open the ring by the input to see context usage and auto-compaction.'**
+  String get tips_writing_guide_3;
+
+  /// No description provided for @tips_writing_trick_1.
+  ///
+  /// In en, this message translates to:
+  /// **'Try turning the words a character cannot say into a gesture.'**
+  String get tips_writing_trick_1;
+
+  /// No description provided for @tips_writing_trick_2.
+  ///
+  /// In en, this message translates to:
+  /// **'Stuck on a chapter? Give someone a decision that cannot wait.'**
+  String get tips_writing_trick_2;
+
+  /// No description provided for @tips_writing_trick_3.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the archivist for both passages before changing the lore.'**
+  String get tips_writing_trick_3;
+
+  /// Reader paper, contents and bookmarks
+  ///
+  /// In en, this message translates to:
+  /// **'Change the reading paper and the contents and bookmarks change with it.'**
+  String get tips_reading_guide_1;
+
+  /// Chapter title search
+  ///
+  /// In en, this message translates to:
+  /// **'Search chapter titles in the contents to jump to a passage.'**
+  String get tips_reading_guide_2;
+
+  /// Publishing a book to the shelf
+  ///
+  /// In en, this message translates to:
+  /// **'The shelf keeps the published edition. Publish again after revising.'**
+  String get tips_reading_guide_3;
+
+  /// No description provided for @tips_reading_trick_1.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the opening again in a week, as if someone else wrote it.'**
+  String get tips_reading_trick_1;
+
+  /// No description provided for @tips_reading_trick_2.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark possible edits. Finish the chapter before revisiting them.'**
+  String get tips_reading_trick_2;
+
+  /// No description provided for @tips_reading_trick_3.
+  ///
+  /// In en, this message translates to:
+  /// **'Read dialogue aloud. Your ear often finds the pauses first.'**
+  String get tips_reading_trick_3;
+
+  /// Editor and player layouts
+  ///
+  /// In en, this message translates to:
+  /// **'Design editor and player views separately. Each can show a different side of the same shop.'**
+  String get tips_workshop_guide_1;
+
+  /// Workshop pages
+  ///
+  /// In en, this message translates to:
+  /// **'Start with a blank workshop. Ask the designer for pages as you need them.'**
+  String get tips_workshop_guide_2;
+
+  /// Workshop art requests
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the designer for an art list, then assign each image to its slot.'**
+  String get tips_workshop_guide_3;
+
+  /// No description provided for @tips_workshop_trick_1.
+  ///
+  /// In en, this message translates to:
+  /// **'Get one little shop running before building an entire economy.'**
+  String get tips_workshop_trick_1;
+
+  /// No description provided for @tips_workshop_trick_2.
+  ///
+  /// In en, this message translates to:
+  /// **'For every new rule, try one unexpected move in playtesting.'**
+  String get tips_workshop_trick_2;
+
+  /// No description provided for @tips_workshop_trick_3.
+  ///
+  /// In en, this message translates to:
+  /// **'Two choices can lead to one door. Someone behind it can remember which you chose.'**
+  String get tips_workshop_trick_3;
+
+  /// Standard RP opening
+  ///
+  /// In en, this message translates to:
+  /// **'Start standard RP with a sentence. Add characters and lore as needed.'**
+  String get tips_adventure_guide_1;
+
+  /// Lorebook side panel
+  ///
+  /// In en, this message translates to:
+  /// **'During an adventure, find your lorebook in the side panel.'**
+  String get tips_adventure_guide_2;
+
+  /// Adventure input mode cycling
+  ///
+  /// In en, this message translates to:
+  /// **'Press Tab in the adventure input to switch between actions, speech and more.'**
+  String get tips_adventure_guide_3;
+
+  /// No description provided for @tips_adventure_trick_1.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a decision you might regret is a fine time to save.'**
+  String get tips_adventure_trick_1;
+
+  /// No description provided for @tips_adventure_trick_2.
+  ///
+  /// In en, this message translates to:
+  /// **'A question in your save note can be more useful than a timestamp.'**
+  String get tips_adventure_trick_2;
+
+  /// No description provided for @tips_adventure_trick_3.
+  ///
+  /// In en, this message translates to:
+  /// **'Walk a familiar path again. Try staying silent this time.'**
+  String get tips_adventure_trick_3;
+
+  /// External agent handoff
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the handoff instructions for an external agent with local tool access.'**
+  String get tips_agent_guide_1;
+
+  /// Tool trace
+  ///
+  /// In en, this message translates to:
+  /// **'Expand the work trace to inspect tool results.'**
+  String get tips_agent_guide_2;
+
+  /// Read-only writing mode
+  ///
+  /// In en, this message translates to:
+  /// **'For manuscript feedback alone, set the writing mode to read-only.'**
+  String get tips_agent_guide_3;
+
+  /// No description provided for @tips_agent_trick_1.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe the result you want and leave the steps to the agent.'**
+  String get tips_agent_trick_1;
+
+  /// No description provided for @tips_agent_trick_2.
+  ///
+  /// In en, this message translates to:
+  /// **'Name the details that must stay exactly as they are.'**
+  String get tips_agent_trick_2;
+
+  /// No description provided for @tips_agent_trick_3.
+  ///
+  /// In en, this message translates to:
+  /// **'Share one example you like and say what works about it.'**
+  String get tips_agent_trick_3;
+
+  /// No description provided for @tips_note.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get tips_note;
+
+  /// No description provided for @tips_note_game.
+  ///
+  /// In en, this message translates to:
+  /// **'Your game is on the shelf. Someone can step into this world now.'**
+  String get tips_note_game;
+
+  /// No description provided for @tips_note_book.
+  ///
+  /// In en, this message translates to:
+  /// **'Another book on the shelf. This one started as a blank page, too.'**
+  String get tips_note_book;
+
+  /// No description provided for @tips_note_chapter.
+  ///
+  /// In en, this message translates to:
+  /// **'The first lines give this world a history.'**
+  String get tips_note_chapter;
+
+  /// No description provided for @tips_note_words1.
+  ///
+  /// In en, this message translates to:
+  /// **'10,000 characters. That first idea has grown into a little volume.'**
+  String get tips_note_words1;
+
+  /// No description provided for @tips_note_words2.
+  ///
+  /// In en, this message translates to:
+  /// **'100,000 characters. Remember the first line?'**
+  String get tips_note_words2;
+
+  /// No description provided for @tips_note_words3.
+  ///
+  /// In en, this message translates to:
+  /// **'A million characters. Time to make room for a whole bookcase.'**
+  String get tips_note_words3;
+
+  /// No description provided for @tips_note_images1.
+  ///
+  /// In en, this message translates to:
+  /// **'A hundred images. Enough moments to fill a wall.'**
+  String get tips_note_images1;
+
+  /// No description provided for @tips_note_images2.
+  ///
+  /// In en, this message translates to:
+  /// **'A thousand images. How thick would that album be?'**
+  String get tips_note_images2;
+
+  /// No description provided for @tips_note_images3.
+  ///
+  /// In en, this message translates to:
+  /// **'10,000 images. We will need a very long gallery.'**
+  String get tips_note_images3;
+
+  /// No description provided for @tips_note_seed.
+  ///
+  /// In en, this message translates to:
+  /// **'That number looks familiar.'**
+  String get tips_note_seed;
+
+  /// No description provided for @tips_note_batch.
+  ///
+  /// In en, this message translates to:
+  /// **'Enough for a little exhibition.'**
+  String get tips_note_batch;
+
+  /// No description provided for @tips_note_year.
+  ///
+  /// In en, this message translates to:
+  /// **'The date has come around again. A page for another year of making things.'**
+  String get tips_note_year;
+
+  /// No description provided for @tips_note_month.
+  ///
+  /// In en, this message translates to:
+  /// **'It has been a while. The window seat is still yours.'**
+  String get tips_note_month;
+
+  /// No description provided for @tips_note_week.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome back. A few days away can bring out new details.'**
+  String get tips_note_week;
+
+  /// No description provided for @tips_note_january.
+  ///
+  /// In en, this message translates to:
+  /// **'The first blank page of the year is yours.'**
+  String get tips_note_january;
+
+  /// No description provided for @tips_note_again.
+  ///
+  /// In en, this message translates to:
+  /// **'Shall we leave the door ajar?'**
+  String get tips_note_again;
+
+  /// No description provided for @tips_note_night.
+  ///
+  /// In en, this message translates to:
+  /// **'Let morning decide about tonight’s sentences.'**
+  String get tips_note_night;
+
+  /// No description provided for @tips_note_early.
+  ///
+  /// In en, this message translates to:
+  /// **'Daybreak. A trace of blue lingers on the page.'**
+  String get tips_note_early;
+
+  /// No description provided for @tips_note_tea.
+  ///
+  /// In en, this message translates to:
+  /// **'Afternoon light just reached the spines of the books.'**
+  String get tips_note_tea;
+
+  /// No description provided for @tips_story_1.
+  ///
+  /// In en, this message translates to:
+  /// **'An unaddressed letter on the sill.'**
+  String get tips_story_1;
+
+  /// No description provided for @tips_story_2.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside the letter, a blank ticket.'**
+  String get tips_story_2;
+
+  /// No description provided for @tips_story_3.
+  ///
+  /// In en, this message translates to:
+  /// **'The ticket now reads “Tomorrow.”'**
+  String get tips_story_3;
+
+  /// No description provided for @tips_story_4.
+  ///
+  /// In en, this message translates to:
+  /// **'A star fell into the ink last night.'**
+  String get tips_story_4;
+
+  /// No description provided for @tips_story_5.
+  ///
+  /// In en, this message translates to:
+  /// **'That ink leaves glowing full stops.'**
+  String get tips_story_5;
+
+  /// No description provided for @tips_story_6.
+  ///
+  /// In en, this message translates to:
+  /// **'Join the glowing dots. A river.'**
+  String get tips_story_6;
+
+  /// No description provided for @tips_story_7.
+  ///
+  /// In en, this message translates to:
+  /// **'A key between the pages.'**
+  String get tips_story_7;
+
+  /// No description provided for @tips_story_8.
+  ///
+  /// In en, this message translates to:
+  /// **'The key fits none of the doors.'**
+  String get tips_story_8;
+
+  /// No description provided for @tips_story_9.
+  ///
+  /// In en, this message translates to:
+  /// **'It turns. The lock was on the cover.'**
+  String get tips_story_9;
+
+  /// No description provided for @tips_story_10.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone drew a sea in a glass.'**
+  String get tips_story_10;
+
+  /// No description provided for @tips_story_11.
+  ///
+  /// In en, this message translates to:
+  /// **'At night, the tide rises in the glass.'**
+  String get tips_story_11;
+
+  /// No description provided for @tips_story_12.
+  ///
+  /// In en, this message translates to:
+  /// **'A boat docked on the rim at dawn.'**
+  String get tips_story_12;
+
+  /// No description provided for @tips_story_13.
+  ///
+  /// In en, this message translates to:
+  /// **'A new day appeared after Sunday.'**
+  String get tips_story_13;
+
+  /// No description provided for @tips_story_14.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is planned for that new day.'**
+  String get tips_story_14;
+
+  /// No description provided for @tips_story_15.
+  ///
+  /// In en, this message translates to:
+  /// **'That day fits neatly in a pocket.'**
+  String get tips_story_15;
+
+  /// No description provided for @tips_story_16.
+  ///
+  /// In en, this message translates to:
+  /// **'No light on the far ridge yesterday.'**
+  String get tips_story_16;
+
+  /// No description provided for @tips_story_17.
+  ///
+  /// In en, this message translates to:
+  /// **'The light flashes twice, then waits.'**
+  String get tips_story_17;
+
+  /// No description provided for @tips_story_18.
+  ///
+  /// In en, this message translates to:
+  /// **'Two flashes back. The valley lit up.'**
+  String get tips_story_18;
+
+  /// No description provided for @tips_story_19.
+  ///
+  /// In en, this message translates to:
+  /// **'The last grain of sand hangs in midair.'**
+  String get tips_story_19;
+
+  /// No description provided for @tips_story_20.
+  ///
+  /// In en, this message translates to:
+  /// **'Tea, while we wait for that grain.'**
+  String get tips_story_20;
+
+  /// No description provided for @tips_story_21.
+  ///
+  /// In en, this message translates to:
+  /// **'The tea is cold. The grain floats up.'**
+  String get tips_story_21;
+
+  /// No description provided for @tips_story_22.
+  ///
+  /// In en, this message translates to:
+  /// **'A leaf fell into a map.'**
+  String get tips_story_22;
+
+  /// No description provided for @tips_story_23.
+  ///
+  /// In en, this message translates to:
+  /// **'The veins on the leaf became trails.'**
+  String get tips_story_23;
+
+  /// No description provided for @tips_story_24.
+  ///
+  /// In en, this message translates to:
+  /// **'At the end of the trail, all of autumn.'**
+  String get tips_story_24;
+
+  /// No description provided for @tips_story_25.
+  ///
+  /// In en, this message translates to:
+  /// **'A note went missing from the wind chime.'**
+  String get tips_story_25;
+
+  /// No description provided for @tips_story_26.
+  ///
+  /// In en, this message translates to:
+  /// **'The lost note fell into a piano key.'**
+  String get tips_story_26;
+
+  /// No description provided for @tips_story_27.
+  ///
+  /// In en, this message translates to:
+  /// **'Press the black key. A summer breeze.'**
+  String get tips_story_27;
+
+  /// No description provided for @tips_story_28.
+  ///
+  /// In en, this message translates to:
+  /// **'A pencil sharpened up for a journey.'**
+  String get tips_story_28;
+
+  /// No description provided for @tips_story_29.
+  ///
+  /// In en, this message translates to:
+  /// **'A fine line follows the pencil.'**
+  String get tips_story_29;
+
+  /// No description provided for @tips_story_30.
+  ///
+  /// In en, this message translates to:
+  /// **'Back at the start. An island on paper.'**
+  String get tips_story_30;
+
+  /// No description provided for @tips_story_31.
+  ///
+  /// In en, this message translates to:
+  /// **'One cloud fits the window perfectly.'**
+  String get tips_story_31;
+
+  /// No description provided for @tips_story_32.
+  ///
+  /// In en, this message translates to:
+  /// **'Behind the cloud, another window.'**
+  String get tips_story_32;
+
+  /// No description provided for @tips_story_33.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone over there is moving clouds too.'**
+  String get tips_story_33;
+
+  /// No description provided for @tips_story_34.
+  ///
+  /// In en, this message translates to:
+  /// **'A coin stands on its edge.'**
+  String get tips_story_34;
+
+  /// No description provided for @tips_story_35.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiny house numbers line the rim.'**
+  String get tips_story_35;
+
+  /// No description provided for @tips_story_36.
+  ///
+  /// In en, this message translates to:
+  /// **'A knock on the coin. Footsteps inside.'**
+  String get tips_story_36;
+
+  /// No description provided for @tips_story_37.
+  ///
+  /// In en, this message translates to:
+  /// **'An unfinished dream dries by the window.'**
+  String get tips_story_37;
+
+  /// No description provided for @tips_story_38.
+  ///
+  /// In en, this message translates to:
+  /// **'It rained. The dream blurred a little.'**
+  String get tips_story_38;
+
+  /// No description provided for @tips_story_39.
+  ///
+  /// In en, this message translates to:
+  /// **'Once dry, the dream had two endings.'**
+  String get tips_story_39;
+
+  /// No description provided for @tips_story_40.
+  ///
+  /// In en, this message translates to:
+  /// **'A comma planted in the margin.'**
+  String get tips_story_40;
+
+  /// No description provided for @tips_story_41.
+  ///
+  /// In en, this message translates to:
+  /// **'The comma sprouted two quotation marks.'**
+  String get tips_story_41;
+
+  /// No description provided for @tips_story_42.
+  ///
+  /// In en, this message translates to:
+  /// **'The quotes bloomed and said good morning.'**
+  String get tips_story_42;
+
+  /// No description provided for @tips_story_43.
+  ///
+  /// In en, this message translates to:
+  /// **'An empty bottle at the seaside post office.'**
+  String get tips_story_43;
+
+  /// No description provided for @tips_story_44.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside the bottle, a little silence.'**
+  String get tips_story_44;
+
+  /// No description provided for @tips_story_45.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncorked. The waves fell silent for three seconds.'**
+  String get tips_story_45;
 }
 
 class _AppLocalizationsDelegate

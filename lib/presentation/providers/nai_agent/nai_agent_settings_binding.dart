@@ -11,7 +11,7 @@ import '../../../core/autocomplete/autocomplete_settings.dart' as autocomplete;
 import '../theme_provider.dart';
 import '../font_provider.dart';
 import '../ui_scale_provider.dart';
-import '../locale_provider.dart';
+import '../../../data/providers/locale_provider.dart';
 import '../history_click_behavior_provider.dart';
 import '../simple_output_viewer_provider.dart';
 import '../simple_viewer_group_batches_provider.dart';

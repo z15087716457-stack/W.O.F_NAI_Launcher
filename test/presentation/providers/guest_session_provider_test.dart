@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/providers/guest_session_provider.dart';
+import 'package:nai_launcher/data/providers/guest_session_provider.dart';
 
 void main() {
   test('guest session is in-memory and defaults to false', () {

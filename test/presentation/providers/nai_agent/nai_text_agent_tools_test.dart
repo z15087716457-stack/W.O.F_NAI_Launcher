@@ -65,19 +65,22 @@ void main() {
       tools = NaiTextAgentTools(
         readController: () => controller,
         readState: () => controller.state,
-        delegateBoard: ({
-          required storyId,
-          required message,
-          required cancellation,
-        }) async {
-          boardDelegations.add((storyId: storyId, message: message));
-          return {
-            'ok': true,
-            'story_id': storyId,
-            'reply': '已由工匠完成更新',
-            'cards': const [],
-          };
-        },
+        delegateBoard:
+            ({
+              required storyId,
+              required message,
+              required cancellation,
+              scene,
+            }) async {
+              boardDelegations.add((storyId: storyId, message: message));
+              return {
+                'ok': true,
+                'story_id': storyId,
+                if (scene != null) 'id': scene.cardId,
+                'reply': '已由工匠完成更新',
+                'cards': const [],
+              };
+            },
         isAlive: () => true,
       );
       token = NaiAgentCancellation();
@@ -392,6 +395,13 @@ void main() {
       expect(boardDelegations.length, 1);
       expect(boardDelegations.single.storyId, tpStoryId);
       expect(boardDelegations.single.message, contains('仪表盘'));
+      final targeted = await tools.execute('board_agent', {
+        'story_id': tpStoryId,
+        'message': '绘制地图',
+        'scene': {'id': 'map', 'action': 'create'},
+      }, token);
+      expect(targeted['details']['id'], 'map');
+      expect(boardDelegations.last.storyId, tpStoryId);
 
       // 7. Append an oocUser block & rewind
       final v2 = NaiTextAgentTools.storyVersionOf(controller.state.activeStory!);

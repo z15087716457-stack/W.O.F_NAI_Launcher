@@ -105,11 +105,16 @@ class GenerationEditorWiring extends ConsumerWidget {
       enableAutoFormat: ref.watch(autoFormatPromptSettingsProvider),
       enableSdSyntaxAutoConvert: ref.watch(sdSyntaxAutoConvertSettingsProvider),
       showClearButton: false,
-      hintText: target.isBase && !target.negative
+      hintText: !target.negative
           ? watchTipHint(
               ref,
               context.l10n,
-              explore ? TipSurface.explorePrompt : TipSurface.prompt,
+              !target.isBase
+                  ? TipSurface.character
+                  : explore
+                  ? TipSurface.explorePrompt
+                  : TipSurface.prompt,
+              slot: index ?? 0,
             )
           : null,
       enableComfyuiImport:

@@ -6,8 +6,8 @@ import '../../../core/network/nai_api_endpoint.dart';
 import '../../../core/network/nai_api_endpoint_service.dart';
 import '../../../core/network/third_party_api_input.dart';
 import '../../../core/utils/localization_extension.dart';
-import '../../providers/account_manager_provider.dart';
-import '../../providers/auth_provider.dart';
+import '../../../data/providers/account_manager_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import 'entry_controls.dart';
 
 /// 第三方 NAI-compatible API 登录卡片。

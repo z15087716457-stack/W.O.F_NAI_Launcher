@@ -10,14 +10,18 @@ import 'package:path/path.dart' as p;
 
 import '../../core/services/system_font_service.dart';
 import '../../core/utils/file_explorer_utils.dart';
+import '../../core/utils/localization_extension.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
 import '../../data/models/writing_studio/writing_studio_models.dart';
+import '../../data/services/writing_studio_service.dart';
 import '../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../providers/nai_agent/nai_agent_chatgpt_provider.dart';
 import '../providers/nai_agent/nai_agent_model_provider.dart';
 import '../providers/nai_agent/nai_text_agent_provider.dart';
 import '../providers/nai_agent/text_scene_forge_session_provider.dart';
 import '../providers/text_studio/text_studio_provider.dart';
+import '../providers/tips_provider.dart';
+import '../providers/work_library_provider.dart';
 import '../providers/writing_studio/writing_studio_provider.dart';
 import '../router/app_router.dart';
 import '../ui/kit/ui_colors.dart';
@@ -27,6 +31,9 @@ import '../ui/kit/ui_text.dart';
 import '../ui/writing_studio/writing_studio_contract.dart';
 import '../ui/writing_studio/writing_studio_icons.dart';
 import '../ui/writing_studio/writing_studio_view.dart';
+import '../ui/writing_studio/writing_style_dialog.dart';
+import '../widgets/bridge/bridge_takeover.dart';
+import 'studio_attachment_picker.dart';
 
 /// 写作工坊接线层：负责连接 Riverpod 状态、模型配置、原生文件夹选择、校验/导出弹窗与右侧资料员抽屉。
 class WritingStudioWiring extends ConsumerStatefulWidget {
@@ -41,9 +48,18 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
   @override
   void initState() {
     super.initState();
+    ref.listenManual(
+      writingStudioControllerProvider.select(
+        (state) => state.snapshot?.totalWords ?? 0,
+      ),
+      (_, words) => ref.read(tipJournalProvider).manuscript(words),
+      fireImmediately: true,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(ref.read(writingStudioControllerProvider.notifier).ensureLoaded());
+      unawaited(
+        ref.read(writingStudioControllerProvider.notifier).ensureLoaded(),
+      );
     });
   }
 
@@ -56,15 +72,39 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       );
   }
 
+  Future<void> _restoreRegistry() async {
+    final l = context.l10n;
+    final picked = await FilePicker.platform.pickFiles(
+      dialogTitle: l.writing_restoreRegistry,
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+    );
+    final path = picked?.files.single.path;
+    if (!mounted || path == null) return;
+    final storage = ref.read(writingStudioServiceProvider);
+    try {
+      final backup = await storage.restoreRegistry(File(path));
+      if (!mounted) return;
+      _showSnack('${l.writing_recoverySaved} · ${backup.path}');
+      await ref.read(writingStudioControllerProvider.notifier).ensureLoaded();
+    } catch (error) {
+      _showSnack('${l.writing_registryReadFailed} $error');
+    }
+  }
+
   Future<void> _mountFolder() async {
     final path = await FilePicker.platform.getDirectoryPath(
       dialogTitle: '选择已有本地写作工作区目录',
     );
     if (path == null || path.trim().isEmpty) return;
     try {
+      final previous = await ref
+          .read(workLibraryProvider)
+          .linkedProject(ref.read(writingStudioServiceProvider), path);
+      if (!mounted) return;
       final mountedEntry = await ref
           .read(writingStudioControllerProvider.notifier)
-          .mountExternalFolder(path);
+          .mountExternalFolder(path, linkedProjectId: previous);
       _showSnack('已挂载本地写作目录「${mountedEntry.name}」');
     } catch (e) {
       _showSnack('挂载失败：$e');
@@ -72,21 +112,22 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
   }
 
   Future<void> _createProjectDialog() async {
-    final result = await showStudioDialog<
-      ({WritingEngineMode engine, String name})
-    >(
-      context: context,
-      builder: (_) => const _CreateProjectDialog(),
-    );
+    final result =
+        await showStudioDialog<({WritingEngineMode engine, String name})>(
+          context: context,
+          builder: (_) => const _CreateProjectDialog(),
+        );
     if (result == null || result.name.isEmpty) return;
     try {
       if (result.engine == WritingEngineMode.nai) {
-        ref.read(textStudioControllerProvider.notifier).createStory(
-          mode: TextStoryMode.story,
-          title: result.name,
-          opening: '',
-          engine: TextStoryEngine.officialNai,
-        );
+        ref
+            .read(textStudioControllerProvider.notifier)
+            .createStory(
+              mode: TextStoryMode.story,
+              title: result.name,
+              opening: '',
+              engine: TextStoryEngine.officialNai,
+            );
         await ref
             .read(writingStudioControllerProvider.notifier)
             .setEngineMode(WritingEngineMode.nai);
@@ -103,6 +144,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
   }
 
   Future<void> _openCreateFreeItemDialog(WritingFreeNodeKind kind) async {
+    final snap = ref.read(writingStudioControllerProvider).snapshot;
     final (title, subtitle, label, hint, showLimit) = switch (kind) {
       WritingFreeNodeKind.folder => (
         '新建自由分组',
@@ -126,10 +168,10 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
         false,
       ),
       WritingFreeNodeKind.scratchpad => (
-        '新建草稿纸',
-        '随手记下当前进度、分场要点与待回收伏笔，可选设字数提醒上限。',
-        '草稿纸名称',
-        '例如：note.md',
+        context.l10n.wsNewScratchpad,
+        context.l10n.wsScratchpadHint,
+        context.l10n.wsScratchpadName,
+        snap?.noteTarget ?? 'note.md',
         true,
       ),
       WritingFreeNodeKind.book => (
@@ -149,6 +191,10 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
         label: label,
         hint: hint,
         showWordLimit: showLimit,
+        initialName: showLimit && snap != null && snap.notePath == null
+            ? p.basename(snap.noteTarget)
+            : '',
+        noteLimit: snap?.project.noteLimit ?? defaultWritingNoteLimit,
       ),
     );
     if (res == null || res.name.isEmpty) return;
@@ -198,20 +244,17 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
 
   Future<void> _openStyleInstructionsDialog() async {
     final s = ref.read(writingStudioControllerProvider);
-    final res = await showStudioDialog<({String global, String project})>(
-      context: context,
-      builder: (_) => _WritingStyleInstructionsDialog(
-        projectName: s.activeProject?.name ?? '当前项目',
-        initialGlobal: s.globalStyleInstruction,
-        initialProject: s.activeProject?.styleInstruction ?? '',
-      ),
+    final res = await showWritingStyleDialog(
+      context,
+      initialPrefix: s.writerPromptPrefix,
+      initialGlobal: s.globalStyleInstruction,
     );
-    if (res == null) return;
+    if (!mounted || res == null) return;
     await ref
         .read(writingStudioControllerProvider.notifier)
         .setStyleInstructions(
+          prefix: res.prefix,
           globalInstruction: res.global,
-          projectInstruction: res.project,
         );
   }
 
@@ -267,7 +310,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
     }
   }
 
-  Future<void> _revealExportFile(String filePath) async {
+  Future<void> _revealFile(String filePath) async {
     try {
       await FileExplorerUtils.revealFile(filePath);
     } catch (e) {
@@ -301,7 +344,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
           epubBytes: epubBytes,
           txtBytes: txtBytes,
           onOpenDir: () => unawaited(_openExportDir(exportDir)),
-          onRevealFile: (path) => unawaited(_revealExportFile(path)),
+          onRevealFile: (path) => unawaited(_revealFile(path)),
         ),
       );
     } catch (e) {
@@ -312,6 +355,68 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(writingStudioControllerProvider);
+    if (!s.loaded) {
+      final error = s.lastNotice;
+      return Center(
+        child: error == null
+            ? const CircularProgressIndicator(strokeWidth: 2)
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 12,
+                children: [
+                  SelectableText(error, textAlign: TextAlign.center),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: () => _revealFile(
+                          ref
+                              .read(writingStudioServiceProvider)
+                              .registryFile
+                              .path,
+                        ),
+                        child: Text(context.l10n.localGallery_showInFolder),
+                      ),
+                      OutlinedButton(
+                        onPressed: _restoreRegistry,
+                        child: Text(context.l10n.writing_restoreRegistry),
+                      ),
+                    ],
+                  ),
+                  TextButton(
+                    onPressed: ref
+                        .read(writingStudioControllerProvider.notifier)
+                        .ensureLoaded,
+                    child: Text(context.l10n.common_retry),
+                  ),
+                ],
+              ),
+      );
+    }
+    ref.listen(
+      writingStudioControllerProvider.select((state) => state.lastNotice),
+      (_, notice) {
+        if (notice == null) return;
+        final copy = ref.read(writingStudioControllerProvider).lastRecoveryPath;
+        if (copy != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: SelectableText(notice),
+                duration: const Duration(seconds: 12),
+                action: SnackBarAction(
+                  label: context.l10n.localGallery_showInFolder,
+                  onPressed: () => _revealFile(copy),
+                ),
+              ),
+            );
+        } else if (s.stageMode == WritingStageMode.document &&
+            !s.splitViewEnabled) {
+          _showSnack(notice);
+        }
+      },
+    );
     final ctrl = ref.read(writingStudioControllerProvider.notifier);
     final config = ref.watch(promptAssistantConfigProvider);
     final chatGpt = ref.watch(naiAgentChatGptProvider);
@@ -333,6 +438,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
             providerId: prov.id,
             providerName: prov.name,
             modelId: m.name,
+            vision: m.supportsVision ?? m.catalogEntry?.supportsVision ?? false,
             label: m.displayName.isEmpty ? m.name : m.displayName,
             efforts: naiAgentReasoningEfforts(prov, m),
             isFast: RegExp(
@@ -345,6 +451,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
           providerId: chatGptAgentProviderId,
           providerName: chatGptAgentProviderName,
           modelId: m.id,
+          vision: m.vision,
           label: m.name,
           efforts: m.efforts,
           isFast: RegExp(
@@ -371,11 +478,14 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       stageMode: s.stageMode,
       activeDocPath: s.activeDocPath,
       activeDocLines: s.activeDocLines,
-      activeDocEditedDirty: s.activeDocEditedDirty,
+      activeDocSource: s.activeDocSource,
       highlightStartLine: s.highlightStartLine,
       highlightEndLine: s.highlightEndLine,
       jumpBannerReason: s.jumpBannerReason,
-      pendingDiff: s.pendingDiff,
+      desk: s.desk,
+      proposals: s.proposals,
+      reviewed: s.reviewed,
+      staleProposal: s.staleProposal,
       canUndoWrite: s.lastUndoFile != null,
       writerTurns: s.writerTurns,
       writerRunning: s.writerRunning,
@@ -396,13 +506,74 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       chapterActivities: s.chapterActivities,
       splitViewEnabled: s.splitViewEnabled,
       splitRatio: s.splitRatio,
-      globalStyleInstruction: s.globalStyleInstruction,
+      hasAnyStyleInstruction:
+          s.writerPromptPrefix.trim().isNotEmpty ||
+          s.globalStyleInstruction.trim().isNotEmpty,
       autoEnterDocEditSeq: s.autoEnterDocEditSeq,
-      handoffBriefLoading: s.handoffBriefLoading,
       lastNotice: s.lastNotice,
     );
 
+    final storage = ref.watch(writingStudioServiceProvider);
+    final world = s.activeWorld;
+    final questions = ref.watch(writerQuestionsProvider);
+    final note = questions
+        .forChat(writerNoteChat)
+        .where((q) => q.workspaceId == project?.id)
+        .firstOrNull;
     final actions = WritingStudioActions(
+      noteChoice: note == null
+          ? null
+          : (
+              paths: note.questions.single.options,
+              select: (path) {
+                if (path == null) {
+                  questions.cancel(note.id);
+                } else {
+                  questions.answer(note.id, {note.questions.single.id: path});
+                }
+              },
+            ),
+      onSaveDesk: ctrl.scheduleDeskSave,
+      onCompare: WritingStudioService.computeDiffLines,
+      onVersions: (path) async {
+        try {
+          return (
+            body: await storage.readTextFile(project!, path),
+            older: await storage.versionsFor(project, path),
+          );
+        } on FileSystemException {
+          return null;
+        }
+      },
+      onRestoreVersion: ctrl.restoreVersion,
+      onRevisit: ctrl.revisitProposal,
+      onReadDocument: (path) async {
+        try {
+          return await storage.readTextFile(project!, path);
+        } on FileSystemException {
+          return null;
+        }
+      },
+      onDecide: (id, accept) =>
+          accept ? ctrl.approvePendingDiff(id) : ctrl.rejectPendingDiff(id),
+      onLoadHistory: () => storage.writerHistory(project!, world),
+      onOpenSession: ctrl.openWriterSession,
+      onResumeWriter: ctrl.resumeWriter,
+      onCompactWriter: ctrl.compactWriter,
+      onForkWriter: ctrl.forkWriter,
+      onSearchBook: (query) async {
+        try {
+          return (await storage.searchFiles(
+            project!,
+            query,
+            world: world,
+            fixedString: true,
+            maxHits: 200,
+          )).locations;
+        } on FileSystemException {
+          return null;
+        }
+      },
       onMountFolder: () => unawaited(_mountFolder()),
       onCreateProject: () => unawaited(_createProjectDialog()),
       onSelectProject: (id) => unawaited(ctrl.selectProject(id)),
@@ -414,14 +585,20 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       onOpenDocument: (path) => unawaited(ctrl.openDocument(path)),
       onJumpToLocation: (loc) => unawaited(ctrl.jumpToLocation(loc)),
       onClearJumpHighlight: ctrl.clearJumpHighlight,
-      onSaveInlineLines: (lines) =>
-          unawaited(ctrl.saveInlineDocumentLines(lines)),
-      onNotifyArchivistRecheck: () =>
-          unawaited(ctrl.notifyArchivistRecheckCurrentDoc()),
-      onApprovePendingDiff: () => unawaited(ctrl.approvePendingDiff()),
-      onRejectPendingDiff: ctrl.rejectPendingDiff,
+      onSaveInlineLines: ctrl.saveInlineDocumentLines,
+      onReviewInlineDraft: ctrl.reviewInlineDraft,
       onUndoLastWrite: () => unawaited(ctrl.undoLastFileWrite()),
-      onSendWriterMessage: (text) => unawaited(ctrl.sendWriterMessage(text)),
+      onPickAttachments: () => pickStudioAttachments(context, _showSnack),
+      onPasteAttachments: () => pasteStudioAttachments(context, _showSnack),
+      wrapComposerDrop: (_, child, onDrop, onHighlight) =>
+          StudioAttachmentDropRegion(
+            onDrop: onDrop,
+            onHighlight: onHighlight,
+            report: _showSnack,
+            child: child,
+          ),
+      onSendWriterMessage: (text, files) =>
+          unawaited(ctrl.sendWriterMessage(text, attachments: files)),
       onStopWriter: () => unawaited(ctrl.stopWriter()),
       onStartNewWriterSession: () => unawaited(ctrl.startNewWriterSession()),
       onSetWriterModel: (pid, mid) => unawaited(ctrl.setWriterModel(pid, mid)),
@@ -447,7 +624,104 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
         }
       },
       onRunExport: () => unawaited(_runExportDialog()),
+      onPublishBook: s.snapshot == null || s.snapshot!.chapters.isEmpty
+          ? null
+          : () async {
+              final l = context.l10n;
+              final journal = ref.read(tipJournalProvider);
+              try {
+                final work = await ref
+                    .read(workLibraryProvider)
+                    .publishBook(
+                      ref.read(writingStudioServiceProvider),
+                      s.snapshot!,
+                    );
+                journal.published(game: false);
+                _showSnack('${l.wlPublished} · ${work.title}');
+              } on Object catch (error) {
+                _showSnack('${l.wlPublishError} · $error');
+              }
+            },
       onRunQuickAudit: () => unawaited(ctrl.runQuickParallelAudit()),
+      onCopyInstructions: s.snapshot == null
+          ? null
+          : () {
+              final snap = ref.read(writingStudioControllerProvider).snapshot;
+              if (snap == null) return;
+              unawaited(
+                copyBridgeTakeover(
+                  context,
+                  ref,
+                  project: (
+                    scope: 'writing',
+                    id: snap.project.id,
+                    world: snap.activeWorld,
+                  ),
+                  contextText: ExternalWriting.instructions(snap),
+                ),
+              );
+            },
+      onSyncFiles: s.snapshot == null
+          ? null
+          : () async {
+              final l = context.l10n;
+              final snap = s.snapshot!;
+              bool current() =>
+                  mounted &&
+                  ref
+                          .read(writingStudioControllerProvider)
+                          .snapshot
+                          ?.project
+                          .id ==
+                      snap.project.id;
+              try {
+                final paths = await storage.unlistedFiles(snap);
+                if (!context.mounted || !current()) return;
+                if (paths.isEmpty) {
+                  await ctrl.refreshWorkspace();
+                  if (mounted) _showSnack(l.csNone);
+                  return;
+                }
+                final ok = await showStudioDialog<bool>(
+                  context: context,
+                  builder: (ctx) => StudioDialogFrame(
+                    title: '${l.csSync} · ${paths.length}',
+                    subtitle: l.csSyncHint,
+                    body: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 320),
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: paths.length,
+                        itemBuilder: (c, i) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Text(
+                            paths[i],
+                            style: UiText.sans(13, color: c.ui.ink),
+                          ),
+                        ),
+                      ),
+                    ),
+                    actions: [
+                      StudioDialogBtn(
+                        label: l.common_cancel,
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                      StudioDialogBtn(
+                        label: l.common_confirm,
+                        tone: StudioDialogBtnTone.primary,
+                        onPressed: () => Navigator.pop(ctx, true),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok != true || !current()) return;
+                final count = await storage.syncFiles(snap, paths);
+                if (current()) await ctrl.refreshWorkspace();
+                if (mounted) _showSnack('${l.csSynced} · $count');
+              } on Exception catch (e) {
+                if (mounted) _showSnack('${l.common_error} · $e');
+              }
+            },
       onOpenWorkspaceFolder: () {
         final root = project?.rootPath;
         if (root != null && root.isNotEmpty) {
@@ -471,7 +745,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
           id,
           kind,
           wordLimit: kind == WritingFreeNodeKind.scratchpad
-              ? (project?.noteLimit ?? 5000)
+              ? (project?.noteLimit ?? defaultWritingNoteLimit)
               : null,
           clearWordLimit: kind != WritingFreeNodeKind.scratchpad,
         ),
@@ -486,9 +760,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       onRemoveFreeNode: (node) => unawaited(ctrl.removeFreeNode(node.id)),
       onSetSplitViewEnabled: (v) => unawaited(ctrl.setSplitViewEnabled(v)),
       onSetSplitRatio: (r) => unawaited(ctrl.setSplitRatio(r)),
-      onSetAutoIndexEnabled: (v) => unawaited(ctrl.setAutoIndexEnabled(v)),
       onOpenStyleInstructions: () => unawaited(_openStyleInstructionsDialog()),
-      onRequestHandoffBrief: () => unawaited(ctrl.requestArchivistHandoffBrief()),
       onAskArchivistAboutSelection: (refQuote) =>
           unawaited(ctrl.askArchivistAboutSelection(refQuote)),
     );
@@ -531,10 +803,7 @@ class _CreateProjectDialogState extends State<_CreateProjectDialog> {
         isPi ? '本地 Markdown 零锁死 · UTF-8 LF' : 'NovelAI 官方续写 · 原生滑窗与采样预设',
       ),
       actions: [
-        StudioDialogBtn(
-          label: '取消',
-          onPressed: () => Navigator.pop(context),
-        ),
+        StudioDialogBtn(label: '取消', onPressed: () => Navigator.pop(context)),
         StudioDialogBtn(
           label: '创建项目',
           tone: StudioDialogBtnTone.primary,
@@ -594,6 +863,8 @@ class _CreateFreeItemDialog extends StatefulWidget {
     required this.label,
     required this.hint,
     required this.showWordLimit,
+    required this.initialName,
+    required this.noteLimit,
   });
 
   final String title;
@@ -601,14 +872,18 @@ class _CreateFreeItemDialog extends StatefulWidget {
   final String label;
   final String hint;
   final bool showWordLimit;
+  final String initialName;
+  final int noteLimit;
 
   @override
   State<_CreateFreeItemDialog> createState() => _CreateFreeItemDialogState();
 }
 
 class _CreateFreeItemDialogState extends State<_CreateFreeItemDialog> {
-  final _nameCtrl = TextEditingController();
-  final _limitCtrl = TextEditingController(text: '5000');
+  late final _nameCtrl = TextEditingController(text: widget.initialName);
+  late final _limitCtrl = TextEditingController(
+    text: widget.noteLimit.toString(),
+  );
 
   @override
   void dispose() {
@@ -623,7 +898,10 @@ class _CreateFreeItemDialogState extends State<_CreateFreeItemDialog> {
     final parsedLimit = widget.showWordLimit
         ? int.tryParse(_limitCtrl.text.trim())
         : null;
-    Navigator.pop(context, (name: name, wordLimit: parsedLimit));
+    Navigator.pop(context, (
+      name: name,
+      wordLimit: parsedLimit != null && parsedLimit > 0 ? parsedLimit : null,
+    ));
   }
 
   @override
@@ -635,10 +913,7 @@ class _CreateFreeItemDialogState extends State<_CreateFreeItemDialog> {
       showHeaderDivider: false,
       footerLeading: const Text('按 Enter 直接确认'),
       actions: [
-        StudioDialogBtn(
-          label: '取消',
-          onPressed: () => Navigator.pop(context),
-        ),
+        StudioDialogBtn(label: '取消', onPressed: () => Navigator.pop(context)),
         StudioDialogBtn(
           label: '创建',
           tone: StudioDialogBtnTone.primary,
@@ -661,94 +936,13 @@ class _CreateFreeItemDialogState extends State<_CreateFreeItemDialog> {
           ),
           if (widget.showWordLimit)
             StudioField(
-              label: '字数提醒上限',
-              trailing: '留空不限',
+              label: context.l10n.wsScratchpadLimit,
               child: StudioTextField(
                 controller: _limitCtrl,
-                hint: '例如：5000',
+                hint: widget.noteLimit.toString(),
                 onSubmitted: (_) => _submit(),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WritingStyleInstructionsDialog extends StatefulWidget {
-  const _WritingStyleInstructionsDialog({
-    required this.projectName,
-    required this.initialGlobal,
-    required this.initialProject,
-  });
-
-  final String projectName;
-  final String initialGlobal;
-  final String initialProject;
-
-  @override
-  State<_WritingStyleInstructionsDialog> createState() =>
-      _WritingStyleInstructionsDialogState();
-}
-
-class _WritingStyleInstructionsDialogState
-    extends State<_WritingStyleInstructionsDialog> {
-  late final _globalCtrl = TextEditingController(text: widget.initialGlobal);
-  late final _projectCtrl = TextEditingController(text: widget.initialProject);
-
-  @override
-  void dispose() {
-    _globalCtrl.dispose();
-    _projectCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return StudioDialogFrame(
-      width: 520,
-      title: '写作偏好与文风指令',
-      subtitle: '自动叠加到主笔系统提示词末尾，不影响内置工具协议与资料员查证边界。',
-      footerLeading: const Text('全局指令跨项目生效 · 项目补充仅作用于当前书稿'),
-      actions: [
-        StudioDialogBtn(
-          label: '取消',
-          onPressed: () => Navigator.pop(context),
-        ),
-        StudioDialogBtn(
-          label: '保存指令',
-          tone: StudioDialogBtnTone.primary,
-          onPressed: () => Navigator.pop(context, (
-            global: _globalCtrl.text,
-            project: _projectCtrl.text,
-          )),
-        ),
-      ],
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 14,
-        children: [
-          StudioField(
-            label: '全局默认文风',
-            trailing: '所有项目通用',
-            child: StudioTextField(
-              controller: _globalCtrl,
-              minLines: 3,
-              maxLines: 5,
-              hint: '例如：克制冷峻的第三人称限知视角，少用感叹号与情绪形容词，用动作与细节代替心理独白…',
-            ),
-          ),
-          StudioField(
-            label: '《${widget.projectName}》专属补充',
-            trailing: '仅本项目生效',
-            child: StudioTextField(
-              controller: _projectCtrl,
-              minLines: 3,
-              maxLines: 5,
-              hint: '例如：每章约 4500–5500 字，主角称呼遵循方言习惯，严禁出现现代网络梗…',
-            ),
-          ),
         ],
       ),
     );
@@ -811,10 +1005,7 @@ class _SingleTextInputDialogState extends State<_SingleTextInputDialog> {
         ),
       ),
       actions: [
-        StudioDialogBtn(
-          label: '取消',
-          onPressed: () => Navigator.pop(context),
-        ),
+        StudioDialogBtn(label: '取消', onPressed: () => Navigator.pop(context)),
         StudioDialogBtn(
           label: widget.confirmLabel,
           tone: StudioDialogBtnTone.primary,
@@ -1014,11 +1205,7 @@ class _WritingExportSuccessDialogState
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      Icon(
-                        Icons.folder_outlined,
-                        size: 12.5,
-                        color: c.faint,
-                      ),
+                      Icon(Icons.folder_outlined, size: 12.5, color: c.faint),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -1151,11 +1338,7 @@ class _ExportArtifactRowState extends State<_ExportArtifactRow> {
               ),
               child: Text(
                 widget.formatTag,
-                style: UiText.mono(
-                  10,
-                  weight: FontWeight.w600,
-                  color: c.ink,
-                ),
+                style: UiText.mono(10, weight: FontWeight.w600, color: c.ink),
               ),
             ),
             const SizedBox(width: 10),
@@ -1188,11 +1371,7 @@ class _ExportArtifactRowState extends State<_ExportArtifactRow> {
               message: '在资源管理器中定位并选中',
               child: IconButton(
                 onPressed: widget.onReveal,
-                icon: Icon(
-                  Icons.open_in_new_rounded,
-                  size: 15,
-                  color: c.muted,
-                ),
+                icon: Icon(Icons.open_in_new_rounded, size: 15, color: c.muted),
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),

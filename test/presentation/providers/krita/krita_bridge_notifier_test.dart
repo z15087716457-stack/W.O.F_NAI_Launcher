@@ -60,7 +60,7 @@ void main() {
         clock: () => DateTime.utc(2026, 5, 7, 10, 30),
       ),
       serviceFactory: (_) => bridgeService,
-      persistEnabled: persistedEnabledValues.add,
+      persistEnabled: (s) => persistedEnabledValues.add(s.enabled),
     );
   });
 

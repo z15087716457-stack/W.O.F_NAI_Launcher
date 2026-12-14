@@ -1584,6 +1584,7 @@ class GenSlots {
     this.translationGuide,
     this.agentToggle,
     this.canvasNotice,
+    this.artTray,
     this.viewerControls,
     this.historyCaptionInset = true,
     this.preserveHistory = false,
@@ -1603,6 +1604,7 @@ class GenSlots {
 
   /// Transient canvas result notice; the canvas owns toolbar avoidance.
   final Widget? canvasNotice;
+  final Widget? artTray;
 
   /// 简洁查看器的展示选项，不改变画布数据。
   final Widget? viewerControls;
@@ -1610,8 +1612,7 @@ class GenSlots {
   /// Agent 停靠右侧时，历史栏不再占用窗口按钮所在的一行。
   final bool historyCaptionInset;
 
-  /// A docked Agent keeps history visible; narrow layouts compact the editor
-  /// and use a smaller canvas instead of covering or auto-collapsing history.
+  /// Agent 停靠时优先保证编辑区与画布空间，可临时重新展开历史。
   final bool preserveHistory;
 
   /// null = 用界面自带的舞台（只摆焦点组）。

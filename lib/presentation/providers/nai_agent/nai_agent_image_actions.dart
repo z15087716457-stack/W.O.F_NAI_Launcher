@@ -17,7 +17,7 @@ import '../../../data/models/image/image_operation.dart';
 import '../../../data/models/user/user_subscription.dart';
 import '../../../data/services/director/pixel_snap_service.dart';
 import '../../../data/services/nai_agent/agent_workspace_files.dart';
-import '../auth_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../director_tools_notifier.dart';
 import '../generation/cloud_upscale_provider.dart';
 import '../image_generation_provider.dart';

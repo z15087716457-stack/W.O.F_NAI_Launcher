@@ -34,6 +34,7 @@ import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/themes/studio_typography.dart';
 import 'package:nai_launcher/presentation/widgets/branding/brand_entry_scene.dart';
 
+import '../../helpers/empty_tag_expansion.dart';
 import '../../helpers/light_theme_contrast.dart';
 import '../../helpers/studio_capture_fonts.dart';
 
@@ -188,6 +189,7 @@ void main() {
     await loadFonts(tester);
     final container = createStorageFreeContainer(
       overrides: [
+        emptyTagExpansionOverride,
         localStorageServiceProvider.overrideWithValue(_Storage()),
         characterPromptRepositoryProvider.overrideWithValue(
           _CharacterRepository(),
@@ -287,6 +289,7 @@ void main() {
       await tester.pump();
       await _capture(tester, 'prompt-${value.toLanguageTag()}');
     }
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('STUDIO welcome keeps its logo still', (tester) async {
@@ -378,7 +381,21 @@ void main() {
 
     for (final locale in AppLocalizations.supportedLocales) {
       final l10n = lookupAppLocalizations(locale);
-      for (final tip in tipsFor(TipSurface.splash)) {
+      for (final tip in [
+        for (final topic in [
+          TipSurface.splash,
+          TipSurface.lab,
+          TipSurface.writing,
+          TipSurface.reading,
+          TipSurface.adventure,
+          TipSurface.workshop,
+          TipSurface.agent,
+          TipSurface.blockSearch,
+          TipSurface.onlineSearch,
+          TipSurface.gallerySearch,
+        ])
+          ...tipsFor(topic).where((tip) => tip.kind != TipKind.wolf),
+      ]) {
         check(
           _lines(
                 tip.hint(l10n),

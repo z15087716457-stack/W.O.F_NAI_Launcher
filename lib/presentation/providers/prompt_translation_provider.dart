@@ -18,7 +18,7 @@ import '../prompt_assistant/services/prompt_assistant_service.dart';
 import 'character_prompt_provider.dart';
 import 'image_generation_provider.dart';
 import 'pill_workspace_provider.dart';
-import 'locale_provider.dart';
+import '../../data/providers/locale_provider.dart';
 import '../../core/utils/localization_extension.dart';
 
 /// Only verified, unambiguous category metadata becomes an editor decoration.

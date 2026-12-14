@@ -34,6 +34,7 @@ import 'translation_adjustment_overlay.dart';
 import '../widgets/bridge/agent_bridge_indicator.dart';
 import 'generation_backend.dart';
 import 'generation_canvas_wiring.dart';
+import 'art_desk_wiring.dart';
 import 'generation_backdrop_wiring.dart';
 import 'generation_canvas_menu.dart';
 import 'generation_data_wiring.dart';
@@ -312,6 +313,7 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
         dock: operations.dock(data.prompt.negative),
         drop: operations.drop,
         historyDrag: operations.historyDrag,
+        artTray: const CanvasArtWiring(),
         toolSheet: const PromptUndoBoundary(
           child: ToolsGenerationSheetWiring(),
         ),

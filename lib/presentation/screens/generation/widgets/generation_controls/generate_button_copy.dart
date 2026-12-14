@@ -26,7 +26,7 @@ class GenerateButtonCopy {
 
   /// 按种子与总张数挑选一条文案。
   ///
-  /// [count] 是最终生成总张数（请求次数 × 每次张数）。
+  /// [count] 是当前生成总张数，彩蛋也要保留数量。
   static String pick({
     required AppLocalizations l10n,
     required int seed,
@@ -35,13 +35,19 @@ class GenerateButtonCopy {
   }) {
     if (seed % _funnyModulo != 0) return normal(l10n, count);
     final step = seed ~/ _funnyModulo;
-    if (seed % _rareModulo == 0) return _rare[step % _rare.length](l10n);
+    if (seed % _rareModulo == 0) {
+      final line = _rare[(seed ~/ _rareModulo) % _rare.length](l10n);
+      return '${normal(l10n, count)} · $line';
+    }
     if (seed % _nightModulo == 0 && isTipNight(now ?? DateTime.now())) {
-      return _night[step % _night.length](l10n);
+      final line = _night[(seed ~/ _nightModulo) % _night.length](l10n);
+      return '${normal(l10n, count)} · $line';
     }
     final special = _special[count];
     if (special != null) return special(l10n, count);
-    if (count <= 1) return _one[step % _one.length](l10n);
+    if (count <= 1) {
+      return '${normal(l10n, count)} · ${_one[step % _one.length](l10n)}';
+    }
     final pool = _poolFor(count);
     return pool[step % pool.length](l10n, count);
   }

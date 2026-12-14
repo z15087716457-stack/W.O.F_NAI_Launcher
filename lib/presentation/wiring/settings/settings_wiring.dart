@@ -14,7 +14,7 @@ import '../../../core/services/app_visibility.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/upscale/local_upscale_models.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
-import '../../providers/account_manager_provider.dart';
+import '../../../data/providers/account_manager_provider.dart';
 import '../../providers/canvas_channel_provider.dart';
 import '../../providers/krita/krita_bridge_notifier.dart';
 import '../../providers/nai_agent/nai_agent_window_controller.dart';

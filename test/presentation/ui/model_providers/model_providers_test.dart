@@ -74,8 +74,9 @@ void main() {
       t.widget<Text>(find.byKey(const Key('mp-insp-id'))).data,
       'deepseek-flash',
     );
-    // 原“高级请求参数”入口不在了，请求参数直接在页面上。
-    expect(find.text('高级请求参数'), findsNothing);
+    expect(find.byKey(const Key('mp-retry')), findsNothing);
+    await t.tap(find.byKey(const Key('mp-advanced')));
+    await t.pumpAndSettle();
     expect(find.byKey(const Key('mp-timeout')), findsOneWidget);
     expect(find.byKey(const Key('mp-levels')), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -128,10 +129,10 @@ void main() {
 
   testWidgets('保存：传 base / edited，成功后草稿清掉', (t) async {
     final rec = await pumpProviders(t);
+    await t.tap(find.byKey(const Key('mp-advanced')));
+    await t.pumpAndSettle();
     await t.tap(
-      find.byKey(const Key('mp-retry')).evaluate().isEmpty
-          ? find.text('2')
-          : find.descendant(
+      find.descendant(
               of: find.byKey(const Key('mp-retry')),
               matching: find.text('3'),
             ),
@@ -179,12 +180,16 @@ void main() {
     await t.tap(find.byKey(const Key('dock-保存')));
     await t.pumpAndSettle();
     expect(find.text('配置已在别处修改：已合并最新值，确认后再保存'), findsOneWidget);
+    await t.tap(find.byKey(const Key('mp-advanced')));
+    await t.pumpAndSettle();
     expect(find.text('150'), findsOneWidget, reason: '别处的超时值显示出来');
     expect(find.byKey(const Key('mp-cap-search')), findsOneWidget);
   });
 
   testWidgets('失败：保留草稿并提示', (t) async {
     final rec = await pumpProviders(t);
+    await t.tap(find.byKey(const Key('mp-advanced')));
+    await t.pumpAndSettle();
     rec.saveResult = ProvidersSaveResult.failed;
     await t.tap(
       find.descendant(
@@ -303,6 +308,8 @@ void main() {
 
   testWidgets('请求头：添加一行、非法名称标红', (t) async {
     await pumpProviders(t);
+    await t.tap(find.byKey(const Key('mp-advanced')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('mp-add-header')));
     await t.pumpAndSettle();
     await t.enterText(_field('mp-header-0-key'), 'bad name');

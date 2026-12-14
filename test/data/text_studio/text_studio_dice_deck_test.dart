@@ -438,12 +438,14 @@ void main() {
     late Directory tempDir;
     late _DiceDeckFakePiBridge fakeBridge;
     late TextStudioController controller;
+    late TextStudioStorageService storage;
 
     setUp(() async {
       tempDir = await Directory.systemTemp.createTemp('dice_deck_ctrl_test_');
       fakeBridge = _DiceDeckFakePiBridge();
+      storage = TextStudioStorageService(rootDirProvider: () async => tempDir);
       controller = TextStudioController(
-        storage: TextStudioStorageService(rootDirProvider: () async => tempDir),
+        storage: storage,
         api: NaiTextGenerationApiService(
           dio: Dio(),
           readNaiAccessToken: () async => null,
@@ -467,12 +469,8 @@ void main() {
 
     tearDown(() async {
       controller.dispose();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      try {
-        if (await tempDir.exists()) {
-          await tempDir.delete(recursive: true);
-        }
-      } catch (_) {}
+      await storage.flush();
+      if (await tempDir.exists()) await tempDir.delete(recursive: true);
     });
 
     test('executePendingRollCheck attaches result, clears deadline, and auto rolls attach to AI block', () async {

@@ -2477,14 +2477,15 @@ void main() {
   );
 
   test(
-    'delete-pool persistence rejection reports partial delete; restore rejection keeps index deleted',
+    'delete-pool write rejection rolls back deletion and blocks restore',
     () async {
       SharedPreferencesStorePlatform.instance = _RejectPreferences({});
       final result = await change('delete');
       expect(result['ok'], false);
-      expect(result['applied_fields'], ['index_deleted']);
-      expect((await source.readImageForManagement(id))!.isDeleted, true);
+      expect(result['applied_fields'], isEmpty);
+      expect((await source.readImageForManagement(id))!.isDeleted, false);
       expect(await image.exists(), true);
+      await source.batchMarkAsDeleted([image.path]);
       SharedPreferences.setMockInitialValues({
         StorageKeys.galleryDeletePool: jsonEncode([image.path]),
       });

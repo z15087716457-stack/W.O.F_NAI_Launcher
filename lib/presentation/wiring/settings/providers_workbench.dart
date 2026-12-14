@@ -710,7 +710,6 @@ ProvidersViewData providersViewData(
           id: chatGptAgentProviderId,
           name: l.mp_chatGptPlan,
           group: ProviderGroup.international,
-          host: l.mp_chatGptAgentOnly,
           logoAsset: 'openai',
           browserSignIn: true,
         ),

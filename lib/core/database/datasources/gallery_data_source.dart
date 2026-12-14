@@ -766,114 +766,43 @@ class GalleryDataSource extends EnhancedBaseDataSource
     return result;
   }
 
-  Future<void> batchMarkAsDeleted(List<String> filePaths) async {
+  Future<void> batchMarkAsDeleted(List<String> filePaths) =>
+      _setDeleted(filePaths, deleted: true);
+
+  Future<void> batchRestoreDeleted(List<String> filePaths) =>
+      _setDeleted(filePaths, deleted: false);
+
+  Future<void> _setDeleted(
+    List<String> filePaths, {
+    required bool deleted,
+  }) async {
     if (filePaths.isEmpty) return;
-
-    await executeWrite('batchMarkAsDeleted', (db) async {
-      try {
-        final idsToInvalidate = <int>{};
-
-        await db.transaction((txn) async {
-          for (final pathChunk in chunk(filePaths, 900)) {
-            final placeholders = List.filled(pathChunk.length, '?').join(',');
-            final rows = await txn.rawQuery('''
-              SELECT id FROM $_imagesTable
-              WHERE file_path IN ($placeholders)
-              ''', pathChunk);
-
-            for (final row in rows) {
-              final id = (row['id'] as num?)?.toInt();
-              if (id != null) {
-                idsToInvalidate.add(id);
-              }
-            }
-          }
-
-          final batch = txn.batch();
-
-          for (final path in filePaths) {
-            batch.update(
-              _imagesTable,
-              {'is_deleted': 1},
-              where: 'file_path = ?',
-              whereArgs: [path],
-            );
-          }
-
-          await batch.commit(noResult: true);
-        });
-
-        for (final id in idsToInvalidate) {
-          _imageCache.remove(id);
+    final operation = deleted ? 'batchMarkAsDeleted' : 'batchRestoreDeleted';
+    await executeWrite(operation, (db) async {
+      final ids = <int>{};
+      await db.transaction((txn) async {
+        for (final paths in chunk(filePaths, 900)) {
+          final where =
+              "file_path IN (${List.filled(paths.length, '?').join(',')})";
+          final rows = await txn.query(
+            _imagesTable,
+            columns: ['id'],
+            where: where,
+            whereArgs: paths,
+          );
+          ids.addAll(rows.map((row) => row['id'] as int));
+          await txn.update(
+            _imagesTable,
+            {'is_deleted': deleted ? 1 : 0},
+            where: where,
+            whereArgs: paths,
+          );
         }
-
-        _markDataChanged();
-
-        AppLogger.d(
-          'Batch marked as deleted: ${filePaths.length} files',
-          'GalleryDS',
-        );
-      } catch (e, stack) {
-        AppLogger.e('Failed to batch mark as deleted', e, stack, 'GalleryDS');
-        rethrow;
+      });
+      for (final id in ids) {
+        _imageCache.remove(id);
       }
-    });
-  }
-
-  /// 批量恢复软删（is_deleted=1 → 0），用于删除撤销。
-  ///
-  /// 文件仍在盘上（删除池的物理删除在下次启动），撤销后恢复可见。
-  Future<void> batchRestoreDeleted(List<String> filePaths) async {
-    if (filePaths.isEmpty) return;
-
-    await executeWrite('batchRestoreDeleted', (db) async {
-      try {
-        final idsToInvalidate = <int>{};
-
-        await db.transaction((txn) async {
-          for (final pathChunk in chunk(filePaths, 900)) {
-            final placeholders = List.filled(pathChunk.length, '?').join(',');
-            final rows = await txn.rawQuery('''
-              SELECT id FROM $_imagesTable
-              WHERE file_path IN ($placeholders)
-              ''', pathChunk);
-
-            for (final row in rows) {
-              final id = (row['id'] as num?)?.toInt();
-              if (id != null) {
-                idsToInvalidate.add(id);
-              }
-            }
-          }
-
-          final batch = txn.batch();
-
-          for (final path in filePaths) {
-            batch.update(
-              _imagesTable,
-              {'is_deleted': 0},
-              where: 'file_path = ?',
-              whereArgs: [path],
-            );
-          }
-
-          await batch.commit(noResult: true);
-        });
-
-        for (final id in idsToInvalidate) {
-          _imageCache.remove(id);
-        }
-
-        _markDataChanged();
-
-        AppLogger.d(
-          'Batch restored deleted: ${filePaths.length} files',
-          'GalleryDS',
-        );
-      } catch (e, stack) {
-        AppLogger.e('Failed to batch restore deleted', e, stack, 'GalleryDS');
-        rethrow;
-      }
+      _markDataChanged();
     });
   }
 
@@ -957,9 +886,7 @@ class GalleryDataSource extends EnhancedBaseDataSource
             args.add('$escaped\\%');
           } else {
             final escaped = _escapeLikeWithBang(normalized);
-            conditions.add(
-              "(file_path = ? OR file_path LIKE ? ESCAPE '!')",
-            );
+            conditions.add("(file_path = ? OR file_path LIKE ? ESCAPE '!')");
             args.add(normalized);
             args.add('$escaped/%');
           }

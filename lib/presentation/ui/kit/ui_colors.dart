@@ -162,6 +162,9 @@ class UiColors {
   /// Anlas 色。
   final Color amber;
 
+  /// 文字工作区的小字和图标。浅色纸面用深棕，避免亮金文字与背景混在一起。
+  Color get goldInk => dark ? const Color(0xFFDDB584) : const Color(0xFF795127);
+
   /// 已激活的备用额度，独立于 Anlas 与普通告警色。
   final Color quotaReserve;
 

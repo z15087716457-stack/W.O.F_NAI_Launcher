@@ -370,7 +370,6 @@ class RefsVibeBody extends StatelessWidget {
       costs: k,
       onEncodeNow: () => a.onEncodeNow(e.key),
     );
-    final encOk = RefsEncodingInfo.of(context, e, data.model, k)?.ok ?? true;
     final children = <Widget>[
       if (!inDialog)
         RefsPreview(
@@ -446,8 +445,7 @@ class RefsVibeBody extends StatelessWidget {
           ),
         ],
       ),
-      // 要编码 / 不能用的提醒放在参数前面，发送前就看得到。
-      if (!encOk) encoding,
+      encoding,
       if (e.isBundle)
         RefsBox(
           key: const Key('refs-insp-bundle'),
@@ -542,7 +540,6 @@ class RefsVibeBody extends StatelessWidget {
               ),
           ],
         ),
-      if (encOk) encoding,
       Column(
         key: const Key('refs-insp-organize'),
         crossAxisAlignment: CrossAxisAlignment.stretch,

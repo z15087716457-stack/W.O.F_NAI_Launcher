@@ -19,6 +19,7 @@ import '../../../data/models/gallery/gallery_category.dart';
 import '../../../data/services/gallery/unified_gallery_service.dart';
 import '../../../data/services/gallery/gallery_filter_service.dart';
 import '../../../data/services/gallery/gallery_delete_pool_store.dart';
+import '../../../data/services/gallery/gallery_trash_service.dart';
 import '../../../data/services/gallery/gallery_stream_scanner.dart';
 import '../../../data/services/nai_agent/agent_workspace_files.dart';
 import '../canvas_settings_provider.dart';

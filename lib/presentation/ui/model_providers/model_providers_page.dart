@@ -437,22 +437,9 @@ class _AccountDetails extends StatelessWidget {
             children: [
               ProviderLogo.of(item, size: 36),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.settings.name,
-                      style: UiText.sans(
-                        15,
-                        weight: FontWeight.w600,
-                        color: c.ink,
-                      ),
-                    ),
-                    Text(
-                      l.mp_chatGptAgentOnly,
-                      style: UiText.sans(12, color: c.muted),
-                    ),
-                  ],
+                child: Text(
+                  item.settings.name,
+                  style: UiText.sans(15, weight: FontWeight.w600, color: c.ink),
                 ),
               ),
               SettingsDot(item.status),
@@ -859,9 +846,13 @@ class _MiddleState extends State<_Middle> {
           const SizedBox(height: 16),
           connection,
           const SizedBox(height: 18),
-          _SectionTitle(title: l.mp_request, sub: l.mp_requestSub),
-          const SizedBox(height: 12),
-          request,
+          UiDisclosure(
+            key: const Key('mp-advanced'),
+            label: l.modelService_advancedSettings,
+            summary: '${l.mp_request} · ${l.mp_requestSub}',
+            initiallyExpanded: s.headers.isNotEmpty,
+            child: request,
+          ),
           const SizedBox(height: 18),
           listHead,
           if (_manual && mode == ProvidersListMode.added) ...[
@@ -975,35 +966,6 @@ class _DangerGhost extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, this.sub});
-  final String title;
-  final String? sub;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Row(
-      spacing: 10,
-      children: [
-        Text(
-          title,
-          style: UiText.sans(13, weight: FontWeight.w600, color: c.ink),
-        ),
-        if (sub != null)
-          Flexible(
-            child: Text(
-              sub!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: UiText.sans(12, color: c.muted),
-            ),
-          ),
-      ],
     );
   }
 }

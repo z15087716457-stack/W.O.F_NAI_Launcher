@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
+import '../kit/studio_engraving.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_glyph.dart';
@@ -11,7 +12,13 @@ import 'statistics_format.dart';
 
 /// 顶栏：标题 + 副标题；时间范围；仅 NAI 图片；更新状态 + 刷新。高 56。
 class StatsHeader extends StatelessWidget {
-  const StatsHeader({super.key, required this.data, required this.actions});
+  const StatsHeader({
+    super.key,
+    required this.data,
+    required this.actions,
+    this.generated = 0,
+  });
+  final int generated;
 
   final StatsViewData data;
   final StatsActions actions;
@@ -61,6 +68,21 @@ class StatsHeader extends StatelessWidget {
                         ),
                     ],
                   ),
+                  if (generated >= 100 && constraints.maxWidth >= 1000)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 10),
+                      child: StudioPrint(
+                        subject: StudioEngraving.gallery,
+                        tier: generated >= 10000
+                            ? 3
+                            : generated >= 1000
+                            ? 2
+                            : 1,
+                        ink: c.dark
+                            ? const Color(0xffedc18b)
+                            : const Color(0xff996535),
+                      ),
+                    ),
                   const SizedBox(width: 24),
                   // 右侧控件靠右；空间不够时只有更新状态省略（全文在刷新按钮的提示里）。
                   Expanded(

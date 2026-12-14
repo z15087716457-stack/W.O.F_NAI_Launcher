@@ -120,15 +120,17 @@ void main() {
       expect(leftSearch.width, lessThan(190));
       expect((leftSearch.top - rightSearch.top).abs(), lessThan(8));
       await harness.capture(tester, 'foundation-panels');
-      await tester.tap(find.byKey(const Key('service-edit-connection')));
-      await tester.pumpAndSettle();
+      final connection = find.byKey(const Key('service-edit-connection'));
+      final fields = find.byKey(const Key('service-provider-picker'));
+      await harness.tapVisible(tester, connection);
+      expect(fields, findsOneWidget);
       await harness.capture(tester, 'foundation-connection');
-      await tester.tap(find.byKey(const Key('service-edit-connection')));
-      await tester.pumpAndSettle();
-      await tester.tap(
+      await harness.tapVisible(tester, connection);
+      expect(fields, findsNothing);
+      await harness.tapVisible(
+        tester,
         find.byKey(const Key('service-model-parameters-devin/claude-opus-5-5')),
       );
-      await tester.pumpAndSettle();
       expect(find.text('采样与能力'), findsNothing);
       expect(find.text('Temperature'), findsNothing);
       expect(find.text('图片'), findsOneWidget);

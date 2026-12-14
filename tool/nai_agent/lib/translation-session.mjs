@@ -43,8 +43,8 @@ export async function createTranslationSession({ config, cwd, agentDir, systemPr
           cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, timestamp: Date.now() });
   }
   const definitions = [
-    { name: 'translation_blocks_read', description: 'Read this face translation blocks and current version.', parameters: Type.Object({}) },
-    { name: 'translation_blocks_edit', description: 'One undoable batch on this face. Read first. Each operation includes scope and op. split: marker, parts [{source,translation}] whose sources concatenate EXACTLY to current source. merge: markers (arbitrary order, same scope and enabled state), explicit source order and translation; result at first document position. retranslate: marker, translation. rejoin: marker. Never change unrelated text.',
+    { name: 'translation_blocks_read', description: 'Read the current side’s translation blocks and version.', parameters: Type.Object({}) },
+    { name: 'translation_blocks_edit', description: 'Apply one undoable batch. split takes marker and parts whose sources concatenate exactly to the original. merge takes markers with the same scope and enabled state, explicit source order and translation. The result occupies the first document position. retranslate takes marker and translation. rejoin takes marker.',
       parameters: Type.Object({ expected_version: Type.String(), operations: Type.Array(Type.Object({
         scope: Type.String(), op: Type.Union(['split', 'merge', 'retranslate', 'rejoin'].map(value => Type.Literal(value))),
         marker: Type.Optional(Type.String()), markers: Type.Optional(Type.Array(Type.String())),
@@ -54,14 +54,38 @@ export async function createTranslationSession({ config, cwd, agentDir, systemPr
   ];
   const mcp = { builtinExposure: 'direct' };
   const redact = mcpRedactor(config, mcp);
+  const extensionFactories = [{ name: 'translation-mcp', factory: createStudioMcp({ mcp, definitions,
+    execute: executeTool, agentDir: data, redact,
+    instructions: 'Edit only the side that opened this session.' }) }];
+  return ephemeral({ config, root, data, manager, model, runtime, redact, systemPrompt, extensionFactories, onSession, deferBinding, onExtensionError });
+}
+
+// A single, explicitly budgeted request. No files, session history, working
+// directory context, tools or extensions cross this boundary.
+export async function createGameTaskSession({ config, cwd, agentDir, systemPrompt, acquireRequest,
+  onSession, deferBinding, onExtensionError }) {
+  const root = resolve(cwd), data = resolve(agentDir);
+  await Promise.all([root, data].map(dir => mkdir(dir, { recursive: true })));
+  const manager = SessionManager.inMemory(root);
+  const { runtime, model } = await createStudioModelRuntime(config, { acquireRequest,
+    transformContext(context) {
+      return { ...context, messages: [
+        { ...getCurrentSystemMessage(context.messages), role: 'system', content: systemPrompt, sections: undefined },
+        ...context.messages.filter(m => m.role !== 'system'),
+      ] };
+    },
+  });
+  return ephemeral({ config, root, data, manager, model, runtime, redact: mcpRedactor(config, {}),
+    systemPrompt, extensionFactories: [], onSession, deferBinding, onExtensionError });
+}
+
+async function ephemeral({ config, root, data, manager, model, runtime, redact, systemPrompt, extensionFactories, onSession, deferBinding, onExtensionError }) {
   const settingsManager = SettingsManager.inMemory({ defaultTools: [], retry: { enabled: false }, compaction: { enabled: false } });
   const resourceLoader = new DefaultResourceLoader({ cwd: root, agentDir: data, settingsManager,
     noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
     agentsFilesOverride: () => ({ agentsFiles: [] }),
     systemPromptOverride: () => systemPrompt, appendSystemPromptOverride: () => [],
-    extensionFactories: [{ name: 'translation-mcp', factory: createStudioMcp({ mcp, definitions,
-      execute: executeTool, agentDir: data, redact,
-      instructions: 'Only edit the initiating translation face. Read versions before writing.' }) }],
+    extensionFactories,
   });
   await resourceLoader.reload();
   const { session } = await createAgentSession({ cwd: root, agentDir: data, model, modelRuntime: runtime,
@@ -80,5 +104,5 @@ export async function createTranslationSession({ config, cwd, agentDir, systemPr
   return { session, manager, model, redact, close, bind, sessionDirectory: data,
     getPermissionMode: () => 'auto', setPermissionMode: () => {}, cancelExtensionUi: () => {},
     contextWindowKnown: Number.isFinite(config.contextWindow), extensions: [], skills: [],
-    setSystemPrompt: () => { throw new Error('Translation prompt is fixed'); } };
+    setSystemPrompt: () => { throw new Error('Session prompt is fixed'); } };
 }

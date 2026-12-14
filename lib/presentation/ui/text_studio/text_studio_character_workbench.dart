@@ -4,13 +4,19 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../data/models/text_studio/text_studio_models.dart';
-import '../kit/ui_colors.dart';
+import '../../../core/utils/localization_extension.dart';
+import '../kit/ui_anchored_menu.dart';
 import '../kit/ui_controls.dart';
+import '../kit/ui_menu.dart';
+import '../kit/ui_colors.dart';
 import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_contract.dart';
 import 'text_studio_visual_stage.dart';
-import 'text_studio_widgets.dart';
+import '../kit/ui_glyph.dart';
+import '../kit/ui_lib_controls.dart';
+import '../kit/ui_slider.dart';
+import 'rp_controls.dart';
 
 /// 角色与实体库统一低饱和状态色调（与定稿原型 `final_step_43` 严格对齐）。
 abstract final class CharacterLibraryTone {
@@ -38,7 +44,7 @@ abstract final class CharacterLibraryTone {
 }
 
 /// 跨界面复用的圆角方头像组件：
-/// - 优先渲染自定义上传 PNG 或默认立绘胸像同步（支持头身分离 1:1 叠层 + 焦点缩放）；
+/// - 优先渲染本地图片 或默认立绘胸像同步（支持头身分离 1:1 叠层 + 焦点缩放）；
 /// - 未配图时优雅回退为克制的中性灰首字圆角方徽标。
 class TextPersonaAvatar extends StatelessWidget {
   const TextPersonaAvatar({
@@ -62,14 +68,12 @@ class TextPersonaAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ui;
     final resolved = persona.resolveAvatarRender();
-    final bodyProvider =
-        (resolved.bodyRef != null && imageResolver != null)
-            ? imageResolver!('', resolved.bodyRef!)
-            : null;
-    final headProvider =
-        (resolved.headRef != null && imageResolver != null)
-            ? imageResolver!('', resolved.headRef!)
-            : null;
+    final bodyProvider = (resolved.bodyRef != null && imageResolver != null)
+        ? imageResolver!('', resolved.bodyRef!)
+        : null;
+    final headProvider = (resolved.headRef != null && imageResolver != null)
+        ? imageResolver!('', resolved.headRef!)
+        : null;
     final initial = persona.name.trim().isNotEmpty
         ? persona.name.trim().characters.first
         : '?';
@@ -100,7 +104,7 @@ class TextPersonaAvatar extends StatelessWidget {
         );
       } else if (resolved.isSpriteCrop) {
         final alignY = -1.0 + (resolved.focusY.clamp(0.0, 0.85) * 2.0);
-        final zoom = resolved.focusZoom.clamp(1.25, 2.6);
+        final zoom = resolved.focusZoom.clamp(1.0, 3.0);
         final align = Alignment(0, alignY);
         content = Transform.scale(
           scale: zoom,
@@ -181,11 +185,7 @@ class TextPersonaAvatar extends StatelessWidget {
 
 /// 轻量纯 Flutter 透明棋盘格底纹（用于透明 PNG 预览区与缩略图底）。
 class TextStageCheckerboard extends StatelessWidget {
-  const TextStageCheckerboard({
-    super.key,
-    this.cellSize = 10,
-    this.child,
-  });
+  const TextStageCheckerboard({super.key, this.cellSize = 10, this.child});
 
   final double cellSize;
   final Widget? child;
@@ -244,6 +244,7 @@ class TextStudioCharacterWorkbench extends StatefulWidget {
   const TextStudioCharacterWorkbench({
     super.key,
     required this.persona,
+    this.creating = false,
     required this.activeStory,
     required this.actions,
     this.imageResolver,
@@ -251,6 +252,7 @@ class TextStudioCharacterWorkbench extends StatefulWidget {
   });
 
   final TextPersona persona;
+  final bool creating;
   final TextStory? activeStory;
   final TextStudioActions actions;
   final TextStageImageResolver? imageResolver;
@@ -267,13 +269,13 @@ enum _NoteScope { pose, head, flat }
 
 class _TextStudioCharacterWorkbenchState
     extends State<TextStudioCharacterWorkbench> {
-  static const _tonePresets = <(String key, String label, Color? color)>[
-    ('', '自动', null),
-    ('#38BDF8', '冰蓝', Color(0xFF38BDF8)),
-    ('#D4B475', '琥珀', Color(0xFFD4B475)),
-    ('#E5484D', '绯红', Color(0xFFE5484D)),
-    ('#3DD68C', '翡翠', Color(0xFF3DD68C)),
-    ('#9E8CFC', '紫罗兰', Color(0xFF9E8CFC)),
+  static const _tonePresets = <(String, Color?)>[
+    ('', null),
+    ('#38BDF8', Color(0xFF38BDF8)),
+    ('#D4B475', Color(0xFFD4B475)),
+    ('#E5484D', Color(0xFFE5484D)),
+    ('#3DD68C', Color(0xFF3DD68C)),
+    ('#9E8CFC', Color(0xFF9E8CFC)),
   ];
 
   late TextPersona _draft;
@@ -281,6 +283,7 @@ class _TextStudioCharacterWorkbenchState
   late TextEditingController _stageIdCtrl;
   late TextEditingController _summaryCtrl;
   late TextEditingController _descCtrl;
+  late TextEditingController _speechCtrl;
   late TextEditingController _povCtrl;
   late TextEditingController _subHintCtrl;
   late TextEditingController _visualPromptCtrl;
@@ -292,7 +295,7 @@ class _TextStudioCharacterWorkbenchState
   double _leftPaneRatio = 0.46;
   bool _splitterHover = false;
   bool _splitterDragging = false;
-  bool _darkPreviewBg = false;
+  bool _darkPreviewBg = true;
   bool _showBustPreview = true;
   bool _busy = false;
   String _selPoseId = '';
@@ -334,11 +337,10 @@ class _TextStudioCharacterWorkbenchState
     _savedInSession = false;
     _uploadedSessionFiles.clear();
     _nameCtrl = TextEditingController(text: p.name);
-    _stageIdCtrl = TextEditingController(
-      text: p.stageEntity?.id ?? '',
-    );
+    _stageIdCtrl = TextEditingController(text: p.stageEntity?.id ?? '');
     _summaryCtrl = TextEditingController(text: p.summary);
     _descCtrl = TextEditingController(text: p.description);
+    _speechCtrl = TextEditingController(text: p.speechStyle);
     _povCtrl = TextEditingController(text: p.povHint);
     _subHintCtrl = TextEditingController(text: p.subHint);
     _visualPromptCtrl = TextEditingController(text: p.visualPrompt);
@@ -374,6 +376,7 @@ class _TextStudioCharacterWorkbenchState
     _stageIdCtrl.dispose();
     _summaryCtrl.dispose();
     _descCtrl.dispose();
+    _speechCtrl.dispose();
     _povCtrl.dispose();
     _subHintCtrl.dispose();
     _visualPromptCtrl.dispose();
@@ -549,7 +552,9 @@ class _TextStudioCharacterWorkbenchState
       _updateStage(
         (s) => s.copyWith(
           poses: List.unmodifiable(nextPoses),
-          defaultPoseId: s.defaultPoseId == cur.id ? _selPoseId : s.defaultPoseId,
+          defaultPoseId: s.defaultPoseId == cur.id
+              ? _selPoseId
+              : s.defaultPoseId,
         ),
       );
     } else {
@@ -592,57 +597,48 @@ class _TextStudioCharacterWorkbenchState
     final fn = widget.actions.onImportPersonaAvatar;
     if (fn == null || _busy) return;
     setState(() => _busy = true);
-    String? uploadedFile;
     try {
       final fileName = await fn(_draft.id);
-      if (fileName != null && fileName.isNotEmpty && mounted) {
-        uploadedFile = fileName;
-        _uploadedSessionFiles.add(fileName);
-        setState(() {
-          _draft = _draft.copyWith(
-            avatarPath: fileName,
-            avatarSource: TextPersonaAvatarSource.custom,
-            resetAvatarCrop: true,
-          );
-        });
-      }
+      if (!mounted || fileName == null) return;
+      _uploadedSessionFiles.add(fileName);
+      await _openAvatarCropper(
+        _draft.copyWith(
+          avatarPath: fileName,
+          avatarSource: TextPersonaAvatarSource.custom,
+          resetAvatarCrop: true,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-    if (uploadedFile != null && mounted) {
-      await _openAvatarCropper();
-    }
   }
 
-  Future<void> _openAvatarCropper() async {
-    final resolved = _draft.resolveAvatarRender();
-    if (_draft.resolvedAvatarSource != TextPersonaAvatarSource.custom ||
-        resolved.bodyRef == null ||
-        widget.imageResolver == null) {
+  Future<void> _openAvatarCropper([TextPersona? candidate]) async {
+    final person = candidate ?? _draft;
+    final provider = _resolvePersonaFile(person.avatarPath);
+    if (provider == null) {
+      if (candidate != null) setState(() => _draft = candidate);
       return;
     }
-    final provider = widget.imageResolver!('', resolved.bodyRef!);
-    if (provider == null) return;
-    final res =
-        await showDialog<({double zoom, double offsetX, double offsetY})>(
+    final crop =
+        await showStudioDialog<({double zoom, double offsetX, double offsetY})>(
           context: context,
           builder: (_) => _PersonaAvatarCropDialog(
-            personaName: _draft.name,
+            personaName: person.name,
             image: provider,
-            initialZoom: _draft.avatarZoom,
-            initialOffsetX: _draft.avatarOffsetX,
-            initialOffsetY: _draft.avatarOffsetY,
+            initialZoom: person.avatarZoom,
+            initialOffsetX: person.avatarOffsetX,
+            initialOffsetY: person.avatarOffsetY,
           ),
         );
-    if (res != null && mounted) {
-      setState(() {
-        _draft = _draft.copyWith(
-          avatarZoom: res.zoom,
-          avatarOffsetX: res.offsetX,
-          avatarOffsetY: res.offsetY,
-        );
-      });
-    }
+    if (crop == null || !mounted) return;
+    setState(
+      () => _draft = person.copyWith(
+        avatarZoom: crop.zoom,
+        avatarOffsetX: crop.offsetX,
+        avatarOffsetY: crop.offsetY,
+      ),
+    );
   }
 
   Future<void> _importSprite(_NoteScope target) async {
@@ -667,7 +663,9 @@ class _TextStudioCharacterWorkbenchState
       if (target == _NoteScope.pose) {
         final nextIdx = st.poses.length + 1;
         final id = st.poses.isEmpty ? 'default' : 'pose_$nextIdx';
-        final label = st.poses.isEmpty ? '默认站姿' : '姿态 $nextIdx';
+        final label = st.poses.isEmpty
+            ? context.l10n.rolePose
+            : '${context.l10n.rolePose} $nextIdx';
         final added = TextStagePoseLayer(
           id: id,
           label: label,
@@ -685,9 +683,14 @@ class _TextStudioCharacterWorkbenchState
       } else {
         final nextIdx = st.variants.length + 1;
         final id = st.variants.isEmpty ? 'calm' : 'state_$nextIdx';
+        final caption = isLayered
+            ? context.l10n.roleFace
+            : context.l10n.roleLook;
         final label = st.variants.isEmpty
-            ? (_draft.isEntity ? '默认状态' : '平静')
-            : (isLayered ? '表情 $nextIdx' : '状态 $nextIdx');
+            ? (_draft.isEntity
+                  ? context.l10n.common_default
+                  : context.l10n.roleCalm)
+            : '$caption $nextIdx';
         final added = TextStageSpriteVariant(
           id: id,
           label: label,
@@ -754,7 +757,9 @@ class _TextStudioCharacterWorkbenchState
     if (st == null || !st.layered) return;
     final pose = _activePose(st);
     final head = _activeHead(st);
-    if (pose == null || head == null || !pose.headOverrides.containsKey(head.id)) {
+    if (pose == null ||
+        head == null ||
+        !pose.headOverrides.containsKey(head.id)) {
       return;
     }
     _updateStage(
@@ -764,7 +769,8 @@ class _TextStudioCharacterWorkbenchState
             p.id == pose.id
                 ? p.copyWith(
                     headOverrides: Map.unmodifiable(
-                      Map<String, String>.from(p.headOverrides)..remove(head.id),
+                      Map<String, String>.from(p.headOverrides)
+                        ..remove(head.id),
                     ),
                   )
                 : p,
@@ -779,8 +785,7 @@ class _TextStudioCharacterWorkbenchState
         : _nameCtrl.text.trim();
     final rawStageId = _stageIdCtrl.text.trim();
     final st = _draft.stageEntity;
-    final hasCustomStageMeta =
-        st != null || rawStageId.isNotEmpty;
+    final hasCustomStageMeta = st != null || rawStageId.isNotEmpty;
     final cleanedStage = hasCustomStageMeta
         ? (st ?? _ensureStageEntity()).copyWith(
             id: rawStageId.isNotEmpty ? rawStageId : _draft.effectiveStageId,
@@ -792,12 +797,12 @@ class _TextStudioCharacterWorkbenchState
         _draft.avatarSource == TextPersonaAvatarSource.sprite && !hasAnySprite
         ? TextPersonaAvatarSource.none
         : _draft.avatarSource;
-    final clearAvatar =
-        effectiveAvatarSource != TextPersonaAvatarSource.custom;
+    final clearAvatar = effectiveAvatarSource != TextPersonaAvatarSource.custom;
     return _draft.copyWith(
       name: cleanName,
       summary: _summaryCtrl.text.trim(),
       description: _descCtrl.text.trim(),
+      speechStyle: _speechCtrl.text.trim(),
       povHint: _draft.isEntity ? '' : _povCtrl.text.trim(),
       subHint: _subHintCtrl.text.trim(),
       visualPrompt: _visualPromptCtrl.text.trim(),
@@ -823,7 +828,9 @@ class _TextStudioCharacterWorkbenchState
   }
 
   ImageProvider? _resolvePersonaFile(String? fileName) {
-    if (fileName == null || fileName.trim().isEmpty || widget.imageResolver == null) {
+    if (fileName == null ||
+        fileName.trim().isEmpty ||
+        widget.imageResolver == null) {
       return null;
     }
     return widget.imageResolver!(
@@ -832,130 +839,104 @@ class _TextStudioCharacterWorkbenchState
     );
   }
 
+  Widget _toolbar() {
+    final c = context.ui, l = context.l10n;
+    final items = [
+      if (!widget.creating)
+        ...castActions(context, widget.actions, _draft, widget.activeStory),
+      if (!widget.creating && widget.actions.onExportPersonaBundle != null)
+        UiMenuItem(
+          label: l.rolePack,
+          glyph: UiGlyphs.upload,
+          onTap: () {
+            widget.actions.onUpdatePersona?.call(_buildFinalDraft());
+            widget.actions.onExportPersonaBundle!(_draft.id);
+          },
+        ),
+    ];
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: c.bg,
+        border: Border(bottom: BorderSide(color: c.line)),
+      ),
+      child: LayoutBuilder(
+        builder: (ctx, box) {
+          final compact =
+              box.maxWidth < 810 || MediaQuery.textScalerOf(ctx).scale(12) > 16;
+          final pad = compact ? 10.0 : 18.0;
+          return Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: Row(
+              spacing: 8,
+              children: [
+                UiBtn(
+                  key: const Key('character-workbench-back'),
+                  tone: UiBtnTone.ghost,
+                  size: UiBtnSize.small,
+                  tooltip: l.wlBack,
+                  onTap: _cancelAndBack,
+                  children: [
+                    const UiGlyph(UiGlyphs.arrowLeft, size: 14),
+                    if (!compact) Text(l.wlBack),
+                  ],
+                ),
+                Expanded(
+                  child: ValueListenableBuilder(
+                    valueListenable: _nameCtrl,
+                    builder: (_, name, _) => Text(
+                      name.text.trim().isEmpty
+                          ? (widget.creating
+                                ? l.gwShelfCastNew
+                                : widget.persona.name)
+                          : name.text.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(
+                        14,
+                        weight: FontWeight.w600,
+                        color: c.ink,
+                      ),
+                    ),
+                  ),
+                ),
+                if (!compact)
+                  for (final item in items) castButton(context, item)
+                else if (items.isNotEmpty)
+                  UiAnchoredMenu(
+                    items: items,
+                    trigger: (open) => UiIconBox(
+                      key: const Key('role-actions'),
+                      glyph: UiGlyphs.more,
+                      tooltip: l.gwShelfIcon,
+                      onTap: open,
+                    ),
+                  ),
+                UiBtn(
+                  key: const Key('character-workbench-save'),
+                  size: UiBtnSize.small,
+                  tone: UiBtnTone.solid,
+                  onTap: _busy || _nameCtrl.text.trim().isEmpty
+                      ? null
+                      : _saveAndClose,
+                  children: [Text(l.common_save)],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final activeStory = widget.activeStory;
-    final isProtag = activeStory?.personaId == _draft.id;
-    final isMounted =
-        !isProtag &&
-        (activeStory?.mountedPersonaIds.contains(_draft.id) ?? false);
-
     return Column(
       key: Key('character-workbench-${_draft.id}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 顶部操作栏
-        Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(
-            color: c.bg,
-            border: Border(bottom: BorderSide(color: c.border)),
-          ),
-          child: Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    UiChipButton(
-                      key: const Key('character-workbench-back'),
-                      height: 28,
-                      onPressed: _cancelAndBack,
-                      children: const [
-                        Icon(Icons.arrow_back_rounded, size: 14),
-                        Text('返回'),
-                      ],
-                    ),
-                    Text('/', style: UiText.sans(13, color: c.border)),
-                    Flexible(
-                      child: Text(
-                        _nameCtrl.text.trim().isEmpty
-                            ? _draft.name
-                            : _nameCtrl.text.trim(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiText.sans(
-                          14,
-                          weight: FontWeight.w700,
-                          color: c.ink,
-                        ),
-                      ),
-                    ),
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.control,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: c.border),
-                        ),
-                        child: Text(
-                          'id: ${_stageIdCtrl.text.trim().isEmpty ? _draft.effectiveStageId : _stageIdCtrl.text.trim()}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiText.mono(10.5, color: c.muted),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (activeStory != null &&
-                  activeStory.isThirdPartyEngine &&
-                  !_draft.isEntity &&
-                  widget.actions.onBindStoryPersona != null)
-                _StatusActionButton(
-                  active: isProtag,
-                  isLead: true,
-                  label: isProtag ? '当前主角 {{user}}' : '绑为主角',
-                  onTap: () => widget.actions.onBindStoryPersona!(
-                    activeStory.id,
-                    isProtag ? null : _draft.id,
-                  ),
-                ),
-              if (activeStory != null &&
-                  activeStory.isThirdPartyEngine &&
-                  !isProtag &&
-                  widget.actions.onToggleStoryMountedPersona != null)
-                _StatusActionButton(
-                  active: isMounted,
-                  isLead: false,
-                  label: isMounted
-                      ? (_draft.isEntity ? '已挂载' : '已参演')
-                      : (_draft.isEntity ? '+ 挂载到本故事' : '+ 挂载参演'),
-                  onTap: () => widget.actions.onToggleStoryMountedPersona!(
-                    activeStory.id,
-                    _draft.id,
-                  ),
-                ),
-              if (widget.actions.onExportPersonaBundle != null)
-                UiChipButton(
-                  height: 28,
-                  onPressed: () {
-                    widget.actions.onUpdatePersona?.call(_buildFinalDraft());
-                    widget.actions.onExportPersonaBundle!(_draft.id);
-                  },
-                  children: const [
-                    Icon(Icons.file_upload_outlined, size: 13.5),
-                    Text('导出角色包'),
-                  ],
-                ),
-              UiChipButton(
-                key: const Key('character-workbench-save'),
-                height: 28,
-                primary: true,
-                onPressed: _saveAndClose,
-                children: const [Text('保存更改')],
-              ),
-            ],
-          ),
-        ),
+        _toolbar(),
 
         // 主分栏区
         Expanded(
@@ -1006,15 +987,15 @@ class _TextStudioCharacterWorkbenchState
                       onHorizontalDragUpdate: (d) {
                         if (totalW <= 0) return;
                         setState(() {
-                          _leftPaneRatio =
-                              ((leftW + d.delta.dx) / totalW).clamp(0.28, 0.72);
+                          _leftPaneRatio = ((leftW + d.delta.dx) / totalW)
+                              .clamp(0.28, 0.72);
                         });
                       },
                       onHorizontalDragEnd: (_) =>
                           setState(() => _splitterDragging = false),
                       onDoubleTap: () => setState(() => _leftPaneRatio = 0.46),
                       child: Tooltip(
-                        message: '拖动调整左右栏宽度，双击复位',
+                        message: context.l10n.roleResize,
                         waitDuration: const Duration(milliseconds: 500),
                         child: SizedBox(
                           width: 9,
@@ -1065,160 +1046,107 @@ class _TextStudioCharacterWorkbenchState
 
   Widget _buildLeftPane(BuildContext context) {
     final c = context.ui;
-    final avatarSourceLabel = switch (_draft.resolvedAvatarSource) {
-      TextPersonaAvatarSource.custom => '自定义上传 PNG',
-      TextPersonaAvatarSource.sprite => '同步默认立绘胸像',
-      TextPersonaAvatarSource.none => '首字兜底',
-    };
+    final l = context.l10n;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 14,
       children: [
-        // 左侧子页签
-        Container(
-          padding: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: c.border)),
-          ),
-          child: Row(
-            spacing: 6,
-            children: [
-              _SubTabChip(
-                label: '档案与身份',
-                active: _leftTab == _LeftTab.profile,
-                onTap: () => setState(() => _leftTab = _LeftTab.profile),
-              ),
-              _SubTabChip(
-                label: '舞台风格与扩展留口',
-                active: _leftTab == _LeftTab.style,
-                onTap: () => setState(() => _leftTab = _LeftTab.style),
-              ),
-            ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: UiSegmented<_LeftTab>(
+            values: _LeftTab.values,
+            selected: _leftTab,
+            labelOf: (v) =>
+                v == _LeftTab.profile ? l.roleIdentity : l.roleStage,
+            onChanged: (v) => setState(() => _leftTab = v),
           ),
         ),
 
         if (_leftTab == _LeftTab.profile) ...[
-          // 头像 PNG 编辑卡
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: c.border),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 14,
-              children: [
-                TextPersonaAvatar(
-                  persona: _draft,
-                  imageResolver: widget.imageResolver,
-                  size: 76,
-                  radius: 14,
-                  borderColor: c.strong,
-                  onTap:
-                      _draft.resolvedAvatarSource ==
-                          TextPersonaAvatarSource.custom
-                      ? _openAvatarCropper
-                      : _pickAvatar,
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 7,
-                    children: [
-                      Row(
-                        spacing: 6,
-                        children: [
-                          Text(
-                            '头像 PNG',
-                            style: UiText.sans(
-                              12.5,
-                              weight: FontWeight.w600,
-                              color: c.ink,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.control,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: c.border),
-                            ),
-                            child: Text(
-                              avatarSourceLabel,
-                              style: UiText.sans(10, color: c.muted),
-                            ),
-                          ),
-                        ],
+          Row(
+            spacing: 16,
+            children: [
+              TextPersonaAvatar(
+                persona: _draft,
+                imageResolver: widget.imageResolver,
+                size: 84,
+                radius: 12,
+                borderColor: c.border,
+                onTap:
+                    _draft.resolvedAvatarSource ==
+                        TextPersonaAvatarSource.custom
+                    ? _openAvatarCropper
+                    : _pickAvatar,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 7,
+                  children: [
+                    Text(
+                      l.rolePicture,
+                      style: UiText.sans(
+                        12,
+                        weight: FontWeight.w600,
+                        color: c.muted,
                       ),
-                      Text(
-                        '上传 PNG/JPG 后可弹出取景框缩放拖拽适配头像；也可从右侧默认立绘直接取胸像。',
-                        softWrap: true,
-                        style: UiText.sans(11, color: c.faint, height: 1.45),
-                      ),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          UiChipButton(
-                            key: const Key('workbench-upload-avatar'),
-                            height: 26,
-                            primary: true,
-                            onPressed: _busy ? null : _pickAvatar,
-                            children: const [Text('上传本地 PNG')],
+                    ),
+
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        UiBtn(
+                          key: const Key('workbench-upload-avatar'),
+                          size: UiBtnSize.small,
+
+                          onTap: _busy ? null : _pickAvatar,
+                          children: [Text(l.roleChangePicture)],
+                        ),
+                        if (_draft.resolvedAvatarSource ==
+                            TextPersonaAvatarSource.custom)
+                          UiBtn(
+                            key: const Key('workbench-adjust-avatar-crop'),
+                            size: UiBtnSize.small,
+                            onTap: _openAvatarCropper,
+                            children: [Text(l.roleReframe)],
                           ),
-                          if (_draft.resolvedAvatarSource ==
-                              TextPersonaAvatarSource.custom)
-                            UiChipButton(
-                              key: const Key('workbench-adjust-avatar-crop'),
-                              height: 26,
-                              onPressed: _openAvatarCropper,
-                              children: const [
-                                Icon(Icons.crop_free_rounded, size: 13),
-                                Text('调整取景'),
-                              ],
-                            ),
-                          UiChipButton(
+                        if (_draft.resolvedAvatarSource !=
+                                TextPersonaAvatarSource.sprite &&
+                            _draft.hasStageAssets)
+                          UiBtn(
                             key: const Key('workbench-crop-avatar-from-sprite'),
-                            height: 26,
-                            onPressed: _draft.hasStageAssets
-                                ? () => setState(() {
-                                    _draft = _draft.copyWith(
-                                      clearAvatarPath: true,
-                                      resetAvatarCrop: true,
-                                      avatarSource:
-                                          TextPersonaAvatarSource.sprite,
-                                    );
-                                  })
-                                : null,
-                            children: const [Text('从默认立绘取胸像')],
+                            size: UiBtnSize.small,
+                            onTap: () => setState(() {
+                              _draft = _draft.copyWith(
+                                clearAvatarPath: true,
+                                resetAvatarCrop: true,
+                                avatarSource: TextPersonaAvatarSource.sprite,
+                              );
+                            }),
+                            children: [Text(l.roleFromSprite)],
                           ),
-                          if (_draft.resolvedAvatarSource !=
-                              TextPersonaAvatarSource.none)
-                            UiChipButton(
-                              key: const Key('workbench-clear-avatar'),
-                              height: 26,
-                              onPressed: () => setState(() {
-                                _draft = _draft.copyWith(
-                                  clearAvatarPath: true,
-                                  resetAvatarCrop: true,
-                                  avatarSource: TextPersonaAvatarSource.none,
-                                );
-                              }),
-                              children: const [Text('退回首字')],
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        if (_draft.resolvedAvatarSource !=
+                            TextPersonaAvatarSource.none)
+                          UiBtn(
+                            key: const Key('workbench-clear-avatar'),
+                            size: UiBtnSize.small,
+                            onTap: () => setState(() {
+                              _draft = _draft.copyWith(
+                                clearAvatarPath: true,
+                                resetAvatarCrop: true,
+                                avatarSource: TextPersonaAvatarSource.none,
+                              );
+                            }),
+                            children: [Text(l.roleInitial)],
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
 
           // 名称 + 舞台 ID
@@ -1227,11 +1155,11 @@ class _TextStudioCharacterWorkbenchState
             children: [
               Expanded(
                 child: _LabeledField(
-                  label: '名称',
-                  child: TextStudioInputField(
+                  label: l.rpStageLabel,
+                  child: StudioTextField(
                     key: const Key('workbench-name-field'),
                     controller: _nameCtrl,
-                    hint: '例如：苍羽澪 / 旧无线电',
+                    hint: l.roleLabel,
                     onChanged: (v) => setState(
                       () => _draft = _draft.copyWith(
                         name: v.trim().isEmpty ? _draft.name : v.trim(),
@@ -1242,12 +1170,11 @@ class _TextStudioCharacterWorkbenchState
               ),
               Expanded(
                 child: _LabeledField(
-                  label: '舞台 ID',
-                  hint: '供 <cue>/<expr> 调用',
-                  child: TextStudioInputField(
+                  label: l.roleStageId,
+                  child: StudioTextField(
                     key: const Key('workbench-stage-id-field'),
                     controller: _stageIdCtrl,
-                    hint: '自动（${_draft.effectiveStageId}）',
+                    hint: l.roleAuto,
                     onChanged: (v) {
                       if (_draft.stageEntity != null) {
                         _updateStage((s) => s.copyWith(id: v.trim()));
@@ -1261,173 +1188,140 @@ class _TextStudioCharacterWorkbenchState
             ],
           ),
 
-          // 资产类型 + 默认主角
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: 12,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                spacing: 5,
-                children: [
-                  Text(
-                    '资产类型',
-                    style: UiText.sans(
-                      11.5,
-                      weight: FontWeight.w600,
-                      color: c.muted,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+          _LabeledField(
+            label: l.roleKind,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                UiSegmented<TextPersonaKind>(
+                  values: TextPersonaKind.values,
+                  selected: _draft.kind,
+                  labelOf: (v) => v == TextPersonaKind.character
+                      ? l.roleCharacter
+                      : l.roleProps,
+                  onChanged: (kind) => setState(() {
+                    final actor = kind == TextPersonaKind.character;
+                    final stage = _draft.stageEntity;
+                    _draft = _draft.copyWith(
+                      kind: kind,
+                      isDefault: actor && _draft.isDefault,
+                      stageEntity: stage?.copyWith(
+                        kind: actor
+                            ? TextStageEntityKind.person
+                            : stage.kind == TextStageEntityKind.giant
+                            ? TextStageEntityKind.giant
+                            : TextStageEntityKind.prop,
+                      ),
+                    );
+                  }),
+                ),
+                if (!_draft.isEntity)
+                  Semantics(
+                    checked: _draft.isDefault,
+                    child: UiBtn(
+                      tone: UiBtnTone.ghost,
+                      size: UiBtnSize.small,
+                      onTap: () => setState(
+                        () => _draft = _draft.copyWith(
+                          isDefault: !_draft.isDefault,
+                        ),
+                      ),
                       children: [
-                        _SegPill(
-                          label: '角色',
-                          selected: _draft.kind == TextPersonaKind.character,
-                          onTap: () => setState(() {
-                            _draft = _draft.copyWith(
-                              kind: TextPersonaKind.character,
-                              stageEntity: _draft.stageEntity?.copyWith(
-                                kind: TextStageEntityKind.person,
-                              ),
-                            );
-                          }),
-                        ),
-                        _SegPill(
-                          label: '实体 / 道具',
-                          selected: _draft.kind == TextPersonaKind.entity,
-                          onTap: () => setState(() {
-                            final curSt = _draft.stageEntity;
-                            _draft = _draft.copyWith(
-                              kind: TextPersonaKind.entity,
-                              isDefault: false,
-                              stageEntity: curSt?.copyWith(
-                                kind: curSt.kind == TextStageEntityKind.giant
-                                    ? TextStageEntityKind.giant
-                                    : TextStageEntityKind.prop,
-                              ),
-                            );
-                          }),
-                        ),
+                        UiCheckBox(value: _draft.isDefault),
+                        Text(l.roleNewDefault),
                       ],
                     ),
                   ),
-                ],
-              ),
-              if (!_draft.isEntity)
-                Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: () => setState(
-                      () => _draft = _draft.copyWith(
-                        isDefault: !_draft.isDefault,
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Row(
-                        spacing: 7,
-                        children: [
-                          SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: Checkbox(
-                              value: _draft.isDefault,
-                              onChanged: (v) => setState(
-                                () => _draft = _draft.copyWith(
-                                  isDefault: v == true,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              '新建故事时自动绑定为默认主角',
-                              style: UiText.sans(12, color: c.ink),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-
-          _LabeledField(
-            label: '一句话简介',
-            hint: '显示在卡片与选择列表',
-            child: TextStudioInputField(
-              controller: _summaryCtrl,
-              hint: '例如：在无数世界间漂泊的银发少女…',
+              ],
             ),
           ),
 
           _LabeledField(
-            label: '档案与外貌性格设定',
+            label: l.roleShort,
+
+            child: StudioTextField(
+              controller: _summaryCtrl,
+              hint: l.roleBriefHint,
+            ),
+          ),
+
+          _LabeledField(
+            label: l.roleProfile,
             hint: '${estimateTextTokens(_descCtrl.text)} tok',
-            child: TextStudioInputField(
+            child: StudioTextField(
               controller: _descCtrl,
-              hint: '外貌特征、性格倾向、随身物件、背景经历…',
+              hint: l.roleProfileHint,
               maxLines: 6,
               onChanged: (_) => setState(() {}),
             ),
           ),
 
+          _LabeledField(
+            label: context.l10n.gwRoleVoice,
+            child: StudioTextField(
+              controller: _speechCtrl,
+              minLines: 1,
+              maxLines: 4,
+            ),
+          ),
           if (!_draft.isEntity)
             _LabeledField(
-              label: '作为主角时的叙事视角（POV）',
-              hint: '仅绑定为 {{user}} 时注入',
-              child: TextStudioInputField(
+              label: l.rolePOV,
+              hint: l.rolePOVHint,
+              child: StudioTextField(
                 controller: _povCtrl,
-                hint: '例如：第二人称叙事，正文一律用「你」指代；不替她做决定。',
+                hint: l.rolePOVExample,
                 maxLines: 2,
               ),
             ),
         ] else ...[
-          // Tab 2: 舞台风格与扩展留口
+          // Tab 2: 舞台与对白
           _LabeledField(
-            label: '默认 <say> 对话色标',
-            hint: '可选；选「自动」则交由 GM 自由发挥',
+            label: l.roleColor,
+
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final preset in _tonePresets)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(99),
-                    onTap: () => setState(
-                      () => _draft = _draft.copyWith(sayTone: preset.$1),
-                    ),
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: preset.$3 ?? c.control,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _draft.sayTone == preset.$1
-                              ? c.ink
-                              : c.border,
-                          width: _draft.sayTone == preset.$1 ? 2 : 1,
+                  Semantics(
+                    button: true,
+                    selected: _draft.sayTone == preset.$1,
+                    label: preset.$1.isEmpty ? l.roleAuto : preset.$1,
+                    child: UiPressable(
+                      onTap: () => setState(
+                        () => _draft = _draft.copyWith(sayTone: preset.$1),
+                      ),
+                      builder: (ctx, hover) => Container(
+                        width: 30,
+                        height: 30,
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _draft.sayTone == preset.$1
+                                ? c.ink
+                                : hover
+                                ? c.strong
+                                : Colors.transparent,
+                          ),
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: preset.$2 ?? c.control,
+                          ),
+                          child: preset.$2 == null
+                              ? UiGlyph(
+                                  UiGlyphs.refresh,
+                                  size: 12,
+                                  color: c.muted,
+                                )
+                              : null,
                         ),
                       ),
-                      alignment: Alignment.center,
-                      child: preset.$3 == null
-                          ? Text(
-                              '自',
-                              style: UiText.sans(10.5, color: c.muted),
-                            )
-                          : null,
                     ),
                   ),
               ],
@@ -1435,108 +1329,20 @@ class _TextStudioCharacterWorkbenchState
           ),
 
           _LabeledField(
-            label: '默认副标题 / 身份铭牌提示',
-            hint: '可选，如「主频道 · 调度员」',
-            child: TextStudioInputField(
+            label: l.roleNameplate,
+
+            child: StudioTextField(
               controller: _subHintCtrl,
-              hint: '留空则由剧情实时生成',
+              hint: l.roleNameplateHint,
             ),
           ),
 
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: c.border),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 7,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      '生图外貌词 / OC 块联动',
-                      style: UiText.sans(
-                        12,
-                        weight: FontWeight.w600,
-                        color: c.ink,
-                      ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.control,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: c.border),
-                      ),
-                      child: Text(
-                        '画师预留',
-                        style: UiText.sans(10, color: c.muted),
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  '填写固定外貌英文 Tag 或关联块库 OC 名称，供后续「故事画师代理」直接复用以保持插图角色一致。',
-                  style: UiText.sans(11, color: c.faint, height: 1.45),
-                ),
-                TextStudioInputField(
-                  controller: _visualPromptCtrl,
-                  hint: '例：1girl, silver long hair, black hair tips, ahoge, ice blue eyes...',
-                  maxLines: 2,
-                ),
-              ],
-            ),
-          ),
-
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: c.border),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
-                    children: [
-                      Text(
-                        '专属语音声线',
-                        style: UiText.sans(
-                          12,
-                          weight: FontWeight.w600,
-                          color: c.ink,
-                        ),
-                      ),
-                      Text(
-                        '未配置 · 预留给后续 TTS 语音混音管线绑定音色。',
-                        style: UiText.sans(11, color: c.faint),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.control,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Text('预留', style: UiText.sans(10, color: c.faint)),
-                ),
-              ],
+          _LabeledField(
+            label: l.roleFixedArt,
+            child: StudioTextField(
+              controller: _visualPromptCtrl,
+              hint: l.roleFixedHint,
+              maxLines: 3,
             ),
           ),
         ],
@@ -1546,13 +1352,9 @@ class _TextStudioCharacterWorkbenchState
 
   Widget _buildRightStagePane(BuildContext context) {
     final c = context.ui;
+    final l = context.l10n;
     final st = _draft.stageEntity;
     final layered = st?.layered == true;
-    final effectiveSlot = st?.defaultSlot;
-    final effectiveScale = st?.defaultScale ?? 1.0;
-    final effectiveFlip = st?.defaultFlip ?? false;
-    final effectiveFocusY = st?.focusY ?? 0.20;
-    final effectiveFocusZoom = st?.focusZoom ?? 1.65;
 
     final activePose = _activePose(st);
     final activeHead = _activeHead(st);
@@ -1566,22 +1368,11 @@ class _TextStudioCharacterWorkbenchState
     final bodyImg = _resolvePersonaFile(previewFiles.bodyFile);
     final headImg = _resolvePersonaFile(previewFiles.headFile);
 
-    final comboLabel = st == null || !st.hasAnyAssets
-        ? '未配置立绘'
-        : (layered
-              ? '${activePose?.id ?? "-"} × ${activeHead?.id ?? "-"}'
-              : (activeFlat?.id ?? '-'));
-
-    final stageCountLabel = st == null || !st.hasAnyAssets
-        ? '0 张素材'
-        : (layered
-              ? '${st.poses.length} 姿态 · ${st.variants.length} 表情'
-              : '${st.variants.length} 张单图差分');
+    final comboLabel = layered
+        ? '${activePose?.id ?? "–"} × ${activeHead?.id ?? "–"}'
+        : (activeFlat?.id ?? '–');
 
     final effectivePreviewEntity = _buildFinalDraft().toEffectiveStageEntity();
-    final promptPreviewLine = effectivePreviewEntity == null
-        ? '纯文字档案（未配立绘，零视觉舞台 token 开销）'
-        : effectivePreviewEntity.toCompactPromptLine();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1608,81 +1399,70 @@ class _TextStudioCharacterWorkbenchState
                   color: c.bg,
                   border: Border(bottom: BorderSide(color: c.border)),
                 ),
-                child: Row(
+                child: Wrap(
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   spacing: 8,
                   children: [
                     Text(
-                      '演出立绘实时预览',
+                      l.rolePreview,
                       style: UiText.sans(
                         12.5,
                         weight: FontWeight.w600,
                         color: c.ink,
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.control,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: c.border),
-                      ),
-                      child: Text(
+                    if (st?.hasAnyAssets == true) ...[
+                      Text(
                         comboLabel,
-                        style: UiText.mono(10.5, color: c.muted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.mono(11, color: c.muted),
                       ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        color: c.control,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: c.border),
+                      UiSegmented<bool>(
+                        values: const [true, false],
+                        selected: _darkPreviewBg,
+                        labelOf: (dark) =>
+                            dark ? l.roleBackDark : l.roleBackClear,
+                        onChanged: (value) =>
+                            setState(() => _darkPreviewBg = value),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _SegPill(
-                            label: '透明底',
-                            selected: !_darkPreviewBg,
-                            onTap: () => setState(() => _darkPreviewBg = false),
-                          ),
-                          _SegPill(
-                            label: '暗舞台',
-                            selected: _darkPreviewBg,
-                            onTap: () => setState(() => _darkPreviewBg = true),
-                          ),
-                        ],
+
+                      UiBtn(
+                        size: UiBtnSize.small,
+                        tone: _showBustPreview
+                            ? UiBtnTone.normal
+                            : UiBtnTone.ghost,
+                        onTap: () => setState(
+                          () => _showBustPreview = !_showBustPreview,
+                        ),
+                        children: [Text(l.roleBust)],
                       ),
-                    ),
-                    UiChipButton(
-                      height: 24,
-                      primary: _showBustPreview,
-                      onPressed: () => setState(
-                        () => _showBustPreview = !_showBustPreview,
-                      ),
-                      children: const [Text('胸像框')],
-                    ),
+                    ],
                   ],
                 ),
               ),
 
               // 实时叠层预览画布
               SizedBox(
-                height: 256,
+                height: bodyImg == null ? 168 : 278,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (_darkPreviewBg)
+                    if (bodyImg == null)
+                      ColoredBox(color: c.control)
+                    else if (_darkPreviewBg)
                       const DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: RadialGradient(
-                            center: Alignment(0, 0.55),
-                            radius: 0.95,
-                            colors: [Color(0xFF1E222B), Color(0xFF0D0E11)],
+                            center: Alignment(0, 0.05),
+                            radius: 0.82,
+                            colors: [
+                              Color(0xFF3C3944),
+                              Color(0xFF202029),
+                              Color(0xFF101116),
+                            ],
                           ),
                         ),
                       )
@@ -1699,66 +1479,38 @@ class _TextStudioCharacterWorkbenchState
                             top: _draft.isEntity ? 16 : 8,
                             bottom: _draft.isEntity ? 16 : 0,
                           ),
-                          child: Transform(
-                            alignment: _draft.isEntity
-                                ? Alignment.center
-                                : Alignment.bottomCenter,
-                            transform: Matrix4.diagonal3Values(
-                              (effectiveFlip ? -1.0 : 1.0) *
-                                  effectiveScale.clamp(0.55, 1.35),
-                              effectiveScale.clamp(0.55, 1.35),
-                              1.0,
-                            ),
-                            child: SizedBox(
-                              width: _draft.isEntity ? 160 : 220,
-                              height: _draft.isEntity ? 160 : 246,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Image(
-                                    image: bodyImg,
-                                    fit: BoxFit.contain,
-                                    alignment: _draft.isEntity
-                                        ? Alignment.center
-                                        : Alignment.bottomCenter,
-                                    filterQuality: FilterQuality.medium,
-                                  ),
-                                  if (headImg != null)
-                                    Image(
-                                      image: headImg,
-                                      fit: BoxFit.contain,
-                                      alignment: _draft.isEntity
-                                          ? Alignment.center
-                                          : Alignment.bottomCenter,
-                                      filterQuality: FilterQuality.medium,
-                                    ),
-                                ],
-                              ),
+                          child: SizedBox(
+                            width: _draft.isEntity ? 160 : 220,
+                            height: _draft.isEntity ? 160 : 246,
+                            child: StagePortraitPreview(
+                              entity: st!,
+                              body: bodyImg,
+                              head: headImg,
                             ),
                           ),
                         ),
                       )
                     else
                       Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 6,
-                          children: [
-                            Icon(
-                              Icons.image_outlined,
-                              size: 26,
-                              color: c.faint,
-                            ),
-                            Text(
-                              '尚未导入透明 PNG 立绘或状态图',
-                              style: UiText.sans(12, color: c.faint),
-                            ),
-                            Text(
-                              '点击下方「+ 导入」即可直接预览叠加效果',
-                              style: UiText.sans(11, color: c.faint),
-                            ),
-                          ],
-                        ),
+                        child: widget.actions.onImportPersonaStageImage == null
+                            ? Text(
+                                l.roleNoArt,
+                                style: UiText.sans(12, color: c.muted),
+                              )
+                            : UiBtn(
+                                key: const Key('role-import-art'),
+                                onTap: _busy
+                                    ? null
+                                    : () => _importSprite(
+                                        layered
+                                            ? _NoteScope.pose
+                                            : _NoteScope.flat,
+                                      ),
+                                children: [
+                                  const UiGlyph(UiGlyphs.image, size: 14),
+                                  Text(l.roleImport),
+                                ],
+                              ),
                       ),
 
                     // 右上角：单角浮窗 / 头像胸像裁切实时预览
@@ -1788,41 +1540,12 @@ class _TextStudioCharacterWorkbenchState
                                         fit: BoxFit.contain,
                                       ),
                                     )
-                                  : (() {
-                                      final alignY =
-                                          -1.0 +
-                                          (effectiveFocusY.clamp(0.0, 0.85) *
-                                              2.0);
-                                      final align = Alignment(0, alignY);
-                                      final zoom = effectiveFocusZoom.clamp(
-                                        1.0,
-                                        2.8,
-                                      );
-                                      return Transform(
-                                        alignment: align,
-                                        transform: Matrix4.diagonal3Values(
-                                          (effectiveFlip ? -1.0 : 1.0) * zoom,
-                                          zoom,
-                                          1.0,
-                                        ),
-                                        child: Stack(
-                                          fit: StackFit.expand,
-                                          children: [
-                                            Image(
-                                              image: bodyImg,
-                                              fit: BoxFit.cover,
-                                              alignment: align,
-                                            ),
-                                            if (headImg != null)
-                                              Image(
-                                                image: headImg,
-                                                fit: BoxFit.cover,
-                                                alignment: align,
-                                              ),
-                                          ],
-                                        ),
-                                      );
-                                    })(),
+                                  : StagePortraitPreview(
+                                      entity: st!,
+                                      body: bodyImg,
+                                      head: headImg,
+                                      bust: true,
+                                    ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -1834,7 +1557,7 @@ class _TextStudioCharacterWorkbenchState
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                '胸像 / 头像焦点',
+                                l.rolePreviewAvatar,
                                 style: UiText.sans(
                                   9.5,
                                   color: Colors.white.withValues(alpha: 0.78),
@@ -1849,139 +1572,15 @@ class _TextStudioCharacterWorkbenchState
               ),
 
               // 6+1 槽位九宫格 + 缩放/焦点/镜像
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: c.bg,
-                  border: Border(top: BorderSide(color: c.border)),
+              if (st?.hasAnyAssets == true)
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: c.bg,
+                    border: Border(top: BorderSide(color: c.border)),
+                  ),
+                  child: StageFraming(entity: st!, update: _updateStage),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  spacing: 14,
-                  children: [
-                    Column(
-                      spacing: 5,
-                      children: [
-                        Text(
-                          effectiveSlot == null
-                              ? '默认 6+1 槽位 · 自动'
-                              : '默认 6+1 槽位 · ${effectiveSlot.labelZh}',
-                          style: UiText.sans(10.5, color: c.faint),
-                        ),
-                        _SlotMatrixPicker(
-                          selected: effectiveSlot,
-                          onSelected: (slot) => _updateStage(
-                            (s) => slot == null
-                                ? s.copyWith(clearDefaultSlot: true)
-                                : s.copyWith(defaultSlot: slot),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Expanded(
-                      child: Column(
-                        spacing: 6,
-                        children: [
-                          _CompactSliderRow(
-                            label: '默认缩放',
-                            valueText: '${effectiveScale.toStringAsFixed(2)}x',
-                            value: effectiveScale.clamp(0.5, 2.0),
-                            min: 0.5,
-                            max: 2.0,
-                            onChanged: (v) => _updateStage(
-                              (s) => s.copyWith(defaultScale: v),
-                            ),
-                          ),
-                          if (!_draft.isEntity) ...[
-                            _CompactSliderRow(
-                              label: '胸像焦点',
-                              valueText: '${(effectiveFocusY * 100).round()}%',
-                              value: effectiveFocusY.clamp(0.0, 0.75),
-                              min: 0.0,
-                              max: 0.75,
-                              onChanged: (v) => _updateStage(
-                                (s) => s.copyWith(focusY: v),
-                              ),
-                            ),
-                            _CompactSliderRow(
-                              label: '胸像放大',
-                              valueText:
-                                  '${effectiveFocusZoom.toStringAsFixed(2)}x',
-                              value: effectiveFocusZoom.clamp(1.0, 2.8),
-                              min: 1.0,
-                              max: 2.8,
-                              onChanged: (v) => _updateStage(
-                                (s) => s.copyWith(focusZoom: v),
-                              ),
-                            ),
-                          ],
-                          Row(
-                            spacing: 8,
-                            children: [
-                              UiChipButton(
-                                height: 26,
-                                primary: effectiveFlip,
-                                onPressed: () => _updateStage(
-                                  (s) => s.copyWith(
-                                    defaultFlip: !s.defaultFlip,
-                                  ),
-                                ),
-                                children: [
-                                  Icon(
-                                    Icons.flip_rounded,
-                                    size: 13.5,
-                                    color: effectiveFlip ? null : c.muted,
-                                  ),
-                                  Text(
-                                    effectiveFlip ? '已水平镜像' : '水平镜像',
-                                  ),
-                                ],
-                              ),
-                              if (_draft.isEntity)
-                                Container(
-                                  padding: const EdgeInsets.all(2),
-                                  decoration: BoxDecoration(
-                                    color: c.control,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: c.border),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _SegPill(
-                                        label: '常规实体',
-                                        selected:
-                                            (st?.kind ??
-                                                TextStageEntityKind.prop) !=
-                                            TextStageEntityKind.giant,
-                                        onTap: () => _updateStage(
-                                          (s) => s.copyWith(
-                                            kind: TextStageEntityKind.prop,
-                                          ),
-                                        ),
-                                      ),
-                                      _SegPill(
-                                        label: '宽幅实体',
-                                        selected:
-                                            st?.kind ==
-                                            TextStageEntityKind.giant,
-                                        onTap: () => _updateStage(
-                                          (s) => s.copyWith(
-                                            kind: TextStageEntityKind.giant,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),
@@ -1998,63 +1597,36 @@ class _TextStudioCharacterWorkbenchState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              Row(
+              Wrap(
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
                   Text(
-                    '差分结构与素材',
+                    l.roleVariants,
                     style: UiText.sans(
                       12.5,
                       weight: FontWeight.w600,
                       color: c.ink,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1.5,
+                  if (st != null && st.hasAnyAssets)
+                    Text(
+                      layered
+                          ? l.roleStacked(st.poses.length, st.variants.length)
+                          : l.roleFlatCount(st.variants.length),
+                      style: UiText.mono(11, color: c.muted),
                     ),
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Text(
-                      stageCountLabel,
-                      style: UiText.mono(10, color: c.muted),
-                    ),
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _SegPill(
-                          label: '头身分离（身+头）',
-                          selected: layered,
-                          onTap: () {
-                            _updateStage((s) => s.copyWith(layered: true));
-                            _noteScope = _NoteScope.head;
-                            _syncVariantNoteControllers();
-                          },
-                        ),
-                        _SegPill(
-                          label: '单图差分',
-                          selected: !layered,
-                          onTap: () {
-                            _updateStage((s) => s.copyWith(layered: false));
-                            _noteScope = _NoteScope.flat;
-                            _syncVariantNoteControllers();
-                          },
-                        ),
-                      ],
-                    ),
+                  UiSegmented<bool>(
+                    values: const [true, false],
+                    selected: layered,
+                    labelOf: (isLayered) =>
+                        isLayered ? l.roleLayers : l.roleFlats,
+                    onChanged: (value) {
+                      _updateStage((s) => s.copyWith(layered: value));
+                      _noteScope = value ? _NoteScope.head : _NoteScope.flat;
+                      _syncVariantNoteControllers();
+                    },
                   ),
                 ],
               ),
@@ -2065,19 +1637,23 @@ class _TextStudioCharacterWorkbenchState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 7,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 5,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          '身体姿态层（pose · 1:1 叠底）',
+                          l.roleBodyLayers,
                           style: UiText.sans(
                             11.5,
                             weight: FontWeight.w600,
                             color: c.muted,
                           ),
                         ),
-                        const Spacer(),
+
                         Text(
-                          '严格保留原画布坐标不裁边',
+                          l.roleKeepCanvas,
                           style: UiText.sans(10.5, color: c.faint),
                         ),
                       ],
@@ -2086,7 +1662,8 @@ class _TextStudioCharacterWorkbenchState
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final p in st?.poses ?? const <TextStagePoseLayer>[])
+                        for (final p
+                            in st?.poses ?? const <TextStagePoseLayer>[])
                           _AssetThumbTile(
                             label: p.displayLabel,
                             selected: activePose?.id == p.id,
@@ -2103,7 +1680,7 @@ class _TextStudioCharacterWorkbenchState
                           ),
                         _AddAssetTile(
                           key: const Key('workbench-add-pose'),
-                          label: '导入姿态',
+                          label: l.roleAddPose,
                           busy: _busy,
                           onTap: () => _importSprite(_NoteScope.pose),
                         ),
@@ -2117,19 +1694,23 @@ class _TextStudioCharacterWorkbenchState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 7,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 5,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          '头部表情层（expr · 叠于身体之上）',
+                          l.roleFaceLayers,
                           style: UiText.sans(
                             11.5,
                             weight: FontWeight.w600,
                             color: c.muted,
                           ),
                         ),
-                        const Spacer(),
+
                         Text(
-                          '支持为特殊动作单独覆盖头图',
+                          l.roleFaceHint,
                           style: UiText.sans(10.5, color: c.faint),
                         ),
                       ],
@@ -2164,7 +1745,7 @@ class _TextStudioCharacterWorkbenchState
                           ),
                         _AddAssetTile(
                           key: const Key('workbench-add-head'),
-                          label: '导入表情',
+                          label: l.roleAddFace,
                           busy: _busy,
                           onTap: () => _importSprite(_NoteScope.head),
                         ),
@@ -2178,19 +1759,22 @@ class _TextStudioCharacterWorkbenchState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 7,
                   children: [
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 4,
+                      spacing: 12,
                       children: [
                         Text(
-                          '单图差分列表（导入自动裁切透明死边）',
+                          l.roleTrim,
                           style: UiText.sans(
                             11.5,
                             weight: FontWeight.w600,
                             color: c.muted,
                           ),
                         ),
-                        const Spacer(),
                         Text(
-                          '点击任意图片编辑 GM 标注',
+                          l.roleEditCue,
                           style: UiText.sans(10.5, color: c.faint),
                         ),
                       ],
@@ -2217,7 +1801,7 @@ class _TextStudioCharacterWorkbenchState
                           ),
                         _AddAssetTile(
                           key: const Key('workbench-add-flat'),
-                          label: '导入 PNG',
+                          label: l.roleAddArt,
                           busy: _busy,
                           onTap: () => _importSprite(_NoteScope.flat),
                         ),
@@ -2241,34 +1825,21 @@ class _TextStudioCharacterWorkbenchState
                     spacing: 8,
                     children: [
                       Row(
-                        spacing: 6,
+                        spacing: 10,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.control,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: c.strong),
-                            ),
-                            child: Text(
-                              layered
-                                  ? (_noteScope == _NoteScope.pose
-                                        ? '身体姿态'
-                                        : '头部表情')
-                                  : '单图差分',
-                              style: UiText.sans(
-                                10,
-                                weight: FontWeight.w600,
-                                color: c.ink,
-                              ),
-                            ),
+                          Text(
+                            layered
+                                ? _noteScope == _NoteScope.pose
+                                      ? l.rolePose
+                                      : l.roleFace
+                                : l.roleFlats,
+                            style: UiText.sans(11.5, color: c.muted),
                           ),
                           Expanded(
                             child: Text(
-                              '${_varLabelCtrl.text.trim().isEmpty ? _varKeyCtrl.text : _varLabelCtrl.text} (${_varKeyCtrl.text})',
+                              _varLabelCtrl.text.trim().isEmpty
+                                  ? _varKeyCtrl.text
+                                  : _varLabelCtrl.text,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: UiText.sans(
@@ -2278,35 +1849,49 @@ class _TextStudioCharacterWorkbenchState
                               ),
                             ),
                           ),
+                          UiIconBox(
+                            glyph: UiGlyphs.trash,
+                            tooltip: l.common_delete,
+                            size: 26,
+                            color: c.muted,
+                            onTap: _deleteActiveVariant,
+                          ),
+                        ],
+                      ),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
                           if (layered &&
                               _noteScope == _NoteScope.head &&
                               activePose != null &&
                               activeHead != null) ...[
-                            UiChipButton(
-                              height: 24,
-                              onPressed: _busy ? null : _importPoseHeadOverride,
+                            UiBtn(
+                              size: UiBtnSize.small,
+                              onTap: _busy ? null : _importPoseHeadOverride,
                               children: [
                                 Text(
                                   activePose.headOverrides.containsKey(
                                         activeHead.id,
                                       )
-                                      ? '替换「${activePose.displayLabel}」专属头'
-                                      : '为「${activePose.displayLabel}」配专属头',
+                                      ? l.roleReplaceHead
+                                      : l.roleAddHead,
                                 ),
                               ],
                             ),
                             if (activePose.headOverrides.containsKey(
                               activeHead.id,
                             ))
-                              UiChipButton(
-                                height: 24,
-                                onPressed: _clearPoseHeadOverride,
-                                children: const [Text('清专属头')],
+                              UiBtn(
+                                size: UiBtnSize.small,
+                                onTap: _clearPoseHeadOverride,
+                                children: [Text(l.roleClearHead)],
                               ),
                           ],
-                          UiChipButton(
-                            height: 24,
-                            onPressed: () {
+                          UiBtn(
+                            size: UiBtnSize.small,
+                            onTap: () {
                               if (layered && _noteScope == _NoteScope.pose) {
                                 final p = _activePose(st);
                                 if (p != null) {
@@ -2325,22 +1910,7 @@ class _TextStudioCharacterWorkbenchState
                                 }
                               }
                             },
-                            children: const [Text('设为默认')],
-                          ),
-                          IconButton(
-                            tooltip: '删除此项',
-                            onPressed: _deleteActiveVariant,
-                            icon: Icon(
-                              Icons.delete_outline_rounded,
-                              size: 15,
-                              color: c.muted,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(
-                              minWidth: 26,
-                              minHeight: 26,
-                            ),
-                            padding: EdgeInsets.zero,
+                            children: [Text(l.settings_setAsDefault)],
                           ),
                         ],
                       ),
@@ -2349,10 +1919,10 @@ class _TextStudioCharacterWorkbenchState
                         children: [
                           Expanded(
                             child: _LabeledField(
-                              label: '状态键 (key)',
-                              child: TextStudioInputField(
+                              label: l.roleStateKey,
+                              child: StudioTextField(
                                 controller: _varKeyCtrl,
-                                hint: '例如：calm / shock / action',
+                                hint: 'calm',
                                 onChanged: (v) =>
                                     _applyActiveVariantEdit(id: v),
                               ),
@@ -2360,10 +1930,10 @@ class _TextStudioCharacterWorkbenchState
                           ),
                           Expanded(
                             child: _LabeledField(
-                              label: '中文标签',
-                              child: TextStudioInputField(
+                              label: l.roleLabel,
+                              child: StudioTextField(
                                 controller: _varLabelCtrl,
-                                hint: '例如：平静 / 惊愕',
+                                hint: l.roleCalm,
                                 onChanged: (v) =>
                                     _applyActiveVariantEdit(label: v),
                               ),
@@ -2372,10 +1942,10 @@ class _TextStudioCharacterWorkbenchState
                         ],
                       ),
                       _LabeledField(
-                        label: 'GM 演出标注（告诉模型什么时候切这张图）',
-                        child: TextStudioInputField(
+                        label: l.roleWhen,
+                        child: StudioTextField(
                           controller: _varNoteCtrl,
-                          hint: '例如：被直接夸可爱而不知所措时切换；警觉压低声音时切换…',
+                          hint: l.roleWhenHint,
                           onChanged: (v) => _applyActiveVariantEdit(note: v),
                         ),
                       ),
@@ -2383,36 +1953,36 @@ class _TextStudioCharacterWorkbenchState
                   ),
                 ),
 
-              // 实时 <turn_context> 单行注入预览
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: c.bg,
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: c.border),
-                ),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '<turn_context> 注入预览：',
-                        style: UiText.mono(
-                          10.5,
-                          weight: FontWeight.w600,
-                          color: CharacterLibraryTone.castFg(c),
+              if (effectivePreviewEntity != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.bg,
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${l.roleCue}   ',
+                          style: UiText.mono(
+                            10.5,
+                            weight: FontWeight.w600,
+                            color: CharacterLibraryTone.castFg(c),
+                          ),
                         ),
-                      ),
-                      TextSpan(
-                        text: promptPreviewLine,
-                        style: UiText.mono(10.5, color: c.muted),
-                      ),
-                    ],
+                        TextSpan(
+                          text: effectivePreviewEntity.toCompactPromptLine(),
+                          style: UiText.mono(10.5, color: c.muted),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
@@ -2431,160 +2001,72 @@ class _TextStudioCharacterWorkbenchState
   }
 }
 
-class _StatusActionButton extends StatelessWidget {
-  const _StatusActionButton({
-    required this.active,
-    required this.isLead,
-    required this.label,
-    required this.onTap,
-  });
-
-  final bool active;
-  final bool isLead;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final dotColor = isLead
-        ? CharacterLibraryTone.leadDot(c)
-        : CharacterLibraryTone.castDot(c);
-    final bg = active
-        ? (isLead
-              ? CharacterLibraryTone.leadBg(c)
-              : CharacterLibraryTone.castBg(c))
-        : c.control;
-    final rim = active
-        ? (isLead
-              ? CharacterLibraryTone.leadRim(c)
-              : CharacterLibraryTone.castRim(c))
-        : c.border;
-    final fg = active
-        ? (isLead
-              ? CharacterLibraryTone.leadFg(c)
-              : CharacterLibraryTone.castFg(c))
-        : c.ink;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        height: 26,
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: rim),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 5,
-          children: [
-            if (active)
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: dotColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            Text(
-              label,
-              style: UiText.sans(
-                11.5,
-                weight: active ? FontWeight.w600 : FontWeight.w500,
-                color: fg,
-              ),
-            ),
-          ],
-        ),
+/// The library and the editor toggle the same cast in the active story.
+List<UiMenuItem> castActions(
+  BuildContext context,
+  TextStudioActions actions,
+  TextPersona person,
+  TextStory? story,
+) {
+  if (story == null || !story.isThirdPartyEngine) return const [];
+  final l = context.l10n;
+  final lead = story.personaId == person.id;
+  final inCast = story.mountedPersonaIds.contains(person.id);
+  return [
+    if (!person.isEntity && actions.onBindStoryPersona != null)
+      UiMenuItem(
+        label: lead ? l.rpCurrentLead : l.roleSetLead,
+        glyph: UiGlyphs.user,
+        checked: lead,
+        onTap: () =>
+            actions.onBindStoryPersona!(story.id, lead ? null : person.id),
       ),
-    );
-  }
+    if (!lead && actions.onToggleStoryMountedPersona != null)
+      UiMenuItem(
+        label: inCast
+            ? (person.isEntity ? l.gwWorldLinked : l.roleJoined)
+            : l.roleJoin,
+        glyph: UiGlyphs.plus,
+        checked: inCast,
+        onTap: () => actions.onToggleStoryMountedPersona!(story.id, person.id),
+      ),
+  ];
 }
 
-class _SubTabChip extends StatelessWidget {
-  const _SubTabChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-        decoration: BoxDecoration(
-          color: active ? c.control : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: active ? c.border : Colors.transparent),
-        ),
-        child: Text(
-          label,
-          style: UiText.sans(
-            12,
-            weight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? c.ink : c.muted,
-          ),
-        ),
-      ),
-    );
-  }
+Widget castButton(BuildContext context, UiMenuItem action) {
+  final c = context.ui;
+  return UiBtn(
+    tone: UiBtnTone.ghost,
+    size: UiBtnSize.small,
+    onTap: action.onTap,
+    tooltip: action.glyph == UiGlyphs.user ? "${action.label} {{user}}" : null,
+    color: !action.checked
+        ? c.muted
+        : action.glyph == UiGlyphs.user
+        ? CharacterLibraryTone.leadFg(c)
+        : CharacterLibraryTone.castFg(c),
+    children: [
+      UiGlyph(action.checked ? UiGlyphs.check : action.glyph!, size: 13),
+      Text(action.label),
+    ],
+  );
 }
 
-class _SegPill extends StatelessWidget {
-  const _SegPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(5),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-        decoration: BoxDecoration(
-          color: selected ? c.raised : Colors.transparent,
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: selected ? c.border : Colors.transparent),
-        ),
-        child: Text(
-          label,
-          style: UiText.sans(
-            11,
-            weight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? c.ink : c.muted,
-          ),
-        ),
-      ),
-    );
-  }
+String roleSlotName(BuildContext context, TextStageSlot slot) {
+  final l = context.l10n;
+  return switch (slot) {
+    TextStageSlot.lt => l.roleAnchorLT,
+    TextStageSlot.lm => l.roleAnchorLM,
+    TextStageSlot.lb => l.roleAnchorLB,
+    TextStageSlot.rt => l.roleAnchorRT,
+    TextStageSlot.rm => l.roleAnchorRM,
+    TextStageSlot.rb => l.roleAnchorRB,
+    TextStageSlot.center => l.roleAnchorMid,
+  };
 }
 
 class _LabeledField extends StatelessWidget {
-  const _LabeledField({
-    required this.label,
-    this.hint,
-    required this.child,
-  });
+  const _LabeledField({required this.label, this.hint, required this.child});
 
   final String label;
   final String? hint;
@@ -2604,8 +2086,14 @@ class _LabeledField extends StatelessWidget {
               style: UiText.sans(11.5, weight: FontWeight.w600, color: c.muted),
             ),
             if (hint != null && hint!.isNotEmpty) ...[
-              const Spacer(),
-              Text(hint!, style: UiText.sans(10.5, color: c.faint)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  hint!,
+                  textAlign: TextAlign.end,
+                  style: UiText.sans(10.5, color: c.faint),
+                ),
+              ),
             ],
           ],
         ),
@@ -2637,7 +2125,7 @@ class _SlotMatrixPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ui;
     return Container(
-      width: 118,
+      width: 148,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: c.panel,
@@ -2666,7 +2154,9 @@ class _SlotMatrixPicker extends StatelessWidget {
           }
           final isSel = slot == selected;
           return Tooltip(
-            message: isSel ? '再次点击取消默认槽位' : '设为默认 ${slot.labelZh}',
+            message: isSel
+                ? context.l10n.roleClearSlot
+                : '${context.l10n.settings_setAsDefault} · ${roleSlotName(context, slot)}',
             child: InkWell(
               key: Key('workbench-slot-${slot.wireName}'),
               onTap: () => onSelected(isSel ? null : slot),
@@ -2681,7 +2171,8 @@ class _SlotMatrixPicker extends StatelessWidget {
                 ),
                 alignment: Alignment.center,
                 child: Text(
-                  slot == TextStageSlot.center ? '中' : slot.labelZh,
+                  roleSlotName(context, slot),
+                  maxLines: 1,
                   style: UiText.sans(
                     9.5,
                     weight: isSel ? FontWeight.w700 : FontWeight.w500,
@@ -2697,57 +2188,163 @@ class _SlotMatrixPicker extends StatelessWidget {
   }
 }
 
-class _CompactSliderRow extends StatelessWidget {
-  const _CompactSliderRow({
-    required this.label,
-    required this.valueText,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
+/// Uses one transform for the body and the matching expression layer.
+class StagePortraitPreview extends StatelessWidget {
+  const StagePortraitPreview({
+    super.key,
+    required this.entity,
+    required this.body,
+    this.head,
+    this.bust = false,
   });
+  final TextStageEntity entity;
+  final ImageProvider body;
+  final ImageProvider? head;
+  final bool bust;
+  @override
+  Widget build(BuildContext context) {
+    final actor = entity.kind == TextStageEntityKind.person;
+    final align = bust
+        ? Alignment(0, entity.focusY.clamp(0.0, .85).toDouble() * 2 - 1)
+        : actor
+        ? Alignment.bottomCenter
+        : Alignment.center;
+    final scale = bust ? entity.focusZoom : entity.defaultScale;
+    return Transform(
+      alignment: align,
+      transform: Matrix4.diagonal3Values(
+        entity.defaultFlip ? -scale : scale,
+        scale,
+        1,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final image in [body, ?head])
+            Image(
+              image: image,
+              fit: bust ? BoxFit.cover : BoxFit.contain,
+              alignment: align,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (_, _, _) => Center(
+                child: UiGlyph(
+                  UiGlyphs.picture,
+                  color: context.ui.faint,
+                  size: 20,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
-  final String label;
-  final String valueText;
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
-
+/// Shared by library portraits and story-local artwork.
+class StageFraming extends StatelessWidget {
+  const StageFraming({super.key, required this.entity, required this.update});
+  final TextStageEntity entity;
+  final ValueChanged<TextStageEntity Function(TextStageEntity)> update;
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    return Row(
-      spacing: 8,
-      children: [
-        SizedBox(
-          width: 52,
-          child: Text(label, style: UiText.sans(11, color: c.muted)),
-        ),
-        Expanded(
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 2.5,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+    final l = context.l10n;
+    final isProp = entity.kind != TextStageEntityKind.person;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final anchors = Column(
+          spacing: 5,
+          children: [
+            Text(
+              '${l.roleSlots} · ${entity.defaultSlot == null ? l.roleAuto : roleSlotName(context, entity.defaultSlot!)}',
+              style: UiText.sans(10.5, color: c.faint),
             ),
-            child: Slider(
-              value: value.clamp(min, max),
-              min: min,
-              max: max,
-              onChanged: onChanged,
+            _SlotMatrixPicker(
+              selected: entity.defaultSlot,
+              onSelected: (slot) => update(
+                (s) => slot == null
+                    ? s.copyWith(clearDefaultSlot: true)
+                    : s.copyWith(defaultSlot: slot),
+              ),
             ),
-          ),
-        ),
-        SizedBox(
-          width: 40,
-          child: Text(
-            valueText,
-            textAlign: TextAlign.right,
-            style: UiText.mono(10.5, color: c.ink),
-          ),
-        ),
-      ],
+          ],
+        );
+        final sliders = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            RpAdjust(
+              label: l.roleArtSize,
+              suffix: '${entity.defaultScale.toStringAsFixed(2)}x',
+              value: entity.defaultScale,
+              min: 0.4,
+              max: 2.4,
+              onChanged: (v) => update((s) => s.copyWith(defaultScale: v)),
+            ),
+            if (!isProp) ...[
+              RpAdjust(
+                label: l.roleBustFocus,
+                suffix: '${(entity.focusY * 100).round()}%',
+                value: entity.focusY,
+                min: 0.0,
+                max: 0.85,
+                onChanged: (v) => update((s) => s.copyWith(focusY: v)),
+              ),
+              RpAdjust(
+                label: l.roleBustZoom,
+                suffix: '${entity.focusZoom.toStringAsFixed(2)}x',
+                value: entity.focusZoom,
+                min: 1.0,
+                max: 3.0,
+                onChanged: (v) => update((s) => s.copyWith(focusZoom: v)),
+              ),
+            ],
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                UiBtn(
+                  size: UiBtnSize.small,
+                  tone: entity.defaultFlip ? UiBtnTone.solid : UiBtnTone.normal,
+                  onTap: () =>
+                      update((s) => s.copyWith(defaultFlip: !s.defaultFlip)),
+                  children: [
+                    UiGlyph(
+                      'M12 3v18M9 5L2 18h7zM15 5l7 13h-7z',
+                      size: 13.5,
+                      color: entity.defaultFlip ? null : c.muted,
+                    ),
+                    Text(entity.defaultFlip ? l.roleFlipped : l.roleFlip),
+                  ],
+                ),
+                if (isProp)
+                  UiSegmented<TextStageEntityKind>(
+                    values: const [
+                      TextStageEntityKind.prop,
+                      TextStageEntityKind.giant,
+                    ],
+                    selected: entity.kind,
+                    labelOf: (kind) => kind == TextStageEntityKind.giant
+                        ? l.roleGiant
+                        : l.roleProp,
+                    onChanged: (kind) => update((s) => s.copyWith(kind: kind)),
+                  ),
+              ],
+            ),
+          ],
+        );
+        return box.maxWidth < 460 ||
+                MediaQuery.textScalerOf(context).scale(12) > 13.5
+            ? Column(spacing: 14, children: [anchors, sliders])
+            : Row(
+                spacing: 22,
+                children: [
+                  anchors,
+                  Expanded(child: sliders),
+                ],
+              );
+      },
     );
   }
 }
@@ -2833,7 +2430,7 @@ class _AssetThumbTile extends StatelessWidget {
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
-                          '默认',
+                          context.l10n.common_default,
                           style: UiText.sans(
                             8.5,
                             weight: FontWeight.w700,
@@ -2856,7 +2453,7 @@ class _AssetThumbTile extends StatelessWidget {
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
-                          '专属',
+                          context.l10n.roleOwn,
                           style: UiText.sans(
                             8.5,
                             weight: FontWeight.w700,
@@ -2919,7 +2516,7 @@ class _AddAssetTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 4,
           children: [
-            Icon(Icons.add_rounded, size: 18, color: c.muted),
+            UiGlyph(UiGlyphs.plus, size: 18, color: c.muted),
             Text(label, style: UiText.sans(10.5, color: c.muted)),
           ],
         ),
@@ -2993,17 +2590,18 @@ class _PersonaAvatarCropDialogState extends State<_PersonaAvatarCropDialog> {
     return StudioDialogFrame(
       key: const Key('persona-avatar-crop-dialog'),
       width: 460,
-      title: '调整头像取景 · ${widget.personaName}',
-      subtitle: '在框内拖拽移动位置，使用滚轮或下方滑块缩放，对准脸部或主体构图后保存。',
+      title: '${context.l10n.roleCrop} · ${widget.personaName}',
+      subtitle: context.l10n.roleCropHint,
       body: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 14,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 12,
               spacing: 20,
               children: [
                 Listener(
@@ -3014,8 +2612,10 @@ class _PersonaAvatarCropDialogState extends State<_PersonaAvatarCropDialog> {
                         (_) {
                           if (!mounted) return;
                           setState(() {
-                            _zoom = (_zoom - event.scrollDelta.dy / 520)
-                                .clamp(1.0, 3.2);
+                            _zoom = (_zoom - event.scrollDelta.dy / 520).clamp(
+                              1.0,
+                              3.2,
+                            );
                           });
                         },
                       );
@@ -3076,14 +2676,20 @@ class _PersonaAvatarCropDialogState extends State<_PersonaAvatarCropDialog> {
                       spacing: 4,
                       children: [
                         _buildCroppedPreview(68, 12),
-                        Text('卡片头像', style: UiText.sans(10.5, color: c.faint)),
+                        Text(
+                          context.l10n.roleCardAvatar,
+                          style: UiText.sans(10.5, color: c.faint),
+                        ),
                       ],
                     ),
                     Column(
                       spacing: 4,
                       children: [
                         _buildCroppedPreview(38, 8),
-                        Text('侧栏小像', style: UiText.sans(10.5, color: c.faint)),
+                        Text(
+                          context.l10n.roleSmallAvatar,
+                          style: UiText.sans(10.5, color: c.faint),
+                        ),
                       ],
                     ),
                   ],
@@ -3093,28 +2699,16 @@ class _PersonaAvatarCropDialogState extends State<_PersonaAvatarCropDialog> {
             Row(
               spacing: 8,
               children: [
-                Text('缩放', style: UiText.sans(11.5, color: c.muted)),
+                Text(
+                  context.l10n.imageViewer_helpZoom,
+                  style: UiText.sans(11.5, color: c.muted),
+                ),
                 Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 2.5,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 5.5,
-                      ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 11,
-                      ),
-                      activeTrackColor: c.accent,
-                      inactiveTrackColor: c.border,
-                      thumbColor: c.ink,
-                    ),
-                    child: Slider(
-                      key: const Key('persona-avatar-crop-zoom-slider'),
-                      value: _zoom,
-                      min: 1.0,
-                      max: 3.2,
-                      onChanged: (v) => setState(() => _zoom = v),
-                    ),
+                  child: UiSlider(
+                    key: const Key('persona-avatar-crop-zoom-slider'),
+                    value: (_zoom - 1) / 2.2,
+                    divisions: 220,
+                    onChanged: (v) => setState(() => _zoom = 1.0 + 2.2 * v),
                   ),
                 ),
                 SizedBox(
@@ -3125,14 +2719,14 @@ class _PersonaAvatarCropDialogState extends State<_PersonaAvatarCropDialog> {
                     style: UiText.mono(11, color: c.muted),
                   ),
                 ),
-                UiChipButton(
-                  height: 24,
-                  onPressed: () => setState(() {
+                UiBtn(
+                  size: UiBtnSize.small,
+                  onTap: () => setState(() {
                     _zoom = 1.0;
                     _offsetX = 0.0;
                     _offsetY = 0.0;
                   }),
-                  children: const [Text('复位')],
+                  children: [Text(context.l10n.common_reset)],
                 ),
               ],
             ),
@@ -3141,12 +2735,12 @@ class _PersonaAvatarCropDialogState extends State<_PersonaAvatarCropDialog> {
       ),
       actions: [
         StudioDialogBtn(
-          label: '取消',
+          label: context.l10n.common_cancel,
           onPressed: () => Navigator.pop(context),
         ),
         StudioDialogBtn(
           key: const Key('persona-avatar-crop-apply'),
-          label: '应用取景',
+          label: context.l10n.roleUseCrop,
           tone: StudioDialogBtnTone.primary,
           onPressed: () => Navigator.pop(context, (
             zoom: _zoom,

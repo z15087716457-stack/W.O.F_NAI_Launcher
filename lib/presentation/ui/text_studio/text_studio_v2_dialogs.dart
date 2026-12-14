@@ -5,6 +5,9 @@ import '../../../core/utils/prompt_icon_catalog.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/ui_block_pill.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_glyph.dart';
+import '../kit/ui_lib_controls.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_extra_icons.dart';
 import '../kit/ui_text.dart';
@@ -128,6 +131,10 @@ class TextStudioLorebookEditorDialog extends StatefulWidget {
     this.categoryIcons = const {},
     this.isOfficialNai = false,
     this.onConvertToPersona,
+    this.illustration,
+    this.actorCategory = '角色',
+    this.onKeepProfile,
+    this.initialCategory,
   });
 
   final TextLorebookEntry? initialEntry;
@@ -137,6 +144,10 @@ class TextStudioLorebookEditorDialog extends StatefulWidget {
   final Map<String, String> categoryIcons;
   final bool isOfficialNai;
   final VoidCallback? onConvertToPersona;
+  final Widget? illustration;
+  final String actorCategory;
+  final VoidCallback? onKeepProfile;
+  final String? initialCategory;
 
   @override
   State<TextStudioLorebookEditorDialog> createState() =>
@@ -169,7 +180,14 @@ class _TextStudioLorebookEditorDialogState
   late bool _preventRecursion;
   late bool _delayUntilRecursion;
   bool? _highlightInProse;
-  late bool _advancedExpanded;
+  String _section = 'entry';
+  bool _keep = false;
+  late final _profile = {...?widget.initialEntry?.profile};
+  bool get hasRole =>
+      _profile.isNotEmpty ||
+      !widget.isOfficialNai &&
+          widget.actorCategory.isNotEmpty &&
+          _category == widget.actorCategory;
 
   @override
   void initState() {
@@ -187,7 +205,9 @@ class _TextStudioLorebookEditorDialogState
     _delayCtrl = TextEditingController(text: '${e?.delay ?? 0}');
     _newCategoryCtrl = TextEditingController();
 
-    _category = LorebookCategories.normalize(e?.category);
+    _category = LorebookCategories.normalize(
+      e?.category ?? widget.initialCategory,
+    );
     _iconName = e?.iconName;
     _categories = [
       ...LorebookCategories.normalizeList(widget.availableCategories),
@@ -209,7 +229,6 @@ class _TextStudioLorebookEditorDialogState
     _preventRecursion = e?.preventRecursion ?? false;
     _delayUntilRecursion = e?.delayUntilRecursion ?? false;
     _highlightInProse = e?.highlightInProse;
-    _advancedExpanded = e?.hasAdvancedTriggers ?? false;
   }
 
   @override
@@ -257,6 +276,8 @@ class _TextStudioLorebookEditorDialogState
     final e = widget.initialEntry;
     final result = TextLorebookEntry(
       id: e?.id ?? '',
+      illustration: e?.illustration,
+      profile: _profile,
       name: name,
       keys: List.unmodifiable(_splitKeys(_keysCtrl.text)),
       content: _contentCtrl.text.trim(),
@@ -282,6 +303,7 @@ class _TextStudioLorebookEditorDialogState
       delayUntilRecursion: _delayUntilRecursion,
       highlightInProse: _highlightInProse,
     );
+    if (_keep && hasRole) widget.onKeepProfile?.call();
     Navigator.pop(context, result);
   }
 
@@ -290,57 +312,67 @@ class _TextStudioLorebookEditorDialogState
     final c = context.ui;
     final l = context.l10n;
     final isEdit = widget.initialEntry != null;
-    final contentTok = estimateTextTokens(_contentCtrl.text);
+    final contentTok = estimateTextTokens(
+      TextLorebookEntry.describe(_contentCtrl.text, _profile),
+    );
 
-    return Dialog(
-      backgroundColor: c.raised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.border),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 14, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      isEdit ? l.textStudio_edit : l.textStudio_addEntry,
-                      style: UiText.sans(
-                        14.5,
-                        weight: FontWeight.w600,
-                        color: c.ink,
-                      ),
-                    ),
-                  ),
-                  Text('$contentTok tok', style: UiText.mono(11, color: c.faint)),
-                  const SizedBox(width: 10),
-                  GestureDetector(
-                    onTap: () => setState(() => _enabled = !_enabled),
-                    child: UiSwitch(value: _enabled),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.close, size: 17, color: c.muted),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
+    return StudioDialogFrame(
+      title: isEdit ? l.gwWorldEntry : l.textStudio_addEntry,
+      closeTooltip: l.common_close,
+      width: 560,
+      headerTrailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('$contentTok tok', style: UiText.mono(11, color: c.muted)),
+          const SizedBox(width: 10),
+          Semantics(
+            toggled: _enabled,
+            label: l.common_enabled,
+            child: UiPressable(
+              onTap: () => setState(() => _enabled = !_enabled),
+              builder: (_, _) => SizedBox(
+                height: 30,
+                child: Center(child: UiSwitch(value: _enabled)),
               ),
             ),
-            Divider(height: 1, color: c.border),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 11,
-                  children: [
+          ),
+        ],
+      ),
+      bodyPadding: EdgeInsets.zero,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+            child: Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: [
+                for (final item in {
+                  'entry': l.gwRoleBasics,
+                  'rules': l.gwRoleRules,
+                  if (widget.illustration != null) 'art': l.gwRoleArt,
+                  if (hasRole) 'profile': l.gwRoleProfile,
+                }.entries)
+                  UiFilterChip(
+                    key: ValueKey('world-tab-${item.key}'),
+                    label: item.value,
+                    selected: _section == item.key,
+                    onTap: () => setState(() => _section = item.key),
+                  ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              key: ValueKey(_section),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  if (_section == 'entry') ...[
                     // 图标 + 名称 + 触发模式
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
@@ -366,7 +398,9 @@ class _TextStudioLorebookEditorDialogState
                                       ? '专属图标（点击更换或清除）'
                                       : '跟随分类图标（点击自选专属图标）',
                                   child: InkWell(
-                                    key: const Key('lore-editor-icon-picker-btn'),
+                                    key: const Key(
+                                      'lore-editor-icon-picker-btn',
+                                    ),
                                     onTap: () async {
                                       final picked =
                                           await showTextStudioIconPickerDialog(
@@ -410,37 +444,17 @@ class _TextStudioLorebookEditorDialogState
                           flex: 3,
                           child: _DialogFieldBlock(
                             label: l.textStudio_loreName,
-                            child: TextStudioInputField(
+                            child: StudioTextField(
+                              key: const Key('world-edit-name'),
                               controller: _nameCtrl,
+                              onChanged: (_) => setState(() {}),
                               autofocus: !isEdit,
-                              hint: '例如：苍羽澪 / 汐见町 / 钟楼异象',
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: _DialogFieldBlock(
-                            label: '触发模式',
-                            child: _InlineSegment<LorebookTriggerMode>(
-                              value: _triggerMode,
-                              items: widget.isOfficialNai
-                                  ? const [
-                                      (LorebookTriggerMode.keyword, '关键词'),
-                                      (LorebookTriggerMode.constant, '常驻'),
-                                    ]
-                                  : const [
-                                      (LorebookTriggerMode.keyword, '关键词'),
-                                      (LorebookTriggerMode.constant, '常驻'),
-                                      (LorebookTriggerMode.manual, '手动'),
-                                    ],
-                              onChanged: (v) =>
-                                  setState(() => _triggerMode = v),
+                              hint: l.gwRoleName,
                             ),
                           ),
                         ),
                       ],
                     ),
-
                     // 自由自定义分类标签
                     _DialogFieldBlock(
                       label: '设定分类',
@@ -452,7 +466,7 @@ class _TextStudioLorebookEditorDialogState
                             spacing: 6,
                             runSpacing: 6,
                             children: [
-                              _SelectablePill(
+                              UiFilterChip(
                                 label: '未分类',
                                 selected: _category.isEmpty,
                                 onTap: () => setState(
@@ -461,12 +475,12 @@ class _TextStudioLorebookEditorDialogState
                                 ),
                               ),
                               for (final cat in _categories)
-                                _SelectablePill(
+                                UiFilterChip(
                                   label: cat,
                                   selected: _category == cat,
                                   onTap: () => setState(() => _category = cat),
                                 ),
-                              _SelectablePill(
+                              UiFilterChip(
                                 label: '+ 新分类',
                                 selected: _addingCategory,
                                 onTap: () => setState(
@@ -480,7 +494,7 @@ class _TextStudioLorebookEditorDialogState
                               spacing: 6,
                               children: [
                                 Expanded(
-                                  child: TextStudioInputField(
+                                  child: StudioTextField(
                                     key: const Key(
                                       'lore-editor-new-category-input',
                                     ),
@@ -506,7 +520,7 @@ class _TextStudioLorebookEditorDialogState
                     if (_triggerMode == LorebookTriggerMode.keyword)
                       _DialogFieldBlock(
                         label: l.textStudio_loreKeys,
-                        child: TextStudioInputField(
+                        child: StudioTextField(
                           controller: _keysCtrl,
                           hint: _useRegex
                               ? '支持 /pattern/i 正则，如 /钟楼|17:47/i'
@@ -519,250 +533,258 @@ class _TextStudioLorebookEditorDialogState
                       label: widget.isOfficialNai
                           ? l.textStudio_loreContent
                           : '${l.textStudio_loreContent}（支持 {{user}} / {{char}}）',
-                      child: TextStudioInputField(
+                      child: StudioTextField(
+                        key: const Key('world-edit-content'),
                         controller: _contentCtrl,
-                        minLines: 7,
+                        minLines: 5,
                         maxLines: 18,
                         onChanged: (_) => setState(() {}),
                       ),
                     ),
-
-                    // 高级触发选项（折叠抽屉；官方 NAI 仅展示原生 Lorebook 字段）
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: c.card,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: c.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          InkWell(
-                            onTap: () => setState(
-                              () => _advancedExpanded = !_advancedExpanded,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _advancedExpanded
-                                      ? Icons.keyboard_arrow_down
-                                      : Icons.keyboard_arrow_right,
-                                  size: 16,
-                                  color: c.muted,
-                                ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    widget.isOfficialNai
-                                        ? '高级选项（正则 · 优先级 · 级联激活 · 正文高亮）'
-                                        : '高级触发选项（次级词 · 正则 · 递归 · 黏性/冷却/延迟）',
-                                    style: UiText.sans(
-                                      11.5,
-                                      weight: FontWeight.w600,
-                                      color: c.ink,
-                                    ),
-                                  ),
-                                ),
-                                if (!_advancedExpanded)
-                                  Text(
-                                    '优先级 ${_priorityCtrl.text}',
-                                    style: UiText.mono(10.5, color: c.faint),
-                                  ),
+                  ] else if (_section == 'rules') ...[
+                    _DialogFieldBlock(
+                      label: '触发模式',
+                      child: _InlineSegment<LorebookTriggerMode>(
+                        value: _triggerMode,
+                        items: widget.isOfficialNai
+                            ? const [
+                                (LorebookTriggerMode.keyword, '关键词'),
+                                (LorebookTriggerMode.constant, '常驻'),
+                              ]
+                            : const [
+                                (LorebookTriggerMode.keyword, '关键词'),
+                                (LorebookTriggerMode.constant, '常驻'),
+                                (LorebookTriggerMode.manual, '手动'),
                               ],
-                            ),
-                          ),
-                          if (_advancedExpanded) ...[
-                            const SizedBox(height: 10),
-                            if (!widget.isOfficialNai) ...[
-                              _DialogFieldBlock(
-                                label: '次级关键词（可选，与主词组合过滤）',
-                                child: TextStudioInputField(
-                                  controller: _secondaryKeysCtrl,
-                                  hint: '留空则仅按主关键词触发',
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              _DialogFieldBlock(
-                                label: '次级词逻辑',
-                                child: Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    for (final logic
-                                        in LorebookSelectiveLogic.values)
-                                      _SelectablePill(
-                                        label: lorebookSelectiveLogicLabel(
-                                          logic,
-                                        ),
-                                        selected: _selectiveLogic == logic,
-                                        onTap: () => setState(
-                                          () => _selectiveLogic = logic,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                            ],
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                _SelectablePill(
-                                  label: '正则匹配 (Regex)',
-                                  selected: _useRegex,
-                                  onTap: () =>
-                                      setState(() => _useRegex = !_useRegex),
-                                ),
-                                _SelectablePill(
-                                  label: '英文全词边界',
-                                  selected: _matchWholeWords,
-                                  onTap: () => setState(
-                                    () => _matchWholeWords = !_matchWholeWords,
-                                  ),
-                                ),
-                                _SelectablePill(
-                                  label: '区分大小写',
-                                  selected: _caseSensitive,
-                                  onTap: () => setState(
-                                    () => _caseSensitive = !_caseSensitive,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              spacing: 8,
-                              children: [
-                                Expanded(
-                                  child: _DialogFieldBlock(
-                                    label: '优先级 (大优先)',
-                                    child: TextStudioInputField(
-                                      controller: _priorityCtrl,
-                                      mono: true,
-                                    ),
-                                  ),
-                                ),
-                                if (!widget.isOfficialNai) ...[
-                                  Expanded(
-                                    child: _DialogFieldBlock(
-                                      label: '黏性 (轮)',
-                                      child: TextStudioInputField(
-                                        controller: _stickyCtrl,
-                                        mono: true,
-                                      ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _DialogFieldBlock(
-                                      label: '冷却 (轮)',
-                                      child: TextStudioInputField(
-                                        controller: _cooldownCtrl,
-                                        mono: true,
-                                      ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: _DialogFieldBlock(
-                                      label: '开局延迟 (段)',
-                                      child: TextStudioInputField(
-                                        controller: _delayCtrl,
-                                        mono: true,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                _SelectablePill(
-                                  label: '不被递归拉出',
-                                  selected: _excludeRecursion,
-                                  onTap: () => setState(
-                                    () =>
-                                        _excludeRecursion = !_excludeRecursion,
-                                  ),
-                                ),
-                                _SelectablePill(
-                                  label: '不触发下层递归',
-                                  selected: _preventRecursion,
-                                  onTap: () => setState(
-                                    () =>
-                                        _preventRecursion = !_preventRecursion,
-                                  ),
-                                ),
-                                _SelectablePill(
-                                  label: '仅限递归触发',
-                                  selected: _delayUntilRecursion,
-                                  onTap: () => setState(
-                                    () => _delayUntilRecursion =
-                                        !_delayUntilRecursion,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            _DialogFieldBlock(
-                              label: '正文绿线高亮显示',
-                              child: _InlineSegment<bool?>(
-                                value: _highlightInProse,
-                                items: const [
-                                  (null, '自动（仅非规则关键词）'),
-                                  (true, '始终高亮'),
-                                  (false, '隐藏绿线'),
-                                ],
-                                onChanged: (v) =>
-                                    setState(() => _highlightInProse = v),
-                              ),
-                            ),
-                          ],
-                        ],
+                        onChanged: (v) => setState(() => _triggerMode = v),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            Divider(height: 1, color: c.border),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
-              child: Row(
-                children: [
-                  if (isEdit &&
-                      !widget.isOfficialNai &&
-                      widget.onConvertToPersona != null)
-                    UiChipButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        widget.onConvertToPersona!();
-                      },
-                      children: const [
-                        TextCodexIcon.personas(size: 13),
-                        Text('转为角色档案'),
+                    if (!widget.isOfficialNai) ...[
+                      _DialogFieldBlock(
+                        label: '次级关键词（可选）',
+                        child: StudioTextField(
+                          controller: _secondaryKeysCtrl,
+                          hint: '留空则仅按主关键词触发',
+                        ),
+                      ),
+                      _DialogFieldBlock(
+                        label: '次级词逻辑',
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final logic in LorebookSelectiveLogic.values)
+                              UiFilterChip(
+                                label: lorebookSelectiveLogicLabel(logic),
+                                selected: _selectiveLogic == logic,
+                                onTap: () =>
+                                    setState(() => _selectiveLogic = logic),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        UiFilterChip(
+                          label: '正则匹配',
+                          selected: _useRegex,
+                          onTap: () => setState(() => _useRegex = !_useRegex),
+                        ),
+                        UiFilterChip(
+                          label: '英文全词边界',
+                          selected: _matchWholeWords,
+                          onTap: () => setState(
+                            () => _matchWholeWords = !_matchWholeWords,
+                          ),
+                        ),
+                        UiFilterChip(
+                          label: '区分大小写',
+                          selected: _caseSensitive,
+                          onTap: () =>
+                              setState(() => _caseSensitive = !_caseSensitive),
+                        ),
                       ],
                     ),
-                  const Spacer(),
-                  UiChipButton(
-                    onPressed: () => Navigator.pop(context),
-                    children: [Text(l.common_cancel)],
-                  ),
-                  const SizedBox(width: 8),
-                  UiChipButton(
-                    primary: true,
-                    onPressed: _submit,
-                    children: [Text(l.common_confirm)],
-                  ),
+                    Row(
+                      spacing: 8,
+                      children: [
+                        Expanded(
+                          child: _DialogFieldBlock(
+                            label: '优先级',
+                            child: StudioTextField(
+                              controller: _priorityCtrl,
+                              mono: true,
+                            ),
+                          ),
+                        ),
+                        if (!widget.isOfficialNai) ...[
+                          Expanded(
+                            child: _DialogFieldBlock(
+                              label: '黏性 (轮)',
+                              child: StudioTextField(
+                                controller: _stickyCtrl,
+                                mono: true,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: _DialogFieldBlock(
+                              label: '冷却 (轮)',
+                              child: StudioTextField(
+                                controller: _cooldownCtrl,
+                                mono: true,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: _DialogFieldBlock(
+                              label: '延迟 (段)',
+                              child: StudioTextField(
+                                controller: _delayCtrl,
+                                mono: true,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        UiFilterChip(
+                          label: '不被递归拉出',
+                          selected: _excludeRecursion,
+                          onTap: () => setState(
+                            () => _excludeRecursion = !_excludeRecursion,
+                          ),
+                        ),
+                        UiFilterChip(
+                          label: '不触发下层递归',
+                          selected: _preventRecursion,
+                          onTap: () => setState(
+                            () => _preventRecursion = !_preventRecursion,
+                          ),
+                        ),
+                        UiFilterChip(
+                          label: '仅限递归触发',
+                          selected: _delayUntilRecursion,
+                          onTap: () => setState(
+                            () => _delayUntilRecursion = !_delayUntilRecursion,
+                          ),
+                        ),
+                      ],
+                    ),
+                    _DialogFieldBlock(
+                      label: '正文高亮',
+                      child: _InlineSegment<bool?>(
+                        value: _highlightInProse,
+                        items: const [
+                          (null, '自动'),
+                          (true, '始终显示'),
+                          (false, '隐藏'),
+                        ],
+                        onChanged: (v) => setState(() => _highlightInProse = v),
+                      ),
+                    ),
+                  ] else if (_section == 'art') ...[
+                    widget.illustration!,
+                    Text(
+                      l.gwRoleArtNote,
+                      style: UiText.sans(12, color: c.muted),
+                    ),
+                  ] else ...[
+                    for (final field in {
+                      'identity': l.gwRoleIdentity,
+                      'tone': l.gwRoleVoice,
+                      'appearance': l.gwRoleLook,
+                      'perspective': l.gwRolePlay,
+                    }.entries)
+                      StudioField(
+                        label: field.value,
+                        child: StudioTextField(
+                          key: ValueKey('world-profile-${field.key}'),
+                          initialValue: _profile[field.key],
+                          minLines: 2,
+                          maxLines: 5,
+                          onChanged: (v) => setState(() {
+                            if (v.trim().isEmpty) {
+                              _profile.remove(field.key);
+                            } else {
+                              _profile[field.key] = v.trim();
+                            }
+                          }),
+                        ),
+                      ),
+                    if (widget.onKeepProfile != null)
+                      UiPressable(
+                        key: const Key('world-profile-save'),
+                        onTap: () => setState(() => _keep = !_keep),
+                        builder: (_, hover) => Row(
+                          spacing: 10,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 4,
+                                children: [
+                                  Text(
+                                    l.gwRoleStore,
+                                    style: UiText.sans(
+                                      13,
+                                      color: c.ink,
+                                      weight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    l.gwRoleCopy,
+                                    style: UiText.sans(11.5, color: c.muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Semantics(
+                              label: l.gwRoleStore,
+                              toggled: _keep,
+                              child: UiSwitch(value: _keep),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+      actions: [
+        if (isEdit &&
+            !widget.isOfficialNai &&
+            widget.onConvertToPersona != null)
+          StudioDialogBtn(
+            label: '转为角色档案',
+            glyph: UiGlyphs.userPlus,
+            tone: StudioDialogBtnTone.ghost,
+            onPressed: () {
+              Navigator.pop(context);
+              widget.onConvertToPersona!();
+            },
+          ),
+        StudioDialogBtn(
+          label: l.common_cancel,
+          onPressed: () => Navigator.pop(context),
+        ),
+        StudioDialogBtn(
+          key: const Key('world-commit'),
+          label: l.common_confirm,
+          tone: StudioDialogBtnTone.primary,
+          onPressed: _nameCtrl.text.trim().isEmpty ? null : _submit,
+        ),
+      ],
     );
   }
 }
@@ -1150,7 +1172,8 @@ class _TextStudioPromptModulesDialogState
                               final m = _modules[idx];
                               final selected = idx == _selectedIndex;
                               return InkWell(
-                                onTap: () => setState(() => _syncSelection(idx)),
+                                onTap: () =>
+                                    setState(() => _syncSelection(idx)),
                                 borderRadius: BorderRadius.circular(7),
                                 child: Container(
                                   padding: const EdgeInsets.fromLTRB(
@@ -1255,7 +1278,8 @@ class _TextStudioPromptModulesDialogState
                   ),
                   // 右侧选中模块编辑区
                   Expanded(
-                    child: _selectedIndex < 0 || _selectedIndex >= _modules.length
+                    child:
+                        _selectedIndex < 0 || _selectedIndex >= _modules.length
                         ? Center(
                             child: Padding(
                               padding: const EdgeInsets.all(24),
@@ -1521,10 +1545,7 @@ class _TextStudioRegexRuleDialogState extends State<TextStudioRegexRuleDialog> {
                 ),
               ),
               if (_regexError != null)
-                Text(
-                  _regexError!,
-                  style: UiText.mono(10.5, color: c.error),
-                ),
+                Text(_regexError!, style: UiText.mono(10.5, color: c.error)),
               _DialogFieldBlock(
                 label: '替换为（留空表示删除/隐藏）',
                 child: TextStudioInputField(
@@ -1547,14 +1568,14 @@ class _TextStudioRegexRuleDialogState extends State<TextStudioRegexRuleDialog> {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  _SelectablePill(
+                  UiFilterChip(
                     label: '忽略大小写',
                     selected: _caseInsensitive,
                     onTap: () =>
                         setState(() => _caseInsensitive = !_caseInsensitive),
                   ),
                   if (widget.activeStoryId != null)
-                    _SelectablePill(
+                    UiFilterChip(
                       label: '仅限当前故事',
                       selected: _scopeCurrentStoryOnly,
                       onTap: () => setState(
@@ -1851,43 +1872,6 @@ class _DialogFieldBlock extends StatelessWidget {
   }
 }
 
-class _SelectablePill extends StatelessWidget {
-  const _SelectablePill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(5),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: selected ? c.accent.withValues(alpha: .16) : c.control,
-          borderRadius: BorderRadius.circular(5),
-          border: Border.all(color: selected ? c.accent : c.border),
-        ),
-        child: Text(
-          label,
-          style: UiText.sans(
-            11,
-            weight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? c.accent : c.muted,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _InlineSegment<T> extends StatelessWidget {
   const _InlineSegment({
     required this.value,
@@ -1900,50 +1884,14 @@ class _InlineSegment<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: c.control,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        spacing: 2,
-        children: [
-          for (final item in items)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(item.$1),
-                child: Container(
-                  height: 26,
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: value == item.$1 ? c.raised : Colors.transparent,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    item.$2,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.sans(
-                      11,
-                      weight: value == item.$1
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                      color: value == item.$1 ? c.ink : c.muted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => UiSegmented<T>(
+    values: [for (final item in items) item.$1],
+    selected: value,
+    labelOf: (v) => items.firstWhere((e) => e.$1 == v).$2,
+    expand: true,
+    itemPadding: 4,
+    onChanged: onChanged,
+  );
 }
 
 typedef LoreCategoriesEditResult = ({
@@ -2112,311 +2060,242 @@ class _TextStudioLoreCategoriesDialogState
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
-    return Dialog(
+    return StudioDialogFrame(
       key: const Key('text-studio-lore-categories-dialog'),
-      backgroundColor: c.raised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.border),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 560),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 14, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Text(
-                          '管理世界书分类',
-                          style: UiText.sans(
-                            14.5,
-                            weight: FontWeight.w600,
-                            color: c.ink,
+      title: l.gwWorldType,
+      closeTooltip: l.common_close,
+      subtitle: widget.scopeTitle,
+      width: 460,
+      maxHeight: 580,
+      bodyPadding: EdgeInsets.zero,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+            child: Row(
+              spacing: 6,
+              children: [
+                Expanded(
+                  child: StudioTextField(
+                    key: const Key('lore-categories-add-input'),
+                    controller: _addCtrl,
+                    hint: '新建分类，如街区或组织',
+                    onSubmitted: (_) => _addCategory(),
+                  ),
+                ),
+                UiBtn(
+                  key: const Key('world-type-add'),
+                  onTap: _addCategory,
+                  tone: UiBtnTone.solid,
+                  children: [
+                    const UiGlyph(UiGlyphs.plus, size: 13),
+                    Text(l.common_add),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: _items.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 26,
+                    ),
+                    child: Text(
+                      '当前未设置任何分类，所有词条将归入「未分类」。',
+                      textAlign: TextAlign.center,
+                      style: UiText.sans(12, color: c.faint),
+                    ),
+                  )
+                : ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+                    itemCount: _items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    itemBuilder: (context, idx) {
+                      final name = _items[idx];
+                      final origin = _originByCurrent[name] ?? name;
+                      final count = widget.entryCounts[origin] ?? 0;
+                      final isEditing = _editingIndex == idx;
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.card,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: isEditing ? c.strong : c.border,
                           ),
                         ),
-                        Text(
-                          widget.scopeTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiText.sans(11, color: c.faint),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.close, size: 16, color: c.muted),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-            ),
-            Divider(height: 1, color: c.border),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
-              child: Row(
-                spacing: 6,
-                children: [
-                  Expanded(
-                    child: TextStudioInputField(
-                      key: const Key('lore-categories-add-input'),
-                      controller: _addCtrl,
-                      hint: '新建分类，如：PTQ特殊异常 / 收容协议',
-                      onSubmitted: (_) => _addCategory(),
-                    ),
-                  ),
-                  UiChipButton(
-                    height: 30,
-                    primary: true,
-                    onPressed: _addCategory,
-                    children: const [Icon(Icons.add, size: 13), Text('添加')],
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: _items.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 26,
-                      ),
-                      child: Text(
-                        '当前未设置任何分类，所有词条将归入「未分类」。',
-                        textAlign: TextAlign.center,
-                        style: UiText.sans(12, color: c.faint),
-                      ),
-                    )
-                  : ListView.separated(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
-                      itemCount: _items.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 6),
-                      itemBuilder: (context, idx) {
-                        final name = _items[idx];
-                        final origin = _originByCurrent[name] ?? name;
-                        final count = widget.entryCounts[origin] ?? 0;
-                        final isEditing = _editingIndex == idx;
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: c.card,
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(
-                              color: isEditing ? c.strong : c.border,
-                            ),
-                          ),
-                          child: Row(
-                            spacing: 6,
-                            children: [
-                              Tooltip(
-                                message: '点击更换该分类默认图标',
-                                child: InkWell(
-                                  key: Key('lore-category-icon-btn-$name'),
-                                  onTap: () async {
-                                    final currentIcon =
-                                        LorebookCategories.resolveCategoryIcon(
-                                          name,
-                                          customIcons: _categoryIcons,
-                                        );
-                                    final picked =
-                                        await showTextStudioIconPickerDialog(
-                                          context,
-                                          selected: _categoryIcons[name],
-                                          fallbackIcon: currentIcon,
-                                          title: '「$name」默认图标',
-                                        );
-                                    if (picked == null || !mounted) return;
-                                    setState(() {
-                                      if (picked.isEmpty) {
-                                        _categoryIcons.remove(name);
-                                      } else {
-                                        _categoryIcons[name] = picked;
-                                      }
-                                    });
-                                  },
-                                  borderRadius: BorderRadius.circular(5),
-                                  child: Container(
-                                    width: 24,
-                                    height: 24,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: _categoryIcons.containsKey(name)
-                                          ? c.raised
-                                          : c.control,
-                                      borderRadius: BorderRadius.circular(5),
-                                      border: Border.all(
-                                        color: _categoryIcons.containsKey(name)
-                                            ? c.strong
-                                            : c.border,
-                                      ),
-                                    ),
-                                    child: UiBlockIcon(
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            Tooltip(
+                              message: '点击更换该分类默认图标',
+                              child: InkWell(
+                                key: Key('lore-category-icon-btn-$name'),
+                                onTap: () async {
+                                  final currentIcon =
                                       LorebookCategories.resolveCategoryIcon(
                                         name,
                                         customIcons: _categoryIcons,
-                                      ),
-                                      size: 13.5,
+                                      );
+                                  final picked =
+                                      await showTextStudioIconPickerDialog(
+                                        context,
+                                        selected: _categoryIcons[name],
+                                        fallbackIcon: currentIcon,
+                                        title: '「$name」默认图标',
+                                      );
+                                  if (picked == null || !mounted) return;
+                                  setState(() {
+                                    if (picked.isEmpty) {
+                                      _categoryIcons.remove(name);
+                                    } else {
+                                      _categoryIcons[name] = picked;
+                                    }
+                                  });
+                                },
+                                borderRadius: BorderRadius.circular(5),
+                                child: Container(
+                                  width: 24,
+                                  height: 24,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: _categoryIcons.containsKey(name)
+                                        ? c.raised
+                                        : c.control,
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(
                                       color: _categoryIcons.containsKey(name)
-                                          ? c.ink
-                                          : c.muted,
+                                          ? c.strong
+                                          : c.border,
                                     ),
+                                  ),
+                                  child: UiBlockIcon(
+                                    LorebookCategories.resolveCategoryIcon(
+                                      name,
+                                      customIcons: _categoryIcons,
+                                    ),
+                                    size: 13.5,
+                                    color: _categoryIcons.containsKey(name)
+                                        ? c.ink
+                                        : c.muted,
                                   ),
                                 ),
                               ),
-                              if (isEditing)
-                                Expanded(
-                                  child: TextStudioInputField(
-                                    controller: _renameCtrl,
-                                    autofocus: true,
-                                    onSubmitted: (_) => _commitRename(idx),
-                                  ),
-                                )
-                              else
-                                Expanded(
-                                  child: Row(
-                                    spacing: 6,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: UiText.sans(
-                                            12.5,
-                                            weight: FontWeight.w500,
-                                            color: c.ink,
-                                          ),
+                            ),
+                            if (isEditing)
+                              Expanded(
+                                child: StudioTextField(
+                                  key: ValueKey('world-type-name-$idx'),
+                                  controller: _renameCtrl,
+                                  autofocus: true,
+                                  onSubmitted: (_) => _commitRename(idx),
+                                ),
+                              )
+                            else
+                              Expanded(
+                                child: Row(
+                                  spacing: 6,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: UiText.sans(
+                                          12.5,
+                                          weight: FontWeight.w500,
+                                          color: c.ink,
                                         ),
                                       ),
-                                      if (count > 0)
-                                        Text(
-                                          '$count 条',
-                                          style: UiText.mono(
-                                            10.5,
-                                            color: c.faint,
-                                          ),
+                                    ),
+                                    if (count > 0)
+                                      Text(
+                                        '$count 条',
+                                        style: UiText.mono(
+                                          10.5,
+                                          color: c.faint,
                                         ),
-                                    ],
-                                  ),
+                                      ),
+                                  ],
                                 ),
-                              if (isEditing)
-                                InkWell(
-                                  onTap: () => _commitRename(idx),
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4),
-                                    child: Icon(
-                                      Icons.check_rounded,
-                                      size: 15,
-                                      color: c.ink,
-                                    ),
-                                  ),
-                                )
-                              else ...[
-                                InkWell(
-                                  onTap: idx > 0 ? () => _move(idx, -1) : null,
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(3),
-                                    child: Icon(
-                                      Icons.keyboard_arrow_up_rounded,
-                                      size: 15,
-                                      color: idx > 0 ? c.muted : c.faint,
-                                    ),
-                                  ),
-                                ),
-                                InkWell(
-                                  onTap: idx < _items.length - 1
-                                      ? () => _move(idx, 1)
-                                      : null,
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(3),
-                                    child: Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      size: 15,
-                                      color: idx < _items.length - 1
-                                          ? c.muted
-                                          : c.faint,
-                                    ),
-                                  ),
-                                ),
-                                InkWell(
-                                  onTap: () => _startRename(idx),
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(3),
-                                    child: Icon(
-                                      Icons.edit_outlined,
-                                      size: 13.5,
-                                      color: c.muted,
-                                    ),
-                                  ),
-                                ),
-                                InkWell(
-                                  onTap: () => _deleteAt(idx),
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(3),
-                                    child: Icon(
-                                      Icons.delete_outline,
-                                      size: 14,
-                                      color: c.muted,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              ),
+                            if (isEditing)
+                              UiIconBox(
+                                key: ValueKey('world-type-ok-$idx'),
+                                glyph: UiGlyphs.check,
+                                tooltip: l.common_confirm,
+                                onTap: () => _commitRename(idx),
+                              )
+                            else ...[
+                              UiIconBox(
+                                size: 25,
+                                glyph: UiGlyphs.chevronUp,
+                                tooltip: '上移',
+                                onTap: idx > 0 ? () => _move(idx, -1) : null,
+                              ),
+                              UiIconBox(
+                                size: 25,
+                                glyph: UiGlyphs.chevronDown,
+                                tooltip: '下移',
+                                onTap: idx < _items.length - 1
+                                    ? () => _move(idx, 1)
+                                    : null,
+                              ),
+                              UiIconBox(
+                                key: ValueKey('world-type-edit-$idx'),
+                                size: 25,
+                                glyph: UiGlyphs.pencil,
+                                tooltip: l.common_edit,
+                                onTap: () => _startRename(idx),
+                              ),
+                              UiIconBox(
+                                key: ValueKey('world-type-remove-$idx'),
+                                size: 25,
+                                glyph: UiGlyphs.trash,
+                                tooltip: l.common_delete,
+                                onTap: () => _deleteAt(idx),
+                              ),
                             ],
-                          ),
-                        );
-                      },
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 2, 18, 8),
-              child: Text(
-                '删除分类不会删除词条，原词条将自动归入「未分类」。',
-                style: UiText.sans(10.5, color: c.faint),
-              ),
-            ),
-            Divider(height: 1, color: c.border),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
-              child: Row(
-                children: [
-                  UiChipButton(
-                    onPressed: _restoreDefaults,
-                    children: const [Text('补回默认分类')],
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                  const Spacer(),
-                  UiChipButton(
-                    onPressed: () => Navigator.pop(context),
-                    children: [Text(l.common_cancel)],
-                  ),
-                  const SizedBox(width: 8),
-                  UiChipButton(
-                    primary: true,
-                    onPressed: _save,
-                    children: [Text(l.common_confirm)],
-                  ),
-                ],
-              ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 2, 18, 8),
+            child: Text(
+              '删除分类不会删除词条，原词条将自动归入「未分类」。',
+              style: UiText.sans(10.5, color: c.faint),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+      actions: [
+        StudioDialogBtn(
+          onPressed: _restoreDefaults,
+          label: '补回默认分类',
+          tone: StudioDialogBtnTone.ghost,
+        ),
+        StudioDialogBtn(
+          onPressed: () => Navigator.pop(context),
+          label: l.common_cancel,
+        ),
+        StudioDialogBtn(
+          key: const Key('world-types-ok'),
+          onPressed: _save,
+          label: l.common_confirm,
+          tone: StudioDialogBtnTone.primary,
+        ),
+      ],
     );
   }
 }
@@ -2620,7 +2499,7 @@ class _TextStudioIconPickerDialogState
                 runSpacing: 5,
                 children: [
                   for (final tab in _tabs)
-                    _SelectablePill(
+                    UiFilterChip(
                       label: tab.$2,
                       selected: _activeTab == tab.$1,
                       onTap: () => setState(() => _activeTab = tab.$1),
@@ -2652,10 +2531,14 @@ class _TextStudioIconPickerDialogState
                       child: Container(
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: isSelected ? c.card : c.control.withValues(alpha: .55),
+                          color: isSelected
+                              ? c.card
+                              : c.control.withValues(alpha: .55),
                           borderRadius: BorderRadius.circular(7),
                           border: Border.all(
-                            color: isSelected ? c.ink : c.border.withValues(alpha: .6),
+                            color: isSelected
+                                ? c.ink
+                                : c.border.withValues(alpha: .6),
                             width: isSelected ? 1.3 : 1,
                           ),
                         ),
@@ -2797,7 +2680,11 @@ class _TextStudioFolderDialogState extends State<TextStudioFolderDialog> {
                               ),
                             ),
                             child: hasCustomIcon
-                                ? UiBlockIcon(_iconName!, size: 16, color: c.ink)
+                                ? UiBlockIcon(
+                                    _iconName!,
+                                    size: 16,
+                                    color: c.ink,
+                                  )
                                 : Icon(
                                     Icons.folder_outlined,
                                     size: 16,

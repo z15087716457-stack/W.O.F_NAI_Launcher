@@ -9,6 +9,3438 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get gwRules => '玩法与规则';
+
+  @override
+  String get gwStats => '数值';
+
+  @override
+  String get gwStat => '数值名称';
+
+  @override
+  String get gwInitial => '初始值';
+
+  @override
+  String get gwLower => '下限';
+
+  @override
+  String get gwUpper => '上限';
+
+  @override
+  String get gwDecimals => '小数位';
+
+  @override
+  String get gwVisible => '玩家可见';
+
+  @override
+  String get gwEvents => '定时事件';
+
+  @override
+  String get gwStartTime => '起始时刻（分钟）';
+
+  @override
+  String get gwMinute => '触发时刻（分钟）';
+
+  @override
+  String get gwPriority => '优先级';
+
+  @override
+  String get gwMessage => '事件描述';
+
+  @override
+  String get gwCost => '耗时（分钟）';
+
+  @override
+  String get gwEffects => '条件与变化';
+
+  @override
+  String get gwAtLeast => '至少';
+
+  @override
+  String get gwAtMost => '至多';
+
+  @override
+  String get gwSetValue => '设为';
+
+  @override
+  String get gwChange => '增减';
+
+  @override
+  String get gwDie => '骰子面数';
+
+  @override
+  String get gwInvalid => '请检查名称、取值范围和时间';
+
+  @override
+  String get gwLocked => '条件未满足';
+
+  @override
+  String get gwTimeHelp => '按游戏内分钟推进，同一时刻优先级高的先触发。';
+
+  @override
+  String get gwNewStat => '添加数值';
+
+  @override
+  String get gwNewEvent => '添加事件';
+
+  @override
+  String get gwRuleHelp => '先检查条件，再设值、增减，最后加上掷骰结果。留空的字段不参与计算。';
+
+  @override
+  String get gwMap => '星轨';
+
+  @override
+  String get gwList => '路线列表';
+
+  @override
+  String get gwSkin => '星轨外观';
+
+  @override
+  String get gwFolds => '折叠连续经历';
+
+  @override
+  String get gwUnfold => '展开全部';
+
+  @override
+  String get gwSkinInvalid => '无法读取星轨外观文件';
+
+  @override
+  String get gwSkinWrite => '未能保存星轨外观';
+
+  @override
+  String get gwDirection => '生长方向';
+
+  @override
+  String get gwMarkers => '星点';
+
+  @override
+  String get gwLocate => '定位所选位置';
+
+  @override
+  String get gwNewPanel => '添加面板';
+
+  @override
+  String get gwPanel => '面板';
+
+  @override
+  String get gwStay => '留在当前页';
+
+  @override
+  String get gwPanelHelp => '选择面板上的数值。所有页面共用同一份进度。';
+
+  @override
+  String get gwDock => '停靠侧栏';
+
+  @override
+  String get gwFloat => '浮动面板';
+
+  @override
+  String get gwInline => '嵌入主画面';
+
+  @override
+  String get gwShowAction => '显示操作';
+
+  @override
+  String get gwHideAction => '隐藏操作';
+
+  @override
+  String get gwAppearance => '面板布局';
+
+  @override
+  String get gwPanelName => '面板名称';
+
+  @override
+  String get gwMove => '拖动面板';
+
+  @override
+  String get gwNoPanelBody => '可选，向玩家介绍这块面板';
+
+  @override
+  String get gwImportPage => '导入项目文件';
+
+  @override
+  String get gwExportPage => '导出项目文件';
+
+  @override
+  String get gwPageEditor => '制作界面';
+
+  @override
+  String get gwPageHint => '打开制作界面或试玩时才运行本地脚本。导出包含制作代码和当前设定，不含私人笔记与存档。';
+
+  @override
+  String get gwPageFailed => '页面运行失败，请检查项目脚本';
+
+  @override
+  String get gwPageTimeout => '脚本超时，已停止本次操作';
+
+  @override
+  String get gwPageRejected => '操作未保存，请重新打开';
+
+  @override
+  String get gwPageFileError => '无法读写项目文件，请检查文件格式或路径';
+
+  @override
+  String get gwPageUndo => '撤销上次设定';
+
+  @override
+  String get gwPagePlatform => '自定义页面目前仅支持 Windows';
+
+  @override
+  String get gwPageSource => '编辑项目文件';
+
+  @override
+  String get gwDesigner => '游戏设计师';
+
+  @override
+  String get gwDesignerHello => '一起做个怎样的游戏？';
+
+  @override
+  String get gwDesignerHint => '可以从一句设想开始，也可以直接改当前页面。';
+
+  @override
+  String get gwPlan => '商量玩法';
+
+  @override
+  String get gwPlanHint => '先聊玩家能做什么';
+
+  @override
+  String get gwPlanAsk => '先看项目和资料，和我讨论一个值得试玩的核心玩法，暂时别改稿。';
+
+  @override
+  String get gwTrial => '检查与试跑';
+
+  @override
+  String get gwTrialHint => '找出断路，验证关键操作';
+
+  @override
+  String get gwTrialAsk => '检查当前草稿，实际试跑一条关键路径。分开说清楚验证过的操作和仍未覆盖的部分。';
+
+  @override
+  String get gwDesign => '设计师';
+
+  @override
+  String get gwDesignChanges => '设计变更';
+
+  @override
+  String get gwDesignUndo => '撤销这次修改';
+
+  @override
+  String get gwDesignNoUndo => '还没有设计师修改记录';
+
+  @override
+  String get gwDesignManual => '这些内容后来改过，已保留你的修改';
+
+  @override
+  String get gwCheck => '游戏检查';
+
+  @override
+  String get gwUnreachable => '未连接';
+
+  @override
+  String get gwIncomplete => '待补全';
+
+  @override
+  String get gwManagePages => '整理页面';
+
+  @override
+  String get gwPageName => '页面名称';
+
+  @override
+  String get gwHidePage => '从侧栏隐藏';
+
+  @override
+  String get gwShowPage => '显示到侧栏';
+
+  @override
+  String get gwBlank => '空白项目';
+
+  @override
+  String get gwNewConcept => '想创造怎样的世界？';
+
+  @override
+  String get gwNewPrompt => '一句话描述游戏，或放入小说、世界书和角色图…';
+
+  @override
+  String get gwDraft => '建立草案';
+
+  @override
+  String get gwCoDesign => '共同设计';
+
+  @override
+  String get gwDelegate => '委托设计';
+
+  @override
+  String get gwBlind => '不剧透制作';
+
+  @override
+  String get gwReference => '添加参考资料';
+
+  @override
+  String get gwDocuments => '参考资料';
+
+  @override
+  String get gwAddDoc => '新建文档';
+
+  @override
+  String get gwTemplate => '也可以从这里开始';
+
+  @override
+  String get gwMemory => '设计备忘';
+
+  @override
+  String get gwNoModel => '请先在设计师面板选择模型，设想已保留';
+
+  @override
+  String get gwInspectHint => '这里仅检查连接和必填项。实际效果请试玩确认。';
+
+  @override
+  String get gwDesignHistory => '上次设计修改';
+
+  @override
+  String get gwBasic => '基础字段';
+
+  @override
+  String get gwBasicHint => '直接修改设定。保存后从新试玩生效。';
+
+  @override
+  String get gwFieldError => '请检查标记的数值';
+
+  @override
+  String get gwGraph => '剧情图';
+
+  @override
+  String get gwSearchScenes => '查找场景、正文或选项';
+
+  @override
+  String get gwFit => '显示全图';
+
+  @override
+  String get gwZoomIn => '放大';
+
+  @override
+  String get gwZoomOut => '缩小';
+
+  @override
+  String get gwReveal => '查看内容';
+
+  @override
+  String get gwConceal => '重新隐藏';
+
+  @override
+  String get gwOnDemand => '资料按需读取';
+
+  @override
+  String get gwEntryHint => '先从资料整理出一个可试玩的开场。';
+
+  @override
+  String get gwTeamHint => '请先讨论玩法，等我确认后制作。';
+
+  @override
+  String get gwOwnHint => '请直接制作可试玩版本，检查并试跑。';
+
+  @override
+  String get gwBlindHint => '不要剧透，隐藏未知人物、剧情和结局。';
+
+  @override
+  String get gwBriefSaved => '已保存到自由资料区';
+
+  @override
+  String get gwSettingsSaved => '设定已应用';
+
+  @override
+  String get gwPlayPreview => '从头试玩';
+
+  @override
+  String get gwContinuePreview => '继续试玩';
+
+  @override
+  String get gwPlayScene => '从这一幕试玩';
+
+  @override
+  String get gwTryPast => '往期试玩';
+
+  @override
+  String get gwFeedbackHint => '哪里不对，预期会发生什么？';
+
+  @override
+  String get gwReplay => '在副本中复测';
+
+  @override
+  String get gwSimulate => '批量模拟';
+
+  @override
+  String get gwRuns => '模拟局数';
+
+  @override
+  String get gwBlocked => '受阻';
+
+  @override
+  String get gwMaySpoil => '包含未探索的内容';
+
+  @override
+  String get gwIndependent => '试玩进度独立保存';
+
+  @override
+  String get rpGames => '本线玩法';
+
+  @override
+  String get rpMakeGame => '设计玩法';
+
+  @override
+  String get rpGameHint => '从工坊选择一份可玩的草稿，或给这段对话设计自己的玩法。';
+
+  @override
+  String get rpGameAllow => '只在本线启用';
+
+  @override
+  String get rpGameScope => '使用当前草稿的副本。操作和公开结果会记入这条世界线，并随下一轮对话发给主持人。';
+
+  @override
+  String get rpGameStop => '停用玩法';
+
+  @override
+  String get rpGameStarted => '已启用';
+
+  @override
+  String get rpGameStopped => '已停用';
+
+  @override
+  String get rpGameReturn => '回到对话';
+
+  @override
+  String get rpGameError => '玩法未能启动，原进度已保留。可以回工坊检查。';
+
+  @override
+  String get rpGameElsewhere => '进度已变化，请重新打开本线玩法。';
+
+  @override
+  String get rpGameOpening => '对话专属';
+
+  @override
+  String get gwTeam => '临时协作';
+
+  @override
+  String get gwBudget => '可用请求次数';
+
+  @override
+  String get gwParallel => '最多同时进行';
+
+  @override
+  String get gwTeamHelp => '仅限本项目、本次启动。助手只读指定片段，每项用一次请求。费用以所选服务为准。';
+
+  @override
+  String get gwAuthorize => '允许协作';
+
+  @override
+  String get gwRevoke => '停止并撤销授权';
+
+  @override
+  String get gwConsumed => '已发起';
+
+  @override
+  String get gwLeft => '剩余';
+
+  @override
+  String get gwActive => '执行中';
+
+  @override
+  String get gwRole => '剧情推演';
+
+  @override
+  String get gwFixed => '严格剧本';
+
+  @override
+  String get gwGuided => '部分开放';
+
+  @override
+  String get gwFree => '自由推演';
+
+  @override
+  String get gwRoleHint => '在标准 RP 启用此玩法后生效。独立离线游玩只走本地规则。';
+
+  @override
+  String get gwRoleBrief => '主持人可见的设定与边界';
+
+  @override
+  String get gwKnownEnds => '预设结局，每行一个';
+
+  @override
+  String get gwExtraEnds => '允许出现新结局';
+
+  @override
+  String get gwCue => '幕后导演';
+
+  @override
+  String get gwCueHelp => '玩家授权后，输入命中触发词且条件满足时才会请求导演。每条路线每词至多一次。';
+
+  @override
+  String get gwCueNotes => '只给导演的幕后计划';
+
+  @override
+  String get gwCuePermit => '允许导演使用当前主持人模型。每个触发词至多一次额外请求，费用按服务计算。';
+
+  @override
+  String get gwCueUnavailable => '导演未返回可用结果，本次沿用原有剧情。';
+
+  @override
+  String get gwEnding => '本线结局';
+
+  @override
+  String get gwCueKey => '如听录音';
+
+  @override
+  String get gwCueLines => '主持人可见的变化，每行一个';
+
+  @override
+  String get gwCueNew => '添加触发条件';
+
+  @override
+  String get gwCueCheck => '触发词不能重复，每条至少填写一种可见变化。';
+
+  @override
+  String get gwRoleOff => '跟随原对话';
+
+  @override
+  String get gwHostRequired => '需要主持人模型';
+
+  @override
+  String get gwHostOptional => '可选主持人模型';
+
+  @override
+  String get gwHostMode => '标准 RP';
+
+  @override
+  String get gwLocalMode => '离线游玩';
+
+  @override
+  String get gwHostStart => '与主持人开局';
+
+  @override
+  String get gwHostReady => '开局只载入游戏，发送行动后才调用当前主持人模型。';
+
+  @override
+  String get gwHostHint => '由主持人推进剧情，离线仍可查看已有记录。';
+
+  @override
+  String get gwArt => '美术委托';
+
+  @override
+  String get gwCommission => '新建委托';
+
+  @override
+  String get gwArtName => '素材名称';
+
+  @override
+  String get gwArtTarget => '使用场景';
+
+  @override
+  String get gwArtNote => '画面要求、构图和留白';
+
+  @override
+  String get gwArtSubmit => '交稿';
+
+  @override
+  String get gwArtSent => '已交稿';
+
+  @override
+  String get gwArtApplied => '已采用';
+
+  @override
+  String get gwArtCurrent => '用当前图';
+
+  @override
+  String get gwArtPick => '本地选图';
+
+  @override
+  String get gwArtCompare => '对照试装';
+
+  @override
+  String get gwArtClose => '结束委托';
+
+  @override
+  String get gwArtCancelHint => '移除这张委托卡和候选记录，已采用的素材会保留。';
+
+  @override
+  String get gwArtApply => '采用到项目';
+
+  @override
+  String get gwArtRestore => '重新交付';
+
+  @override
+  String get gwArtDrafts => '候选图';
+
+  @override
+  String get gwArtDrop => '拖入图片或选择文件';
+
+  @override
+  String get gwArtRef => '设为参考';
+
+  @override
+  String get gwArtUnref => '取消参考';
+
+  @override
+  String get gwArtNext => '到生图页';
+
+  @override
+  String get gwArtWorkshop => '回到项目';
+
+  @override
+  String get gwArtKeep => '加入这批';
+
+  @override
+  String get gwArtTray => '从生图历史或图库拖到委托卡，也可从本地选图。';
+
+  @override
+  String get gwArtUsage => '选择或添加参考，不会修改生图参数。';
+
+  @override
+  String get gwArtRefImages => '参考图';
+
+  @override
+  String get gwArtCover => '封面';
+
+  @override
+  String get gwArtBanner => '横幅';
+
+  @override
+  String get gwArtLogo => '标志';
+
+  @override
+  String get gwArtBackground => '场景背景';
+
+  @override
+  String get gwArtPortrait => '角色立绘';
+
+  @override
+  String get gwArtExpression => '表情差分';
+
+  @override
+  String get gwArtStyle => '画风参考';
+
+  @override
+  String get gwArtOther => '项目素材';
+
+  @override
+  String get gwArtTrans => '透明底，保留完整画布';
+
+  @override
+  String get gwArtNoTarget => '场景不存在，重新选择委托对象。';
+
+  @override
+  String get gwArtOld => '正在使用';
+
+  @override
+  String get gwArtPreview => '试装';
+
+  @override
+  String get gwArtWidth => '宽度';
+
+  @override
+  String get gwArtHeight => '高度';
+
+  @override
+  String get rpPhoto => '画下这一幕';
+
+  @override
+  String get rpStill => '配图';
+
+  @override
+  String get rpPhotoMoment => '取景';
+
+  @override
+  String get rpPhotoAsk => '请画师构图';
+
+  @override
+  String get rpPhotoInvite => '可配图';
+
+  @override
+  String get rpPhotoSuggested => '显示画面推荐';
+
+  @override
+  String get rpPhotoRequest => '建立配图委托';
+
+  @override
+  String get rpPhotoModel => '一次模型请求，只发送取景内容，不出图。';
+
+  @override
+  String get rpPhotoPick => '按选中顺序采纳';
+
+  @override
+  String get rpPhotoIntro => '可直接选图，或写下想画的瞬间。';
+
+  @override
+  String get rpPhotoSave => '保留候选';
+
+  @override
+  String get rpPhotoWaiting => '正在构图';
+
+  @override
+  String get rpPhotoAdd => '本地添加';
+
+  @override
+  String get rpPhotoSelect => '点选图片调整顺序，原稿保留。';
+
+  @override
+  String get rpPhotoDiscard => '移除候选';
+
+  @override
+  String get rpPhotoProject => '存入项目';
+
+  @override
+  String get rpPhotoCopy => '复制构图';
+
+  @override
+  String get gwSoundLab => '声音与演出';
+
+  @override
+  String get gwAudioAmb => '环境循环';
+
+  @override
+  String get gwAudioFx => '进场音效';
+
+  @override
+  String get gwAudioVoice => '对白录音';
+
+  @override
+  String get gwAudioMusic => '背景音乐';
+
+  @override
+  String get gwAudioRemove => '解除关联';
+
+  @override
+  String get gwAudioPick => '选择本地音频';
+
+  @override
+  String get gwAudioPreview => '单独试演';
+
+  @override
+  String get gwAudioMissing => '音频不可用，正文仍可阅读';
+
+  @override
+  String get gwAudioMuted => '已静音';
+
+  @override
+  String get gwAudioMute => '静音';
+
+  @override
+  String get gwAudioWake => '恢复声音';
+
+  @override
+  String get gwAudioStop => '跳过演出';
+
+  @override
+  String get gwAudioRepeat => '重听';
+
+  @override
+  String get gwAudioSpeech => '系统朗读';
+
+  @override
+  String get gwAudioVoiceHint => '优先播放录音。朗读仅使用设备上的语音。';
+
+  @override
+  String get gwAudioIntro => '声音随场景保存。试演不会推进游戏。';
+
+  @override
+  String get wlBy => '署名';
+
+  @override
+  String get wlSubtitle => '副标题';
+
+  @override
+  String get wlAbout => '作品简介';
+
+  @override
+  String get wlPreset => '装帧样式';
+
+  @override
+  String get wlRecentTab => '最近';
+
+  @override
+  String get wlOrder => '上架顺序';
+
+  @override
+  String get wlLength => '篇幅';
+
+  @override
+  String get wlMoreChapters => '全部章节';
+
+  @override
+  String get wlBookCount => '本书';
+
+  @override
+  String get wlGameCount => '部作品';
+
+  @override
+  String get gwIntro => '项目概览';
+
+  @override
+  String get gwEditIntro => '编辑概览';
+
+  @override
+  String get gwDeskTools => '项目设置';
+
+  @override
+  String get gwBlankPage => '添加制作页';
+
+  @override
+  String get gwDeskFocus => '收起项目栏';
+
+  @override
+  String get gwDeskExpand => '展开项目栏';
+
+  @override
+  String get gwFind => '搜索项目';
+
+  @override
+  String get gwWelcome => '新建游戏项目';
+
+  @override
+  String get gwControls => '制作工具';
+
+  @override
+  String get gwSections => '制作页';
+
+  @override
+  String get gwViews => '玩家面板';
+
+  @override
+  String get gwCover => '封面与横幅';
+
+  @override
+  String get gwStoryFlow => '剧情脉络';
+
+  @override
+  String get gwMediaAssets => '素材';
+
+  @override
+  String get gwBuild => '制作版本';
+
+  @override
+  String get gwHiddenStart => '已隐藏未探索的内容';
+
+  @override
+  String get gwStartStory => '开场剧本';
+
+  @override
+  String get gwAddScene => '新建场景';
+
+  @override
+  String get gwPlot => '剧情与结局';
+
+  @override
+  String get gwScenes => '场景列表';
+
+  @override
+  String get gwOptions => '玩家选择';
+
+  @override
+  String get gwEditScene => '编辑场景';
+
+  @override
+  String get gwReadScene => '预览画面';
+
+  @override
+  String get gwGoGraph => '返回剧情图';
+
+  @override
+  String get gwNoOptions => '本幕结束';
+
+  @override
+  String get gwNoDestination => '未指定去向';
+
+  @override
+  String get gwNextOption => '下一项匹配';
+
+  @override
+  String get gwPageCount => '个场景';
+
+  @override
+  String get gwEndCount => '个结局';
+
+  @override
+  String get gwPathCount => '个选择';
+
+  @override
+  String get gwChain => '分支图';
+
+  @override
+  String get gwReturnDesk => '返回工坊';
+
+  @override
+  String get gwExpandScene => '查看原图';
+
+  @override
+  String get gwTextView => '阅读模式';
+
+  @override
+  String get gwStageView => '沉浸模式';
+
+  @override
+  String get gwNarration => '场景正文';
+
+  @override
+  String get gwHistoryAt => '回到当前进度';
+
+  @override
+  String get gwStep => '步长';
+
+  @override
+  String get gwBind => '可调数值';
+
+  @override
+  String get gwStatDisplay => '仅展示';
+
+  @override
+  String get gwShownIn => '显示场景';
+
+  @override
+  String get gwAnyScene => '所有场景';
+
+  @override
+  String get gwGlyph => '面板图标';
+
+  @override
+  String get gwMarkDevice => '设备';
+
+  @override
+  String get gwMarkJournal => '日志';
+
+  @override
+  String get gwMarkBox => '物品';
+
+  @override
+  String get gwMarkClock => '时钟';
+
+  @override
+  String get gwMarkMap => '地图';
+
+  @override
+  String get gwMarkActor => '人物';
+
+  @override
+  String get gwAdjustHelp => '仅可绑定有上下限、对玩家可见的数值。';
+
+  @override
+  String get gwStepUp => '增加';
+
+  @override
+  String get gwStepDown => '减少';
+
+  @override
+  String get gwEditTemplate => '面板模板';
+
+  @override
+  String get gwSaveTemplate => '存为模板';
+
+  @override
+  String get gwChooseTemplate => '从模板添加';
+
+  @override
+  String get gwTemplateValues => '重新绑定数值';
+
+  @override
+  String get gwTemplateReady => '已保存面板模板';
+
+  @override
+  String get gwTemplatePick => '请选择绑定对象';
+
+  @override
+  String get gwNewSessionRules => '修改适用于新局，已有进度保留原规则。';
+
+  @override
+  String get gwPrevPage => '上一页';
+
+  @override
+  String get gwNextPage => '下一页';
+
+  @override
+  String get gwArtEnlarge => '放大预览';
+
+  @override
+  String get gwArtArrange => '画面说明';
+
+  @override
+  String get gwArtEdit => '调整委托';
+
+  @override
+  String get gwArtStage => '合成预览';
+
+  @override
+  String get gwArtPrompt => '复制画面要求';
+
+  @override
+  String get gwArtNeutral => '仅看委托';
+
+  @override
+  String get gwArtUnveil => '查看这张委托';
+
+  @override
+  String get gwAddTrack => '添加音轨';
+
+  @override
+  String get gwAudioSolo => '单轨试听';
+
+  @override
+  String get gwReplaceTrack => '更换音轨';
+
+  @override
+  String get gwTakeOver => '接管试玩';
+
+  @override
+  String get gwHandoff => '交给设计师';
+
+  @override
+  String get gwTryPause => '暂停试玩';
+
+  @override
+  String get gwObserve => '旁观中';
+
+  @override
+  String get gwTryGoal => '这次想测试什么？';
+
+  @override
+  String get gwPreviewPoint => '框选出问题的区域，或点选控件';
+
+  @override
+  String get gwPreviewIssue => '问题记录';
+
+  @override
+  String get gwPreviewEmpty => '还没有试玩记录';
+
+  @override
+  String get gwPreviewTrace => '查看操作';
+
+  @override
+  String get gwPreviewReplayed => '已回到问题发生前';
+
+  @override
+  String get gwPreviewMismatch => '玩法已更改，已停在相符的最后一步';
+
+  @override
+  String get gwPreviewFlag => '标记问题';
+
+  @override
+  String get gwPreviewSummary => '试玩报告';
+
+  @override
+  String get gwPreviewSession => '独立试玩';
+
+  @override
+  String get gwPreviewOrigin => '基于制作版本';
+
+  @override
+  String get gwPreviewFrozen => '画面和操作已暂停';
+
+  @override
+  String get gwTryHandoffHint => '把本次试玩和目标交给设计师，随时可以接管。';
+
+  @override
+  String get gwTrialSend => '提交反馈';
+
+  @override
+  String get gwTrialFixed => '复测通过';
+
+  @override
+  String get gwTrialRetry => '仍有问题';
+
+  @override
+  String get gwTrialIncomplete => '部分路径未验证';
+
+  @override
+  String get gwTrialSteps => '每局步数';
+
+  @override
+  String get gwTrialReach => '已到达';
+
+  @override
+  String get gwTrialSave => '读档检查';
+
+  @override
+  String get gwTrialHold => '等待接管';
+
+  @override
+  String get gwTrialIssueSaved => '已记到试玩报告';
+
+  @override
+  String get gwImageDeskTitle => '这一幕该怎么画？';
+
+  @override
+  String get gwImageDeskHint => '一起定构图、光线和角色差分，选好图再交稿。';
+
+  @override
+  String get gwImageBrief => '规划素材';
+
+  @override
+  String get gwImageBriefHint => '整理用途、尺寸和构图';
+
+  @override
+  String get gwImageBriefAsk =>
+      '先读取项目、当前焦点和现有委托。根据场景整理这次要画的内容，说明尺寸、透明区域与画面构图。不要重复派单，不要生成图片。';
+
+  @override
+  String get gwImageCheck => '检查交稿';
+
+  @override
+  String get gwImageCheckHint => '核对场景与素材绑定';
+
+  @override
+  String get gwImageCheckAsk =>
+      '按当前项目核对已交稿的委托与实际场景引用，指出尚未采用和缺件的地方。遵守项目的不剧透约定。先不要修改。';
+
+  @override
+  String get gwTryDeskTitle => '一起试试这段玩法';
+
+  @override
+  String get gwTryDeskHint => '查看这局的目标与反馈。接管后可随时暂停。';
+
+  @override
+  String get gwTryDeskAsk =>
+      '读取当前试玩的目标和反馈。在我交接后，用实际玩家操作验证目标，停在问题处。汇报已走过的路径和仍未验证的部分。';
+
+  @override
+  String get gwRouteName => '路线名';
+
+  @override
+  String get gwRenameRoute => '修改路线名';
+
+  @override
+  String get gwRouteCount => '条路线';
+
+  @override
+  String get gwVisited => '个足迹';
+
+  @override
+  String get gwRoutePrev => '上一步';
+
+  @override
+  String get gwRouteNext => '下一步';
+
+  @override
+  String get gwTrail => '沿途画册';
+
+  @override
+  String get gwHideLabels => '隐藏文字';
+
+  @override
+  String get gwShowLabels => '显示文字';
+
+  @override
+  String get gwMainRoute => '起点';
+
+  @override
+  String get gwForkPoint => '回到分叉点';
+
+  @override
+  String get gwRouteSave => '标记此处';
+
+  @override
+  String get gwArchived => '手动存档';
+
+  @override
+  String get gwClearMark => '移除标记';
+
+  @override
+  String get rpBeginHere => '故事从哪里开始？';
+
+  @override
+  String get rpBeginCompact => '从哪里开始？';
+
+  @override
+  String get rpInspector => '侧栏';
+
+  @override
+  String get rpMoveOut => '移出文件夹';
+
+  @override
+  String get rpNewFolder => '新建记录文件夹';
+
+  @override
+  String get rpHero => '主角';
+
+  @override
+  String get rpNobody => '不绑定主角';
+
+  @override
+  String get rpTicket => '明日船票';
+
+  @override
+  String get rpInn => '午夜旅店';
+
+  @override
+  String get rpLetter => '两封信';
+
+  @override
+  String get rpTicketStart => '我在渡口醒来，手里攥着一张明天的船票。';
+
+  @override
+  String get rpInnStart => '午夜，我接手了一间只有下雪时才会开门的旅店。';
+
+  @override
+  String get rpLetterStart => '我收到了两封笔迹相同的信，一封请我赴约，另一封求我别去。';
+
+  @override
+  String get rpBindTitle => '选择主角';
+
+  @override
+  String get rpBindHint => '用角色档案开始这段冒险';
+
+  @override
+  String get rpCurrentLead => '当前主角';
+
+  @override
+  String get rpPanelHint => '物品、线索和状态会在冒险中出现。';
+
+  @override
+  String get gwInspectLocal => '本地检查';
+
+  @override
+  String get gwInspectScene => '直接试演只检查这一幕，无法证明从开局可到达。';
+
+  @override
+  String get gwInspectChanged => '草稿已更新，需复测';
+
+  @override
+  String get gwInspectScope => '实机点击、声音和画面需另行确认。';
+
+  @override
+  String get gwInspectPath => '最短已知路径';
+
+  @override
+  String get gwInspectNoRun => '尚未演练';
+
+  @override
+  String get gwInspectRoll => '随机选择';
+
+  @override
+  String get gwInspectBranch => '优先探索';
+
+  @override
+  String get gwInspectFirst => '首个可用选项';
+
+  @override
+  String get gwInspectSeed => '起始种子';
+
+  @override
+  String get gwInspectUnseen => '尚未走过';
+
+  @override
+  String get gwInspectPrevious => '上次同条件';
+
+  @override
+  String get gwInspectBlind => '盲玩';
+
+  @override
+  String get gwInspectBlindHelp => '独立玩家只会看到当前画面中的文字与选项。每步使用一次已授权的模型请求。';
+
+  @override
+  String get gwInspectContext => '查看当前项目的试玩记录和目标，按我的备注处理。先在副本中复现问题，保留我的进度。';
+
+  @override
+  String get gwInspectControl => '读取我交接的试玩，按当前目标操作，到指定位置暂停，等我接管。';
+
+  @override
+  String get gwInspectMissing => '检查缺失的素材与入口';
+
+  @override
+  String get gwInspectPathHint => '从开局按当前条件验证。未走过的路线仍可能到达。';
+
+  @override
+  String get gwInspectCard => '试玩选项';
+
+  @override
+  String get gwCheckSummary => '检查结果';
+
+  @override
+  String get gwCheckLinks => '场景连接';
+
+  @override
+  String get gwCheckAssets => '视听素材';
+
+  @override
+  String get gwCheckValid => '连接正常';
+
+  @override
+  String get gwCheckLocked => '按当前规则，条件始终无法满足';
+
+  @override
+  String get gwCheckGoal => '走到结局';
+
+  @override
+  String get gwCheckReveal => '展开下一条';
+
+  @override
+  String get gwCheckStart => '开始模拟';
+
+  @override
+  String get gwCheckLook => '开始盲玩';
+
+  @override
+  String get gwCheckControl => '调整控件';
+
+  @override
+  String get gwCheckForecast => '终局数值';
+
+  @override
+  String get gwCheckSpan => '范围';
+
+  @override
+  String get gwCheckMean => '平均';
+
+  @override
+  String get gwCheckCustom => '用试玩验证自定义界面与操作';
+
+  @override
+  String get gwCheckRest => '尚未结束';
+
+  @override
+  String get gwCheckReplay => '按这条路线复测';
+
+  @override
+  String get gwPendingFeedback => '反馈已保存，发送后设计师会收到。';
+
+  @override
+  String get gwPendingGoal => '在对话中发送目标，设计师就能开始试玩。';
+
+  @override
+  String get gwShareTitle => '分享游戏';
+
+  @override
+  String get gwShareWrite => '保存游戏包';
+
+  @override
+  String get gwShareCredit => '作者署名（可选）';
+
+  @override
+  String get gwShareReceive => '导入游戏包';
+
+  @override
+  String get gwShareNew => '加入游戏库';
+
+  @override
+  String get gwShareLaunch => '加入并开始';
+
+  @override
+  String get gwSharePatch => '安装新版';
+
+  @override
+  String get gwShareReplay => '查看游戏';
+
+  @override
+  String get gwShareReady => '已在游戏库中';
+
+  @override
+  String get gwShareOwner => '这部作品由本机制作，请从工坊更新。';
+
+  @override
+  String get gwShareUpgrade => '新开局将使用新版，已有存档保留原版本。';
+
+  @override
+  String get gwShareOlder => '游戏库已有更新版本，保留当前版本。';
+
+  @override
+  String get gwShareConflict => '同一版本的内容不一致，已保留原作品。';
+
+  @override
+  String get gwShareInvalid => '游戏包内容不完整或已损坏';
+
+  @override
+  String get gwShareNeeds => '此游戏包需要其他版本的启动器';
+
+  @override
+  String get gwShareNeedsPC => '这个自定义界面需要 Windows 版启动器';
+
+  @override
+  String get gwShareLocal => '使用兼容的 W.O.F 启动器即可离线游玩。';
+
+  @override
+  String get gwShareOptional => '可离线游玩，也可自行选择模型主持。';
+
+  @override
+  String get gwShareRequired => '需要玩家自己的主持人模型，发送行动后才会调用。';
+
+  @override
+  String get gwSharePublish => '保存时同步更新本机游戏库';
+
+  @override
+  String get gwSharePrivate => '仅分享游玩内容';
+
+  @override
+  String get gwShareOmit => '不含创作笔记、设计师对话、账号和存档。';
+
+  @override
+  String get gwShareParts => '包含脚本与已用素材';
+
+  @override
+  String get gwSharePicture => '张图片';
+
+  @override
+  String get gwShareSound => '段声音';
+
+  @override
+  String get gwSharePreparing => '正在整理游玩内容…';
+
+  @override
+  String get gwShareDone => '游戏包已保存';
+
+  @override
+  String get gwShareWriteError => '未能保存，请检查目录与可用空间。';
+
+  @override
+  String get gwShareReadError => '无法读取文件，请重新选择。';
+
+  @override
+  String get gwShareCheck => '请先检查开局、规则和素材，再导出。';
+
+  @override
+  String get gwShareNoModel => '加入游戏库后可配置主持人模型。';
+
+  @override
+  String get csActions => '游戏行动';
+
+  @override
+  String get csReplies => '模型回复';
+
+  @override
+  String get csUndated => '旧行动缺少日期，未计入日历';
+
+  @override
+  String get csTask => '委派与辅助';
+
+  @override
+  String get csUsageUnknown => '未收到用量回执';
+
+  @override
+  String get gwWorld => '世界与角色';
+
+  @override
+  String get gwWorldHint => '搜索名称、关键词或正文…';
+
+  @override
+  String get gwWorldCast => '位角色';
+
+  @override
+  String get gwWorldCount => '条设定';
+
+  @override
+  String get gwWorldAdd => '新建条目';
+
+  @override
+  String get gwWorldTrigger => '触发方式';
+
+  @override
+  String get gwWorldTest => '测试触发';
+
+  @override
+  String get gwWorldScene => '世界设定';
+
+  @override
+  String get gwWorldChoose => '关联角色与实体';
+
+  @override
+  String get gwWorldLink => '管理挂载';
+
+  @override
+  String get gwWorldStore => '存入资源库';
+
+  @override
+  String get gwWorldImport => '导入世界书';
+
+  @override
+  String get gwWorldAttach => '挂载';
+
+  @override
+  String get gwWorldDetach => '卸载';
+
+  @override
+  String get gwWorldLinked => '已挂载';
+
+  @override
+  String get gwWorldMine => '本项目';
+
+  @override
+  String get gwWorldNone => '还没有设定';
+
+  @override
+  String get gwWorldStart => '添加一个人物或地点，也可以从资源库挂载世界书。';
+
+  @override
+  String get gwWorldViews => '卡片视图';
+
+  @override
+  String get gwWorldRows => '列表与批量操作';
+
+  @override
+  String get gwWorldType => '管理分类';
+
+  @override
+  String get gwWorldEmpty => '资源库里还没有世界书';
+
+  @override
+  String get gwWorldPlayer => '设为玩家角色';
+
+  @override
+  String get gwWorldNPC => '取消玩家角色';
+
+  @override
+  String get gwWorldCastEmpty => '角色与实体库中暂无档案';
+
+  @override
+  String get gwWorldLocalize => '另存为项目条目';
+
+  @override
+  String get gwWorldPin => '已采用的版本';
+
+  @override
+  String get gwWorldChanged => '原书有更新';
+
+  @override
+  String get gwWorldMissing => '原书已移除，保留项目副本';
+
+  @override
+  String get gwWorldAdopt => '采用更新';
+
+  @override
+  String get gwWorldConfirm => '删除所选条目？';
+
+  @override
+  String get gwWorldNoMatch => '未命中';
+
+  @override
+  String get gwWorldHit => '命中';
+
+  @override
+  String get gwWorldContext => '带入最近正文';
+
+  @override
+  String get gwWorldRecursive => '递归触发';
+
+  @override
+  String get gwWorldDepth => '扫描深度';
+
+  @override
+  String get gwWorldBudget => '词元预算 · 0 不限';
+
+  @override
+  String get gwWorldInput => '写一段玩家行动，查看会触发哪些设定…';
+
+  @override
+  String get gwWorldTry => '文字冒险试演';
+
+  @override
+  String get gwWorldTryHint => '仅在本地匹配设定，不请求模型或写入存档。';
+
+  @override
+  String get gwWorldTransfer => '选择目标世界书';
+
+  @override
+  String get gwWorldCopied => '已存入资源库';
+
+  @override
+  String get gwWorldFileError => '无法读取世界书，请检查格式和内容。';
+
+  @override
+  String get gwWorldEditImage => '更换配图';
+
+  @override
+  String get gwWorldRemoveImage => '移除配图';
+
+  @override
+  String get gwWorldCreate => '从这本书创建游戏';
+
+  @override
+  String get gwWorldBooks => '世界书';
+
+  @override
+  String get gwWorldNew => '新建世界书';
+
+  @override
+  String get gwWorldShowSource => '查看原书';
+
+  @override
+  String get gwWorldGroup => '未分组';
+
+  @override
+  String get gwWorldShelfHint => '搜索书名或条目…';
+
+  @override
+  String get gwWorldCatalog => '资源库';
+
+  @override
+  String get gwWorldStored => '已关联';
+
+  @override
+  String get gwWorldEntry => '设定条目';
+
+  @override
+  String get gwWorldPicture => '从项目选图';
+
+  @override
+  String get gwWorldBookTitle => '世界书名称';
+
+  @override
+  String get gwWorldDraft => '仅关联项目内使用的资料。';
+
+  @override
+  String get gwWorldBrowse => '进入角色与实体库';
+
+  @override
+  String get gwWorldLocate => '打开资源库';
+
+  @override
+  String get gwShelfCast => '角色与实体库';
+
+  @override
+  String get gwShelfCastNew => '新建角色';
+
+  @override
+  String get gwShelfCastFile => '导入角色包';
+
+  @override
+  String get gwShelfLoose => '通用词条';
+
+  @override
+  String get gwShelfAudio => '声音';
+
+  @override
+  String get gwShelfCastLinked => '关联角色';
+
+  @override
+  String get gwShelfFolder => '新建文件夹';
+
+  @override
+  String get gwShelfFolderName => '文件夹名称';
+
+  @override
+  String get gwShelfDescription => '简介';
+
+  @override
+  String get gwShelfPack => '完整设定包';
+
+  @override
+  String get gwShelfExtra => '可同时管理场景、声音和关联角色';
+
+  @override
+  String get gwShelfRemove => '删除这本世界书？';
+
+  @override
+  String get gwShelfRemoveInfo => '词条会移到通用词条。书中的场景和声音将被删除，游戏项目已挂载的副本不受影响。';
+
+  @override
+  String get gwShelfPick => '挂载到游戏项目';
+
+  @override
+  String get gwShelfUsed => '个项目使用';
+
+  @override
+  String get gwShelfNoMatch => '没有匹配的世界书';
+
+  @override
+  String get gwShelfDrop => '拖入世界书';
+
+  @override
+  String get gwShelfMove => '移入文件夹';
+
+  @override
+  String get gwShelfKeep => '存入角色与实体库';
+
+  @override
+  String get gwShelfIcon => '更多操作';
+
+  @override
+  String get gwShelfIntoGeneral => '移到通用词条';
+
+  @override
+  String get gwSoundAmbient => '循环环境音';
+
+  @override
+  String get gwSoundShort => '场景音效';
+
+  @override
+  String get gwSoundLoop => '配乐';
+
+  @override
+  String get gwSoundLoad => '导入声音';
+
+  @override
+  String get gwSoundLookup => '查找声音…';
+
+  @override
+  String get gwSoundBase => '基础声库';
+
+  @override
+  String get gwSoundCustom => '本地导入';
+
+  @override
+  String get gwSoundScope => '基础声库供所有冒险使用。本地导入的声音可按故事挂载。';
+
+  @override
+  String get gwSoundUsed => '添加到场景';
+
+  @override
+  String get gwSoundUse => '使用';
+
+  @override
+  String get gwSoundOff => '静音';
+
+  @override
+  String get gwSoundOn => '恢复声音';
+
+  @override
+  String get gwSoundPreview => '试听';
+
+  @override
+  String get gwSoundStop => '停止试听';
+
+  @override
+  String get gwSoundEmpty => '还没有声音';
+
+  @override
+  String get gwSoundLess => '收起';
+
+  @override
+  String get gwSoundAll => '查看全部';
+
+  @override
+  String get gwSoundAdd => '选择游戏和场景';
+
+  @override
+  String get gwSoundNoGame => '请先在工坊创建一个场景。';
+
+  @override
+  String get gwSoundFailed => '无法添加这段声音，请检查源文件。';
+
+  @override
+  String get gwSoundAttached => '已添加到场景';
+
+  @override
+  String get gwSoundReady => '进入场景时播放一次';
+
+  @override
+  String get gwSoundReplace => '替换场景原有音轨';
+
+  @override
+  String get gwSoundTitle => '声音名称';
+
+  @override
+  String get gwSoundKind => '播放方式';
+
+  @override
+  String get gwSoundNote => '备注（可选）';
+
+  @override
+  String get gwSoundHint => '例如，灯塔顶层的雨声';
+
+  @override
+  String get gwShelfExpand => '扩展为设定包';
+
+  @override
+  String get gwShelfExpanded => '已启用场景、声音和关联角色';
+
+  @override
+  String get gwRoleBasics => '设定';
+
+  @override
+  String get gwRoleRules => '触发规则';
+
+  @override
+  String get gwRoleArt => '配图';
+
+  @override
+  String get gwRoleProfile => '档案';
+
+  @override
+  String get gwRoleIdentity => '身份与关系';
+
+  @override
+  String get gwRoleVoice => '说话方式';
+
+  @override
+  String get gwRoleLook => '外貌与立绘说明';
+
+  @override
+  String get gwRolePlay => '扮演提示';
+
+  @override
+  String get gwRoleStore => '同时存入角色与实体';
+
+  @override
+  String get gwRoleCopy => '保存一份可跨项目使用的独立档案。';
+
+  @override
+  String get gwRoleName => '例如，沈迟或北岸灯塔';
+
+  @override
+  String get gwRoleArtNote => '配图出现在设定卡上，随游戏包一起分享。';
+
+  @override
+  String get gwActionBox => '交互盒';
+
+  @override
+  String get gwActionOptions => '触发方式';
+
+  @override
+  String get gwActionCommand => '对话口令';
+
+  @override
+  String get gwActionExact => '完整输入这句话时匹配';
+
+  @override
+  String get gwActionBatch => '允许指定数量';
+
+  @override
+  String get gwActionBatchHelp => '按数量计算增减和耗时，不能同时赋值或掷骰。';
+
+  @override
+  String get gwActionTimer => '定时执行';
+
+  @override
+  String get gwActionMinute => '游戏内第几分钟';
+
+  @override
+  String get gwActionTimerHelp => '到点时尝试一次，仅限原地且不耗时的操作。';
+
+  @override
+  String get gwActionType => '输入口令或选择操作';
+
+  @override
+  String get gwActionUnknown => '没有匹配到唯一的操作，请从下面选择。';
+
+  @override
+  String get gwActionQuantity => '数量';
+
+  @override
+  String get gwActionApply => '确认执行';
+
+  @override
+  String get gwFocusPanel => '展开到主画面';
+
+  @override
+  String get gwUnfocusPanel => '收回面板';
+
+  @override
+  String get gwPanelIcon => '更换面板图标';
+
+  @override
+  String get gwPanelOriginal => '使用项目图标';
+
+  @override
+  String get gwPlayPause => '暂停游戏';
+
+  @override
+  String get gwPlayResume => '继续游玩';
+
+  @override
+  String get gwPlayLeave => '退出游玩';
+
+  @override
+  String get gwPlaySafe => '进度已自动保存';
+
+  @override
+  String get gwPlayMemo => '存档备注';
+
+  @override
+  String get gwActionHeld => '当前';
+
+  @override
+  String get rpCastEmpty => '还没有角色或道具';
+
+  @override
+  String get rpCastHint => '为角色或道具配好头像和立绘，就能在不同故事里重复使用。';
+
+  @override
+  String get rpStCard => '导入酒馆卡';
+
+  @override
+  String get rpStPreset => '导入酒馆预设';
+
+  @override
+  String rpOpenerCount(Object count) {
+    return '$count 个开场白';
+  }
+
+  @override
+  String get rpStatusPrompt => '含状态栏提示';
+
+  @override
+  String get rpPresetModules => '配置静态提示词模块';
+
+  @override
+  String rpModuleCount(Object count) {
+    return '静态模块 $count';
+  }
+
+  @override
+  String get rpNeedModel => '先配置 Pi 模型';
+
+  @override
+  String get rpImportStory => '导入故事或文本';
+
+  @override
+  String get rpImportStoryHint => '打开旧故事，或用 TXT、Markdown 开始标准 RP';
+
+  @override
+  String get rpInvalidStory => '没有可导入的故事内容，请检查文件格式。';
+
+  @override
+  String rpOmittedAssets(Object count) {
+    return '有 $count 项资源未能打包';
+  }
+
+  @override
+  String rpMissingAssets(Object count) {
+    return '有 $count 项资源未能恢复';
+  }
+
+  @override
+  String get rpAssetLimit => '文件可能缺失、损坏或超出限制。正文已保留。媒体单项最多 12 MB，合计最多 40 MB。';
+
+  @override
+  String get rpBranchShare => '允许本线新增玩法使用此数值';
+
+  @override
+  String get rpBranchNew => '委托新玩法';
+
+  @override
+  String get rpBranchTitle => '主持人的提议';
+
+  @override
+  String get rpBranchDecline => '暂不采用';
+
+  @override
+  String get rpBranchPrompt => '想在这条线上增加什么玩法？';
+
+  @override
+  String get rpBranchContext => '仅发送上述要求和以下数值';
+
+  @override
+  String get rpBranchPrivate => '仅发送上面的要求，不附带对话或项目文件。';
+
+  @override
+  String get rpBranchCost => '一次模型请求，费用以服务商为准。启用前不改变进度。';
+
+  @override
+  String get rpBranchApprove => '授权一次';
+
+  @override
+  String get rpBranchWaiting => '正在设计并检查玩法…';
+
+  @override
+  String get rpBranchInvalid => '未通过本线检查，请调整要求后重试。进度未改变。';
+
+  @override
+  String get rpBranchFailed => '委托未完成。请检查模型连接或更换模型，进度未改变。';
+
+  @override
+  String get rpBranchReview => '试用不计入进度。启用后只在本线上生效，可从世界线返回当前节点。';
+
+  @override
+  String get rpBranchApply => '在本线启用';
+
+  @override
+  String get rpBranchLive => '本线试用';
+
+  @override
+  String get rpBranchNoModel => '请先在「设置 → 模型与接口」添加可用模型。';
+
+  @override
+  String get gwUnreadableProjects => '部分草稿无法打开';
+
+  @override
+  String get gwUnreadableDetail => '已保留下列项目的原始记录。可复制编号核对备份，其他项目可继续编辑。';
+
+  @override
+  String get wlVisited => '世界线节点';
+
+  @override
+  String get wlEndings => '发现结局';
+
+  @override
+  String get wlViewHistory => '世界线与存档';
+
+  @override
+  String get wlViewStory => '回到原对话';
+
+  @override
+  String get wlPlayingOn => '当前存档';
+
+  @override
+  String get wlNewOn => '新开局';
+
+  @override
+  String get wlLastVisit => '上次停在';
+
+  @override
+  String get wlVisitedPictures => '沿途插图';
+
+  @override
+  String get gwSecretEnd => '隐藏结局';
+
+  @override
+  String get gwSecretEndHint => '发现前不显示结局总数';
+
+  @override
+  String get gwStatLinks => '关联规则';
+
+  @override
+  String get gwPanelPreview => '面板预览';
+
+  @override
+  String get gwPanelInitial => '调整开局值';
+
+  @override
+  String get gwGoToPanel => '编辑面板';
+
+  @override
+  String get gwOpenBounds => '不限范围';
+
+  @override
+  String get gwInitialStats => '开局数值';
+
+  @override
+  String get wlWorldlineBusy => '请等当前回合完成后再打开世界线';
+
+  @override
+  String get gwFirstIdea => '先从哪里开始？';
+
+  @override
+  String get gwDraftWorldHint => '人物关系与世界规则';
+
+  @override
+  String get gwDraftWorldAsk =>
+      '和我一起设定故事发生的地方，设计两个人物，以及一条会改变他们关系的世界规则。先讨论，再决定要添加哪些条目。';
+
+  @override
+  String get gwDraftShop => '制作商店';
+
+  @override
+  String get gwDraftShopHint => '商品、库存和交易';
+
+  @override
+  String get gwDraftShopAsk =>
+      '帮我设计一家可以实际交易的商店。制作页要能调整商品图片、价格、库存和上下架，玩家购买后能在背包里看到商品。';
+
+  @override
+  String get gwDraftSide => '设计侧栏';
+
+  @override
+  String get gwDraftSideHint => '按需展示玩家状态';
+
+  @override
+  String get gwDraftSideAsk => '一起设计游玩时可以收起的侧栏。先确定玩家最常查看的几项信息，再安排布局和操作。';
+
+  @override
+  String get roleSetLead => '绑为主角';
+
+  @override
+  String get roleJoin => '加入故事';
+
+  @override
+  String get roleJoined => '已参演';
+
+  @override
+  String get roleCast => '角色';
+
+  @override
+  String get roleCharacter => '角色';
+
+  @override
+  String get roleProps => '实体/道具';
+
+  @override
+  String get roleEntered => '当前故事已用';
+
+  @override
+  String get rolePortraits => '含演出立绘';
+
+  @override
+  String get roleSearch => '搜索名称、简介或舞台 ID';
+
+  @override
+  String get roleFindNone => '未找到相符的角色或实体';
+
+  @override
+  String get rolePOV => '主角视角';
+
+  @override
+  String get roleDelete => '从角色与实体库删除？';
+
+  @override
+  String get roleDeleteHint => '关联的故事和设定包也会解除对它的引用。';
+
+  @override
+  String get roleActive => '当前故事';
+
+  @override
+  String get roleOpen => '回到故事';
+
+  @override
+  String get roleNoCast => '尚未选择出场角色';
+
+  @override
+  String get roleNoLead => '无主角';
+
+  @override
+  String get roleLead => '主角';
+
+  @override
+  String get roleOthers => '参演';
+
+  @override
+  String get rolePack => '导出角色包';
+
+  @override
+  String get roleResize => '拖动调整宽度，双击复位';
+
+  @override
+  String get roleIdentity => '档案与身份';
+
+  @override
+  String get roleStage => '舞台与对白';
+
+  @override
+  String get rolePicture => '头像';
+
+  @override
+  String get roleInitial => '使用首字';
+
+  @override
+  String get roleChangePicture => '选择头像';
+
+  @override
+  String get roleFromSprite => '使用立绘';
+
+  @override
+  String get roleReframe => '调整取景';
+
+  @override
+  String get roleArt => '立绘';
+
+  @override
+  String get roleStageId => '舞台 ID';
+
+  @override
+  String get roleAuto => '自动';
+
+  @override
+  String get roleKind => '资产类型';
+
+  @override
+  String get roleNewDefault => '设为新故事的默认主角';
+
+  @override
+  String get roleShort => '一句话简介';
+
+  @override
+  String get roleBriefHint => '显示在卡片与选择列表';
+
+  @override
+  String get roleProfile => '角色档案';
+
+  @override
+  String get roleProfileHint => '外貌、性格、经历与随身物件';
+
+  @override
+  String get rolePOVHint => '仅作为主角时生效';
+
+  @override
+  String get rolePOVExample => '例如，用第二人称描述我能看到的事，不替我做决定。';
+
+  @override
+  String get roleColor => '对白颜色';
+
+  @override
+  String get roleNameplate => '身份铭牌';
+
+  @override
+  String get roleNameplateHint => '如「主频道 · 调度员」';
+
+  @override
+  String get roleFixedArt => '插图外貌词';
+
+  @override
+  String get roleFixedHint => '描述希望在不同插图中保持一致的特征';
+
+  @override
+  String get rolePreview => '演出立绘实时预览';
+
+  @override
+  String get roleBackClear => '透明底';
+
+  @override
+  String get roleBackDark => '暗舞台';
+
+  @override
+  String get roleBust => '胸像框';
+
+  @override
+  String get roleBustFocus => '胸像焦点';
+
+  @override
+  String get roleBustZoom => '胸像放大';
+
+  @override
+  String get rolePreviewAvatar => '头像预览';
+
+  @override
+  String get roleNoArt => '还没有立绘';
+
+  @override
+  String get roleImport => '导入立绘';
+
+  @override
+  String get roleSlots => '默认 6+1 槽位';
+
+  @override
+  String get roleArtSize => '立绘大小';
+
+  @override
+  String get roleFlip => '水平镜像';
+
+  @override
+  String get roleFlipped => '已水平镜像';
+
+  @override
+  String get roleProp => '常规实体';
+
+  @override
+  String get roleGiant => '宽幅实体';
+
+  @override
+  String get roleVariants => '差分结构与素材';
+
+  @override
+  String get roleLayers => '头身分离';
+
+  @override
+  String get roleFlats => '单图差分';
+
+  @override
+  String get roleBodyLayers => '身体姿态层（pose · 1:1 叠底）';
+
+  @override
+  String get roleKeepCanvas => '保留画布和原图位置';
+
+  @override
+  String get roleAddPose => '导入姿态';
+
+  @override
+  String get roleFaceLayers => '表情层';
+
+  @override
+  String get roleFaceHint => '可单独替换某个姿态的表情';
+
+  @override
+  String get roleAddFace => '导入表情';
+
+  @override
+  String get roleTrim => '自动裁去透明边缘';
+
+  @override
+  String get roleEditCue => '选中图片编辑切换时机';
+
+  @override
+  String get roleAddArt => '添加图片';
+
+  @override
+  String get rolePose => '姿态';
+
+  @override
+  String get roleFace => '表情';
+
+  @override
+  String get roleLook => '状态';
+
+  @override
+  String get roleCalm => '平静';
+
+  @override
+  String get roleReplaceHead => '替换专属头图';
+
+  @override
+  String get roleAddHead => '配置专属头图';
+
+  @override
+  String get roleClearHead => '清除专属头图';
+
+  @override
+  String get roleOwn => '专属';
+
+  @override
+  String get roleStateKey => '状态键';
+
+  @override
+  String get roleLabel => '显示名称';
+
+  @override
+  String get roleWhen => '切换时机';
+
+  @override
+  String get roleWhenHint => '例如，听见熟悉的声音时切换';
+
+  @override
+  String get roleCue => '演出提示';
+
+  @override
+  String get roleClearSlot => '再次点击取消默认槽位';
+
+  @override
+  String get roleCrop => '调整头像取景';
+
+  @override
+  String get roleCropHint => '拖动图片调整位置，滚轮缩放。';
+
+  @override
+  String get roleCardAvatar => '卡片头像';
+
+  @override
+  String get roleSmallAvatar => '侧栏小像';
+
+  @override
+  String get roleUseCrop => '应用取景';
+
+  @override
+  String get roleMirrored => '镜像';
+
+  @override
+  String roleStacked(int pose, int face) {
+    return '头身分离 · $pose 姿 × $face 表';
+  }
+
+  @override
+  String roleFlatCount(int count) {
+    return '单图差分 · $count 张状态';
+  }
+
+  @override
+  String get roleAnchorLT => '左上';
+
+  @override
+  String get roleAnchorLM => '左中';
+
+  @override
+  String get roleAnchorLB => '左下';
+
+  @override
+  String get roleAnchorRT => '右上';
+
+  @override
+  String get roleAnchorRM => '右中';
+
+  @override
+  String get roleAnchorRB => '右下';
+
+  @override
+  String get roleAnchorMid => '中央';
+
+  @override
+  String get rpMixerTitle => '沉浸声场';
+
+  @override
+  String get rpFadeAudio => '全部淡出';
+
+  @override
+  String get rpAudioDesk => '管理曲库';
+
+  @override
+  String get rpAmbience => '环境音';
+
+  @override
+  String get rpEffects => '音效';
+
+  @override
+  String get rpStopSound => '停止播放';
+
+  @override
+  String get rpAudioTracks => '本局声音';
+
+  @override
+  String get rpSoundStack => '叠入环境音';
+
+  @override
+  String get rpSoundEdit => '用途备注';
+
+  @override
+  String get rpSoundHint => '简短说明什么时候使用这段声音';
+
+  @override
+  String get rpRemoveTrack => '移除这段声音？';
+
+  @override
+  String get rpFilterNatural => '原声';
+
+  @override
+  String get rpFilterSoft => '隔门';
+
+  @override
+  String get rpFilterRadio => '电台';
+
+  @override
+  String get rpFilterEcho => '回声';
+
+  @override
+  String get rpAmbNature => '自然天气';
+
+  @override
+  String get rpAmbIndoor => '室内与奇幻';
+
+  @override
+  String get rpAmbCity => '都市交通';
+
+  @override
+  String get rpAmbTension => '悬疑科幻';
+
+  @override
+  String get rpFxRoom => '门与脚步';
+
+  @override
+  String get rpFxItems => '搜证道具';
+
+  @override
+  String get rpFxHaunt => '恐怖异象';
+
+  @override
+  String get rpFxAction => '战斗与荒野';
+
+  @override
+  String get rpFxTech => '科技与生活';
+
+  @override
+  String get rpFxCheck => '检定事件';
+
+  @override
+  String rpTrackCount(int count) {
+    return '$count 轨';
+  }
+
+  @override
+  String get rpAudioBase => '基础声库';
+
+  @override
+  String get rpAudioTint => '音色';
+
+  @override
+  String get rpAudioLocal => '本局';
+
+  @override
+  String get rpAudioUse => '播放配乐';
+
+  @override
+  String get rpStageTitle => '视觉舞台';
+
+  @override
+  String rpStageContents(int cast, int pictures) {
+    return '$cast 实体 · $pictures 背景';
+  }
+
+  @override
+  String get rpStageClear => '清空舞台';
+
+  @override
+  String get rpStageGallery => '场景画廊';
+
+  @override
+  String get rpStageAssets => '来自角色与实体库';
+
+  @override
+  String get rpCastManage => '管理库';
+
+  @override
+  String get rpCastPlain => '纯文字档案';
+
+  @override
+  String get rpStageOut => '退场';
+
+  @override
+  String get rpStageShow => '试演上台';
+
+  @override
+  String get rpStageLive => '台上';
+
+  @override
+  String get rpStageProps => '道具';
+
+  @override
+  String get rpStageSets => '背景';
+
+  @override
+  String get rpStageNewProp => '添加本局道具';
+
+  @override
+  String get rpStageNewPerson => '添加本局角色';
+
+  @override
+  String get rpStageLiveFx => '试演';
+
+  @override
+  String get rpStageReveal => '揭晓真容';
+
+  @override
+  String get rpStageLook => '画面';
+
+  @override
+  String get rpStageEffect => '动效';
+
+  @override
+  String get rpStyleNatural => '原图';
+
+  @override
+  String get rpStyleSilhouette => '剪影';
+
+  @override
+  String get rpStyleComms => '通讯';
+
+  @override
+  String get rpStyleGlitch => '畸变';
+
+  @override
+  String get rpStyleMemory => '回忆';
+
+  @override
+  String get rpStyleLight => '逆光';
+
+  @override
+  String get rpFxRecoil => '后仰';
+
+  @override
+  String get rpFxNod => '点头';
+
+  @override
+  String get rpFxTense => '微颤';
+
+  @override
+  String get rpFxLoom => '逼近';
+
+  @override
+  String get rpFxHit => '闪白';
+
+  @override
+  String get rpFxStartle => '轻跳';
+
+  @override
+  String get rpFxFlash => '闪现';
+
+  @override
+  String get rpFxVanish => '消散';
+
+  @override
+  String get rpStageFade => '渐隐切入';
+
+  @override
+  String get rpStageBlack => '黑场切入';
+
+  @override
+  String get rpStageBlur => '虚化';
+
+  @override
+  String get rpStageSharp => '取消虚化';
+
+  @override
+  String get rpStageHide => '移除当前背景';
+
+  @override
+  String get rpStageImport => '导入背景';
+
+  @override
+  String get rpStageLabel => '名称';
+
+  @override
+  String get rpStageSceneName => '场景名';
+
+  @override
+  String get rpStageMood => '氛围备注';
+
+  @override
+  String get rpStageMoodHint => '如深夜的走廊，红色指示灯闪烁';
+
+  @override
+  String get rpStageBind => '分层立绘';
+
+  @override
+  String get rpStageBindHint => '身体和表情使用同尺寸的透明画布，叠加时位置保持一致。';
+
+  @override
+  String get rpStageCreation => '创建并配置';
+
+  @override
+  String get rpStageEmptyArt => '尚未添加图片';
+
+  @override
+  String get rpStageImportImage => '选择图片';
+
+  @override
+  String get rpStageRemove => '从本局移除？';
+
+  @override
+  String get rpStageEdit => '编辑与导入图片';
+
+  @override
+  String get rpStageFilters => '类别';
+
+  @override
+  String get rpStageCastFrom => '从角色库选择';
+
+  @override
+  String get rpStageAssetId => '状态 ID';
+
+  @override
+  String get rpStageAssetNote => '触发提示';
+
+  @override
+  String get rpStageTarget => '演出对象';
+
+  @override
+  String get gwDirectorHost => '主持与结局';
+
+  @override
+  String get gwDirectorActors => '现场知情者';
+
+  @override
+  String get gwDirectorWho => '如林夜、陈砚。留空由主持人判断';
+
+  @override
+  String get gwDirectorLimit => '数值条件';
+
+  @override
+  String get gwDirectorAddLimit => '添加数值条件';
+
+  @override
+  String get gwDirectorTrigger => '触发词';
+
+  @override
+  String get gwDirectorNoEnd => '留空可持续游玩';
+
+  @override
+  String get gwDirectorPlan => '如经理发现老周没有赴约，开始物色替班。';
+
+  @override
+  String get gwDirectorNotice => '如门缝里多了一张留言。';
+
+  @override
+  String get gwDirectorLimitsHelp => '请为每个条件至少填写一个有效边界，下限不能大于上限。';
+
+  @override
+  String get gwRuleRange => '下限不能大于上限';
+
+  @override
+  String get gwBackdropGuide => '点图片预览阅读效果。复制切景标签，可在故事中使用这个背景。';
+
+  @override
+  String get gwBackdropImport => '导入背景';
+
+  @override
+  String get gwBackdropEmpty => '暂无场景背景';
+
+  @override
+  String get gwBackdropFirst => '导入横图，预览文字和画面的搭配。';
+
+  @override
+  String get gwBackdropNote => '给主持人的切景提示';
+
+  @override
+  String get gwBackdropHint => '描写画面的氛围，或说明何时切换到这里';
+
+  @override
+  String get gwBackdropEdit => '编辑背景';
+
+  @override
+  String get gwBackdropPreview => '阅读预览';
+
+  @override
+  String get gwBackdropTag => '复制切景标签';
+
+  @override
+  String get gwAssetCopied => '已复制标签';
+
+  @override
+  String get gwBackdropDefault => '默认开场';
+
+  @override
+  String get gwBackdropClear => '取消默认开场';
+
+  @override
+  String get gwBackdropDim => '遮罩';
+
+  @override
+  String get gwBackdropBlur => '景深模糊';
+
+  @override
+  String get gwBackdropText => '预览文字';
+
+  @override
+  String get gwBackdropLookup => '搜索背景名或备注…';
+
+  @override
+  String get gwBackdropMissing => '未找到背景图片';
+
+  @override
+  String get gwBackdropNoteEmpty => '在这里，故事即将展开。';
+
+  @override
+  String get gwAssetUnfile => '拖到这里移出文件夹';
+
+  @override
+  String get gwAssetNoMatch => '没有匹配的素材';
+
+  @override
+  String get gwAudioModified => '已修改';
+
+  @override
+  String get gwAudioUser => '个人声音';
+
+  @override
+  String get gwAudioReplace => '替换文件';
+
+  @override
+  String get gwAudioReplaced => '已替换';
+
+  @override
+  String get gwAudioRestore => '还原默认';
+
+  @override
+  String get gwAudioRestoreRemoved => '还原已移除';
+
+  @override
+  String get gwAudioDb => '增益';
+
+  @override
+  String get gwAudioNormalize => '自动响度归一化';
+
+  @override
+  String get gwAudioNormalizeHint =>
+      '播放和试听时先统一响度，再按单轨增益调整。环境音为 −18 dBFS，配乐和音效为 −15 dBFS。';
+
+  @override
+  String get gwAudioSource => '音源';
+
+  @override
+  String get gwAudioCopyTag => '复制标签';
+
+  @override
+  String get gwAudioHide => '移出基础声库';
+
+  @override
+  String get gwAudioPreviewing => '正在试听';
+
+  @override
+  String get gwAudioNote => '演出提示';
+
+  @override
+  String get gwAssetCastHint => '关联的故事会使用所选角色的立绘与档案。';
+
+  @override
+  String get gwAssetCastEmpty => '角色库还是空的。创建角色后就能在这里关联。';
+
+  @override
+  String get gwAssetCastImages => '立绘差分';
+
+  @override
+  String get gwAssetCastPlain => '纯文字档案';
+
+  @override
+  String get gwAssetLinked => '已关联';
+
+  @override
+  String get gwAssetLink => '关联';
+
+  @override
+  String get gwAssetView => '查看';
+
+  @override
+  String get gwAssetRemoveInfo => '会删除素材库里的文件。已复制到游戏里的素材不受影响。';
+
+  @override
+  String get gwAssetImported => '已导入';
+
+  @override
+  String get gwAssetRestored => '已还原默认声音';
+
+  @override
+  String get gwAssetUnhidden => '已恢复隐藏的声音';
+
+  @override
+  String get gwAssetRefreshed => '已从磁盘刷新素材';
+
+  @override
+  String get gwAssetSwapError => '替换失败';
+
+  @override
+  String get gwAssetImportError => '导入失败';
+
+  @override
+  String get gwAudioChange => '已替换声音文件';
+
+  @override
+  String get gwArtUnkeep => '从这批移除';
+
+  @override
+  String get rpLineContinue => '从这里继续';
+
+  @override
+  String get rpLineCurrent => '当前进度';
+
+  @override
+  String get rpLineReadonly => '仅可回看';
+
+  @override
+  String get rpLineMissing => '无法恢复此处的会话，原进度已保留。';
+
+  @override
+  String get rpLineAll => '全部记录';
+
+  @override
+  String get rpLineMarked => '仅看标记';
+
+  @override
+  String get rpLineSearch => '搜索正文、路线或备注';
+
+  @override
+  String get rpLineNoMatch => '未找到记录';
+
+  @override
+  String get rpLineAction => '玩家选择';
+
+  @override
+  String get rpLineCompare => '对照';
+
+  @override
+  String get rpLineCompareEnd => '结束对照';
+
+  @override
+  String get rpLineAlbum => '画册';
+
+  @override
+  String get rpLineEmptyAlbum => '还没有插图';
+
+  @override
+  String get rpLineProse => '回到原文';
+
+  @override
+  String get gwWorkshop => '游戏工坊';
+
+  @override
+  String get gwWriting => '故事工坊';
+
+  @override
+  String get gwAssets => '通用素材库';
+
+  @override
+  String get gwNew => '新建项目';
+
+  @override
+  String get gwAddPage => '添加页面';
+
+  @override
+  String get gwScene => '场景';
+
+  @override
+  String get gwSceneName => '场景名称';
+
+  @override
+  String get gwEntry => '开场';
+
+  @override
+  String get gwMakeEntry => '设为开场';
+
+  @override
+  String get gwBody => '这一幕，玩家会看到什么？';
+
+  @override
+  String get gwTitle => '作品名称';
+
+  @override
+  String get gwSummary => '作品简介';
+
+  @override
+  String get gwNext => '去往';
+
+  @override
+  String get gwChoice => '添加选择';
+
+  @override
+  String get gwAction => '玩家的选择';
+
+  @override
+  String get gwNotes => '自由资料区';
+
+  @override
+  String get gwPrivate => '仅制作时可见';
+
+  @override
+  String get gwPreview => '试玩';
+
+  @override
+  String get gwPublish => '更新游戏库';
+
+  @override
+  String get gwReleased => '已加入游戏库';
+
+  @override
+  String get gwEdit => '回到工坊';
+
+  @override
+  String get gwStart => '开始游玩';
+
+  @override
+  String get gwRestart => '开始新局';
+
+  @override
+  String get gwSaved => '已保存';
+
+  @override
+  String get gwProblem => '请补全标题、场景内容、选择和去向';
+
+  @override
+  String get gwConflict => '项目已更新，重新打开后再编辑';
+
+  @override
+  String get gwEnd => '结局';
+
+  @override
+  String get gwWorlds => '世界线';
+
+  @override
+  String get gwEmptyHint => '添加第一个制作页，或先记下灵感。';
+
+  @override
+  String get gwUnlink => '请先解除对这一幕的引用';
+
+  @override
+  String get gwConfirm => '确认删除';
+
+  @override
+  String get gwSaves => '存档';
+
+  @override
+  String get gwMemo => '存档备注';
+
+  @override
+  String get wlBooks => '私人书架';
+
+  @override
+  String get wlGames => '游戏库';
+
+  @override
+  String get wlCharacters => '角色与实体';
+
+  @override
+  String get wlPublish => '加入或更新书架';
+
+  @override
+  String get wlPublished => '已更新私人书架';
+
+  @override
+  String get wlPublishError => '上架失败，请检查正文和目录';
+
+  @override
+  String get wlSaveFirst => '请先保存当前修改';
+
+  @override
+  String get wlUnavailable => '找不到原稿，请检查挂载目录';
+
+  @override
+  String get wlOpenSource => '返回原稿';
+
+  @override
+  String get wlEmptyBooks => '在「导出成书」菜单中选择「加入或更新书架」。';
+
+  @override
+  String get wlEmptyGames => '开始一段对话，或打开已有冒险。';
+
+  @override
+  String get wlAll => '全部';
+
+  @override
+  String get wlFavorites => '收藏';
+
+  @override
+  String get wlUnfavorite => '取消收藏';
+
+  @override
+  String get wlHidden => '已移出';
+
+  @override
+  String get wlRestore => '重新加入';
+
+  @override
+  String get wlRemove => '从架上移出';
+
+  @override
+  String get wlSearch => '搜索作品';
+
+  @override
+  String get wlNoMatch => '没有匹配的作品';
+
+  @override
+  String get wlRecent => '最近打开';
+
+  @override
+  String get wlTitle => '按名称';
+
+  @override
+  String get wlDensity => '调整密度';
+
+  @override
+  String get wlSpines => '书脊';
+
+  @override
+  String get wlCovers => '封面';
+
+  @override
+  String get wlGroup => '分组';
+
+  @override
+  String get wlUngrouped => '未分组';
+
+  @override
+  String get wlRead => '开始阅读';
+
+  @override
+  String get wlResume => '继续阅读';
+
+  @override
+  String get wlLocate => '原章节已变动，请从目录重新定位';
+
+  @override
+  String get wlToc => '目录';
+
+  @override
+  String get wlMark => '添加书签';
+
+  @override
+  String get wlUnmark => '移除书签';
+
+  @override
+  String get wlMarks => '书签';
+
+  @override
+  String get wlPaperTitle => '纸张';
+
+  @override
+  String get wlWhite => '素白';
+
+  @override
+  String get wlTea => '暖棕';
+
+  @override
+  String get wlNight => '夜墨';
+
+  @override
+  String get wlParchment => '羊皮纸';
+
+  @override
+  String get wlRice => '宣纸';
+
+  @override
+  String get wlCarbon => '炭纸';
+
+  @override
+  String get wlSample => '山月';
+
+  @override
+  String get wlFindChapter => '查找章节';
+
+  @override
+  String get wsWhole => '整个工作区';
+
+  @override
+  String get wsBackScope => '返回整个工作区';
+
+  @override
+  String get wsSwitchScope => '切换写作范围';
+
+  @override
+  String wsBookCount(int count) {
+    return '$count 部作品';
+  }
+
+  @override
+  String get wsChooseSave => '选择保存位置';
+
+  @override
+  String get wsSharedNotes => '共享札记';
+
+  @override
+  String get wsProgress => '工作过程';
+
+  @override
+  String get wsReads => '已查阅书稿状态与目录';
+
+  @override
+  String get wsCheckSources => '查阅资料';
+
+  @override
+  String get wsDetails => '调用参数';
+
+  @override
+  String get wsOutput => '返回结果';
+
+  @override
+  String wsBadArg(String field) {
+    return '无法识别参数 $field';
+  }
+
+  @override
+  String get wsProcessRetry => '重新核对失败项';
+
+  @override
+  String get wsRetryRequest => '请重新核对上轮失败的调用，修正参数或路径后仅重试失败项，避免重复写入。';
+
+  @override
+  String get wsProcessThought => '思考过程';
+
+  @override
+  String wsNestedCalls(int count) {
+    return '$count 次调用';
+  }
+
+  @override
+  String get wlPaper => '切换纸张';
+
+  @override
+  String get wlLarger => '放大字号';
+
+  @override
+  String get wlSmaller => '缩小字号';
+
+  @override
+  String get wlPrevious => '上一章';
+
+  @override
+  String get wlNext => '下一章';
+
+  @override
+  String get wlBack => '返回';
+
+  @override
+  String get wlClose => '关闭';
+
+  @override
+  String get wlRP => '标准 RP';
+
+  @override
+  String get wlNewAdventure => '新的冒险';
+
+  @override
+  String get wlContinue => '继续游玩';
+
+  @override
+  String get wlArchives => '冒险记录';
+
+  @override
+  String get wlResetCover => '恢复默认封面';
+
+  @override
+  String get wlDesign => '装帧';
+
+  @override
+  String get wlBanner => '横幅';
+
+  @override
+  String get wlLogo => '标志';
+
+  @override
+  String get wlOverlay => '叠加标题与装帧';
+
+  @override
+  String get wlInvalidImage => '无法读取图片';
+
+  @override
+  String get wlReady => '完成';
+
+  @override
+  String get csWord => '字';
+
+  @override
+  String get csTurn => '回合';
+
+  @override
+  String get csBook => '部';
+
+  @override
+  String get csChapter => '章';
+
+  @override
+  String get csDaysUnit => '天';
+
+  @override
+  String get csBranch => '条';
+
+  @override
+  String csBranchCount(int count) {
+    return '$count 条分支';
+  }
+
+  @override
+  String get csWritingAverage => '写作日均';
+
+  @override
+  String get csGameAverage => '冒险日均';
+
+  @override
+  String csNew(String month) {
+    return '$month新增';
+  }
+
+  @override
+  String get csComplete => '完成章节';
+
+  @override
+  String get csLongest => '最长';
+
+  @override
+  String get csCount => '按创作次数';
+
+  @override
+  String get csHigh => '高峰时段';
+
+  @override
+  String get csWritingDays => '写作天数';
+
+  @override
+  String get csGameDays => '冒险天数';
+
+  @override
+  String get csViewAll => '查看全部';
+
+  @override
+  String get csTotal => '总用量';
+
+  @override
+  String get csDistribution => 'Token 分布';
+
+  @override
+  String get csStart => '开篇';
+
+  @override
+  String get csLast => '最近';
+
+  @override
+  String get csAverage => '均';
+
+  @override
+  String get csYear => '年';
+
+  @override
+  String get csChartWords => '正文字数';
+
+  @override
+  String get csMonthSuffix => '月';
+
+  @override
+  String get csStoryCount => '个故事';
+
+  @override
+  String get csPlay => '次游玩';
+
+  @override
+  String get csSessions => '同时段内同一故事的连续回合合并为一次游玩。';
+
+  @override
+  String get csTitle => '创作统计';
+
+  @override
+  String get csOverview => '总览';
+
+  @override
+  String get csWriting => '写作';
+
+  @override
+  String get csGame => '冒险';
+
+  @override
+  String get csExportBook => '导出成书';
+
+  @override
+  String get csOpenDir => '打开目录';
+
+  @override
+  String get csExternal => '外部协作';
+
+  @override
+  String get csSync => '同步新增资料';
+
+  @override
+  String get csSynced => '已加入侧栏';
+
+  @override
+  String get csNone => '没有待加入的资料';
+
+  @override
+  String get csSyncHint => '只将以下文件加入侧栏，保留已有分组和排序。';
+
+  @override
+  String get csAbout => '统计口径';
+
+  @override
+  String get csHelp =>
+      '正文总量包含 NAI 续写。日历从首次扫描起，按发现日期记录净增字数，删减不抵消往日记录。冒险统计已保存的模型回复与正式游戏行动。分支共用的开头只算一次，切换回复、读档、试玩和模拟不增加回合。只有模型回复计入平均回复长度。模型用量按 Pi 回执记录，重试用量也计入，空白表示未收到数据。首字耗时从助手开始到首段正文。';
+
+  @override
+  String get csSince => '写作记录始于';
+
+  @override
+  String get csMissing => '目录不可用，已跳过';
+
+  @override
+  String get csEmpty => '暂无记录';
+
+  @override
+  String get csPlate => '藏书票';
+
+  @override
+  String get csAnnual => '年度藏书票';
+
+  @override
+  String get csGold => '鎏金夜色';
+
+  @override
+  String get csPaper => '素纸远山';
+
+  @override
+  String get csBlue => '青黛星河';
+
+  @override
+  String get csSave => '保存图片';
+
+  @override
+  String get csSaved => '已保存';
+
+  @override
+  String get csCsv => '导出每日数据';
+
+  @override
+  String get csWords => '正文总字数';
+
+  @override
+  String get csAdded => '新增字数';
+
+  @override
+  String get csBooks => '写作作品';
+
+  @override
+  String get csGames => '冒险故事';
+
+  @override
+  String get csTurns => '冒险回合';
+
+  @override
+  String get csDays => '创作天数';
+
+  @override
+  String get csLength => '平均章长';
+
+  @override
+  String get csIndex => '索引覆盖';
+
+  @override
+  String get csIndexed => '已收录';
+
+  @override
+  String get csPending => '待收录';
+
+  @override
+  String get csForks => '故事分支';
+
+  @override
+  String get csMean => '平均回复长度';
+
+  @override
+  String get csCalendar => '创作日历';
+
+  @override
+  String get csStreak => '最长连续';
+
+  @override
+  String get csAvg => '日均';
+
+  @override
+  String get csPeak => '单日最高';
+
+  @override
+  String get csTrend => '创作趋势';
+
+  @override
+  String get csClock => '创作时钟';
+
+  @override
+  String get csDay => '日';
+
+  @override
+  String get csWeek => '周';
+
+  @override
+  String get csMonth => '月';
+
+  @override
+  String get csMore => '多';
+
+  @override
+  String get csLess => '少';
+
+  @override
+  String get csStrip => '章节与索引';
+
+  @override
+  String get csModels => '模型用量';
+
+  @override
+  String get csModel => '模型';
+
+  @override
+  String get csCalls => '调用次数';
+
+  @override
+  String get csLatency => '平均响应';
+
+  @override
+  String get csInput => '输入';
+
+  @override
+  String get csOutput => '输出';
+
+  @override
+  String get csCache => '缓存读取';
+
+  @override
+  String get csWriter => '主笔';
+
+  @override
+  String get csArchivist => '资料员';
+
+  @override
+  String get csHost => '冒险主持';
+
+  @override
+  String get csAll => '全部';
+
+  @override
+  String get csAllBooks => '全部作品';
+
+  @override
+  String get csAllGames => '全部故事';
+
+  @override
+  String get csDawn => '凌晨';
+
+  @override
+  String get csMorning => '上午';
+
+  @override
+  String get csAfternoon => '午后';
+
+  @override
+  String get csEvening => '夜间';
+
+  @override
+  String get csNow => '当前';
+
+  @override
+  String get csOut => '全年占比';
+
+  @override
+  String get csTheme => '切换明暗';
+
+  @override
   String get set_importInstallation => '从旧版目录迁移';
 
   @override
@@ -3754,12 +7186,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '担心一不小心花掉一大笔 Anlas？在设置里打开「Anlas 高消耗警告」，单次预计消耗超过你设定的数值时，生成前会先问你一句。';
 
   @override
-  String get tips_studio_trick_1 =>
-      '种子决定了这张图「抽」到什么。参数和种子都不变，出来的就是同一张。所以想复现神图，记得把种子一起留下；想换运气，就别再盯着那个种子了。';
+  String get tips_studio_trick_1 => '想比较两种画风，留好种子、模型和参数，每次只换一处。这样更容易看出差别从哪儿来。';
 
   @override
-  String get tips_studio_trick_2 =>
-      '复用预编码过的 Vibe 不用再花 2 Anlas。2 Anlas 听起来不多，但你一天会用几次 Vibe，自己心里有数。';
+  String get tips_studio_trick_2 => '同一份 Vibe 要反复用？保留编码结果。换模型前，先看看它们是否兼容。';
 
   @override
   String get tips_studio_trick_3 =>
@@ -3770,8 +7200,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '画师串不是越长越好。加到第十个以后，模型多半已经分不清你到底想要谁的笔触了。不如把它们拆成几个块，用随机抽取轮流上场。';
 
   @override
-  String get tips_studio_trick_5 =>
-      '一次点击发几次请求、每次出几张，是两个不同的数。按钮上显示的是总张数，Anlas 也按总张数算——看清楚再按，别问我是怎么知道的。';
+  String get tips_studio_trick_5 => '先看生成按钮上的张数和预计消耗。想试构图，先用一张就能看出大方向。';
 
   @override
   String get tips_studio_trick_6 =>
@@ -3809,43 +7238,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_studio_night_2 => '夜深了，远方机房里的显卡也打了个哈欠。抽完这一批就去睡吧，画廊我替你守着。';
 
   @override
-  String get tips_lab_guide_1 => '每次抽到的候选图都会留在当前探索里。挑几张喜欢的作为父本，就能开始一条进化线。';
+  String get tips_lab_guide_1 => '在画风探索中选几张候选作父本，就可以开始一条进化线。';
 
   @override
-  String get tips_lab_guide_2 =>
-      '红心和文件夹是给你自己整理用的，不会影响遗传。真正决定下一代的，是你用「多选建分支」挑进去的那几张。';
+  String get tips_lab_guide_2 => '收藏和分组只用于整理。建分支时选中的候选才会成为父本。';
 
   @override
-  String get tips_lab_guide_3 =>
-      '拿不定主意时，用「A/B 组对照」：两张父本的图并排出现，你只需要回答哪张更接近想要的画风。排在前面的父本，下一轮更容易分到子代。';
+  String get tips_lab_guide_3 => '用 A/B 对照比较画风时，先选更接近目标的那一张。';
 
   @override
-  String get tips_lab_guide_4 => '生成子代时，主提示词里需要有至少一个开启了遗传的随机块。';
+  String get tips_lab_guide_4 => '画风探索生成子代前，先给主提示词里的随机块开启遗传。';
 
   @override
-  String get tips_lab_guide_5 =>
-      '某张候选的提示词组合特别好？「收编为块」能把它存进块库，以后在生成页也能直接用；多选几张，还能合并收编成一个块。';
+  String get tips_lab_guide_5 => '探索中喜欢的候选，可以「收编为块」带回生成页。';
 
   @override
-  String get tips_lab_guide_6 =>
-      '删除探索任务只会删掉任务目录里的候选副本，本地画廊里的原图不受影响。放心清理，试验场本来就该乱一点。';
+  String get tips_lab_guide_6 => '画风探索里可以切换排序，按时间从头回看候选。';
 
   @override
-  String get tips_lab_trick_1 => '想把收藏的候选一起拿去进化？先筛选“收藏”，再点“多选”和“全选”。';
+  String get tips_lab_trick_1 => '想把收藏的候选放在一起比较？先筛选收藏，再做多选。';
 
   @override
-  String get tips_lab_trick_2 => '只能从最新一代的候选堆建分支。回头路可以看，但不能从半路岔出去——进化论就是这么无情。';
+  String get tips_lab_trick_2 => '先标记喜欢的候选。隔几代回看，更容易发现自己的偏好。';
 
   @override
-  String get tips_lab_trick_3 =>
-      '变异引擎偶尔会说「产不出足够不同的子代」。这不是它偷懒，是基因池太小了：给随机块多塞几个候选词，它马上就有活干。';
+  String get tips_lab_trick_3 => '子代太相似？试试给参与遗传的随机块多放几种选择。';
 
   @override
-  String get tips_lab_trick_4 => '悬停候选堆里的缩略图就能看大图。别一张张点开，评委要有评委的效率。';
+  String get tips_lab_trick_4 => '先看缩略图选构图，放大后再看笔触。';
 
   @override
-  String get tips_lab_trick_5 =>
-      '看中了某张候选的整套参数？「导入元数据」会把它的提示词和参数原样搬回编辑区，你可以从这里接着改。';
+  String get tips_lab_trick_5 => '想沿用候选的构图？导入它的元数据，再试着只换光线。';
 
   @override
   String get tips_lab_wolf_1 => '狼群里没有哪只狼一出生就是最强的。画风也一样，第一代丑一点很正常，到第三代再下结论。';
@@ -3929,7 +7352,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '先用一句人话描述你想要的画面，再把它拆成标签。顺序反过来的话，常常会得到一堆标签和一张不知所云的图。';
 
   @override
-  String get tips_prompt_wolf_3 => '我在看你打字。别紧张，我看不懂英文。';
+  String get tips_prompt_wolf_3 => '先写下那一眼最想看见的东西，细节稍后再补。';
 
   @override
   String get tips_prompt_wolf_4 => '远方某张显卡，刚刚因为你的提示词叹了口气。';
@@ -3990,54 +7413,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_explore_wolf_4 => '我不太懂遗传学，但我知道：挑剔的评委，才养得出好看的狼崽。';
 
   @override
-  String get tips_character_guide_1 => '角色框本质是定位框：猫、灯、招牌都能放，不一定是人。';
+  String get tips_character_guide_1 => '给角色或物品安排位置';
 
   @override
-  String get tips_character_guide_2 => '上方「定位」切到「自定义」，在预览图上拖动锚点，松开就生效。';
+  String get tips_character_guide_2 => '自定义定位时可拖动锚点';
 
   @override
-  String get tips_character_guide_3 => '「AI 选择」把位置交给模型安排；切回「自定义」，之前拖好的位置还在。';
+  String get tips_character_guide_3 => '自动定位由模型安排站位';
 
   @override
-  String get tips_character_guide_4 => '每个角色框都有自己的负面，只管这一个角色。';
+  String get tips_character_guide_4 => '每个角色有独立负面词';
 
   @override
-  String get tips_character_guide_5 => '右上角的勾可以临时停用这个角色，不用删掉重写。';
+  String get tips_character_guide_5 => '暂时不用可以先停用';
 
   @override
-  String get tips_character_guide_6 => '点一下标题就能给角色改名，比编号好认多了。';
+  String get tips_character_guide_6 => '点标题可以改名';
 
   @override
-  String get tips_character_guide_7 => '右上角的 ⋯ 里可以把这个角色收藏到块库，以后接着复用这段描述。';
+  String get tips_character_guide_7 => '常用描述可以存成块';
 
   @override
-  String get tips_character_trick_1 =>
-      '场景和画风写主提示词，这里只写这个角色。两边写同一件衣服，模型会以为你超爱它。';
+  String get tips_character_trick_1 => '画风写在主提示词里';
 
   @override
-  String get tips_character_trick_2 =>
-      '两人挨太近容易「粘」在一起。把锚点拉开一点，比写十遍 separate 管用。';
+  String get tips_character_trick_2 => '站得太近？试试拉开锚点';
 
   @override
-  String get tips_character_trick_3 => '想让一棵树站在画面左边？给它一个角色框，拖到左边。树不会抱怨自己不是角色。';
+  String get tips_character_trick_3 => '一棵树也能单独定位';
 
   @override
-  String get tips_character_trick_4 => '角色框里也能用块和权重语法，和主提示词一样。';
+  String get tips_character_trick_4 => '这里也可以用块和权重';
 
   @override
-  String get tips_character_trick_5 => '角色太多就先停用几个。画面挤不下时，模型会自己挑人——通常不是你想留的那个。';
+  String get tips_character_trick_5 => '先排主角，再补群像';
 
   @override
-  String get tips_character_wolf_1 => '我也想要一个角色框，但我觉得自己更适合站在画面外面看着。';
+  String get tips_character_wolf_1 => '空位留给一个意外来客';
 
   @override
-  String get tips_character_wolf_2 => '一个框，一个位置，一件事。我觉得这是很好的人生哲学。';
+  String get tips_character_wolf_2 => '一个框，一件事';
 
   @override
-  String get tips_character_wolf_3 => '你负责安排站位，我负责在旁边喊「再往左一点」。';
+  String get tips_character_wolf_3 => '再往左一点点';
 
   @override
-  String get tips_character_wolf_4 => '狼群出门也要排队形。角色多的时候，先想好谁站中间。';
+  String get tips_character_wolf_4 => '谁站中间，谁先出场？';
 
   @override
   String get tips_gallery_guide_1 => '搜文件名或提示词正文';
@@ -4070,7 +7491,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_gallery_trick_3 => '你写过的提示词就是最好的搜索词';
 
   @override
-  String get tips_gallery_trick_4 => '删除池的图，下次启动才真删';
+  String get tips_gallery_trick_4 => '搜最少见的那个词，找图更快';
 
   @override
   String get tips_gallery_trick_5 => '搜 masterpiece 约等于搜全部';
@@ -4097,7 +7518,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_online_guide_3 => '黑名单标签的图会直接隐藏';
 
   @override
-  String get tips_online_guide_4 => '登录 Danbooru 后可以用收藏夹';
+  String get tips_online_guide_4 => '从一个标签开始，逐步缩小范围';
 
   @override
   String get tips_online_trick_1 => '多词标签用下划线：blue_eyes';
@@ -4205,7 +7626,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_generating_trick_2 => '预览会一帧帧变清晰';
 
   @override
-  String get tips_generating_trick_3 => '生成好的图默认存进本地画廊';
+  String get tips_generating_trick_3 => '想留原图，记得检查自动保存';
 
   @override
   String get tips_generating_trick_4 => '每一步采样都在去掉一层噪点';
@@ -4223,10 +7644,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_splash_guide_4 => '常用的提示词存成块，下次一键复用。';
 
   @override
-  String get tips_splash_trick_1 => '上面那个 STEP /28，致敬的是默认的 28 步采样。';
+  String get tips_splash_trick_1 => '先选画面里最想留下的东西，再决定删什么。';
 
   @override
-  String get tips_splash_trick_2 => '预编码的 Vibe 可以免费复用，省下 2 Anlas。';
+  String get tips_splash_trick_2 => '做对比时把种子固定，每次只动一个参数。';
 
   @override
   String get tips_splash_trick_3 => '第一次建立图库索引会慢一点，期间照常使用就好。';
@@ -4235,7 +7656,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_splash_wolf_1 => '再让我睡五分钟……好吧，起来了。';
 
   @override
-  String get tips_splash_wolf_2 => '我先把窝收拾一下，马上就好。';
+  String get tips_splash_wolf_2 => '桌上留了一页空白，给今天的新想法。';
 
   @override
   String get tips_splash_wolf_3 => '显卡就位，月亮就位，就差你了。';
@@ -4244,7 +7665,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tips_splash_wolf_4 => '闻到了吗？是新提示词的味道。';
 
   @override
-  String get tips_splash_wolf_5 => '今天也要好好抽卡。';
+  String get tips_splash_wolf_5 => '昨日没用上的灵感，今天或许正合适。';
 
   @override
   String genButton_normal(int count) {
@@ -4252,40 +7673,40 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get genButton_one_1 => '就这一张，不改了';
+  String get genButton_one_1 => '试试构图';
 
   @override
-  String get genButton_one_2 => '来张好的';
+  String get genButton_one_2 => '找找灵感';
 
   @override
-  String get genButton_one_3 => '单抽，信仰之跃';
+  String get genButton_one_3 => '新视角';
 
   @override
-  String get genButton_one_4 => '先来一张试试水';
+  String get genButton_one_4 => '先试水';
 
   @override
-  String get genButton_one_5 => '一张定胜负';
+  String get genButton_one_5 => '定格';
 
   @override
-  String get genButton_one_6 => '这张必是神图';
+  String get genButton_one_6 => '起稿';
 
   @override
-  String get genButton_one_7 => '就一张，我发誓';
+  String get genButton_one_7 => '第一笔';
 
   @override
-  String get genButton_one_8 => '新头像就靠它了';
+  String get genButton_one_8 => '找主角';
 
   @override
-  String get genButton_one_9 => '一发入魂';
+  String get genButton_one_9 => '看光影';
 
   @override
-  String get genButton_one_10 => '来张能当壁纸的';
+  String get genButton_one_10 => '取景';
 
   @override
-  String get genButton_one_11 => '轻轻抽一张';
+  String get genButton_one_11 => '留点白';
 
   @override
-  String get genButton_one_12 => '叼一张回来';
+  String get genButton_one_12 => '看效果';
 
   @override
   String genButton_few_1(int count) {
@@ -4339,7 +7760,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String genButton_batch_3(int count) {
-    return '$count 张，开始停不下来';
+    return '$count 张，选个视角';
   }
 
   @override
@@ -4359,7 +7780,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String genButton_batch_7(int count) {
-    return '$count 张，狼群出动';
+    return '$count 张，分镜开始';
   }
 
   @override
@@ -4389,7 +7810,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String genButton_many_5(int count) {
-    return '$count 张，Anlas 在燃烧';
+    return '$count 张，排成一列';
   }
 
   @override
@@ -4404,7 +7825,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String genButton_many_8(int count) {
-    return '$count 张，狼都看呆了';
+    return '$count 张，铺开看看';
   }
 
   @override
@@ -4444,50 +7865,50 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String genButton_huge_8(int count) {
-    return '$count 张，狼去搬救兵了';
+    return '$count 张，排版时间';
   }
 
   @override
-  String get genButton_rare_1 => '这发必出 SSR';
+  String get genButton_rare_1 => '蓝调时刻';
 
   @override
-  String get genButton_rare_2 => 'AI 说它今天手感不错';
+  String get genButton_rare_2 => '浮光';
 
   @override
-  String get genButton_rare_3 => '今日运势：大吉';
+  String get genButton_rare_3 => '光落纸上';
 
   @override
-  String get genButton_rare_4 => '据说这个按钮旺你';
+  String get genButton_rare_4 => '偶然之作';
 
   @override
-  String get genButton_rare_5 => '狼对着月亮嚎了一声';
+  String get genButton_rare_5 => '远方来信';
 
   @override
-  String get genButton_rare_6 => '玄学加持中';
+  String get genButton_rare_6 => '平行画布';
 
   @override
-  String get genButton_rare_7 => '欧气已充值';
+  String get genButton_rare_7 => '借一束光';
 
   @override
-  String get genButton_rare_8 => '本次抽卡由狼赞助';
+  String get genButton_rare_8 => '窗外有风';
 
   @override
-  String get genButton_rare_9 => '手气，来！';
+  String get genButton_rare_9 => '定睛一看';
 
   @override
-  String get genButton_rare_10 => '按下即是信仰';
+  String get genButton_rare_10 => '一瞬之间';
 
   @override
-  String get genButton_night_1 => '夜深了，最后一抽';
+  String get genButton_night_1 => '夜色';
 
   @override
-  String get genButton_night_2 => '抽完这批就睡';
+  String get genButton_night_2 => '灯下';
 
   @override
-  String get genButton_night_3 => '凌晨的审美最野';
+  String get genButton_night_3 => '星尘';
 
   @override
-  String get genButton_night_4 => '狼陪你熬夜';
+  String get genButton_night_4 => '月光';
 
   @override
   String genButton_special_7(int count) {
@@ -5264,7 +8685,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelService_chooseInterfaceModel =>
-      '请先在「设置 → 模型与接口 → 功能接口」选择服务商和模型。';
+      '请先在「设置 → 模型与接口 → 功能分配」选择服务商和模型。';
 
   @override
   String get modelService_enableServiceModel => '请先在设置中启用服务，并获取或手动添加后选中一个模型。';
@@ -7102,9 +10523,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bridge_recent => '最近活动';
 
   @override
-  String get bridge_empty => '尚无活动';
-
-  @override
   String get bridge_copyGuide => '复制接管说明';
 
   @override
@@ -7138,8 +10556,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bridge_timeout => '操作超时，请重试';
 
   @override
-  String bridge_guide(Object clientPath, Object nodePath, Object scriptPath) {
-    return '请通过本机桥接协助操作 W.O.F NAI Studio。\n客户端：$clientPath\n\n1. 根据你的 shell 正确引用这个路径。先运行 status --name <你的名称>，确认连接成功；复制本说明不代表已连接。\n2. 运行 get --name <你的名称> --out current.json，读取当前状态。可编辑原文在 _draft.fields，field_versions 用于检查冲突；其余读数可能包含质量词等生效内容。不要把生效内容重复写回原文。\n3. 只修改用户授权的字段。将修改写入 changes.json，再运行 set-json changes.json --base current.json --name <你的名称>。应用会先备份，再核对这些字段；冲突时停止并重新读取，不能自动覆盖用户新修改。返回 readback 用于核对写入。characters 是整个列表替换，请保留无关角色的名称、启用状态、位置和 id。参考图目前只读，请保留 Studio 中的设置。\n4. 接入或填参不代表授权生图。只有用户明确要求生成时，先运行 quote --out quote.json --name <你的名称>，向用户报告预计 Anlas 单价和余额（余额来自当前已载入账号，实际计费以服务端为准）。授权与报告完成后运行 gen --quote quote.json --authorized --name <你的名称>。每次只生成一张；草稿改变会拒绝旧估价。\n5. 操作结束自动断开。Krita 可同时连接；busy 时等待当前操作结束，失败后不要无间隔重试。生成可在 Studio 中停止；客户端也支持 Ctrl+C，或用返回的 request_id 执行 cancel <request_id> --name <同一名称>。不要输出发现文件中的会话密钥。\n6. 提示词卡、积木、图库、参考图、设置等业务工具不在这个客户端里，请用同一运行包的业务工具入口：$nodePath $scriptPath。先加 --help 运行查看用法。命令行调用形如 --client <你的名称> --session-file task.json --summary \"<任务>\" --call <工具> --args args.json；MCP 宿主也可以用 stdio 方式启动它。开始前先用 --call studio_skills 读取 key 为 builtin/nai-studio 的 Skill。新会话的结果会附带 Studio 指引（studio_guidance），请遵守。\n';
+  String get bridge_offCopied => '已复制。连接前请在「设置 → 桥接与集成」开启外部 Agent。';
+
+  @override
+  String get bridge_toolsOff => 'Studio 业务工具已停用，请先在 Agent 设置中开启。';
+
+  @override
+  String bridge_start(Object command, Object first) {
+    return '通过 W.O.F NAI Studio 的本机桥接协助我。请保持 Studio 和「设置 → 桥接与集成 → 外部 Agent」开启。模型与推理由你的宿主提供。按所用终端引用路径，保留完整参数。\n$command\n先在上面的命令后加 --list 或 --schema 工具名。首次调用加 --client Agent --session-file task.json --call $first，需要参数时加 --args args.json（UTF-8 对象）。每个任务用单独的临时会话文件，后续逐次复用。也可将上面命令用作 stdio MCP。\n仅执行我授权的任务。遵守当前权限，冲突时重新读取，拒绝时停止。不要输出密钥或改动内部数据文件。';
+  }
+
+  @override
+  String bridge_gameGuide(Object title) {
+    return '游戏工坊草案《$title》。先用 game_read 读取协作偏好和最新修订号，再查 guide、changes 和需要的 design 片段。遵循防剧透设置，保留手改。用 game_edit 按 revision 局部修改，用 game_check 和 game_trial 验证。game_art 只提交美术需求。不要发布或修改玩家存档。';
+  }
+
+  @override
+  String bridge_guide(Object clientPath) {
+    return '接管当前生图工作区。用 studio_skills 读取 builtin/nai-studio，写提示词前再读 builtin/nai-prompt。用 studio_context 的 draft 范围读取原始字段和版本，按需调用 prompt_update 或提示词卡工具。保留未授权修改的角色、参考图与积木。生成由用户在 Studio 手动发起。\n仅操作草稿也可用 \"$clientPath\"，先 get --name Agent --out current.json，再 set-json changes.json --base current.json --name Agent。';
   }
 
   @override
@@ -13670,13 +17104,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get naiAgent_chatGptSignIn => '使用 ChatGPT 登录';
 
   @override
-  String get naiAgent_chatGptHint => 'Agent 可使用你的 ChatGPT 套餐额度。';
+  String get naiAgent_chatGptHint => '使用套餐模型会消耗 ChatGPT 额度。';
 
   @override
   String get naiAgent_chatGptBrowser => '请在浏览器中完成登录。';
 
   @override
-  String get naiAgent_chatGptConnected => '已连接，可在 Agent 的模型选择器中选用。';
+  String get naiAgent_chatGptConnected => '已连接。可在工作区选择下方模型。';
 
   @override
   String get naiAgent_chatGptNoModels => '当前账号没有可用的兼容模型。';
@@ -15546,7 +18980,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_mdTasks => '功能分配';
 
   @override
-  String get set_mdTaskHint => '即使不使用翻译，也可将模型用于语义分割、结构化排序等功能。';
+  String get set_mdTaskHint => 'Agent 的模型在各自的工作区选择。';
 
   @override
   String get set_mdPresets => '提示词预设';
@@ -16352,7 +19786,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_brDesc => '和本机其他软件协作：Krita、外部 Agent 和 ComfyUI。';
 
   @override
-  String get set_brKritaSub => '在 Krita 里直接调用 Studio 生图，结果回到 Krita 图层。';
+  String get set_brKritaSub => '连接本机 Krita 插件，与外部 Agent 分别启停。';
 
   @override
   String get set_brKrita => 'Krita 桥接';
@@ -16376,20 +19810,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_brAgents => '外部 Agent';
 
   @override
-  String get set_brAgentsSub => '让 Claude Code、Codex 等能执行本机命令的 Agent 读写参数和生图。';
+  String get set_brAgentsSub => '供能执行本机命令的 Agent 使用。写作和游戏请到对应项目复制说明。';
 
   @override
-  String get set_brAgentsRequiresKrita => '此功能需要开启上方的 Krita 桥接';
+  String get set_brGuidance => '附带生图工作区指引';
 
   @override
-  String get set_brGuidance => '向外部 Agent 下发 Studio 指引';
+  String get set_brGuidanceSub => '连接生图工具时附带提示词前缀、全局指令和已启用的技能清单。';
 
   @override
-  String get set_brGuidanceSub =>
-      '外部 Agent 接入时发送外部版基础提示词、系统提示词前缀、全局指令和已启用的 Skill 清单。关闭后只提供工具。';
-
-  @override
-  String get set_brLocal => '本机桥接';
+  String get set_brLocal => '外部 Agent 桥接';
 
   @override
   String set_brClients(Object n) {
@@ -16398,9 +19828,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_brNoClients => '没有 Agent 连接';
-
-  @override
-  String get set_brTakeover => '复制接管说明';
 
   @override
   String get set_brEnd => '结束连接';
@@ -17361,17 +20788,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ag_sloganBase =>
-      '研磨颜料中…\n翻翻画师册…\n数一数 tag…\n斟酌权重中…\n对一下构图…\n给角色摆个姿势…\n削铅笔中…\n调一调色温…\n挑一支合适的笔刷…\n往调色盘里挤颜料…\n退后两步看看整体…\n铺一层底色…\n把灵感捋一捋…\n找找参考…\n量一量比例…\n换个视角想想…\n把线条理顺…\n抿一口咖啡…\n和光影商量一下…\n在草稿纸上比划…';
+      '整理思路中…\n把线索串起来…\n再想一步…\n换个角度看看…\n理一理先后顺序…\n找找落点…';
 
   @override
-  String get ag_sloganEgg =>
-      '正在说服 AI 把手画对…\n偷偷多画了一根手指…又擦掉了\nAnlas 一分没花（暂时）\n在画布角落签了个名…不行，擦掉\n和 Krita 交换眼神中…\n给猫耳找个好角度…\n数到第六根手指时停了下来…\nmasterpiece, best quality, 拜托了…';
+  String get ag_sloganEgg => '灵感在门口找钥匙…\n等一个恰好的停顿…\n思路刚拐了个弯…\n把省略号数到第三颗…';
 
   @override
-  String get ag_sloganThink => '琢磨中…\n先在脑子里画一遍…\n换个角度想想…\n理一理思路…';
+  String get ag_sloganThink => '琢磨中…\n梳理思路…\n想想还有哪种可能…\n换个角度想想…';
 
   @override
-  String get ag_sloganRead => '翻资料中…\n查一查 tag 词典…\n看看草稿写了什么…\n翻翻旧作…';
+  String get ag_sloganRead => '翻阅中…\n读读细节…\n从头看一遍…\n看看前后文…';
 
   @override
   String get ag_sloganRun => '敲命令中…\n让终端跑一会儿…\n等脚本跑完…';
@@ -17380,7 +20806,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ag_sloganImage => '盯着图看…\n端详细节中…\n数数有几个角色…\n凑近看看笔触…';
 
   @override
-  String get ag_sloganWrite => '落笔中…\n改提示词中…\n擦掉重写一笔…\n调一调权重…';
+  String get ag_sloganWrite => '落笔中…\n整理内容…\n把想法写下来…\n斟酌用词…';
 
   @override
   String get ag_sloganGen => '上色中…\n等显卡吃饭…\n颜料还没干…\n烘干画布中…';
@@ -18619,9 +22045,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mp_chatGptPlan => 'ChatGPT 套餐';
-
-  @override
-  String get mp_chatGptAgentOnly => '仅供 NAI Agent 使用';
 
   @override
   String get mp_manageAccount => '管理账号';
@@ -20279,15 +23702,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navShell_group_textStudio => '文本工坊';
 
   @override
-  String get navShell_text_writing => '写作工坊';
-
-  @override
-  String get navShell_text_stories => '互动冒险';
-
-  @override
-  String get navShell_text_lorebook => '故事设定库';
-
-  @override
   String get navShell_text_presets => '预设剧本';
 
   @override
@@ -20298,9 +23712,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_newStoryTitle => '新建本地故事';
-
-  @override
-  String get textStudio_importStory => '导入 .story';
 
   @override
   String get textStudio_exportStory => '导出 .story';
@@ -20435,25 +23846,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_rewindHere => '回档至此';
 
   @override
-  String get textStudio_sceneIllus => '场景配图';
-
-  @override
-  String get textStudio_sendToImage => '送去生图';
-
-  @override
-  String get textStudio_attachLocalImage => '挂接图片';
-
-  @override
   String get textStudio_collapseIllus => '折叠';
 
   @override
   String get textStudio_expandIllus => '展开场景插图';
-
-  @override
-  String get textStudio_removeIllus => '移除挂接';
-
-  @override
-  String get textStudio_sentToImageDraft => '已将该段场景送至图像工作区草稿';
 
   @override
   String get textStudio_tabStatusMemory => '状态与记忆';
@@ -20507,10 +23903,453 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_loreContent => '词条内容';
 
   @override
-  String get textStudio_loreTriggered => '本轮命中';
+  String get localGallery_trashSkipped => '部分文件已变动、被占用或缺少旧版记录。已跳过，请恢复后核对。';
 
   @override
-  String get textStudio_loreIdle => '待触发';
+  String get wsContext => '上下文';
+
+  @override
+  String get wsDialog => '对话';
+
+  @override
+  String get wsSources => '资料与引用';
+
+  @override
+  String get wsSystem => '系统指令';
+
+  @override
+  String get wsComposition => '各项占比由 Pi 根据当前上下文估算';
+
+  @override
+  String get wsAutoOn => '接近上限时自动整理，保留原始对话。';
+
+  @override
+  String get wsAutoOff => '已关闭，随时可以手动压缩。';
+
+  @override
+  String get wsNoData => '开始对话后显示上下文用量';
+
+  @override
+  String get wsUsed => '已用';
+
+  @override
+  String get wsAvailable => '剩余';
+
+  @override
+  String get wsPick => '已选';
+
+  @override
+  String get wsDone => '完成';
+
+  @override
+  String get wsHereHint => '在当前稿件中查找';
+
+  @override
+  String get wsBookHint => '在正文、大纲和资料中搜索';
+
+  @override
+  String get wsPathHint => '输入章节、资料名或路径';
+
+  @override
+  String get wsNoMatch => '没有匹配结果';
+
+  @override
+  String get wsReadFailed => '读取失败，请检查文件是否可用。';
+
+  @override
+  String get wsOpen => '打开';
+
+  @override
+  String get wsWriterChat => '主笔会话';
+
+  @override
+  String get wsFinished => '已审完';
+
+  @override
+  String get wsAccepted => '已采纳，原稿保留在章节版本中。';
+
+  @override
+  String get wsDeclined => '已退回，正文未改动。';
+
+  @override
+  String get wsRevisit => '重新审阅';
+
+  @override
+  String get wsStale => '正文已变化，提案已保留。请先查看最新正文。';
+
+  @override
+  String get wsLive => '当前正文';
+
+  @override
+  String get wsPicked => '所选版本';
+
+  @override
+  String get wsSame => '与当前正文一致';
+
+  @override
+  String get wsSaved => '历史版本';
+
+  @override
+  String get wsBeforeEdit => '手改前';
+
+  @override
+  String get wsBeforeAccept => '采纳前';
+
+  @override
+  String get wsBeforeRestore => '恢复前';
+
+  @override
+  String get wsBeforeUndo => '撤回前';
+
+  @override
+  String get wsBeforeWrite => '主笔写入前';
+
+  @override
+  String get wsRemoveRef => '移除引用';
+
+  @override
+  String wsChapterNumber(int number) {
+    return '第 $number 章';
+  }
+
+  @override
+  String get wsPaused => '主笔已暂停';
+
+  @override
+  String get wsNoCheckpoint => '没有可继续的断点。可编辑后重发，原会话会保留。';
+
+  @override
+  String get wsRestored => '已恢复，原稿已保留';
+
+  @override
+  String get wsForked => '已创建分支，原会话已保留';
+
+  @override
+  String get wsBranch => '从此处分支';
+
+  @override
+  String get wsEdit => '编辑后重发';
+
+  @override
+  String get wsMark => '收藏这一轮';
+
+  @override
+  String get wsUnmark => '移除收藏';
+
+  @override
+  String get wsResume => '从断点继续';
+
+  @override
+  String get wsAuto => '自动压缩';
+
+  @override
+  String get wsCompact => '立即压缩';
+
+  @override
+  String get wsArchivist => '资料员';
+
+  @override
+  String get wsArchivistWorking => '资料员检索中';
+
+  @override
+  String get wsSplit => '分屏';
+
+  @override
+  String get wsSplitOpen => '左侧稿纸，右侧主笔';
+
+  @override
+  String get wsSplitClose => '退出分屏';
+
+  @override
+  String get wsStyleTitle => '写作偏好与文风指令';
+
+  @override
+  String get wsStyleScope => '适用于所有项目的主笔，从下一次发送起生效。';
+
+  @override
+  String get wsBeforePrompt => '内置提示词前';
+
+  @override
+  String get wsBeforeHint => '可填写目标读者、创作背景或叙事约定…';
+
+  @override
+  String get wsAfterPrompt => '内置提示词后';
+
+  @override
+  String get wsGlobalStyle => '全局默认文风';
+
+  @override
+  String get wsGlobalStyleHint => '例如，用克制的第三人称限知视角，用动作和细节代替心理独白…';
+
+  @override
+  String get wsStyleSaved => '已保存写作偏好';
+
+  @override
+  String get wsStyle => '文风';
+
+  @override
+  String get wsCollapseTree => '收起目录';
+
+  @override
+  String get wsExpandTree => '展开目录';
+
+  @override
+  String get wsNewScratchpad => '新建草稿纸';
+
+  @override
+  String get wsScratchpadHint => '记录近期事实、创作意图与待办。超过提醒字数仍可保存。';
+
+  @override
+  String get wsScratchpadName => '草稿纸名称';
+
+  @override
+  String get wsScratchpadLimit => '字数提醒';
+
+  @override
+  String get wsAddFile => '添加图片或文件';
+
+  @override
+  String get wsFilePrompt => '请查看随附资料。';
+
+  @override
+  String get wsFileTypes =>
+      '支持 PNG、JPEG、WebP、GIF、BMP 图片和 UTF-8 编码的 TXT、MD、CSV、JSON 文档。';
+
+  @override
+  String get wsImageModel => '当前主笔无法读取图片。请切换到支持图片的模型，或移除图片。';
+
+  @override
+  String get wsWriteMode => '写入模式';
+
+  @override
+  String get wsDiscuss => '只讨论';
+
+  @override
+  String get wsStandard => '常规写入';
+
+  @override
+  String get wsDirect => '全自动直写';
+
+  @override
+  String get wsDiscussHint => '只查阅资料和讨论，不改动文件。';
+
+  @override
+  String get wsStandardHint => '直接写新章、草稿和大纲，修改旧章需确认。';
+
+  @override
+  String get wsDirectHint => '新旧章节均直接写入，保留上一版。';
+
+  @override
+  String get wsNew => '新会话';
+
+  @override
+  String get wsHistory => '历史会话';
+
+  @override
+  String get wsSearch => '搜索这部作品的对话';
+
+  @override
+  String get wsCurrent => '当前';
+
+  @override
+  String get wsOpening => '快速打开';
+
+  @override
+  String get wsFull => '全书检索';
+
+  @override
+  String get wsHere => '本章查找';
+
+  @override
+  String get wsCite => '引用资料';
+
+  @override
+  String get wsFind => '搜索章节和资料';
+
+  @override
+  String get wsReview => '待审';
+
+  @override
+  String get wsVersions => '章节版本';
+
+  @override
+  String get wsRestore => '恢复此版';
+
+  @override
+  String get wsRestoreHint => '恢复前会保留当前稿';
+
+  @override
+  String get wsVersionEmpty => '还没有旧版本';
+
+  @override
+  String get wsApprove => '采纳修改';
+
+  @override
+  String get wsReject => '退回';
+
+  @override
+  String get wsOriginal => '原会话会保留';
+
+  @override
+  String get wsStopAsk => '主笔正在工作。暂停后再切换？';
+
+  @override
+  String get wsReading => '查看正文';
+
+  @override
+  String get wsQuoteHint => '请参考引用的资料继续。';
+
+  @override
+  String get wsHistoryBusy => '请先暂停主笔再切换会话';
+
+  @override
+  String get wsSwitch => '暂停并切换';
+
+  @override
+  String get wsMe => '你';
+
+  @override
+  String get wsToolBatch => '工作记录';
+
+  @override
+  String wsReadChapters(int chapters, int count) {
+    return '已查阅 $chapters 章，共 $count 处原文';
+  }
+
+  @override
+  String wsReadCount(int files, int count) {
+    return '已查阅 $files 份文件，共 $count 处';
+  }
+
+  @override
+  String wsToolFailed(int count) {
+    return '$count 项失败';
+  }
+
+  @override
+  String get wsToolRunning => '正在处理';
+
+  @override
+  String get wsToolStatus => '查看书稿状态';
+
+  @override
+  String get wsToolToc => '读取目录结构';
+
+  @override
+  String get wsToolPrep => '备稿';
+
+  @override
+  String get wsToolRead => '查阅原文';
+
+  @override
+  String get wsToolSearch => '检索书稿与索引';
+
+  @override
+  String get wsToolCheck => '校验书稿';
+
+  @override
+  String get wsToolIndex => '更新资料索引';
+
+  @override
+  String get wsToolPatch => '修订资料索引';
+
+  @override
+  String get wsToolWrite => '写入文件';
+
+  @override
+  String get wsToolEdit => '修订文稿';
+
+  @override
+  String get wsToolOrganize => '整理工作区';
+
+  @override
+  String get wsToolExport => '导出作品';
+
+  @override
+  String get wsToolAsk => '委托资料员';
+
+  @override
+  String get wsToolAudit => '一致性核查';
+
+  @override
+  String get wsToolReceipt => '资料员回执';
+
+  @override
+  String get wsAuthor => '主笔';
+
+  @override
+  String get writing_map => '工作区地图';
+
+  @override
+  String get writing_resources => '自由资料区';
+
+  @override
+  String get writing_body => '正文';
+
+  @override
+  String writing_chapters(String count) {
+    return '$count 章';
+  }
+
+  @override
+  String writing_chars(String count) {
+    return '$count 字';
+  }
+
+  @override
+  String writing_largeChars(String count) {
+    return '$count 万字';
+  }
+
+  @override
+  String get writing_begin => '想从哪里写起？';
+
+  @override
+  String get writing_continue => '继续和主笔讨论…';
+
+  @override
+  String get writing_writeError => '写入异常';
+
+  @override
+  String get writing_mountNotice =>
+      '挂载已有 Markdown 目录时只读取文件，项目配置另存。直接编辑正文会自动保存到原文件，应用修订也会写入对应章节。';
+
+  @override
+  String get writing_restoreRegistry => '备份原件并从清单副本恢复…';
+
+  @override
+  String get writing_registryReadFailed =>
+      '无法读取写作项目清单。已暂停写入，请备份并修复 registry.json 后重试。';
+
+  @override
+  String get writing_compareDraft => '对照手稿';
+
+  @override
+  String get writing_diskVersion => '磁盘版本';
+
+  @override
+  String get writing_localDraft => '当前手稿';
+
+  @override
+  String get writing_reloadAfterCopy => '保留副本并重新加载';
+
+  @override
+  String get textStudio_backupUnreadable => '备份受损文件';
+
+  @override
+  String get textStudio_writeFailed => '写入失败。请先保留当前内容，检查磁盘空间和文件权限后重试。';
+
+  @override
+  String get textStudio_retryScope => '重试上次请求，保留已经写好的内容。';
+
+  @override
+  String get writing_recoverySaved => '已另存本次修改';
+
+  @override
+  String get textStudio_storageReadFailed => '以下文件读取失败，已暂停写入。请备份并修复后重新加载。';
+
+  @override
+  String get textStudio_unsaved => '未保存';
 
   @override
   String get textStudio_importLorebook => '导入 .lorebook';
@@ -20565,6 +24404,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_startFromScenario => '以此剧本开局';
+
+  @override
+  String get textStudio_storyReadFailed =>
+      '无法读取故事库。已暂停保存，请先备份并修复 stories.json，再重试。';
+
+  @override
+  String get writing_fileChanged => '文件已变动，未覆盖新内容。请重新核对后再操作。';
+
+  @override
+  String get writing_invalidUtf8 => '文件含有无效的 UTF-8 字符，已跳过写入。请先在副本上确认编码。';
+
+  @override
+  String get writing_readOnly => '只讨论模式下无法写入项目文件。';
+
+  @override
+  String get writing_revisionExpired => '已保留原稿。请检查文件后重新生成修订。';
+
+  @override
+  String get writing_saveFailed => '保存失败，请检查文件与写入权限。';
 
   @override
   String get textStudio_missingTokenError => '请先登录 NovelAI 账号，或切换为已配置的外部模型服务商。';
@@ -20652,22 +24510,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_widthWide => '宽';
 
   @override
-  String get textStudio_viewLargeImage => '查看大图';
-
-  @override
-  String get textStudio_redrawInImage => '重绘';
-
-  @override
-  String get textStudio_loreLibraryTitle => '故事设定库';
-
-  @override
-  String get textStudio_loreHitCurrentStory => '当前故事命中';
-
-  @override
   String get textStudio_presetsPageTitle => '剧本与引擎预设';
-
-  @override
-  String get textStudio_presetsPageSubtitle => '管理双引擎开局剧本，并按驱动框架分别维护风格与采样预设';
 
   @override
   String get textStudio_presetDefaultBadge => '默认';
@@ -20683,9 +24526,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_presetCreativeDesc => '强化意象跳跃与意外事件触发，适合开放探索与奇幻脑洞。';
-
-  @override
-  String get textStudio_scenariosSectionTitle => '快速开局剧本（点击即可创建本地故事）';
 
   @override
   String get textStudio_refreshSuggestions => '根据当前剧情换一批建议';
@@ -20854,7 +24694,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_engineLockedHint => '引擎在创建后锁定，故事内仅可切换同引擎模型';
 
   @override
-  String get textStudio_noThirdPartyModelsHint => '尚未配置第三方模型，请先在设置 → 模型与服务商中添加';
+  String get textStudio_noThirdPartyModelsHint => '请先在「设置 → 模型与接口」添加可用的第三方模型。';
 
   @override
   String get textStudio_suggestionsConfigTitle => '行动建议（全局）';
@@ -20870,30 +24710,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_suggestionsEffortLowest => '最低可用档位';
-
-  @override
-  String get textStudio_codexSharedSection => '世界与设定包';
-
-  @override
-  String get textStudio_codexGroupName => '设定包名称';
-
-  @override
-  String get textStudio_codexGroupDesc => '简介（可选）';
-
-  @override
-  String get textStudio_codexOpenWorkbench => '前往故事工坊';
-
-  @override
-  String get textStudio_codexMoveToGroup => '移动归属';
-
-  @override
-  String get textStudio_codexMountSharedGroups => '挂载设定包';
-
-  @override
-  String get textStudio_codexEmptyGroup => '该分组暂无世界书词条，点击右上角「新建词条」开始记录。';
-
-  @override
-  String get textStudio_codexStoryDossier => '故事设定档案';
 
   @override
   String get textStudio_keepThinkingToggle => '保留历史思维链';
@@ -21100,9 +24916,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get textStudio_presetNaiSectionDesc =>
       '控制 NovelAI 官方故事模型的采样温度、核采样与输出长度';
-
-  @override
-  String get textStudio_presetMatchActive => '当前故事可用';
 
   @override
   String get textStudio_presetCrossEngineGuard => '仅同引擎故事可用（当前仍可浏览与编辑）';
@@ -21320,11 +25133,3748 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_enableStageFx => '剧场演出特效';
+
+  @override
+  String get ag_sloganImageWork =>
+      '给光影找个位置…\n退后两步看看构图…\n在色板上试一笔…\n想想镜头放在哪…\n理一理画面的层次…\n找画面的重心…\n想象一下逆光…\n挑个合适的景别…';
+
+  @override
+  String get ag_sloganAuthor =>
+      '斟酌措辞中…\n理一理人物动机…\n在心里读一遍…\n揣摩人物的语气…\n听听句子的节奏…\n想想这一段留多少白…\n推敲前后呼应…\n找一句恰好的开头…';
+
+  @override
+  String get ag_sloganArchivist =>
+      '理一理时间线…\n翻一翻旧档案…\n把线索排好…\n核对前后细节…\n分清传闻和事实…\n循着页码找出处…\n想想谁在场…\n给线索归类…';
+
+  @override
+  String get ag_sloganDesigner =>
+      '推演规则中…\n梳理分支关系…\n从玩家的视角看看…\n找找有趣的取舍…\n想想第一步怎么玩…\n斟酌反馈时机…\n推演另一种走法…\n把玩法串起来…';
+
+  @override
+  String get ag_sloganGm =>
+      '世界正在回应…\n下一幕将启…\n远处传来回响…\n等待命运落笔…\n时间向前挪了一格…\n故事翻到了下一页…\n帷幕轻轻一动…\n风向似乎变了…';
+
+  @override
+  String get tips_writing_guide_1 => '还没定书名？在工作区里就能和主笔聊设定，选好作品再写正文。';
+
+  @override
+  String get tips_writing_guide_2 => '想保留某个说法，把原句放进草稿纸，下一次再请主笔核对。';
+
+  @override
+  String get tips_writing_guide_3 => '点输入框旁的小圆环，可以看上下文用量和自动压缩设置。';
+
+  @override
+  String get tips_writing_trick_1 => '人物说不出口的那句话，有时更适合写成一个动作。';
+
+  @override
+  String get tips_writing_trick_2 => '卡在下一章时，先写下一个不能再拖的决定。';
+
+  @override
+  String get tips_writing_trick_3 => '让资料员列出前后两处原文，再决定要不要改设定。';
+
+  @override
+  String get tips_reading_guide_1 => '阅读时换张纸，目录和书签也会换上同一套颜色。';
+
+  @override
+  String get tips_reading_guide_2 => '在目录里搜索章节名，可以直接跳到想读的部分。';
+
+  @override
+  String get tips_reading_guide_3 => '书架收录的是上架的版本。改完稿，再把新版放上书架。';
+
+  @override
+  String get tips_reading_trick_1 => '隔一周再读自己的开头，试试当一次陌生读者。';
+
+  @override
+  String get tips_reading_trick_2 => '把想改的地方先夹个书签，一口气读完这章再回头。';
+
+  @override
+  String get tips_reading_trick_3 => '试着把对话读出声，哪里该停顿，耳朵常常先知道。';
+
+  @override
+  String get tips_workshop_guide_1 => '制作页和游玩页可以分开设计。同一家店，两边看到的内容可以不同。';
+
+  @override
+  String get tips_workshop_guide_2 => '工坊可以从空白开始。需要什么页面，再让游戏架构师补上。';
+
+  @override
+  String get tips_workshop_guide_3 => '先让架构师列出美术需求，再把选好的图交给对应的素材位。';
+
+  @override
+  String get tips_workshop_trick_1 => '先让一间小店正常营业，再考虑整片大陆的经济。';
+
+  @override
+  String get tips_workshop_trick_2 => '每多一条规则，试玩时就多试一次不按常理出牌。';
+
+  @override
+  String get tips_workshop_trick_3 => '两个选项通往同一扇门，也可以让门后的人记得你选了什么。';
+
+  @override
+  String get tips_adventure_guide_1 => '标准 RP 可以从一句话开始，角色和世界书按需添加。';
+
+  @override
+  String get tips_adventure_guide_2 => '进入冒险后，侧栏里还能查看世界书。';
+
+  @override
+  String get tips_adventure_guide_3 => '冒险输入框里按 Tab，可以切换行动和对话等模式。';
+
+  @override
+  String get tips_adventure_trick_1 => '做出一个可能后悔的决定之前，通常是个不错的存档时机。';
+
+  @override
+  String get tips_adventure_trick_2 => '给存档留一句当时的疑问，回来时会比时间戳更有用。';
+
+  @override
+  String get tips_adventure_trick_3 => '再走一次老路，试试这回什么也不说。';
+
+  @override
+  String get tips_agent_guide_1 => '复制接管说明，可以让有本地工具权限的外部 Agent 接手当前工作区。';
+
+  @override
+  String get tips_agent_guide_2 => '想确认 Agent 做了什么，可以展开工作过程查看工具结果。';
+
+  @override
+  String get tips_agent_guide_3 => '只想讨论书稿时，可以先把写入模式切到只读。';
+
+  @override
+  String get tips_agent_trick_1 => '先说清楚最后想拿到什么，过程可以留给 Agent 自己安排。';
+
+  @override
+  String get tips_agent_trick_2 => '说清楚哪几处必须原样保留，能省掉不少来回。';
+
+  @override
+  String get tips_agent_trick_3 => '试着给一个喜欢的例子，再补一句喜欢它的原因。';
+
+  @override
+  String get tips_note => '随笔';
+
+  @override
+  String get tips_note_game => '游戏上架了。现在，有人可以走进这个世界了。';
+
+  @override
+  String get tips_note_book => '书架上多了一本书。它也曾经只是一页空白。';
+
+  @override
+  String get tips_note_chapter => '正文有了第一笔，这个世界开始有了历史。';
+
+  @override
+  String get tips_note_words1 => '一万字。最初的念头已经装订成册了。';
+
+  @override
+  String get tips_note_words2 => '十万字了。还记得第一句话吗？';
+
+  @override
+  String get tips_note_words3 => '一百万字。要给这些故事留一整面书架了。';
+
+  @override
+  String get tips_note_images1 => '第一百张。把这些瞬间排在一起，刚好是一面相片墙。';
+
+  @override
+  String get tips_note_images2 => '一千张。把它们装进一本画册，得用多厚的书脊？';
+
+  @override
+  String get tips_note_images3 => '一万张。如果全部挂起来，需要一条很长很长的走廊。';
+
+  @override
+  String get tips_note_seed => '这个数字，好像又见面了。';
+
+  @override
+  String get tips_note_batch => '这一叠，够办个小展了。';
+
+  @override
+  String get tips_note_year => '又走到了同一个日期。给这一年的创作留一页。';
+
+  @override
+  String get tips_note_month => '好久不见。窗边的位置还空着。';
+
+  @override
+  String get tips_note_week => '欢迎回来。隔了几天，也许会看到新的细节。';
+
+  @override
+  String get tips_note_january => '新一年的第一张白纸，留给你。';
+
+  @override
+  String get tips_note_again => '门就先不关了吧。';
+
+  @override
+  String get tips_note_night => '凌晨的句子，可以等天亮再判断。';
+
+  @override
+  String get tips_note_early => '天亮了，纸上还留着一点蓝。';
+
+  @override
+  String get tips_note_tea => '下午的光刚好照到书脊。';
+
+  @override
+  String get tips_story_1 => '窗台上多了一封没写地址的信。';
+
+  @override
+  String get tips_story_2 => '那封信里，只有一张空白的车票。';
+
+  @override
+  String get tips_story_3 => '车票背面浮出两个字，明天。';
+
+  @override
+  String get tips_story_4 => '昨晚有颗星落进墨水里。';
+
+  @override
+  String get tips_story_5 => '那瓶墨水，写出来的句号会发光。';
+
+  @override
+  String get tips_story_6 => '把发光的句号连起来，是一条河。';
+
+  @override
+  String get tips_story_7 => '有把钥匙，夹在书页中间。';
+
+  @override
+  String get tips_story_8 => '找遍所有的门，钥匙都不合适。';
+
+  @override
+  String get tips_story_9 => '钥匙转动了。锁在封面上。';
+
+  @override
+  String get tips_story_10 => '有人把海画进了一只玻璃杯。';
+
+  @override
+  String get tips_story_11 => '那只杯子的水，到了晚上会涨潮。';
+
+  @override
+  String get tips_story_12 => '今早，杯沿停了一艘小小的船。';
+
+  @override
+  String get tips_story_13 => '日历上多出了一个星期八。';
+
+  @override
+  String get tips_story_14 => '星期八什么安排也没有。';
+
+  @override
+  String get tips_story_15 => '把那一天折好，放进了口袋。';
+
+  @override
+  String get tips_story_16 => '最远处的山，昨天还没有灯。';
+
+  @override
+  String get tips_story_17 => '那山灯，亮两下，停一会儿。';
+
+  @override
+  String get tips_story_18 => '试着回了两下。整片山谷都亮了。';
+
+  @override
+  String get tips_story_19 => '沙漏的最后一粒沙，悬在半空。';
+
+  @override
+  String get tips_story_20 => '等沙落下的工夫，泡了杯茶。';
+
+  @override
+  String get tips_story_21 => '茶凉了。沙子慢慢往上飘。';
+
+  @override
+  String get tips_story_22 => '一片落叶掉进了地图。';
+
+  @override
+  String get tips_story_23 => '地图上，叶脉成了山间小路。';
+
+  @override
+  String get tips_story_24 => '沿着小路走，尽头是一整个秋天。';
+
+  @override
+  String get tips_story_25 => '屋檐下的风铃，今天少了一声。';
+
+  @override
+  String get tips_story_26 => '那一声，掉进了钢琴的黑键里。';
+
+  @override
+  String get tips_story_27 => '按下黑键，吹来一阵夏天的风。';
+
+  @override
+  String get tips_story_28 => '铅笔把自己削得很尖，准备出发。';
+
+  @override
+  String get tips_story_29 => '铅笔走过的地方，留下一条细线。';
+
+  @override
+  String get tips_story_30 => '它回到起点。纸上多了一座岛。';
+
+  @override
+  String get tips_story_31 => '有朵云，刚好和窗户一样大。';
+
+  @override
+  String get tips_story_32 => '挪开那朵云，后面还有一扇窗。';
+
+  @override
+  String get tips_story_33 => '对面也有人在挪云。';
+
+  @override
+  String get tips_story_34 => '一枚硬币立在桌沿，没有倒下。';
+
+  @override
+  String get tips_story_35 => '硬币侧面，刻着一排极小的门牌。';
+
+  @override
+  String get tips_story_36 => '敲了敲硬币。里面传来脚步声。';
+
+  @override
+  String get tips_story_37 => '把一个没用完的梦晒在窗边。';
+
+  @override
+  String get tips_story_38 => '下雨了。那个梦晕开了一点。';
+
+  @override
+  String get tips_story_39 => '等梦干透，它有了两种结局。';
+
+  @override
+  String get tips_story_40 => '在书页边上种下一粒逗号。';
+
+  @override
+  String get tips_story_41 => '那粒逗号，长出了两片引号。';
+
+  @override
+  String get tips_story_42 => '引号开了花，花里传来一句早安。';
+
+  @override
+  String get tips_story_43 => '海边的邮局收到一个空瓶子。';
+
+  @override
+  String get tips_story_44 => '瓶里装着一小段安静。';
+
+  @override
+  String get tips_story_45 => '打开瓶盖，浪声停了三秒。';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
+
+  @override
+  String get gwRules => '玩法與規則';
+
+  @override
+  String get gwStats => '數值';
+
+  @override
+  String get gwStat => '數值名稱';
+
+  @override
+  String get gwInitial => '初始值';
+
+  @override
+  String get gwLower => '下限';
+
+  @override
+  String get gwUpper => '上限';
+
+  @override
+  String get gwDecimals => '小數位';
+
+  @override
+  String get gwVisible => '玩家可見';
+
+  @override
+  String get gwEvents => '定時事件';
+
+  @override
+  String get gwStartTime => '起始時刻（分鐘）';
+
+  @override
+  String get gwMinute => '觸發時刻（分鐘）';
+
+  @override
+  String get gwPriority => '優先順序';
+
+  @override
+  String get gwMessage => '事件描述';
+
+  @override
+  String get gwCost => '耗時（分鐘）';
+
+  @override
+  String get gwEffects => '條件與變化';
+
+  @override
+  String get gwAtLeast => '至少';
+
+  @override
+  String get gwAtMost => '至多';
+
+  @override
+  String get gwSetValue => '設為';
+
+  @override
+  String get gwChange => '增減';
+
+  @override
+  String get gwDie => '骰子面數';
+
+  @override
+  String get gwInvalid => '請檢查名稱、取值範圍和時間';
+
+  @override
+  String get gwLocked => '條件未滿足';
+
+  @override
+  String get gwTimeHelp => '按遊戲內分鐘推進，同一時刻優先順序高的先觸發。';
+
+  @override
+  String get gwNewStat => '新增數值';
+
+  @override
+  String get gwNewEvent => '新增事件';
+
+  @override
+  String get gwRuleHelp => '先檢查條件，再設值、增減，最後加上擲骰結果。留空的欄位不參與計算。';
+
+  @override
+  String get gwMap => '星軌';
+
+  @override
+  String get gwList => '路線列表';
+
+  @override
+  String get gwSkin => '星軌外觀';
+
+  @override
+  String get gwFolds => '摺疊連續經歷';
+
+  @override
+  String get gwUnfold => '展開全部';
+
+  @override
+  String get gwSkinInvalid => '無法讀取星軌外觀檔案';
+
+  @override
+  String get gwSkinWrite => '未能儲存星軌外觀';
+
+  @override
+  String get gwDirection => '生長方向';
+
+  @override
+  String get gwMarkers => '星點';
+
+  @override
+  String get gwLocate => '定位所選位置';
+
+  @override
+  String get gwNewPanel => '新增面板';
+
+  @override
+  String get gwPanel => '面板';
+
+  @override
+  String get gwStay => '留在當前頁';
+
+  @override
+  String get gwPanelHelp => '選擇面板上的數值。所有頁面共用同一份進度。';
+
+  @override
+  String get gwDock => '停靠側欄';
+
+  @override
+  String get gwFloat => '浮動面板';
+
+  @override
+  String get gwInline => '嵌入主畫面';
+
+  @override
+  String get gwShowAction => '顯示操作';
+
+  @override
+  String get gwHideAction => '隱藏操作';
+
+  @override
+  String get gwAppearance => '面板佈局';
+
+  @override
+  String get gwPanelName => '面板名稱';
+
+  @override
+  String get gwMove => '拖動面板';
+
+  @override
+  String get gwNoPanelBody => '可選，向玩家介紹這塊面板';
+
+  @override
+  String get gwImportPage => '匯入專案檔案';
+
+  @override
+  String get gwExportPage => '匯出專案檔案';
+
+  @override
+  String get gwPageEditor => '製作介面';
+
+  @override
+  String get gwPageHint => '開啟製作介面或試玩時才執行本地指令碼。匯出包含製作程式碼和當前設定，不含私人筆記與存檔。';
+
+  @override
+  String get gwPageFailed => '頁面執行失敗，請檢查專案指令碼';
+
+  @override
+  String get gwPageTimeout => '指令碼逾時，已停止本次操作';
+
+  @override
+  String get gwPageRejected => '操作未儲存，請重新開啟';
+
+  @override
+  String get gwPageFileError => '無法讀寫專案檔案，請檢查檔案格式或路徑';
+
+  @override
+  String get gwPageUndo => '復原上次設定';
+
+  @override
+  String get gwPagePlatform => '自訂頁面目前僅支援 Windows';
+
+  @override
+  String get gwPageSource => '編輯專案檔案';
+
+  @override
+  String get gwDesigner => '遊戲設計師';
+
+  @override
+  String get gwDesignerHello => '一起做個怎樣的遊戲？';
+
+  @override
+  String get gwDesignerHint => '可以從一句設想開始，也可以直接改當前頁面。';
+
+  @override
+  String get gwPlan => '商量玩法';
+
+  @override
+  String get gwPlanHint => '先聊玩家能做什麼';
+
+  @override
+  String get gwPlanAsk => '先看專案和資料，和我討論一個值得試玩的核心玩法，暫時別改稿。';
+
+  @override
+  String get gwTrial => '檢查與試跑';
+
+  @override
+  String get gwTrialHint => '找出斷路，驗證關鍵操作';
+
+  @override
+  String get gwTrialAsk => '檢查當前草稿，實際試跑一條關鍵路徑。分開說清楚驗證過的操作和仍未覆蓋的部分。';
+
+  @override
+  String get gwDesign => '設計師';
+
+  @override
+  String get gwDesignChanges => '設計變更';
+
+  @override
+  String get gwDesignUndo => '復原這次修改';
+
+  @override
+  String get gwDesignNoUndo => '還沒有設計師修改記錄';
+
+  @override
+  String get gwDesignManual => '這些內容後來改過，已保留你的修改';
+
+  @override
+  String get gwCheck => '遊戲檢查';
+
+  @override
+  String get gwUnreachable => '未連線';
+
+  @override
+  String get gwIncomplete => '待補全';
+
+  @override
+  String get gwManagePages => '整理頁面';
+
+  @override
+  String get gwPageName => '頁面名稱';
+
+  @override
+  String get gwHidePage => '從側欄隱藏';
+
+  @override
+  String get gwShowPage => '顯示到側欄';
+
+  @override
+  String get gwBlank => '空白專案';
+
+  @override
+  String get gwNewConcept => '想創造怎樣的世界？';
+
+  @override
+  String get gwNewPrompt => '一句話描述遊戲，或放入小說、世界書和角色圖…';
+
+  @override
+  String get gwDraft => '建立草案';
+
+  @override
+  String get gwCoDesign => '共同設計';
+
+  @override
+  String get gwDelegate => '委託設計';
+
+  @override
+  String get gwBlind => '不劇透製作';
+
+  @override
+  String get gwReference => '新增參考資料';
+
+  @override
+  String get gwDocuments => '參考資料';
+
+  @override
+  String get gwAddDoc => '新增文件';
+
+  @override
+  String get gwTemplate => '也可以從這裡開始';
+
+  @override
+  String get gwMemory => '設計備忘';
+
+  @override
+  String get gwNoModel => '請先在設計師面板選擇模型，設想已保留';
+
+  @override
+  String get gwInspectHint => '這裡僅檢查連線和必填項。實際效果請試玩確認。';
+
+  @override
+  String get gwDesignHistory => '上次設計修改';
+
+  @override
+  String get gwBasic => '基礎欄位';
+
+  @override
+  String get gwBasicHint => '直接修改設定。儲存後從新試玩生效。';
+
+  @override
+  String get gwFieldError => '請檢查標記的數值';
+
+  @override
+  String get gwGraph => '劇情圖';
+
+  @override
+  String get gwSearchScenes => '查詢場景、正文或選項';
+
+  @override
+  String get gwFit => '顯示全圖';
+
+  @override
+  String get gwZoomIn => '放大';
+
+  @override
+  String get gwZoomOut => '縮小';
+
+  @override
+  String get gwReveal => '檢視內容';
+
+  @override
+  String get gwConceal => '重新隱藏';
+
+  @override
+  String get gwOnDemand => '資料按需讀取';
+
+  @override
+  String get gwEntryHint => '先從資料整理出一個可試玩的開場。';
+
+  @override
+  String get gwTeamHint => '請先討論玩法，等我確認後製作。';
+
+  @override
+  String get gwOwnHint => '請直接製作可試玩版本，檢查並試跑。';
+
+  @override
+  String get gwBlindHint => '不要劇透，隱藏未知人物、劇情和結局。';
+
+  @override
+  String get gwBriefSaved => '已儲存到自由資料區';
+
+  @override
+  String get gwSettingsSaved => '設定已應用';
+
+  @override
+  String get gwPlayPreview => '從頭試玩';
+
+  @override
+  String get gwContinuePreview => '繼續試玩';
+
+  @override
+  String get gwPlayScene => '從這一幕試玩';
+
+  @override
+  String get gwTryPast => '往期試玩';
+
+  @override
+  String get gwFeedbackHint => '哪裡不對，預期會發生什麼？';
+
+  @override
+  String get gwReplay => '在副本中複測';
+
+  @override
+  String get gwSimulate => '批次模擬';
+
+  @override
+  String get gwRuns => '模擬局數';
+
+  @override
+  String get gwBlocked => '受阻';
+
+  @override
+  String get gwMaySpoil => '包含未探索的內容';
+
+  @override
+  String get gwIndependent => '試玩進度獨立儲存';
+
+  @override
+  String get rpGames => '本線玩法';
+
+  @override
+  String get rpMakeGame => '設計玩法';
+
+  @override
+  String get rpGameHint => '從工坊選擇一份可玩的草稿，或給這段對話設計自己的玩法。';
+
+  @override
+  String get rpGameAllow => '只在本線啟用';
+
+  @override
+  String get rpGameScope => '使用當前草稿的副本。操作和公開結果會記入這條世界線，並隨下一輪對話發給主持人。';
+
+  @override
+  String get rpGameStop => '停用玩法';
+
+  @override
+  String get rpGameStarted => '已啟用';
+
+  @override
+  String get rpGameStopped => '已停用';
+
+  @override
+  String get rpGameReturn => '回到對話';
+
+  @override
+  String get rpGameError => '玩法未能啟動，原進度已保留。可以回工坊檢查。';
+
+  @override
+  String get rpGameElsewhere => '進度已變化，請重新開啟本線玩法。';
+
+  @override
+  String get rpGameOpening => '對話專屬';
+
+  @override
+  String get gwTeam => '臨時協作';
+
+  @override
+  String get gwBudget => '可用請求次數';
+
+  @override
+  String get gwParallel => '最多同時進行';
+
+  @override
+  String get gwTeamHelp => '僅限本專案、本次啟動。助手只讀指定片段，每項用一次請求。費用以所選服務為準。';
+
+  @override
+  String get gwAuthorize => '允許協作';
+
+  @override
+  String get gwRevoke => '停止並復原授權';
+
+  @override
+  String get gwConsumed => '已發起';
+
+  @override
+  String get gwLeft => '剩餘';
+
+  @override
+  String get gwActive => '執行中';
+
+  @override
+  String get gwRole => '劇情推演';
+
+  @override
+  String get gwFixed => '嚴格劇本';
+
+  @override
+  String get gwGuided => '部分開放';
+
+  @override
+  String get gwFree => '自由推演';
+
+  @override
+  String get gwRoleHint => '在標準 RP 啟用此玩法後生效。獨立離線遊玩只走本地規則。';
+
+  @override
+  String get gwRoleBrief => '主持人可見的設定與邊界';
+
+  @override
+  String get gwKnownEnds => '預設結局，每行一個';
+
+  @override
+  String get gwExtraEnds => '允許出現新結局';
+
+  @override
+  String get gwCue => '幕後導演';
+
+  @override
+  String get gwCueHelp => '玩家授權後，輸入命中觸發詞且條件滿足時才會請求導演。每條路線每詞至多一次。';
+
+  @override
+  String get gwCueNotes => '只給導演的幕後計劃';
+
+  @override
+  String get gwCuePermit => '允許導演使用當前主持人模型。每個觸發詞至多一次額外請求，費用按服務計算。';
+
+  @override
+  String get gwCueUnavailable => '導演未返回可用結果，本次沿用原有劇情。';
+
+  @override
+  String get gwEnding => '本線結局';
+
+  @override
+  String get gwCueKey => '如聽錄音';
+
+  @override
+  String get gwCueLines => '主持人可見的變化，每行一個';
+
+  @override
+  String get gwCueNew => '新增觸發條件';
+
+  @override
+  String get gwCueCheck => '觸發詞不能重複，每條至少填寫一種可見變化。';
+
+  @override
+  String get gwRoleOff => '跟隨原對話';
+
+  @override
+  String get gwHostRequired => '需要主持人模型';
+
+  @override
+  String get gwHostOptional => '可選主持人模型';
+
+  @override
+  String get gwHostMode => '標準 RP';
+
+  @override
+  String get gwLocalMode => '離線遊玩';
+
+  @override
+  String get gwHostStart => '與主持人開局';
+
+  @override
+  String get gwHostReady => '開局只載入遊戲，傳送行動後才呼叫當前主持人模型。';
+
+  @override
+  String get gwHostHint => '由主持人推進劇情，離線仍可檢視已有記錄。';
+
+  @override
+  String get gwArt => '美術委託';
+
+  @override
+  String get gwCommission => '新增委託';
+
+  @override
+  String get gwArtName => '素材名稱';
+
+  @override
+  String get gwArtTarget => '使用場景';
+
+  @override
+  String get gwArtNote => '畫面要求、構圖和留白';
+
+  @override
+  String get gwArtSubmit => '交稿';
+
+  @override
+  String get gwArtSent => '已交稿';
+
+  @override
+  String get gwArtApplied => '已採用';
+
+  @override
+  String get gwArtCurrent => '用當前圖';
+
+  @override
+  String get gwArtPick => '本地選圖';
+
+  @override
+  String get gwArtCompare => '對照試裝';
+
+  @override
+  String get gwArtClose => '結束委託';
+
+  @override
+  String get gwArtCancelHint => '移除這張委託卡和候選記錄，已採用的素材會保留。';
+
+  @override
+  String get gwArtApply => '採用到專案';
+
+  @override
+  String get gwArtRestore => '重新交付';
+
+  @override
+  String get gwArtDrafts => '候選圖';
+
+  @override
+  String get gwArtDrop => '拖入圖片或選擇檔案';
+
+  @override
+  String get gwArtRef => '設為參考';
+
+  @override
+  String get gwArtUnref => '取消參考';
+
+  @override
+  String get gwArtNext => '到生圖頁';
+
+  @override
+  String get gwArtWorkshop => '回到專案';
+
+  @override
+  String get gwArtKeep => '加入這批';
+
+  @override
+  String get gwArtTray => '從生圖歷史或圖庫拖到委託卡，也可從本地選圖。';
+
+  @override
+  String get gwArtUsage => '選擇或新增參考，不會修改生圖參數。';
+
+  @override
+  String get gwArtRefImages => '參考圖';
+
+  @override
+  String get gwArtCover => '封面';
+
+  @override
+  String get gwArtBanner => '橫幅';
+
+  @override
+  String get gwArtLogo => '標誌';
+
+  @override
+  String get gwArtBackground => '場景背景';
+
+  @override
+  String get gwArtPortrait => '角色立繪';
+
+  @override
+  String get gwArtExpression => '表情差分';
+
+  @override
+  String get gwArtStyle => '畫風參考';
+
+  @override
+  String get gwArtOther => '專案素材';
+
+  @override
+  String get gwArtTrans => '透明底，保留完整畫布';
+
+  @override
+  String get gwArtNoTarget => '場景不存在，重新選擇委託物件。';
+
+  @override
+  String get gwArtOld => '正在使用';
+
+  @override
+  String get gwArtPreview => '試裝';
+
+  @override
+  String get gwArtWidth => '寬度';
+
+  @override
+  String get gwArtHeight => '高度';
+
+  @override
+  String get rpPhoto => '畫下這一幕';
+
+  @override
+  String get rpStill => '配圖';
+
+  @override
+  String get rpPhotoMoment => '取景';
+
+  @override
+  String get rpPhotoAsk => '請畫師構圖';
+
+  @override
+  String get rpPhotoInvite => '可配圖';
+
+  @override
+  String get rpPhotoSuggested => '顯示畫面推薦';
+
+  @override
+  String get rpPhotoRequest => '建立配圖委託';
+
+  @override
+  String get rpPhotoModel => '一次模型請求，只發送取景內容，不出圖。';
+
+  @override
+  String get rpPhotoPick => '按選中順序採納';
+
+  @override
+  String get rpPhotoIntro => '可直接選圖，或寫下想畫的瞬間。';
+
+  @override
+  String get rpPhotoSave => '保留候選';
+
+  @override
+  String get rpPhotoWaiting => '正在構圖';
+
+  @override
+  String get rpPhotoAdd => '本地新增';
+
+  @override
+  String get rpPhotoSelect => '點選圖片調整順序，原稿保留。';
+
+  @override
+  String get rpPhotoDiscard => '移除候選';
+
+  @override
+  String get rpPhotoProject => '存入專案';
+
+  @override
+  String get rpPhotoCopy => '複製構圖';
+
+  @override
+  String get gwSoundLab => '聲音與演出';
+
+  @override
+  String get gwAudioAmb => '環境迴圈';
+
+  @override
+  String get gwAudioFx => '進場音效';
+
+  @override
+  String get gwAudioVoice => '對白錄音';
+
+  @override
+  String get gwAudioMusic => '背景音樂';
+
+  @override
+  String get gwAudioRemove => '解除關聯';
+
+  @override
+  String get gwAudioPick => '選擇本地音訊';
+
+  @override
+  String get gwAudioPreview => '單獨試演';
+
+  @override
+  String get gwAudioMissing => '音訊不可用，正文仍可閱讀';
+
+  @override
+  String get gwAudioMuted => '已靜音';
+
+  @override
+  String get gwAudioMute => '靜音';
+
+  @override
+  String get gwAudioWake => '恢復聲音';
+
+  @override
+  String get gwAudioStop => '跳過演出';
+
+  @override
+  String get gwAudioRepeat => '重聽';
+
+  @override
+  String get gwAudioSpeech => '系統朗讀';
+
+  @override
+  String get gwAudioVoiceHint => '優先播放錄音。朗讀僅使用裝置上的語音。';
+
+  @override
+  String get gwAudioIntro => '聲音隨場景儲存。試演不會推進遊戲。';
+
+  @override
+  String get wlBy => '署名';
+
+  @override
+  String get wlSubtitle => '副標題';
+
+  @override
+  String get wlAbout => '作品簡介';
+
+  @override
+  String get wlPreset => '裝幀樣式';
+
+  @override
+  String get wlRecentTab => '最近';
+
+  @override
+  String get wlOrder => '上架順序';
+
+  @override
+  String get wlLength => '篇幅';
+
+  @override
+  String get wlMoreChapters => '全部章節';
+
+  @override
+  String get wlBookCount => '本書';
+
+  @override
+  String get wlGameCount => '部作品';
+
+  @override
+  String get gwIntro => '專案概覽';
+
+  @override
+  String get gwEditIntro => '編輯概覽';
+
+  @override
+  String get gwDeskTools => '專案設定';
+
+  @override
+  String get gwBlankPage => '新增製作頁';
+
+  @override
+  String get gwDeskFocus => '收起專案欄';
+
+  @override
+  String get gwDeskExpand => '展開專案欄';
+
+  @override
+  String get gwFind => '搜尋專案';
+
+  @override
+  String get gwWelcome => '新增遊戲專案';
+
+  @override
+  String get gwControls => '製作工具';
+
+  @override
+  String get gwSections => '製作頁';
+
+  @override
+  String get gwViews => '玩家面板';
+
+  @override
+  String get gwCover => '封面與橫幅';
+
+  @override
+  String get gwStoryFlow => '劇情脈絡';
+
+  @override
+  String get gwMediaAssets => '素材';
+
+  @override
+  String get gwBuild => '製作版本';
+
+  @override
+  String get gwHiddenStart => '已隱藏未探索的內容';
+
+  @override
+  String get gwStartStory => '開場劇本';
+
+  @override
+  String get gwAddScene => '新增場景';
+
+  @override
+  String get gwPlot => '劇情與結局';
+
+  @override
+  String get gwScenes => '場景列表';
+
+  @override
+  String get gwOptions => '玩家選擇';
+
+  @override
+  String get gwEditScene => '編輯場景';
+
+  @override
+  String get gwReadScene => '預覽畫面';
+
+  @override
+  String get gwGoGraph => '返回劇情圖';
+
+  @override
+  String get gwNoOptions => '本幕結束';
+
+  @override
+  String get gwNoDestination => '未指定去向';
+
+  @override
+  String get gwNextOption => '下一項匹配';
+
+  @override
+  String get gwPageCount => '個場景';
+
+  @override
+  String get gwEndCount => '個結局';
+
+  @override
+  String get gwPathCount => '個選擇';
+
+  @override
+  String get gwChain => '分支圖';
+
+  @override
+  String get gwReturnDesk => '返回工坊';
+
+  @override
+  String get gwExpandScene => '檢視原圖';
+
+  @override
+  String get gwTextView => '閱讀模式';
+
+  @override
+  String get gwStageView => '沉浸模式';
+
+  @override
+  String get gwNarration => '場景正文';
+
+  @override
+  String get gwHistoryAt => '回到當前進度';
+
+  @override
+  String get gwStep => '步長';
+
+  @override
+  String get gwBind => '可調數值';
+
+  @override
+  String get gwStatDisplay => '僅展示';
+
+  @override
+  String get gwShownIn => '顯示場景';
+
+  @override
+  String get gwAnyScene => '所有場景';
+
+  @override
+  String get gwGlyph => '面板圖示';
+
+  @override
+  String get gwMarkDevice => '裝置';
+
+  @override
+  String get gwMarkJournal => '日誌';
+
+  @override
+  String get gwMarkBox => '物品';
+
+  @override
+  String get gwMarkClock => '時鐘';
+
+  @override
+  String get gwMarkMap => '地圖';
+
+  @override
+  String get gwMarkActor => '人物';
+
+  @override
+  String get gwAdjustHelp => '僅可繫結有上下限、對玩家可見的數值。';
+
+  @override
+  String get gwStepUp => '增加';
+
+  @override
+  String get gwStepDown => '減少';
+
+  @override
+  String get gwEditTemplate => '面板範本';
+
+  @override
+  String get gwSaveTemplate => '存為範本';
+
+  @override
+  String get gwChooseTemplate => '從範本新增';
+
+  @override
+  String get gwTemplateValues => '重新繫結數值';
+
+  @override
+  String get gwTemplateReady => '已儲存面板範本';
+
+  @override
+  String get gwTemplatePick => '請選擇繫結物件';
+
+  @override
+  String get gwNewSessionRules => '修改適用於新局，已有進度保留原規則。';
+
+  @override
+  String get gwPrevPage => '上一頁';
+
+  @override
+  String get gwNextPage => '下一頁';
+
+  @override
+  String get gwArtEnlarge => '放大預覽';
+
+  @override
+  String get gwArtArrange => '畫面說明';
+
+  @override
+  String get gwArtEdit => '調整委託';
+
+  @override
+  String get gwArtStage => '合成預覽';
+
+  @override
+  String get gwArtPrompt => '複製畫面要求';
+
+  @override
+  String get gwArtNeutral => '僅看委託';
+
+  @override
+  String get gwArtUnveil => '檢視這張委託';
+
+  @override
+  String get gwAddTrack => '新增音軌';
+
+  @override
+  String get gwAudioSolo => '單軌試聽';
+
+  @override
+  String get gwReplaceTrack => '更換音軌';
+
+  @override
+  String get gwTakeOver => '接管試玩';
+
+  @override
+  String get gwHandoff => '交給設計師';
+
+  @override
+  String get gwTryPause => '暫停試玩';
+
+  @override
+  String get gwObserve => '旁觀中';
+
+  @override
+  String get gwTryGoal => '這次想測試什麼？';
+
+  @override
+  String get gwPreviewPoint => '框選出問題的區域，或點選控制元件';
+
+  @override
+  String get gwPreviewIssue => '問題記錄';
+
+  @override
+  String get gwPreviewEmpty => '還沒有試玩記錄';
+
+  @override
+  String get gwPreviewTrace => '檢視操作';
+
+  @override
+  String get gwPreviewReplayed => '已回到問題發生前';
+
+  @override
+  String get gwPreviewMismatch => '玩法已更改，已停在相符的最後一步';
+
+  @override
+  String get gwPreviewFlag => '標記問題';
+
+  @override
+  String get gwPreviewSummary => '試玩報告';
+
+  @override
+  String get gwPreviewSession => '獨立試玩';
+
+  @override
+  String get gwPreviewOrigin => '基於製作版本';
+
+  @override
+  String get gwPreviewFrozen => '畫面和操作已暫停';
+
+  @override
+  String get gwTryHandoffHint => '把本次試玩和目標交給設計師，隨時可以接管。';
+
+  @override
+  String get gwTrialSend => '提交反饋';
+
+  @override
+  String get gwTrialFixed => '複測通過';
+
+  @override
+  String get gwTrialRetry => '仍有問題';
+
+  @override
+  String get gwTrialIncomplete => '部分路徑未驗證';
+
+  @override
+  String get gwTrialSteps => '每局步數';
+
+  @override
+  String get gwTrialReach => '已到達';
+
+  @override
+  String get gwTrialSave => '讀檔檢查';
+
+  @override
+  String get gwTrialHold => '等待接管';
+
+  @override
+  String get gwTrialIssueSaved => '已記到試玩報告';
+
+  @override
+  String get gwImageDeskTitle => '這一幕該怎麼畫？';
+
+  @override
+  String get gwImageDeskHint => '一起定構圖、光線和角色差分，選好圖再交稿。';
+
+  @override
+  String get gwImageBrief => '規劃素材';
+
+  @override
+  String get gwImageBriefHint => '整理用途、尺寸和構圖';
+
+  @override
+  String get gwImageBriefAsk =>
+      '先讀取專案、當前焦點和現有委託。根據場景整理這次要畫的內容，說明尺寸、透明區域與畫面構圖。不要重複派單，不要生成圖片。';
+
+  @override
+  String get gwImageCheck => '檢查交稿';
+
+  @override
+  String get gwImageCheckHint => '核對場景與素材繫結';
+
+  @override
+  String get gwImageCheckAsk =>
+      '按當前專案核對已交稿的委託與實際場景引用，指出尚未採用和缺件的地方。遵守專案的不劇透約定。先不要修改。';
+
+  @override
+  String get gwTryDeskTitle => '一起試試這段玩法';
+
+  @override
+  String get gwTryDeskHint => '檢視這局的目標與反饋。接管後可隨時暫停。';
+
+  @override
+  String get gwTryDeskAsk =>
+      '讀取當前試玩的目標和反饋。在我交接後，用實際玩家操作驗證目標，停在問題處。彙報已走過的路徑和仍未驗證的部分。';
+
+  @override
+  String get gwRouteName => '路線名';
+
+  @override
+  String get gwRenameRoute => '修改路線名';
+
+  @override
+  String get gwRouteCount => '條路線';
+
+  @override
+  String get gwVisited => '個足跡';
+
+  @override
+  String get gwRoutePrev => '上一步';
+
+  @override
+  String get gwRouteNext => '下一步';
+
+  @override
+  String get gwTrail => '沿途畫冊';
+
+  @override
+  String get gwHideLabels => '隱藏文字';
+
+  @override
+  String get gwShowLabels => '顯示文字';
+
+  @override
+  String get gwMainRoute => '起點';
+
+  @override
+  String get gwForkPoint => '回到分叉點';
+
+  @override
+  String get gwRouteSave => '標記此處';
+
+  @override
+  String get gwArchived => '手動存檔';
+
+  @override
+  String get gwClearMark => '移除標記';
+
+  @override
+  String get rpBeginHere => '故事從哪裡開始？';
+
+  @override
+  String get rpBeginCompact => '從哪裡開始？';
+
+  @override
+  String get rpInspector => '側欄';
+
+  @override
+  String get rpMoveOut => '移出資料夾';
+
+  @override
+  String get rpNewFolder => '新增記錄資料夾';
+
+  @override
+  String get rpHero => '主角';
+
+  @override
+  String get rpNobody => '不繫結主角';
+
+  @override
+  String get rpTicket => '明日船票';
+
+  @override
+  String get rpInn => '午夜旅店';
+
+  @override
+  String get rpLetter => '兩封信';
+
+  @override
+  String get rpTicketStart => '我在渡口醒來，手裡攥著一張明天的船票。';
+
+  @override
+  String get rpInnStart => '午夜，我接手了一間只有下雪時才會開門的旅店。';
+
+  @override
+  String get rpLetterStart => '我收到了兩封筆跡相同的信，一封請我赴約，另一封求我別去。';
+
+  @override
+  String get rpBindTitle => '選擇主角';
+
+  @override
+  String get rpBindHint => '用角色檔案開始這段冒險';
+
+  @override
+  String get rpCurrentLead => '當前主角';
+
+  @override
+  String get rpPanelHint => '物品、線索和狀態會在冒險中出現。';
+
+  @override
+  String get gwInspectLocal => '本地檢查';
+
+  @override
+  String get gwInspectScene => '直接試演只檢查這一幕，無法證明從開局可到達。';
+
+  @override
+  String get gwInspectChanged => '草稿已更新，需複測';
+
+  @override
+  String get gwInspectScope => '實機點選、聲音和畫面需另行確認。';
+
+  @override
+  String get gwInspectPath => '最短已知路徑';
+
+  @override
+  String get gwInspectNoRun => '尚未演練';
+
+  @override
+  String get gwInspectRoll => '隨機選擇';
+
+  @override
+  String get gwInspectBranch => '優先探索';
+
+  @override
+  String get gwInspectFirst => '首個可用選項';
+
+  @override
+  String get gwInspectSeed => '起始種子';
+
+  @override
+  String get gwInspectUnseen => '尚未走過';
+
+  @override
+  String get gwInspectPrevious => '上次同條件';
+
+  @override
+  String get gwInspectBlind => '盲玩';
+
+  @override
+  String get gwInspectBlindHelp => '獨立玩家只會看到當前畫面中的文字與選項。每步使用一次已授權的模型請求。';
+
+  @override
+  String get gwInspectContext => '檢視當前專案的試玩記錄和目標，按我的備註處理。先在副本中復現問題，保留我的進度。';
+
+  @override
+  String get gwInspectControl => '讀取我交接的試玩，按當前目標操作，到指定位置暫停，等我接管。';
+
+  @override
+  String get gwInspectMissing => '檢查缺失的素材與入口';
+
+  @override
+  String get gwInspectPathHint => '從開局按當前條件驗證。未走過的路線仍可能到達。';
+
+  @override
+  String get gwInspectCard => '試玩選項';
+
+  @override
+  String get gwCheckSummary => '檢查結果';
+
+  @override
+  String get gwCheckLinks => '場景連線';
+
+  @override
+  String get gwCheckAssets => '視聽素材';
+
+  @override
+  String get gwCheckValid => '連線正常';
+
+  @override
+  String get gwCheckLocked => '按當前規則，條件始終無法滿足';
+
+  @override
+  String get gwCheckGoal => '走到結局';
+
+  @override
+  String get gwCheckReveal => '展開下一條';
+
+  @override
+  String get gwCheckStart => '開始模擬';
+
+  @override
+  String get gwCheckLook => '開始盲玩';
+
+  @override
+  String get gwCheckControl => '調整控制元件';
+
+  @override
+  String get gwCheckForecast => '終局數值';
+
+  @override
+  String get gwCheckSpan => '範圍';
+
+  @override
+  String get gwCheckMean => '平均';
+
+  @override
+  String get gwCheckCustom => '用試玩驗證自訂介面與操作';
+
+  @override
+  String get gwCheckRest => '尚未結束';
+
+  @override
+  String get gwCheckReplay => '按這條路線複測';
+
+  @override
+  String get gwPendingFeedback => '反饋已儲存，傳送後設計師會收到。';
+
+  @override
+  String get gwPendingGoal => '在對話中傳送目標，設計師就能開始試玩。';
+
+  @override
+  String get gwShareTitle => '分享遊戲';
+
+  @override
+  String get gwShareWrite => '儲存遊戲包';
+
+  @override
+  String get gwShareCredit => '作者署名（可選）';
+
+  @override
+  String get gwShareReceive => '匯入遊戲包';
+
+  @override
+  String get gwShareNew => '加入遊戲庫';
+
+  @override
+  String get gwShareLaunch => '加入並開始';
+
+  @override
+  String get gwSharePatch => '安裝新版';
+
+  @override
+  String get gwShareReplay => '檢視遊戲';
+
+  @override
+  String get gwShareReady => '已在遊戲庫中';
+
+  @override
+  String get gwShareOwner => '這部作品由本機制作，請從工坊更新。';
+
+  @override
+  String get gwShareUpgrade => '新開局將使用新版，已有存檔保留原版本。';
+
+  @override
+  String get gwShareOlder => '遊戲庫已有更新版本，保留當前版本。';
+
+  @override
+  String get gwShareConflict => '同一版本的內容不一致，已保留原作品。';
+
+  @override
+  String get gwShareInvalid => '遊戲包內容不完整或已損壞';
+
+  @override
+  String get gwShareNeeds => '此遊戲包需要其他版本的啟動器';
+
+  @override
+  String get gwShareNeedsPC => '這個自訂介面需要 Windows 版啟動器';
+
+  @override
+  String get gwShareLocal => '使用相容的 W.O.F 啟動器即可離線遊玩。';
+
+  @override
+  String get gwShareOptional => '可離線遊玩，也可自行選擇模型主持。';
+
+  @override
+  String get gwShareRequired => '需要玩家自己的主持人模型，傳送行動後才會呼叫。';
+
+  @override
+  String get gwSharePublish => '儲存時同步更新本機遊戲庫';
+
+  @override
+  String get gwSharePrivate => '僅分享遊玩內容';
+
+  @override
+  String get gwShareOmit => '不含創作筆記、設計師對話、帳號和存檔。';
+
+  @override
+  String get gwShareParts => '包含指令碼與已用素材';
+
+  @override
+  String get gwSharePicture => '張圖片';
+
+  @override
+  String get gwShareSound => '段聲音';
+
+  @override
+  String get gwSharePreparing => '正在整理遊玩內容…';
+
+  @override
+  String get gwShareDone => '遊戲包已儲存';
+
+  @override
+  String get gwShareWriteError => '未能儲存，請檢查目錄與可用空間。';
+
+  @override
+  String get gwShareReadError => '無法讀取檔案，請重新選擇。';
+
+  @override
+  String get gwShareCheck => '請先檢查開局、規則和素材，再匯出。';
+
+  @override
+  String get gwShareNoModel => '加入遊戲庫後可配置主持人模型。';
+
+  @override
+  String get csActions => '遊戲行動';
+
+  @override
+  String get csReplies => '模型回覆';
+
+  @override
+  String get csUndated => '舊行動缺少日期，未計入日曆';
+
+  @override
+  String get csTask => '委派與輔助';
+
+  @override
+  String get csUsageUnknown => '未收到用量回執';
+
+  @override
+  String get gwWorld => '世界與角色';
+
+  @override
+  String get gwWorldHint => '搜尋名稱、關鍵詞或正文…';
+
+  @override
+  String get gwWorldCast => '位角色';
+
+  @override
+  String get gwWorldCount => '條設定';
+
+  @override
+  String get gwWorldAdd => '新增條目';
+
+  @override
+  String get gwWorldTrigger => '觸發方式';
+
+  @override
+  String get gwWorldTest => '測試觸發';
+
+  @override
+  String get gwWorldScene => '世界設定';
+
+  @override
+  String get gwWorldChoose => '關聯角色與實體';
+
+  @override
+  String get gwWorldLink => '管理掛載';
+
+  @override
+  String get gwWorldStore => '存入資源庫';
+
+  @override
+  String get gwWorldImport => '匯入世界書';
+
+  @override
+  String get gwWorldAttach => '掛載';
+
+  @override
+  String get gwWorldDetach => '卸載';
+
+  @override
+  String get gwWorldLinked => '已掛載';
+
+  @override
+  String get gwWorldMine => '本專案';
+
+  @override
+  String get gwWorldNone => '還沒有設定';
+
+  @override
+  String get gwWorldStart => '新增一個人物或地點，也可以從資源庫掛載世界書。';
+
+  @override
+  String get gwWorldViews => '卡片檢視';
+
+  @override
+  String get gwWorldRows => '列表與批次操作';
+
+  @override
+  String get gwWorldType => '管理分類';
+
+  @override
+  String get gwWorldEmpty => '資源庫裡還沒有世界書';
+
+  @override
+  String get gwWorldPlayer => '設為玩家角色';
+
+  @override
+  String get gwWorldNPC => '取消玩家角色';
+
+  @override
+  String get gwWorldCastEmpty => '角色與實體庫中暫無檔案';
+
+  @override
+  String get gwWorldLocalize => '另存為專案條目';
+
+  @override
+  String get gwWorldPin => '已採用的版本';
+
+  @override
+  String get gwWorldChanged => '原書有更新';
+
+  @override
+  String get gwWorldMissing => '原書已移除，保留專案副本';
+
+  @override
+  String get gwWorldAdopt => '採用更新';
+
+  @override
+  String get gwWorldConfirm => '刪除所選條目？';
+
+  @override
+  String get gwWorldNoMatch => '未命中';
+
+  @override
+  String get gwWorldHit => '命中';
+
+  @override
+  String get gwWorldContext => '帶入最近正文';
+
+  @override
+  String get gwWorldRecursive => '遞迴觸發';
+
+  @override
+  String get gwWorldDepth => '掃描深度';
+
+  @override
+  String get gwWorldBudget => '詞元預算 · 0 不限';
+
+  @override
+  String get gwWorldInput => '寫一段玩家行動，檢視會觸發哪些設定…';
+
+  @override
+  String get gwWorldTry => '文字冒險試演';
+
+  @override
+  String get gwWorldTryHint => '僅在本地匹配設定，不請求模型或寫入存檔。';
+
+  @override
+  String get gwWorldTransfer => '選擇目標世界書';
+
+  @override
+  String get gwWorldCopied => '已存入資源庫';
+
+  @override
+  String get gwWorldFileError => '無法讀取世界書，請檢查格式和內容。';
+
+  @override
+  String get gwWorldEditImage => '更換配圖';
+
+  @override
+  String get gwWorldRemoveImage => '移除配圖';
+
+  @override
+  String get gwWorldCreate => '從這本書建立遊戲';
+
+  @override
+  String get gwWorldBooks => '世界書';
+
+  @override
+  String get gwWorldNew => '新增世界書';
+
+  @override
+  String get gwWorldShowSource => '檢視原書';
+
+  @override
+  String get gwWorldGroup => '未分組';
+
+  @override
+  String get gwWorldShelfHint => '搜尋書名或條目…';
+
+  @override
+  String get gwWorldCatalog => '資源庫';
+
+  @override
+  String get gwWorldStored => '已關聯';
+
+  @override
+  String get gwWorldEntry => '設定條目';
+
+  @override
+  String get gwWorldPicture => '從專案選圖';
+
+  @override
+  String get gwWorldBookTitle => '世界書名稱';
+
+  @override
+  String get gwWorldDraft => '僅關聯專案內使用的資料。';
+
+  @override
+  String get gwWorldBrowse => '進入角色與實體庫';
+
+  @override
+  String get gwWorldLocate => '開啟資源庫';
+
+  @override
+  String get gwShelfCast => '角色與實體庫';
+
+  @override
+  String get gwShelfCastNew => '新增角色';
+
+  @override
+  String get gwShelfCastFile => '匯入角色包';
+
+  @override
+  String get gwShelfLoose => '通用詞條';
+
+  @override
+  String get gwShelfAudio => '聲音';
+
+  @override
+  String get gwShelfCastLinked => '關聯角色';
+
+  @override
+  String get gwShelfFolder => '新增資料夾';
+
+  @override
+  String get gwShelfFolderName => '資料夾名稱';
+
+  @override
+  String get gwShelfDescription => '簡介';
+
+  @override
+  String get gwShelfPack => '完整設定包';
+
+  @override
+  String get gwShelfExtra => '可同時管理場景、聲音和關聯角色';
+
+  @override
+  String get gwShelfRemove => '刪除這本世界書？';
+
+  @override
+  String get gwShelfRemoveInfo => '詞條會移到通用詞條。書中的場景和聲音將被刪除，遊戲專案已掛載的副本不受影響。';
+
+  @override
+  String get gwShelfPick => '掛載到遊戲專案';
+
+  @override
+  String get gwShelfUsed => '個專案使用';
+
+  @override
+  String get gwShelfNoMatch => '沒有匹配的世界書';
+
+  @override
+  String get gwShelfDrop => '拖入世界書';
+
+  @override
+  String get gwShelfMove => '移入資料夾';
+
+  @override
+  String get gwShelfKeep => '存入角色與實體庫';
+
+  @override
+  String get gwShelfIcon => '更多操作';
+
+  @override
+  String get gwShelfIntoGeneral => '移到通用詞條';
+
+  @override
+  String get gwSoundAmbient => '迴圈環境音';
+
+  @override
+  String get gwSoundShort => '場景音效';
+
+  @override
+  String get gwSoundLoop => '配樂';
+
+  @override
+  String get gwSoundLoad => '匯入聲音';
+
+  @override
+  String get gwSoundLookup => '查詢聲音…';
+
+  @override
+  String get gwSoundBase => '基礎聲庫';
+
+  @override
+  String get gwSoundCustom => '本地匯入';
+
+  @override
+  String get gwSoundScope => '基礎聲庫供所有冒險使用。本地匯入的聲音可按故事掛載。';
+
+  @override
+  String get gwSoundUsed => '新增到場景';
+
+  @override
+  String get gwSoundUse => '使用';
+
+  @override
+  String get gwSoundOff => '靜音';
+
+  @override
+  String get gwSoundOn => '恢復聲音';
+
+  @override
+  String get gwSoundPreview => '試聽';
+
+  @override
+  String get gwSoundStop => '停止試聽';
+
+  @override
+  String get gwSoundEmpty => '還沒有聲音';
+
+  @override
+  String get gwSoundLess => '收起';
+
+  @override
+  String get gwSoundAll => '檢視全部';
+
+  @override
+  String get gwSoundAdd => '選擇遊戲和場景';
+
+  @override
+  String get gwSoundNoGame => '請先在工坊建立一個場景。';
+
+  @override
+  String get gwSoundFailed => '無法新增這段聲音，請檢查來源檔案。';
+
+  @override
+  String get gwSoundAttached => '已新增到場景';
+
+  @override
+  String get gwSoundReady => '進入場景時播放一次';
+
+  @override
+  String get gwSoundReplace => '替換場景原有音軌';
+
+  @override
+  String get gwSoundTitle => '聲音名稱';
+
+  @override
+  String get gwSoundKind => '播放方式';
+
+  @override
+  String get gwSoundNote => '備註（可選）';
+
+  @override
+  String get gwSoundHint => '例如，燈塔頂層的雨聲';
+
+  @override
+  String get gwShelfExpand => '擴展為設定包';
+
+  @override
+  String get gwShelfExpanded => '已啟用場景、聲音和關聯角色';
+
+  @override
+  String get gwRoleBasics => '設定';
+
+  @override
+  String get gwRoleRules => '觸發規則';
+
+  @override
+  String get gwRoleArt => '配圖';
+
+  @override
+  String get gwRoleProfile => '檔案';
+
+  @override
+  String get gwRoleIdentity => '身份與關係';
+
+  @override
+  String get gwRoleVoice => '說話方式';
+
+  @override
+  String get gwRoleLook => '外貌與立繪說明';
+
+  @override
+  String get gwRolePlay => '扮演提示';
+
+  @override
+  String get gwRoleStore => '同時存入角色與實體';
+
+  @override
+  String get gwRoleCopy => '儲存一份可跨專案使用的獨立檔案。';
+
+  @override
+  String get gwRoleName => '例如，沈遲或北岸燈塔';
+
+  @override
+  String get gwRoleArtNote => '配圖出現在設定卡上，隨遊戲包一起分享。';
+
+  @override
+  String get gwActionBox => '互動盒';
+
+  @override
+  String get gwActionOptions => '觸發方式';
+
+  @override
+  String get gwActionCommand => '對話口令';
+
+  @override
+  String get gwActionExact => '完整輸入這句話時匹配';
+
+  @override
+  String get gwActionBatch => '允許指定數量';
+
+  @override
+  String get gwActionBatchHelp => '按數量計算增減和耗時，不能同時賦值或擲骰。';
+
+  @override
+  String get gwActionTimer => '定時執行';
+
+  @override
+  String get gwActionMinute => '遊戲內第幾分鐘';
+
+  @override
+  String get gwActionTimerHelp => '到點時嘗試一次，僅限原地且不耗時的操作。';
+
+  @override
+  String get gwActionType => '輸入口令或選擇操作';
+
+  @override
+  String get gwActionUnknown => '沒有匹配到唯一的操作，請從下面選擇。';
+
+  @override
+  String get gwActionQuantity => '數量';
+
+  @override
+  String get gwActionApply => '確認執行';
+
+  @override
+  String get gwFocusPanel => '展開到主畫面';
+
+  @override
+  String get gwUnfocusPanel => '收回面板';
+
+  @override
+  String get gwPanelIcon => '更換面板圖示';
+
+  @override
+  String get gwPanelOriginal => '使用專案圖示';
+
+  @override
+  String get gwPlayPause => '暫停遊戲';
+
+  @override
+  String get gwPlayResume => '繼續遊玩';
+
+  @override
+  String get gwPlayLeave => '退出遊玩';
+
+  @override
+  String get gwPlaySafe => '進度已自動儲存';
+
+  @override
+  String get gwPlayMemo => '存檔備註';
+
+  @override
+  String get gwActionHeld => '當前';
+
+  @override
+  String get rpCastEmpty => '還沒有角色或道具';
+
+  @override
+  String get rpCastHint => '為角色或道具配好頭像和立繪，就能在不同故事裡重複使用。';
+
+  @override
+  String get rpStCard => '匯入酒館卡';
+
+  @override
+  String get rpStPreset => '匯入酒館預設';
+
+  @override
+  String rpOpenerCount(Object count) {
+    return '$count 個開場白';
+  }
+
+  @override
+  String get rpStatusPrompt => '含狀態列提示';
+
+  @override
+  String get rpPresetModules => '配置靜態提示詞模組';
+
+  @override
+  String rpModuleCount(Object count) {
+    return '靜態模組 $count';
+  }
+
+  @override
+  String get rpNeedModel => '先配置 Pi 模型';
+
+  @override
+  String get rpImportStory => '匯入故事或文本';
+
+  @override
+  String get rpImportStoryHint => '開啟舊故事，或用 TXT、Markdown 開始標準 RP';
+
+  @override
+  String get rpInvalidStory => '沒有可匯入的故事內容，請檢查檔案格式。';
+
+  @override
+  String rpOmittedAssets(Object count) {
+    return '有 $count 項資源未能打包';
+  }
+
+  @override
+  String rpMissingAssets(Object count) {
+    return '有 $count 項資源未能恢復';
+  }
+
+  @override
+  String get rpAssetLimit => '檔案可能缺失、損壞或超出限制。正文已保留。媒體單項最多 12 MB，合計最多 40 MB。';
+
+  @override
+  String get rpBranchShare => '允許本線新增玩法使用此數值';
+
+  @override
+  String get rpBranchNew => '委託新玩法';
+
+  @override
+  String get rpBranchTitle => '主持人的提議';
+
+  @override
+  String get rpBranchDecline => '暫不採用';
+
+  @override
+  String get rpBranchPrompt => '想在這條線上增加什麼玩法？';
+
+  @override
+  String get rpBranchContext => '僅傳送上述要求和以下數值';
+
+  @override
+  String get rpBranchPrivate => '僅傳送上面的要求，不附帶對話或專案檔案。';
+
+  @override
+  String get rpBranchCost => '一次模型請求，費用以服務商為準。啟用前不改變進度。';
+
+  @override
+  String get rpBranchApprove => '授權一次';
+
+  @override
+  String get rpBranchWaiting => '正在設計並檢查玩法…';
+
+  @override
+  String get rpBranchInvalid => '未通過本線檢查，請調整要求後重試。進度未改變。';
+
+  @override
+  String get rpBranchFailed => '委託未完成。請檢查模型連線或更換模型，進度未改變。';
+
+  @override
+  String get rpBranchReview => '試用不計入進度。啟用後只在本線上生效，可從世界線返回當前節點。';
+
+  @override
+  String get rpBranchApply => '在本線啟用';
+
+  @override
+  String get rpBranchLive => '本線試用';
+
+  @override
+  String get rpBranchNoModel => '請先在「設定 → 模型與介面」新增可用模型。';
+
+  @override
+  String get gwUnreadableProjects => '部分草稿無法開啟';
+
+  @override
+  String get gwUnreadableDetail => '已保留下列專案的原始記錄。可複製編號核對備份，其他專案可繼續編輯。';
+
+  @override
+  String get wlVisited => '世界線節點';
+
+  @override
+  String get wlEndings => '發現結局';
+
+  @override
+  String get wlViewHistory => '世界線與存檔';
+
+  @override
+  String get wlViewStory => '回到原對話';
+
+  @override
+  String get wlPlayingOn => '當前存檔';
+
+  @override
+  String get wlNewOn => '新開局';
+
+  @override
+  String get wlLastVisit => '上次停在';
+
+  @override
+  String get wlVisitedPictures => '沿途插圖';
+
+  @override
+  String get gwSecretEnd => '隱藏結局';
+
+  @override
+  String get gwSecretEndHint => '發現前不顯示結局總數';
+
+  @override
+  String get gwStatLinks => '關聯規則';
+
+  @override
+  String get gwPanelPreview => '面板預覽';
+
+  @override
+  String get gwPanelInitial => '調整開局值';
+
+  @override
+  String get gwGoToPanel => '編輯面板';
+
+  @override
+  String get gwOpenBounds => '不限範圍';
+
+  @override
+  String get gwInitialStats => '開局數值';
+
+  @override
+  String get wlWorldlineBusy => '請等當前回合完成後再開啟世界線';
+
+  @override
+  String get gwFirstIdea => '先從哪裡開始？';
+
+  @override
+  String get gwDraftWorldHint => '人物關係與世界規則';
+
+  @override
+  String get gwDraftWorldAsk =>
+      '和我一起設定故事發生的地方，設計兩個人物，以及一條會改變他們關係的世界規則。先討論，再決定要新增哪些條目。';
+
+  @override
+  String get gwDraftShop => '製作商店';
+
+  @override
+  String get gwDraftShopHint => '商品、庫存和交易';
+
+  @override
+  String get gwDraftShopAsk =>
+      '幫我設計一家可以實際交易的商店。製作頁要能調整商品圖片、價格、庫存和上下架，玩家購買後能在背包裡看到商品。';
+
+  @override
+  String get gwDraftSide => '設計側欄';
+
+  @override
+  String get gwDraftSideHint => '按需展示玩家狀態';
+
+  @override
+  String get gwDraftSideAsk => '一起設計遊玩時可以收起的側欄。先確定玩家最常檢視的幾項資訊，再安排佈局和操作。';
+
+  @override
+  String get roleSetLead => '綁為主角';
+
+  @override
+  String get roleJoin => '加入故事';
+
+  @override
+  String get roleJoined => '已參演';
+
+  @override
+  String get roleCast => '角色';
+
+  @override
+  String get roleCharacter => '角色';
+
+  @override
+  String get roleProps => '實體/道具';
+
+  @override
+  String get roleEntered => '當前故事已用';
+
+  @override
+  String get rolePortraits => '含演出立繪';
+
+  @override
+  String get roleSearch => '搜尋名稱、簡介或舞臺 ID';
+
+  @override
+  String get roleFindNone => '未找到相符的角色或實體';
+
+  @override
+  String get rolePOV => '主角視角';
+
+  @override
+  String get roleDelete => '從角色與實體庫刪除？';
+
+  @override
+  String get roleDeleteHint => '關聯的故事和設定包也會解除對它的引用。';
+
+  @override
+  String get roleActive => '當前故事';
+
+  @override
+  String get roleOpen => '回到故事';
+
+  @override
+  String get roleNoCast => '尚未選擇出場角色';
+
+  @override
+  String get roleNoLead => '無主角';
+
+  @override
+  String get roleLead => '主角';
+
+  @override
+  String get roleOthers => '參演';
+
+  @override
+  String get rolePack => '匯出角色包';
+
+  @override
+  String get roleResize => '拖動調整寬度，雙擊復位';
+
+  @override
+  String get roleIdentity => '檔案與身份';
+
+  @override
+  String get roleStage => '舞臺與對白';
+
+  @override
+  String get rolePicture => '頭像';
+
+  @override
+  String get roleInitial => '使用首字';
+
+  @override
+  String get roleChangePicture => '選擇頭像';
+
+  @override
+  String get roleFromSprite => '使用立繪';
+
+  @override
+  String get roleReframe => '調整取景';
+
+  @override
+  String get roleArt => '立繪';
+
+  @override
+  String get roleStageId => '舞臺 ID';
+
+  @override
+  String get roleAuto => '自動';
+
+  @override
+  String get roleKind => '資產類型';
+
+  @override
+  String get roleNewDefault => '設為新故事的預設主角';
+
+  @override
+  String get roleShort => '一句話簡介';
+
+  @override
+  String get roleBriefHint => '顯示在卡片與選擇列表';
+
+  @override
+  String get roleProfile => '角色檔案';
+
+  @override
+  String get roleProfileHint => '外貌、性格、經歷與隨身物件';
+
+  @override
+  String get rolePOVHint => '僅作為主角時生效';
+
+  @override
+  String get rolePOVExample => '例如，用第二人稱描述我能看到的事，不替我做決定。';
+
+  @override
+  String get roleColor => '對白顏色';
+
+  @override
+  String get roleNameplate => '身份銘牌';
+
+  @override
+  String get roleNameplateHint => '如「主頻道 · 排程員」';
+
+  @override
+  String get roleFixedArt => '插圖外貌詞';
+
+  @override
+  String get roleFixedHint => '描述希望在不同插圖中保持一致的特徵';
+
+  @override
+  String get rolePreview => '演出立繪即時預覽';
+
+  @override
+  String get roleBackClear => '透明底';
+
+  @override
+  String get roleBackDark => '暗舞臺';
+
+  @override
+  String get roleBust => '胸像框';
+
+  @override
+  String get roleBustFocus => '胸像焦點';
+
+  @override
+  String get roleBustZoom => '胸像放大';
+
+  @override
+  String get rolePreviewAvatar => '頭像預覽';
+
+  @override
+  String get roleNoArt => '還沒有立繪';
+
+  @override
+  String get roleImport => '匯入立繪';
+
+  @override
+  String get roleSlots => '預設 6+1 槽位';
+
+  @override
+  String get roleArtSize => '立繪大小';
+
+  @override
+  String get roleFlip => '水平鏡像';
+
+  @override
+  String get roleFlipped => '已水平鏡像';
+
+  @override
+  String get roleProp => '常規實體';
+
+  @override
+  String get roleGiant => '寬幅實體';
+
+  @override
+  String get roleVariants => '差分結構與素材';
+
+  @override
+  String get roleLayers => '頭身分離';
+
+  @override
+  String get roleFlats => '單圖差分';
+
+  @override
+  String get roleBodyLayers => '身體姿態層（pose · 1:1 疊底）';
+
+  @override
+  String get roleKeepCanvas => '保留畫布和原圖位置';
+
+  @override
+  String get roleAddPose => '匯入姿態';
+
+  @override
+  String get roleFaceLayers => '表情層';
+
+  @override
+  String get roleFaceHint => '可單獨替換某個姿態的表情';
+
+  @override
+  String get roleAddFace => '匯入表情';
+
+  @override
+  String get roleTrim => '自動裁去透明邊緣';
+
+  @override
+  String get roleEditCue => '選中圖片編輯切換時機';
+
+  @override
+  String get roleAddArt => '新增圖片';
+
+  @override
+  String get rolePose => '姿態';
+
+  @override
+  String get roleFace => '表情';
+
+  @override
+  String get roleLook => '狀態';
+
+  @override
+  String get roleCalm => '平靜';
+
+  @override
+  String get roleReplaceHead => '替換專屬頭圖';
+
+  @override
+  String get roleAddHead => '配置專屬頭圖';
+
+  @override
+  String get roleClearHead => '清除專屬頭圖';
+
+  @override
+  String get roleOwn => '專屬';
+
+  @override
+  String get roleStateKey => '狀態鍵';
+
+  @override
+  String get roleLabel => '顯示名稱';
+
+  @override
+  String get roleWhen => '切換時機';
+
+  @override
+  String get roleWhenHint => '例如，聽見熟悉的聲音時切換';
+
+  @override
+  String get roleCue => '演出提示';
+
+  @override
+  String get roleClearSlot => '再次點選取消預設槽位';
+
+  @override
+  String get roleCrop => '調整頭像取景';
+
+  @override
+  String get roleCropHint => '拖動圖片調整位置，滾輪縮放。';
+
+  @override
+  String get roleCardAvatar => '卡片頭像';
+
+  @override
+  String get roleSmallAvatar => '側欄小像';
+
+  @override
+  String get roleUseCrop => '應用取景';
+
+  @override
+  String get roleMirrored => '鏡像';
+
+  @override
+  String roleStacked(int pose, int face) {
+    return '頭身分離 · $pose 姿 × $face 表';
+  }
+
+  @override
+  String roleFlatCount(int count) {
+    return '單圖差分 · $count 張狀態';
+  }
+
+  @override
+  String get roleAnchorLT => '左上';
+
+  @override
+  String get roleAnchorLM => '左中';
+
+  @override
+  String get roleAnchorLB => '左下';
+
+  @override
+  String get roleAnchorRT => '右上';
+
+  @override
+  String get roleAnchorRM => '右中';
+
+  @override
+  String get roleAnchorRB => '右下';
+
+  @override
+  String get roleAnchorMid => '中央';
+
+  @override
+  String get rpMixerTitle => '沉浸聲場';
+
+  @override
+  String get rpFadeAudio => '全部淡出';
+
+  @override
+  String get rpAudioDesk => '管理曲庫';
+
+  @override
+  String get rpAmbience => '環境音';
+
+  @override
+  String get rpEffects => '音效';
+
+  @override
+  String get rpStopSound => '停止播放';
+
+  @override
+  String get rpAudioTracks => '本局聲音';
+
+  @override
+  String get rpSoundStack => '疊入環境音';
+
+  @override
+  String get rpSoundEdit => '用途備註';
+
+  @override
+  String get rpSoundHint => '簡短說明什麼時候使用這段聲音';
+
+  @override
+  String get rpRemoveTrack => '移除這段聲音？';
+
+  @override
+  String get rpFilterNatural => '原聲';
+
+  @override
+  String get rpFilterSoft => '隔門';
+
+  @override
+  String get rpFilterRadio => '電臺';
+
+  @override
+  String get rpFilterEcho => '回聲';
+
+  @override
+  String get rpAmbNature => '自然天氣';
+
+  @override
+  String get rpAmbIndoor => '室內與奇幻';
+
+  @override
+  String get rpAmbCity => '都市交通';
+
+  @override
+  String get rpAmbTension => '懸疑科幻';
+
+  @override
+  String get rpFxRoom => '門與腳步';
+
+  @override
+  String get rpFxItems => '蒐證道具';
+
+  @override
+  String get rpFxHaunt => '恐怖異象';
+
+  @override
+  String get rpFxAction => '戰鬥與荒野';
+
+  @override
+  String get rpFxTech => '科技與生活';
+
+  @override
+  String get rpFxCheck => '檢定事件';
+
+  @override
+  String rpTrackCount(int count) {
+    return '$count 軌';
+  }
+
+  @override
+  String get rpAudioBase => '基礎聲庫';
+
+  @override
+  String get rpAudioTint => '音色';
+
+  @override
+  String get rpAudioLocal => '本局';
+
+  @override
+  String get rpAudioUse => '播放配樂';
+
+  @override
+  String get rpStageTitle => '視覺舞臺';
+
+  @override
+  String rpStageContents(int cast, int pictures) {
+    return '$cast 實體 · $pictures 背景';
+  }
+
+  @override
+  String get rpStageClear => '清空舞臺';
+
+  @override
+  String get rpStageGallery => '場景畫廊';
+
+  @override
+  String get rpStageAssets => '來自角色與實體庫';
+
+  @override
+  String get rpCastManage => '管理庫';
+
+  @override
+  String get rpCastPlain => '純文字檔案';
+
+  @override
+  String get rpStageOut => '退場';
+
+  @override
+  String get rpStageShow => '試演上臺';
+
+  @override
+  String get rpStageLive => '臺上';
+
+  @override
+  String get rpStageProps => '道具';
+
+  @override
+  String get rpStageSets => '背景';
+
+  @override
+  String get rpStageNewProp => '新增本局道具';
+
+  @override
+  String get rpStageNewPerson => '新增本局角色';
+
+  @override
+  String get rpStageLiveFx => '試演';
+
+  @override
+  String get rpStageReveal => '揭曉真容';
+
+  @override
+  String get rpStageLook => '畫面';
+
+  @override
+  String get rpStageEffect => '動效';
+
+  @override
+  String get rpStyleNatural => '原圖';
+
+  @override
+  String get rpStyleSilhouette => '剪影';
+
+  @override
+  String get rpStyleComms => '通訊';
+
+  @override
+  String get rpStyleGlitch => '畸變';
+
+  @override
+  String get rpStyleMemory => '回憶';
+
+  @override
+  String get rpStyleLight => '逆光';
+
+  @override
+  String get rpFxRecoil => '後仰';
+
+  @override
+  String get rpFxNod => '點頭';
+
+  @override
+  String get rpFxTense => '微顫';
+
+  @override
+  String get rpFxLoom => '逼近';
+
+  @override
+  String get rpFxHit => '閃白';
+
+  @override
+  String get rpFxStartle => '輕跳';
+
+  @override
+  String get rpFxFlash => '閃現';
+
+  @override
+  String get rpFxVanish => '消散';
+
+  @override
+  String get rpStageFade => '漸隱切入';
+
+  @override
+  String get rpStageBlack => '黑場切入';
+
+  @override
+  String get rpStageBlur => '虛化';
+
+  @override
+  String get rpStageSharp => '取消虛化';
+
+  @override
+  String get rpStageHide => '移除當前背景';
+
+  @override
+  String get rpStageImport => '匯入背景';
+
+  @override
+  String get rpStageLabel => '名稱';
+
+  @override
+  String get rpStageSceneName => '場景名';
+
+  @override
+  String get rpStageMood => '氛圍備註';
+
+  @override
+  String get rpStageMoodHint => '如深夜的走廊，紅色指示燈閃爍';
+
+  @override
+  String get rpStageBind => '分層立繪';
+
+  @override
+  String get rpStageBindHint => '身體和表情使用同尺寸的透明畫布，疊加時位置保持一致。';
+
+  @override
+  String get rpStageCreation => '建立並配置';
+
+  @override
+  String get rpStageEmptyArt => '尚未新增圖片';
+
+  @override
+  String get rpStageImportImage => '選擇圖片';
+
+  @override
+  String get rpStageRemove => '從本局移除？';
+
+  @override
+  String get rpStageEdit => '編輯與匯入圖片';
+
+  @override
+  String get rpStageFilters => '類別';
+
+  @override
+  String get rpStageCastFrom => '從角色庫選擇';
+
+  @override
+  String get rpStageAssetId => '狀態 ID';
+
+  @override
+  String get rpStageAssetNote => '觸發提示';
+
+  @override
+  String get rpStageTarget => '演出物件';
+
+  @override
+  String get gwDirectorHost => '主持與結局';
+
+  @override
+  String get gwDirectorActors => '現場知情者';
+
+  @override
+  String get gwDirectorWho => '如林夜、陳硯。留空由主持人判斷';
+
+  @override
+  String get gwDirectorLimit => '數值條件';
+
+  @override
+  String get gwDirectorAddLimit => '新增數值條件';
+
+  @override
+  String get gwDirectorTrigger => '觸發詞';
+
+  @override
+  String get gwDirectorNoEnd => '留空可持續遊玩';
+
+  @override
+  String get gwDirectorPlan => '如經理發現老周沒有赴約，開始物色替班。';
+
+  @override
+  String get gwDirectorNotice => '如門縫裡多了一張留言。';
+
+  @override
+  String get gwDirectorLimitsHelp => '請為每個條件至少填寫一個有效邊界，下限不能大於上限。';
+
+  @override
+  String get gwRuleRange => '下限不能大於上限';
+
+  @override
+  String get gwBackdropGuide => '點圖片預覽閱讀效果。複製切景標籤，可在故事中使用這個背景。';
+
+  @override
+  String get gwBackdropImport => '匯入背景';
+
+  @override
+  String get gwBackdropEmpty => '暫無場景背景';
+
+  @override
+  String get gwBackdropFirst => '匯入橫圖，預覽文字和畫面的搭配。';
+
+  @override
+  String get gwBackdropNote => '給主持人的切景提示';
+
+  @override
+  String get gwBackdropHint => '描寫畫面的氛圍，或說明何時切換到這裡';
+
+  @override
+  String get gwBackdropEdit => '編輯背景';
+
+  @override
+  String get gwBackdropPreview => '閱讀預覽';
+
+  @override
+  String get gwBackdropTag => '複製切景標籤';
+
+  @override
+  String get gwAssetCopied => '已複製標籤';
+
+  @override
+  String get gwBackdropDefault => '預設開場';
+
+  @override
+  String get gwBackdropClear => '取消預設開場';
+
+  @override
+  String get gwBackdropDim => '遮罩';
+
+  @override
+  String get gwBackdropBlur => '景深模糊';
+
+  @override
+  String get gwBackdropText => '預覽文字';
+
+  @override
+  String get gwBackdropLookup => '搜尋背景名或備註…';
+
+  @override
+  String get gwBackdropMissing => '未找到背景圖片';
+
+  @override
+  String get gwBackdropNoteEmpty => '在這裡，故事即將展開。';
+
+  @override
+  String get gwAssetUnfile => '拖到這裡移出資料夾';
+
+  @override
+  String get gwAssetNoMatch => '沒有匹配的素材';
+
+  @override
+  String get gwAudioModified => '已修改';
+
+  @override
+  String get gwAudioUser => '個人聲音';
+
+  @override
+  String get gwAudioReplace => '替換檔案';
+
+  @override
+  String get gwAudioReplaced => '已替換';
+
+  @override
+  String get gwAudioRestore => '還原預設';
+
+  @override
+  String get gwAudioRestoreRemoved => '還原已移除';
+
+  @override
+  String get gwAudioDb => '增益';
+
+  @override
+  String get gwAudioNormalize => '自動響度歸一化';
+
+  @override
+  String get gwAudioNormalizeHint =>
+      '播放和試聽時先統一響度，再按單軌增益調整。環境音為 −18 dBFS，配樂和音效為 −15 dBFS。';
+
+  @override
+  String get gwAudioSource => '音源';
+
+  @override
+  String get gwAudioCopyTag => '複製標籤';
+
+  @override
+  String get gwAudioHide => '移出基礎聲庫';
+
+  @override
+  String get gwAudioPreviewing => '正在試聽';
+
+  @override
+  String get gwAudioNote => '演出提示';
+
+  @override
+  String get gwAssetCastHint => '關聯的故事會使用所選角色的立繪與檔案。';
+
+  @override
+  String get gwAssetCastEmpty => '角色庫還是空的。建立角色後就能在這裡關聯。';
+
+  @override
+  String get gwAssetCastImages => '立繪差分';
+
+  @override
+  String get gwAssetCastPlain => '純文字檔案';
+
+  @override
+  String get gwAssetLinked => '已關聯';
+
+  @override
+  String get gwAssetLink => '關聯';
+
+  @override
+  String get gwAssetView => '檢視';
+
+  @override
+  String get gwAssetRemoveInfo => '會刪除素材庫裡的檔案。已複製到遊戲裡的素材不受影響。';
+
+  @override
+  String get gwAssetImported => '已匯入';
+
+  @override
+  String get gwAssetRestored => '已還原預設聲音';
+
+  @override
+  String get gwAssetUnhidden => '已恢復隱藏的聲音';
+
+  @override
+  String get gwAssetRefreshed => '已從磁碟重新整理素材';
+
+  @override
+  String get gwAssetSwapError => '替換失敗';
+
+  @override
+  String get gwAssetImportError => '匯入失敗';
+
+  @override
+  String get gwAudioChange => '已替換聲音檔案';
+
+  @override
+  String get gwArtUnkeep => '從這批移除';
+
+  @override
+  String get rpLineContinue => '從這裡繼續';
+
+  @override
+  String get rpLineCurrent => '當前進度';
+
+  @override
+  String get rpLineReadonly => '僅可回看';
+
+  @override
+  String get rpLineMissing => '無法恢復此處的會話，原進度已保留。';
+
+  @override
+  String get rpLineAll => '全部記錄';
+
+  @override
+  String get rpLineMarked => '僅看標記';
+
+  @override
+  String get rpLineSearch => '搜尋正文、路線或備註';
+
+  @override
+  String get rpLineNoMatch => '未找到記錄';
+
+  @override
+  String get rpLineAction => '玩家選擇';
+
+  @override
+  String get rpLineCompare => '對照';
+
+  @override
+  String get rpLineCompareEnd => '結束對照';
+
+  @override
+  String get rpLineAlbum => '畫冊';
+
+  @override
+  String get rpLineEmptyAlbum => '還沒有插圖';
+
+  @override
+  String get rpLineProse => '回到原文';
+
+  @override
+  String get gwWorkshop => '遊戲工坊';
+
+  @override
+  String get gwWriting => '故事工坊';
+
+  @override
+  String get gwAssets => '通用素材庫';
+
+  @override
+  String get gwNew => '新增專案';
+
+  @override
+  String get gwAddPage => '新增頁面';
+
+  @override
+  String get gwScene => '場景';
+
+  @override
+  String get gwSceneName => '場景名稱';
+
+  @override
+  String get gwEntry => '開場';
+
+  @override
+  String get gwMakeEntry => '設為開場';
+
+  @override
+  String get gwBody => '這一幕，玩家會看到什麼？';
+
+  @override
+  String get gwTitle => '作品名稱';
+
+  @override
+  String get gwSummary => '作品簡介';
+
+  @override
+  String get gwNext => '去往';
+
+  @override
+  String get gwChoice => '新增選擇';
+
+  @override
+  String get gwAction => '玩家的選擇';
+
+  @override
+  String get gwNotes => '自由資料區';
+
+  @override
+  String get gwPrivate => '僅製作時可見';
+
+  @override
+  String get gwPreview => '試玩';
+
+  @override
+  String get gwPublish => '更新遊戲庫';
+
+  @override
+  String get gwReleased => '已加入遊戲庫';
+
+  @override
+  String get gwEdit => '回到工坊';
+
+  @override
+  String get gwStart => '開始遊玩';
+
+  @override
+  String get gwRestart => '開始新局';
+
+  @override
+  String get gwSaved => '已儲存';
+
+  @override
+  String get gwProblem => '請補全標題、場景內容、選擇和去向';
+
+  @override
+  String get gwConflict => '專案已更新，重新開啟後再編輯';
+
+  @override
+  String get gwEnd => '結局';
+
+  @override
+  String get gwWorlds => '世界線';
+
+  @override
+  String get gwEmptyHint => '新增第一個製作頁，或先記下靈感。';
+
+  @override
+  String get gwUnlink => '請先解除對這一幕的引用';
+
+  @override
+  String get gwConfirm => '確認刪除';
+
+  @override
+  String get gwSaves => '存檔';
+
+  @override
+  String get gwMemo => '存檔備註';
+
+  @override
+  String get wlBooks => '私人書架';
+
+  @override
+  String get wlGames => '遊戲庫';
+
+  @override
+  String get wlCharacters => '角色與實體';
+
+  @override
+  String get wlPublish => '加入或更新書架';
+
+  @override
+  String get wlPublished => '已更新私人書架';
+
+  @override
+  String get wlPublishError => '上架失敗，請檢查正文和目錄';
+
+  @override
+  String get wlSaveFirst => '請先儲存當前修改';
+
+  @override
+  String get wlUnavailable => '找不到原稿，請檢查掛載目錄';
+
+  @override
+  String get wlOpenSource => '返回原稿';
+
+  @override
+  String get wlEmptyBooks => '在「匯出成書」選單中選擇「加入或更新書架」。';
+
+  @override
+  String get wlEmptyGames => '開始一段對話，或開啟已有冒險。';
+
+  @override
+  String get wlAll => '全部';
+
+  @override
+  String get wlFavorites => '收藏';
+
+  @override
+  String get wlUnfavorite => '取消收藏';
+
+  @override
+  String get wlHidden => '已移出';
+
+  @override
+  String get wlRestore => '重新加入';
+
+  @override
+  String get wlRemove => '從架上移出';
+
+  @override
+  String get wlSearch => '搜尋作品';
+
+  @override
+  String get wlNoMatch => '沒有匹配的作品';
+
+  @override
+  String get wlRecent => '最近開啟';
+
+  @override
+  String get wlTitle => '按名稱';
+
+  @override
+  String get wlDensity => '調整密度';
+
+  @override
+  String get wlSpines => '書脊';
+
+  @override
+  String get wlCovers => '封面';
+
+  @override
+  String get wlGroup => '分組';
+
+  @override
+  String get wlUngrouped => '未分組';
+
+  @override
+  String get wlRead => '開始閱讀';
+
+  @override
+  String get wlResume => '繼續閱讀';
+
+  @override
+  String get wlLocate => '原章節已變動，請從目錄重新定位';
+
+  @override
+  String get wlToc => '目錄';
+
+  @override
+  String get wlMark => '新增書籤';
+
+  @override
+  String get wlUnmark => '移除書籤';
+
+  @override
+  String get wlMarks => '書籤';
+
+  @override
+  String get wlPaperTitle => '紙張';
+
+  @override
+  String get wlWhite => '素白';
+
+  @override
+  String get wlTea => '暖棕';
+
+  @override
+  String get wlNight => '夜墨';
+
+  @override
+  String get wlParchment => '羊皮紙';
+
+  @override
+  String get wlRice => '宣紙';
+
+  @override
+  String get wlCarbon => '炭紙';
+
+  @override
+  String get wlSample => '山月';
+
+  @override
+  String get wlFindChapter => '查詢章節';
+
+  @override
+  String get wsWhole => '整個工作區';
+
+  @override
+  String get wsBackScope => '返回整個工作區';
+
+  @override
+  String get wsSwitchScope => '切換寫作範圍';
+
+  @override
+  String wsBookCount(int count) {
+    return '$count 部作品';
+  }
+
+  @override
+  String get wsChooseSave => '選擇儲存位置';
+
+  @override
+  String get wsSharedNotes => '共享札記';
+
+  @override
+  String get wsProgress => '工作過程';
+
+  @override
+  String get wsReads => '已查閱書稿狀態與目錄';
+
+  @override
+  String get wsCheckSources => '查閱資料';
+
+  @override
+  String get wsDetails => '呼叫參數';
+
+  @override
+  String get wsOutput => '返回結果';
+
+  @override
+  String wsBadArg(String field) {
+    return '無法識別參數 $field';
+  }
+
+  @override
+  String get wsProcessRetry => '重新核對失敗項';
+
+  @override
+  String get wsRetryRequest => '請重新核對上輪失敗的呼叫，修正參數或路徑後僅重試失敗項，避免重複寫入。';
+
+  @override
+  String get wsProcessThought => '思考過程';
+
+  @override
+  String wsNestedCalls(int count) {
+    return '$count 次呼叫';
+  }
+
+  @override
+  String get wlPaper => '切換紙張';
+
+  @override
+  String get wlLarger => '放大字號';
+
+  @override
+  String get wlSmaller => '縮小字號';
+
+  @override
+  String get wlPrevious => '上一章';
+
+  @override
+  String get wlNext => '下一章';
+
+  @override
+  String get wlBack => '返回';
+
+  @override
+  String get wlClose => '關閉';
+
+  @override
+  String get wlRP => '標準 RP';
+
+  @override
+  String get wlNewAdventure => '新的冒險';
+
+  @override
+  String get wlContinue => '繼續遊玩';
+
+  @override
+  String get wlArchives => '冒險記錄';
+
+  @override
+  String get wlResetCover => '恢復預設封面';
+
+  @override
+  String get wlDesign => '裝幀';
+
+  @override
+  String get wlBanner => '橫幅';
+
+  @override
+  String get wlLogo => '標誌';
+
+  @override
+  String get wlOverlay => '疊加標題與裝幀';
+
+  @override
+  String get wlInvalidImage => '無法讀取圖片';
+
+  @override
+  String get wlReady => '完成';
+
+  @override
+  String get csWord => '字';
+
+  @override
+  String get csTurn => '回合';
+
+  @override
+  String get csBook => '部';
+
+  @override
+  String get csChapter => '章';
+
+  @override
+  String get csDaysUnit => '天';
+
+  @override
+  String get csBranch => '條';
+
+  @override
+  String csBranchCount(int count) {
+    return '$count 條分支';
+  }
+
+  @override
+  String get csWritingAverage => '寫作日均';
+
+  @override
+  String get csGameAverage => '冒險日均';
+
+  @override
+  String csNew(String month) {
+    return '$month新增';
+  }
+
+  @override
+  String get csComplete => '完成章節';
+
+  @override
+  String get csLongest => '最長';
+
+  @override
+  String get csCount => '按創作次數';
+
+  @override
+  String get csHigh => '高峰時段';
+
+  @override
+  String get csWritingDays => '寫作天數';
+
+  @override
+  String get csGameDays => '冒險天數';
+
+  @override
+  String get csViewAll => '檢視全部';
+
+  @override
+  String get csTotal => '總用量';
+
+  @override
+  String get csDistribution => 'Token 分佈';
+
+  @override
+  String get csStart => '開篇';
+
+  @override
+  String get csLast => '最近';
+
+  @override
+  String get csAverage => '均';
+
+  @override
+  String get csYear => '年';
+
+  @override
+  String get csChartWords => '正文字數';
+
+  @override
+  String get csMonthSuffix => '月';
+
+  @override
+  String get csStoryCount => '個故事';
+
+  @override
+  String get csPlay => '次遊玩';
+
+  @override
+  String get csSessions => '同時段內同一故事的連續回合合併為一次遊玩。';
+
+  @override
+  String get csTitle => '創作統計';
+
+  @override
+  String get csOverview => '總覽';
+
+  @override
+  String get csWriting => '寫作';
+
+  @override
+  String get csGame => '冒險';
+
+  @override
+  String get csExportBook => '匯出成書';
+
+  @override
+  String get csOpenDir => '開啟目錄';
+
+  @override
+  String get csExternal => '外部協作';
+
+  @override
+  String get csSync => '同步新增資料';
+
+  @override
+  String get csSynced => '已加入側欄';
+
+  @override
+  String get csNone => '沒有待加入的資料';
+
+  @override
+  String get csSyncHint => '只將以下檔案加入側欄，保留已有分組和排序。';
+
+  @override
+  String get csAbout => '統計口徑';
+
+  @override
+  String get csHelp =>
+      '正文總量包含 NAI 續寫。日曆從首次掃描起，按發現日期記錄淨增字數，刪減不抵消往日記錄。冒險統計已儲存的模型回覆與正式遊戲行動。分支共用的開頭只算一次，切換回復、讀檔、試玩和模擬不增加回合。只有模型回覆計入平均回覆長度。模型用量按 Pi 回執記錄，重試用量也計入，空白表示未收到資料。首字耗時從助手開始到首段正文。';
+
+  @override
+  String get csSince => '寫作記錄始於';
+
+  @override
+  String get csMissing => '目錄不可用，已跳過';
+
+  @override
+  String get csEmpty => '暫無記錄';
+
+  @override
+  String get csPlate => '藏書票';
+
+  @override
+  String get csAnnual => '年度藏書票';
+
+  @override
+  String get csGold => '鎏金夜色';
+
+  @override
+  String get csPaper => '素紙遠山';
+
+  @override
+  String get csBlue => '青黛星河';
+
+  @override
+  String get csSave => '儲存圖片';
+
+  @override
+  String get csSaved => '已儲存';
+
+  @override
+  String get csCsv => '匯出每日資料';
+
+  @override
+  String get csWords => '正文總字數';
+
+  @override
+  String get csAdded => '新增字數';
+
+  @override
+  String get csBooks => '寫作作品';
+
+  @override
+  String get csGames => '冒險故事';
+
+  @override
+  String get csTurns => '冒險回合';
+
+  @override
+  String get csDays => '創作天數';
+
+  @override
+  String get csLength => '平均章長';
+
+  @override
+  String get csIndex => '索引覆蓋';
+
+  @override
+  String get csIndexed => '已收錄';
+
+  @override
+  String get csPending => '待收錄';
+
+  @override
+  String get csForks => '故事分支';
+
+  @override
+  String get csMean => '平均回覆長度';
+
+  @override
+  String get csCalendar => '創作日曆';
+
+  @override
+  String get csStreak => '最長連續';
+
+  @override
+  String get csAvg => '日均';
+
+  @override
+  String get csPeak => '單日最高';
+
+  @override
+  String get csTrend => '創作趨勢';
+
+  @override
+  String get csClock => '創作時鐘';
+
+  @override
+  String get csDay => '日';
+
+  @override
+  String get csWeek => '周';
+
+  @override
+  String get csMonth => '月';
+
+  @override
+  String get csMore => '多';
+
+  @override
+  String get csLess => '少';
+
+  @override
+  String get csStrip => '章節與索引';
+
+  @override
+  String get csModels => '模型用量';
+
+  @override
+  String get csModel => '模型';
+
+  @override
+  String get csCalls => '呼叫次數';
+
+  @override
+  String get csLatency => '平均回應';
+
+  @override
+  String get csInput => '輸入';
+
+  @override
+  String get csOutput => '輸出';
+
+  @override
+  String get csCache => '快取讀取';
+
+  @override
+  String get csWriter => '主筆';
+
+  @override
+  String get csArchivist => '資料員';
+
+  @override
+  String get csHost => '冒險主持';
+
+  @override
+  String get csAll => '全部';
+
+  @override
+  String get csAllBooks => '全部作品';
+
+  @override
+  String get csAllGames => '全部故事';
+
+  @override
+  String get csDawn => '凌晨';
+
+  @override
+  String get csMorning => '上午';
+
+  @override
+  String get csAfternoon => '午後';
+
+  @override
+  String get csEvening => '夜間';
+
+  @override
+  String get csNow => '當前';
+
+  @override
+  String get csOut => '全年佔比';
+
+  @override
+  String get csTheme => '切換明暗';
 
   @override
   String get set_importInstallation => '從舊版目錄遷移';
@@ -25072,12 +32622,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
       '擔心一不小心花掉一大筆 Anlas？在設定裡開啟「Anlas 高消耗警告」，單次預計消耗超過你設定的數值時，生成前會先問你一句。';
 
   @override
-  String get tips_studio_trick_1 =>
-      '種子決定了這張圖「抽」到什麼。參數和種子都不變，出來的就是同一張。所以想復現神圖，記得把種子一起留下；想換運氣，就別再盯著那個種子了。';
+  String get tips_studio_trick_1 => '想比較兩種畫風，留好種子、模型和參數，每次只換一處。這樣更容易看出差別從哪兒來。';
 
   @override
-  String get tips_studio_trick_2 =>
-      '複用預編碼過的 Vibe 不用再花 2 Anlas。2 Anlas 聽起來不多，但你一天會用幾次 Vibe，自己心裡有數。';
+  String get tips_studio_trick_2 => '同一份 Vibe 要反覆用？保留編碼結果。換模型前，先看看它們是否相容。';
 
   @override
   String get tips_studio_trick_3 =>
@@ -25088,8 +32636,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
       '畫師串不是越長越好。加到第十個以後，模型多半已經分不清你到底想要誰的筆觸了。不如把它們拆成幾個塊，用隨機抽取輪流上場。';
 
   @override
-  String get tips_studio_trick_5 =>
-      '一次點擊發幾次請求、每次出幾張，是兩個不同的數。按鈕上顯示的是總張數，Anlas 也按總張數算——看清楚再按，別問我是怎麼知道的。';
+  String get tips_studio_trick_5 => '先看生成按鈕上的張數和預計消耗。想試構圖，先用一張就能看出大方向。';
 
   @override
   String get tips_studio_trick_6 =>
@@ -25127,43 +32674,37 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_studio_night_2 => '夜深了，遠方機房裡的顯示卡也打了個哈欠。抽完這一批就去睡吧，畫廊我替你守著。';
 
   @override
-  String get tips_lab_guide_1 => '每次抽到的候選圖都會留在當前探索裡。挑幾張喜歡的作為父本，就能開始一條進化線。';
+  String get tips_lab_guide_1 => '在畫風探索中選幾張候選作父本，就可以開始一條進化線。';
 
   @override
-  String get tips_lab_guide_2 =>
-      '紅心和資料夾是給你自己整理用的，不會影響遺傳。真正決定下一代的，是你用「多選建分支」挑進去的那幾張。';
+  String get tips_lab_guide_2 => '收藏和分組只用於整理。建分支時選中的候選才會成為父本。';
 
   @override
-  String get tips_lab_guide_3 =>
-      '拿不定主意時，用「A/B 組對照」：兩張父本的圖並排出現，你只需要回答哪張更接近想要的畫風。排在前面的父本，下一輪更容易分到子代。';
+  String get tips_lab_guide_3 => '用 A/B 對照比較畫風時，先選更接近目標的那一張。';
 
   @override
-  String get tips_lab_guide_4 => '生成子代時，主提示詞裡需要有至少一個開啟了遺傳的隨機塊。';
+  String get tips_lab_guide_4 => '畫風探索生成子代前，先給主提示詞裡的隨機塊開啟遺傳。';
 
   @override
-  String get tips_lab_guide_5 =>
-      '某張候選的提示詞組合特別好？「收編為塊」能把它存進塊庫，以後在生成頁也能直接用；多選幾張，還能合併收編成一個塊。';
+  String get tips_lab_guide_5 => '探索中喜歡的候選，可以「收編為塊」帶回生成頁。';
 
   @override
-  String get tips_lab_guide_6 =>
-      '刪除探索任務只會刪掉任務目錄裡的候選副本，本地畫廊裡的原圖不受影響。放心清理，試驗場本來就該亂一點。';
+  String get tips_lab_guide_6 => '畫風探索裡可以切換排序，按時間從頭回看候選。';
 
   @override
-  String get tips_lab_trick_1 => '想把收藏的候選一起拿去進化？先篩選“收藏”，再點“多選”和“全選”。';
+  String get tips_lab_trick_1 => '想把收藏的候選放在一起比較？先篩選收藏，再做多選。';
 
   @override
-  String get tips_lab_trick_2 => '只能從最新一代的候選堆建分支。回頭路可以看，但不能從半路岔出去——進化論就是這麼無情。';
+  String get tips_lab_trick_2 => '先標記喜歡的候選。隔幾代回看，更容易發現自己的偏好。';
 
   @override
-  String get tips_lab_trick_3 =>
-      '變異引擎偶爾會說「產不出足夠不同的子代」。這不是它偷懶，是基因池太小了：給隨機塊多塞幾個候選詞，它馬上就有活幹。';
+  String get tips_lab_trick_3 => '子代太相似？試試給參與遺傳的隨機塊多放幾種選擇。';
 
   @override
-  String get tips_lab_trick_4 => '懸停候選堆裡的縮圖就能看大圖。別一張張點開，評委要有評委的效率。';
+  String get tips_lab_trick_4 => '先看縮圖選構圖，放大後再看筆觸。';
 
   @override
-  String get tips_lab_trick_5 =>
-      '看中了某張候選的整套參數？「匯入後設資料」會把它的提示詞和參數原樣搬回編輯區，你可以從這裡接著改。';
+  String get tips_lab_trick_5 => '想沿用候選的構圖？匯入它的後設資料，再試著只換光線。';
 
   @override
   String get tips_lab_wolf_1 => '狼群裡沒有哪隻狼一出生就是最強的。畫風也一樣，第一代醜一點很正常，到第三代再下結論。';
@@ -25247,7 +32788,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
       '先用一句人話描述你想要的畫面，再把它拆成標籤。順序反過來的話，常常會得到一堆標籤和一張不知所云的圖。';
 
   @override
-  String get tips_prompt_wolf_3 => '我在看你打字。別緊張，我看不懂英文。';
+  String get tips_prompt_wolf_3 => '先寫下那一眼最想看見的東西，細節稍後再補。';
 
   @override
   String get tips_prompt_wolf_4 => '遠方某張顯示卡，剛剛因為你的提示詞嘆了口氣。';
@@ -25308,54 +32849,52 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_explore_wolf_4 => '我不太懂遺傳學，但我知道：挑剔的評委，才養得出好看的狼崽。';
 
   @override
-  String get tips_character_guide_1 => '角色框本質是定位框：貓、燈、招牌都能放，不一定是人。';
+  String get tips_character_guide_1 => '給角色或物品安排位置';
 
   @override
-  String get tips_character_guide_2 => '上方「定位」切到「自訂」，在預覽圖上拖動錨點，鬆開就生效。';
+  String get tips_character_guide_2 => '自訂定位時可拖動錨點';
 
   @override
-  String get tips_character_guide_3 => '「AI 選擇」把位置交給模型安排；切回「自訂」，之前拖好的位置還在。';
+  String get tips_character_guide_3 => '自動定位由模型安排站位';
 
   @override
-  String get tips_character_guide_4 => '每個角色框都有自己的負面，只管這一個角色。';
+  String get tips_character_guide_4 => '每個角色有獨立負面詞';
 
   @override
-  String get tips_character_guide_5 => '右上角的勾可以臨時停用這個角色，不用刪掉重寫。';
+  String get tips_character_guide_5 => '暫時不用可以先停用';
 
   @override
-  String get tips_character_guide_6 => '點一下標題就能給角色改名，比編號好認多了。';
+  String get tips_character_guide_6 => '點標題可以改名';
 
   @override
-  String get tips_character_guide_7 => '右上角的 ⋯ 裡可以把這個角色收藏到塊庫，以後接著複用這段描述。';
+  String get tips_character_guide_7 => '常用描述可以存成塊';
 
   @override
-  String get tips_character_trick_1 =>
-      '場景和畫風寫主提示詞，這裡只寫這個角色。兩邊寫同一件衣服，模型會以為你超愛它。';
+  String get tips_character_trick_1 => '畫風寫在主提示詞裡';
 
   @override
-  String get tips_character_trick_2 =>
-      '兩人挨太近容易「粘」在一起。把錨點拉開一點，比寫十遍 separate 管用。';
+  String get tips_character_trick_2 => '站得太近？試試拉開錨點';
 
   @override
-  String get tips_character_trick_3 => '想讓一棵樹站在畫面左邊？給它一個角色框，拖到左邊。樹不會抱怨自己不是角色。';
+  String get tips_character_trick_3 => '一棵樹也能單獨定位';
 
   @override
-  String get tips_character_trick_4 => '角色框裡也能用塊和權重語法，和主提示詞一樣。';
+  String get tips_character_trick_4 => '這裡也可以用塊和權重';
 
   @override
-  String get tips_character_trick_5 => '角色太多就先停用幾個。畫面擠不下時，模型會自己挑人——通常不是你想留的那個。';
+  String get tips_character_trick_5 => '先排主角，再補群像';
 
   @override
-  String get tips_character_wolf_1 => '我也想要一個角色框，但我覺得自己更適合站在畫面外面看著。';
+  String get tips_character_wolf_1 => '空位留給一個意外來客';
 
   @override
-  String get tips_character_wolf_2 => '一個框，一個位置，一件事。我覺得這是很好的人生哲學。';
+  String get tips_character_wolf_2 => '一個框，一件事';
 
   @override
-  String get tips_character_wolf_3 => '你負責安排站位，我負責在旁邊喊「再往左一點」。';
+  String get tips_character_wolf_3 => '再往左一點點';
 
   @override
-  String get tips_character_wolf_4 => '狼群出門也要排隊形。角色多的時候，先想好誰站中間。';
+  String get tips_character_wolf_4 => '誰站中間，誰先出場？';
 
   @override
   String get tips_gallery_guide_1 => '搜檔名或提示詞正文';
@@ -25388,7 +32927,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_gallery_trick_3 => '你寫過的提示詞就是最好的搜尋詞';
 
   @override
-  String get tips_gallery_trick_4 => '刪除池的圖，下次啟動才真刪';
+  String get tips_gallery_trick_4 => '搜最少見的那個詞，找圖更快';
 
   @override
   String get tips_gallery_trick_5 => '搜 masterpiece 約等於搜全部';
@@ -25415,7 +32954,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_online_guide_3 => '黑名單標籤的圖會直接隱藏';
 
   @override
-  String get tips_online_guide_4 => '登入 Danbooru 後可以用收藏夾';
+  String get tips_online_guide_4 => '從一個標籤開始，逐步縮小範圍';
 
   @override
   String get tips_online_trick_1 => '多詞標籤用下劃線：blue_eyes';
@@ -25523,7 +33062,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_generating_trick_2 => '預覽會一幀幀變清晰';
 
   @override
-  String get tips_generating_trick_3 => '生成好的圖預設存進本地畫廊';
+  String get tips_generating_trick_3 => '想留原圖，記得檢查自動儲存';
 
   @override
   String get tips_generating_trick_4 => '每一步取樣都在去掉一層噪點';
@@ -25541,10 +33080,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_splash_guide_4 => '常用的提示詞存成塊，下次一鍵複用。';
 
   @override
-  String get tips_splash_trick_1 => '上面那個 STEP /28，致敬的是預設的 28 步取樣。';
+  String get tips_splash_trick_1 => '先選畫面裡最想留下的東西，再決定刪什麼。';
 
   @override
-  String get tips_splash_trick_2 => '預編碼的 Vibe 可以免費複用，省下 2 Anlas。';
+  String get tips_splash_trick_2 => '做對比時把種子固定，每次只動一個參數。';
 
   @override
   String get tips_splash_trick_3 => '第一次建立圖庫索引會慢一點，期間照常使用就好。';
@@ -25553,7 +33092,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_splash_wolf_1 => '再讓我睡五分鐘……好吧，起來了。';
 
   @override
-  String get tips_splash_wolf_2 => '我先把窩收拾一下，馬上就好。';
+  String get tips_splash_wolf_2 => '桌上留了一頁空白，給今天的新想法。';
 
   @override
   String get tips_splash_wolf_3 => '顯示卡就位，月亮就位，就差你了。';
@@ -25562,7 +33101,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tips_splash_wolf_4 => '聞到了嗎？是新提示詞的味道。';
 
   @override
-  String get tips_splash_wolf_5 => '今天也要好好抽卡。';
+  String get tips_splash_wolf_5 => '昨日沒用上的靈感，今天或許正合適。';
 
   @override
   String genButton_normal(int count) {
@@ -25570,40 +33109,40 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String get genButton_one_1 => '就這一張，不改了';
+  String get genButton_one_1 => '試試構圖';
 
   @override
-  String get genButton_one_2 => '來張好的';
+  String get genButton_one_2 => '找找靈感';
 
   @override
-  String get genButton_one_3 => '單抽，信仰之躍';
+  String get genButton_one_3 => '新視角';
 
   @override
-  String get genButton_one_4 => '先來一張試試水';
+  String get genButton_one_4 => '先試水';
 
   @override
-  String get genButton_one_5 => '一張定勝負';
+  String get genButton_one_5 => '定格';
 
   @override
-  String get genButton_one_6 => '這張必是神圖';
+  String get genButton_one_6 => '起稿';
 
   @override
-  String get genButton_one_7 => '就一張，我發誓';
+  String get genButton_one_7 => '第一筆';
 
   @override
-  String get genButton_one_8 => '新頭像就靠它了';
+  String get genButton_one_8 => '找主角';
 
   @override
-  String get genButton_one_9 => '一發入魂';
+  String get genButton_one_9 => '看光影';
 
   @override
-  String get genButton_one_10 => '來張能當桌布的';
+  String get genButton_one_10 => '取景';
 
   @override
-  String get genButton_one_11 => '輕輕抽一張';
+  String get genButton_one_11 => '留點白';
 
   @override
-  String get genButton_one_12 => '叼一張回來';
+  String get genButton_one_12 => '看效果';
 
   @override
   String genButton_few_1(int count) {
@@ -25657,7 +33196,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String genButton_batch_3(int count) {
-    return '$count 張，開始停不下來';
+    return '$count 張，選個視角';
   }
 
   @override
@@ -25677,7 +33216,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String genButton_batch_7(int count) {
-    return '$count 張，狼群出動';
+    return '$count 張，分鏡開始';
   }
 
   @override
@@ -25707,7 +33246,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String genButton_many_5(int count) {
-    return '$count 張，Anlas 在燃燒';
+    return '$count 張，排成一列';
   }
 
   @override
@@ -25722,7 +33261,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String genButton_many_8(int count) {
-    return '$count 張，狼都看呆了';
+    return '$count 張，鋪開看看';
   }
 
   @override
@@ -25762,50 +33301,50 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String genButton_huge_8(int count) {
-    return '$count 張，狼去搬救兵了';
+    return '$count 張，排版時間';
   }
 
   @override
-  String get genButton_rare_1 => '這發必出 SSR';
+  String get genButton_rare_1 => '藍調時刻';
 
   @override
-  String get genButton_rare_2 => 'AI 說它今天手感不錯';
+  String get genButton_rare_2 => '浮光';
 
   @override
-  String get genButton_rare_3 => '今日運勢：大吉';
+  String get genButton_rare_3 => '光落紙上';
 
   @override
-  String get genButton_rare_4 => '據說這個按鈕旺你';
+  String get genButton_rare_4 => '偶然之作';
 
   @override
-  String get genButton_rare_5 => '狼對著月亮嚎了一聲';
+  String get genButton_rare_5 => '遠方來信';
 
   @override
-  String get genButton_rare_6 => '玄學加持中';
+  String get genButton_rare_6 => '平行畫布';
 
   @override
-  String get genButton_rare_7 => '歐氣已充值';
+  String get genButton_rare_7 => '借一束光';
 
   @override
-  String get genButton_rare_8 => '本次抽卡由狼贊助';
+  String get genButton_rare_8 => '窗外有風';
 
   @override
-  String get genButton_rare_9 => '手氣，來！';
+  String get genButton_rare_9 => '定睛一看';
 
   @override
-  String get genButton_rare_10 => '按下即是信仰';
+  String get genButton_rare_10 => '一瞬之間';
 
   @override
-  String get genButton_night_1 => '夜深了，最後一抽';
+  String get genButton_night_1 => '夜色';
 
   @override
-  String get genButton_night_2 => '抽完這批就睡';
+  String get genButton_night_2 => '燈下';
 
   @override
-  String get genButton_night_3 => '凌晨的審美最野';
+  String get genButton_night_3 => '星塵';
 
   @override
-  String get genButton_night_4 => '狼陪你熬夜';
+  String get genButton_night_4 => '月光';
 
   @override
   String genButton_special_7(int count) {
@@ -26582,7 +34121,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get modelService_chooseInterfaceModel =>
-      '請先在「設定 → 模型與介面 → 功能介面」選擇服務商和模型。';
+      '請先在「設定 → 模型與介面 → 功能分配」選擇服務商和模型。';
 
   @override
   String get modelService_enableServiceModel => '請先在設定中啟用服務，並取得或手動新增後選中一個模型。';
@@ -28420,9 +35959,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get bridge_recent => '最近活動';
 
   @override
-  String get bridge_empty => '尚無活動';
-
-  @override
   String get bridge_copyGuide => '複製接管說明';
 
   @override
@@ -28456,8 +35992,24 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get bridge_timeout => '操作逾時，請重試';
 
   @override
-  String bridge_guide(Object clientPath, Object nodePath, Object scriptPath) {
-    return '請通過本機橋接協助操作 W.O.F NAI Studio。\n客戶端：$clientPath\n\n1. 根據你的 shell 正確引用這個路徑。先執行 status --name <你的名稱>，確認連線成功；複製本說明不代表已連線。\n2. 執行 get --name <你的名稱> --out current.json，讀取當前狀態。可編輯原文在 _draft.fields，field_versions 用於檢查衝突；其餘讀數可能包含品質詞等生效內容。不要把生效內容重複寫回原文。\n3. 只修改使用者授權的欄位。將修改寫入 changes.json，再執行 set-json changes.json --base current.json --name <你的名稱>。應用會先備份，再核對這些欄位；衝突時停止並重新讀取，不能自動覆蓋使用者新修改。返回 readback 用於核對寫入。characters 是整個列表替換，請保留無關角色的名稱、啟用狀態、位置和 id。參考圖目前只讀，請保留 Studio 中的設定。\n4. 接入或填參不代表授權生圖。只有使用者明確要求生成時，先執行 quote --out quote.json --name <你的名稱>，向用戶報告預計 Anlas 單價和餘額（餘額來自當前已載入帳號，實際計費以服務端為準）。授權與報告完成後執行 gen --quote quote.json --authorized --name <你的名稱>。每次只生成一張；草稿改變會拒絕舊估價。\n5. 操作結束自動斷開。Krita 可同時連線；busy 時等待當前操作結束，失敗後不要無間隔重試。生成可在 Studio 中停止；客戶端也支援 Ctrl+C，或用返回的 request_id 執行 cancel <request_id> --name <同一名稱>。不要輸出發現檔案中的會話金鑰。\n6. 提示詞卡、積木、圖庫、參考圖、設定等業務工具不在這個客戶端裡，請用同一執行包的業務工具入口：$nodePath $scriptPath。先加 --help 執行檢視用法。命令列呼叫形如 --client <你的名稱> --session-file task.json --summary \"<任務>\" --call <工具> --args args.json；MCP 宿主也可以用 stdio 方式啟動它。開始前先用 --call studio_skills 讀取 key 為 builtin/nai-studio 的 Skill。新會話的結果會附帶 Studio 指引（studio_guidance），請遵守。\n';
+  String get bridge_offCopied => '已複製。連線前請在「設定 → 橋接與整合」開啟外部 Agent。';
+
+  @override
+  String get bridge_toolsOff => 'Studio 業務工具已停用，請先在 Agent 設定中開啟。';
+
+  @override
+  String bridge_start(Object command, Object first) {
+    return '通過 W.O.F NAI Studio 的本機橋接協助我。請保持 Studio 和「設定 → 橋接與整合 → 外部 Agent」開啟。模型與推理由你的宿主提供。按所用終端引用路徑，保留完整參數。\n$command\n先在上面的命令後加 --list 或 --schema 工具名。首次呼叫加 --client Agent --session-file task.json --call $first，需要參數時加 --args args.json（UTF-8 物件）。每個任務用單獨的臨時會話檔案，後續逐次複用。也可將上面命令用作 stdio MCP。\n僅執行我授權的任務。遵守當前權限，衝突時重新讀取，拒絕時停止。不要輸出金鑰或改動內部資料檔案。';
+  }
+
+  @override
+  String bridge_gameGuide(Object title) {
+    return '遊戲工坊草案《$title》。先用 game_read 讀取協作偏好和最新修訂號，再查 guide、changes 和需要的 design 片段。遵循防劇透設定，保留手改。用 game_edit 按 revision 局部修改，用 game_check 和 game_trial 驗證。game_art 只提交美術需求。不要釋出或修改玩家存檔。';
+  }
+
+  @override
+  String bridge_guide(Object clientPath) {
+    return '接管當前生圖工作區。用 studio_skills 讀取 builtin/nai-studio，寫提示詞前再讀 builtin/nai-prompt。用 studio_context 的 draft 範圍讀取原始欄位和版本，按需呼叫 prompt_update 或提示詞卡工具。保留未授權修改的角色、參考圖與積木。生成由使用者在 Studio 手動發起。\n僅操作草稿也可用 \"$clientPath\"，先 get --name Agent --out current.json，再 set-json changes.json --base current.json --name Agent。';
   }
 
   @override
@@ -34988,13 +42540,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get naiAgent_chatGptSignIn => '使用 ChatGPT 登入';
 
   @override
-  String get naiAgent_chatGptHint => 'Agent 可使用你的 ChatGPT 套餐額度。';
+  String get naiAgent_chatGptHint => '使用套餐模型會消耗 ChatGPT 額度。';
 
   @override
   String get naiAgent_chatGptBrowser => '請在瀏覽器中完成登入。';
 
   @override
-  String get naiAgent_chatGptConnected => '已連線，可在 Agent 的模型選擇器中選用。';
+  String get naiAgent_chatGptConnected => '已連線。可在工作區選擇下方模型。';
 
   @override
   String get naiAgent_chatGptNoModels => '當前帳號沒有可用的相容模型。';
@@ -36864,7 +44416,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_mdTasks => '功能分配';
 
   @override
-  String get set_mdTaskHint => '即使不使用翻譯，也可將模型用於語義分割、結構化排序等功能。';
+  String get set_mdTaskHint => 'Agent 的模型在各自的工作區選擇。';
 
   @override
   String get set_mdPresets => '提示詞預設';
@@ -37670,7 +45222,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_brDesc => '和本機其他軟體協作：Krita、外部 Agent 和 ComfyUI。';
 
   @override
-  String get set_brKritaSub => '在 Krita 裡直接呼叫 Studio 生圖，結果回到 Krita 圖層。';
+  String get set_brKritaSub => '連線本機 Krita 外掛，與外部 Agent 分別啟停。';
 
   @override
   String get set_brKrita => 'Krita 橋接';
@@ -37694,20 +45246,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_brAgents => '外部 Agent';
 
   @override
-  String get set_brAgentsSub => '讓 Claude Code、Codex 等能執行本機命令的 Agent 讀寫參數和生圖。';
+  String get set_brAgentsSub => '供能執行本機命令的 Agent 使用。寫作和遊戲請到對應專案複製說明。';
 
   @override
-  String get set_brAgentsRequiresKrita => '此功能需要開啟上方的 Krita 橋接';
+  String get set_brGuidance => '附帶生圖工作區指引';
 
   @override
-  String get set_brGuidance => '向外部 Agent 下發 Studio 指引';
+  String get set_brGuidanceSub => '連線生圖工具時附帶提示詞字首、全域指令和已啟用的技能清單。';
 
   @override
-  String get set_brGuidanceSub =>
-      '外部 Agent 接入時傳送外部版基礎提示詞、系統提示詞字首、全域指令和已啟用的 Skill 清單。關閉後只提供工具。';
-
-  @override
-  String get set_brLocal => '本機橋接';
+  String get set_brLocal => '外部 Agent 橋接';
 
   @override
   String set_brClients(Object n) {
@@ -37716,9 +45264,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_brNoClients => '沒有 Agent 連線';
-
-  @override
-  String get set_brTakeover => '複製接管說明';
 
   @override
   String get set_brEnd => '結束連線';
@@ -38679,17 +46224,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get ag_sloganBase =>
-      '研磨顏料中…\n翻翻畫師冊…\n數一數 tag…\n斟酌權重中…\n對一下構圖…\n給角色擺個姿勢…\n削鉛筆中…\n調一調色溫…\n挑一支合適的筆刷…\n往調色盤裡擠顏料…\n退後兩步看看整體…\n鋪一層底色…\n把靈感捋一捋…\n找找參考…\n量一量比例…\n換個視角想想…\n把線條理順…\n抿一口咖啡…\n和光影商量一下…\n在草稿紙上比劃…';
+      '整理思路中…\n把線索串起來…\n再想一步…\n換個角度看看…\n理一理先後順序…\n找找落點…';
 
   @override
-  String get ag_sloganEgg =>
-      '正在說服 AI 把手畫對…\n偷偷多畫了一根手指…又擦掉了\nAnlas 一分沒花（暫時）\n在畫布角落簽了個名…不行，擦掉\n和 Krita 交換眼神中…\n給貓耳找個好角度…\n數到第六根手指時停了下來…\nmasterpiece, best quality, 拜託了…';
+  String get ag_sloganEgg => '靈感在門口找鑰匙…\n等一個恰好的停頓…\n思路剛拐了個彎…\n把省略號數到第三顆…';
 
   @override
-  String get ag_sloganThink => '琢磨中…\n先在腦子裡畫一遍…\n換個角度想想…\n理一理思路…';
+  String get ag_sloganThink => '琢磨中…\n梳理思路…\n想想還有哪種可能…\n換個角度想想…';
 
   @override
-  String get ag_sloganRead => '翻資料中…\n查一查 tag 詞典…\n看看草稿寫了什麼…\n翻翻舊作…';
+  String get ag_sloganRead => '翻閱中…\n讀讀細節…\n從頭看一遍…\n看看前後文…';
 
   @override
   String get ag_sloganRun => '敲命令中…\n讓終端跑一會兒…\n等指令碼跑完…';
@@ -38698,7 +46242,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get ag_sloganImage => '盯著圖看…\n端詳細節中…\n數數有幾個角色…\n湊近看看筆觸…';
 
   @override
-  String get ag_sloganWrite => '落筆中…\n改提示詞中…\n擦掉重寫一筆…\n調一調權重…';
+  String get ag_sloganWrite => '落筆中…\n整理內容…\n把想法寫下來…\n斟酌用詞…';
 
   @override
   String get ag_sloganGen => '上色中…\n等顯示卡吃飯…\n顏料還沒幹…\n烘乾畫布中…';
@@ -39937,9 +47481,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get mp_chatGptPlan => 'ChatGPT 套餐';
-
-  @override
-  String get mp_chatGptAgentOnly => '僅供 NAI Agent 使用';
 
   @override
   String get mp_manageAccount => '管理帳號';
@@ -41597,15 +49138,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get navShell_group_textStudio => '文本工坊';
 
   @override
-  String get navShell_text_writing => '寫作工坊';
-
-  @override
-  String get navShell_text_stories => '互動冒險';
-
-  @override
-  String get navShell_text_lorebook => '故事設定庫';
-
-  @override
   String get navShell_text_presets => '預設劇本';
 
   @override
@@ -41616,9 +49148,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_newStoryTitle => '新增本地故事';
-
-  @override
-  String get textStudio_importStory => '匯入 .story';
 
   @override
   String get textStudio_exportStory => '匯出 .story';
@@ -41753,25 +49282,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_rewindHere => '回檔至此';
 
   @override
-  String get textStudio_sceneIllus => '場景配圖';
-
-  @override
-  String get textStudio_sendToImage => '送去生圖';
-
-  @override
-  String get textStudio_attachLocalImage => '掛接圖片';
-
-  @override
   String get textStudio_collapseIllus => '摺疊';
 
   @override
   String get textStudio_expandIllus => '展開場景插圖';
-
-  @override
-  String get textStudio_removeIllus => '移除掛接';
-
-  @override
-  String get textStudio_sentToImageDraft => '已將該段場景送至影像工作區草稿';
 
   @override
   String get textStudio_tabStatusMemory => '狀態與記憶';
@@ -41825,10 +49339,453 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_loreContent => '詞條內容';
 
   @override
-  String get textStudio_loreTriggered => '本輪命中';
+  String get localGallery_trashSkipped => '部分檔案已變動、被佔用或缺少舊版記錄。已跳過，請恢復後核對。';
 
   @override
-  String get textStudio_loreIdle => '待觸發';
+  String get wsContext => '上下文';
+
+  @override
+  String get wsDialog => '對話';
+
+  @override
+  String get wsSources => '資料與引用';
+
+  @override
+  String get wsSystem => '系統指令';
+
+  @override
+  String get wsComposition => '各項佔比由 Pi 根據當前上下文估算';
+
+  @override
+  String get wsAutoOn => '接近上限時自動整理，保留原始對話。';
+
+  @override
+  String get wsAutoOff => '已關閉，隨時可以手動壓縮。';
+
+  @override
+  String get wsNoData => '開始對話後顯示上下文用量';
+
+  @override
+  String get wsUsed => '已用';
+
+  @override
+  String get wsAvailable => '剩餘';
+
+  @override
+  String get wsPick => '已選';
+
+  @override
+  String get wsDone => '完成';
+
+  @override
+  String get wsHereHint => '在當前稿件中查詢';
+
+  @override
+  String get wsBookHint => '在正文、大綱和資料中搜索';
+
+  @override
+  String get wsPathHint => '輸入章節、資料名或路徑';
+
+  @override
+  String get wsNoMatch => '沒有匹配結果';
+
+  @override
+  String get wsReadFailed => '讀取失敗，請檢查檔案是否可用。';
+
+  @override
+  String get wsOpen => '開啟';
+
+  @override
+  String get wsWriterChat => '主筆會話';
+
+  @override
+  String get wsFinished => '已審完';
+
+  @override
+  String get wsAccepted => '已採納，原稿保留在章節版本中。';
+
+  @override
+  String get wsDeclined => '已退回，正文未改動。';
+
+  @override
+  String get wsRevisit => '重新審閱';
+
+  @override
+  String get wsStale => '正文已變化，提案已保留。請先檢視最新正文。';
+
+  @override
+  String get wsLive => '當前正文';
+
+  @override
+  String get wsPicked => '所選版本';
+
+  @override
+  String get wsSame => '與當前正文一致';
+
+  @override
+  String get wsSaved => '歷史版本';
+
+  @override
+  String get wsBeforeEdit => '手改前';
+
+  @override
+  String get wsBeforeAccept => '採納前';
+
+  @override
+  String get wsBeforeRestore => '恢復前';
+
+  @override
+  String get wsBeforeUndo => '撤回前';
+
+  @override
+  String get wsBeforeWrite => '主筆寫入前';
+
+  @override
+  String get wsRemoveRef => '移除引用';
+
+  @override
+  String wsChapterNumber(int number) {
+    return '第 $number 章';
+  }
+
+  @override
+  String get wsPaused => '主筆已暫停';
+
+  @override
+  String get wsNoCheckpoint => '沒有可繼續的斷點。可編輯後重發，原會話會保留。';
+
+  @override
+  String get wsRestored => '已恢復，原稿已保留';
+
+  @override
+  String get wsForked => '已建立分支，原會話已保留';
+
+  @override
+  String get wsBranch => '從此處分支';
+
+  @override
+  String get wsEdit => '編輯後重發';
+
+  @override
+  String get wsMark => '收藏這一輪';
+
+  @override
+  String get wsUnmark => '移除收藏';
+
+  @override
+  String get wsResume => '從斷點繼續';
+
+  @override
+  String get wsAuto => '自動壓縮';
+
+  @override
+  String get wsCompact => '立即壓縮';
+
+  @override
+  String get wsArchivist => '資料員';
+
+  @override
+  String get wsArchivistWorking => '資料員檢索中';
+
+  @override
+  String get wsSplit => '分屏';
+
+  @override
+  String get wsSplitOpen => '左側稿紙，右側主筆';
+
+  @override
+  String get wsSplitClose => '退出分屏';
+
+  @override
+  String get wsStyleTitle => '寫作偏好與文風指令';
+
+  @override
+  String get wsStyleScope => '適用於所有專案的主筆，從下一次傳送起生效。';
+
+  @override
+  String get wsBeforePrompt => '內建提示詞前';
+
+  @override
+  String get wsBeforeHint => '可填寫目標讀者、創作背景或敘事約定…';
+
+  @override
+  String get wsAfterPrompt => '內建提示詞後';
+
+  @override
+  String get wsGlobalStyle => '全域預設文風';
+
+  @override
+  String get wsGlobalStyleHint => '例如，用剋制的第三人稱限知視角，用動作和細節代替心理獨白…';
+
+  @override
+  String get wsStyleSaved => '已儲存寫作偏好';
+
+  @override
+  String get wsStyle => '文風';
+
+  @override
+  String get wsCollapseTree => '收起目錄';
+
+  @override
+  String get wsExpandTree => '展開目錄';
+
+  @override
+  String get wsNewScratchpad => '新增草稿紙';
+
+  @override
+  String get wsScratchpadHint => '記錄近期事實、創作意圖與待辦。超過提醒字數仍可儲存。';
+
+  @override
+  String get wsScratchpadName => '草稿紙名稱';
+
+  @override
+  String get wsScratchpadLimit => '字數提醒';
+
+  @override
+  String get wsAddFile => '新增圖片或檔案';
+
+  @override
+  String get wsFilePrompt => '請檢視隨附資料。';
+
+  @override
+  String get wsFileTypes =>
+      '支援 PNG、JPEG、WebP、GIF、BMP 圖片和 UTF-8 編碼的 TXT、MD、CSV、JSON 文件。';
+
+  @override
+  String get wsImageModel => '當前主筆無法讀取圖片。請切換到支援圖片的模型，或移除圖片。';
+
+  @override
+  String get wsWriteMode => '寫入模式';
+
+  @override
+  String get wsDiscuss => '只討論';
+
+  @override
+  String get wsStandard => '常規寫入';
+
+  @override
+  String get wsDirect => '全自動直寫';
+
+  @override
+  String get wsDiscussHint => '只查閱資料和討論，不改動檔案。';
+
+  @override
+  String get wsStandardHint => '直接寫新章、草稿和大綱，修改舊章需確認。';
+
+  @override
+  String get wsDirectHint => '新舊章節均直接寫入，保留上一版。';
+
+  @override
+  String get wsNew => '新會話';
+
+  @override
+  String get wsHistory => '歷史會話';
+
+  @override
+  String get wsSearch => '搜尋這部作品的對話';
+
+  @override
+  String get wsCurrent => '當前';
+
+  @override
+  String get wsOpening => '快速開啟';
+
+  @override
+  String get wsFull => '全書檢索';
+
+  @override
+  String get wsHere => '本章查詢';
+
+  @override
+  String get wsCite => '引用資料';
+
+  @override
+  String get wsFind => '搜尋章節和資料';
+
+  @override
+  String get wsReview => '待審';
+
+  @override
+  String get wsVersions => '章節版本';
+
+  @override
+  String get wsRestore => '恢復此版';
+
+  @override
+  String get wsRestoreHint => '恢復前會保留當前稿';
+
+  @override
+  String get wsVersionEmpty => '還沒有舊版本';
+
+  @override
+  String get wsApprove => '採納修改';
+
+  @override
+  String get wsReject => '退回';
+
+  @override
+  String get wsOriginal => '原會話會保留';
+
+  @override
+  String get wsStopAsk => '主筆正在工作。暫停後再切換？';
+
+  @override
+  String get wsReading => '檢視正文';
+
+  @override
+  String get wsQuoteHint => '請參考引用的資料繼續。';
+
+  @override
+  String get wsHistoryBusy => '請先暫停主筆再切換會話';
+
+  @override
+  String get wsSwitch => '暫停並切換';
+
+  @override
+  String get wsMe => '你';
+
+  @override
+  String get wsToolBatch => '工作記錄';
+
+  @override
+  String wsReadChapters(int chapters, int count) {
+    return '已查閱 $chapters 章，共 $count 處原文';
+  }
+
+  @override
+  String wsReadCount(int files, int count) {
+    return '已查閱 $files 份檔案，共 $count 處';
+  }
+
+  @override
+  String wsToolFailed(int count) {
+    return '$count 項失敗';
+  }
+
+  @override
+  String get wsToolRunning => '正在處理';
+
+  @override
+  String get wsToolStatus => '檢視書稿狀態';
+
+  @override
+  String get wsToolToc => '讀取目錄結構';
+
+  @override
+  String get wsToolPrep => '備稿';
+
+  @override
+  String get wsToolRead => '查閱原文';
+
+  @override
+  String get wsToolSearch => '檢索書稿與索引';
+
+  @override
+  String get wsToolCheck => '校驗書稿';
+
+  @override
+  String get wsToolIndex => '更新資料索引';
+
+  @override
+  String get wsToolPatch => '修訂資料索引';
+
+  @override
+  String get wsToolWrite => '寫入檔案';
+
+  @override
+  String get wsToolEdit => '修訂文稿';
+
+  @override
+  String get wsToolOrganize => '整理工作區';
+
+  @override
+  String get wsToolExport => '匯出作品';
+
+  @override
+  String get wsToolAsk => '委託資料員';
+
+  @override
+  String get wsToolAudit => '一致性核查';
+
+  @override
+  String get wsToolReceipt => '資料員回執';
+
+  @override
+  String get wsAuthor => '主筆';
+
+  @override
+  String get writing_map => '工作區地圖';
+
+  @override
+  String get writing_resources => '自由資料區';
+
+  @override
+  String get writing_body => '正文';
+
+  @override
+  String writing_chapters(String count) {
+    return '$count 章';
+  }
+
+  @override
+  String writing_chars(String count) {
+    return '$count 字';
+  }
+
+  @override
+  String writing_largeChars(String count) {
+    return '$count 萬字';
+  }
+
+  @override
+  String get writing_begin => '想從哪裡寫起？';
+
+  @override
+  String get writing_continue => '繼續和主筆討論…';
+
+  @override
+  String get writing_writeError => '寫入異常';
+
+  @override
+  String get writing_mountNotice =>
+      '掛載已有 Markdown 目錄時只讀取檔案，專案配置另存。直接編輯正文會自動儲存到原檔案，應用修訂也會寫入對應章節。';
+
+  @override
+  String get writing_restoreRegistry => '備份原件並從清單副本恢復…';
+
+  @override
+  String get writing_registryReadFailed =>
+      '無法讀取寫作專案清單。已暫停寫入，請備份並修復 registry.json 後重試。';
+
+  @override
+  String get writing_compareDraft => '對照手稿';
+
+  @override
+  String get writing_diskVersion => '磁碟版本';
+
+  @override
+  String get writing_localDraft => '當前手稿';
+
+  @override
+  String get writing_reloadAfterCopy => '保留副本並重新載入';
+
+  @override
+  String get textStudio_backupUnreadable => '備份受損檔案';
+
+  @override
+  String get textStudio_writeFailed => '寫入失敗。請先保留當前內容，檢查磁碟空間和檔案權限後重試。';
+
+  @override
+  String get textStudio_retryScope => '重試上次請求，保留已經寫好的內容。';
+
+  @override
+  String get writing_recoverySaved => '已另存本次修改';
+
+  @override
+  String get textStudio_storageReadFailed => '以下檔案讀取失敗，已暫停寫入。請備份並修復後重新載入。';
+
+  @override
+  String get textStudio_unsaved => '未儲存';
 
   @override
   String get textStudio_importLorebook => '匯入 .lorebook';
@@ -41883,6 +49840,25 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_startFromScenario => '以此劇本開局';
+
+  @override
+  String get textStudio_storyReadFailed =>
+      '無法讀取故事庫。已暫停儲存，請先備份並修復 stories.json，再重試。';
+
+  @override
+  String get writing_fileChanged => '檔案已變動，未覆蓋新內容。請重新核對後再操作。';
+
+  @override
+  String get writing_invalidUtf8 => '檔案含有無效的 UTF-8 字元，已跳過寫入。請先在副本上確認編碼。';
+
+  @override
+  String get writing_readOnly => '只討論模式下無法寫入專案檔案。';
+
+  @override
+  String get writing_revisionExpired => '已保留原稿。請檢查檔案後重新生成修訂。';
+
+  @override
+  String get writing_saveFailed => '儲存失敗，請檢查檔案與寫入權限。';
 
   @override
   String get textStudio_missingTokenError => '請先登入 NovelAI 帳號，或切換為已配置的外部模型服務商。';
@@ -41970,22 +49946,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_widthWide => '寬';
 
   @override
-  String get textStudio_viewLargeImage => '檢視大圖';
-
-  @override
-  String get textStudio_redrawInImage => '重繪';
-
-  @override
-  String get textStudio_loreLibraryTitle => '故事設定庫';
-
-  @override
-  String get textStudio_loreHitCurrentStory => '當前故事命中';
-
-  @override
   String get textStudio_presetsPageTitle => '劇本與引擎預設';
-
-  @override
-  String get textStudio_presetsPageSubtitle => '管理雙引擎開局劇本，並按驅動框架分別維護風格與取樣預設';
 
   @override
   String get textStudio_presetDefaultBadge => '預設';
@@ -42001,9 +49962,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_presetCreativeDesc => '強化意象跳躍與意外事件觸發，適合開放探索與奇幻腦洞。';
-
-  @override
-  String get textStudio_scenariosSectionTitle => '快速開局劇本（點選即可建立本地故事）';
 
   @override
   String get textStudio_refreshSuggestions => '根據當前劇情換一批建議';
@@ -42172,7 +50130,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_engineLockedHint => '引擎在建立後鎖定，故事內僅可切換同引擎模型';
 
   @override
-  String get textStudio_noThirdPartyModelsHint => '尚未配置第三方模型，請先在設定 → 模型與服務商中新增';
+  String get textStudio_noThirdPartyModelsHint => '請先在「設定 → 模型與介面」新增可用的第三方模型。';
 
   @override
   String get textStudio_suggestionsConfigTitle => '行動建議（全域）';
@@ -42188,30 +50146,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_suggestionsEffortLowest => '最低可用檔位';
-
-  @override
-  String get textStudio_codexSharedSection => '世界與設定包';
-
-  @override
-  String get textStudio_codexGroupName => '設定包名稱';
-
-  @override
-  String get textStudio_codexGroupDesc => '簡介（可選）';
-
-  @override
-  String get textStudio_codexOpenWorkbench => '前往故事工坊';
-
-  @override
-  String get textStudio_codexMoveToGroup => '移動歸屬';
-
-  @override
-  String get textStudio_codexMountSharedGroups => '掛載設定包';
-
-  @override
-  String get textStudio_codexEmptyGroup => '該分組暫無世界書詞條，點選右上角「新增詞條」開始記錄。';
-
-  @override
-  String get textStudio_codexStoryDossier => '故事設定檔案';
 
   @override
   String get textStudio_keepThinkingToggle => '保留歷史思維鏈';
@@ -42418,9 +50352,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   @override
   String get textStudio_presetNaiSectionDesc =>
       '控制 NovelAI 官方故事模型的取樣溫度、核取樣與輸出長度';
-
-  @override
-  String get textStudio_presetMatchActive => '當前故事可用';
 
   @override
   String get textStudio_presetCrossEngineGuard => '僅同引擎故事可用（當前仍可瀏覽與編輯）';
@@ -42638,4 +50569,309 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_enableStageFx => '劇場演出特效';
+
+  @override
+  String get ag_sloganImageWork =>
+      '給光影找個位置…\n退後兩步看看構圖…\n在色板上試一筆…\n想想鏡頭放在哪…\n理一理畫面的層次…\n找畫面的重心…\n想像一下逆光…\n挑個合適的景別…';
+
+  @override
+  String get ag_sloganAuthor =>
+      '斟酌措辭中…\n理一理人物動機…\n在心裡讀一遍…\n揣摩人物的語氣…\n聽聽句子的節奏…\n想想這一段留多少白…\n推敲前後呼應…\n找一句恰好的開頭…';
+
+  @override
+  String get ag_sloganArchivist =>
+      '理一理時間線…\n翻一翻舊檔案…\n把線索排好…\n核對前後細節…\n分清傳聞和事實…\n循著頁碼找出處…\n想想誰在場…\n給線索歸類…';
+
+  @override
+  String get ag_sloganDesigner =>
+      '推演規則中…\n梳理分支關係…\n從玩家的視角看看…\n找找有趣的取捨…\n想想第一步怎麼玩…\n斟酌反饋時機…\n推演另一種走法…\n把玩法串起來…';
+
+  @override
+  String get ag_sloganGm =>
+      '世界正在回應…\n下一幕將啟…\n遠處傳來回響…\n等待命運落筆…\n時間向前挪了一格…\n故事翻到了下一頁…\n帷幕輕輕一動…\n風向似乎變了…';
+
+  @override
+  String get tips_writing_guide_1 => '還沒定書名？在工作區裡就能和主筆聊設定，選好作品再寫正文。';
+
+  @override
+  String get tips_writing_guide_2 => '想保留某個說法，把原句放進草稿紙，下一次再請主筆核對。';
+
+  @override
+  String get tips_writing_guide_3 => '點輸入框旁的小圓環，可以看上下文用量和自動壓縮設定。';
+
+  @override
+  String get tips_writing_trick_1 => '人物說不出口的那句話，有時更適合寫成一個動作。';
+
+  @override
+  String get tips_writing_trick_2 => '卡在下一章時，先寫下一個不能再拖的決定。';
+
+  @override
+  String get tips_writing_trick_3 => '讓資料員列出前後兩處原文，再決定要不要改設定。';
+
+  @override
+  String get tips_reading_guide_1 => '閱讀時換張紙，目錄和書籤也會換上同一套顏色。';
+
+  @override
+  String get tips_reading_guide_2 => '在目錄裡搜尋章節名，可以直接跳到想讀的部分。';
+
+  @override
+  String get tips_reading_guide_3 => '書架收錄的是上架的版本。改完稿，再把新版放上書架。';
+
+  @override
+  String get tips_reading_trick_1 => '隔一週再讀自己的開頭，試試當一次陌生讀者。';
+
+  @override
+  String get tips_reading_trick_2 => '把想改的地方先夾個書籤，一口氣讀完這章再回頭。';
+
+  @override
+  String get tips_reading_trick_3 => '試著把對話讀出聲，哪裡該停頓，耳朵常常先知道。';
+
+  @override
+  String get tips_workshop_guide_1 => '製作頁和遊玩頁可以分開設計。同一家店，兩邊看到的內容可以不同。';
+
+  @override
+  String get tips_workshop_guide_2 => '工坊可以從空白開始。需要什麼頁面，再讓遊戲架構師補上。';
+
+  @override
+  String get tips_workshop_guide_3 => '先讓架構師列出美術需求，再把選好的圖交給對應的素材位。';
+
+  @override
+  String get tips_workshop_trick_1 => '先讓一間小店正常營業，再考慮整片大陸的經濟。';
+
+  @override
+  String get tips_workshop_trick_2 => '每多一條規則，試玩時就多試一次不按常理出牌。';
+
+  @override
+  String get tips_workshop_trick_3 => '兩個選項通往同一扇門，也可以讓門後的人記得你選了什麼。';
+
+  @override
+  String get tips_adventure_guide_1 => '標準 RP 可以從一句話開始，角色和世界書按需新增。';
+
+  @override
+  String get tips_adventure_guide_2 => '進入冒險後，側欄裡還能檢視世界書。';
+
+  @override
+  String get tips_adventure_guide_3 => '冒險輸入框裡按 Tab，可以切換行動和對話等模式。';
+
+  @override
+  String get tips_adventure_trick_1 => '做出一個可能後悔的決定之前，通常是個不錯的存檔時機。';
+
+  @override
+  String get tips_adventure_trick_2 => '給存檔留一句當時的疑問，回來時會比時間戳更有用。';
+
+  @override
+  String get tips_adventure_trick_3 => '再走一次老路，試試這回什麼也不說。';
+
+  @override
+  String get tips_agent_guide_1 => '複製接管說明，可以讓有本地工具權限的外部 Agent 接手當前工作區。';
+
+  @override
+  String get tips_agent_guide_2 => '想確認 Agent 做了什麼，可以展開工作過程檢視工具結果。';
+
+  @override
+  String get tips_agent_guide_3 => '只想討論書稿時，可以先把寫入模式切到只讀。';
+
+  @override
+  String get tips_agent_trick_1 => '先說清楚最後想拿到什麼，過程可以留給 Agent 自己安排。';
+
+  @override
+  String get tips_agent_trick_2 => '說清楚哪幾處必須原樣保留，能省掉不少來回。';
+
+  @override
+  String get tips_agent_trick_3 => '試著給一個喜歡的例子，再補一句喜歡它的原因。';
+
+  @override
+  String get tips_note => '隨筆';
+
+  @override
+  String get tips_note_game => '遊戲上架了。現在，有人可以走進這個世界了。';
+
+  @override
+  String get tips_note_book => '書架上多了一本書。它也曾經只是一頁空白。';
+
+  @override
+  String get tips_note_chapter => '正文有了第一筆，這個世界開始有了歷史。';
+
+  @override
+  String get tips_note_words1 => '一萬字。最初的念頭已經裝訂成冊了。';
+
+  @override
+  String get tips_note_words2 => '十萬字了。還記得第一句話嗎？';
+
+  @override
+  String get tips_note_words3 => '一百萬字。要給這些故事留一整面書架了。';
+
+  @override
+  String get tips_note_images1 => '第一百張。把這些瞬間排在一起，剛好是一面相片牆。';
+
+  @override
+  String get tips_note_images2 => '一千張。把它們裝進一本畫冊，得用多厚的書脊？';
+
+  @override
+  String get tips_note_images3 => '一萬張。如果全部掛起來，需要一條很長很長的走廊。';
+
+  @override
+  String get tips_note_seed => '這個數字，好像又見面了。';
+
+  @override
+  String get tips_note_batch => '這一疊，夠辦個小展了。';
+
+  @override
+  String get tips_note_year => '又走到了同一個日期。給這一年的創作留一頁。';
+
+  @override
+  String get tips_note_month => '好久不見。窗邊的位置還空著。';
+
+  @override
+  String get tips_note_week => '歡迎回來。隔了幾天，也許會看到新的細節。';
+
+  @override
+  String get tips_note_january => '新一年的第一張白紙，留給你。';
+
+  @override
+  String get tips_note_again => '門就先不關了吧。';
+
+  @override
+  String get tips_note_night => '凌晨的句子，可以等天亮再判斷。';
+
+  @override
+  String get tips_note_early => '天亮了，紙上還留著一點藍。';
+
+  @override
+  String get tips_note_tea => '下午的光剛好照到書脊。';
+
+  @override
+  String get tips_story_1 => '窗臺上多了一封沒寫地址的信。';
+
+  @override
+  String get tips_story_2 => '那封信裡，只有一張空白的車票。';
+
+  @override
+  String get tips_story_3 => '車票背面浮出兩個字，明天。';
+
+  @override
+  String get tips_story_4 => '昨晚有顆星落進墨水裡。';
+
+  @override
+  String get tips_story_5 => '那瓶墨水，寫出來的句號會發光。';
+
+  @override
+  String get tips_story_6 => '把發光的句號連起來，是一條河。';
+
+  @override
+  String get tips_story_7 => '有把鑰匙，夾在書頁中間。';
+
+  @override
+  String get tips_story_8 => '找遍所有的門，鑰匙都不合適。';
+
+  @override
+  String get tips_story_9 => '鑰匙轉動了。鎖在封面上。';
+
+  @override
+  String get tips_story_10 => '有人把海畫進了一隻玻璃杯。';
+
+  @override
+  String get tips_story_11 => '那隻杯子的水，到了晚上會漲潮。';
+
+  @override
+  String get tips_story_12 => '今早，杯沿停了一艘小小的船。';
+
+  @override
+  String get tips_story_13 => '日曆上多出了一個星期八。';
+
+  @override
+  String get tips_story_14 => '星期八什麼安排也沒有。';
+
+  @override
+  String get tips_story_15 => '把那一天摺好，放進了口袋。';
+
+  @override
+  String get tips_story_16 => '最遠處的山，昨天還沒有燈。';
+
+  @override
+  String get tips_story_17 => '那山燈，亮兩下，停一會兒。';
+
+  @override
+  String get tips_story_18 => '試著回了兩下。整片山谷都亮了。';
+
+  @override
+  String get tips_story_19 => '沙漏的最後一粒沙，懸在半空。';
+
+  @override
+  String get tips_story_20 => '等沙落下的工夫，泡了杯茶。';
+
+  @override
+  String get tips_story_21 => '茶涼了。沙子慢慢往上飄。';
+
+  @override
+  String get tips_story_22 => '一片落葉掉進了地圖。';
+
+  @override
+  String get tips_story_23 => '地圖上，葉脈成了山間小路。';
+
+  @override
+  String get tips_story_24 => '沿著小路走，盡頭是一整個秋天。';
+
+  @override
+  String get tips_story_25 => '屋簷下的風鈴，今天少了一聲。';
+
+  @override
+  String get tips_story_26 => '那一聲，掉進了鋼琴的黑鍵裡。';
+
+  @override
+  String get tips_story_27 => '按下黑鍵，吹來一陣夏天的風。';
+
+  @override
+  String get tips_story_28 => '鉛筆把自己削得很尖，準備出發。';
+
+  @override
+  String get tips_story_29 => '鉛筆走過的地方，留下一條細線。';
+
+  @override
+  String get tips_story_30 => '它回到起點。紙上多了一座島。';
+
+  @override
+  String get tips_story_31 => '有朵雲，剛好和窗戶一樣大。';
+
+  @override
+  String get tips_story_32 => '挪開那朵雲，後面還有一扇窗。';
+
+  @override
+  String get tips_story_33 => '對面也有人在挪雲。';
+
+  @override
+  String get tips_story_34 => '一枚硬幣立在桌沿，沒有倒下。';
+
+  @override
+  String get tips_story_35 => '硬幣側面，刻著一排極小的門牌。';
+
+  @override
+  String get tips_story_36 => '敲了敲硬幣。裡面傳來腳步聲。';
+
+  @override
+  String get tips_story_37 => '把一個沒用完的夢曬在窗邊。';
+
+  @override
+  String get tips_story_38 => '下雨了。那個夢暈開了一點。';
+
+  @override
+  String get tips_story_39 => '等夢乾透，它有了兩種結局。';
+
+  @override
+  String get tips_story_40 => '在書頁邊上種下一粒逗號。';
+
+  @override
+  String get tips_story_41 => '那粒逗號，長出了兩片引號。';
+
+  @override
+  String get tips_story_42 => '引號開了花，花裡傳來一句早安。';
+
+  @override
+  String get tips_story_43 => '海邊的郵局收到一個空瓶子。';
+
+  @override
+  String get tips_story_44 => '瓶裡裝著一小段安靜。';
+
+  @override
+  String get tips_story_45 => '開啟瓶蓋，浪聲停了三秒。';
 }

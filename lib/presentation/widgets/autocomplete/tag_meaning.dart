@@ -6,7 +6,7 @@ import '../../../core/database/dictionary_revision.dart';
 import '../../../core/tag_expansion/tag_semantics_repository.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/prompt_translation_language.dart';
-import '../../../core/wiki/auto_tag_translation_controller.dart';
+import '../../providers/auto_tag_translation_controller.dart';
 import '../../../core/wiki/tag_wiki_repository.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_text.dart';

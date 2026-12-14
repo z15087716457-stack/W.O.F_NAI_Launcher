@@ -20,6 +20,7 @@ import 'package:nai_launcher/presentation/prompt_assistant/providers/provider_co
 import 'package:nai_launcher/presentation/prompt_assistant/services/model_catalog_repository.dart';
 import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
 import 'package:nai_launcher/presentation/prompt_assistant/services/provider_model_list_cache.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_chatgpt_provider.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_provider.dart';
 import 'package:nai_launcher/presentation/ui/model_providers/model_providers_contract.dart';
 import 'package:nai_launcher/presentation/ui/model_providers/model_providers_controller.dart';
@@ -36,6 +37,8 @@ import '../screens/settings/model_management_section_test.dart'
 import '../ui/settings/settings_test_harness.dart';
 
 class _Service extends Mock implements PromptAssistantService {}
+
+class _ChatGpt extends Mock implements NaiAgentChatGpt {}
 
 class _Local extends MemorySettings {
   int configWrites = 0;
@@ -166,6 +169,23 @@ void main() {
     final previous = ModelCatalogRepository.cached;
     ModelCatalogRepository.cached = ModelCatalogRepository.empty;
     addTearDown(() => ModelCatalogRepository.cached = previous);
+  });
+
+  test('ChatGPT login has no endpoint subtitle in any locale', () async {
+    final h = _Harness();
+    await h.init();
+    final account = _ChatGpt();
+    when(() => account.connected).thenReturn(false);
+    for (final locale in AppLocalizations.supportedLocales) {
+      final data = providersViewData(
+        h.config,
+        h.state,
+        h.container.read(providerConnectionHealthProvider),
+        lookupAppLocalizations(locale),
+        chatGpt: account,
+      );
+      expect(data.presets.singleWhere((p) => p.browserSignIn).host, isEmpty);
+    }
   });
 
   test(

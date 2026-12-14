@@ -34,6 +34,7 @@ import '../../providers/writing_studio/writing_archivist_session_provider.dart';
 import '../../providers/writing_studio/writing_studio_provider.dart';
 import '../../router/app_router.dart';
 import '../../ui/agent/agent_contract.dart';
+import '../../ui/game_workshop/design_contract.dart' show DesignSurface;
 import '../../ui/agent/agent_glyphs.dart';
 import '../../ui/agent/agent_panel.dart';
 import '../../ui/kit/ui_colors.dart';
@@ -55,12 +56,23 @@ import 'agent_pending_mapper.dart';
 import 'agent_resources.dart';
 import 'agent_thread_mapper.dart';
 import 'agent_toggle_badge.dart';
+import 'game_designer_wiring.dart';
+import '../../ui/kit/ui_glyph.dart';
 
 /// 文本工坊专属 Agent 转接层：完全隔离于生图 `AgentWiring`，
 /// 只绑定 `textAgentControllerProvider`、`textAgentQuestionsProvider` 与
 /// `textStudioControllerProvider`，并复用纯 UI 组件 [AgentPanel]。
 class TextAgentWiring extends ConsumerStatefulWidget {
-  const TextAgentWiring({super.key, required this.onClose});
+  const TextAgentWiring({
+    super.key,
+    required this.onClose,
+    this.designProject,
+    this.concealReplies = false,
+    this.surface = DesignSurface.workbench,
+  });
+  final DesignSurface surface;
+  final String? designProject;
+  final bool concealReplies;
 
   final VoidCallback onClose;
 
@@ -96,7 +108,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    final controller = ref.read(textAgentControllerProvider);
+    final controller = ref.read(_controllerProvider);
     unawaited(
       controller.ready.then((_) async {
         if (mounted) await controller.loadHistory();
@@ -120,8 +132,12 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     super.dispose();
   }
 
-  NaiAgentWorkspaceController get controller =>
-      ref.read(textAgentControllerProvider);
+  ChangeNotifierProvider<NaiAgentWorkspaceController> get _controllerProvider =>
+      widget.designProject == null
+      ? textAgentControllerProvider
+      : gameDesignerControllerProvider(widget.designProject!);
+
+  NaiAgentWorkspaceController get controller => ref.read(_controllerProvider);
 
   Future<bool> _run(Future<dynamic> Function() action) async {
     final result = await action();
@@ -247,9 +263,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     sources: sources,
   );
 
-  Future<bool> _pickForgeImages(
-    TextSceneForgeSessionController session,
-  ) async {
+  Future<bool> _pickForgeImages(TextSceneForgeSessionController session) async {
     final target = session.runtime;
     if (target == null) return false;
     await session.importImages(target, () async {
@@ -407,20 +421,37 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
 
   @override
   Widget build(BuildContext context) {
-    final c = ref.watch(textAgentControllerProvider);
+    final c = ref.watch(_controllerProvider);
     final r = c.selected;
     final l = context.l10n;
     final questions = ref.watch(textAgentQuestionsProvider);
-    final forgeTarget = ref.watch(textSceneForgeTargetProvider);
-    final forgeSession = ref.watch(textSceneForgeSessionProvider);
-    final studioState = ref.watch(textStudioControllerProvider);
-    ref.listen(textAgentControllerProvider, (_, _) => _revision++);
+    final designing = widget.designProject != null;
+    final hide = widget.concealReplies;
+    List<AgentHistoryEntry> historyOf(List<AgentHistoryEntry> entries) => hide
+        ? entries.where((e) => e.kind == AgentHistoryKind.user).toList()
+        : entries;
+    final artwork = widget.surface == DesignSurface.art,
+        playtest = widget.surface == DesignSurface.play;
+    final forgeTarget = designing
+        ? null
+        : ref.watch(textSceneForgeTargetProvider);
+    final forgeSession = designing
+        ? null
+        : ref.watch(textSceneForgeSessionProvider);
+    final studioState = designing
+        ? null
+        : ref.watch(textStudioControllerProvider);
+    ref.listen(_controllerProvider, (_, _) => _revision++);
     ref.listen(textAgentQuestionsProvider, (_, _) => _revision++);
-    ref.listen(textSceneForgeSessionProvider, (_, _) => _revision++);
+    if (!designing) {
+      ref.listen(textSceneForgeSessionProvider, (_, _) => _revision++);
+    }
 
     final config = ref.watch(promptAssistantConfigProvider);
     final chatGpt = ref.watch(naiAgentChatGptProvider);
-    final textSubPage = ref.watch(textStudioSubPageProvider);
+    final textSubPage = designing
+        ? TextStudioSubPage.workshop
+        : ref.watch(textStudioSubPageProvider);
 
     // 写作工坊（Pi 模式）：右侧 Agent 侧栏直接承载「常驻资料员（图书馆档案官）」或并发只读体检分片，
     // 完全复用真实方案 B `AgentPanel`，绝不与互动冒险文本 Agent 混用上下文；
@@ -439,7 +470,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     }
 
     if (forgeTarget != null) {
-      final activeStory = studioState.activeStory;
+      final activeStory = studioState?.activeStory;
       if (activeStory == null || activeStory.id != forgeTarget.storyId) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted &&
@@ -458,7 +489,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
           target: forgeTarget,
           story: activeStory,
           card: focusedCard,
-          session: forgeSession,
+          session: forgeSession!,
           config: config,
           chatGpt: chatGpt,
           enterToSend: c.settings.enterToSend,
@@ -473,7 +504,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     // 若 Text Agent 尚未单独指定默认模型，自动回退展示生图 Agent 当前所选模型（切换时仍只写回 text-agent-data）
     var selectedProviderId = c.settings.providerId;
     var selectedModelId = c.settings.modelId;
-    if (selectedProviderId.isEmpty || selectedModelId.isEmpty) {
+    if (!designing && (selectedProviderId.isEmpty || selectedModelId.isEmpty)) {
       final imageSettings = ref.watch(naiAgentUiPreferencesProvider).settings;
       if (imageSettings.providerId.isNotEmpty &&
           imageSettings.modelId.isNotEmpty) {
@@ -522,7 +553,11 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       return AgentChatInfo(
         externalClient: chat.externalClient,
         id: chat.id,
-        title: chat.title.trim().isEmpty ? c.initialChatName : chat.title,
+        title: hide && !chat.isDraft
+            ? '${l.gwDesigner}  ${chat.createdAt.toLocal().toString().substring(5, 16)}'
+            : chat.title.trim().isEmpty
+            ? c.initialChatName
+            : chat.title,
         createdAt: chat.createdAt.toLocal(),
         lastActivityAt: chat.lastActivityAt?.toLocal(),
         canExport: !chat.isDraft && chat.sessionFile != null,
@@ -561,7 +596,9 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
 
     final templates = r?.commands ?? const <Map<String, dynamic>>[];
     final textSkillDesc = l.textStudio_agentSkillDesc;
-    final badge = ref.watch(textAgentToggleBadgeProvider);
+    final badge = designing
+        ? AgentToggleBadge.none
+        : ref.watch(textAgentToggleBadgeProvider);
 
     final now = DateTime.now();
     final greetTitle = now.hour < 12
@@ -572,11 +609,27 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
 
     final data = AgentViewData(
       now: now,
-      welcomeTitle: greetTitle,
-      welcomeSubtitle: l.textStudio_agentGreetHint,
+      projectBound: designing,
+      concealReplies: hide,
+      welcomeTitle: artwork
+          ? l.gwImageDeskTitle
+          : playtest
+          ? l.gwTryDeskTitle
+          : designing
+          ? l.gwDesignerHello
+          : greetTitle,
+      welcomeSubtitle: artwork
+          ? l.gwImageDeskHint
+          : playtest
+          ? l.gwTryDeskHint
+          : designing
+          ? l.gwDesignerHint
+          : l.textStudio_agentGreetHint,
       workspace: AgentWorkspaceInfo(
         id: workspace?.id ?? '',
-        name: workspace?.name ?? c.initialWorkspaceName,
+        name: designing
+            ? l.gwDesigner
+            : workspace?.name ?? c.initialWorkspaceName,
       ),
       chat: r == null
           ? AgentChatInfo(
@@ -636,20 +689,24 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         enterSends: c.settings.enterToSend,
       ),
       thread: turns,
-      history: _historyEntries,
-      historyIndex: _historyIndex,
+      history: historyOf(_historyEntries),
+      historyIndex: historyOf(_historyIndex),
       historyVersion: r?.historyVersion,
       loadingHistoryIndex: r?.loadingHistoryIndex ?? false,
       detachedHistory: r?.detachedHistory ?? false,
       hasEarlierHistory: r?.displayHistoryCursor != null,
       loadingEarlierHistory: r?.loadingEarlierHistory ?? false,
-      shelf: mapping?.shelf ?? const AgentShelfData(),
-      memory: AgentMemoryData(
-        globalInstructions: c.settings.globalInstructions,
-        chatPrefix: r?.chat.systemPromptPrefix ?? '',
-        projectRules: r == null ? '' : _resources.rules(r.workspace),
-        activeSkills: const ['nai-text-studio'],
-      ),
+      shelf: hide
+          ? const AgentShelfData()
+          : mapping?.shelf ?? const AgentShelfData(),
+      memory: designing
+          ? null
+          : AgentMemoryData(
+              globalInstructions: c.settings.globalInstructions,
+              chatPrefix: r?.chat.systemPromptPrefix ?? '',
+              projectRules: r == null ? '' : _resources.rules(r.workspace),
+              activeSkills: const ['nai-text-studio'],
+            ),
       usage: AgentUsageData(
         tokens: agentInt(r?.context['tokens']),
         window: r?.context['windowKnown'] == false
@@ -721,14 +778,16 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       bypassWarned: c.settings.bypassWarned,
       mentions: const [],
       skills: [
-        AgentSkillOption(name: 'nai-text-studio', description: textSkillDesc),
+        if (!designing)
+          AgentSkillOption(name: 'nai-text-studio', description: textSkillDesc),
       ],
       slashCommands: [
-        AgentSlashCommand(
-          kind: AgentSlashCommandKind.skill,
-          name: 'nai-text-studio',
-          description: textSkillDesc,
-        ),
+        if (!designing)
+          AgentSlashCommand(
+            kind: AgentSlashCommandKind.skill,
+            name: 'nai-text-studio',
+            description: textSkillDesc,
+          ),
         for (final t in templates)
           AgentSlashCommand(
             kind: AgentSlashCommandKind.template,
@@ -795,12 +854,14 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       runLimit: r?.runLimitHit,
       error: r?.runLimitHit != null
           ? null
+          : hide && r?.error != null
+          ? l.ag_failed
           : r?.error ??
                 (r?.composer.interrupted == true
                     ? l.naiAgent_interrupted
                     : null),
       notices: [
-        if (r != null) ...[
+        if (!hide && r != null) ...[
           ...r.extensionNotices,
           ...r.extensionStatus.values,
           ...r.extensionWidgets.values.expand((v) => v),
@@ -809,10 +870,77 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       initError: c.initializationError,
       loading: r == null && !c.initialized,
       revision: _revision + (r?.uiRevision ?? 0),
-      quick: agentQuickItems(
-        context.l10n,
-        ref.watch(textAgentQuickMessagesProvider).items,
-      ),
+      quick: artwork
+          ? [
+              AgentQuickItem(
+                id: 'design-art',
+                glyph: 'wand',
+                title: l.gwImageBrief,
+                hint: l.gwImageBriefHint,
+                prompt: l.gwImageBriefAsk,
+              ),
+              AgentQuickItem(
+                id: 'design-art-check',
+                glyph: 'pen',
+                title: l.gwImageCheck,
+                hint: l.gwImageCheckHint,
+                prompt: l.gwImageCheckAsk,
+              ),
+            ]
+          : playtest
+          ? [
+              AgentQuickItem(
+                id: 'design-play',
+                glyph: 'wand',
+                title: l.gwTrial,
+                hint: l.gwTrialHint,
+                prompt: l.gwTryDeskAsk,
+              ),
+            ]
+          : designing
+          ? [
+              AgentQuickItem(
+                id: 'design-discuss',
+                glyph: 'wand',
+                title: l.gwPlan,
+                hint: l.gwPlanHint,
+                prompt: l.gwPlanAsk,
+              ),
+              if (widget.surface == DesignSurface.start) ...[
+                AgentQuickItem(
+                  id: 'design-world',
+                  glyph: 'book',
+                  title: l.gwWorld,
+                  hint: l.gwDraftWorldHint,
+                  prompt: l.gwDraftWorldAsk,
+                ),
+                AgentQuickItem(
+                  id: 'design-shop',
+                  glyph: 'layers',
+                  title: l.gwDraftShop,
+                  hint: l.gwDraftShopHint,
+                  prompt: l.gwDraftShopAsk,
+                ),
+                AgentQuickItem(
+                  id: 'design-sidebar',
+                  glyph: 'sliders',
+                  title: l.gwDraftSide,
+                  hint: l.gwDraftSideHint,
+                  prompt: l.gwDraftSideAsk,
+                ),
+              ] else
+                AgentQuickItem(
+                  id: 'design-try',
+                  glyph: 'pen',
+                  title: l.gwTrial,
+                  hint: l.gwTrialHint,
+                  prompt: l.gwTrialAsk,
+                ),
+            ]
+          : agentQuickItems(
+              context.l10n,
+              ref.watch(textAgentQuickMessagesProvider).items,
+            ),
     );
 
     final actions = AgentActions(
@@ -958,11 +1086,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         final indexes = agentUserImagePartIndexes(r, entryId, keep);
         if (indexes == null) return false;
         return _run(
-          () => c.resendFrom(
-            entryId,
-            text,
-            keepImagePartIndexes: indexes,
-          ),
+          () => c.resendFrom(entryId, text, keepImagePartIndexes: indexes),
         );
       },
       onRegenerate: () async {
@@ -1094,8 +1218,11 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
-          headerMark: AgentStatusMark(badge: badge),
-          draftCard: const _TextAgentStoryCard(),
+          workRole: designing ? AgentWorkRole.designer : AgentWorkRole.general,
+          headerMark: designing
+              ? UiGlyph(UiGlyphs.spark, size: 19, color: context.ui.amber)
+              : AgentStatusMark(badge: badge),
+          draftCard: designing ? null : const _TextAgentStoryCard(),
           dropTarget: (_, hover, child) => r == null
               ? child
               : NaiAgentDropTarget(
@@ -1213,7 +1340,8 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
               id: 'forge-order',
               glyph: 'pen',
               title: 'Organize Cards & Reorder Board',
-              hint: 'Prioritize key status/meters cards and tidy layout with board_reorder',
+              hint:
+                  'Prioritize key status/meters cards and tidy layout with board_reorder',
               prompt:
                   'List all board cards for this story, tidy redundant fields, and use board_reorder to put the most important live status and clue cards at the top in a clean reading order.',
             ),
@@ -1436,6 +1564,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
+          workRole: AgentWorkRole.designer,
           headerMark: SizedBox(
             key: const Key('text-agent-forge-mark'),
             width: 24,
@@ -1534,9 +1663,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
                         color: archAccent.withValues(alpha: 0.7),
                       ),
                       Text(
-                        project == null
-                            ? '请先在左侧挂载或新建写作项目'
-                            : '当前处于单主笔直管模式',
+                        project == null ? '请先在左侧挂载或新建写作项目' : '当前处于单主笔直管模式',
                         style: UiText.sans(
                           13.5,
                           weight: FontWeight.w600,
@@ -1625,6 +1752,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     final turns = mapping?.turns ?? const <AgentTurn>[];
     final tokenStats = agentMap(rt?.stats['tokens']);
 
+    final archive = ref.watch(writingStudioServiceProvider);
     const mainChatId = 'archivist_main';
     final worldAudits = project.auditSessions
         .where((a) => a.world == world || a.world.isEmpty)
@@ -1676,11 +1804,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
               : '资料主索引',
         ),
       for (final comp in snap?.compendiumFiles ?? const <String>[])
-        AgentFile(
-          id: comp,
-          name: comp,
-          note: '世界图鉴',
-        ),
+        AgentFile(id: comp, name: comp, note: '世界图鉴'),
       if (snap?.outlinePath != null)
         AgentFile(
           id: snap!.outlinePath!,
@@ -1744,6 +1868,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         enterSends: enterToSend,
       ),
       thread: turns,
+      history: agentHistoryEntries(turns),
       shelf: AgentShelfData(
         groups: mapping?.shelf.groups ?? const [],
         files: [...shelfFiles, ...(mapping?.shelf.files ?? const [])],
@@ -1777,8 +1902,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
               modelId: m.name,
               label: m.displayName.isEmpty ? m.name : m.displayName,
               provider: p.name,
-              selected:
-                  selectedProviderId == p.id && selectedModelId == m.name,
+              selected: selectedProviderId == p.id && selectedModelId == m.name,
               logoAsset: providerUsesMark(p) ? null : p.preset?.logoAsset,
               mark: providerUsesMark(p)
                   ? p.name.characters.take(2).toString().toUpperCase()
@@ -1839,13 +1963,38 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onDeleteChat: (_) async => null,
       onDeleteWorkspace: (_) async => null,
       onUndoDelete: (_) async => false,
-      onSearchChats: (_) async => const [],
+      onSearchChats: (query) async {
+        final q = query.trim().toLowerCase();
+        final hits = <AgentChatHit>[];
+        if (q.isEmpty) return hits;
+        final files = {
+          mainChatId: project.archivistSessionFor(world),
+          for (final audit in worldAudits) audit.id: audit.sessionFile,
+        };
+        for (final chat in [mainChat, ...auditChats]) {
+          final history = await archive.loadWriterTurns(files[chat.id]);
+          final line = history.turns
+              .expand((turn) => [turn.userText, turn.assistantText])
+              .expand((text) => text.split('\n'))
+              .where((s) => s.toLowerCase().contains(q))
+              .firstOrNull;
+          if (line != null) {
+            hits.add(
+              AgentChatHit(
+                chatId: chat.id,
+                title: chat.title,
+                snippet: line.trim(),
+              ),
+            );
+          }
+        }
+        return hits;
+      },
       onSelectWorkspace: (_) async => false,
       onCreateWorkspace: (_) async => false,
       onRenameWorkspace: (_, _) async => false,
-      onOpenWorkspaceFolder: () => _background(
-        () => FileExplorerUtils.openDirectory(project.rootPath),
-      ),
+      onOpenWorkspaceFolder: () =>
+          _background(() => FileExplorerUtils.openDirectory(project.rootPath)),
       onCompact: session.compact,
       onExport: () async => false,
       onOpenSettings: _openSettings,
@@ -1919,15 +2068,13 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
+          workRole: AgentWorkRole.archivist,
           headerMark: SizedBox(
             key: const Key('writing-archivist-header-mark'),
             width: 24,
             height: 24,
             child: Center(
-              child: WritingArchivistIcon(
-                size: 20,
-                color: archAccent,
-              ),
+              child: WritingArchivistIcon(size: 20, color: archAccent),
             ),
           ),
         ),
@@ -1960,9 +2107,7 @@ class _SceneForgeScopedBanner extends StatelessWidget {
     return Container(
       key: const Key('text-agent-forge-banner'),
       decoration: BoxDecoration(
-        color: c.dark
-            ? const Color(0xFF191917)
-            : const Color(0xFFF7F5EE),
+        color: c.dark ? const Color(0xFF191917) : const Color(0xFFF7F5EE),
         border: Border(
           bottom: BorderSide(color: maintColor.withValues(alpha: .22)),
         ),

@@ -64,14 +64,15 @@ class AgentWelcome extends StatelessWidget {
               children: [
                 AgentEyebrow(l.ag_quickTitle),
                 const Spacer(),
-                AgentIconButton(
-                  key: const Key('agent-quick-edit'),
-                  glyph: AgentGlyphs.sliders,
-                  tooltip: l.ag_quickEdit,
-                  small: true,
-                  onPressed: () =>
-                      s.actions.onEditMemory(AgentMemoryTarget.quick),
-                ),
+                if (!d.projectBound)
+                  AgentIconButton(
+                    key: const Key('agent-quick-edit'),
+                    glyph: AgentGlyphs.sliders,
+                    tooltip: l.ag_quickEdit,
+                    small: true,
+                    onPressed: () =>
+                        s.actions.onEditMemory(AgentMemoryTarget.quick),
+                  ),
               ],
             ),
             const SizedBox(height: 4),

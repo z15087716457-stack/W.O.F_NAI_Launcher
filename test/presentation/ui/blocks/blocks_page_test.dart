@@ -329,6 +329,7 @@ void main() {
       await t.enterText(find.byKey(const Key('blocks-insp-name')), '1999 改');
       await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();
+      await tapKey(t, 'blocks-insp-advanced');
       await tapKey(t, 'block-color-2');
       await tapKey(t, 'blocks-insp-look');
       await tapKey(t, 'blocks-look-dots');

@@ -9,6 +9,25 @@ import 'ui_glyph.dart';
 import 'ui_popover.dart';
 import 'ui_text.dart';
 
+void showStudioNotice(BuildContext context, String message) {
+  final c = context.ui;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message, style: UiText.sans(12, color: c.ink)),
+        backgroundColor: c.raised,
+        behavior: SnackBarBehavior.floating,
+        width: (MediaQuery.sizeOf(context).width - 56).clamp(1.0, 390.0),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: c.border),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+}
+
 /// 全站统一的 Studio Geist 弹窗展示入口：
 /// 深色/浅色半透明遮罩 + 160ms easeOutCubic 淡入与轻缩放（遵循减少动态效果）。
 Future<T?> showStudioDialog<T>({
@@ -40,7 +59,8 @@ Future<T?> showStudioDialog<T>({
       ),
     ),
     transitionBuilder: (dialogContext, animation, _, child) {
-      if (reduce || (MediaQuery.maybeDisableAnimationsOf(dialogContext) ?? false)) {
+      if (reduce ||
+          (MediaQuery.maybeDisableAnimationsOf(dialogContext) ?? false)) {
         return child;
       }
       final t = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
@@ -146,9 +166,7 @@ class StudioDialogFrame extends StatelessWidget {
 
     return Center(
       child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): close,
-        },
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): close},
         child: FocusScope(
           child: Container(
             width: math.min(width, math.max(260, screen.width - 48)),
@@ -179,158 +197,161 @@ class StudioDialogFrame extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-              Container(
-                padding: EdgeInsets.fromLTRB(
-                  20,
-                  16,
-                  14,
-                  showHeaderDivider ? 13 : 4,
-                ),
-                decoration: showHeaderDivider
-                    ? BoxDecoration(
-                        border: Border(bottom: BorderSide(color: hairline)),
-                      )
-                    : null,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (hasLeadingIcon) ...[
-                      Container(
-                        width: 32,
-                        height: 32,
-                        margin: const EdgeInsets.only(top: 1, right: 11),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: iconBg,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: iconBorder),
-                        ),
-                        child: glyph != null
-                            ? UiGlyph(glyph!, size: 16, color: iconColor)
-                            : Icon(icon, size: 16, color: iconColor),
-                      ),
-                    ],
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(top: hasLeadingIcon ? 0 : 2),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                title,
-                                style: UiText.sans(
-                                  14.5,
-                                  weight: FontWeight.w600,
-                                  color: c.ink,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                            if (subtitleWidget != null) ...[
-                              const SizedBox(height: 3),
-                              DefaultTextStyle.merge(
-                                style: UiText.sans(
-                                  12,
-                                  color: c.muted,
-                                  height: 1.45,
-                                ),
-                                child: subtitleWidget!,
-                              ),
-                            ] else if (subtitle != null &&
-                                subtitle!.isNotEmpty) ...[
-                              const SizedBox(height: 3),
-                              Text(
-                                subtitle!,
-                                style: UiText.sans(
-                                  12,
-                                  color: c.muted,
-                                  height: 1.45,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                  Container(
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      16,
+                      14,
+                      showHeaderDivider ? 13 : 4,
                     ),
-                    if (headerTrailing != null) ...[
-                      const SizedBox(width: 8),
-                      headerTrailing!,
-                    ],
-                    if (showCloseButton) ...[
-                      const SizedBox(width: 6),
-                      _StudioCloseButton(
-                        tooltip: closeTooltip,
-                        onTap: close,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Flexible(
-                child: Padding(
-                  padding:
-                      bodyPadding ??
-                      EdgeInsets.fromLTRB(
-                        20,
-                        showHeaderDivider ? 16 : 12,
-                        20,
-                        hasFooter ? 18 : 20,
-                      ),
-                  child: body,
-                ),
-              ),
-              if (hasFooter)
-                Container(
-                  padding: const EdgeInsets.fromLTRB(20, 11, 20, 12),
-                  decoration: BoxDecoration(
-                    color: c.raised,
-                    border: Border(top: BorderSide(color: hairline)),
-                  ),
-                  child: footerLeading == null
-                      ? Align(
-                          alignment: Alignment.centerRight,
-                          child: Wrap(
-                            alignment: WrapAlignment.end,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: actions,
-                          ),
-                        )
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              child: DefaultTextStyle.merge(
-                                style: UiText.sans(
-                                  11.5,
-                                  color: c.faint,
-                                  height: 1.4,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                child: footerLeading!,
-                              ),
+                    decoration: showHeaderDivider
+                        ? BoxDecoration(
+                            border: Border(bottom: BorderSide(color: hairline)),
+                          )
+                        : null,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (hasLeadingIcon) ...[
+                          Container(
+                            width: 32,
+                            height: 32,
+                            margin: const EdgeInsets.only(top: 1, right: 11),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: iconBg,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: iconBorder),
                             ),
-                            if (actions.isNotEmpty) ...[
-                              const SizedBox(width: 12),
-                              Flexible(
-                                flex: 0,
-                                child: Wrap(
-                                  alignment: WrapAlignment.end,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: actions,
+                            child: glyph != null
+                                ? UiGlyph(glyph!, size: 16, color: iconColor)
+                                : Icon(icon, size: 16, color: iconColor),
+                          ),
+                        ],
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              top: hasLeadingIcon ? 0 : 2,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    title,
+                                    style: UiText.sans(
+                                      14.5,
+                                      weight: FontWeight.w600,
+                                      color: c.ink,
+                                      height: 1.35,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ],
+                                if (subtitleWidget != null) ...[
+                                  const SizedBox(height: 3),
+                                  DefaultTextStyle.merge(
+                                    style: UiText.sans(
+                                      12,
+                                      color: c.muted,
+                                      height: 1.45,
+                                    ),
+                                    child: subtitleWidget!,
+                                  ),
+                                ] else if (subtitle != null &&
+                                    subtitle!.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    subtitle!,
+                                    style: UiText.sans(
+                                      12,
+                                      color: c.muted,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
                         ),
-                ),
+                        if (headerTrailing != null) ...[
+                          const SizedBox(width: 8),
+                          headerTrailing!,
+                        ],
+                        if (showCloseButton) ...[
+                          const SizedBox(width: 6),
+                          _StudioCloseButton(
+                            tooltip: closeTooltip,
+                            onTap: close,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: Padding(
+                      padding:
+                          bodyPadding ??
+                          EdgeInsets.fromLTRB(
+                            20,
+                            showHeaderDivider ? 16 : 12,
+                            20,
+                            hasFooter ? 18 : 20,
+                          ),
+                      child: body,
+                    ),
+                  ),
+                  if (hasFooter)
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(20, 11, 20, 12),
+                      decoration: BoxDecoration(
+                        color: c.raised,
+                        border: Border(top: BorderSide(color: hairline)),
+                      ),
+                      child: footerLeading == null
+                          ? Align(
+                              alignment: Alignment.centerRight,
+                              child: Wrap(
+                                alignment: WrapAlignment.end,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: actions,
+                              ),
+                            )
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: DefaultTextStyle.merge(
+                                    style: UiText.sans(
+                                      11.5,
+                                      color: c.faint,
+                                      height: 1.4,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    child: footerLeading!,
+                                  ),
+                                ),
+                                if (actions.isNotEmpty) ...[
+                                  const SizedBox(width: 12),
+                                  Flexible(
+                                    flex: 0,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.end,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: actions,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                    ),
                 ],
               ),
             ),
@@ -426,9 +447,12 @@ class _StudioDialogBtnState extends State<StudioDialogBtn> {
     final radius = widget.small ? 7.0 : 8.0;
     final padH = widget.small ? 10.0 : 13.0;
 
-    final (Color bg, Color border, Color fg, FontWeight weight) = switch (
-      widget.tone
-    ) {
+    final (
+      Color bg,
+      Color border,
+      Color fg,
+      FontWeight weight,
+    ) = switch (widget.tone) {
       StudioDialogBtnTone.primary => (
         _hover && enabled
             ? Color.lerp(c.ink, c.dark ? Colors.white : c.muted, .18)!
@@ -598,16 +622,10 @@ class StudioField extends StatelessWidget {
         child,
         if (error != null && error!.isNotEmpty) ...[
           const SizedBox(height: 5),
-          Text(
-            error!,
-            style: UiText.sans(11.5, color: c.error, height: 1.45),
-          ),
+          Text(error!, style: UiText.sans(11.5, color: c.error, height: 1.45)),
         ] else if (help != null && help!.isNotEmpty) ...[
           const SizedBox(height: 5),
-          Text(
-            help!,
-            style: UiText.sans(11.5, color: c.faint, height: 1.45),
-          ),
+          Text(help!, style: UiText.sans(11.5, color: c.faint, height: 1.45)),
         ],
       ],
     );
@@ -618,6 +636,7 @@ class StudioField extends StatelessWidget {
 class StudioTextField extends StatefulWidget {
   const StudioTextField({
     super.key,
+    this.initialValue,
     this.controller,
     this.focusNode,
     this.hint,
@@ -636,9 +655,11 @@ class StudioTextField extends StatefulWidget {
     this.suffix,
     this.onChanged,
     this.onSubmitted,
+    this.onTapOutside,
     this.textInputAction,
-  });
+  }) : assert(initialValue == null || controller == null);
 
+  final String? initialValue;
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final String? hint;
@@ -657,6 +678,7 @@ class StudioTextField extends StatefulWidget {
   final Widget? suffix;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+  final ValueChanged<PointerDownEvent>? onTapOutside;
   final TextInputAction? textInputAction;
 
   @override
@@ -665,6 +687,7 @@ class StudioTextField extends StatefulWidget {
 
 class _StudioTextFieldState extends State<StudioTextField> {
   FocusNode? _ownedFocus;
+  TextEditingController? _ownedController;
   var _hover = false;
 
   FocusNode get _focus => widget.focusNode ?? (_ownedFocus ??= FocusNode());
@@ -673,6 +696,9 @@ class _StudioTextFieldState extends State<StudioTextField> {
   void initState() {
     super.initState();
     _focus.addListener(_onFocusChange);
+    if (widget.initialValue != null) {
+      _ownedController = TextEditingController(text: widget.initialValue);
+    }
   }
 
   @override
@@ -692,6 +718,7 @@ class _StudioTextFieldState extends State<StudioTextField> {
   void dispose() {
     _focus.removeListener(_onFocusChange);
     _ownedFocus?.dispose();
+    _ownedController?.dispose();
     super.dispose();
   }
 
@@ -712,11 +739,7 @@ class _StudioTextFieldState extends State<StudioTextField> {
 
     final style = widget.mono
         ? UiText.mono(12, color: widget.enabled ? c.ink : c.muted, height: 1.55)
-        : UiText.sans(
-            13,
-            color: widget.enabled ? c.ink : c.muted,
-            height: 1.5,
-          );
+        : UiText.sans(13, color: widget.enabled ? c.ink : c.muted, height: 1.5);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -724,10 +747,7 @@ class _StudioTextFieldState extends State<StudioTextField> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
         constraints: BoxConstraints(minHeight: single ? widget.height : 0),
-        padding: EdgeInsets.symmetric(
-          horizontal: 11,
-          vertical: single ? 0 : 9,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: 11, vertical: single ? 0 : 9),
         alignment: single ? Alignment.centerLeft : null,
         decoration: BoxDecoration(
           color: widget.enabled ? fillColor : c.control.withValues(alpha: .55),
@@ -755,7 +775,7 @@ class _StudioTextFieldState extends State<StudioTextField> {
             ],
             Expanded(
               child: TextField(
-                controller: widget.controller,
+                controller: widget.controller ?? _ownedController,
                 focusNode: _focus,
                 autofocus: widget.autofocus,
                 obscureText: widget.obscureText,
@@ -771,6 +791,7 @@ class _StudioTextFieldState extends State<StudioTextField> {
                 cursorWidth: 1.4,
                 onChanged: widget.onChanged,
                 onSubmitted: widget.onSubmitted,
+                onTapOutside: widget.onTapOutside,
                 decoration: InputDecoration(
                   isDense: true,
                   filled: false,
@@ -942,9 +963,7 @@ class _StudioSelectState<T> extends State<StudioSelect<T>> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 110),
           height: h,
-          padding: EdgeInsets.symmetric(
-            horizontal: widget.compact ? 9 : 11,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: widget.compact ? 9 : 11),
           decoration: BoxDecoration(
             color: !enabled
                 ? c.control.withValues(alpha: .55)
@@ -1060,9 +1079,7 @@ class _StudioSelectOverlay<T> extends StatelessWidget {
 
     return Positioned.fill(
       child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): onDismiss,
-        },
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): onDismiss},
         child: Focus(
           autofocus: true,
           child: Stack(

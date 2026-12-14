@@ -496,6 +496,7 @@ abstract final class AgentFixture {
   static const approval = AgentApproval(
     'a1',
     tool: 'block_manage',
+    operation: (action: 'save', target: '水彩湿画法'),
     preview:
         '{\n  "action": "save",\n  "name": "水彩湿画法",\n  "content": "watercolor (medium), wet-on-wet, muted colors, 0.6::lineart::"\n}',
     options: ['允许一次', '本会话允许相同调用', '拒绝'],

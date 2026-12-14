@@ -4,11 +4,12 @@ import { homedir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 
 export class ExternalBridge {
-  constructor({ client = 'External Agent', discovery, workspace } = {}) {
+  constructor({ client = 'External Agent', discovery, workspace, project } = {}) {
     this.client = client;
     this.discovery = discovery ?? join(process.env.APPDATA ?? join(homedir(), '.nai-launcher'),
       ...(process.env.APPDATA ? ['nai-launcher', 'krita-bridge.json'] : ['krita-bridge.json']));
     this.workspace = workspace;
+    this.project = project;
     this.pending = new Map();
     this.session = null;
     this.attached = false;
@@ -68,9 +69,12 @@ export class ExternalBridge {
     });
   }
   // Session-free read of the instructions and skill catalog Studio offers externally.
-  guidance() { return this.request('guidance', { workspace_id: this.workspace }); }
+  guidance() { return this.request('guidance', { workspace_id: this.workspace, project: this.project }); }
   async open({ session_id, workspace_id = this.workspace, summary } = {}) {
-    const session = await this.request('session', { session_id, workspace_id, summary });
+    if (this.workspace && this.workspace !== workspace_id) throw new Error('Workspace mismatch. Use a new session file');
+    const session = await this.request('session', { session_id, workspace_id, summary, project: this.project });
+    if (session.project?.scope !== this.project?.scope || session.project?.id !== this.project?.id ||
+        session.project?.world !== this.project?.world) throw new Error('Project mismatch; copy a new guide from the current Studio version');
     this.session = session;
     this.attached = true;
     return session;

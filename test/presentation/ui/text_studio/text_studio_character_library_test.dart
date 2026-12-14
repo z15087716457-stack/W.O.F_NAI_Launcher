@@ -55,13 +55,8 @@ TextStudioActions _noopActions({
   onToggleIllusCollapsed: (_) {},
   onRemoveIllus: (_) {},
   onSendBlockToImageStudio: (_) {},
-  onAddLorebook: ({
-    required name,
-    required keys,
-    required content,
-    storyId,
-    groupId,
-  }) {},
+  onAddLorebook:
+      ({required name, required keys, required content, storyId, groupId}) {},
   onUpdateLorebook: (_) {},
   onToggleLorebook: (_) {},
   onDeleteLorebook: (_) {},
@@ -107,7 +102,11 @@ void main() {
       layered: true,
       defaultSlot: TextStageSlot.lb,
       poses: [
-        TextStagePoseLayer(id: 'default', label: '常服', bodyFileName: 'body.png'),
+        TextStagePoseLayer(
+          id: 'default',
+          label: '常服',
+          bodyFileName: 'body.png',
+        ),
       ],
       variants: [
         TextStageSpriteVariant(
@@ -159,181 +158,201 @@ void main() {
     home: Scaffold(body: child),
   );
 
-  testWidgets('Codex Character & Entity Library renders cards, filters, and split workbench', (tester) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'Codex Character & Entity Library renders cards, filters, and split workbench',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    TextPersona? savedPersona;
-    String? mountedToggledId;
-    String? boundProtagId;
+      TextPersona? savedPersona;
+      String? mountedToggledId;
+      String? boundProtagId;
 
-    await tester.pumpWidget(
-      wrapApp(
-        TextStudioCodexPage(
-          data: TextStudioViewData(
-            subPage: NavTextPage.lorebook,
-            stories: [story],
-            activeStory: story,
-            lorebooks: const [],
-            personas: [mio, radio],
-            activePersona: mio,
-            initialCodexPersonaId: '__list__',
-            availableModels: const [testModel],
-            activeModel: testModel,
-            contextAssembly: null,
-            readingPrefs: const TextReadingPrefs(),
-            composerMode: TextComposerMode.doAction,
-            scenarios: const [],
-            visualImageResolver: resolver,
-          ),
-          actions: _noopActions(
-            onUpdatePersona: (p) => savedPersona = p,
-            onBindStoryPersona: (_, pid) => boundProtagId = pid ?? '__cleared__',
-            onToggleStoryMountedPersona: (_, pid) => mountedToggledId = pid,
+      await tester.pumpWidget(
+        wrapApp(
+          TextStudioCodexPage(
+            data: TextStudioViewData(
+              subPage: NavTextPage.lorebook,
+              stories: [story],
+              activeStory: story,
+              lorebooks: const [],
+              personas: [mio, radio],
+              activePersona: mio,
+              initialCodexPersonaId: '__list__',
+              availableModels: const [testModel],
+              activeModel: testModel,
+              contextAssembly: null,
+              readingPrefs: const TextReadingPrefs(),
+              composerMode: TextComposerMode.doAction,
+              scenarios: const [],
+              visualImageResolver: resolver,
+            ),
+            actions: _noopActions(
+              onUpdatePersona: (p) => savedPersona = p,
+              onBindStoryPersona: (_, pid) =>
+                  boundProtagId = pid ?? '__cleared__',
+              onToggleStoryMountedPersona: (_, pid) => mountedToggledId = pid,
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Renamed title & both cards visible
-    expect(find.text('角色与实体库'), findsWidgets);
-    expect(find.byKey(const Key('codex-persona-p_mio')), findsOneWidget);
-    expect(find.byKey(const Key('codex-persona-p_radio')), findsOneWidget);
-    expect(find.byKey(const Key('codex-persona-sprite-pill-p_mio')), findsOneWidget);
-    expect(find.text('头身分离 · 1 姿 × 1 表'), findsOneWidget);
-    expect(find.textContaining('含 GM 标注'), findsNothing);
-    expect(find.text('当前主角 {{user}}'), findsOneWidget);
-    expect(find.text('已挂载'), findsOneWidget);
+      // Renamed title & both cards visible
+      expect(find.text('角色与实体库'), findsWidgets);
+      expect(find.byKey(const Key('codex-persona-p_mio')), findsOneWidget);
+      expect(find.byKey(const Key('codex-persona-p_radio')), findsOneWidget);
+      expect(
+        find.byKey(const Key('codex-persona-sprite-pill-p_mio')),
+        findsOneWidget,
+      );
+      expect(find.text('头身分离 · 1 姿 × 1 表'), findsOneWidget);
+      expect(find.textContaining('含 GM 标注'), findsNothing);
+      expect(find.text('当前主角'), findsOneWidget);
+      expect(find.byTooltip('当前主角 {{user}}'), findsOneWidget);
+      expect(find.text('已挂载'), findsOneWidget);
 
-    await tester.tap(find.text('当前主角 {{user}}'));
-    await tester.pump();
-    expect(boundProtagId, '__cleared__');
+      await tester.tap(find.text('当前主角'));
+      await tester.pump();
+      expect(boundProtagId, '__cleared__');
 
-    // Filter to entities only
-    await tester.tap(find.text('实体/道具 1'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('codex-persona-p_mio')), findsNothing);
-    expect(find.byKey(const Key('codex-persona-p_radio')), findsOneWidget);
+      // Filter to entities only
+      await tester.tap(find.text('实体/道具 1'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('codex-persona-p_mio')), findsNothing);
+      expect(find.byKey(const Key('codex-persona-p_radio')), findsOneWidget);
 
-    // Toggle mount on entity
-    await tester.tap(find.text('已挂载'));
-    await tester.pump();
-    expect(mountedToggledId, 'p_radio');
+      // Toggle mount on entity
+      await tester.tap(find.text('已挂载'));
+      await tester.pump();
+      expect(mountedToggledId, 'p_radio');
 
-    // Reset filter to all & open split workbench for 苍羽澪
-    await tester.tap(find.text('全部 2'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('codex-persona-edit-p_mio')));
-    await tester.pumpAndSettle();
+      // Reset filter to all & open split workbench for 苍羽澪
+      await tester.tap(find.text('全部 2'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('codex-persona-edit-p_mio')));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('character-workbench-p_mio')), findsOneWidget);
-    expect(find.text('演出立绘实时预览'), findsOneWidget);
-    expect(find.text('身体姿态层（pose · 1:1 叠底）'), findsOneWidget);
-    expect(find.text('默认 6+1 槽位 · 左下'), findsOneWidget);
+      expect(
+        find.byKey(const Key('character-workbench-p_mio')),
+        findsOneWidget,
+      );
+      expect(find.text('演出立绘实时预览'), findsOneWidget);
+      expect(find.text('身体姿态层（pose · 1:1 叠底）'), findsOneWidget);
+      expect(find.text('默认 6+1 槽位 · 左下'), findsOneWidget);
 
-    // Tapping currently selected slot (lb) deselects it to unconstrained auto; tapping rt selects rt
-    await tester.ensureVisible(find.byKey(const Key('workbench-slot-lb')));
-    await tester.tap(find.byKey(const Key('workbench-slot-lb')));
-    await tester.pumpAndSettle();
-    expect(find.text('默认 6+1 槽位 · 自动'), findsOneWidget);
+      // Tapping currently selected slot (lb) deselects it to unconstrained auto; tapping rt selects rt
+      await tester.ensureVisible(find.byKey(const Key('workbench-slot-lb')));
+      await tester.tap(find.byKey(const Key('workbench-slot-lb')));
+      await tester.pumpAndSettle();
+      expect(find.text('默认 6+1 槽位 · 自动'), findsOneWidget);
 
-    // Edit name and save -> cleared defaultSlot persists as null
-    await tester.enterText(
-      find.byKey(const Key('workbench-name-field')),
-      '苍羽澪·改',
-    );
-    await tester.tap(find.byKey(const Key('character-workbench-save')));
-    await tester.pumpAndSettle();
+      // Edit name and save -> cleared defaultSlot persists as null
+      await tester.enterText(
+        find.byKey(const Key('workbench-name-field')),
+        '苍羽澪·改',
+      );
+      await tester.tap(find.byKey(const Key('character-workbench-save')));
+      await tester.pumpAndSettle();
 
-    expect(savedPersona, isNotNull);
-    expect(savedPersona!.name, '苍羽澪·改');
-    expect(savedPersona!.stageEntity?.defaultSlot, isNull);
-    expect(find.byKey(const Key('character-workbench-p_mio')), findsNothing);
-  });
+      expect(savedPersona, isNotNull);
+      expect(savedPersona!.name, '苍羽澪·改');
+      expect(savedPersona!.stageEntity?.defaultSlot, isNull);
+      expect(find.byKey(const Key('character-workbench-p_mio')), findsNothing);
+    },
+  );
 
-  testWidgets('Visual Stage Params Panel displays mounted global library characters and jump action', (tester) async {
-    String? jumpedId;
-    await tester.pumpWidget(
-      wrapApp(
-        SizedBox(
-          width: 320,
-          child: SingleChildScrollView(
-            child: TextStudioVisualPanel(
-              story: story,
-              personas: [mio, radio],
-              liveSnapshot: TextStageVisualSnapshot.empty,
-              imageResolver: resolver,
-              actions: _noopActions(
-                onOpenCharacterLibrary: (id) => jumpedId = id,
+  testWidgets(
+    'Visual Stage Params Panel displays mounted global library characters and jump action',
+    (tester) async {
+      String? jumpedId;
+      await tester.pumpWidget(
+        wrapApp(
+          SizedBox(
+            width: 320,
+            child: SingleChildScrollView(
+              child: TextStudioVisualPanel(
+                story: story,
+                personas: [mio, radio],
+                liveSnapshot: TextStageVisualSnapshot.empty,
+                imageResolver: resolver,
+                actions: _noopActions(
+                  onOpenCharacterLibrary: (id) => jumpedId = id,
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('来自角色与实体库'), findsOneWidget);
-    expect(find.text('苍羽澪'), findsOneWidget);
-    expect(find.text('旧无线电'), findsOneWidget);
-    expect(find.text('2 实体 · 0 背景'), findsOneWidget);
+      expect(find.text('来自角色与实体库'), findsOneWidget);
+      expect(find.text('苍羽澪'), findsOneWidget);
+      expect(find.text('旧无线电'), findsOneWidget);
+      expect(find.text('2 实体 · 0 背景'), findsOneWidget);
 
-    await tester.tap(find.text('管理库'));
-    await tester.pump();
-    expect(jumpedId, isNull);
-  });
+      await tester.tap(find.text('管理库'));
+      await tester.pump();
+      expect(jumpedId, isNull);
+    },
+  );
 
-  testWidgets('Workbench cleans up orphan uploaded avatar on cancel and renders cleanly on narrow viewport', (tester) async {
-    tester.view.physicalSize = const Size(860, 740);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'Workbench cleans up orphan uploaded avatar on cancel and renders cleanly on narrow viewport',
+    (tester) async {
+      tester.view.physicalSize = const Size(860, 740);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    Set<String> cleanedFiles = const {};
-    await tester.pumpWidget(
-      wrapApp(
-        TextStudioCodexPage(
-          data: TextStudioViewData(
-            subPage: NavTextPage.lorebook,
-            stories: [story],
-            activeStory: story,
-            lorebooks: const [],
-            personas: [mio, radio],
-            activePersona: mio,
-            initialCodexPersonaId: mio.id,
-            availableModels: const [testModel],
-            activeModel: testModel,
-            contextAssembly: null,
-            readingPrefs: const TextReadingPrefs(),
-            composerMode: TextComposerMode.doAction,
-            scenarios: const [],
-            visualImageResolver: resolver,
-          ),
-          actions: _noopActions(
-            onBindStoryPersona: (_, _) {},
-            onToggleStoryMountedPersona: (_, _) {},
-            onImportPersonaAvatar: (_) async => 'avatar_temp_orphan.png',
-            onDeletePersonaAssetFiles: (_, files) => cleanedFiles = files,
+      Set<String> cleanedFiles = const {};
+      await tester.pumpWidget(
+        wrapApp(
+          TextStudioCodexPage(
+            data: TextStudioViewData(
+              subPage: NavTextPage.lorebook,
+              stories: [story],
+              activeStory: story,
+              lorebooks: const [],
+              personas: [mio, radio],
+              activePersona: mio,
+              initialCodexPersonaId: mio.id,
+              availableModels: const [testModel],
+              activeModel: testModel,
+              contextAssembly: null,
+              readingPrefs: const TextReadingPrefs(),
+              composerMode: TextComposerMode.doAction,
+              scenarios: const [],
+              visualImageResolver: resolver,
+            ),
+            actions: _noopActions(
+              onBindStoryPersona: (_, _) {},
+              onToggleStoryMountedPersona: (_, _) {},
+              onImportPersonaAvatar: (_) async => 'avatar_temp_orphan.png',
+              onDeletePersonaAssetFiles: (_, files) => cleanedFiles = files,
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Upload avatar -> cropper dialog pops up automatically (#6), confirm crop then hit Back WITHOUT saving -> orphan file must be cleaned up!
-    await tester.tap(find.byKey(const Key('workbench-upload-avatar')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('persona-avatar-crop-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('persona-avatar-crop-apply')));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const Key('workbench-adjust-avatar-crop')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const Key('character-workbench-back')));
-    await tester.pumpAndSettle();
+      // Upload avatar -> cropper dialog pops up automatically (#6), confirm crop then hit Back WITHOUT saving -> orphan file must be cleaned up!
+      await tester.tap(find.byKey(const Key('workbench-upload-avatar')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('persona-avatar-crop-dialog')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('persona-avatar-crop-apply')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('workbench-adjust-avatar-crop')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('character-workbench-back')));
+      await tester.pumpAndSettle();
 
-    expect(cleanedFiles, contains('avatar_temp_orphan.png'));
-  });
+      expect(cleanedFiles, contains('avatar_temp_orphan.png'));
+    },
+  );
 }

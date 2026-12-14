@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { listenFetchTestServer } from './fixture-http.mjs';
 
-export async function hostFixture({ config = {}, setup = async () => {}, init = () => ({}), respond } = {}) {
+export async function hostFixture({ config = {}, setup = async () => {}, init = () => ({}), onTool, respond } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'studio-commands-'));
   const requests = [], responses = [], events = [], pending = new Map();
   const server = createServer(async (req, res) => {
@@ -25,6 +25,7 @@ export async function hostFixture({ config = {}, setup = async () => {}, init = 
   const send = fields => child.stdin.write(JSON.stringify({ protocol: 1, workspaceId: 'fixture', sessionId, ...fields }) + '\n');
   lines.on('line', line => {
     const event = JSON.parse(line); events.push(event);
+    if (event.type === 'tool_request' && onTool) send({ type: 'tool_result', toolCallId: event.toolCallId, result: onTool(event) });
     if (event.type === 'ready') sessionId = event.sessionId;
     if (event.type === 'request_permit') send({ type: 'permit_result', requestId: event.requestId });
     if (['ready', 'response', 'error'].includes(event.type) && pending.has(event.id)) {

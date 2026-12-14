@@ -116,7 +116,6 @@ class RecordingExploreActions {
     onStop: () => _c('stop'),
     onPause: () => _c('pause'),
     onResume: () => _c('resume'),
-    onCountChanged: (v) => _c('count:$v'),
     onRetryFailed: () => _c('retry'),
     onSetFavorite: (k, v) => _c('favorite:${k.join(',')}:$v'),
     onAssignGroup: (k, g) => _c('group:${k.join(',')}:$g'),
@@ -145,10 +144,10 @@ class RecordingExploreActions {
           ? 'promote:$line:${k.join(',')}'
           : 'promote:$line:${k.join(',')}|${parents.join(',')}',
     ),
-    onGenerateChildren: (line, n, mode, {generationId}) => _c(
+    onGenerateChildren: (line, mode, {generationId}) => _c(
       generationId == null
-          ? 'children:$line:$n:${mode.name}'
-          : 'children:$line:$generationId:$n:${mode.name}',
+          ? 'children:$line:${mode.name}'
+          : 'children:$line:$generationId:${mode.name}',
     ),
     onRemoveParent: (line, pid) => _c('removeParent:$line:$pid'),
     onAddCustomParent: (line, text) => _c('addParent:$line:$text'),

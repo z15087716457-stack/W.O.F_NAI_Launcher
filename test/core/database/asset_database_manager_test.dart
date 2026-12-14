@@ -99,6 +99,32 @@ void main() {
     if (await tempDir.exists()) await tempDir.delete(recursive: true);
   });
 
+  test(
+    'Windows copies loose assets and falls back for bundled-only files',
+    () async {
+      const name = AssetDatabaseManager.cooccurrenceDb;
+      const key = 'assets/databases/$name';
+      final source = File(p.join(tempDir.path, 'data', 'flutter_assets', key));
+      await source.parent.create(recursive: true);
+      await source.writeAsBytes(assets[key]!);
+      final target = File(p.join(appSupportDir.path, '$name.installing'));
+      Future<void> extract() => AssetDatabaseManager.extractDatabase(
+        name,
+        target,
+        windowsDirectory: tempDir.path,
+      );
+      await extract();
+      expect(assetLoadCounts[key], isNull);
+      expect(await target.readAsBytes(), assets[key]);
+
+      await source.delete();
+      await target.delete();
+      await extract();
+      expect(assetLoadCounts[key], 1);
+      expect(await target.readAsBytes(), assets[key]);
+    },
+  );
+
   test('reuses a validated local database matching the manifest', () async {
     final dbDir = await Directory(
       p.join(appSupportDir.path, 'asset_databases'),
@@ -115,7 +141,7 @@ void main() {
       ).writeAsString(jsonEncode({'sha256': databases[name]['sha256']}));
     }
 
-    await AssetDatabaseManager.initialize();
+    await AssetDatabaseManager.instance.ensureCooccurrenceDb();
 
     expect(assetLoadCounts['assets/databases/manifest.json'], 1);
     expect(
@@ -140,7 +166,7 @@ void main() {
   test(
     'unchanged validated assets restart without reading locked database contents',
     () async {
-      await AssetDatabaseManager.initialize();
+      await AssetDatabaseManager.instance.ensureCooccurrenceDb();
       final handles = <RandomAccessFile>[];
       try {
         for (final name in [
@@ -155,7 +181,7 @@ void main() {
           handles.add(handle);
         }
         AssetDatabaseManager.resetForTesting();
-        await AssetDatabaseManager.initialize();
+        await AssetDatabaseManager.instance.ensureCooccurrenceDb();
         expect(
           assetLoadCounts['assets/databases/${AssetDatabaseManager.tagCatalogDb}'],
           1,
@@ -272,7 +298,7 @@ void main() {
   test(
     'a new manifest installs the new database even when the old file is unchanged',
     () async {
-      await AssetDatabaseManager.initialize();
+      await AssetDatabaseManager.instance.ensureCooccurrenceDb();
       const name = AssetDatabaseManager.cooccurrenceDb;
       const key = 'assets/databases/$name';
       final updated = File(p.join(tempDir.path, 'updated.db'));
@@ -292,7 +318,7 @@ void main() {
       );
       rootBundle.evict('assets/databases/manifest.json');
       AssetDatabaseManager.resetForTesting();
-      await AssetDatabaseManager.initialize();
+      await AssetDatabaseManager.instance.ensureCooccurrenceDb();
       final installed = File(
         p.join(appSupportDir.path, 'asset_databases', name),
       );
@@ -304,7 +330,7 @@ void main() {
   test(
     'failed new asset keeps the validated old database and its version record',
     () async {
-      await AssetDatabaseManager.initialize();
+      await AssetDatabaseManager.instance.ensureCooccurrenceDb();
       const name = AssetDatabaseManager.cooccurrenceDb;
       const key = 'assets/databases/$name';
       final installed = File(
@@ -324,7 +350,7 @@ void main() {
       );
       rootBundle.evict('assets/databases/manifest.json');
       AssetDatabaseManager.resetForTesting();
-      await AssetDatabaseManager.initialize();
+      await AssetDatabaseManager.instance.ensureCooccurrenceDb();
       expect(await installed.readAsBytes(), before);
       expect(
         await File('${installed.path}.install.json').readAsString(),
@@ -334,7 +360,7 @@ void main() {
   );
 
   test('installs missing assets atomically with manifest state', () async {
-    await AssetDatabaseManager.initialize();
+    await AssetDatabaseManager.instance.ensureCooccurrenceDb();
 
     final dbDir = Directory(p.join(appSupportDir.path, 'asset_databases'));
     for (final name in [
@@ -358,6 +384,29 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+    'startup skips the graph, concurrent requests install it once',
+    () async {
+      await AssetDatabaseManager.initialize();
+      final manager = AssetDatabaseManager.instance;
+      const key = 'assets/databases/cooccurrence.db';
+      expect(assetLoadCounts[key], isNull);
+      final graph = File(manager.cooccurrenceDbPath);
+      expect(await graph.exists(), isFalse);
+      expect(await manager.checkDatabasesExist(), isTrue);
+      expect(
+        await Future.wait([
+          manager.ensureCooccurrenceDb(),
+          manager.ensureCooccurrenceDb(),
+        ]),
+        [graph.path, graph.path],
+      );
+      expect(assetLoadCounts[key], 1);
+      await graph.delete();
+      expect(await manager.checkDatabasesExist(), isFalse);
+    },
+  );
 
   test('installs the wiki only on first article and reuses it', () async {
     await AssetDatabaseManager.initialize();

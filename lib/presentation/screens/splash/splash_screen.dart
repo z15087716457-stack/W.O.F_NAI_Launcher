@@ -2,7 +2,7 @@ import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/localization_extension.dart';
-import '../../providers/auth_provider.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../../providers/tips_provider.dart';
 import '../../providers/warmup_provider.dart';
 import '../../themes/studio_typography.dart';
@@ -38,7 +38,9 @@ class SplashScreen extends ConsumerWidget {
         error == null && state.subTaskMessage != null && !state.isComplete
         ? WarmupMessageLocalizer.localizeSubTask(l10n, state.subTaskMessage!)
         : null;
-    final tip = ref.watch(splashTipProvider).hint(l10n);
+    final tip = error == null && subTask == null
+        ? ref.watch(splashTipProvider).hint(l10n)
+        : '';
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: progress),
       duration: MediaQuery.disableAnimationsOf(context)

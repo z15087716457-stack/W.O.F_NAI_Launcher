@@ -54,6 +54,7 @@ Future<ImageParams> configurePromptNormalization(
 
 void expectNormalizedPromptParams(
   ImageParams params, {
+  int samples = 1,
   required bool autoFormat,
   required bool sdAutoConvert,
 }) {
@@ -84,7 +85,7 @@ void expectNormalizedPromptParams(
   expect(params.useCoords, isTrue);
   expect(params.characters.first.positionX, 0.25);
   expect(params.characters.last.positionX, 0.75);
-  expect(params.nSamples, 1);
+  expect(params.nSamples, samples);
 }
 
 Future<ImageParams> configurePromptComposition(

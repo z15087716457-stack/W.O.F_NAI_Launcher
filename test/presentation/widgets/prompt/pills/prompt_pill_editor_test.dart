@@ -11,7 +11,7 @@ import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/autocomplete/completion_models.dart';
 import 'package:nai_launcher/core/autocomplete/prompt_autocomplete_controller.dart';
 import 'package:nai_launcher/core/tag_expansion/local_tag_expansion_service.dart';
-import 'package:nai_launcher/core/tag_expansion/tag_expansion_providers.dart';
+import 'package:nai_launcher/presentation/providers/local_tag_expansion_provider.dart';
 import 'package:nai_launcher/presentation/providers/workspace_text_settings_provider.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/prompt_autocomplete_binding.dart';
 import 'package:nai_launcher/presentation/widgets/common/app_ui_scale.dart';

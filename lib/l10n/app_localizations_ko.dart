@@ -9,6 +9,3457 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get gwRules => '게임 규칙';
+
+  @override
+  String get gwStats => '능력치';
+
+  @override
+  String get gwStat => '이름';
+
+  @override
+  String get gwInitial => '초깃값';
+
+  @override
+  String get gwLower => '최솟값';
+
+  @override
+  String get gwUpper => '최댓값';
+
+  @override
+  String get gwDecimals => '소수 자릿수';
+
+  @override
+  String get gwVisible => '플레이어에게 표시';
+
+  @override
+  String get gwEvents => '예약 이벤트';
+
+  @override
+  String get gwStartTime => '시작 시간(분)';
+
+  @override
+  String get gwMinute => '발생 시간(분)';
+
+  @override
+  String get gwPriority => '우선순위';
+
+  @override
+  String get gwMessage => '이벤트 설명';
+
+  @override
+  String get gwCost => '소요 시간(분)';
+
+  @override
+  String get gwEffects => '조건 및 효과';
+
+  @override
+  String get gwAtLeast => '이상';
+
+  @override
+  String get gwAtMost => '이하';
+
+  @override
+  String get gwSetValue => '지정값';
+
+  @override
+  String get gwChange => '증감';
+
+  @override
+  String get gwDie => '주사위 면 수';
+
+  @override
+  String get gwInvalid => '이름, 범위, 시간을 확인하세요';
+
+  @override
+  String get gwLocked => '조건 미충족';
+
+  @override
+  String get gwTimeHelp => '게임 내 분 단위로 진행하며 같은 시각에는 우선순위가 높은 이벤트부터 실행합니다.';
+
+  @override
+  String get gwNewStat => '능력치 추가';
+
+  @override
+  String get gwNewEvent => '이벤트 추가';
+
+  @override
+  String get gwRuleHelp => '조건 확인 후 값 지정, 증감, 주사위 결과를 순서대로 적용합니다. 빈칸은 무시됩니다.';
+
+  @override
+  String get gwMap => '별자리 지도';
+
+  @override
+  String get gwList => '경로 목록';
+
+  @override
+  String get gwSkin => '지도 모양';
+
+  @override
+  String get gwFolds => '연속된 경로 접기';
+
+  @override
+  String get gwUnfold => '모두 펼치기';
+
+  @override
+  String get gwSkinInvalid => '지도 스타일 파일을 읽을 수 없습니다';
+
+  @override
+  String get gwSkinWrite => '지도 스타일을 저장할 수 없습니다';
+
+  @override
+  String get gwDirection => '진행 방향';
+
+  @override
+  String get gwMarkers => '별 색상';
+
+  @override
+  String get gwLocate => '선택 항목 찾기';
+
+  @override
+  String get gwNewPanel => '패널 추가';
+
+  @override
+  String get gwPanel => '패널';
+
+  @override
+  String get gwStay => '현재 페이지 유지';
+
+  @override
+  String get gwPanelHelp => '표시할 값을 선택하세요. 모든 페이지에서 진행 상황을 공유합니다.';
+
+  @override
+  String get gwDock => '사이드바에 고정';
+
+  @override
+  String get gwFloat => '플로팅 패널';
+
+  @override
+  String get gwInline => '메인 화면에 표시';
+
+  @override
+  String get gwShowAction => '작업 표시';
+
+  @override
+  String get gwHideAction => '작업 숨기기';
+
+  @override
+  String get gwAppearance => '패널 배치';
+
+  @override
+  String get gwPanelName => '패널 이름';
+
+  @override
+  String get gwMove => '패널 이동';
+
+  @override
+  String get gwNoPanelBody => '플레이어 안내 문구(선택)';
+
+  @override
+  String get gwImportPage => '프로젝트 파일 가져오기';
+
+  @override
+  String get gwExportPage => '프로젝트 파일 내보내기';
+
+  @override
+  String get gwPageEditor => '제작 화면';
+
+  @override
+  String get gwPageHint =>
+      '제작 화면을 열거나 플레이할 때만 로컬 스크립트를 실행합니다. 제작 코드와 설정만 내보내며 개인 메모와 저장 기록은 제외됩니다.';
+
+  @override
+  String get gwPageFailed => '페이지 실행 실패. 스크립트를 확인하세요';
+
+  @override
+  String get gwPageTimeout => '시간을 초과해 작업을 멈췄습니다';
+
+  @override
+  String get gwPageRejected => '저장하지 못했습니다. 다시 열어 주세요';
+
+  @override
+  String get gwPageFileError => '프로젝트 파일 형식 또는 경로를 확인하세요';
+
+  @override
+  String get gwPageUndo => '설정 실행 취소';
+
+  @override
+  String get gwPagePlatform => '사용자 페이지는 현재 Windows에서만 지원됩니다';
+
+  @override
+  String get gwPageSource => '프로젝트 파일 편집';
+
+  @override
+  String get gwDesigner => '게임 디자이너';
+
+  @override
+  String get gwDesignerHello => '어떤 게임을 만들어 볼까요?';
+
+  @override
+  String get gwDesignerHint => '아이디어를 말하거나 현재 페이지를 편집해 보세요.';
+
+  @override
+  String get gwPlan => '게임 방식 논의';
+
+  @override
+  String get gwPlanHint => '플레이어의 행동 정하기';
+
+  @override
+  String get gwPlanAsk => '프로젝트와 자료를 살펴본 뒤 편집 전에 핵심 플레이를 같이 논의해 주세요.';
+
+  @override
+  String get gwTrial => '검사 및 테스트';
+
+  @override
+  String get gwTrialHint => '경로와 주요 동작 확인';
+
+  @override
+  String get gwTrialAsk => '초안을 확인하고 주요 경로를 테스트해 검증한 동작과 미검증 동작을 구분해 주세요.';
+
+  @override
+  String get gwDesign => '디자이너';
+
+  @override
+  String get gwDesignChanges => '디자인 변경';
+
+  @override
+  String get gwDesignUndo => '변경 실행 취소';
+
+  @override
+  String get gwDesignNoUndo => '아직 변경 이력이 없습니다';
+
+  @override
+  String get gwDesignManual => '이후 수정 사항을 유지했습니다';
+
+  @override
+  String get gwCheck => '게임 검사';
+
+  @override
+  String get gwUnreachable => '미연결';
+
+  @override
+  String get gwIncomplete => '미완성';
+
+  @override
+  String get gwManagePages => '페이지 정리';
+
+  @override
+  String get gwPageName => '페이지 이름';
+
+  @override
+  String get gwHidePage => '사이드바에서 숨기기';
+
+  @override
+  String get gwShowPage => '사이드바에 표시';
+
+  @override
+  String get gwBlank => '빈 프로젝트';
+
+  @override
+  String get gwNewConcept => '어떤 세계를 만들까요?';
+
+  @override
+  String get gwNewPrompt => '게임을 설명하거나 소설, 세계관, 캐릭터 이미지를 추가하세요…';
+
+  @override
+  String get gwDraft => '초안 만들기';
+
+  @override
+  String get gwCoDesign => '함께 설계';
+
+  @override
+  String get gwDelegate => '디자인 위임';
+
+  @override
+  String get gwBlind => '스포일러 방지';
+
+  @override
+  String get gwReference => '참고 자료 추가';
+
+  @override
+  String get gwDocuments => '참고 자료';
+
+  @override
+  String get gwAddDoc => '새 문서';
+
+  @override
+  String get gwTemplate => '다른 방법으로 시작';
+
+  @override
+  String get gwMemory => '디자인 메모';
+
+  @override
+  String get gwNoModel => '디자이너에서 모델을 선택하세요. 아이디어를 저장했습니다.';
+
+  @override
+  String get gwInspectHint => '연결과 필수 항목만 확인합니다. 실제 동작은 테스트해 주세요.';
+
+  @override
+  String get gwDesignHistory => '최근 디자인 변경';
+
+  @override
+  String get gwBasic => '기본 필드';
+
+  @override
+  String get gwBasicHint => '설정을 직접 변경합니다. 새 테스트부터 적용됩니다.';
+
+  @override
+  String get gwFieldError => '표시된 값을 확인하세요';
+
+  @override
+  String get gwGraph => '스토리 맵';
+
+  @override
+  String get gwSearchScenes => '장면, 본문, 선택지 검색';
+
+  @override
+  String get gwFit => '전체 보기';
+
+  @override
+  String get gwZoomIn => '확대';
+
+  @override
+  String get gwZoomOut => '축소';
+
+  @override
+  String get gwReveal => '내용 보기';
+
+  @override
+  String get gwConceal => '다시 숨기기';
+
+  @override
+  String get gwOnDemand => '필요할 때 자료 읽기';
+
+  @override
+  String get gwEntryHint => '참고 자료를 바탕으로 플레이 가능한 도입부를 만들어 주세요.';
+
+  @override
+  String get gwTeamHint => '제작 전 게임 방식을 먼저 논의해 주세요.';
+
+  @override
+  String get gwOwnHint => '플레이할 수 있는 초안을 만들고 검사 및 테스트해 주세요.';
+
+  @override
+  String get gwBlindHint => '아직 등장하지 않은 인물, 사건과 결말은 숨겨 주세요.';
+
+  @override
+  String get gwBriefSaved => '참고 자료에 저장됨';
+
+  @override
+  String get gwSettingsSaved => '설정 적용 완료';
+
+  @override
+  String get gwPlayPreview => '처음부터 테스트';
+
+  @override
+  String get gwContinuePreview => '테스트 계속';
+
+  @override
+  String get gwPlayScene => '이 장면부터 테스트';
+
+  @override
+  String get gwTryPast => '지난 테스트';
+
+  @override
+  String get gwFeedbackHint => '무엇이 예상과 달랐나요?';
+
+  @override
+  String get gwReplay => '사본에서 다시 테스트';
+
+  @override
+  String get gwSimulate => '일괄 시뮬레이션';
+
+  @override
+  String get gwRuns => '시뮬레이션 횟수';
+
+  @override
+  String get gwBlocked => '차단';
+
+  @override
+  String get gwMaySpoil => '미공개 내용 포함';
+
+  @override
+  String get gwIndependent => '테스트 진행 상황은 별도로 저장됩니다';
+
+  @override
+  String get rpGames => '현재 분기 플레이';
+
+  @override
+  String get rpMakeGame => '플레이 설계';
+
+  @override
+  String get rpGameHint => '공방에서 플레이할 수 있는 초안을 선택하거나 이 대화에 맞게 설계하세요.';
+
+  @override
+  String get rpGameAllow => '현재 분기에서만 시작';
+
+  @override
+  String get rpGameScope =>
+      '초안 사본을 사용합니다. 행동과 공개 결과는 현재 분기에 저장되고 다음 턴에 진행자에게 전달됩니다.';
+
+  @override
+  String get rpGameStop => '플레이 종료';
+
+  @override
+  String get rpGameStarted => '시작됨';
+
+  @override
+  String get rpGameStopped => '종료됨';
+
+  @override
+  String get rpGameReturn => '대화로 돌아가기';
+
+  @override
+  String get rpGameError => '시작할 수 없습니다. 기존 진행 상황은 유지됩니다. 공방에서 초안을 확인하세요.';
+
+  @override
+  String get rpGameElsewhere => '진행 상황이 바뀌었습니다. 분기 플레이를 다시 여세요.';
+
+  @override
+  String get rpGameOpening => '이 대화 전용';
+
+  @override
+  String get gwTeam => '임시 협업';
+
+  @override
+  String get gwBudget => '허용 요청 수';
+
+  @override
+  String get gwParallel => '동시 작업 수';
+
+  @override
+  String get gwTeamHelp =>
+      '이번 실행 중 이 프로젝트에만 적용됩니다. 지정한 부분만 읽고 작업마다 요청 한 번을 사용합니다. 비용은 서비스에 따라 다릅니다.';
+
+  @override
+  String get gwAuthorize => '협업 허용';
+
+  @override
+  String get gwRevoke => '중지 및 허용 취소';
+
+  @override
+  String get gwConsumed => '시작';
+
+  @override
+  String get gwLeft => '남음';
+
+  @override
+  String get gwActive => '진행 중';
+
+  @override
+  String get gwRole => '이야기 전개';
+
+  @override
+  String get gwFixed => '대본대로';
+
+  @override
+  String get gwGuided => '부분 자유';
+
+  @override
+  String get gwFree => '자유 전개';
+
+  @override
+  String get gwRoleHint => '표준 RP에 적용됩니다. 오프라인 플레이는 로컬 규칙을 따릅니다.';
+
+  @override
+  String get gwRoleBrief => '진행자용 설정과 범위';
+
+  @override
+  String get gwKnownEnds => '정해진 결말을 한 줄에 하나씩';
+
+  @override
+  String get gwExtraEnds => '새 결말 허용';
+
+  @override
+  String get gwCue => '연출자';
+
+  @override
+  String get gwCueHelp =>
+      '플레이어가 허용하고 문구와 조건이 모두 일치할 때만 감독에게 요청합니다. 경로마다 문구당 한 번입니다.';
+
+  @override
+  String get gwCueNotes => '연출자 전용 계획';
+
+  @override
+  String get gwCuePermit =>
+      '현재 진행자 모델로 키워드마다 최대 한 번 더 요청합니다. 비용은 서비스에 따라 다릅니다.';
+
+  @override
+  String get gwCueUnavailable => '연출자 응답이 없어 원래 줄거리를 유지합니다.';
+
+  @override
+  String get gwEnding => '분기 결말';
+
+  @override
+  String get gwCueKey => '예　녹음 듣기';
+
+  @override
+  String get gwCueLines => '진행자에게 보여 줄 변화를 줄마다 하나씩 입력하세요';
+
+  @override
+  String get gwCueNew => '조건 추가';
+
+  @override
+  String get gwCueCheck => '중복되지 않는 문구와 보이는 변화를 하나 이상 입력하세요.';
+
+  @override
+  String get gwRoleOff => '대화 흐름 따르기';
+
+  @override
+  String get gwHostRequired => '진행자 모델 필요';
+
+  @override
+  String get gwHostOptional => '진행자 모델 선택 가능';
+
+  @override
+  String get gwHostMode => '표준 RP';
+
+  @override
+  String get gwLocalMode => '오프라인으로 플레이';
+
+  @override
+  String get gwHostStart => '진행자와 시작';
+
+  @override
+  String get gwHostReady => '시작 시 게임만 불러옵니다. 행동을 보낼 때 진행자 모델을 호출합니다.';
+
+  @override
+  String get gwHostHint => '진행자가 줄거리를 진행합니다. 오프라인에서도 기록은 읽을 수 있습니다.';
+
+  @override
+  String get gwArt => '아트 의뢰';
+
+  @override
+  String get gwCommission => '새 의뢰';
+
+  @override
+  String get gwArtName => '소재 이름';
+
+  @override
+  String get gwArtTarget => '사용 장면';
+
+  @override
+  String get gwArtNote => '구도, 조명, 여백';
+
+  @override
+  String get gwArtSubmit => '제출';
+
+  @override
+  String get gwArtSent => '제출함';
+
+  @override
+  String get gwArtApplied => '적용됨';
+
+  @override
+  String get gwArtCurrent => '현재 이미지 사용';
+
+  @override
+  String get gwArtPick => '파일 선택';
+
+  @override
+  String get gwArtCompare => '비교';
+
+  @override
+  String get gwArtClose => '의뢰 종료';
+
+  @override
+  String get gwArtCancelHint => '의뢰와 후보를 삭제합니다. 적용된 소재는 유지됩니다.';
+
+  @override
+  String get gwArtApply => '프로젝트에 적용';
+
+  @override
+  String get gwArtRestore => '다시 제출';
+
+  @override
+  String get gwArtDrafts => '후보';
+
+  @override
+  String get gwArtDrop => '이미지를 놓거나 선택하세요';
+
+  @override
+  String get gwArtRef => '참고로 설정';
+
+  @override
+  String get gwArtUnref => '참고 해제';
+
+  @override
+  String get gwArtNext => '이미지 작업실 열기';
+
+  @override
+  String get gwArtWorkshop => '프로젝트 열기';
+
+  @override
+  String get gwArtKeep => '제출에 포함';
+
+  @override
+  String get gwArtTray => '기록이나 갤러리에서 끌어 놓거나 파일을 선택하세요.';
+
+  @override
+  String get gwArtUsage => '참고 이미지는 생성 설정을 바꾸지 않습니다.';
+
+  @override
+  String get gwArtRefImages => '참고 이미지';
+
+  @override
+  String get gwArtCover => '표지';
+
+  @override
+  String get gwArtBanner => '배너';
+
+  @override
+  String get gwArtLogo => '로고';
+
+  @override
+  String get gwArtBackground => '장면 배경';
+
+  @override
+  String get gwArtPortrait => '캐릭터 일러스트';
+
+  @override
+  String get gwArtExpression => '표정 레이어';
+
+  @override
+  String get gwArtStyle => '화풍 참고';
+
+  @override
+  String get gwArtOther => '프로젝트 소재';
+
+  @override
+  String get gwArtTrans => '투명 배경, 캔버스 유지';
+
+  @override
+  String get gwArtNoTarget => '장면이 사라졌습니다. 새 대상을 선택하세요.';
+
+  @override
+  String get gwArtOld => '현재 사용 중';
+
+  @override
+  String get gwArtPreview => '미리보기';
+
+  @override
+  String get gwArtWidth => '너비';
+
+  @override
+  String get gwArtHeight => '높이';
+
+  @override
+  String get rpPhoto => '이 장면 그리기';
+
+  @override
+  String get rpStill => '삽화';
+
+  @override
+  String get rpPhotoMoment => '구도';
+
+  @override
+  String get rpPhotoAsk => '구도 요청';
+
+  @override
+  String get rpPhotoInvite => '추천 장면';
+
+  @override
+  String get rpPhotoSuggested => '삽화 추천 표시';
+
+  @override
+  String get rpPhotoRequest => '삽화 의뢰';
+
+  @override
+  String get rpPhotoModel => '구도만 모델에 한 번 보냅니다. 이미지 생성은 하지 않습니다.';
+
+  @override
+  String get rpPhotoPick => '선택한 순서로 적용';
+
+  @override
+  String get rpPhotoIntro => '이미지를 선택하거나 그리고 싶은 순간을 적으세요.';
+
+  @override
+  String get rpPhotoSave => '후보 유지';
+
+  @override
+  String get rpPhotoWaiting => '구도 준비 중';
+
+  @override
+  String get rpPhotoAdd => '로컬 이미지 추가';
+
+  @override
+  String get rpPhotoSelect => '표시할 순서로 고르세요. 원본은 유지됩니다.';
+
+  @override
+  String get rpPhotoDiscard => '후보에서 제거';
+
+  @override
+  String get rpPhotoProject => '프로젝트에 저장';
+
+  @override
+  String get rpPhotoCopy => '구도 복사';
+
+  @override
+  String get gwSoundLab => '사운드와 연출';
+
+  @override
+  String get gwAudioAmb => '환경음 반복';
+
+  @override
+  String get gwAudioFx => '시작 효과음';
+
+  @override
+  String get gwAudioVoice => '대사 녹음';
+
+  @override
+  String get gwAudioMusic => '배경 음악';
+
+  @override
+  String get gwAudioRemove => '연결 해제';
+
+  @override
+  String get gwAudioPick => '오디오 선택';
+
+  @override
+  String get gwAudioPreview => '연출 미리보기';
+
+  @override
+  String get gwAudioMissing => '오디오를 사용할 수 없습니다. 본문은 읽을 수 있습니다.';
+
+  @override
+  String get gwAudioMuted => '음소거됨';
+
+  @override
+  String get gwAudioMute => '음소거';
+
+  @override
+  String get gwAudioWake => '음소거 해제';
+
+  @override
+  String get gwAudioStop => '연출 건너뛰기';
+
+  @override
+  String get gwAudioRepeat => '다시 듣기';
+
+  @override
+  String get gwAudioSpeech => '시스템 낭독';
+
+  @override
+  String get gwAudioVoiceHint => '녹음을 우선합니다. 낭독은 기기 음성을 사용합니다.';
+
+  @override
+  String get gwAudioIntro => '소리는 장면에 저장됩니다. 미리보기는 진행에 영향을 주지 않습니다.';
+
+  @override
+  String get wlBy => '저자';
+
+  @override
+  String get wlSubtitle => '부제';
+
+  @override
+  String get wlAbout => '소개';
+
+  @override
+  String get wlPreset => '표지 스타일';
+
+  @override
+  String get wlRecentTab => '최근';
+
+  @override
+  String get wlOrder => '추가 순';
+
+  @override
+  String get wlLength => '분량';
+
+  @override
+  String get wlMoreChapters => '모든 장';
+
+  @override
+  String get wlBookCount => '권';
+
+  @override
+  String get wlGameCount => '개 작품';
+
+  @override
+  String get gwIntro => '개요';
+
+  @override
+  String get gwEditIntro => '개요 편집';
+
+  @override
+  String get gwDeskTools => '프로젝트 설정';
+
+  @override
+  String get gwBlankPage => '제작 페이지 추가';
+
+  @override
+  String get gwDeskFocus => '프로젝트 사이드바 접기';
+
+  @override
+  String get gwDeskExpand => '프로젝트 사이드바 열기';
+
+  @override
+  String get gwFind => '프로젝트 검색';
+
+  @override
+  String get gwWelcome => '새 게임 프로젝트';
+
+  @override
+  String get gwControls => '제작 도구';
+
+  @override
+  String get gwSections => '제작 페이지';
+
+  @override
+  String get gwViews => '플레이어 패널';
+
+  @override
+  String get gwCover => '표지 및 배너';
+
+  @override
+  String get gwStoryFlow => '스토리 흐름';
+
+  @override
+  String get gwMediaAssets => '소재';
+
+  @override
+  String get gwBuild => '제작 버전';
+
+  @override
+  String get gwHiddenStart => '미탐색 콘텐츠 숨김';
+
+  @override
+  String get gwStartStory => '도입부';
+
+  @override
+  String get gwAddScene => '장면 추가';
+
+  @override
+  String get gwPlot => '이야기와 결말';
+
+  @override
+  String get gwScenes => '장면 목록';
+
+  @override
+  String get gwOptions => '플레이어 선택';
+
+  @override
+  String get gwEditScene => '장면 편집';
+
+  @override
+  String get gwReadScene => '장면 미리 보기';
+
+  @override
+  String get gwGoGraph => '지도 돌아가기';
+
+  @override
+  String get gwNoOptions => '장면 끝';
+
+  @override
+  String get gwNoDestination => '이동할 장면 없음';
+
+  @override
+  String get gwNextOption => '다음 일치';
+
+  @override
+  String get gwPageCount => '장면';
+
+  @override
+  String get gwEndCount => '결말';
+
+  @override
+  String get gwPathCount => '선택지';
+
+  @override
+  String get gwChain => '분기 지도';
+
+  @override
+  String get gwReturnDesk => '작업실로 돌아가기';
+
+  @override
+  String get gwExpandScene => '원본 이미지';
+
+  @override
+  String get gwTextView => '읽기 모드';
+
+  @override
+  String get gwStageView => '몰입 모드';
+
+  @override
+  String get gwNarration => '장면 본문';
+
+  @override
+  String get gwHistoryAt => '현재로 돌아가기';
+
+  @override
+  String get gwStep => '단계';
+
+  @override
+  String get gwBind => '조정 가능한 수치';
+
+  @override
+  String get gwStatDisplay => '표시만';
+
+  @override
+  String get gwShownIn => '표시할 장면';
+
+  @override
+  String get gwAnyScene => '모든 장면';
+
+  @override
+  String get gwGlyph => '패널 아이콘';
+
+  @override
+  String get gwMarkDevice => '장치';
+
+  @override
+  String get gwMarkJournal => '일지';
+
+  @override
+  String get gwMarkBox => '물품';
+
+  @override
+  String get gwMarkClock => '시계';
+
+  @override
+  String get gwMarkMap => '지도';
+
+  @override
+  String get gwMarkActor => '인물';
+
+  @override
+  String get gwAdjustHelp => '상한과 하한이 있고 플레이어에게 보이는 수치를 선택하세요.';
+
+  @override
+  String get gwStepUp => '늘리기';
+
+  @override
+  String get gwStepDown => '줄이기';
+
+  @override
+  String get gwEditTemplate => '패널 템플릿';
+
+  @override
+  String get gwSaveTemplate => '템플릿으로 저장';
+
+  @override
+  String get gwChooseTemplate => '템플릿에서 추가';
+
+  @override
+  String get gwTemplateValues => '수치 다시 연결';
+
+  @override
+  String get gwTemplateReady => '패널 템플릿 저장됨';
+
+  @override
+  String get gwTemplatePick => '연결 대상 선택';
+
+  @override
+  String get gwNewSessionRules => '변경은 새 게임에 적용되며 기존 저장 기록은 원래 규칙을 유지합니다.';
+
+  @override
+  String get gwPrevPage => '이전 페이지';
+
+  @override
+  String get gwNextPage => '다음 페이지';
+
+  @override
+  String get gwArtEnlarge => '미리 보기 확대';
+
+  @override
+  String get gwArtArrange => '화면 설명';
+
+  @override
+  String get gwArtEdit => '의뢰 수정';
+
+  @override
+  String get gwArtStage => '합성 미리 보기';
+
+  @override
+  String get gwArtPrompt => '화면 요구 사항 복사';
+
+  @override
+  String get gwArtNeutral => '의뢰만 보기';
+
+  @override
+  String get gwArtUnveil => '이 의뢰 보기';
+
+  @override
+  String get gwAddTrack => '트랙 추가';
+
+  @override
+  String get gwAudioSolo => '개별 듣기';
+
+  @override
+  String get gwReplaceTrack => '트랙 교체';
+
+  @override
+  String get gwTakeOver => '플레이 맡기';
+
+  @override
+  String get gwHandoff => '디자이너에게 전달';
+
+  @override
+  String get gwTryPause => '테스트 일시 정지';
+
+  @override
+  String get gwObserve => '관전 중';
+
+  @override
+  String get gwTryGoal => '무엇을 테스트할까요?';
+
+  @override
+  String get gwPreviewPoint => '영역 또는 항목 선택';
+
+  @override
+  String get gwPreviewIssue => '문제 기록';
+
+  @override
+  String get gwPreviewEmpty => '테스트 기록 없음';
+
+  @override
+  String get gwPreviewTrace => '조작 보기';
+
+  @override
+  String get gwPreviewReplayed => '문제 직전으로 복원됨';
+
+  @override
+  String get gwPreviewMismatch => '변경 전과 일치하는 마지막 단계에서 멈췄습니다';
+
+  @override
+  String get gwPreviewFlag => '문제 표시';
+
+  @override
+  String get gwPreviewSummary => '플레이 테스트 보고서';
+
+  @override
+  String get gwPreviewSession => '플레이 테스트';
+
+  @override
+  String get gwPreviewOrigin => '제작 버전';
+
+  @override
+  String get gwPreviewFrozen => '화면과 조작 일시 정지';
+
+  @override
+  String get gwTryHandoffHint => '테스트와 목표를 디자이너에게 전달합니다. 언제든 직접 조작할 수 있습니다.';
+
+  @override
+  String get gwTrialSend => '피드백 보내기';
+
+  @override
+  String get gwTrialFixed => '재테스트 통과';
+
+  @override
+  String get gwTrialRetry => '문제 남음';
+
+  @override
+  String get gwTrialIncomplete => '일부 경로 미확인';
+
+  @override
+  String get gwTrialSteps => '회차별 단계 수';
+
+  @override
+  String get gwTrialReach => '도달';
+
+  @override
+  String get gwTrialSave => '저장 확인';
+
+  @override
+  String get gwTrialHold => '인계 대기';
+
+  @override
+  String get gwTrialIssueSaved => '보고서에 저장됨';
+
+  @override
+  String get gwImageDeskTitle => '이 장면을 어떻게 그릴까요?';
+
+  @override
+  String get gwImageDeskHint => '구도와 빛, 표정 차이를 정하고 선택한 그림을 제출하세요.';
+
+  @override
+  String get gwImageBrief => '소재 기획';
+
+  @override
+  String get gwImageBriefHint => '용도, 크기와 구도 정리';
+
+  @override
+  String get gwImageBriefAsk =>
+      '프로젝트, 현재 선택과 기존 의뢰를 읽고 이미지 크기, 투명 영역, 구도를 제안해 주세요. 의뢰를 중복하거나 이미지를 생성하지 마세요.';
+
+  @override
+  String get gwImageCheck => '제출 확인';
+
+  @override
+  String get gwImageCheckHint => '장면과 소재 연결 확인';
+
+  @override
+  String get gwImageCheckAsk =>
+      '제출된 소재와 장면 연결을 확인하고 빠진 항목을 스포일러 없이 알려 주세요. 아직 수정하지 마세요.';
+
+  @override
+  String get gwTryDeskTitle => '함께 테스트하기';
+
+  @override
+  String get gwTryDeskHint => '테스트 목표와 피드백을 확인하세요. 언제든 일시 정지할 수 있습니다.';
+
+  @override
+  String get gwTryDeskAsk =>
+      '목표와 피드백을 읽고 인계 후 플레이어 조작으로 검증해 문제 발생 시 멈추세요. 확인한 경로와 미확인 부분을 구분하세요.';
+
+  @override
+  String get gwRouteName => '경로 이름';
+
+  @override
+  String get gwRenameRoute => '경로 이름 변경';
+
+  @override
+  String get gwRouteCount => '경로';
+
+  @override
+  String get gwVisited => '지점';
+
+  @override
+  String get gwRoutePrev => '이전 단계';
+
+  @override
+  String get gwRouteNext => '다음 단계';
+
+  @override
+  String get gwTrail => '경로 앨범';
+
+  @override
+  String get gwHideLabels => '텍스트 숨기기';
+
+  @override
+  String get gwShowLabels => '텍스트 표시';
+
+  @override
+  String get gwMainRoute => '출발점';
+
+  @override
+  String get gwForkPoint => '분기점으로 이동';
+
+  @override
+  String get gwRouteSave => '현재 위치 표시';
+
+  @override
+  String get gwArchived => '수동 저장';
+
+  @override
+  String get gwClearMark => '표시 지우기';
+
+  @override
+  String get rpBeginHere => '어디에서 시작할까요?';
+
+  @override
+  String get rpBeginCompact => '어디서 시작할까요?';
+
+  @override
+  String get rpInspector => '사이드바';
+
+  @override
+  String get rpMoveOut => '폴더에서 꺼내기';
+
+  @override
+  String get rpNewFolder => '새 폴더';
+
+  @override
+  String get rpHero => '주인공';
+
+  @override
+  String get rpNobody => '주인공 지정 안 함';
+
+  @override
+  String get rpTicket => '내일의 배표';
+
+  @override
+  String get rpInn => '한밤의 여관';
+
+  @override
+  String get rpLetter => '두 통의 편지';
+
+  @override
+  String get rpTicketStart => '선착장에서 눈을 뜬 내 손엔 내일 날짜의 배표가 들려 있다.';
+
+  @override
+  String get rpInnStart => '자정에 눈이 내려야만 문을 여는 여관을 물려받았다.';
+
+  @override
+  String get rpLetterStart =>
+      '똑같은 필체의 편지 두 통이 왔다. 하나는 초대장이고 다른 하나는 가지 말라는 간청이었다.';
+
+  @override
+  String get rpBindTitle => '주인공 선택';
+
+  @override
+  String get rpBindHint => '캐릭터를 선택해 모험을 시작하세요';
+
+  @override
+  String get rpCurrentLead => '현재 주인공';
+
+  @override
+  String get rpPanelHint => '모험 중 아이템, 단서, 상태가 표시됩니다.';
+
+  @override
+  String get gwInspectLocal => '로컬 검사';
+
+  @override
+  String get gwInspectScene => '이 장면만 확인합니다. 처음부터 도달 가능한지는 확인되지 않습니다.';
+
+  @override
+  String get gwInspectChanged => '초안 변경됨 · 재검사 필요';
+
+  @override
+  String get gwInspectScope => '실제 조작, 소리와 화면은 따로 확인하세요.';
+
+  @override
+  String get gwInspectPath => '확인된 최단 경로';
+
+  @override
+  String get gwInspectNoRun => '아직 실행하지 않음';
+
+  @override
+  String get gwInspectRoll => '무작위 선택';
+
+  @override
+  String get gwInspectBranch => '탐색 우선';
+
+  @override
+  String get gwInspectFirst => '첫 번째 선택지';
+
+  @override
+  String get gwInspectSeed => '시작 시드';
+
+  @override
+  String get gwInspectUnseen => '미방문';
+
+  @override
+  String get gwInspectPrevious => '이전 동일 조건';
+
+  @override
+  String get gwInspectBlind => '블라인드 플레이';
+
+  @override
+  String get gwInspectBlindHelp =>
+      '별도 플레이어는 현재 글과 선택지만 봅니다. 단계마다 승인된 모델 요청 1회를 사용합니다.';
+
+  @override
+  String get gwInspectContext =>
+      '현재 프로젝트의 테스트와 목표를 읽고 진행을 보존한 채 사본에서 문제를 재현하세요.';
+
+  @override
+  String get gwInspectControl => '넘겨받은 테스트의 목표대로 진행한 후 지정한 위치에서 일시 정지하세요.';
+
+  @override
+  String get gwInspectMissing => '누락된 소재와 시작점 확인';
+
+  @override
+  String get gwInspectPathHint => '처음부터 확인합니다. 미방문 경로도 도달할 수 있습니다.';
+
+  @override
+  String get gwInspectCard => '테스트 옵션';
+
+  @override
+  String get gwCheckSummary => '검사 결과';
+
+  @override
+  String get gwCheckLinks => '장면 연결';
+
+  @override
+  String get gwCheckAssets => '시청각 자료';
+
+  @override
+  String get gwCheckValid => '연결됨';
+
+  @override
+  String get gwCheckLocked => '현재 규칙에서는 조건을 충족할 수 없습니다';
+
+  @override
+  String get gwCheckGoal => '결말 도달';
+
+  @override
+  String get gwCheckReveal => '다음 항목 보기';
+
+  @override
+  String get gwCheckStart => '시뮬레이션 시작';
+
+  @override
+  String get gwCheckLook => '블라인드 플레이 시작';
+
+  @override
+  String get gwCheckControl => '컨트롤 조정';
+
+  @override
+  String get gwCheckForecast => '최종 값';
+
+  @override
+  String get gwCheckSpan => '범위';
+
+  @override
+  String get gwCheckMean => '평균';
+
+  @override
+  String get gwCheckCustom => '플레이 테스트에서 사용자 지정 화면과 동작 확인';
+
+  @override
+  String get gwCheckRest => '미종료';
+
+  @override
+  String get gwCheckReplay => '이 경로 재검사';
+
+  @override
+  String get gwPendingFeedback => '의견을 저장했습니다. 메시지를 보내면 디자이너가 받습니다.';
+
+  @override
+  String get gwPendingGoal => '목표를 전송하면 테스트가 시작됩니다.';
+
+  @override
+  String get gwShareTitle => '게임 공유';
+
+  @override
+  String get gwShareWrite => '게임 패키지 저장';
+
+  @override
+  String get gwShareCredit => '제작자 이름(선택)';
+
+  @override
+  String get gwShareReceive => '게임 가져오기';
+
+  @override
+  String get gwShareNew => '라이브러리에 추가';
+
+  @override
+  String get gwShareLaunch => '추가하고 시작';
+
+  @override
+  String get gwSharePatch => '새 버전 설치';
+
+  @override
+  String get gwShareReplay => '게임 보기';
+
+  @override
+  String get gwShareReady => '라이브러리에 있음';
+
+  @override
+  String get gwShareOwner => '이 기기의 공방에서 업데이트하세요.';
+
+  @override
+  String get gwShareUpgrade => '새 게임은 새 버전을 사용하고 저장 데이터는 기존 버전을 유지합니다.';
+
+  @override
+  String get gwShareOlder => '더 최신 버전이 설치되어 있습니다.';
+
+  @override
+  String get gwShareConflict => '같은 버전의 내용이 다릅니다. 기존 작품을 유지했습니다.';
+
+  @override
+  String get gwShareInvalid => '패키지가 불완전하거나 손상되었습니다';
+
+  @override
+  String get gwShareNeeds => '다른 런처 버전이 필요합니다';
+
+  @override
+  String get gwShareNeedsPC => '사용자 지정 화면에는 Windows 런처가 필요합니다';
+
+  @override
+  String get gwShareLocal => '호환 W.O.F 런처에서 오프라인으로 플레이할 수 있습니다.';
+
+  @override
+  String get gwShareOptional => '오프라인으로 플레이하거나 모델 진행을 선택할 수 있습니다.';
+
+  @override
+  String get gwShareRequired => '진행 모델이 필요하며 행동을 전송한 후 호출됩니다.';
+
+  @override
+  String get gwSharePublish => '저장할 때 내 라이브러리도 업데이트';
+
+  @override
+  String get gwSharePrivate => '플레이 콘텐츠만 공유';
+
+  @override
+  String get gwShareOmit => '메모, 디자이너 대화, 계정, 저장 데이터는 제외됩니다.';
+
+  @override
+  String get gwShareParts => '스크립트와 사용한 소재 포함';
+
+  @override
+  String get gwSharePicture => '이미지';
+
+  @override
+  String get gwShareSound => '소리';
+
+  @override
+  String get gwSharePreparing => '게임 준비 중…';
+
+  @override
+  String get gwShareDone => '게임 패키지 저장됨';
+
+  @override
+  String get gwShareWriteError => '저장 경로와 여유 공간을 확인하세요.';
+
+  @override
+  String get gwShareReadError => '파일을 읽을 수 없습니다. 다시 선택하세요.';
+
+  @override
+  String get gwShareCheck => '내보내기 전에 시작 지점, 규칙, 소재를 확인하세요.';
+
+  @override
+  String get gwShareNoModel => '라이브러리에 추가한 뒤 모델을 설정할 수 있습니다.';
+
+  @override
+  String get csActions => '게임 행동';
+
+  @override
+  String get csReplies => '모델 응답';
+
+  @override
+  String get csUndated => '날짜가 없는 과거 행동은 달력에 포함되지 않아요';
+
+  @override
+  String get csTask => '위임 및 보조';
+
+  @override
+  String get csUsageUnknown => '사용량 정보 없음';
+
+  @override
+  String get gwWorld => '세계와 등장인물';
+
+  @override
+  String get gwWorldHint => '이름, 키워드, 본문 검색…';
+
+  @override
+  String get gwWorldCast => '명';
+
+  @override
+  String get gwWorldCount => '개 설정';
+
+  @override
+  String get gwWorldAdd => '항목 추가';
+
+  @override
+  String get gwWorldTrigger => '활성 조건';
+
+  @override
+  String get gwWorldTest => '조건 테스트';
+
+  @override
+  String get gwWorldScene => '세계 설정';
+
+  @override
+  String get gwWorldChoose => '캐릭터와 개체 연결';
+
+  @override
+  String get gwWorldLink => '연결한 책 관리';
+
+  @override
+  String get gwWorldStore => '보관함에 저장';
+
+  @override
+  String get gwWorldImport => '세계관 책 가져오기';
+
+  @override
+  String get gwWorldAttach => '연결';
+
+  @override
+  String get gwWorldDetach => '연결 해제';
+
+  @override
+  String get gwWorldLinked => '연결됨';
+
+  @override
+  String get gwWorldMine => '내 프로젝트';
+
+  @override
+  String get gwWorldNone => '아직 설정이 없습니다';
+
+  @override
+  String get gwWorldStart => '인물이나 장소를 추가하거나 보관함에서 세계관 책을 연결하세요.';
+
+  @override
+  String get gwWorldViews => '카드 보기';
+
+  @override
+  String get gwWorldRows => '목록 및 일괄 작업';
+
+  @override
+  String get gwWorldType => '분류 관리';
+
+  @override
+  String get gwWorldEmpty => '보관함에 세계관 책이 없습니다';
+
+  @override
+  String get gwWorldPlayer => '플레이어로 지정';
+
+  @override
+  String get gwWorldNPC => '플레이어 지정 해제';
+
+  @override
+  String get gwWorldCastEmpty => '등록한 캐릭터나 개체가 없습니다';
+
+  @override
+  String get gwWorldLocalize => '프로젝트 항목으로 저장';
+
+  @override
+  String get gwWorldPin => '적용한 버전';
+
+  @override
+  String get gwWorldChanged => '원본 변경됨';
+
+  @override
+  String get gwWorldMissing => '원본 삭제됨. 프로젝트 사본 유지';
+
+  @override
+  String get gwWorldAdopt => '변경 적용';
+
+  @override
+  String get gwWorldConfirm => '선택한 항목을 삭제할까요?';
+
+  @override
+  String get gwWorldNoMatch => '일치 없음';
+
+  @override
+  String get gwWorldHit => '일치';
+
+  @override
+  String get gwWorldContext => '최근 본문 포함';
+
+  @override
+  String get gwWorldRecursive => '재귀 검색';
+
+  @override
+  String get gwWorldDepth => '검색 깊이';
+
+  @override
+  String get gwWorldBudget => '토큰 한도 · 0은 무제한';
+
+  @override
+  String get gwWorldInput => '행동을 입력해 어떤 설정이 활성화되는지 확인…';
+
+  @override
+  String get gwWorldTry => '텍스트 모험 미리보기';
+
+  @override
+  String get gwWorldTryHint => '로컬에서만 확인합니다. 모델을 호출하거나 저장하지 않습니다.';
+
+  @override
+  String get gwWorldTransfer => '대상 세계관 책 선택';
+
+  @override
+  String get gwWorldCopied => '보관함에 저장했습니다';
+
+  @override
+  String get gwWorldFileError => '세계관 책의 형식과 내용을 확인하세요.';
+
+  @override
+  String get gwWorldEditImage => '이미지 변경';
+
+  @override
+  String get gwWorldRemoveImage => '이미지 제거';
+
+  @override
+  String get gwWorldCreate => '이 책으로 게임 만들기';
+
+  @override
+  String get gwWorldBooks => '세계관 책';
+
+  @override
+  String get gwWorldNew => '세계관 책 만들기';
+
+  @override
+  String get gwWorldShowSource => '원본 보기';
+
+  @override
+  String get gwWorldGroup => '그룹 없음';
+
+  @override
+  String get gwWorldShelfHint => '제목 또는 항목 검색…';
+
+  @override
+  String get gwWorldCatalog => '보관함';
+
+  @override
+  String get gwWorldStored => '연결됨';
+
+  @override
+  String get gwWorldEntry => '설정 항목';
+
+  @override
+  String get gwWorldPicture => '프로젝트에서 이미지 선택';
+
+  @override
+  String get gwWorldBookTitle => '세계관 책 이름';
+
+  @override
+  String get gwWorldDraft => '이 프로젝트에 필요한 자료만 연결하세요.';
+
+  @override
+  String get gwWorldBrowse => '캐릭터와 개체 보관함 열기';
+
+  @override
+  String get gwWorldLocate => '보관함 열기';
+
+  @override
+  String get gwShelfCast => '캐릭터 및 개체 보관함';
+
+  @override
+  String get gwShelfCastNew => '새 캐릭터';
+
+  @override
+  String get gwShelfCastFile => '캐릭터 가져오기';
+
+  @override
+  String get gwShelfLoose => '공용 항목';
+
+  @override
+  String get gwShelfAudio => '오디오';
+
+  @override
+  String get gwShelfCastLinked => '연결된 캐릭터';
+
+  @override
+  String get gwShelfFolder => '새 폴더';
+
+  @override
+  String get gwShelfFolderName => '폴더 이름';
+
+  @override
+  String get gwShelfDescription => '소개';
+
+  @override
+  String get gwShelfPack => '전체 설정 팩';
+
+  @override
+  String get gwShelfExtra => '배경, 오디오 및 캐릭터 함께 관리';
+
+  @override
+  String get gwShelfRemove => '이 세계관 책을 삭제할까요?';
+
+  @override
+  String get gwShelfRemoveInfo =>
+      '항목은 공용 항목으로 이동하고 책의 미디어는 삭제됩니다. 게임에 연결된 복사본은 유지됩니다.';
+
+  @override
+  String get gwShelfPick => '게임에 연결';
+
+  @override
+  String get gwShelfUsed => '개 프로젝트에서 사용';
+
+  @override
+  String get gwShelfNoMatch => '일치하는 책이 없습니다';
+
+  @override
+  String get gwShelfDrop => '여기로 책 끌기';
+
+  @override
+  String get gwShelfMove => '폴더로 이동';
+
+  @override
+  String get gwShelfKeep => '캐릭터 및 개체 보관함에 저장';
+
+  @override
+  String get gwShelfIcon => '더 보기';
+
+  @override
+  String get gwShelfIntoGeneral => '공용 항목으로 이동';
+
+  @override
+  String get gwSoundAmbient => '반복 환경음';
+
+  @override
+  String get gwSoundShort => '장면 효과음';
+
+  @override
+  String get gwSoundLoop => '배경 음악';
+
+  @override
+  String get gwSoundLoad => '오디오 가져오기';
+
+  @override
+  String get gwSoundLookup => '오디오 검색…';
+
+  @override
+  String get gwSoundBase => '기본 음원';
+
+  @override
+  String get gwSoundCustom => '로컬 가져오기';
+
+  @override
+  String get gwSoundScope => '기본 음원은 모든 모험에서 사용할 수 있습니다. 로컬 음원은 이야기별로 설정합니다.';
+
+  @override
+  String get gwSoundUsed => '장면에 추가';
+
+  @override
+  String get gwSoundUse => '사용';
+
+  @override
+  String get gwSoundOff => '음소거';
+
+  @override
+  String get gwSoundOn => '음소거 해제';
+
+  @override
+  String get gwSoundPreview => '미리 듣기';
+
+  @override
+  String get gwSoundStop => '미리 듣기 중지';
+
+  @override
+  String get gwSoundEmpty => '아직 소리가 없습니다';
+
+  @override
+  String get gwSoundLess => '접기';
+
+  @override
+  String get gwSoundAll => '모두 보기';
+
+  @override
+  String get gwSoundAdd => '게임과 장면 선택';
+
+  @override
+  String get gwSoundNoGame => '공방에서 먼저 장면을 만들어 주세요.';
+
+  @override
+  String get gwSoundFailed => '오디오를 추가하지 못했습니다. 원본 파일을 확인하세요.';
+
+  @override
+  String get gwSoundAttached => '장면에 추가됨';
+
+  @override
+  String get gwSoundReady => '장면에 들어갈 때 한 번 재생';
+
+  @override
+  String get gwSoundReplace => '기존 트랙 교체';
+
+  @override
+  String get gwSoundTitle => '오디오 이름';
+
+  @override
+  String get gwSoundKind => '재생 방식';
+
+  @override
+  String get gwSoundNote => '메모 (선택)';
+
+  @override
+  String get gwSoundHint => '예시  등대 맨 위층의 빗소리';
+
+  @override
+  String get gwShelfExpand => '설정 팩으로 확장';
+
+  @override
+  String get gwShelfExpanded => '장면, 오디오 및 캐릭터 활성화';
+
+  @override
+  String get gwRoleBasics => '설정';
+
+  @override
+  String get gwRoleRules => '발동 조건';
+
+  @override
+  String get gwRoleArt => '그림';
+
+  @override
+  String get gwRoleProfile => '프로필';
+
+  @override
+  String get gwRoleIdentity => '신분 및 관계';
+
+  @override
+  String get gwRoleVoice => '말투';
+
+  @override
+  String get gwRoleLook => '외모 및 일러스트 설명';
+
+  @override
+  String get gwRolePlay => '역할 지침';
+
+  @override
+  String get gwRoleStore => '캐릭터 및 개체에도 저장';
+
+  @override
+  String get gwRoleCopy => '다른 프로젝트에도 쓸 수 있는 독립 프로필로 저장합니다.';
+
+  @override
+  String get gwRoleName => '예시  은우, 북쪽 등대';
+
+  @override
+  String get gwRoleArtNote => '설정 카드에 표시되며 게임 패키지에 포함됩니다.';
+
+  @override
+  String get gwActionBox => '행동 상자';
+
+  @override
+  String get gwActionOptions => '실행 방식';
+
+  @override
+  String get gwActionCommand => '대화 문구';
+
+  @override
+  String get gwActionExact => '전체 문장이 일치할 때만';
+
+  @override
+  String get gwActionBatch => '수량 지정 허용';
+
+  @override
+  String get gwActionBatchHelp => '증감과 시간이 수량에 비례합니다. 값 지정과 주사위는 함께 쓸 수 없습니다.';
+
+  @override
+  String get gwActionTimer => '예약 실행';
+
+  @override
+  String get gwActionMinute => '게임 내 몇 분째';
+
+  @override
+  String get gwActionTimerHelp => '해당 시각에 한 번 시도합니다. 이동과 시간 소모가 없는 동작만 가능합니다.';
+
+  @override
+  String get gwActionType => '문구 입력 또는 동작 선택';
+
+  @override
+  String get gwActionUnknown => '동작을 특정할 수 없습니다. 아래에서 선택하세요.';
+
+  @override
+  String get gwActionQuantity => '수량';
+
+  @override
+  String get gwActionApply => '실행 확인';
+
+  @override
+  String get gwFocusPanel => '메인 화면에 펼치기';
+
+  @override
+  String get gwUnfocusPanel => '패널 접기';
+
+  @override
+  String get gwPanelIcon => '패널 아이콘 변경';
+
+  @override
+  String get gwPanelOriginal => '프로젝트 아이콘 사용';
+
+  @override
+  String get gwPlayPause => '게임 일시정지';
+
+  @override
+  String get gwPlayResume => '계속 플레이';
+
+  @override
+  String get gwPlayLeave => '게임 나가기';
+
+  @override
+  String get gwPlaySafe => '진행 상황이 자동 저장되었습니다';
+
+  @override
+  String get gwPlayMemo => '저장 메모';
+
+  @override
+  String get gwActionHeld => '현재';
+
+  @override
+  String get rpCastEmpty => '아직 캐릭터나 소품이 없습니다';
+
+  @override
+  String get rpCastHint =>
+      '초상화와 스탠딩 일러스트를 설정하면 여러 이야기에서 캐릭터와 소품을 다시 사용할 수 있습니다.';
+
+  @override
+  String get rpStCard => '태번 카드 가져오기';
+
+  @override
+  String get rpStPreset => '태번 프리셋 가져오기';
+
+  @override
+  String rpOpenerCount(Object count) {
+    return '도입부 $count개';
+  }
+
+  @override
+  String get rpStatusPrompt => '상태창 프롬프트';
+
+  @override
+  String get rpPresetModules => '프롬프트 모듈 설정';
+
+  @override
+  String rpModuleCount(Object count) {
+    return '모듈 $count';
+  }
+
+  @override
+  String get rpNeedModel => '먼저 Pi 모델을 설정하세요';
+
+  @override
+  String get rpImportStory => '이야기 또는 텍스트 가져오기';
+
+  @override
+  String get rpImportStoryHint => '기존 이야기 열기 또는 TXT, Markdown으로 표준 RP 시작';
+
+  @override
+  String get rpInvalidStory => '가져올 이야기 내용이 없습니다. 파일 형식을 확인하세요.';
+
+  @override
+  String rpOmittedAssets(Object count) {
+    return '리소스 $count개를 파일에 넣지 못했습니다';
+  }
+
+  @override
+  String rpMissingAssets(Object count) {
+    return '리소스 $count개를 복원하지 못했습니다';
+  }
+
+  @override
+  String get rpAssetLimit =>
+      '파일이 없거나 손상 또는 용량 초과일 수 있습니다. 본문은 유지됩니다. 파일당 12 MB, 전체 40 MB까지 지원합니다.';
+
+  @override
+  String get rpBranchShare => '이 경로에서 추가한 기능에 이 값 공유';
+
+  @override
+  String get rpBranchNew => '새 기능 의뢰';
+
+  @override
+  String get rpBranchTitle => '진행자의 제안';
+
+  @override
+  String get rpBranchDecline => '거절';
+
+  @override
+  String get rpBranchPrompt => '이 경로에 어떤 기능을 추가할까요?';
+
+  @override
+  String get rpBranchContext => '위 요청과 아래 수치만 전송합니다';
+
+  @override
+  String get rpBranchPrivate => '요청만 전송합니다. 대화와 프로젝트 파일은 포함하지 않습니다.';
+
+  @override
+  String get rpBranchCost =>
+      '모델 요청 1회, 요금은 제공업체 기준입니다. 적용 전에는 진행 상황이 바뀌지 않습니다.';
+
+  @override
+  String get rpBranchApprove => '이번만 허용';
+
+  @override
+  String get rpBranchWaiting => '설계 및 검토 중…';
+
+  @override
+  String get rpBranchInvalid =>
+      '검증을 통과하지 못했습니다. 요청을 수정한 후 다시 시도하세요. 진행 상황은 그대로입니다.';
+
+  @override
+  String get rpBranchFailed =>
+      '의뢰하지 못했습니다. 연결을 확인하거나 모델을 변경하세요. 진행 상황은 그대로입니다.';
+
+  @override
+  String get rpBranchReview =>
+      '미리보기는 저장되지 않습니다. 이 경로에만 적용되며 세계선에서 현재 시점으로 돌아올 수 있습니다.';
+
+  @override
+  String get rpBranchApply => '이 경로에 적용';
+
+  @override
+  String get rpBranchLive => '경로 미리보기';
+
+  @override
+  String get rpBranchNoModel => '설정 → 모델과 API에서 모델을 추가하세요.';
+
+  @override
+  String get gwUnreadableProjects => '일부 초안을 열 수 없습니다';
+
+  @override
+  String get gwUnreadableDetail =>
+      '아래 프로젝트의 원본 기록은 보존됩니다. ID를 복사해 백업과 대조하세요. 다른 프로젝트는 계속 편집할 수 있습니다.';
+
+  @override
+  String get wlVisited => '세계선 지점';
+
+  @override
+  String get wlEndings => '찾은 결말';
+
+  @override
+  String get wlViewHistory => '세계선 및 저장';
+
+  @override
+  String get wlViewStory => '원래 대화로 돌아가기';
+
+  @override
+  String get wlPlayingOn => '현재 저장';
+
+  @override
+  String get wlNewOn => '새 게임';
+
+  @override
+  String get wlLastVisit => '마지막 위치';
+
+  @override
+  String get wlVisitedPictures => '삽화';
+
+  @override
+  String get gwSecretEnd => '숨겨진 결말';
+
+  @override
+  String get gwSecretEndHint => '발견할 때까지 전체 결말 수 숨기기';
+
+  @override
+  String get gwStatLinks => '연결된 규칙';
+
+  @override
+  String get gwPanelPreview => '패널 미리 보기';
+
+  @override
+  String get gwPanelInitial => '시작 값 조정';
+
+  @override
+  String get gwGoToPanel => '패널 편집';
+
+  @override
+  String get gwOpenBounds => '제한 없음';
+
+  @override
+  String get gwInitialStats => '시작 수치';
+
+  @override
+  String get wlWorldlineBusy => '현재 턴이 끝난 후 세계선을 열어 주세요';
+
+  @override
+  String get gwFirstIdea => '무엇부터 시작할까요?';
+
+  @override
+  String get gwDraftWorldHint => '인물 관계와 세계 규칙';
+
+  @override
+  String get gwDraftWorldAsk =>
+      '배경과 인물 두 명, 이들의 관계를 바꾸는 세계 규칙 한 가지를 함께 정해 봐요. 항목을 추가하기 전에 먼저 이야기해요.';
+
+  @override
+  String get gwDraftShop => '상점 만들기';
+
+  @override
+  String get gwDraftShopHint => '상품, 재고와 거래';
+
+  @override
+  String get gwDraftShopAsk =>
+      '실제로 거래할 수 있는 상점을 만들어 주세요. 제작 화면에서 상품 이미지, 가격, 재고, 판매 여부를 조절하고 구매한 상품은 플레이어의 가방에 표시해 주세요.';
+
+  @override
+  String get gwDraftSide => '사이드바 만들기';
+
+  @override
+  String get gwDraftSideHint => '필요할 때 상태 표시';
+
+  @override
+  String get gwDraftSideAsk =>
+      '플레이 중 접을 수 있는 사이드바를 함께 설계해요. 가장 자주 확인할 정보를 먼저 정하고 배치와 조작을 설계해 주세요.';
+
+  @override
+  String get roleSetLead => '주인공 지정';
+
+  @override
+  String get roleJoin => '이야기에 추가';
+
+  @override
+  String get roleJoined => '출연 중';
+
+  @override
+  String get roleCast => '캐릭터';
+
+  @override
+  String get roleCharacter => '캐릭터';
+
+  @override
+  String get roleProps => '사물/소품';
+
+  @override
+  String get roleEntered => '등장 중';
+
+  @override
+  String get rolePortraits => '일러스트 있음';
+
+  @override
+  String get roleSearch => '이름, 소개 또는 무대 ID 검색';
+
+  @override
+  String get roleFindNone => '일치하는 캐릭터 또는 사물이 없습니다';
+
+  @override
+  String get rolePOV => '주인공 시점';
+
+  @override
+  String get roleDelete => '라이브러리에서 삭제할까요?';
+
+  @override
+  String get roleDeleteHint => '연결된 이야기와 설정집에서도 연결이 해제됩니다.';
+
+  @override
+  String get roleActive => '현재 이야기';
+
+  @override
+  String get roleOpen => '이야기로';
+
+  @override
+  String get roleNoCast => '출연 캐릭터 없음';
+
+  @override
+  String get roleNoLead => '주인공 없음';
+
+  @override
+  String get roleLead => '주인공';
+
+  @override
+  String get roleOthers => '출연';
+
+  @override
+  String get rolePack => '캐릭터 내보내기';
+
+  @override
+  String get roleResize => '드래그로 너비 조절, 두 번 클릭하여 초기화';
+
+  @override
+  String get roleIdentity => '프로필';
+
+  @override
+  String get roleStage => '무대와 대사';
+
+  @override
+  String get rolePicture => '아바타';
+
+  @override
+  String get roleInitial => '첫 글자';
+
+  @override
+  String get roleChangePicture => '이미지 선택';
+
+  @override
+  String get roleFromSprite => '일러스트 사용';
+
+  @override
+  String get roleReframe => '조절';
+
+  @override
+  String get roleArt => '일러스트';
+
+  @override
+  String get roleStageId => '무대 ID';
+
+  @override
+  String get roleAuto => '자동';
+
+  @override
+  String get roleKind => '종류';
+
+  @override
+  String get roleNewDefault => '새 이야기의 기본 주인공';
+
+  @override
+  String get roleShort => '한 줄 소개';
+
+  @override
+  String get roleBriefHint => '카드와 목록에 표시';
+
+  @override
+  String get roleProfile => '캐릭터 정보';
+
+  @override
+  String get roleProfileHint => '외모, 성격, 경험과 소지품';
+
+  @override
+  String get rolePOVHint => '주인공일 때만 적용';
+
+  @override
+  String get rolePOVExample => '내가 본 것을 2인칭으로 묘사하고 선택은 나에게 맡겨 주세요.';
+
+  @override
+  String get roleColor => '대사 색상';
+
+  @override
+  String get roleNameplate => '이름표';
+
+  @override
+  String get roleNameplateHint => '메인 채널 · 관제사';
+
+  @override
+  String get roleFixedArt => '삽화 외형 태그';
+
+  @override
+  String get roleFixedHint => '여러 삽화에서 유지할 특징';
+
+  @override
+  String get rolePreview => '일러스트 미리보기';
+
+  @override
+  String get roleBackClear => '투명';
+
+  @override
+  String get roleBackDark => '무대';
+
+  @override
+  String get roleBust => '흉상';
+
+  @override
+  String get roleBustFocus => '초점';
+
+  @override
+  String get roleBustZoom => '확대';
+
+  @override
+  String get rolePreviewAvatar => '아바타 미리보기';
+
+  @override
+  String get roleNoArt => '일러스트 없음';
+
+  @override
+  String get roleImport => '일러스트 추가';
+
+  @override
+  String get roleSlots => '기본 위치';
+
+  @override
+  String get roleArtSize => '크기';
+
+  @override
+  String get roleFlip => '좌우 반전';
+
+  @override
+  String get roleFlipped => '반전됨';
+
+  @override
+  String get roleProp => '일반';
+
+  @override
+  String get roleGiant => '와이드';
+
+  @override
+  String get roleVariants => '상태와 소재';
+
+  @override
+  String get roleLayers => '레이어';
+
+  @override
+  String get roleFlats => '단일 이미지';
+
+  @override
+  String get roleBodyLayers => '포즈 · 1:1 기본';
+
+  @override
+  String get roleKeepCanvas => '캔버스와 위치 유지';
+
+  @override
+  String get roleAddPose => '포즈 추가';
+
+  @override
+  String get roleFaceLayers => '표정';
+
+  @override
+  String get roleFaceHint => '포즈별 교체 가능';
+
+  @override
+  String get roleAddFace => '표정 추가';
+
+  @override
+  String get roleTrim => '투명 여백 자동 제거';
+
+  @override
+  String get roleEditCue => '이미지를 골라 조건 편집';
+
+  @override
+  String get roleAddArt => '이미지 추가';
+
+  @override
+  String get rolePose => '포즈';
+
+  @override
+  String get roleFace => '표정';
+
+  @override
+  String get roleLook => '상태';
+
+  @override
+  String get roleCalm => '차분';
+
+  @override
+  String get roleReplaceHead => '전용 이미지 교체';
+
+  @override
+  String get roleAddHead => '전용 이미지 지정';
+
+  @override
+  String get roleClearHead => '전용 이미지 해제';
+
+  @override
+  String get roleOwn => '전용';
+
+  @override
+  String get roleStateKey => '상태 키';
+
+  @override
+  String get roleLabel => '표시 이름';
+
+  @override
+  String get roleWhen => '전환 조건';
+
+  @override
+  String get roleWhenHint => '예를 들어 익숙한 목소리가 들릴 때';
+
+  @override
+  String get roleCue => '연출 메모';
+
+  @override
+  String get roleClearSlot => '다시 누르면 해제';
+
+  @override
+  String get roleCrop => '아바타 구도 조절';
+
+  @override
+  String get roleCropHint => '드래그로 이동하고 휠로 확대하세요.';
+
+  @override
+  String get roleCardAvatar => '카드';
+
+  @override
+  String get roleSmallAvatar => '사이드바';
+
+  @override
+  String get roleUseCrop => '적용';
+
+  @override
+  String get roleMirrored => '반전';
+
+  @override
+  String roleStacked(int pose, int face) {
+    return '레이어 · $pose × $face';
+  }
+
+  @override
+  String roleFlatCount(int count) {
+    return '단일 이미지 · $count';
+  }
+
+  @override
+  String get roleAnchorLT => '좌상';
+
+  @override
+  String get roleAnchorLM => '좌중';
+
+  @override
+  String get roleAnchorLB => '좌하';
+
+  @override
+  String get roleAnchorRT => '우상';
+
+  @override
+  String get roleAnchorRM => '우중';
+
+  @override
+  String get roleAnchorRB => '우하';
+
+  @override
+  String get roleAnchorMid => '중앙';
+
+  @override
+  String get rpMixerTitle => '사운드';
+
+  @override
+  String get rpFadeAudio => '모두 페이드아웃';
+
+  @override
+  String get rpAudioDesk => '음원 관리';
+
+  @override
+  String get rpAmbience => '환경음';
+
+  @override
+  String get rpEffects => '효과음';
+
+  @override
+  String get rpStopSound => '재생 중지';
+
+  @override
+  String get rpAudioTracks => '이야기';
+
+  @override
+  String get rpSoundStack => '환경음에 추가';
+
+  @override
+  String get rpSoundEdit => '사용 메모';
+
+  @override
+  String get rpSoundHint => '이 소리를 사용할 때';
+
+  @override
+  String get rpRemoveTrack => '이 소리를 삭제할까요?';
+
+  @override
+  String get rpFilterNatural => '원음';
+
+  @override
+  String get rpFilterSoft => '문 너머';
+
+  @override
+  String get rpFilterRadio => '무전';
+
+  @override
+  String get rpFilterEcho => '메아리';
+
+  @override
+  String get rpAmbNature => '자연·날씨';
+
+  @override
+  String get rpAmbIndoor => '실내·판타지';
+
+  @override
+  String get rpAmbCity => '도시·교통';
+
+  @override
+  String get rpAmbTension => '미스터리·SF';
+
+  @override
+  String get rpFxRoom => '문·발걸음';
+
+  @override
+  String get rpFxItems => '단서·도구';
+
+  @override
+  String get rpFxHaunt => '공포·괴이';
+
+  @override
+  String get rpFxAction => '전투·황야';
+
+  @override
+  String get rpFxTech => '기술·일상';
+
+  @override
+  String get rpFxCheck => '판정·이벤트';
+
+  @override
+  String rpTrackCount(int count) {
+    return '트랙 $count개';
+  }
+
+  @override
+  String get rpAudioBase => '기본 음원';
+
+  @override
+  String get rpAudioTint => '음색';
+
+  @override
+  String get rpAudioLocal => '현재 이야기';
+
+  @override
+  String get rpAudioUse => '배경 음악 재생';
+
+  @override
+  String get rpStageTitle => '연출 무대';
+
+  @override
+  String rpStageContents(int cast, int pictures) {
+    return '개체 $cast개 · 배경 $pictures개';
+  }
+
+  @override
+  String get rpStageClear => '무대 비우기';
+
+  @override
+  String get rpStageGallery => '장면 갤러리';
+
+  @override
+  String get rpStageAssets => '캐릭터 보관함';
+
+  @override
+  String get rpCastManage => '관리';
+
+  @override
+  String get rpCastPlain => '텍스트 프로필';
+
+  @override
+  String get rpStageOut => '퇴장';
+
+  @override
+  String get rpStageShow => '무대에 표시';
+
+  @override
+  String get rpStageLive => '출연 중';
+
+  @override
+  String get rpStageProps => '소품';
+
+  @override
+  String get rpStageSets => '배경';
+
+  @override
+  String get rpStageNewProp => '소품 추가';
+
+  @override
+  String get rpStageNewPerson => '캐릭터 추가';
+
+  @override
+  String get rpStageLiveFx => '미리보기';
+
+  @override
+  String get rpStageReveal => '모습 드러내기';
+
+  @override
+  String get rpStageLook => '표현';
+
+  @override
+  String get rpStageEffect => '동작';
+
+  @override
+  String get rpStyleNatural => '원본';
+
+  @override
+  String get rpStyleSilhouette => '실루엣';
+
+  @override
+  String get rpStyleComms => '통신';
+
+  @override
+  String get rpStyleGlitch => '왜곡';
+
+  @override
+  String get rpStyleMemory => '회상';
+
+  @override
+  String get rpStyleLight => '역광';
+
+  @override
+  String get rpFxRecoil => '젖히기';
+
+  @override
+  String get rpFxNod => '끄덕임';
+
+  @override
+  String get rpFxTense => '떨림';
+
+  @override
+  String get rpFxLoom => '다가오기';
+
+  @override
+  String get rpFxHit => '번쩍임';
+
+  @override
+  String get rpFxStartle => '놀람';
+
+  @override
+  String get rpFxFlash => '등장';
+
+  @override
+  String get rpFxVanish => '사라짐';
+
+  @override
+  String get rpStageFade => '페이드인';
+
+  @override
+  String get rpStageBlack => '암전';
+
+  @override
+  String get rpStageBlur => '흐리게';
+
+  @override
+  String get rpStageSharp => '흐림 해제';
+
+  @override
+  String get rpStageHide => '현재 배경 숨기기';
+
+  @override
+  String get rpStageImport => '배경 가져오기';
+
+  @override
+  String get rpStageLabel => '이름';
+
+  @override
+  String get rpStageSceneName => '장면 이름';
+
+  @override
+  String get rpStageMood => '분위기 메모';
+
+  @override
+  String get rpStageMoodHint => '한밤중의 복도, 깜박이는 빨간 불';
+
+  @override
+  String get rpStageBind => '레이어 일러스트';
+
+  @override
+  String get rpStageBindHint => '몸과 표정은 같은 크기의 투명 캔버스를 사용해야 위치가 맞습니다.';
+
+  @override
+  String get rpStageCreation => '생성 후 편집';
+
+  @override
+  String get rpStageEmptyArt => '이미지 없음';
+
+  @override
+  String get rpStageImportImage => '이미지 선택';
+
+  @override
+  String get rpStageRemove => '이 이야기에서 삭제할까요?';
+
+  @override
+  String get rpStageEdit => '편집 및 이미지 가져오기';
+
+  @override
+  String get rpStageFilters => '분류';
+
+  @override
+  String get rpStageCastFrom => '보관함에서 선택';
+
+  @override
+  String get rpStageAssetId => '상태 ID';
+
+  @override
+  String get rpStageAssetNote => '전환 조건';
+
+  @override
+  String get rpStageTarget => '대상';
+
+  @override
+  String get gwDirectorHost => '진행과 결말';
+
+  @override
+  String get gwDirectorActors => '현장 목격자';
+
+  @override
+  String get gwDirectorWho => '목격자의 이름을 적거나 비워 두면 진행자가 판단합니다';
+
+  @override
+  String get gwDirectorLimit => '수치 조건';
+
+  @override
+  String get gwDirectorAddLimit => '수치 조건 추가';
+
+  @override
+  String get gwDirectorTrigger => '발동 문구';
+
+  @override
+  String get gwDirectorNoEnd => '비워 두면 결말을 지정하지 않습니다';
+
+  @override
+  String get gwDirectorPlan => '예를 들어 관리인이 결근한 저우의 대타를 구합니다.';
+
+  @override
+  String get gwDirectorNotice => '예를 들어 문틈으로 쪽지가 들어옵니다.';
+
+  @override
+  String get gwDirectorLimitsHelp => '조건마다 한쪽 이상 입력하고 최솟값이 최댓값을 넘지 않도록 하세요.';
+
+  @override
+  String get gwRuleRange => '최솟값은 최댓값보다 클 수 없습니다';
+
+  @override
+  String get gwBackdropGuide =>
+      '그림을 눌러 읽기 화면을 미리 보세요. 장면 태그를 복사해 이야기에서 쓸 수 있습니다.';
+
+  @override
+  String get gwBackdropImport => '배경 가져오기';
+
+  @override
+  String get gwBackdropEmpty => '장면 배경 없음';
+
+  @override
+  String get gwBackdropFirst => '가로 그림을 가져와 글과 함께 확인하세요.';
+
+  @override
+  String get gwBackdropNote => '진행자에게 줄 장면 전환 힌트';
+
+  @override
+  String get gwBackdropHint => '분위기나 이 장면으로 바꿀 때를 적어 주세요';
+
+  @override
+  String get gwBackdropEdit => '배경 편집';
+
+  @override
+  String get gwBackdropPreview => '읽기 미리보기';
+
+  @override
+  String get gwBackdropTag => '장면 태그 복사';
+
+  @override
+  String get gwAssetCopied => '태그를 복사했습니다';
+
+  @override
+  String get gwBackdropDefault => '시작 배경';
+
+  @override
+  String get gwBackdropClear => '시작 배경 해제';
+
+  @override
+  String get gwBackdropDim => '어둡기';
+
+  @override
+  String get gwBackdropBlur => '흐림';
+
+  @override
+  String get gwBackdropText => '미리 볼 글';
+
+  @override
+  String get gwBackdropLookup => '배경 이름이나 메모 검색…';
+
+  @override
+  String get gwBackdropMissing => '배경 그림을 찾을 수 없습니다';
+
+  @override
+  String get gwBackdropNoteEmpty => '여기서 이야기가 시작된다.';
+
+  @override
+  String get gwAssetUnfile => '여기에 놓아 폴더에서 꺼내기';
+
+  @override
+  String get gwAssetNoMatch => '일치하는 자료 없음';
+
+  @override
+  String get gwAudioModified => '수정됨';
+
+  @override
+  String get gwAudioUser => '내 오디오';
+
+  @override
+  String get gwAudioReplace => '파일 교체';
+
+  @override
+  String get gwAudioReplaced => '교체됨';
+
+  @override
+  String get gwAudioRestore => '기본값 복원';
+
+  @override
+  String get gwAudioRestoreRemoved => '숨긴 트랙 복원';
+
+  @override
+  String get gwAudioDb => '게인';
+
+  @override
+  String get gwAudioNormalize => '음량 정규화';
+
+  @override
+  String get gwAudioNormalizeHint =>
+      '재생과 미리듣기에서는 환경음을 −18 dBFS로, 음악과 효과음을 −15 dBFS로 맞춘 후 게인을 적용합니다.';
+
+  @override
+  String get gwAudioSource => '원본';
+
+  @override
+  String get gwAudioCopyTag => '태그 복사';
+
+  @override
+  String get gwAudioHide => '목록에서 숨기기';
+
+  @override
+  String get gwAudioPreviewing => '미리 듣는 중';
+
+  @override
+  String get gwAudioNote => '재생 힌트';
+
+  @override
+  String get gwAssetCastHint => '연결한 이야기에 이 인물의 초상화와 프로필을 사용합니다.';
+
+  @override
+  String get gwAssetCastEmpty => '인물 보관함에 인물을 만들면 여기서 연결할 수 있습니다.';
+
+  @override
+  String get gwAssetCastImages => '표정 이미지';
+
+  @override
+  String get gwAssetCastPlain => '글만';
+
+  @override
+  String get gwAssetLinked => '연결됨';
+
+  @override
+  String get gwAssetLink => '연결';
+
+  @override
+  String get gwAssetView => '보기';
+
+  @override
+  String get gwAssetRemoveInfo => '자료실에서 파일을 삭제합니다. 게임에 복사한 자료는 유지됩니다.';
+
+  @override
+  String get gwAssetImported => '가져왔습니다';
+
+  @override
+  String get gwAssetRestored => '기본 소리로 되돌렸습니다';
+
+  @override
+  String get gwAssetUnhidden => '숨긴 소리를 복원했습니다';
+
+  @override
+  String get gwAssetRefreshed => '디스크에서 자료를 다시 불러왔습니다';
+
+  @override
+  String get gwAssetSwapError => '파일을 교체할 수 없습니다';
+
+  @override
+  String get gwAssetImportError => '가져올 수 없습니다';
+
+  @override
+  String get gwAudioChange => '소리 파일을 교체했습니다';
+
+  @override
+  String get gwArtUnkeep => '이번 제출에서 제외';
+
+  @override
+  String get rpLineContinue => '여기서 계속';
+
+  @override
+  String get rpLineCurrent => '현재 위치';
+
+  @override
+  String get rpLineReadonly => '보기 전용';
+
+  @override
+  String get rpLineMissing => '이 시점으로 돌아갈 수 없습니다. 현재 진행 상황이 유지됩니다.';
+
+  @override
+  String get rpLineAll => '모든 기록';
+
+  @override
+  String get rpLineMarked => '표시한 기록';
+
+  @override
+  String get rpLineSearch => '본문, 경로, 메모 검색';
+
+  @override
+  String get rpLineNoMatch => '일치하는 기록 없음';
+
+  @override
+  String get rpLineAction => '플레이어 행동';
+
+  @override
+  String get rpLineCompare => '비교';
+
+  @override
+  String get rpLineCompareEnd => '비교 종료';
+
+  @override
+  String get rpLineAlbum => '갤러리';
+
+  @override
+  String get rpLineEmptyAlbum => '아직 삽화가 없습니다';
+
+  @override
+  String get rpLineProse => '본문으로 돌아가기';
+
+  @override
+  String get gwWorkshop => '게임 공방';
+
+  @override
+  String get gwWriting => '스토리 공방';
+
+  @override
+  String get gwAssets => '공용 소재';
+
+  @override
+  String get gwNew => '새 프로젝트';
+
+  @override
+  String get gwAddPage => '페이지 추가';
+
+  @override
+  String get gwScene => '장면';
+
+  @override
+  String get gwSceneName => '장면 이름';
+
+  @override
+  String get gwEntry => '시작';
+
+  @override
+  String get gwMakeEntry => '시작으로 설정';
+
+  @override
+  String get gwBody => '이 장면에서 무엇이 보이나요?';
+
+  @override
+  String get gwTitle => '작품 이름';
+
+  @override
+  String get gwSummary => '작품 소개';
+
+  @override
+  String get gwNext => '목적지';
+
+  @override
+  String get gwChoice => '선택지 추가';
+
+  @override
+  String get gwAction => '플레이어 선택';
+
+  @override
+  String get gwNotes => '개인 자료';
+
+  @override
+  String get gwPrivate => '제작자 전용';
+
+  @override
+  String get gwPreview => '테스트 플레이';
+
+  @override
+  String get gwPublish => '라이브러리 업데이트';
+
+  @override
+  String get gwReleased => '라이브러리에 추가됨';
+
+  @override
+  String get gwEdit => '공방으로';
+
+  @override
+  String get gwStart => '플레이';
+
+  @override
+  String get gwRestart => '새 게임';
+
+  @override
+  String get gwSaved => '저장됨';
+
+  @override
+  String get gwProblem => '제목, 장면, 선택지와 목적지를 채워 주세요';
+
+  @override
+  String get gwConflict => '프로젝트가 변경되었습니다. 다시 열어 주세요';
+
+  @override
+  String get gwEnd => '결말';
+
+  @override
+  String get gwWorlds => '세계선';
+
+  @override
+  String get gwEmptyHint => '장면을 추가하거나 아이디어를 적어 보세요.';
+
+  @override
+  String get gwUnlink => '먼저 이 장면의 연결을 해제하세요';
+
+  @override
+  String get gwConfirm => '삭제 확인';
+
+  @override
+  String get gwSaves => '저장 기록';
+
+  @override
+  String get gwMemo => '저장 메모';
+
+  @override
+  String get wlBooks => '내 책장';
+
+  @override
+  String get wlGames => '게임 라이브러리';
+
+  @override
+  String get wlCharacters => '캐릭터와 개체';
+
+  @override
+  String get wlPublish => '책장에 추가 또는 업데이트';
+
+  @override
+  String get wlPublished => '책장을 업데이트했습니다';
+
+  @override
+  String get wlPublishError => '본문과 폴더를 확인해 주세요';
+
+  @override
+  String get wlSaveFirst => '먼저 변경 사항을 저장하세요';
+
+  @override
+  String get wlUnavailable => '원본 폴더를 확인하세요';
+
+  @override
+  String get wlOpenSource => '원고 열기';
+
+  @override
+  String get wlEmptyBooks => '‘책 내보내기’ 메뉴에서 ‘책장에 추가 또는 업데이트’를 선택하세요.';
+
+  @override
+  String get wlEmptyGames => '대화를 시작하거나 기존 모험을 열어 보세요.';
+
+  @override
+  String get wlAll => '모두';
+
+  @override
+  String get wlFavorites => '즐겨찾기';
+
+  @override
+  String get wlUnfavorite => '즐겨찾기 해제';
+
+  @override
+  String get wlHidden => '숨김';
+
+  @override
+  String get wlRestore => '복원';
+
+  @override
+  String get wlRemove => '서가에서 숨기기';
+
+  @override
+  String get wlSearch => '작품 검색';
+
+  @override
+  String get wlNoMatch => '일치하는 작품이 없습니다';
+
+  @override
+  String get wlRecent => '최근 열어본 순';
+
+  @override
+  String get wlTitle => '제목순';
+
+  @override
+  String get wlDensity => '표시 밀도';
+
+  @override
+  String get wlSpines => '책등';
+
+  @override
+  String get wlCovers => '표지';
+
+  @override
+  String get wlGroup => '그룹';
+
+  @override
+  String get wlUngrouped => '미분류';
+
+  @override
+  String get wlRead => '읽기 시작';
+
+  @override
+  String get wlResume => '이어서 읽기';
+
+  @override
+  String get wlLocate => '목차에서 장을 다시 선택하세요';
+
+  @override
+  String get wlToc => '목차';
+
+  @override
+  String get wlMark => '책갈피 추가';
+
+  @override
+  String get wlUnmark => '책갈피 삭제';
+
+  @override
+  String get wlMarks => '책갈피';
+
+  @override
+  String get wlPaperTitle => '종이';
+
+  @override
+  String get wlWhite => '미색';
+
+  @override
+  String get wlTea => '갈색';
+
+  @override
+  String get wlNight => '먹색';
+
+  @override
+  String get wlParchment => '양피지';
+
+  @override
+  String get wlRice => '화선지';
+
+  @override
+  String get wlCarbon => '목탄지';
+
+  @override
+  String get wlSample => '산월';
+
+  @override
+  String get wlFindChapter => '장 찾기';
+
+  @override
+  String get wsWhole => '전체 작업 공간';
+
+  @override
+  String get wsBackScope => '작업 공간으로';
+
+  @override
+  String get wsSwitchScope => '집필 범위';
+
+  @override
+  String wsBookCount(int count) {
+    return '작품 $count개';
+  }
+
+  @override
+  String get wsChooseSave => '저장 위치 선택';
+
+  @override
+  String get wsSharedNotes => '공유 메모';
+
+  @override
+  String get wsProgress => '작업 과정';
+
+  @override
+  String get wsReads => '원고 및 목차 확인';
+
+  @override
+  String get wsCheckSources => '자료 확인';
+
+  @override
+  String get wsDetails => '인수';
+
+  @override
+  String get wsOutput => '결과';
+
+  @override
+  String wsBadArg(String field) {
+    return '알 수 없는 인수 $field';
+  }
+
+  @override
+  String get wsProcessRetry => '실패한 단계 다시 확인';
+
+  @override
+  String get wsRetryRequest =>
+      '실패한 호출의 인수나 경로를 수정하고 중복 쓰기 없이 실패한 단계만 다시 시도하세요.';
+
+  @override
+  String get wsProcessThought => '생각 과정';
+
+  @override
+  String wsNestedCalls(int count) {
+    return '호출 $count회';
+  }
+
+  @override
+  String get wlPaper => '용지 변경';
+
+  @override
+  String get wlLarger => '글자 확대';
+
+  @override
+  String get wlSmaller => '글자 축소';
+
+  @override
+  String get wlPrevious => '이전 장';
+
+  @override
+  String get wlNext => '다음 장';
+
+  @override
+  String get wlBack => '뒤로';
+
+  @override
+  String get wlClose => '닫기';
+
+  @override
+  String get wlRP => '표준 RP';
+
+  @override
+  String get wlNewAdventure => '새 모험';
+
+  @override
+  String get wlContinue => '계속 플레이';
+
+  @override
+  String get wlArchives => '모험 기록';
+
+  @override
+  String get wlResetCover => '기본 표지로 복원';
+
+  @override
+  String get wlDesign => '표지 디자인';
+
+  @override
+  String get wlBanner => '배너';
+
+  @override
+  String get wlLogo => '로고';
+
+  @override
+  String get wlOverlay => '제목과 장식 표시';
+
+  @override
+  String get wlInvalidImage => '이미지를 읽을 수 없습니다';
+
+  @override
+  String get wlReady => '완료';
+
+  @override
+  String get csWord => '자';
+
+  @override
+  String get csTurn => '턴';
+
+  @override
+  String get csBook => '편';
+
+  @override
+  String get csChapter => '장';
+
+  @override
+  String get csDaysUnit => '일';
+
+  @override
+  String get csBranch => '개';
+
+  @override
+  String csBranchCount(int count) {
+    return '분기 $count개';
+  }
+
+  @override
+  String get csWritingAverage => '집필일 평균';
+
+  @override
+  String get csGameAverage => '플레이일 평균';
+
+  @override
+  String csNew(String month) {
+    return '$month 추가';
+  }
+
+  @override
+  String get csComplete => '완성 챕터';
+
+  @override
+  String get csLongest => '최장';
+
+  @override
+  String get csCount => '활동 횟수';
+
+  @override
+  String get csHigh => '피크 시간';
+
+  @override
+  String get csWritingDays => '집필 일수';
+
+  @override
+  String get csGameDays => '모험 일수';
+
+  @override
+  String get csViewAll => '모두 보기';
+
+  @override
+  String get csTotal => '총 사용량';
+
+  @override
+  String get csDistribution => '토큰 분포';
+
+  @override
+  String get csStart => '시작';
+
+  @override
+  String get csLast => '최근';
+
+  @override
+  String get csAverage => '평균';
+
+  @override
+  String get csYear => '년';
+
+  @override
+  String get csChartWords => '글자 수';
+
+  @override
+  String get csMonthSuffix => '월';
+
+  @override
+  String get csStoryCount => '이야기';
+
+  @override
+  String get csPlay => '플레이';
+
+  @override
+  String get csSessions => '같은 시간대에 같은 이야기의 턴을 하나로 합칩니다.';
+
+  @override
+  String get csTitle => '창작 통계';
+
+  @override
+  String get csOverview => '개요';
+
+  @override
+  String get csWriting => '집필';
+
+  @override
+  String get csGame => '모험';
+
+  @override
+  String get csExportBook => '책 내보내기';
+
+  @override
+  String get csOpenDir => '폴더 열기';
+
+  @override
+  String get csExternal => '외부 협업';
+
+  @override
+  String get csSync => '새 자료 동기화';
+
+  @override
+  String get csSynced => '사이드바에 추가됨';
+
+  @override
+  String get csNone => '새 자료 없음';
+
+  @override
+  String get csSyncHint => '기존 그룹과 순서를 유지하고 아래 파일만 추가합니다.';
+
+  @override
+  String get csAbout => '집계 기준';
+
+  @override
+  String get csHelp =>
+      '본문 총량에는 NAI 이어쓰기가 포함됩니다. 첫 스캔부터 확인한 날짜에 순증가한 글자만 기록하며 삭제해도 지난 기록이 유지됩니다. 모험은 저장된 모델 응답과 확정된 게임 행동을 셉니다. 분기 전 공통 내용은 한 번만 세고 응답 전환, 불러오기, 시험 플레이, 시뮬레이션은 제외합니다. 평균 길이는 모델 응답만으로 계산합니다. 사용량은 재시도를 포함해 Pi가 보고한 값이며 빈칸은 미보고입니다. 지연 시간은 응답 시작부터 첫 본문까지입니다.';
+
+  @override
+  String get csSince => '집필 기록 시작';
+
+  @override
+  String get csMissing => '사용할 수 없는 폴더 제외';
+
+  @override
+  String get csEmpty => '기록 없음';
+
+  @override
+  String get csPlate => '장서표';
+
+  @override
+  String get csAnnual => '올해의 장서표';
+
+  @override
+  String get csGold => '금빛 밤';
+
+  @override
+  String get csPaper => '종이 산';
+
+  @override
+  String get csBlue => '쪽빛 하늘';
+
+  @override
+  String get csSave => '이미지 저장';
+
+  @override
+  String get csSaved => '저장됨';
+
+  @override
+  String get csCsv => '일별 CSV 내보내기';
+
+  @override
+  String get csWords => '전체 글자 수';
+
+  @override
+  String get csAdded => '추가 글자 수';
+
+  @override
+  String get csBooks => '작품';
+
+  @override
+  String get csGames => '모험 이야기';
+
+  @override
+  String get csTurns => '모험 턴';
+
+  @override
+  String get csDays => '창작 일수';
+
+  @override
+  String get csLength => '평균 챕터 길이';
+
+  @override
+  String get csIndex => '색인 비율';
+
+  @override
+  String get csIndexed => '색인 완료';
+
+  @override
+  String get csPending => '색인 대기';
+
+  @override
+  String get csForks => '분기';
+
+  @override
+  String get csMean => '평균 응답 길이';
+
+  @override
+  String get csCalendar => '창작 달력';
+
+  @override
+  String get csStreak => '최장 연속';
+
+  @override
+  String get csAvg => '활동일 평균';
+
+  @override
+  String get csPeak => '하루 최고';
+
+  @override
+  String get csTrend => '창작 추이';
+
+  @override
+  String get csClock => '창작 시간';
+
+  @override
+  String get csDay => '일';
+
+  @override
+  String get csWeek => '주';
+
+  @override
+  String get csMonth => '월';
+
+  @override
+  String get csMore => '많음';
+
+  @override
+  String get csLess => '적음';
+
+  @override
+  String get csStrip => '챕터와 색인';
+
+  @override
+  String get csModels => '모델 사용량';
+
+  @override
+  String get csModel => '모델';
+
+  @override
+  String get csCalls => '호출 수';
+
+  @override
+  String get csLatency => '첫 응답';
+
+  @override
+  String get csInput => '입력';
+
+  @override
+  String get csOutput => '출력';
+
+  @override
+  String get csCache => '캐시 읽기';
+
+  @override
+  String get csWriter => '작가';
+
+  @override
+  String get csArchivist => '자료 담당';
+
+  @override
+  String get csHost => '진행자';
+
+  @override
+  String get csAll => '전체';
+
+  @override
+  String get csAllBooks => '전체 작품';
+
+  @override
+  String get csAllGames => '전체 이야기';
+
+  @override
+  String get csDawn => '새벽';
+
+  @override
+  String get csMorning => '오전';
+
+  @override
+  String get csAfternoon => '오후';
+
+  @override
+  String get csEvening => '밤';
+
+  @override
+  String get csNow => '현재';
+
+  @override
+  String get csOut => '연간 비율';
+
+  @override
+  String get csTheme => '테마 전환';
+
+  @override
   String get set_importInstallation => '이전 설치 폴더에서 가져오기';
 
   @override
@@ -3818,12 +7269,11 @@ class AppLocalizationsKo extends AppLocalizations {
       'Anlas를 실수로 왕창 쓸까 걱정된다면 설정에서 높은 Anlas 비용 경고를 켜 두세요. 한 번에 드는 예상 비용이 정한 값을 넘으면 생성 전에 한 번 더 묻습니다.';
 
   @override
-  String get tips_studio_trick_1 =>
-      '시드가 이번에 무엇을 뽑을지 정해요. 파라미터와 시드가 같으면 같은 그림이 나와요. 명작을 다시 뽑고 싶다면 시드도 같이 챙기고, 운을 바꾸고 싶다면 그 시드는 그만 쳐다보세요.';
+  String get tips_studio_trick_1 => '시드와 모델, 설정을 고정하고 한 번에 하나씩 바꾸면 차이를 짚기 쉬워요.';
 
   @override
   String get tips_studio_trick_2 =>
-      '미리 인코딩된 Vibe를 다시 쓰면 2 Anlas가 들지 않아요. 2 Anlas쯤이야 싶겠지만, 하루에 Vibe를 몇 번 쓰는지 세어 보면 생각이 달라질걸요.';
+      '자주 쓰는 Vibe는 인코딩 결과를 보관하고 모델 변경 시 호환성을 확인하세요.';
 
   @override
   String get tips_studio_trick_3 =>
@@ -3835,7 +7285,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tips_studio_trick_5 =>
-      '한 번 클릭할 때 보내는 요청 수와 요청마다 나오는 장수는 서로 다른 숫자예요. 버튼에 보이는 건 총 장수이고 Anlas도 총 장수로 계산돼요. 누르기 전에 꼭 확인하세요. 제가 어떻게 아는지는 묻지 마시고요.';
+      '생성 전 장수와 예상 비용을 확인하세요. 구도를 확인할 때는 한 장으로 충분해요.';
 
   @override
   String get tips_studio_trick_6 =>
@@ -3878,48 +7328,37 @@ class AppLocalizationsKo extends AppLocalizations {
       '밤이 깊었어. 저 멀리 서버실의 GPU도 하품을 했어. 이번 묶음만 끝내고 자러 가. 갤러리는 내가 지킬게.';
 
   @override
-  String get tips_lab_guide_1 =>
-      '뽑은 후보는 현재 탐색에 남습니다. 마음에 드는 이미지를 부모로 골라 진화 라인을 시작하세요.';
+  String get tips_lab_guide_1 => '화풍 탐색에서 후보를 부모로 골라 진화 계통을 시작하세요.';
 
   @override
-  String get tips_lab_guide_2 =>
-      '하트와 폴더는 정리용일 뿐 유전에는 영향을 주지 않습니다. 다음 세대를 정하는 건 \'분기용으로 선택\'으로 고른 후보들입니다.';
+  String get tips_lab_guide_2 => '즐겨찾기와 그룹은 정리용이에요. 분기할 때 부모를 선택하세요.';
 
   @override
-  String get tips_lab_guide_3 =>
-      '고민될 땐 A/B 비교를 써 보세요. 부모 이미지 두 장이 나란히 나오면 어느 쪽이 원하는 화풍에 더 가까운지만 고르면 됩니다. 순위가 높은 부모일수록 다음 라운드에서 자손을 얻기 쉽습니다.';
+  String get tips_lab_guide_3 => 'A/B 비교로 목표에 가까운 화풍을 고르세요.';
 
   @override
-  String get tips_lab_guide_4 =>
-      '자손을 생성하려면 메인 프롬프트에 유전을 켠 랜덤 블록이 하나 이상 있어야 합니다.';
+  String get tips_lab_guide_4 => '진화 전에 기본 프롬프트의 무작위 블록에서 유전을 켜세요.';
 
   @override
-  String get tips_lab_guide_5 =>
-      '마음에 드는 조합의 후보가 있다면 \'블록으로 저장\'으로 블록 라이브러리에 넣어 두세요. 생성 화면에서도 바로 쓸 수 있습니다. 여러 장을 고르면 \'병합해 저장\'으로 하나의 블록으로 합칠 수도 있습니다.';
+  String get tips_lab_guide_5 => '마음에 드는 후보는 블록으로 저장해 생성 화면에서 쓰세요.';
 
   @override
-  String get tips_lab_guide_6 =>
-      '탐색 작업을 삭제해도 작업 폴더의 후보 사본만 지워지고, 갤러리의 원본은 그대로입니다. 마음 놓고 정리하세요. 실험실은 원래 좀 어수선해야 합니다.';
+  String get tips_lab_guide_6 => '화풍 탐색의 정렬 순서를 바꿔 초기 후보부터 돌아보세요.';
 
   @override
-  String get tips_lab_trick_1 =>
-      '즐겨찾기한 후보를 함께 진화시키려면 즐겨찾기로 필터링한 뒤 다중 선택에서 전체 선택을 누르세요.';
+  String get tips_lab_trick_1 => '즐겨찾기로 거른 뒤 여러 후보를 선택해 비교하세요.';
 
   @override
-  String get tips_lab_trick_2 =>
-      '분기는 최신 세대 후보 더미에서만 만들 수 있어요. 지난 세대를 돌아볼 순 있어도 중간에서 갈라질 순 없어요. 진화란 원래 그렇게 냉정하죠.';
+  String get tips_lab_trick_2 => '좋아하는 후보를 표시해 두고 몇 세대 뒤에 살펴보세요.';
 
   @override
-  String get tips_lab_trick_3 =>
-      '변이 엔진이 가끔 충분히 다른 자손을 만들 수 없다고 할 때가 있어요. 게으른 게 아니라 유전자 풀이 너무 작은 거예요. 무작위 블록에 후보를 몇 개 더 넣어 주면 바로 다시 일해요.';
+  String get tips_lab_trick_3 => '결과가 비슷하면 유전될 블록에 선택지를 늘려 보세요.';
 
   @override
-  String get tips_lab_trick_4 =>
-      '후보 더미의 썸네일에 마우스를 올리면 크게 볼 수 있어요. 하나씩 열 필요 없어요. 심사위원에겐 심사위원다운 효율이 필요하니까요.';
+  String get tips_lab_trick_4 => '썸네일로 구도를 보고 확대해서 붓 터치를 확인하세요.';
 
   @override
-  String get tips_lab_trick_5 =>
-      '어떤 후보의 설정 전체가 마음에 든다면 \'메타데이터 가져오기\'로 프롬프트와 파라미터를 그대로 편집 영역에 가져올 수 있어요. 거기서 이어서 다듬으면 돼요.';
+  String get tips_lab_trick_5 => '후보 메타데이터를 가져온 뒤 조명만 바꿔 보세요.';
 
   @override
   String get tips_lab_wolf_1 =>
@@ -4013,7 +7452,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '먼저 원하는 그림을 한 문장으로 말해 보고, 그다음에 태그로 쪼개. 순서를 거꾸로 하면 태그 더미랑 뭔지 모를 그림만 남기 쉬워.';
 
   @override
-  String get tips_prompt_wolf_3 => '너 타자 치는 거 보고 있어. 걱정 마, 나 영어 못 읽어.';
+  String get tips_prompt_wolf_3 => '눈에 먼저 들어올 것부터 적고 세부 묘사는 나중에 더하세요.';
 
   @override
   String get tips_prompt_wolf_4 => '저 멀리 어떤 GPU가 방금 네 프롬프트를 보고 한숨을 쉬었어.';
@@ -4083,66 +7522,52 @@ class AppLocalizationsKo extends AppLocalizations {
       '유전학은 잘 몰라도 이건 알아. 깐깐한 심사위원이 제일 멋진 새끼 늑대를 키워.';
 
   @override
-  String get tips_character_guide_1 =>
-      '캐릭터 칸의 정체는 위치를 정하는 칸입니다. 고양이, 램프, 간판 무엇이든 넣을 수 있습니다.';
+  String get tips_character_guide_1 => '인물이나 사물의 위치 지정';
 
   @override
-  String get tips_character_guide_2 =>
-      '위쪽 위치를 사용자 지정으로 바꾸고 미리보기에서 앵커를 끄세요. 놓는 순간 적용됩니다.';
+  String get tips_character_guide_2 => '수동 배치에서 기준점 이동';
 
   @override
-  String get tips_character_guide_3 =>
-      'AI 선택은 위치를 모델에게 맡깁니다. 사용자 지정으로 돌아가면 전에 정한 위치가 그대로 있습니다.';
+  String get tips_character_guide_3 => '자동 배치는 모델에게';
 
   @override
-  String get tips_character_guide_4 => '캐릭터 칸마다 자기 네거티브가 있고, 그 캐릭터에만 적용됩니다.';
+  String get tips_character_guide_4 => '제외할 요소를 개별 설정';
 
   @override
-  String get tips_character_guide_5 =>
-      '오른쪽 위 체크 표시로 이 캐릭터를 잠시 끌 수 있습니다. 지우고 다시 쓸 필요가 없습니다.';
+  String get tips_character_guide_5 => '잠깐 꺼 둬도 돼요';
 
   @override
-  String get tips_character_guide_6 =>
-      '제목을 누르면 이름을 바꿀 수 있습니다. 번호보다 훨씬 알아보기 쉽습니다.';
+  String get tips_character_guide_6 => '제목을 눌러 이름 변경';
 
   @override
-  String get tips_character_guide_7 =>
-      '오른쪽 위 ⋯ 메뉴에서 이 캐릭터를 블록 라이브러리에 추가해 두면 나중에 이 묘사를 다시 쓸 수 있습니다.';
+  String get tips_character_guide_7 => '묘사는 블록으로 저장';
 
   @override
-  String get tips_character_trick_1 =>
-      '장면과 화풍은 메인 프롬프트에, 여기엔 이 캐릭터만 쓰세요. 같은 옷을 두 번 쓰면 모델은 엄청 좋아하는 줄 알아요.';
+  String get tips_character_trick_1 => '화풍은 기본 프롬프트에';
 
   @override
-  String get tips_character_trick_2 =>
-      '두 사람이 너무 가까우면 붙어 버리기 쉬워요. separate를 열 번 쓰기보다 앵커를 조금 떨어뜨리세요.';
+  String get tips_character_trick_2 => '가까우면 기준점을 벌려요';
 
   @override
-  String get tips_character_trick_3 =>
-      '왼쪽에 나무를 세우고 싶다면 캐릭터 칸을 주고 왼쪽으로 끌어 두세요. 나무는 캐릭터가 아니라고 불평 안 해요.';
+  String get tips_character_trick_3 => '나무도 따로 배치할 수 있어요';
 
   @override
-  String get tips_character_trick_4 =>
-      '캐릭터 칸에서도 블록과 가중치 문법을 쓸 수 있어요. 메인 프롬프트와 똑같아요.';
+  String get tips_character_trick_4 => '블록과 가중치도 쓸 수 있어요';
 
   @override
-  String get tips_character_trick_5 =>
-      '캐릭터가 너무 많다면 몇 명을 꺼 보세요. 비좁으면 모델이 알아서 고르는데, 대개 남기고 싶던 사람이 빠져요.';
+  String get tips_character_trick_5 => '주인공부터 배치해요';
 
   @override
-  String get tips_character_wolf_1 =>
-      '나도 캐릭터 칸 하나 갖고 싶지만, 화면 밖에서 지켜보는 게 더 어울리는 것 같아.';
+  String get tips_character_wolf_1 => '뜻밖의 손님을 위한 빈자리';
 
   @override
-  String get tips_character_wolf_2 => '칸 하나, 자리 하나, 할 일 하나. 꽤 괜찮은 인생 철학 같아.';
+  String get tips_character_wolf_2 => '한 칸에 생각 하나';
 
   @override
-  String get tips_character_wolf_3 =>
-      '자리 배치는 네가 하고, 나는 옆에서 \"조금만 더 왼쪽\" 하고 외칠게.';
+  String get tips_character_wolf_3 => '왼쪽으로 조금만 더';
 
   @override
-  String get tips_character_wolf_4 =>
-      '늑대 무리도 대형을 짜서 다녀. 캐릭터가 많을 땐 누가 가운데 설지부터 정하자.';
+  String get tips_character_wolf_4 => '가운데 설 사람은 누구?';
 
   @override
   String get tips_gallery_guide_1 => '파일 이름이나 프롬프트 본문으로 검색';
@@ -4175,7 +7600,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tips_gallery_trick_3 => '내 프롬프트가 최고의 검색어';
 
   @override
-  String get tips_gallery_trick_4 => '휴지통은 다음 실행 때 비워져요';
+  String get tips_gallery_trick_4 => '드문 단어부터 검색해 보세요';
 
   @override
   String get tips_gallery_trick_5 => 'masterpiece는 거의 전부 나와요';
@@ -4202,7 +7627,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tips_online_guide_3 => '차단 목록 태그는 숨겨져요';
 
   @override
-  String get tips_online_guide_4 => 'Danbooru 로그인 후 즐겨찾기';
+  String get tips_online_guide_4 => '태그 하나로 시작해 좁혀 보세요';
 
   @override
   String get tips_online_trick_1 => '여러 단어는 밑줄로: blue_eyes';
@@ -4310,7 +7735,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tips_generating_trick_2 => '미리보기는 조금씩 선명해져요';
 
   @override
-  String get tips_generating_trick_3 => '완성된 그림은 기본으로 갤러리에 저장돼요';
+  String get tips_generating_trick_3 => '원본 보관은 자동 저장 설정부터';
 
   @override
   String get tips_generating_trick_4 => '샘플링 한 단계마다 노이즈가 걷혀요';
@@ -4330,11 +7755,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '자주 쓰는 프롬프트는 블록으로 저장해 두면 다음엔 한 번에 다시 쓸 수 있습니다.';
 
   @override
-  String get tips_splash_trick_1 => '위의 STEP /28은 기본 28스텝 샘플링에 바치는 오마주예요.';
+  String get tips_splash_trick_1 => '화면에 남길 것 하나를 먼저 고른 뒤 덜어내세요.';
 
   @override
-  String get tips_splash_trick_2 =>
-      '미리 인코딩된 Vibe는 무료로 다시 쓸 수 있어서 2 Anlas가 절약돼요.';
+  String get tips_splash_trick_2 => '비교할 때는 시드를 고정하고 설정을 하나씩 바꿔 보세요.';
 
   @override
   String get tips_splash_trick_3 =>
@@ -4344,7 +7768,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tips_splash_wolf_1 => '오 분만 더… 알았어, 일어날게.';
 
   @override
-  String get tips_splash_wolf_2 => '굴 좀 치우는 중이야. 금방 끝나.';
+  String get tips_splash_wolf_2 => '오늘의 생각을 위해 빈 종이 한 장을 남겨 뒀어요.';
 
   @override
   String get tips_splash_wolf_3 => 'GPU 준비 완료, 달 준비 완료. 이제 너만 오면 돼.';
@@ -4353,7 +7777,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tips_splash_wolf_4 => '냄새 나지? 새 프롬프트 냄새야.';
 
   @override
-  String get tips_splash_wolf_5 => '오늘도 좋은 뽑기 하자.';
+  String get tips_splash_wolf_5 => '어제 미뤄 둔 생각이 오늘은 딱 맞을지도 몰라요.';
 
   @override
   String genButton_normal(int count) {
@@ -4361,40 +7785,40 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get genButton_one_1 => '이 한 장으로 끝';
+  String get genButton_one_1 => '구도 시험';
 
   @override
-  String get genButton_one_2 => '좋은 걸로 한 장';
+  String get genButton_one_2 => '영감';
 
   @override
-  String get genButton_one_3 => '단챠, 믿음의 도약';
+  String get genButton_one_3 => '새 시점';
 
   @override
-  String get genButton_one_4 => '일단 한 장 맛보기';
+  String get genButton_one_4 => '시험';
 
   @override
-  String get genButton_one_5 => '한 장으로 승부';
+  String get genButton_one_5 => '한순간';
 
   @override
-  String get genButton_one_6 => '이건 명작 각';
+  String get genButton_one_6 => '밑그림';
 
   @override
-  String get genButton_one_7 => '딱 한 장만, 진짜로';
+  String get genButton_one_7 => '첫 획';
 
   @override
-  String get genButton_one_8 => '새 프사는 이걸로';
+  String get genButton_one_8 => '주인공';
 
   @override
-  String get genButton_one_9 => '한 방에 끝내기';
+  String get genButton_one_9 => '명암';
 
   @override
-  String get genButton_one_10 => '배경화면감으로 한 장';
+  String get genButton_one_10 => '구도';
 
   @override
-  String get genButton_one_11 => '살포시 한 장';
+  String get genButton_one_11 => '여백';
 
   @override
-  String get genButton_one_12 => '한 장 물어 올게';
+  String get genButton_one_12 => '미리 보기';
 
   @override
   String genButton_few_1(int count) {
@@ -4448,7 +7872,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String genButton_batch_3(int count) {
-    return '$count장, 빠져들기 시작';
+    return '$count장 시점 비교';
   }
 
   @override
@@ -4468,7 +7892,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String genButton_batch_7(int count) {
-    return '$count장, 늑대 무리 출동';
+    return '$count장 스토리보드';
   }
 
   @override
@@ -4498,7 +7922,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String genButton_many_5(int count) {
-    return '$count장, Anlas가 탄다';
+    return '$count장 나란히';
   }
 
   @override
@@ -4513,7 +7937,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String genButton_many_8(int count) {
-    return '$count장, 늑대도 멍해짐';
+    return '$count장 펼쳐 보기';
   }
 
   @override
@@ -4553,50 +7977,50 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String genButton_huge_8(int count) {
-    return '$count장, 늑대가 지원군 부르러 감';
+    return '$count장 배치하기';
   }
 
   @override
-  String get genButton_rare_1 => 'SSR 확정 연출';
+  String get genButton_rare_1 => '푸른 시간';
 
   @override
-  String get genButton_rare_2 => 'AI가 오늘 컨디션 최고래요';
+  String get genButton_rare_2 => '일렁임';
 
   @override
-  String get genButton_rare_3 => '오늘의 운세: 대길';
+  String get genButton_rare_3 => '종이 위 빛';
 
   @override
-  String get genButton_rare_4 => '이 버튼이 당신과 궁합이 좋대요';
+  String get genButton_rare_4 => '우연';
 
   @override
-  String get genButton_rare_5 => '늑대가 달을 보고 울었다';
+  String get genButton_rare_5 => '먼 편지';
 
   @override
-  String get genButton_rare_6 => '행운 버프 적용 중';
+  String get genButton_rare_6 => '평행 세계';
 
   @override
-  String get genButton_rare_7 => '운 충전 완료';
+  String get genButton_rare_7 => '빛 한 줄기';
 
   @override
-  String get genButton_rare_8 => '이번 뽑기는 늑대가 후원합니다';
+  String get genButton_rare_8 => '산들바람';
 
   @override
-  String get genButton_rare_9 => '와라, 신의 한 수!';
+  String get genButton_rare_9 => '초점';
 
   @override
-  String get genButton_rare_10 => '누르면 믿음이 된다';
+  String get genButton_rare_10 => '찰나';
 
   @override
-  String get genButton_night_1 => '밤이 깊었다, 마지막 한 번';
+  String get genButton_night_1 => '밤빛';
 
   @override
-  String get genButton_night_2 => '이번만 뽑고 잘게';
+  String get genButton_night_2 => '등불 아래';
 
   @override
-  String get genButton_night_3 => '새벽 감성은 과감하다';
+  String get genButton_night_3 => '별가루';
 
   @override
-  String get genButton_night_4 => '늑대도 같이 밤샘 중';
+  String get genButton_night_4 => '달빛';
 
   @override
   String genButton_special_7(int count) {
@@ -5395,7 +8819,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get modelService_chooseInterfaceModel =>
-      '먼저 설정 → 모델 및 API → 인터페이스에서 서비스와 모델을 선택하세요.';
+      '설정 → 모델과 API → 기능별 모델에서 공급자와 모델을 선택하세요.';
 
   @override
   String get modelService_enableServiceModel =>
@@ -7268,9 +10692,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get bridge_recent => '최근 활동';
 
   @override
-  String get bridge_empty => '아직 활동 없음';
-
-  @override
   String get bridge_copyGuide => '연결 안내 복사';
 
   @override
@@ -7304,8 +10725,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get bridge_timeout => '작업 시간이 초과되었습니다. 다시 시도하세요.';
 
   @override
-  String bridge_guide(Object clientPath, Object nodePath, Object scriptPath) {
-    return '로컬 연결로 W.O.F NAI Studio 작업을 도와주세요.\n클라이언트: $clientPath\n\n1. 셸에 맞게 경로를 인용하고 status --name <이름>으로 연결 성공을 확인하세요. 안내 복사만으로 연결되지는 않습니다.\n2. get --name <이름> --out current.json으로 현재 상태를 읽으세요. 편집할 원문은 _draft.fields, 충돌 확인 값은 field_versions입니다. 다른 값에 포함된 품질 태그를 원문에 중복해서 쓰지 마세요.\n3. 사용자가 허용한 필드만 changes.json에 저장하고 set-json changes.json --base current.json --name <이름>을 실행하세요. Studio는 백업 후 해당 필드를 다시 확인합니다. 충돌 시 중단하고 다시 읽으며 최신 사용자 편집을 덮어쓰지 마세요. readback을 확인하세요. characters는 목록 전체를 교체하므로 무관한 이름, 활성 상태, 위치와 id를 보존하세요. 참조 이미지는 현재 읽기 전용입니다.\n4. 연결이나 매개변수 편집은 생성 허가가 아닙니다. 명시적인 생성 요청이 있으면 quote --out quote.json --name <이름>을 실행해 예상 Anlas 단가와 로드된 계정 잔액을 알리세요. 실제 요금은 서버 기준입니다. 허가와 안내 후 gen --quote quote.json --authorized --name <이름>을 실행하세요. 요청당 한 장이며 초안이 바뀌면 다시 계산해야 합니다.\n5. 각 작업이 끝나면 연결이 종료됩니다. Krita와 동시에 연결할 수 있습니다. busy에서는 진행 중인 작업이 끝날 때까지 기다리고 오류 직후 재시도를 반복하지 마세요. Studio의 중지, Ctrl+C 또는 반환된 request_id로 cancel <request_id> --name <같은 이름>을 실행해 생성을 중지할 수 있습니다. 검색 파일의 세션 비밀 키를 출력하지 마세요.\n6. 프롬프트 카드, 블록, 갤러리, 참조, 설정 등 업무 도구는 이 클라이언트에 없습니다. 같은 패키지의 업무 도구 입구를 사용하세요: $nodePath $scriptPath. 먼저 --help로 실행해 사용법을 확인하세요. 명령줄 호출은 --client <이름> --session-file task.json --summary \"<작업>\" --call <도구> --args args.json 형식이며, MCP 호스트는 stdio로 실행할 수도 있습니다. 먼저 --call studio_skills로 key가 builtin/nai-studio인 Skill을 읽으세요. 새 세션 결과에는 Studio 안내(studio_guidance)가 포함되니 따르세요.\n';
+  String get bridge_offCopied => '복사했습니다. 연결하기 전에 설정 → 브리지와 연동에서 외부 에이전트를 켜세요.';
+
+  @override
+  String get bridge_toolsOff => '에이전트 설정에서 Studio 도구를 먼저 켜세요.';
+
+  @override
+  String bridge_start(Object command, Object first) {
+    return 'W.O.F NAI Studio와 설정 → 브리지와 연동 → 외부 에이전트를 켜 두세요. 추론은 외부 호스트가 담당합니다. 셸에 맞게 경로를 인용하고 모든 옵션을 유지하세요.\n$command\n--list 또는 --schema TOOL을 붙이세요. 처음에는 --client Agent --session-file task.json --call $first를 붙이고 필요하면 --args args.json으로 UTF-8 객체를 전달하세요. 작업마다 임시 세션 파일을 하나씩 만들고 순차적으로 재사용하세요. stdio MCP도 지원합니다.\n승인된 요청과 권한을 따르세요. 충돌 시 다시 읽고 거부 시 중단하세요. 비밀 키를 출력하거나 내부 파일을 수정하지 마세요.';
+  }
+
+  @override
+  String bridge_gameGuide(Object title) {
+    return '게임 공방 초안 “$title”. game_read로 설정과 최신 버전, guide, changes 및 필요한 design 부분을 확인하세요. 스포일러 설정과 수동 편집을 존중하고 revision으로 game_edit 후 game_check와 game_trial로 확인하세요. game_art는 미술 요청 전용입니다. 배포와 플레이어 저장 데이터 변경은 금지됩니다.';
+  }
+
+  @override
+  String bridge_guide(Object clientPath) {
+    return '이미지 작업 전에 studio_skills로 builtin/nai-studio를 읽고 프롬프트 편집 전에는 builtin/nai-prompt도 읽으세요. studio_context scope=draft로 원문과 버전을 확인하고 필요한 항목만 prompt_update로 수정하세요. 생성은 사용자가 직접 시작합니다.\n초안 전용 \"$clientPath\" 사용 시 get --name Agent --out current.json 이후 set-json changes.json --base current.json --name Agent를 실행하세요.';
   }
 
   @override
@@ -13885,13 +17322,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get naiAgent_chatGptSignIn => 'ChatGPT로 계속';
 
   @override
-  String get naiAgent_chatGptHint => '지원되는 에이전트 요청에 ChatGPT 플랜을 사용할 수 있습니다.';
+  String get naiAgent_chatGptHint => 'ChatGPT 플랜의 사용량에 포함됩니다.';
 
   @override
   String get naiAgent_chatGptBrowser => '브라우저에서 로그인을 완료하세요.';
 
   @override
-  String get naiAgent_chatGptConnected => '연결되었습니다. 에이전트 모델 목록에서 모델을 선택하세요.';
+  String get naiAgent_chatGptConnected =>
+      '연결되었습니다. 각 작업 공간에서 아래 모델을 선택할 수 있습니다.';
 
   @override
   String get naiAgent_chatGptNoModels => '이 계정에서 사용할 수 있는 호환 모델이 없습니다.';
@@ -15787,8 +19225,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_mdTasks => '기능별 모델';
 
   @override
-  String get set_mdTaskHint =>
-      '번역을 사용하지 않아도 의미 단위 분할이나 구조화된 정렬 등에 모델을 활용할 수 있습니다.';
+  String get set_mdTaskHint => '각 에이전트의 모델은 해당 작업 공간에서 선택하세요.';
 
   @override
   String get set_mdPresets => '프롬프트 프리셋';
@@ -16610,7 +20047,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_brDesc => '이 PC의 다른 앱과 연동: Krita, 외부 Agent, ComfyUI.';
 
   @override
-  String get set_brKritaSub => 'Krita에서 생성하고 결과를 레이어로 받습니다.';
+  String get set_brKritaSub => '외부 에이전트와 별도로 로컬 Krita 플러그인을 연결합니다.';
 
   @override
   String get set_brKrita => 'Krita 브리지';
@@ -16635,20 +20072,16 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_brAgentsSub =>
-      'Claude Code, Codex 같은 로컬 Agent가 매개변수를 읽고 쓰고 생성할 수 있습니다.';
+      '로컬 명령을 실행할 수 있는 에이전트용입니다. 집필과 게임 안내는 해당 프로젝트에서 복사하세요.';
 
   @override
-  String get set_brAgentsRequiresKrita => '이 기능을 사용하려면 위의 Krita 브리지를 켜세요.';
+  String get set_brGuidance => '이미지 작업 공간 지침 포함';
 
   @override
-  String get set_brGuidance => '외부 Agent에 Studio 안내 보내기';
+  String get set_brGuidanceSub => '이미지 세션에 프롬프트 접두사, 공통 지침과 활성 스킬 목록을 전송합니다.';
 
   @override
-  String get set_brGuidanceSub =>
-      '외부 Agent가 연결되면 외부용 기본 프롬프트, 시스템 프롬프트 접두사, 전역 지침, 활성화된 Skill 목록을 보냅니다. 끄면 도구만 제공합니다.';
-
-  @override
-  String get set_brLocal => '로컬 브리지';
+  String get set_brLocal => '외부 에이전트 브리지';
 
   @override
   String set_brClients(Object n) {
@@ -16657,9 +20090,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_brNoClients => '연결된 Agent 없음';
-
-  @override
-  String get set_brTakeover => '연결 안내 복사';
 
   @override
   String get set_brEnd => '연결 끊기';
@@ -17637,19 +21067,17 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ag_sloganBase =>
-      '물감을 개는 중…\n화가 수첩을 넘기는 중…\n태그를 세는 중…\n가중치를 고민하는 중…\n구도를 확인하는 중…\n캐릭터 포즈를 잡는 중…\n연필을 깎는 중…\n색온도를 맞추는 중…\n붓을 고르는 중…\n팔레트에 물감을 짜는 중…\n한 걸음 물러나 전체를 보는 중…\n밑색을 까는 중…\n아이디어를 정리하는 중…\n참고 자료를 찾는 중…\n비율을 재는 중…\n다른 각도로 생각하는 중…\n선을 다듬는 중…\n커피 한 모금…\n빛과 그림자와 상의하는 중…\n여백에 스케치하는 중…';
+      '생각을 정리하는 중…\n단서를 잇는 중…\n한 걸음 더 생각하는 중…\n다른 각도에서 보는 중…\n순서를 정하는 중…\n실마리를 찾는 중…';
 
   @override
   String get ag_sloganEgg =>
-      'AI에게 손을 제대로 그리라고 설득하는 중…\n손가락을 하나 더 그렸다가… 지웠어요\nAnlas 0 사용 (아직은)\n캔버스 구석에 사인을… 아니, 지우자\nKrita와 눈빛 교환 중…\n고양이 귀의 좋은 각도를 찾는 중…\n여섯 번째 손가락에서 세기를 멈췄어요…\nmasterpiece, best quality, 제발…';
+      '영감이 열쇠를 찾는 중…\n딱 알맞은 쉼을 기다리는 중…\n생각이 모퉁이를 돌았어요…\n말줄임표의 점을 세는 중…';
 
   @override
-  String get ag_sloganThink =>
-      '곰곰이 생각하는 중…\n머릿속으로 먼저 그려보는 중…\n다른 각도로 생각하는 중…\n순서를 정리하는 중…';
+  String get ag_sloganThink => '생각 중…\n아이디어를 정리하는 중…\n가능성을 살피는 중…\n시각을 바꾸는 중…';
 
   @override
-  String get ag_sloganRead =>
-      '자료를 읽는 중…\n태그 사전을 찾는 중…\n초안을 살펴보는 중…\n예전 작업을 넘겨보는 중…';
+  String get ag_sloganRead => '읽는 중…\n세부 내용을 살피는 중…\n훑어보는 중…\n맥락을 확인하는 중…';
 
   @override
   String get ag_sloganRun => '명령을 입력하는 중…\n터미널을 돌리는 중…\n스크립트를 기다리는 중…';
@@ -17659,8 +21087,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '그림을 뚫어지게 보는 중…\n디테일을 살피는 중…\n캐릭터 수를 세는 중…\n붓질을 가까이서 보는 중…';
 
   @override
-  String get ag_sloganWrite =>
-      '붓을 대는 중…\n프롬프트를 고치는 중…\n한 획을 다시 긋는 중…\n가중치를 조정하는 중…';
+  String get ag_sloganWrite => '작성 중…\n내용을 정리하는 중…\n생각을 적는 중…\n단어를 고르는 중…';
 
   @override
   String get ag_sloganGen =>
@@ -18904,9 +22331,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mp_chatGptPlan => 'ChatGPT 플랜';
-
-  @override
-  String get mp_chatGptAgentOnly => 'NAI Agent 전용';
 
   @override
   String get mp_manageAccount => '계정 관리';
@@ -20585,15 +24009,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navShell_group_textStudio => '텍스트 스튜디오';
 
   @override
-  String get navShell_text_writing => '집필 공방';
-
-  @override
-  String get navShell_text_stories => '인터랙티브 모험';
-
-  @override
-  String get navShell_text_lorebook => '스토리 설정고';
-
-  @override
   String get navShell_text_presets => '프리셋·시나리오';
 
   @override
@@ -20604,9 +24019,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_newStoryTitle => '새 로컬 스토리';
-
-  @override
-  String get textStudio_importStory => '.story 가져오기';
 
   @override
   String get textStudio_exportStory => '.story 내보내기';
@@ -20741,25 +24153,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_rewindHere => '여기로 되감기';
 
   @override
-  String get textStudio_sceneIllus => '장면 삽화';
-
-  @override
-  String get textStudio_sendToImage => '이미지로 보내기';
-
-  @override
-  String get textStudio_attachLocalImage => '이미지 첨부';
-
-  @override
   String get textStudio_collapseIllus => '접기';
 
   @override
   String get textStudio_expandIllus => '장면 삽화 펼치기';
-
-  @override
-  String get textStudio_removeIllus => '연결 해제';
-
-  @override
-  String get textStudio_sentToImageDraft => '장면 내용을 이미지 스튜디오 초안으로 보냈습니다';
 
   @override
   String get textStudio_tabStatusMemory => '상태·기억';
@@ -20813,10 +24210,458 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_loreContent => '항목 내용';
 
   @override
-  String get textStudio_loreTriggered => '발동됨';
+  String get localGallery_trashSkipped =>
+      '변경되었거나 사용 중이거나 기록이 없는 파일은 건너뛰었습니다. 복원한 후 확인하세요.';
 
   @override
-  String get textStudio_loreIdle => '대기';
+  String get wsContext => '컨텍스트';
+
+  @override
+  String get wsDialog => '대화';
+
+  @override
+  String get wsSources => '자료 및 인용';
+
+  @override
+  String get wsSystem => '시스템 지침';
+
+  @override
+  String get wsComposition => '현재 컨텍스트를 바탕으로 Pi가 비율 추정';
+
+  @override
+  String get wsAutoOn => '한도에 가까워지면 자동 요약하고 원래 대화를 보관합니다.';
+
+  @override
+  String get wsAutoOff => '꺼짐. 언제든 수동으로 압축할 수 있습니다.';
+
+  @override
+  String get wsNoData => '대화를 시작하면 사용량이 표시됩니다';
+
+  @override
+  String get wsUsed => '사용량';
+
+  @override
+  String get wsAvailable => '남음';
+
+  @override
+  String get wsPick => '선택됨';
+
+  @override
+  String get wsDone => '완료';
+
+  @override
+  String get wsHereHint => '현재 원고에서 찾기';
+
+  @override
+  String get wsBookHint => '본문, 개요 및 자료에서 검색';
+
+  @override
+  String get wsPathHint => '장, 자료 이름 또는 경로 입력';
+
+  @override
+  String get wsNoMatch => '일치하는 항목 없음';
+
+  @override
+  String get wsReadFailed => '파일을 읽지 못했습니다. 위치와 권한을 확인하세요.';
+
+  @override
+  String get wsOpen => '열기';
+
+  @override
+  String get wsWriterChat => '작가 대화';
+
+  @override
+  String get wsFinished => '검토 완료';
+
+  @override
+  String get wsAccepted => '적용했습니다. 원고는 버전 기록에 보관됩니다.';
+
+  @override
+  String get wsDeclined => '반려했습니다. 본문은 그대로입니다.';
+
+  @override
+  String get wsRevisit => '다시 검토';
+
+  @override
+  String get wsStale => '본문이 변경됐습니다. 최신 원고를 확인하세요.';
+
+  @override
+  String get wsLive => '현재 본문';
+
+  @override
+  String get wsPicked => '선택한 버전';
+
+  @override
+  String get wsSame => '현재 본문과 동일함';
+
+  @override
+  String get wsSaved => '저장된 버전';
+
+  @override
+  String get wsBeforeEdit => '편집 전';
+
+  @override
+  String get wsBeforeAccept => '적용 전';
+
+  @override
+  String get wsBeforeRestore => '복원 전';
+
+  @override
+  String get wsBeforeUndo => '실행 취소 전';
+
+  @override
+  String get wsBeforeWrite => '작가 수정 전';
+
+  @override
+  String get wsRemoveRef => '인용 삭제';
+
+  @override
+  String wsChapterNumber(int number) {
+    return '제$number장';
+  }
+
+  @override
+  String get wsPaused => '집필 일시 중지';
+
+  @override
+  String get wsNoCheckpoint => '체크포인트가 없습니다. 수정 후 다시 보내면 원래 대화가 유지됩니다.';
+
+  @override
+  String get wsRestored => '복원했습니다. 이전 원고도 보관됩니다.';
+
+  @override
+  String get wsForked => '분기했습니다. 원래 대화도 유지됩니다.';
+
+  @override
+  String get wsBranch => '여기서 분기';
+
+  @override
+  String get wsEdit => '수정 후 다시 보내기';
+
+  @override
+  String get wsMark => '북마크';
+
+  @override
+  String get wsUnmark => '북마크 삭제';
+
+  @override
+  String get wsResume => '이어서 진행';
+
+  @override
+  String get wsAuto => '자동 압축';
+
+  @override
+  String get wsCompact => '지금 압축';
+
+  @override
+  String get wsArchivist => '자료 담당';
+
+  @override
+  String get wsArchivistWorking => '자료 검색 중';
+
+  @override
+  String get wsSplit => '분할';
+
+  @override
+  String get wsSplitOpen => '왼쪽에는 원고, 오른쪽에는 집필자 표시';
+
+  @override
+  String get wsSplitClose => '분할 종료';
+
+  @override
+  String get wsStyleTitle => '집필 환경 및 문체 설정';
+
+  @override
+  String get wsStyleScope => '다음 메시지부터 모든 프로젝트의 집필자에게 적용됩니다.';
+
+  @override
+  String get wsBeforePrompt => '기본 프롬프트 앞';
+
+  @override
+  String get wsBeforeHint => '예상 독자, 작품 배경, 서술 규칙 등…';
+
+  @override
+  String get wsAfterPrompt => '기본 프롬프트 뒤';
+
+  @override
+  String get wsGlobalStyle => '기본 문체';
+
+  @override
+  String get wsGlobalStyleHint =>
+      '예를 들어 절제된 3인칭 제한 시점으로 쓰고 내면은 동작과 세부 묘사로 표현하기…';
+
+  @override
+  String get wsStyleSaved => '집필 설정을 저장했습니다';
+
+  @override
+  String get wsStyle => '문체';
+
+  @override
+  String get wsCollapseTree => '목차 접기';
+
+  @override
+  String get wsExpandTree => '목차 펼치기';
+
+  @override
+  String get wsNewScratchpad => '메모장 만들기';
+
+  @override
+  String get wsScratchpadHint =>
+      '최근 사건, 창작 의도와 할 일을 기록하세요. 알림 글자 수를 넘어도 저장할 수 있습니다.';
+
+  @override
+  String get wsScratchpadName => '메모장 이름';
+
+  @override
+  String get wsScratchpadLimit => '글자 수 알림';
+
+  @override
+  String get wsAddFile => '이미지 또는 파일 추가';
+
+  @override
+  String get wsFilePrompt => '첨부 자료를 확인해 주세요.';
+
+  @override
+  String get wsFileTypes =>
+      'PNG, JPEG, WebP, GIF, BMP 이미지와 UTF-8 TXT, MD, CSV, JSON 파일을 지원합니다.';
+
+  @override
+  String get wsImageModel => '이미지 지원 모델로 전환하거나 이미지를 삭제하세요.';
+
+  @override
+  String get wsWriteMode => '작성 모드';
+
+  @override
+  String get wsDiscuss => '대화만';
+
+  @override
+  String get wsStandard => '일반 작성';
+
+  @override
+  String get wsDirect => '자동 작성';
+
+  @override
+  String get wsDiscussHint => '자료를 읽고 대화만 하며 파일을 수정하지 않습니다.';
+
+  @override
+  String get wsStandardHint => '새 장, 메모와 개요는 바로 쓰고 기존 장 수정은 확인을 받습니다.';
+
+  @override
+  String get wsDirectHint => '모든 장에 바로 쓰고 직전 버전을 보관합니다.';
+
+  @override
+  String get wsNew => '새 대화';
+
+  @override
+  String get wsHistory => '대화 기록';
+
+  @override
+  String get wsSearch => '이 작품의 대화 검색';
+
+  @override
+  String get wsCurrent => '현재';
+
+  @override
+  String get wsOpening => '빠른 열기';
+
+  @override
+  String get wsFull => '작품 검색';
+
+  @override
+  String get wsHere => '장 검색';
+
+  @override
+  String get wsCite => '자료 참조';
+
+  @override
+  String get wsFind => '장 및 자료 검색';
+
+  @override
+  String get wsReview => '검토';
+
+  @override
+  String get wsVersions => '버전';
+
+  @override
+  String get wsRestore => '이 버전 복원';
+
+  @override
+  String get wsRestoreHint => '현재 원고도 보관됩니다';
+
+  @override
+  String get wsVersionEmpty => '이전 버전 없음';
+
+  @override
+  String get wsApprove => '적용';
+
+  @override
+  String get wsReject => '거절';
+
+  @override
+  String get wsOriginal => '원래 대화도 유지됩니다';
+
+  @override
+  String get wsStopAsk => '집필을 일시 중지하고 전환할까요?';
+
+  @override
+  String get wsReading => '본문 열기';
+
+  @override
+  String get wsQuoteHint => '참고 자료를 바탕으로 계속하세요.';
+
+  @override
+  String get wsHistoryBusy => '대화 전환 전에 집필을 일시 중지하세요.';
+
+  @override
+  String get wsSwitch => '일시 중지 및 전환';
+
+  @override
+  String get wsMe => '나';
+
+  @override
+  String get wsToolBatch => '작업 기록';
+
+  @override
+  String wsReadChapters(int chapters, int count) {
+    return '$chapters개 장에서 원문 $count곳 확인';
+  }
+
+  @override
+  String wsReadCount(int files, int count) {
+    return '파일 $files개에서 $count곳 확인';
+  }
+
+  @override
+  String wsToolFailed(int count) {
+    return '$count건 실패';
+  }
+
+  @override
+  String get wsToolRunning => '처리 중';
+
+  @override
+  String get wsToolStatus => '원고 상태 확인';
+
+  @override
+  String get wsToolToc => '목차 확인';
+
+  @override
+  String get wsToolPrep => '자료 준비';
+
+  @override
+  String get wsToolRead => '원문 확인';
+
+  @override
+  String get wsToolSearch => '원고 및 색인 검색';
+
+  @override
+  String get wsToolCheck => '원고 검사';
+
+  @override
+  String get wsToolIndex => '색인 갱신';
+
+  @override
+  String get wsToolPatch => '색인 수정';
+
+  @override
+  String get wsToolWrite => '파일 쓰기';
+
+  @override
+  String get wsToolEdit => '원고 수정';
+
+  @override
+  String get wsToolOrganize => '작업 공간 정리';
+
+  @override
+  String get wsToolExport => '작품 내보내기';
+
+  @override
+  String get wsToolAsk => '자료 담당에게 요청';
+
+  @override
+  String get wsToolAudit => '일관성 확인';
+
+  @override
+  String get wsToolReceipt => '자료 담당 답변';
+
+  @override
+  String get wsAuthor => '집필자';
+
+  @override
+  String get writing_map => '작업 공간 지도';
+
+  @override
+  String get writing_resources => '자료';
+
+  @override
+  String get writing_body => '본문';
+
+  @override
+  String writing_chapters(String count) {
+    return '$count장';
+  }
+
+  @override
+  String writing_chars(String count) {
+    return '$count자';
+  }
+
+  @override
+  String writing_largeChars(String count) {
+    return '$count만 자';
+  }
+
+  @override
+  String get writing_begin => '어디서부터 쓸까요?';
+
+  @override
+  String get writing_continue => '이어서 대화하기…';
+
+  @override
+  String get writing_writeError => '저장 실패';
+
+  @override
+  String get writing_mountNotice =>
+      'Markdown 폴더를 연결할 때는 파일을 읽기만 하며 프로젝트 설정은 별도로 저장합니다. 본문을 직접 편집하면 원본에 자동 저장되며, 수정안을 적용하면 해당 장이 변경됩니다.';
+
+  @override
+  String get writing_restoreRegistry => '원본을 백업하고 프로젝트 목록 복원…';
+
+  @override
+  String get writing_registryReadFailed =>
+      '프로젝트 목록을 읽을 수 없어 저장을 중지했습니다. registry.json을 백업하고 복구한 후 다시 시도하세요.';
+
+  @override
+  String get writing_compareDraft => '초안 비교';
+
+  @override
+  String get writing_diskVersion => '디스크 버전';
+
+  @override
+  String get writing_localDraft => '현재 초안';
+
+  @override
+  String get writing_reloadAfterCopy => '사본 보관 후 다시 불러오기';
+
+  @override
+  String get textStudio_backupUnreadable => '손상 파일 백업';
+
+  @override
+  String get textStudio_writeFailed =>
+      '저장할 수 없습니다. 디스크 공간과 파일 권한을 확인하고 다시 시도하세요.';
+
+  @override
+  String get textStudio_retryScope => '기존 내용을 유지하고 마지막 요청을 다시 시도합니다.';
+
+  @override
+  String get writing_recoverySaved => '복구 사본을 저장했습니다';
+
+  @override
+  String get textStudio_storageReadFailed =>
+      '다음 파일을 읽을 수 없어 저장을 중지했습니다. 백업 및 복구한 후 다시 불러오세요.';
+
+  @override
+  String get textStudio_unsaved => '저장 안 됨';
 
   @override
   String get textStudio_importLorebook => '.lorebook 가져오기';
@@ -20871,6 +24716,26 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_startFromScenario => '이 시나리오로 시작';
+
+  @override
+  String get textStudio_storyReadFailed =>
+      '스토리 목록을 읽지 못해 저장을 중지했습니다. stories.json을 백업하고 복구한 후 다시 시도하세요.';
+
+  @override
+  String get writing_fileChanged => '파일이 변경되어 덮어쓰지 않았습니다. 최신 내용을 먼저 확인하세요.';
+
+  @override
+  String get writing_invalidUtf8 =>
+      '잘못된 UTF-8 문자로 인해 저장하지 않았습니다. 복사본에서 인코딩을 먼저 확인하세요.';
+
+  @override
+  String get writing_readOnly => '토론 모드에서는 프로젝트 파일을 수정할 수 없습니다.';
+
+  @override
+  String get writing_revisionExpired => '원고가 보존되었습니다. 파일을 확인하고 새 수정안을 요청하세요.';
+
+  @override
+  String get writing_saveFailed => '저장하지 못했습니다. 파일과 쓰기 권한을 확인하세요.';
 
   @override
   String get textStudio_missingTokenError =>
@@ -20960,23 +24825,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_widthWide => '넓게';
 
   @override
-  String get textStudio_viewLargeImage => '크게 보기';
-
-  @override
-  String get textStudio_redrawInImage => '다시 그리기';
-
-  @override
-  String get textStudio_loreLibraryTitle => '스토리 설정고';
-
-  @override
-  String get textStudio_loreHitCurrentStory => '현재 이야기 발동';
-
-  @override
   String get textStudio_presetsPageTitle => '시나리오 및 엔진 프리셋';
-
-  @override
-  String get textStudio_presetsPageSubtitle =>
-      '듀얼 엔진 시작 시나리오를 관리하고 엔진별 스타일 및 샘플링 프리셋을 유지합니다';
 
   @override
   String get textStudio_presetDefaultBadge => '기본';
@@ -20994,9 +24843,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get textStudio_presetCreativeDesc =>
       '상상력 있는 전개와 예기치 못한 사건을 강화해 자유 탐험과 판타지에 어울립니다.';
-
-  @override
-  String get textStudio_scenariosSectionTitle => '빠른 시작 시나리오 (클릭하여 로컬 이야기 생성)';
 
   @override
   String get textStudio_refreshSuggestions => '현재 전개에 맞춰 추천 새로고침';
@@ -21174,7 +25020,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_noThirdPartyModelsHint =>
-      '설정된 서드파티 모델이 없습니다. 설정 → 모델 및 공급자에서 추가하세요';
+      '설정 → 모델과 API에서 외부 모델을 추가하세요.';
 
   @override
   String get textStudio_suggestionsConfigTitle => '행동 제안 (전역)';
@@ -21190,31 +25036,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_suggestionsEffortLowest => '사용 가능한 최저 단계';
-
-  @override
-  String get textStudio_codexSharedSection => '세계 및 설정 팩';
-
-  @override
-  String get textStudio_codexGroupName => '설정 팩 이름';
-
-  @override
-  String get textStudio_codexGroupDesc => '설명 (선택)';
-
-  @override
-  String get textStudio_codexOpenWorkbench => '스토리 공방에서 열기';
-
-  @override
-  String get textStudio_codexMoveToGroup => '그룹 이동';
-
-  @override
-  String get textStudio_codexMountSharedGroups => '연결된 설정 팩';
-
-  @override
-  String get textStudio_codexEmptyGroup =>
-      '이 팩에는 아직 로어북 항목이 없습니다. 오른쪽 상단의 \'+ 항목 추가\'를 눌러 추가하세요.';
-
-  @override
-  String get textStudio_codexStoryDossier => '스토리 설정 파일';
 
   @override
   String get textStudio_keepThinkingToggle => '추론 기록 유지';
@@ -21425,9 +25246,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get textStudio_presetNaiSectionDesc =>
       'NovelAI 공식 모델의 Temperature, Top P 및 최대 출력 길이를 제어합니다';
-
-  @override
-  String get textStudio_presetMatchActive => '현재 스토리에 적용 가능';
 
   @override
   String get textStudio_presetCrossEngineGuard => '다른 엔진 — 조회 및 편집만 가능';
@@ -21645,4 +25463,311 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_enableStageFx => '무대 연출 효과';
+
+  @override
+  String get ag_sloganImageWork =>
+      '빛의 자리를 찾는 중…\n물러서서 구도를 보는 중…\n색을 시험하는 중…\n시점을 찾는 중…\n깊이감을 살피는 중…\n초점을 잡는 중…\n역광을 떠올리는 중…\n화각을 고르는 중…';
+
+  @override
+  String get ag_sloganAuthor =>
+      '표현을 다듬는 중…\n인물의 동기를 생각하는 중…\n속으로 읽는 중…\n인물의 말투를 떠올리는 중…\n문장의 리듬을 듣는 중…\n여백을 고민하는 중…\n앞뒤 호응을 살피는 중…\n첫 문장을 고르는 중…';
+
+  @override
+  String get ag_sloganArchivist =>
+      '시간순으로 정리하는 중…\n기록을 살피는 중…\n단서를 나열하는 중…\n세부 사항을 대조하는 중…\n소문과 사실을 나누는 중…\n출처를 찾는 중…\n누가 있었는지 떠올리는 중…\n단서를 분류하는 중…';
+
+  @override
+  String get ag_sloganDesigner =>
+      '규칙을 검토하는 중…\n분기를 정리하는 중…\n플레이어 시점에서 보는 중…\n선택의 묘미를 찾는 중…\n첫 수를 떠올리는 중…\n반응 시점을 고민하는 중…\n다른 길을 생각하는 중…\n게임 규칙을 연결하는 중…';
+
+  @override
+  String get ag_sloganGm =>
+      '세계가 응답하는 중…\n다음 장면이 열립니다…\n먼 곳의 메아리…\n운명이 펜을 듭니다…\n시간이 한 칸 흐릅니다…\n다음 장을 넘깁니다…\n막이 살짝 흔들립니다…\n바람이 바뀝니다…';
+
+  @override
+  String get tips_writing_guide_1 => '작품을 고르기 전에도 작업 공간에서 설정을 의논할 수 있어요.';
+
+  @override
+  String get tips_writing_guide_2 => '남길 표현은 메모지에 적어 두고 나중에 집필 담당에게 확인을 부탁하세요.';
+
+  @override
+  String get tips_writing_guide_3 => '입력창 옆 원을 누르면 문맥 사용량과 자동 압축 설정이 보여요.';
+
+  @override
+  String get tips_writing_trick_1 => '인물이 차마 못 한 말을 몸짓으로 바꿔 보세요.';
+
+  @override
+  String get tips_writing_trick_2 => '다음 장이 막히면 더 미룰 수 없는 결정을 하나 적어 보세요.';
+
+  @override
+  String get tips_writing_trick_3 => '설정을 바꾸기 전에 자료 담당에게 앞뒤 원문을 요청하세요.';
+
+  @override
+  String get tips_reading_guide_1 => '읽기 용지를 바꾸면 목차와 책갈피 색도 함께 바뀌어요.';
+
+  @override
+  String get tips_reading_guide_2 => '목차에서 장 제목을 검색해 원하는 부분으로 이동하세요.';
+
+  @override
+  String get tips_reading_guide_3 => '책장에는 출간한 판본이 있어요. 수정한 뒤 새 판을 올리세요.';
+
+  @override
+  String get tips_reading_trick_1 => '일주일 뒤 처음 읽는 독자처럼 도입부를 읽어 보세요.';
+
+  @override
+  String get tips_reading_trick_2 => '고칠 곳엔 책갈피를 꽂고 한 장을 다 읽은 뒤 돌아오세요.';
+
+  @override
+  String get tips_reading_trick_3 => '대화를 소리 내 읽으면 어디서 쉴지 귀가 먼저 알아차려요.';
+
+  @override
+  String get tips_workshop_guide_1 =>
+      '제작 화면과 플레이 화면에서 같은 상점의 다른 정보를 보여 줄 수 있어요.';
+
+  @override
+  String get tips_workshop_guide_2 => '빈 공방에서 시작하고 필요한 화면만 설계자에게 요청하세요.';
+
+  @override
+  String get tips_workshop_guide_3 => '설계자에게 필요한 그림 목록을 요청하고 슬롯마다 이미지를 배치하세요.';
+
+  @override
+  String get tips_workshop_trick_1 => '대륙 경제를 짜기 전에 작은 가게부터 열어 보세요.';
+
+  @override
+  String get tips_workshop_trick_2 => '규칙을 추가할 때마다 시험 플레이에서 엉뚱한 수를 둬 보세요.';
+
+  @override
+  String get tips_workshop_trick_3 => '같은 문에 도착해도 그 너머의 인물은 선택을 기억할 수 있어요.';
+
+  @override
+  String get tips_adventure_guide_1 =>
+      '표준 RP는 한 문장으로 시작하고 캐릭터와 세계관은 필요할 때 추가하세요.';
+
+  @override
+  String get tips_adventure_guide_2 => '모험 중에는 사이드바에서 세계관을 확인할 수 있어요.';
+
+  @override
+  String get tips_adventure_guide_3 => '모험 입력창에서 Tab으로 행동과 대화 모드를 바꿔 보세요.';
+
+  @override
+  String get tips_adventure_trick_1 => '후회할지도 모르는 선택 직전이 저장하기 좋은 때예요.';
+
+  @override
+  String get tips_adventure_trick_2 => '저장 메모에 그때의 의문을 적어두면 시간보다 도움이 돼요.';
+
+  @override
+  String get tips_adventure_trick_3 => '익숙한 길을 다시 가되 이번엔 침묵해 보세요.';
+
+  @override
+  String get tips_agent_guide_1 => '로컬 도구 권한이 있는 외부 에이전트에 인계 안내를 복사해 주세요.';
+
+  @override
+  String get tips_agent_guide_2 => '작업 과정을 펼쳐 도구 결과를 확인하세요.';
+
+  @override
+  String get tips_agent_guide_3 => '원고 상담만 원한다면 쓰기 모드를 읽기 전용으로 바꾸세요.';
+
+  @override
+  String get tips_agent_trick_1 => '원하는 결과를 먼저 설명하고 과정은 에이전트에게 맡겨 보세요.';
+
+  @override
+  String get tips_agent_trick_2 => '꼭 그대로 둘 부분을 미리 알려 주면 수정이 줄어요.';
+
+  @override
+  String get tips_agent_trick_3 => '마음에 드는 예시와 그 이유를 함께 들려주세요.';
+
+  @override
+  String get tips_note => '여백';
+
+  @override
+  String get tips_note_game => '게임이 진열됐어요. 이제 누군가 이 세계에 들어갈 수 있어요.';
+
+  @override
+  String get tips_note_book => '책장에 한 권이 늘었어요. 이 책도 한때는 빈 종이였죠.';
+
+  @override
+  String get tips_note_chapter => '첫 줄과 함께 이 세계의 역사가 시작돼요.';
+
+  @override
+  String get tips_note_words1 => '1만 자. 처음 떠오른 생각이 작은 책이 됐어요.';
+
+  @override
+  String get tips_note_words2 => '10만 자. 첫 문장을 기억하시나요?';
+
+  @override
+  String get tips_note_words3 => '100만 자. 이제 이야기들을 위한 책장이 하나 필요하겠어요.';
+
+  @override
+  String get tips_note_images1 => '100장. 한쪽 벽을 채울 만큼의 순간들이에요.';
+
+  @override
+  String get tips_note_images2 => '1천 장. 화집으로 만들면 얼마나 두꺼울까요?';
+
+  @override
+  String get tips_note_images3 => '1만 장. 전부 걸려면 아주 긴 복도가 필요하겠네요.';
+
+  @override
+  String get tips_note_seed => '낯익은 숫자네요.';
+
+  @override
+  String get tips_note_batch => '작은 전시를 열 만큼 모였네요.';
+
+  @override
+  String get tips_note_year => '다시 돌아온 같은 날짜. 올해의 창작을 위해 한 쪽을 남겨요.';
+
+  @override
+  String get tips_note_month => '오랜만이에요. 창가 자리는 비어 있어요.';
+
+  @override
+  String get tips_note_week => '돌아오셨네요. 잠시 떠나면 새로 보이는 게 있어요.';
+
+  @override
+  String get tips_note_january => '올해 첫 빈 종이는 당신 거예요.';
+
+  @override
+  String get tips_note_again => '문은 열어 둘까요?';
+
+  @override
+  String get tips_note_night => '새벽 문장은 아침에 다시 봐도 돼요.';
+
+  @override
+  String get tips_note_early => '날이 밝아도 종이엔 푸른빛이 남아 있어요.';
+
+  @override
+  String get tips_note_tea => '오후 빛이 책등에 닿았어요.';
+
+  @override
+  String get tips_story_1 => '창가에 주소 없는 편지 한 통.';
+
+  @override
+  String get tips_story_2 => '편지 속엔 빈 차표 한 장.';
+
+  @override
+  String get tips_story_3 => '차표 뒤에 떠오른 두 글자, 내일.';
+
+  @override
+  String get tips_story_4 => '어젯밤 별이 잉크에 빠졌어요.';
+
+  @override
+  String get tips_story_5 => '그 잉크로 찍은 마침표가 빛나요.';
+
+  @override
+  String get tips_story_6 => '빛나는 점을 이으니 강이 돼요.';
+
+  @override
+  String get tips_story_7 => '책장 사이에 열쇠 하나.';
+
+  @override
+  String get tips_story_8 => '어떤 문에도 열쇠가 맞지 않아요.';
+
+  @override
+  String get tips_story_9 => '돌아갔어요. 자물쇠는 표지에 있었죠.';
+
+  @override
+  String get tips_story_10 => '누군가 유리잔에 바다를 그렸어요.';
+
+  @override
+  String get tips_story_11 => '밤이면 잔 속에 밀물이 들어요.';
+
+  @override
+  String get tips_story_12 => '아침엔 잔 끝에 작은 배가 왔어요.';
+
+  @override
+  String get tips_story_13 => '일요일 뒤에 새 요일이 생겼어요.';
+
+  @override
+  String get tips_story_14 => '그 새 요일엔 일정이 없어요.';
+
+  @override
+  String get tips_story_15 => '그 하루를 접어 주머니에 넣었어요.';
+
+  @override
+  String get tips_story_16 => '어제 먼 산에는 불빛이 없었어요.';
+
+  @override
+  String get tips_story_17 => '산의 불빛이 두 번 깜빡이고 멈춰요.';
+
+  @override
+  String get tips_story_18 => '두 번 답하니 온 계곡이 밝혀졌어요.';
+
+  @override
+  String get tips_story_19 => '모래시계 마지막 한 알이 떠 있어요.';
+
+  @override
+  String get tips_story_20 => '모래를 기다리며 차를 끓였어요.';
+
+  @override
+  String get tips_story_21 => '차가 식자 모래가 위로 떠올라요.';
+
+  @override
+  String get tips_story_22 => '지도 안으로 낙엽 한 장이 들어갔어요.';
+
+  @override
+  String get tips_story_23 => '잎맥이 산길이 되었어요.';
+
+  @override
+  String get tips_story_24 => '길 끝에 가을이 통째로 있어요.';
+
+  @override
+  String get tips_story_25 => '풍경 소리 한 음이 사라졌어요.';
+
+  @override
+  String get tips_story_26 => '그 음은 피아노 검은건반에 빠졌어요.';
+
+  @override
+  String get tips_story_27 => '검은건반을 누르니 여름 바람이 불어요.';
+
+  @override
+  String get tips_story_28 => '연필이 여행에 앞서 촉을 깎았어요.';
+
+  @override
+  String get tips_story_29 => '연필 뒤에 가느다란 선이 남았어요.';
+
+  @override
+  String get tips_story_30 => '출발점에 돌아오니 종이에 섬이 생겼어요.';
+
+  @override
+  String get tips_story_31 => '창문만 한 구름이 하나 있어요.';
+
+  @override
+  String get tips_story_32 => '구름을 치우니 또 다른 창문이 보여요.';
+
+  @override
+  String get tips_story_33 => '저쪽에서도 누군가 구름을 치우네요.';
+
+  @override
+  String get tips_story_34 => '탁자 끝에 동전이 서 있어요.';
+
+  @override
+  String get tips_story_35 => '동전 옆면에 작은 문패가 줄지어 있어요.';
+
+  @override
+  String get tips_story_36 => '동전을 두드리자 안에서 발소리가 나요.';
+
+  @override
+  String get tips_story_37 => '다 못 꾼 꿈을 창가에 널었어요.';
+
+  @override
+  String get tips_story_38 => '비가 와서 꿈이 조금 번졌어요.';
+
+  @override
+  String get tips_story_39 => '꿈이 다 마르니 결말이 두 개예요.';
+
+  @override
+  String get tips_story_40 => '여백에 쉼표 한 알을 심었어요.';
+
+  @override
+  String get tips_story_41 => '쉼표에서 따옴표 두 잎이 돋았어요.';
+
+  @override
+  String get tips_story_42 => '따옴표가 꽃피며 아침 인사를 했어요.';
+
+  @override
+  String get tips_story_43 => '바닷가 우체국에 빈 병이 왔어요.';
+
+  @override
+  String get tips_story_44 => '병 안에 짧은 고요가 담겨 있어요.';
+
+  @override
+  String get tips_story_45 => '마개를 여니 파도 소리가 3초간 멎었어요.';
 }

@@ -69,7 +69,7 @@ void main() {
     servers.addAll(sequence);
     notifier = KritaBridgeNotifier(
       serverFactory: () => sequence[factoryCalls++],
-      persistEnabled: writes.add,
+      persistEnabled: (s) => writes.add(s.enabled),
     );
   }
 

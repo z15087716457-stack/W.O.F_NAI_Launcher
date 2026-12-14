@@ -1,7 +1,7 @@
 name: nai_launcher
 description: W.O.F NAI Studio - NovelAI Windows 与 macOS 桌面客户端（Aaalice_NAI_Launcher 分支）
 publish_to: "none"
-version: 3.0.0-preview.7+201
+version: 3.0.0-rc.1+210
 
 environment:
   sdk: ">=3.10.7 <4.0.0"
@@ -167,10 +167,12 @@ flutter:
     - assets/local_upscale/seedvr2/
     - assets/images/
     - assets/channel_thumbs/
+    - assets/works/
     - assets/icons/
     - assets/icons/providers/
     - assets/licenses/
     - assets/data/
+    - tool/game_workshop/examples/
     - assets/data/tokenizers/
     - assets/sounds/
     - assets/sounds/text_studio/
@@ -205,6 +207,12 @@ flutter:
     - family: StudioIcons
       fonts:
         - asset: assets/fonts/StudioIcons.ttf
+    - family: Noto Serif SC
+      fonts:
+        - asset: assets/fonts/NotoSerifSC.ttf
+    - family: Cormorant Garamond
+      fonts:
+        - asset: assets/fonts/CormorantGaramond.ttf
     - family: Geist
       fonts:
         - asset: assets/fonts/Geist-Regular.ttf

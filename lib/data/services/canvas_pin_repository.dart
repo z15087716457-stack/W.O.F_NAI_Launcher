@@ -8,7 +8,7 @@ import 'package:nai_launcher/core/utils/app_support_directory.dart';
 
 import '../../core/storage/local_storage_service.dart';
 import '../../core/utils/app_logger.dart';
-import '../../presentation/providers/generation/generation_models.dart';
+import '../models/image/generated_image.dart';
 import '../models/gallery/nai_image_metadata.dart';
 import '../models/image/image_operation.dart';
 import 'metadata/unified_metadata_parser.dart';

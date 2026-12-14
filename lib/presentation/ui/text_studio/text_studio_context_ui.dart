@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
+import '../agent/agent_parts.dart' show AgentRing;
 import '../kit/ui_colors.dart';
 import '../kit/ui_popover.dart';
 import '../kit/ui_text.dart';
@@ -89,6 +90,7 @@ class ContextBudgetSegment {
 /// - 等宽数字高亮当前占用并弱化总量分母，高水位自动平滑切暖琥珀 / 红
 class TextStudioContextCapsule extends StatefulWidget {
   const TextStudioContextCapsule({
+    this.compact = false,
     super.key,
     required this.assembly,
     this.thirdPartyStats,
@@ -105,6 +107,7 @@ class TextStudioContextCapsule extends StatefulWidget {
   final int budgetTok;
   final double? compactionThreshold;
   final VoidCallback onTap;
+  final bool compact;
   final ValueChanged<Rect>? onTapWithRect;
 
   @override
@@ -257,60 +260,63 @@ class _TextStudioContextCapsuleState extends State<TextStudioContextCapsule> {
             behavior: HitTestBehavior.opaque,
             onTap: _handleTap,
             child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 7,
-              children: [
-                SizedBox(
-                  width: 40,
-                  height: 10,
-                  child: CustomPaint(
-                    painter: _ContextCapsuleTrackPainter(
-                      segments: segments,
-                      usageRatio: ratio,
-                      threshold: threshold,
-                      trackColor: c.dark
-                          ? const Color(0xFF2A2A31)
-                          : c.border.withValues(alpha: .65),
-                      gapColor: bgColor,
-                      tickColor: isWarn || isCritical
-                          ? (isCritical ? p.critical : p.warn)
-                                .withValues(alpha: .72)
-                          : c.ink.withValues(alpha: c.dark ? .26 : .30),
-                      fallbackFillColor: p.board,
-                    ),
-                  ),
-                ),
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: formatTextStudioTokens(widget.totalTok),
-                        style: UiText.mono(
-                          11,
-                          weight: FontWeight.w500,
-                          color: hiColor,
+              duration: const Duration(milliseconds: 120),
+              height: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 7),
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: widget.compact
+                  ? Center(child: AgentRing(fraction: ratio))
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 7,
+                      children: [
+                        SizedBox(
+                          width: 40,
+                          height: 10,
+                          child: CustomPaint(
+                            painter: _ContextCapsuleTrackPainter(
+                              segments: segments,
+                              usageRatio: ratio,
+                              threshold: threshold,
+                              trackColor: c.dark
+                                  ? const Color(0xFF2A2A31)
+                                  : c.border.withValues(alpha: .65),
+                              gapColor: bgColor,
+                              tickColor: isWarn || isCritical
+                                  ? (isCritical ? p.critical : p.warn)
+                                        .withValues(alpha: .72)
+                                  : c.ink.withValues(alpha: c.dark ? .26 : .30),
+                              fallbackFillColor: p.board,
+                            ),
+                          ),
                         ),
-                      ),
-                      TextSpan(
-                        text: ' / ${formatTextStudioTokens(widget.budgetTok)}',
-                        style: UiText.mono(11, color: loColor),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                        Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: formatTextStudioTokens(widget.totalTok),
+                                style: UiText.mono(
+                                  11,
+                                  weight: FontWeight.w500,
+                                  color: hiColor,
+                                ),
+                              ),
+                              TextSpan(
+                                text:
+                                    ' / ${formatTextStudioTokens(widget.budgetTok)}',
+                                style: UiText.mono(11, color: loColor),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -727,10 +733,7 @@ class _TextStudioContextDialogState extends State<TextStudioContextDialog> {
                                       TextSpan(
                                         text:
                                             ' / ${formatTextStudioTokens(window)} tokens',
-                                        style: UiText.mono(
-                                          12,
-                                          color: c.faint,
-                                        ),
+                                        style: UiText.mono(12, color: c.faint),
                                       ),
                                     ],
                                   ),
@@ -873,8 +876,7 @@ class _TextStudioContextDialogState extends State<TextStudioContextDialog> {
                                           : ((seg.tokens / compositionSum) *
                                                     100)
                                                 .round(),
-                                      selected:
-                                          _highlightedSegmentId == seg.id,
+                                      selected: _highlightedSegmentId == seg.id,
                                       dimmed:
                                           _highlightedSegmentId != null &&
                                           _highlightedSegmentId != seg.id,
@@ -990,7 +992,8 @@ class _TextStudioContextDialogState extends State<TextStudioContextDialog> {
                             ),
                           if (widget.autoCompactEnabled != null)
                             _FooterStatusChip(
-                              label: widget.autoCompactEnabled! &&
+                              label:
+                                  widget.autoCompactEnabled! &&
                                       threshold != null
                                   ? '${l.textStudio_autoCompactToggle} · ${(threshold * 100).round()}%'
                                   : '${l.textStudio_autoCompactToggle} · ${l.common_disabled}',
@@ -1373,11 +1376,7 @@ class _CollapsibleInspectCard extends StatelessWidget {
                           (section.bodyText ?? '').trim().isEmpty
                               ? '—'
                               : section.bodyText!.trim(),
-                          style: UiText.mono(
-                            11,
-                            color: c.muted,
-                            height: 1.55,
-                          ),
+                          style: UiText.mono(11, color: c.muted, height: 1.55),
                         ),
                       ),
                     ),
@@ -1422,7 +1421,11 @@ class _LoreHitInspectRow extends StatelessWidget {
             ),
             child: Text(
               lorebookHitReasonLabel(item),
-              style: UiText.sans(9.5, weight: FontWeight.w500, color: badgeColor),
+              style: UiText.sans(
+                9.5,
+                weight: FontWeight.w500,
+                color: badgeColor,
+              ),
             ),
           ),
           Expanded(
@@ -1433,10 +1436,7 @@ class _LoreHitInspectRow extends StatelessWidget {
               style: UiText.sans(11, color: c.muted),
             ),
           ),
-          Text(
-            '${item.tokens}t',
-            style: UiText.mono(10, color: c.faint),
-          ),
+          Text('${item.tokens}t', style: UiText.mono(10, color: c.faint)),
         ],
       ),
     );
@@ -1622,7 +1622,10 @@ OverlayEntry showTextStudioContextPopover({
   final overlayBox = overlayState.context.findRenderObject() as RenderBox?;
   final screen = overlayBox?.size ?? MediaQuery.sizeOf(context);
   const popoverWidth = 436.0;
-  final clampedWidth = math.min(popoverWidth, math.max(280.0, screen.width - 20));
+  final clampedWidth = math.min(
+    popoverWidth,
+    math.max(280.0, screen.width - 20),
+  );
   final left = triggerRect != null
       ? triggerRect.left
             .clamp(10.0, math.max(10.0, screen.width - clampedWidth - 10.0))
@@ -1716,9 +1719,7 @@ class _TextStudioContextUpwardPopover extends StatelessWidget {
 
     return Positioned.fill(
       child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): onDismiss,
-        },
+        bindings: {const SingleActivator(LogicalKeyboardKey.escape): onDismiss},
         child: Focus(
           autofocus: true,
           child: Stack(

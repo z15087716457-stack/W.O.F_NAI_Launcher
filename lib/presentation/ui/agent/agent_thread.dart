@@ -8,10 +8,15 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import '../../../core/utils/localization_extension.dart';
+import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_glyph.dart';
+import '../kit/ui_lib_controls.dart';
 import '../kit/ui_preview_image.dart';
 import '../kit/ui_text.dart';
+import '../writing_studio/writing_workspace_map.dart';
+import '../writing_studio/writing_tool_summary.dart';
 import 'agent_activity.dart';
 import 'agent_answered_questions.dart';
 import 'agent_block_editing_controller.dart';
@@ -347,7 +352,9 @@ class _AgentThreadState extends State<AgentThread> {
     final split = indexes[_centerTurn] ?? 0;
     _turnViews.removeWhere((id, _) => !indexes.containsKey(id));
     Widget turnView(AgentTurn turn, bool last) {
-      final key = turn.renderKey;
+      final key = turn.renderKey == null
+          ? null
+          : (turn.renderKey, d.concealReplies);
       final cached = _turnViews[turn.id];
       if (key != null &&
           cached != null &&
@@ -356,6 +363,7 @@ class _AgentThreadState extends State<AgentThread> {
         return cached.$3;
       }
       final view = _Turn(
+        concealed: d.concealReplies,
         key: ValueKey('turn-${turn.id}'),
         turn: turn,
         last: last,
@@ -712,13 +720,27 @@ Widget _userAnchor(BuildContext context, AgentTurn turn) {
 }
 
 class _Turn extends StatelessWidget {
-  const _Turn({super.key, required this.turn, required this.last});
+  const _Turn({
+    super.key,
+    required this.turn,
+    required this.last,
+    required this.concealed,
+  });
+  final bool concealed;
   final AgentTurn turn;
   final bool last;
 
   @override
   Widget build(BuildContext context) {
     final reply = turn.reply;
+    final card = reply == null
+        ? null
+        : _TaskCard(
+            turnId: turn.id,
+            reply: reply,
+            last: last,
+            since: turn.user.at,
+          );
     return AgentTurnNavigationScope(
       turnId: turn.id,
       blocks: reply?.blocks ?? const [],
@@ -738,15 +760,56 @@ class _Turn extends StatelessWidget {
             AgentAppear(
               id: '${turn.id}/card',
               enabled: last,
-              child: _TaskCard(
-                turnId: turn.id,
-                reply: reply,
-                last: last,
-                since: turn.user.at,
-              ),
+              child: concealed
+                  ? _ConcealedReply(live: reply.live, child: card!)
+                  : card!,
             ),
         ],
       ),
+    );
+  }
+}
+
+class _ConcealedReply extends StatefulWidget {
+  const _ConcealedReply({required this.live, required this.child});
+  final bool live;
+  final Widget child;
+  @override
+  State<_ConcealedReply> createState() => _ConcealedReplyState();
+}
+
+class _ConcealedReplyState extends State<_ConcealedReply> {
+  bool opened = false;
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            UiGlyph(
+              opened ? UiGlyphs.eye : UiGlyphs.eyeOff,
+              color: context.ui.muted,
+            ),
+            Expanded(
+              child: Text(
+                widget.live ? l.ag_psGenerating : l.gwMaySpoil,
+                style: UiText.sans(12, color: context.ui.muted),
+              ),
+            ),
+            UiBtn(
+              tone: UiBtnTone.normal,
+              size: UiBtnSize.small,
+              onTap: () => setState(() => opened = !opened),
+              children: [Text(opened ? l.gwConceal : l.gwReveal)],
+            ),
+          ],
+        ),
+        if (opened) widget.child,
+      ],
     );
   }
 }
@@ -780,10 +843,14 @@ class _UserLineState extends State<_UserLine> {
   bool _canEdit(AgentScope s) =>
       widget.message.entryId != null && s.data.status == AgentRunStatus.idle;
 
+  String _editPrefix = '';
   void _startEdit() {
     final m = widget.message;
+    final original = m.blockPrompt ?? m.text;
+    final visible = _prompt(AgentScope.controlsOf(context), original).text;
+    _editPrefix = original.substring(0, original.length - visible.length);
     _text?.dispose();
-    _text = AgentBlockEditingController(m.blockPrompt ?? m.text);
+    _text = AgentBlockEditingController(visible);
     _keep = [for (final i in m.images) i.id];
     setState(() => _editing = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -805,7 +872,7 @@ class _UserLineState extends State<_UserLine> {
     await s.run(() async {
       ok = await s.actions.onResendFrom(
         widget.message.entryId!,
-        _text!.toPrompt(trim: true),
+        _editPrefix + _text!.toPrompt(trim: true),
         List.of(_keep),
       );
       return ok;
@@ -830,28 +897,46 @@ class _UserLineState extends State<_UserLine> {
         if (mounted && _editing) setState(() => _editing = false);
       });
     }
+    final studio = s.data.workspace.id.startsWith('writing_archivist_');
+    final request = studio ? _prompt(s, m.text).text : '';
+    final delegated =
+        request.startsWith('【主笔委托】') || request.startsWith('【并发只读体检');
+    final writing = studio && !delegated && s.data.chat.externalClient == null;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Container(
         key: Key('agent-user-${m.entryId ?? m.at.millisecondsSinceEpoch}'),
-        padding: const EdgeInsets.fromLTRB(14, 2, 4, 0),
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: _editing ? c.accent : c.ink, width: 2),
-          ),
-        ),
+        padding: writing
+            ? EdgeInsets.zero
+            : const EdgeInsets.fromLTRB(14, 2, 4, 0),
+        decoration: writing
+            ? null
+            : BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    color: _editing ? c.accent : c.ink,
+                    width: 2,
+                  ),
+                ),
+              ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: writing
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
           spacing: 6,
           children: [
             SizedBox(
               height: 18,
               child: Row(
+                mainAxisSize: writing ? MainAxisSize.min : MainAxisSize.max,
                 spacing: 6,
                 children: [
                   if (s.data.chat.externalClient == null)
-                    AgentEyebrow(l.ag_you, color: c.ink)
+                    AgentEyebrow(
+                      delegated ? l.wsAuthor : l.ag_you,
+                      color: c.ink,
+                    )
                   else
                     Flexible(
                       child: AgentEyebrow(
@@ -863,14 +948,16 @@ class _UserLineState extends State<_UserLine> {
                     agentClock(m.at),
                     style: UiText.mono(11, color: c.faint, height: 1),
                   ),
-                  const Spacer(),
+                  if (!writing) const Spacer(),
                   if (_hover && !_editing) ...[
                     AgentIconButton(
                       small: true,
                       glyph: AgentGlyphs.copy,
                       tooltip: l.ag_copy,
                       onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: m.text));
+                        await Clipboard.setData(
+                          ClipboardData(text: _prompt(s, m.text).text),
+                        );
                         s.toast(l.ag_copied);
                       },
                     ),
@@ -886,22 +973,56 @@ class _UserLineState extends State<_UserLine> {
                 ],
               ),
             ),
-            if (_editing) _editor(s) else ..._view(s, editable),
+            if (_editing)
+              _editor(s)
+            else if (writing)
+              LayoutBuilder(
+                builder: (context, box) => Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * .92),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.control,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: 6,
+                      children: _view(s, editable),
+                    ),
+                  ),
+                ),
+              )
+            else
+              ..._view(s, editable),
           ],
         ),
       ),
     );
   }
 
+  ({String text, String? tree}) _prompt(AgentScope s, String text) =>
+      s.data.workspace.id.startsWith('writing_archivist_')
+      ? splitWritingPrompt(text)
+      : (text: text, tree: null);
+
   List<Widget> _view(AgentScope s, bool editable) {
     final m = widget.message;
     final c = context.ui;
+    final prompt = _prompt(s, m.text);
     return [
-      if (m.text.isNotEmpty)
+      if (prompt.tree case final String tree)
+        WritingWorkspaceMap(key: ValueKey(tree), tree: tree),
+      if (prompt.text.isNotEmpty)
         GestureDetector(
           onDoubleTap: editable ? _startEdit : null,
           child: Text(
-            m.text,
+            prompt.text,
             style: UiText.sans(
               13.5,
               weight: FontWeight.w500,
@@ -1393,7 +1514,13 @@ class _LiveLine extends StatelessWidget {
             AgentRunStatus.waitingUser => l.ag_waitingYou,
             _ => null,
           };
-    if (fixed == null) return AgentWorkingLine(kind: kind, since: since);
+    if (fixed == null) {
+      return AgentWorkingLine(
+        kind: kind,
+        since: since,
+        role: AgentScope.of(context).slots.workRole,
+      );
+    }
     final waiting = status == AgentRunStatus.waitingUser;
     return Row(
       key: const Key('agent-live'),
@@ -1634,10 +1761,19 @@ final class _ReadGroup {
   List<AgentImage> get images => [for (final s in steps) ...s.images];
 }
 
-final class _GallerySteps {
-  _GallerySteps(this.steps);
+final class _ToolGroup {
+  _ToolGroup(this.steps);
   final List<AgentStep> steps;
   AgentStep get first => steps.first;
+  bool get writing => first.tool.startsWith('novel_');
+  String get id => '${writing ? 'writing' : 'gallery'}-${first.id}';
+  AgentActivityKind get kind =>
+      writing &&
+          !steps.any(
+            (s) => agentActivityKind(s.tool) == AgentActivityKind.write,
+          )
+      ? AgentActivityKind.read
+      : AgentActivityKind.write;
   int get requested => steps.fold(0, (n, step) => n + step.galleryRequested);
   int get completed => steps.fold(0, (n, step) => n + step.galleryCompleted);
 
@@ -1678,12 +1814,15 @@ List<_Seg> _segments(List<AgentBlock> blocks) {
               out.add(_OutSeg(_ReadGroup(st)));
             }
           } else if (st.tool == 'gallery_manage' ||
-              st.tool == 'gallery_query') {
+              st.tool == 'gallery_query' ||
+              st.tool.startsWith('novel_')) {
             final items = proc().items;
-            if (items.lastOrNull case final _GallerySteps group) {
+            final group = items.lastOrNull;
+            if (group is _ToolGroup &&
+                group.writing == st.tool.startsWith('novel_')) {
               group.steps.add(st);
             } else {
-              items.add(_GallerySteps([st]));
+              items.add(_ToolGroup([st]));
             }
           } else {
             proc().items.add(st);
@@ -1699,7 +1838,7 @@ List<_Seg> _segments(List<AgentBlock> blocks) {
 bool _settled(Object item) => switch (item) {
   AgentThinkingBlock(:final live) => !live,
   AgentStep(:final status) => status == AgentStepStatus.done,
-  _GallerySteps(:final status) => status == AgentStepStatus.done,
+  _ToolGroup(:final status) => status == AgentStepStatus.done,
   _ => true,
 };
 
@@ -1708,7 +1847,7 @@ DateTime? _at(Object item) => switch (item) {
   AgentTextBlock(:final at) => at,
   AgentStep(:final at) => at,
   _ReadGroup(:final steps) => steps.first.at,
-  _GallerySteps(:final first) => first.at,
+  _ToolGroup(:final first) => first.at,
   _ => null,
 };
 
@@ -1733,7 +1872,7 @@ Duration? _took(List<Object> items, Object? next) {
 
 AgentActivityKind _kindOf(Object item) => switch (item) {
   AgentStep(:final tool) => agentActivityKind(tool),
-  _GallerySteps() => AgentActivityKind.write,
+  _ToolGroup(:final kind) => kind,
   _ => AgentActivityKind.think,
 };
 
@@ -1766,7 +1905,7 @@ class _ProcessState extends State<_Process> {
   var _open = false;
   var _all = false;
   final _detail = <String>{};
-  final _allGallerySteps = <String>{};
+  final _expandedGroups = <String>{};
   bool? _foldable;
 
   @override
@@ -1871,7 +2010,7 @@ class _ProcessState extends State<_Process> {
                 rail: i < shown.length - 1,
               ),
               AgentStep() => _step(context, item, rail: i < shown.length - 1),
-              _GallerySteps() => _gallerySteps(
+              _ToolGroup() => _groupedSteps(
                 context,
                 item,
                 rail: i < shown.length - 1,
@@ -1885,13 +2024,13 @@ class _ProcessState extends State<_Process> {
 
   String _rowId(Object item, int index) => switch (item) {
     AgentStep(:final id) => 'step-$id',
-    _GallerySteps(:final first) => 'gallery-${first.id}',
+    _ToolGroup(:final id) => id,
     _ => 'think-$index',
   };
 
-  Widget _gallerySteps(
+  Widget _groupedSteps(
     BuildContext context,
-    _GallerySteps group, {
+    _ToolGroup group, {
     required bool rail,
   }) {
     final first = group.first;
@@ -1899,9 +2038,9 @@ class _ProcessState extends State<_Process> {
       return _step(context, first, rail: rail);
     }
     final l = context.l10n;
-    final id = 'gallery-${first.id}';
+    final id = group.id;
     final open = _detail.contains(id);
-    final count = _allGallerySteps.contains(id) ? group.steps.length : 12;
+    final count = _expandedGroups.contains(id) ? group.steps.length : 12;
     final failed = group.steps
         .where((step) => step.status == AgentStepStatus.failed)
         .length;
@@ -1911,7 +2050,7 @@ class _ProcessState extends State<_Process> {
         _StepRow(
           key: ValueKey(id),
           dot: AgentActivityIcon(
-            kind: AgentActivityKind.write,
+            kind: group.kind,
             state: switch (group.status) {
               AgentStepStatus.running => AgentActivityState.running,
               AgentStepStatus.done => AgentActivityState.done,
@@ -1919,11 +2058,17 @@ class _ProcessState extends State<_Process> {
               AgentStepStatus.waitingUser => AgentActivityState.waiting,
             },
           ),
-          label: l.ag_tool_gallery_manage,
-          subject: group.requested > 0
+          label: group.writing ? l.wsToolBatch : l.ag_tool_gallery_manage,
+          subject: group.writing
+              ? l.ag_turnTools(group.steps.length)
+              : group.requested > 0
               ? l.ag_galleryProgress(group.completed, group.requested)
               : l.ag_galleryCalls(group.steps.length),
-          trailing: failed == 0 ? null : l.ag_stepFailed,
+          trailing: failed == 0
+              ? null
+              : group.writing
+              ? l.wsToolFailed(failed)
+              : l.ag_stepFailed,
           shimmer: group.status == AgentStepStatus.running,
           error: failed > 0,
           strong: group.status == AgentStepStatus.waitingUser,
@@ -1945,7 +2090,7 @@ class _ProcessState extends State<_Process> {
                     dot: const SizedBox.square(dimension: 16),
                     label: l.ag_stepsMore(group.steps.length - count),
                     muted: true,
-                    onTap: () => setState(() => _allGallerySteps.add(id)),
+                    onTap: () => setState(() => _expandedGroups.add(id)),
                   ),
               ],
             ),
@@ -2256,7 +2401,11 @@ class _AgentThinkingState extends State<AgentThinking>
                         progress: _progress,
                         child: Text(
                           b.text,
-                          style: UiText.sans(11.5, color: c.muted, height: 1.65),
+                          style: UiText.sans(
+                            11.5,
+                            color: c.muted,
+                            height: 1.65,
+                          ),
                         ),
                       ),
                     ),
@@ -2300,7 +2449,7 @@ class AgentStepRow extends StatelessWidget {
       ),
       label: agentToolLabel(l, step.tool),
       subject: step.subject,
-      tool: step.tool,
+      tool: step.tool.startsWith('novel_') ? null : step.tool,
       trailing: switch (step.status) {
         AgentStepStatus.running => null,
         AgentStepStatus.failed => l.ag_stepFailed,
@@ -2338,9 +2487,7 @@ class _ReadGroupViewState extends State<_ReadGroupView> {
     final first = steps.first;
     final single = steps.length == 1;
     final images = widget.group.images;
-    final expandable = steps.any(
-      (s) => s.hasArguments || s.hasResult,
-    );
+    final expandable = steps.any((s) => s.hasArguments || s.hasResult);
     var total = Duration.zero;
     var known = true;
     for (final s in steps) {
@@ -2810,13 +2957,7 @@ String agentToolLabel(AppLocalizations l, String tool) => switch (tool) {
   'write' => l.ag_tool_write,
   'edit' => l.ag_tool_edit,
   'bash' => l.ag_tool_bash,
-  'novel_status' => l.localeName.startsWith('zh') ? '查看书稿状态' : 'Novel Status',
-  'novel_toc' => l.localeName.startsWith('zh') ? '读取目录结构' : 'Read TOC',
-  'novel_read_lines' => l.localeName.startsWith('zh') ? '按行核验原文' : 'Read Lines',
-  'novel_search' => l.localeName.startsWith('zh') ? '检索书稿与索引' : 'Search Files',
-  'novel_check' => l.localeName.startsWith('zh') ? '校验编号与编码' : 'Check Workspace',
-  'novel_index_write' => l.localeName.startsWith('zh') ? '更新资料索引' : 'Write Index',
-  'novel_index_patch' => l.localeName.startsWith('zh') ? '增量修订索引' : 'Patch Index',
+  _ when tool.startsWith('novel_') => writingToolLabel(l, tool),
   _ => tool,
 };
 

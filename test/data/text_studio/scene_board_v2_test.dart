@@ -374,9 +374,37 @@ void main() {
       }
     });
 
-    test('supports meters, sanitized svg, build_scene delegation, patch_state, rollback, and zero HTML leaks', () async {
+    test('supports meters, sanitized svg, board_agent scene delegation, patch_state, rollback, and zero HTML leaks', () async {
       final storyId = controller.state.activeStory!.id;
       final forgeCalls = <SceneForgeRequest>[];
+      Map<String, dynamic> commit(
+        SceneForgeRequest req, {
+        String? id,
+        String? html,
+      }) {
+        TextStoryBoardCard? committed;
+        TextSceneForgeService.executeBoardAgentTool(
+          toolName: 'board_commit_scene',
+          params: {
+            'id': id ?? req.cardId,
+            'title': req.title,
+            'summary': '游乐园交互地图 v${forgeCalls.length}',
+            'html': html ?? '<div id="v${forgeCalls.length}">map</div>',
+            'state_schema': {'location': 'gate|carousel', 'power': '0..100'},
+            'actions_emitted': ['前往旋转木马'],
+          },
+          storyId: storyId,
+          scene: req,
+          readStory: (id) => controller.state.activeStory,
+          upsertBoardCard: (sid, card, {position, afterId}) {
+            controller.upsertBoardCard(card, storyId: sid);
+            committed = card;
+          },
+          removeBoardCard: (_, _) => false,
+          reorderBoardCards: (_, _) {},
+        );
+        return req.receipt(committed);
+      }
 
       final gmTools = TextStoryGmTools(
         storyId: storyId,
@@ -409,47 +437,16 @@ void main() {
         ),
         updateLorebook: controller.updateLorebook,
         deleteLorebook: controller.deleteLorebook,
-        forgeScene: (req, cancel) async {
+        delegateBoard: ({
+          required storyId,
+          required message,
+          required cancellation,
+          scene,
+        }) async {
+          final req = scene!;
           forgeCalls.add(req);
-          // Simulate isolated Scene Forge committing via shared executeForgeTool
-          final res = TextSceneForgeService.executeForgeTool(
-            toolName: 'forge_commit_scene',
-            params: {
-              'title': req.title,
-              'summary': '游乐园交互地图 v${forgeCalls.length}',
-              'html': '<div id="v${forgeCalls.length}">map</div>',
-              'state': req.initialState.isEmpty
-                  ? {'location': 'gate', 'power': 40}
-                  : req.initialState,
-              'state_schema': {'location': 'gate|carousel', 'power': '0..100'},
-              'actions_emitted': ['前往旋转木马'],
-            },
-            storyId: req.storyId,
-            cardId: req.cardId,
-            defaultTitle: req.title,
-            defaultPinned: req.pinned,
-            readStory: (id) => controller.state.stories
-                .where((s) => s.id == id)
-                .firstOrNull,
-            upsertBoardCard: (sid, card, {position, afterId}) =>
-                controller.upsertBoardCard(
-                  card,
-                  storyId: sid,
-                  position: position,
-                  afterId: afterId,
-                ),
-            forgeSessionFile: '/fake/sessions/forge_${req.cardId}.jsonl',
-          );
-          final details = res['details'] as Map<String, dynamic>;
-          return {
-            'ok': true,
-            'id': details['id'],
-            'title': details['title'],
-            'summary': details['summary'],
-            'state': details['state'],
-            'state_schema': details['state_schema'],
-            'actions_emitted': details['actions_emitted'],
-          };
+          expect(req.prompt(message), contains(req.isEdit ? '升级为3D像素风' : '绘制俯瞰地图'));
+          return commit(req);
         },
       );
 
@@ -489,15 +486,18 @@ void main() {
           .firstWhere((c) => c.id == 'badge');
       expect(svgCard.svg, isNot(contains('<script')));
 
-      // 3. Delegate build_scene -> returns compact receipt with NO raw HTML
+      // 3. Only the requested interactive card can produce a receipt.
       final built = await gmTools.execute(
-        'story_board',
+        'board_agent',
         {
-          'action': 'build_scene',
-          'id': 'park_map',
-          'title': '游乐园地图',
-          'brief': '绘制俯瞰地图',
-          'state': {'location': 'gate', 'power': 50},
+          'message': '绘制俯瞰地图',
+          'scene': {
+            'action': 'create',
+            'id': 'park_map',
+            'title': '游乐园地图',
+            'initial_state': {'location': 'gate', 'power': 50},
+            'pinned': false,
+          },
         },
         NaiAgentCancellation(),
       );
@@ -532,13 +532,12 @@ void main() {
       expect(listStr, isNot(contains('<div id=')));
       expect(listStr, isNot(contains('<svg')));
 
-      // 6. Second edit_scene stores previousHtml snapshot & rollback restores v1
+      // 6. Editing keeps live state and a rollback snapshot.
       await gmTools.execute(
-        'story_board',
+        'board_agent',
         {
-          'action': 'edit_scene',
-          'id': 'park_map',
-          'instruction': '升级为3D像素风',
+          'message': '升级为3D像素风',
+          'scene': {'action': 'edit', 'id': 'park_map'},
         },
         NaiAgentCancellation(),
       );
@@ -547,6 +546,9 @@ void main() {
       expect(v2.html, '<div id="v2">map</div>');
       expect(v2.previousHtml, '<div id="v1">map</div>');
       expect(v2.canRollbackScene, isTrue);
+      expect(v2.pinToContext, isFalse);
+      expect(v2.sceneState['location'], 'carousel');
+      expect(v2.title, '游乐园地图');
 
       controller.rollbackBoardSceneHtml('park_map');
       final rolledBack = controller.state.activeStory!.boardCards
@@ -555,31 +557,34 @@ void main() {
       expect(rolledBack.previousHtml, '<div id="v2">map</div>');
       expect(rolledBack.canRollbackScene, isTrue);
 
-      // 7. executeForgeTool rejects unsafe HTML with structured error
+      // A previous version or a different card is not a successful commit.
+      final edit = forgeCalls.last;
+      expect(() => edit.receipt(null), throwsA(isA<NaiAgentToolError>()));
+      expect(() => edit.receipt(svgCard), throwsA(isA<NaiAgentToolError>()));
+      expect(() => commit(edit, id: 'wrong'), throwsA(isA<NaiAgentToolError>()));
       expect(
-        () => TextSceneForgeService.executeForgeTool(
-          toolName: 'forge_commit_scene',
-          params: {
-            'summary': 'unsafe',
-            'html': '<script>fetch("https://evil.test")</script>',
-          },
-          storyId: storyId,
-          cardId: 'park_map',
-          defaultTitle: '游乐园地图',
-          defaultPinned: true,
-          readStory: (id) => controller.state.stories
-              .where((s) => s.id == id)
-              .firstOrNull,
-          upsertBoardCard: (sid, card, {position, afterId}) =>
-              controller.upsertBoardCard(
-                card,
-                storyId: sid,
-                position: position,
-                afterId: afterId,
-              ),
+        () => commit(edit, html: '<script>fetch("https://evil.test")</script>'),
+        throwsA(
+          isA<NaiAgentToolError>().having(
+            (e) => e.code, 'code', 'scene_validation_failed',
+          ),
         ),
-        throwsA(isA<NaiAgentToolError>()),
       );
+      for (final scene in [
+        {'action': 'create', 'id': 'vitals'},
+        {'action': 'edit', 'id': 'missing'},
+        {'action': 'edit', 'id': 'vitals'},
+      ]) {
+        await expectLater(
+          gmTools.execute(
+            'board_agent',
+            {'message': '绘制地图', 'scene': scene},
+            NaiAgentCancellation(),
+          ),
+          throwsA(isA<NaiAgentToolError>()),
+        );
+      }
+      expect(forgeCalls, hasLength(2));
     });
 
     test('B3 board_agent 7-tool suite: position top/after_id, board_reorder, in-place order preservation, and board_agent bridge', () async {
@@ -620,6 +625,7 @@ void main() {
           required storyId,
           required message,
           required cancellation,
+          scene,
         }) async {
           delegated.add(message);
           return {'ok': true, 'reply': '已更新卡片顺序并补齐理智条'};

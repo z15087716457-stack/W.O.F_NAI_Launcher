@@ -52,6 +52,31 @@ void main() {
       expect(find.text('2/4 个来源可检索'), findsOneWidget);
     },
   );
+  testWidgets('所有来源就绪时收起重复统计，保留逐项管理', (t) async {
+    final base = SettingsFixture.view(page: SettingsPageId.rag);
+    await pumpSettings(
+      t,
+      data: base.copyWith(
+        values: base.values.copyWith(SettingKey.ragEnabled, true),
+        rag: SettingsRagData(
+          runtimeReady: true,
+          sources: [
+            for (final kind in SettingsRagSourceKind.values)
+              SettingsRagSource(
+                kind: kind,
+                state: SettingsRagState.ready,
+                searchable: true,
+                done: 1,
+                total: 1,
+              ),
+          ],
+        ),
+      ),
+    );
+    final l = AppLocalizations.of(t.element(find.byType(SettingsHost)))!;
+    expect(find.text(l.set_rgProgress), findsNothing);
+    expect(find.byKey(const Key('rag-more-tags')), findsOneWidget);
+  });
   testWidgets('runtime green, no indexed data', (t) async {
     final base = SettingsFixture.view(page: SettingsPageId.rag);
     await pumpSettings(

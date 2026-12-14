@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'gallery_delete_pool_store.dart';
 
 class GalleryTrashService {
@@ -10,29 +8,34 @@ class GalleryTrashService {
   final Future<void> Function(List<String>) restoreIndex;
   final GalleryDeletePoolStore pool;
 
+  /// 先隐藏索引。入池失败时只恢复这次新增的记录，保留之前的软删除。
+  Future<void> delete(
+    List<String> paths, {
+    required Future<void> Function(List<String>) markDeleted,
+  }) async {
+    final pending = (await pool.load()).toSet();
+    final targets = paths.toSet().difference(pending).toList();
+    if (targets.isEmpty) return;
+    await markDeleted(targets);
+    try {
+      await pool.addAll(targets);
+    } catch (_) {
+      await restoreIndex(targets);
+      rethrow;
+    }
+  }
+
+  /// 允许从索引撤销旧记录，即使它没有对应的删除池条目。
+  Future<void> undoDelete(List<String> paths) =>
+      pool.restore(paths, () => restoreIndex(paths));
+
   Future<List<String>> restore(List<String> paths) async {
     final pending = (await pool.load()).toSet();
     final targets = paths.where(pending.contains).toSet().toList();
     if (targets.isEmpty) return [];
-    await pool.restore(targets, () => restoreIndex(targets));
+    await undoDelete(targets);
     return targets;
   }
 
-  /// Only explicitly confirmed pool members can be permanently removed.
-  /// Failed files stay in the pool, matching startup cleanup semantics.
-  Future<List<String>> purge(List<String> paths) async {
-    final pending = (await pool.load()).toSet();
-    final removed = <String>[];
-    for (final path in paths.toSet().where(pending.contains)) {
-      try {
-        final file = File(path);
-        if (await file.exists()) await file.delete();
-        removed.add(path);
-      } on FileSystemException {
-        continue;
-      }
-    }
-    await pool.removeAll(removed);
-    return removed;
-  }
+  Future<List<String>> purge(List<String> paths) => pool.purge(paths);
 }

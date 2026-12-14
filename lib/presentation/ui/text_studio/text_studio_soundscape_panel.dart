@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../data/models/text_studio/text_studio_models.dart';
+import '../../../core/utils/localization_extension.dart';
+import '../kit/ui_controls.dart';
+import '../kit/ui_lib_controls.dart';
+import '../kit/ui_glyph.dart';
+import '../kit/ui_menu.dart';
+
+import 'rp_controls.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_text.dart';
+import 'sound_labels.dart';
 import 'text_studio_contract.dart';
 
 /// 右侧参数面板内的「沉浸声场」混音与自定义音频管理区。
@@ -31,1043 +39,443 @@ class TextStudioSoundscapePanel extends StatefulWidget {
 }
 
 class _TextStudioSoundscapePanelState extends State<TextStudioSoundscapePanel> {
-  var _libraryExpanded = false;
-  var _customExpanded = false;
-  var _browseAmb = true;
+  bool _open = true;
+  // The banks share a single slot below the live mixer.
+  bool? _builtIn;
+  bool _ambient = true;
   TextSoundCategory _ambCat = TextSoundCategory.nature;
   TextSoundCategory _sfxCat = TextSoundCategory.room;
-  TextAudioFilter _previewFilter = TextAudioFilter.none;
+  TextAudioFilter _tint = TextAudioFilter.none;
+  List<TextCustomAudioEntry> get _custom =>
+      widget.effectiveAudioEntries ?? widget.story.customAudioEntries;
+  Map<String, TextBaseSoundOverride> get _overrides =>
+      widget.generalAssets?.builtinSoundOverrides ?? const {};
+  static const _speaker = 'M3 9h4l5-4v14l-5-4H3z';
+
+  String _name(String id) => studioSoundName(
+    context,
+    id,
+    customEntries: _custom,
+    builtinOverrides: _overrides,
+  );
+  String _colorName(TextAudioFilter filter) {
+    final l = context.l10n;
+    return switch (filter) {
+      TextAudioFilter.none => l.rpFilterNatural,
+      TextAudioFilter.muffled => l.rpFilterSoft,
+      TextAudioFilter.radio => l.rpFilterRadio,
+      TextAudioFilter.echo => l.rpFilterEcho,
+    };
+  }
 
   Future<void> _editCustomNote(TextCustomAudioEntry entry) async {
-    final reduceAnimations = studioDialogReduceAnimations(context);
+    final l = context.l10n;
+    final reduce = studioDialogReduceAnimations(context);
     final ctrl = TextEditingController(text: entry.note);
     final saved = await showStudioDialog<String>(
       context: context,
       builder: (ctx) => StudioDialogFrame(
         width: 410,
-        title: '音频用途备注 · ${entry.name}',
-        subtitle:
-            '填写简短用途（如「关键回忆八音盒」「主角专属异象铺底」），GM 将按此备注通过 ${entry.customRef} 在恰当时机调用。',
-        body: StudioField(
-          label: '用途说明',
-          trailing: '最多 80 字',
-          child: StudioTextField(
-            controller: ctrl,
-            autofocus: true,
-            hint: '可选用途说明…',
-            onSubmitted: (_) => Navigator.pop(ctx, ctrl.text.trim()),
-          ),
+        title: l.rpSoundEdit,
+        subtitle: entry.name,
+        body: StudioTextField(
+          controller: ctrl,
+          minLines: 2,
+          maxLines: 4,
+          hint: l.rpSoundHint,
+          autofocus: true,
         ),
         actions: [
           StudioDialogBtn(
-            label: '取消',
+            label: l.common_cancel,
             onPressed: () => Navigator.pop(ctx),
           ),
           StudioDialogBtn(
-            label: '保存',
+            label: l.common_save,
             tone: StudioDialogBtnTone.primary,
             onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
           ),
         ],
       ),
     );
-    disposeAfterStudioDialog([ctrl], reduceAnimations: reduceAnimations);
-    if (saved != null) {
+    disposeAfterStudioDialog([ctrl], reduceAnimations: reduce);
+    if (saved != null && mounted) {
       widget.actions.onUpdateCustomAudioNote?.call(entry.id, saved);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final st = widget.state;
-    final layers = st.activeLayers;
-    final activeBgm = st.activeBgm;
-    final customEntries =
-        widget.effectiveAudioEntries ?? widget.story.customAudioEntries;
-    final bgmEntries = customEntries
-        .where((e) => e.isBgm)
-        .toList(growable: false);
-    final activeIds = {for (final l in layers) l.id};
-    final activeTotal = layers.length + (activeBgm != null ? 1 : 0);
+  void _loop(String id) => widget.actions.onSoundscapeToggleAmbLayer?.call(
+    id,
+    vol: .58,
+    filter: _tint,
+  );
+  void _once(String id) =>
+      widget.actions.onSoundscapePlaySfx?.call(id, vol: .85, filter: _tint);
 
-    return Container(
-      key: const Key('text-studio-soundscape-params-card'),
-      padding: const EdgeInsets.all(11),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: c.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
+  Widget _filter() => RpSelector<TextAudioFilter>(
+    label: context.l10n.rpAudioTint,
+    options: TextAudioFilter.values,
+    current: _tint,
+    name: _colorName,
+    select: (v) => setState(() => _tint = v),
+  );
+
+  Widget _bank({
+    required bool sounds,
+    required String label,
+    required int count,
+  }) {
+    final on = _builtIn == sounds;
+    return Expanded(
+      child: UiBtn(
+        key: Key(
+          'text-studio-soundscape-${sounds ? "library" : "custom"}-toggle',
+        ),
+        size: UiBtnSize.small,
+        tone: on ? UiBtnTone.normal : UiBtnTone.ghost,
+        expand: true,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        tooltip: label,
+        onTap: () => setState(() => _builtIn = on ? null : sounds),
         children: [
-          // 标题 + 活跃轨数 + 设定集曲库入口 + 一键静音 + 全部淡出
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+          if (count > 0)
+            Text('$count', style: UiText.mono(10.5, color: context.ui.muted)),
+          UiGlyph(on ? UiGlyphs.chevronUp : UiGlyphs.chevronDown, size: 11),
+        ],
+      ),
+    );
+  }
+
+  Widget _sounds(List<TextSoundAssetSpec> base, Set<String> active) {
+    final c = context.ui;
+    final l = context.l10n;
+    final categories = {
+      for (final spec in base)
+        if (spec.isAmbience == _ambient) spec.category,
+    };
+    final preferred = _ambient ? _ambCat : _sfxCat;
+    final group = categories.contains(preferred)
+        ? preferred
+        : categories.firstOrNull;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        UiSegmented<bool>(
+          values: const [true, false],
+          selected: _ambient,
+          expand: true,
+          itemPadding: 5,
+          labelOf: (amb) => amb ? l.rpAmbience : l.rpEffects,
+          onChanged: (v) => setState(() => _ambient = v),
+        ),
+        if (group == null)
+          Text(l.gwSoundEmpty, style: UiText.sans(12, color: c.muted))
+        else ...[
           Row(
             children: [
-              Icon(
-                st.muted
-                    ? Icons.volume_off_rounded
-                    : (activeTotal > 0
-                          ? Icons.graphic_eq_rounded
-                          : Icons.volume_up_rounded),
-                size: 14,
-                color: st.muted
-                    ? c.faint
-                    : (activeTotal > 0 ? c.accent : c.muted),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '沉浸声场',
-                style: UiText.sans(12, weight: FontWeight.w600, color: c.ink),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: activeTotal > 0 && !st.muted
-                      ? c.accent.withValues(alpha: .14)
-                      : c.control,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  st.muted
-                      ? '已静音'
-                      : (activeTotal == 0
-                            ? '静默'
-                            : (activeBgm != null && layers.isNotEmpty
-                                  ? 'BGM + ${layers.length} 轨'
-                                  : (activeBgm != null
-                                        ? 'BGM 播放中'
-                                        : '${layers.length} 轨'))),
-                  style: UiText.mono(
-                    10,
-                    color: activeTotal > 0 && !st.muted ? c.accent : c.faint,
-                  ),
+              Expanded(
+                flex: 3,
+                child: RpSelector<TextSoundCategory>(
+                  label: l.rpStageFilters,
+                  options: categories.toList(),
+                  current: group,
+                  name: (group) => soundGroupName(context, group),
+                  select: (v) => setState(() {
+                    if (_ambient) {
+                      _ambCat = v;
+                    } else {
+                      _sfxCat = v;
+                    }
+                  }),
                 ),
               ),
-              const Spacer(),
-              if (activeTotal > 0)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: _SoundMiniButton(
-                    key: const Key('text-studio-soundscape-fade-all-btn'),
-                    label: '全部淡出',
-                    onTap: () => widget.actions.onSoundscapeFadeAll?.call(),
-                  ),
-                ),
-              if (widget.actions.onOpenCodexSection != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: _SoundMiniButton(
-                    key: const Key('text-studio-soundscape-open-codex-btn'),
-                    label: '管理曲库 →',
-                    onTap: () => widget.actions.onOpenCodexSection?.call(
-                      'story:${widget.story.id}:audio',
-                    ),
-                  ),
-                ),
-              Tooltip(
-                message: st.muted ? '恢复声音' : '一键全局静音',
-                child: _SoundIconButton(
-                  key: const Key('text-studio-soundscape-mute-btn'),
-                  icon: st.muted
-                      ? Icons.volume_off_rounded
-                      : Icons.volume_up_rounded,
-                  active: st.muted,
-                  danger: st.muted,
-                  onTap: () =>
-                      widget.actions.onSoundscapeSetMuted?.call(!st.muted),
-                ),
-              ),
+              Expanded(flex: 2, child: _filter()),
             ],
           ),
-
-          // 统一三轨总线音量滑条（与设定集「音乐与音频」双向实时同步，单一数据源）
-          _SoundBusSlider(
-            key: const Key('text-studio-soundscape-bgm-slider'),
-            label: 'BGM',
-            value: st.bgmVolume,
-            muted: st.muted,
-            onChanged: (v) => widget.actions.onSoundscapeSetBgmVolume?.call(v),
-          ),
-          _SoundBusSlider(
-            key: const Key('text-studio-soundscape-amb-slider'),
-            label: '环境音',
-            value: st.ambVolume,
-            muted: st.muted,
-            onChanged: (v) => widget.actions.onSoundscapeSetAmbVolume?.call(v),
-          ),
-          _SoundBusSlider(
-            key: const Key('text-studio-soundscape-sfx-slider'),
-            label: '音效',
-            value: st.sfxVolume,
-            muted: st.muted,
-            onChanged: (v) => widget.actions.onSoundscapeSetSfxVolume?.call(v),
-          ),
-
-          // 单轨 BGM 配乐速览（当前播放或快速切歌）
-          if (activeBgm != null || bgmEntries.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: c.bg,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: activeBgm != null
-                      ? c.accent.withValues(alpha: .35)
-                      : c.border,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 6,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.music_note_rounded,
-                        size: 13,
-                        color: activeBgm != null ? c.accent : c.faint,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          activeBgm != null
-                              ? TextSoundscapeCatalog.labelFor(
-                                  activeBgm.id,
-                                  customEntries: customEntries,
-                                )
-                              : 'BGM 就绪 (${bgmEntries.length} 首)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiText.sans(
-                            11,
-                            weight: activeBgm != null
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: activeBgm != null ? c.ink : c.muted,
-                          ),
-                        ),
-                      ),
-                      if (activeBgm != null)
-                        _SoundMiniButton(
-                          label: '■ 停止',
-                          onTap: () =>
-                              widget.actions.onSoundscapeStopBgm?.call(),
-                        ),
-                    ],
-                  ),
-                  if (bgmEntries.isNotEmpty)
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        for (final track in bgmEntries)
-                          _TrackPadButton(
-                            label: track.name,
-                            active: activeBgm?.id == track.customRef,
-                            onTap: () => widget.actions.onSoundscapePlayBgm
-                                ?.call(track.customRef),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-
-          // 当前活跃持续声层
-          if (layers.isEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: c.bg,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.border),
-              ),
-              child: Text(
-                '当前无环境音 · 剧情流式演出时将自动混音，也可在下方手动叠轨试听',
-                style: UiText.sans(10.5, color: c.faint, height: 1.4),
-              ),
-            )
-          else
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 6,
-              children: [
-                for (final layer in layers)
-                  _ActiveLayerRow(
-                    layer: layer,
-                    label: TextSoundscapeCatalog.labelFor(
-                      layer.id,
-                      customEntries: customEntries,
-                      builtinOverrides:
-                          widget.generalAssets?.builtinSoundOverrides ??
-                          const {},
-                    ),
-                    isCustom: TextSoundscapeCatalog.isCustomId(layer.id),
-                    onVolumeChanged: (v) => widget.actions
-                        .onSoundscapeSetLayerVol
-                        ?.call(layer.id, v),
-                    onStop: () =>
-                        widget.actions.onSoundscapeStopLayer?.call(layer.id),
-                  ),
-              ],
-            ),
-
-          Divider(height: 1, color: c.border),
-
-          // 折叠 1：内置全量声库快速叠轨 / 试听
-          _CollapsibleSectionHeader(
-            key: const Key('text-studio-soundscape-library-toggle'),
-            title: '基础声库试听与叠轨',
-            trailingText:
-                '${_visibleAmbSounds.length + _visibleSfxSounds.length} 轨',
-            expanded: _libraryExpanded,
-            onTap: () => setState(() => _libraryExpanded = !_libraryExpanded),
-          ),
-          if (_libraryExpanded) _buildLibraryBrowser(c, activeIds),
-
-          // 折叠 2：剧本及继承自定义音频
-          _CollapsibleSectionHeader(
-            key: const Key('text-studio-soundscape-custom-toggle'),
-            title: '可用音频资产 (custom:*)',
-            trailingText: customEntries.isEmpty
-                ? '未导入'
-                : '${customEntries.length} 轨',
-            expanded: _customExpanded,
-            onTap: () => setState(() => _customExpanded = !_customExpanded),
-          ),
-          if (_customExpanded)
-            _buildCustomAudioSection(c, customEntries, activeIds, activeBgm),
-        ],
-      ),
-    );
-  }
-
-  Map<String, TextBaseSoundOverride> get _builtinOverrides =>
-      widget.generalAssets?.builtinSoundOverrides ?? const {};
-
-  List<TextSoundAssetSpec> get _visibleAmbSounds => kTextBuiltinAmbSounds
-      .where((e) => !(_builtinOverrides[e.id]?.hidden ?? false))
-      .toList(growable: false);
-
-  List<TextSoundAssetSpec> get _visibleSfxSounds => kTextBuiltinSfxSounds
-      .where((e) => !(_builtinOverrides[e.id]?.hidden ?? false))
-      .toList(growable: false);
-
-  Widget _buildLibraryBrowser(UiColors c, Set<String> activeIds) {
-    final cats = _browseAmb
-        ? const [
-            TextSoundCategory.nature,
-            TextSoundCategory.indoor,
-            TextSoundCategory.urban,
-            TextSoundCategory.tension,
-          ]
-        : const [
-            TextSoundCategory.room,
-            TextSoundCategory.props,
-            TextSoundCategory.horror,
-            TextSoundCategory.action,
-            TextSoundCategory.tech,
-            TextSoundCategory.check,
-          ];
-    final ambSounds = _visibleAmbSounds;
-    final sfxSounds = _visibleSfxSounds;
-    final items = _browseAmb
-        ? ambSounds.where((e) => e.category == _ambCat).toList()
-        : sfxSounds.where((e) => e.category == _sfxCat).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        // 环境音 / 音效 切换
-        Row(
-          spacing: 6,
-          children: [
-            Expanded(
-              child: _ModeTabChip(
-                label: '环境音 (${ambSounds.length})',
-                selected: _browseAmb,
-                onTap: () => setState(() => _browseAmb = true),
-              ),
-            ),
-            Expanded(
-              child: _ModeTabChip(
-                label: '音效 (${sfxSounds.length})',
-                selected: !_browseAmb,
-                onTap: () => setState(() => _browseAmb = false),
-              ),
-            ),
-          ],
-        ),
-        // 空间/DSP 滤镜预览选择
-        Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          children: [
-            for (final f in TextAudioFilter.values)
-              _SmallPill(
-                label: f.labelZh,
-                selected: _previewFilter == f,
-                accent: f != TextAudioFilter.none,
-                onTap: () => setState(() => _previewFilter = f),
-              ),
-          ],
-        ),
-        // 题材分类筛选
-        Wrap(
-          spacing: 4,
-          runSpacing: 4,
-          children: [
-            for (final cat in cats)
-              _SmallPill(
-                label: cat.labelZh,
-                selected: _browseAmb ? _ambCat == cat : _sfxCat == cat,
-                onTap: () => setState(() {
-                  if (_browseAmb) {
-                    _ambCat = cat;
-                  } else {
-                    _sfxCat = cat;
-                  }
-                }),
-              ),
-          ],
-        ),
-        // 音轨按钮网格
-        Wrap(
-          spacing: 5,
-          runSpacing: 5,
-          children: [
-            for (final item in items)
-              _TrackPadButton(
-                label: TextSoundscapeCatalog.labelFor(
-                  item.id,
-                  builtinOverrides: _builtinOverrides,
-                ),
-                active: _browseAmb && activeIds.contains(item.id),
-                onTap: () {
-                  if (_browseAmb) {
-                    widget.actions.onSoundscapeToggleAmbLayer?.call(
-                      item.id,
-                      vol: 0.58,
-                      filter: _previewFilter,
-                    );
-                  } else {
-                    widget.actions.onSoundscapePlaySfx?.call(
-                      item.id,
-                      vol: 0.85,
-                      filter: _previewFilter,
-                    );
-                  }
-                },
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCustomAudioSection(
-    UiColors c,
-    List<TextCustomAudioEntry> entries,
-    Set<String> activeIds,
-    TextSoundBgmState? activeBgm,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            key: const Key('text-studio-soundscape-import-custom-btn'),
-            onTap: () => widget.actions.onImportCustomAudio?.call(),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: c.bg,
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(color: c.strong),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 6,
-                children: [
-                  Icon(Icons.audio_file_outlined, size: 14, color: c.accent),
-                  Flexible(
-                    child: Text(
-                      '导入音频 (.mp3/.ogg/.wav/.flac/.m4a)',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: UiText.sans(
-                        11,
-                        weight: FontWeight.w500,
-                        color: c.ink,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (entries.isEmpty)
-          Text(
-            '可在设定集「音乐与音频」或此处导入曲目，GM 将通过 <bgm/> / <amb/> / <sfx/> 调用。',
-            style: UiText.sans(10.5, color: c.faint, height: 1.45),
-          )
-        else
-          for (final entry in entries)
-            Builder(
-              builder: (_) {
-                final isInherited = TextWorldAssetRef.isScopedRef(
-                  entry.fileName,
-                );
-                final sourceTag =
-                    TextWorldAssetRef.parseGeneralRef(entry.fileName) != null
-                    ? '通用'
-                    : (isInherited ? '世界观' : null);
-                final isBgmPlaying = activeBgm?.id == entry.customRef;
-                return Container(
-                  padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
-                  decoration: BoxDecoration(
-                    color: c.bg,
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 5,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 1,
-                              children: [
-                                Row(
-                                  spacing: 5,
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        entry.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: UiText.sans(
-                                          11.5,
-                                          weight: FontWeight.w600,
-                                          color: c.ink,
-                                        ),
-                                      ),
-                                    ),
-                                    if (sourceTag != null)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4.5,
-                                          vertical: 0.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: c.control,
-                                          borderRadius: BorderRadius.circular(
-                                            3.5,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          sourceTag,
-                                          style: UiText.sans(
-                                            9.5,
-                                            color: c.muted,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                Text(
-                                  entry.note.isNotEmpty
-                                      ? '${entry.customRef} · ${entry.note}'
-                                      : entry.customRef,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: UiText.mono(10, color: c.evo),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (!isInherited) ...[
-                            _SoundIconButton(
-                              icon: Icons.edit_outlined,
-                              onTap: () => _editCustomNote(entry),
-                            ),
-                            _SoundIconButton(
-                              icon: Icons.delete_outline_rounded,
-                              danger: true,
-                              onTap: () => widget.actions.onDeleteCustomAudio
-                                  ?.call(entry.id),
-                            ),
-                          ],
-                        ],
-                      ),
-                      Row(
-                        spacing: 5,
-                        children: [
-                          if (entry.isBgm)
-                            _SoundMiniButton(
-                              label: isBgmPlaying ? '■ 停止 BGM' : '♪ 播放 BGM',
-                              accent: isBgmPlaying,
-                              onTap: () => widget.actions.onSoundscapePlayBgm
-                                  ?.call(entry.customRef),
-                            )
-                          else ...[
-                            _SoundMiniButton(
-                              label: '▶ 音效试听',
-                              onTap: () =>
-                                  widget.actions.onSoundscapePlaySfx?.call(
-                                    entry.customRef,
-                                    vol: 0.85,
-                                    filter: _previewFilter,
-                                  ),
-                            ),
-                            _SoundMiniButton(
-                              label: activeIds.contains(entry.customRef)
-                                  ? '■ 停轨'
-                                  : '∞ 叠入环境音',
-                              accent: activeIds.contains(entry.customRef),
-                              onTap: () => widget
-                                  .actions
-                                  .onSoundscapeToggleAmbLayer
-                                  ?.call(
-                                    entry.customRef,
-                                    vol: 0.58,
-                                    filter: _previewFilter,
-                                  ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-      ],
-    );
-  }
-}
-
-class _SoundBusSlider extends StatelessWidget {
-  const _SoundBusSlider({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.muted,
-    required this.onChanged,
-  });
-
-  final String label;
-  final double value;
-  final bool muted;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Row(
-      children: [
-        SizedBox(
-          width: 56,
-          child: Text(
-            label,
-            style: UiText.sans(11, color: muted ? c.faint : c.muted),
-          ),
-        ),
-        Expanded(
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 2.5,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
-              activeTrackColor: muted ? c.faint : c.accent,
-              inactiveTrackColor: c.border,
-              thumbColor: muted ? c.faint : c.ink,
-            ),
-            child: Slider(
-              value: value.clamp(0.0, 1.0),
-              min: 0.0,
-              max: 1.0,
-              onChanged: onChanged,
-            ),
-          ),
-        ),
-        SizedBox(
-          width: 34,
-          child: Text(
-            '${(value * 100).round()}%',
-            textAlign: TextAlign.right,
-            style: UiText.mono(10.5, color: muted ? c.faint : c.muted),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ActiveLayerRow extends StatelessWidget {
-  const _ActiveLayerRow({
-    required this.layer,
-    required this.label,
-    required this.isCustom,
-    required this.onVolumeChanged,
-    required this.onStop,
-  });
-
-  final TextSoundAmbLayer layer;
-  final String label;
-  final bool isCustom;
-  final ValueChanged<double> onVolumeChanged;
-  final VoidCallback onStop;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 5, 4, 5),
-      decoration: BoxDecoration(
-        color: c.bg,
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        spacing: 6,
-        children: [
-          SizedBox(
-            width: 84,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(11, weight: FontWeight.w600, color: c.ink),
-                ),
-                Wrap(
-                  spacing: 3,
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final item in base.where((e) => e.category == group))
+                UiBtn(
+                  key: Key('rp-audio-${item.id}'),
+                  size: UiBtnSize.small,
+                  tone: UiBtnTone.normal,
+                  color: active.contains(item.id) ? c.goldInk : c.ink,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  onTap: () => _ambient ? _loop(item.id) : _once(item.id),
                   children: [
-                    if (layer.filter != TextAudioFilter.none)
-                      Text(
-                        layer.filter.labelZh,
-                        style: UiText.sans(9.5, color: c.accent),
+                    UiGlyph(
+                      active.contains(item.id) ? UiGlyphs.stop : UiGlyphs.play,
+                      size: 11,
+                    ),
+                    Flexible(
+                      child: Text(
+                        _name(item.id),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    if (layer.pan.abs() > 0.05)
-                      Text(
-                        '${layer.pan < 0 ? "L" : "R"}${(layer.pan.abs() * 100).round()}%',
-                        style: UiText.mono(9.5, color: c.warn),
-                      ),
-                    if (isCustom)
-                      Text('自定义', style: UiText.sans(9.5, color: c.evo)),
-                    if (layer.filter == TextAudioFilter.none &&
-                        layer.pan.abs() <= 0.05 &&
-                        !isCustom)
-                      Text('原声', style: UiText.sans(9.5, color: c.faint)),
+                    ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 2.0,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4.5),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 9),
-                activeTrackColor: c.ink.withValues(alpha: .65),
-                inactiveTrackColor: c.border,
-                thumbColor: c.ink,
-              ),
-              child: Slider(
-                value: layer.vol.clamp(0.05, 1.0),
-                min: 0.05,
-                max: 1.0,
-                onChanged: onVolumeChanged,
-              ),
-            ),
-          ),
-          _SoundIconButton(
-            icon: Icons.close_rounded,
-            danger: true,
-            onTap: onStop,
+            ],
           ),
         ],
-      ),
+      ],
     );
   }
-}
 
-class _CollapsibleSectionHeader extends StatelessWidget {
-  const _CollapsibleSectionHeader({
-    super.key,
-    required this.title,
-    required this.trailingText,
-    required this.expanded,
-    required this.onTap,
-  });
+  Widget _recording(TextCustomAudioEntry item, Set<String> active) {
+    final c = context.ui;
+    final l = context.l10n;
+    final a = widget.actions;
+    final id = item.customRef;
+    final playing = active.contains(id);
+    final linked = TextWorldAssetRef.isScopedRef(item.fileName);
+    final group = TextWorldAssetRef.parseWorldRef(item.fileName);
+    final kind = item.isBgm ? l.gwSoundLoop : l.rpEffects;
+    final source = TextWorldAssetRef.parseGeneralRef(item.fileName) != null
+        ? l.gwAssets
+        : linked
+        ? l.gwWorldBooks
+        : l.rpAudioLocal;
+    final summary = [
+      kind,
+      source,
+      if (item.note.isNotEmpty) item.note,
+    ].join(' · ');
+    void play() {
+      if (!item.isBgm) {
+        _once(id);
+      } else if (playing) {
+        a.onSoundscapeStopBgm?.call();
+      } else {
+        a.onSoundscapePlayBgm?.call(id);
+      }
+    }
 
-  final String title;
-  final String trailingText;
-  final bool expanded;
-  final VoidCallback onTap;
+    return RpAssetLine(
+      title: item.name,
+      detail: summary,
+      active: playing,
+      leading: UiIconBox(
+        key: Key('rp-track-play-${item.id}'),
+        size: 30,
+        glyph: playing && item.isBgm ? UiGlyphs.stop : UiGlyphs.play,
+        tooltip: item.isBgm
+            ? playing
+                  ? l.rpStopSound
+                  : l.rpAudioUse
+            : l.gwSoundPreview,
+        color: playing ? c.goldInk : c.muted,
+        onTap: play,
+      ),
+      onTap: play,
+      actions: [
+        if (!item.isBgm)
+          UiIconBox(
+            key: Key('rp-track-loop-${item.id}'),
+            glyph: playing ? UiGlyphs.stop : UiGlyphs.layers,
+            color: playing ? c.goldInk : null,
+            tooltip: playing ? l.rpStopSound : l.rpSoundStack,
+            onTap: () => _loop(id),
+          ),
+      ],
+      more: [
+        if (!linked) ...[
+          if (a.onUpdateCustomAudioNote != null)
+            UiMenuItem(
+              label: l.rpSoundEdit,
+              glyph: UiGlyphs.pencil,
+              onTap: () => _editCustomNote(item),
+            ),
+          if (a.onDeleteCustomAudio != null)
+            UiMenuItem(
+              label: l.common_delete,
+              glyph: UiGlyphs.trash,
+              danger: true,
+              onTap: () async {
+                if (await confirmStageRemoval(
+                      context,
+                      item.name,
+                      audio: true,
+                    ) &&
+                    mounted) {
+                  a.onDeleteCustomAudio!(item.id);
+                }
+              },
+            ),
+        ] else if (a.onOpenCodexSection != null)
+          UiMenuItem(
+            label: l.rpAudioDesk,
+            glyph: UiGlyphs.external,
+            onTap: () => a.onOpenCodexSection!(
+              group != null ? 'group:${group.groupId}:audio' : 'general:audio',
+            ),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final st = widget.state;
+    final a = widget.actions;
     final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(
-            children: [
-              Icon(
-                expanded
-                    ? Icons.keyboard_arrow_down_rounded
-                    : Icons.keyboard_arrow_right_rounded,
-                size: 15,
-                color: c.muted,
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  title,
-                  style: UiText.sans(11, weight: FontWeight.w500, color: c.muted),
+    final bgm = st.activeBgm;
+    final active = {
+      if (bgm != null) bgm.id,
+      for (final layer in st.activeLayers) layer.id,
+    };
+    final base = [
+      for (final track in [...kTextBuiltinAmbSounds, ...kTextBuiltinSfxSounds])
+        if (_overrides[track.id]?.hidden != true) track,
+    ];
+    return RpSection(
+      key: const Key('text-studio-soundscape-params-card'),
+      title: l.rpMixerTitle,
+      summary: st.muted
+          ? l.gwAudioMuted
+          : active.isEmpty
+          ? null
+          : l.rpTrackCount(active.length),
+      open: _open,
+      toggle: () => setState(() => _open = !_open),
+      actions: [
+        if (a.onOpenCodexSection != null)
+          UiIconBox(
+            key: const Key('text-studio-soundscape-open-codex-btn'),
+            glyph:
+                'M9 17V5l11-2v12M9 9l11-2M9 17a3.5 3 0 110-.1M20 15a3.5 3 0 110-.1',
+            tooltip: l.rpAudioDesk,
+            onTap: () =>
+                a.onOpenCodexSection!('story:${widget.story.id}:audio'),
+          ),
+        if (active.isNotEmpty)
+          UiIconBox(
+            key: const Key('text-studio-soundscape-fade-all-btn'),
+            glyph: 'M3 5v14M8 7v10M13 9v6M18 11v2M21 12h.1',
+            tooltip: l.rpFadeAudio,
+            onTap: a.onSoundscapeFadeAll,
+          ),
+        UiIconBox(
+          key: const Key('text-studio-soundscape-mute-btn'),
+          glyph: st.muted
+              ? '${_speaker}M16 9l6 6m0-6l-6 6'
+              : '${_speaker}M16 8q4 4 0 8M19 5q7 7 0 14',
+          tooltip: st.muted ? l.gwAudioWake : l.gwAudioMute,
+          onTap: () => a.onSoundscapeSetMuted?.call(!st.muted),
+        ),
+      ],
+      children: [
+        RpAdjust(
+          key: const Key('text-studio-soundscape-bgm-slider'),
+          label: l.gwSoundLoop,
+          value: st.bgmVolume,
+          active: !st.muted,
+          onChanged: (v) => a.onSoundscapeSetBgmVolume?.call(v),
+        ),
+        RpAdjust(
+          key: const Key('text-studio-soundscape-amb-slider'),
+          label: l.rpAmbience,
+          value: st.ambVolume,
+          active: !st.muted,
+          onChanged: (v) => a.onSoundscapeSetAmbVolume?.call(v),
+        ),
+        RpAdjust(
+          key: const Key('text-studio-soundscape-sfx-slider'),
+          label: l.rpEffects,
+          value: st.sfxVolume,
+          active: !st.muted,
+          onChanged: (v) => a.onSoundscapeSetSfxVolume?.call(v),
+        ),
+        if (active.isNotEmpty) ...[
+          Divider(height: 1, color: c.border),
+          if (bgm != null)
+            Row(
+              spacing: 8,
+              children: [
+                UiGlyph(UiGlyphs.play, size: 12, color: c.goldInk),
+                Expanded(
+                  child: Text(
+                    _name(bgm.id),
+                    style: UiText.sans(12, color: c.ink),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
+                UiIconBox(
+                  glyph: UiGlyphs.stop,
+                  size: 24,
+                  glyphSize: 13,
+                  tooltip: l.rpStopSound,
+                  onTap: a.onSoundscapeStopBgm,
+                ),
+              ],
+            ),
+          for (final layer in st.activeLayers)
+            RpAdjust(
+              key: Key('rp-mix-${layer.id}'),
+              label: [
+                _name(layer.id),
+                if (layer.filter != TextAudioFilter.none)
+                  _colorName(layer.filter),
+                if (layer.pan.abs() > .05)
+                  '${layer.pan < 0 ? "L" : "R"}${(layer.pan.abs() * 100).round()}%',
+              ].join(' · '),
+              value: layer.vol,
+              active: !st.muted,
+              onChanged: (v) => a.onSoundscapeSetLayerVol?.call(layer.id, v),
+              trailing: UiIconBox(
+                key: Key('rp-stop-${layer.id}'),
+                glyph: UiGlyphs.stop,
+                size: 24,
+                glyphSize: 13,
+                tooltip: l.rpStopSound,
+                onTap: () => a.onSoundscapeStopLayer?.call(layer.id),
               ),
-              Text(
-                trailingText,
-                style: UiText.mono(10, color: c.faint),
+            ),
+        ],
+        Divider(height: 1, color: c.border),
+        Row(
+          spacing: 2,
+          children: [
+            _bank(sounds: true, label: l.rpAudioBase, count: base.length),
+            _bank(sounds: false, label: l.rpAudioTracks, count: _custom.length),
+          ],
+        ),
+        if (_builtIn == true) _sounds(base, active),
+        if (_builtIn == false) ...[
+          Row(
+            children: [
+              if (_custom.any((e) => !e.isBgm))
+                Expanded(child: _filter())
+              else
+                const Spacer(),
+              Flexible(
+                flex: 2,
+                child: UiBtn(
+                  key: const Key('text-studio-soundscape-import-custom-btn'),
+                  size: UiBtnSize.small,
+                  onTap: a.onImportCustomAudio,
+                  children: [
+                    const UiGlyph(UiGlyphs.plus, size: 12),
+                    Flexible(
+                      child: Text(
+                        l.gwSoundLoad,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ModeTabChip extends StatelessWidget {
-  const _ModeTabChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? c.hover : c.bg,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: selected ? c.strong : c.border),
-          ),
-          child: Text(
-            label,
-            style: UiText.sans(
-              11,
-              weight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: selected ? c.ink : c.muted,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SmallPill extends StatelessWidget {
-  const _SmallPill({
-    required this.label,
-    required this.selected,
-    this.accent = false,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final bool accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          decoration: BoxDecoration(
-            color: selected
-                ? (accent ? c.accent.withValues(alpha: .15) : c.hover)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(
-              color: selected
-                  ? (accent ? c.accent.withValues(alpha: .45) : c.strong)
-                  : c.border,
-            ),
-          ),
-          child: Text(
-            label,
-            style: UiText.sans(
-              10.5,
-              weight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: selected ? (accent ? c.accent : c.ink) : c.faint,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TrackPadButton extends StatelessWidget {
-  const _TrackPadButton({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 4.5),
-          decoration: BoxDecoration(
-            color: active ? c.accent.withValues(alpha: .15) : c.control,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: active ? c.accent.withValues(alpha: .48) : c.border,
-            ),
-          ),
-          child: Text(
-            label,
-            style: UiText.sans(
-              10.5,
-              weight: active ? FontWeight.w600 : FontWeight.w400,
-              color: active ? c.accent : c.muted,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SoundMiniButton extends StatelessWidget {
-  const _SoundMiniButton({
-    super.key,
-    required this.label,
-    this.accent = false,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool accent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          decoration: BoxDecoration(
-            color: accent ? c.accent.withValues(alpha: .14) : c.control,
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(
-              color: accent ? c.accent.withValues(alpha: .42) : c.border,
-            ),
-          ),
-          child: Text(
-            label,
-            style: UiText.sans(
-              10.5,
-              weight: accent ? FontWeight.w600 : FontWeight.w400,
-              color: accent ? c.accent : c.muted,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SoundIconButton extends StatelessWidget {
-  const _SoundIconButton({
-    super.key,
-    required this.icon,
-    this.active = false,
-    this.danger = false,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final bool active;
-  final bool danger;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final color = active && danger
-        ? c.error
-        : (active ? c.accent : c.muted);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          width: 24,
-          height: 24,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: active
-                ? (danger ? c.error.withValues(alpha: .12) : c.control)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(5),
-          ),
-          child: Icon(icon, size: 14, color: color),
-        ),
-      ),
+          for (final entry in _custom) _recording(entry, active),
+        ],
+      ],
     );
   }
 }

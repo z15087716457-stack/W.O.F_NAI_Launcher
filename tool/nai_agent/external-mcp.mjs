@@ -4,24 +4,78 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { studioTools } from './lib/studio-tools.mjs';
 import { domainTools } from './lib/domain-tools.mjs';
+import { gameDesignerTools } from './lib/game-tools.mjs';
+import { novelWriterToolDefinitions } from './lib/writing-schemas.mjs';
 import { ExternalBridge } from './lib/external-bridge.mjs';
 
 const argv = process.argv.slice(2);
 const option = name => { const i = argv.indexOf(name); return i < 0 ? undefined : argv[i + 1]; };
+const target = option('--target');
+let project;
+if (argv.includes('--target')) {
+  try {
+    project = JSON.parse(Buffer.from(target, 'base64url').toString('utf8'));
+    if (!['game','writing'].includes(project?.scope) || !project.id || typeof project.world !== 'string') throw new Error();
+  } catch {
+    process.stderr.write('Invalid project target. Copy the guide again.\n');
+    process.exit(1);
+  }
+}
 const bridge = new ExternalBridge({ client: option('--client') ?? 'External Agent',
-  discovery: option('--discovery'), workspace: option('--workspace') });
-const definitions = studioTools(() => {}, [...domainTools.map(t => t.name), 'ask_user']);
+  discovery: option('--discovery'), workspace: option('--workspace'), project });
+
+// Reuse the host schemas without operations that spend credits or launch other models.
+function externalTools() {
+  if (project?.scope === 'writing') {
+    const defs = structuredClone(novelWriterToolDefinitions.filter(t =>
+      !['novel_archivist','novel_audit_parallel','novel_workspace_organize'].includes(t.name)));
+    const edit = defs.find(t => t.name === 'novel_edit_lines');
+    edit.parameters.properties.version = { type:'string', description:'Version from novel_read_lines for the same file.' };
+    edit.parameters.required.push('version');
+    edit.description += ' Read the file first and pass its version.';
+    return [...defs, {
+      name: 'novel_write_file', description: 'Create a UTF-8 text file relative to the project. For existing files use novel_edit_lines.',
+      parameters: { type:'object', additionalProperties:false, required:['path','content'], properties:{
+        path:{type:'string',minLength:1}, content:{type:'string'}, reason:{type:'string'},
+      } },
+    }];
+  }
+  if (project?.scope === 'game') {
+    const defs = structuredClone(gameDesignerTools(() => {}).filter(t => t.name !== 'game_delegate')
+      .map(({name,description,parameters}) => ({name,description,parameters})));
+    const trial = defs.find(t => t.name === 'game_trial');
+    const mode = trial.parameters.properties.mode;
+    mode.enum = mode.enum.filter(m => m !== 'blind');
+    trial.description = trial.description.replace(' blind requires extra requests.', '');
+    return defs;
+  }
+  return studioTools(() => {}, [...domainTools.map(t => t.name), 'ask_user'])
+    .filter(t => t.name !== 'generation_run').map(t => {
+      const actions = t.parameters.properties.action?.enum;
+      if (!actions?.includes('run')) return t;
+      const parameters = structuredClone(t.parameters);
+      parameters.properties.action.enum = actions.filter(a => a !== 'run');
+      delete parameters.properties.quote_id;
+      return { ...t, parameters, description: t.description
+        .replace(/ (?:run uses|Cloud actions require|Review price and balance before run)[^.]+\./, ' Start generation manually in Studio.') };
+    });
+}
+const definitions = externalTools();
 const tools = [
   { name: 'studio_session', description: 'Start a logical Studio task (open), resume by session_id, inspect status, or end. Use summary for the user request, not hidden reasoning. The external host owns model inference. Start a new task after manually closing its panel if auto-reveal is wanted again.',
     inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['open','resume','status','end'] },
       session_id: { type: 'string' }, workspace_id: { type: 'string' }, summary: { type: 'string' } }, required: ['action'] } },
-  { name: 'studio_skills', description: 'List enabled Studio skills with auto/manual mode, or read SKILL.md / a skill-relative reference. The host decides when to adopt each skill. Read the relevant skill before using Studio business tools.',
-    inputSchema: { type: 'object', properties: { key: { type: 'string' }, path: { type: 'string' } } } },
+  ...project ? [] : [{ name: 'studio_skills', description: 'List enabled Studio skills with auto/manual mode, or read SKILL.md / a skill-relative reference. The host decides when to adopt each skill. Read the relevant skill before using Studio business tools.',
+    inputSchema: { type: 'object', properties: { key: { type: 'string' }, path: { type: 'string' } } } }],
   ...definitions.map(t => ({ name: t.name, description: t.description, inputSchema: t.parameters })),
 ];
 const active = new Map();
 const textResult = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
-const baseInstructions = 'Use studio_session to label each logical task. List/read relevant studio_skills. Studio paid operations require the native user confirmation; never bypass it. Full conversation and inference remain in this external client.';
+const baseInstructions = project
+  ? 'Use studio_session for one task at a time. ' + (project.scope === 'game'
+    ? 'Read game_read overview and guide before editing. Preserve author changes, respect spoiler settings and check the game.'
+    : 'Read novel_status first. Respect the active book and review mode. Use project-relative paths and report pending changes.')
+  : 'Use studio_session to label each logical task. List/read relevant studio_skills. Generation must be started manually in Studio. Full conversation and inference remain in this external client.';
 function formatGuidance(guidance) {
   if (!guidance?.instructions) return '';
   const skills = (guidance.skills ?? []).map(s => `- ${s.key} (${s.mode}): ${s.description ?? ''}`.trimEnd());
@@ -50,7 +104,7 @@ async function call(name, args, id, signal) {
     if (bridge.session) await bridge.end();
     return textResult(await bridge.open(args));
   }
-  if (name === 'studio_skills') return textResult(await bridge.operation(args.key ? 'skill_read' : 'skills', args));
+  if (!project && name === 'studio_skills') return textResult(await bridge.operation(args.key ? 'skill_read' : 'skills', args));
   if (!definitions.some(t => t.name === name)) throw new Error('Unknown Studio tool');
   return bridge.operation('call', { name, arguments: args }, id, signal);
 }
@@ -83,11 +137,13 @@ async function dispatch(message) {
         return;
       }
       case 'resources/list': {
+        if (project) { respond({ resources: [] }); return; }
         const { skills } = await bridge.operation('skills');
         respond({ resources: skills.map(s => ({ uri: `nai-skill:///${encodeURIComponent(s.key)}`,
           name: s.name, description: s.description, mimeType: 'text/markdown' })) }); return;
       }
       case 'resources/read': {
+        if (project) throw new Error('Image skills are unavailable in this project');
         const uri = new URL(params.uri);
         if (uri.protocol !== 'nai-skill:') throw new Error('Unsupported skill URI');
         const value = await bridge.operation('skill_read', { key: decodeURIComponent(uri.pathname.slice(1)),
@@ -102,14 +158,14 @@ async function dispatch(message) {
   }
 }
 
-const usage = `W.O.F NAI Studio business tools (prompt cards, blocks, gallery, references, settings, generation)
+const usage = `W.O.F NAI Studio external tools (image studio, writing, game workshop)
   node external-mcp.mjs --client NAME                start an MCP stdio server (default mode)
   node external-mcp.mjs --list                       list tool names and descriptions (offline)
   node external-mcp.mjs --schema TOOL                print one tool's input schema (offline)
   node external-mcp.mjs --client NAME --session-file FILE [--summary TEXT] --call TOOL [--args FILE|JSON]
-Options: --workspace ID, --discovery FILE. --args takes a JSON file path or inline JSON starting with "{" (on Windows PowerShell, prefer a JSON file).
-Start with --call studio_skills --args '{"key":"builtin/nai-studio"}' and read that skill before business calls.
-CLI output is ASCII-escaped JSON. Paid operations always go through Studio's native confirmation.
+Options: --target TOKEN (from writing or Game Workshop), --workspace ID, --discovery FILE. --args takes a JSON file path or inline JSON starting with "{" (on Windows PowerShell, prefer a JSON file).
+For writing start with --call novel_status. For games start with --call game_read. For images start with --call studio_skills --args '{"key":"builtin/nai-studio"}' and read that skill before business calls.
+CLI output is ASCII-escaped JSON. Start generation manually in Studio.
 `;
 // ASCII-only JSON survives shells that decode stdout with a legacy code page.
 const writeJson = value => process.stdout.write(JSON.stringify(value).replace(/[\u007f-\uffff]/g,
@@ -138,11 +194,14 @@ if (argv.includes('--help') || argv.includes('-h')) {
     let session;
     try { session = JSON.parse(await readFile(sessionFile, 'utf8')); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
-    const opened = await bridge.open({ session_id: session?.session_id, workspace_id: session?.workspace_id,
+    if (session && session.target !== target) throw new Error('Use a separate --session-file for each project and book');
+    const started = toolName === 'studio_session' && ['open', 'resume'].includes(args.action)
+      ? await call(toolName, { summary: option('--summary'), ...args }) : null;
+    const opened = bridge.session ?? await bridge.open({ session_id: session?.session_id, workspace_id: session?.workspace_id,
       summary: option('--summary') });
     await writeFile(sessionFile, JSON.stringify({ session_id: opened.session_id,
-      workspace_id: opened.workspace_id, client: opened.client }, null, 2) + '\n');
-    const result = await call(toolName, args, randomUUID());
+      workspace_id: opened.workspace_id, client: opened.client, target }, null, 2) + '\n');
+    const result = started ?? await call(toolName, args, randomUUID());
     // A new logical session is where the host first learns Studio's rules.
     if (!session && opened.guidance) result.studio_guidance = { ...opened.guidance, text: formatGuidance(opened.guidance) };
     writeJson(result);

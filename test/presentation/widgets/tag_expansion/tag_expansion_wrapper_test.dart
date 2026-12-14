@@ -14,11 +14,11 @@ import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/database/datasources/cooccurrence_data_source.dart';
 import 'package:nai_launcher/core/tag_expansion/local_tag_expansion_service.dart';
 import 'package:nai_launcher/core/tag_expansion/tag_semantics_repository.dart';
-import 'package:nai_launcher/core/tag_expansion/tag_expansion_providers.dart';
+import 'package:nai_launcher/presentation/providers/local_tag_expansion_provider.dart';
 import 'package:nai_launcher/core/utils/prompt_input_normalization.dart';
 import 'package:nai_launcher/core/wiki/tag_wiki_repository.dart';
 import 'package:nai_launcher/core/wiki/wiki_example_repository.dart';
-import 'package:nai_launcher/core/wiki/auto_tag_translation_controller.dart';
+import 'package:nai_launcher/presentation/providers/auto_tag_translation_controller.dart';
 import 'package:nai_launcher/core/wiki/wiki_tag_links.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/app_theme.dart';
@@ -1059,6 +1059,7 @@ void main() {
           _Source([_tag('underwear')]),
           brightness: brightness,
           scale: long ? 1.5 : 1,
+          locale: const Locale('zh'),
           meaning: (tag) async =>
               meaningFixture(tag, summary: long ? '完整显示的长释义。' * 60 : null),
           wiki: _Wiki({'underwear': 'Full article with examples and links.'}),
@@ -1089,13 +1090,24 @@ void main() {
           of: panel,
           matching: find.byType(TagMeaning),
         );
-        final body = find.text('Full article with examples and links.');
+        final body = find.descendant(
+          of: panel,
+          matching: find.byType(WikiLinkedBody),
+        );
+        expect(
+          find.descendant(
+            of: body,
+            matching: find.text('Full article with examples and links.'),
+          ),
+          findsWidgets,
+        );
         expect(compact, findsOneWidget);
         expect(
           find.descendant(of: compact, matching: find.byType(Icon)),
           findsNothing,
         );
         expect(find.text('Synonyms'), findsNothing);
+        expect(find.text('同义词'), findsNothing);
         expect(
           tester.getRect(body).top,
           greaterThan(tester.getRect(compact).bottom),

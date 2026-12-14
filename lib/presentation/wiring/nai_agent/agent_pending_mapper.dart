@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/painting.dart';
 
 import '../../../data/models/director/director_tool_type.dart';
@@ -8,14 +10,37 @@ import '../../providers/nai_agent/nai_agent_questions.dart' as questions;
 import '../../ui/agent/agent_contract.dart';
 import 'agent_thread_mapper.dart';
 
+({String action, String target})? _approvalOperation(String preview) {
+  if (!preview.startsWith('{')) return null;
+  try {
+    final input = agentMap(jsonDecode(preview));
+    final action = input['action'];
+    final target = input['name'] ?? input['title'] ?? input['path'];
+    if (action is String && target is String && target.trim().isNotEmpty) {
+      return (
+        action: action,
+        target: target.replaceAll(
+          RegExp(r'[\u202a-\u202e\u2066-\u2069\r\n]'),
+          ' ',
+        ),
+      );
+    }
+  } on FormatException {
+    // 旧工具可以发送自由文本，仍按原样展示。
+  }
+  return null;
+}
+
 AgentPending agentQuestionData(questions.AgentQuestionRequest request) {
   if (request.kind == 'tool_approval' && request.questions.isNotEmpty) {
     final q = request.questions.first;
     final lines = q.text.split('\n');
+    final preview = lines.skip(1).join('\n').trim();
     return AgentApproval(
       request.id,
       tool: agentToolName(lines.first.replaceFirst(RegExp(r'^.*?[:：]\s*'), '')),
-      preview: lines.skip(1).join('\n').trim(),
+      preview: preview,
+      operation: _approvalOperation(preview),
       options: q.options,
     );
   }

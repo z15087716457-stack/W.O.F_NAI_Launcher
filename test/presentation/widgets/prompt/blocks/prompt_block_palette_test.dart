@@ -88,13 +88,14 @@ void main() {
     ProviderContainer container,
     List<({String title, String content})> seeds,
   ) async {
+    // 等待空库初始化与迁移完成，再写入用例的初始数据。
+    await container.read(promptBlockLibraryNotifierProvider.future);
     final notifier = container.read(
       promptBlockLibraryNotifierProvider.notifier,
     );
     for (final seed in seeds) {
       await notifier.createBlock(title: seed.title, content: seed.content);
     }
-    await container.read(promptBlockLibraryNotifierProvider.future);
     return notifier;
   }
 

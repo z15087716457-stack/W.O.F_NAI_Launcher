@@ -10,6 +10,8 @@ class WritingArchivistPalette {
   static Color accent(UiColors c) =>
       c.dark ? const Color(0xFFC49A6C) : const Color(0xFF8F683D);
 
+  static Color landscape(UiColors c) => c.goldInk;
+
   static Color text(UiColors c) =>
       c.dark ? const Color(0xFFDFC4A6) : const Color(0xFF6D4E2B);
 
@@ -39,6 +41,7 @@ class WritingModelChoice {
     required this.label,
     this.efforts = const ['low', 'medium', 'high'],
     this.isFast = false,
+    this.vision = false,
   });
 
   final String providerId;
@@ -47,6 +50,7 @@ class WritingModelChoice {
   final String label;
   final List<String> efforts;
   final bool isFast;
+  final bool vision;
 
   bool matches(String pid, String mid) => providerId == pid && modelId == mid;
 }
@@ -63,11 +67,14 @@ class WritingStudioViewData {
     required this.stageMode,
     required this.activeDocPath,
     required this.activeDocLines,
-    required this.activeDocEditedDirty,
+    this.activeDocSource = '',
     required this.highlightStartLine,
     required this.highlightEndLine,
     required this.jumpBannerReason,
-    required this.pendingDiff,
+    this.proposals = const [],
+    this.reviewed = const {},
+    this.staleProposal,
+    this.desk,
     required this.canUndoWrite,
     required this.writerTurns,
     required this.writerRunning,
@@ -88,9 +95,8 @@ class WritingStudioViewData {
     this.chapterActivities = const {},
     this.splitViewEnabled = false,
     this.splitRatio = 0.48,
-    this.globalStyleInstruction = '',
+    this.hasAnyStyleInstruction = false,
     this.autoEnterDocEditSeq = 0,
-    this.handoffBriefLoading = false,
     this.lastNotice,
   });
 
@@ -102,11 +108,16 @@ class WritingStudioViewData {
   final WritingStageMode stageMode;
   final String? activeDocPath;
   final List<String> activeDocLines;
-  final bool activeDocEditedDirty;
+  final String activeDocSource;
   final int? highlightStartLine;
   final int? highlightEndLine;
   final String? jumpBannerReason;
-  final WritingPendingDiff? pendingDiff;
+  final List<WritingPendingDiff> proposals;
+  final Map<WritingPendingDiff, bool> reviewed;
+  final String? staleProposal;
+  final WritingDesk? desk;
+  String? get session => activeProject?.writerSessionFor(activeWorld);
+  WritingDraft? get draft => desk?.draft(session);
   final bool canUndoWrite;
   final List<WritingChatTurn> writerTurns;
   final bool writerRunning;
@@ -127,25 +138,18 @@ class WritingStudioViewData {
   final Map<String, WritingChapterActivity> chapterActivities;
   final bool splitViewEnabled;
   final double splitRatio;
-  final String globalStyleInstruction;
+  final bool hasAnyStyleInstruction;
   final int autoEnterDocEditSeq;
-  final bool handoffBriefLoading;
   final String? lastNotice;
 
   bool get archivistEnabled => activeProject?.archivistEnabled ?? true;
-
-  bool get autoIndexEnabled => activeProject?.autoIndexEnabled ?? true;
-
-  String get projectStyleInstruction => activeProject?.styleInstruction ?? '';
-
-  bool get hasAnyStyleInstruction =>
-      globalStyleInstruction.trim().isNotEmpty ||
-      projectStyleInstruction.trim().isNotEmpty;
 
   List<WritingFreeNode> get freeNodes => snapshot?.freeNodes ?? const [];
 
   WritingWritePermission get writePermission =>
       activeProject?.writePermission ?? WritingWritePermission.standard;
+
+  (String?, String) get scope => (activeProject?.id, activeWorld);
 
   String get activeWorld =>
       snapshot?.activeWorld ??
@@ -153,6 +157,11 @@ class WritingStudioViewData {
       activeProject?.name ??
       '';
 }
+
+typedef WritingNoteChoice = ({
+  List<String> paths,
+  ValueChanged<String?> select,
+});
 
 /// 写作工坊纯 UI 回调契约。
 @immutable
@@ -170,11 +179,26 @@ class WritingStudioActions {
     required this.onJumpToLocation,
     required this.onClearJumpHighlight,
     required this.onSaveInlineLines,
-    required this.onNotifyArchivistRecheck,
-    required this.onApprovePendingDiff,
-    required this.onRejectPendingDiff,
+    this.onReviewInlineDraft,
+    this.onSaveDesk,
+    this.onCompare,
+    this.onVersions,
+    this.onRestoreVersion,
+    this.onDecide,
+    this.onRevisit,
+    this.onReadDocument,
+    this.onLoadHistory,
+    this.noteChoice,
+    this.onOpenSession,
+    this.onResumeWriter,
+    this.onCompactWriter,
+    this.onForkWriter,
+    this.onSearchBook,
     required this.onUndoLastWrite,
     required this.onSendWriterMessage,
+    this.onPickAttachments,
+    this.onPasteAttachments,
+    this.wrapComposerDrop,
     required this.onStopWriter,
     required this.onStartNewWriterSession,
     required this.onSetWriterModel,
@@ -188,6 +212,9 @@ class WritingStudioActions {
     required this.onRunExport,
     required this.onRunQuickAudit,
     required this.onOpenWorkspaceFolder,
+    this.onCopyInstructions,
+    this.onSyncFiles,
+    this.onPublishBook,
     required this.onOpenModelSettings,
     required this.onRefreshWorkspace,
     this.onSetDocFontFamily,
@@ -200,12 +227,28 @@ class WritingStudioActions {
     this.onRemoveFreeNode,
     this.onSetSplitViewEnabled,
     this.onSetSplitRatio,
-    this.onSetAutoIndexEnabled,
     this.onOpenStyleInstructions,
-    this.onRequestHandoffBrief,
     this.onAskArchivistAboutSelection,
   });
 
+  final WritingNoteChoice? noteChoice;
+  final VoidCallback? onSaveDesk;
+  final List<WritingDiffLine> Function(String before, String after)? onCompare;
+  final Future<({String body, List<WritingVersion> older})?> Function(
+    String path,
+  )?
+  onVersions;
+  final Future<bool> Function(String path, String expected, String body)?
+  onRestoreVersion;
+  final Future<void> Function(String id, bool accept)? onDecide;
+  final Future<void> Function(WritingPendingDiff diff)? onRevisit;
+  final Future<String?> Function(String path)? onReadDocument;
+  final Future<List<WritingHistory>> Function()? onLoadHistory;
+  final Future<void> Function(WritingHistory record)? onOpenSession;
+  final VoidCallback? onResumeWriter;
+  final VoidCallback? onCompactWriter;
+  final Future<void> Function(int keepTurns, {String? resend})? onForkWriter;
+  final Future<List<WritingLocationRef>?> Function(String query)? onSearchBook;
   final VoidCallback onMountFolder;
   final VoidCallback onCreateProject;
   final ValueChanged<String> onSelectProject;
@@ -217,12 +260,27 @@ class WritingStudioActions {
   final ValueChanged<String> onOpenDocument;
   final ValueChanged<WritingLocationRef> onJumpToLocation;
   final VoidCallback onClearJumpHighlight;
-  final ValueChanged<List<String>> onSaveInlineLines;
-  final VoidCallback onNotifyArchivistRecheck;
-  final VoidCallback onApprovePendingDiff;
-  final VoidCallback onRejectPendingDiff;
+  final Future<bool> Function(WritingDocumentTarget, List<String>)
+  onSaveInlineLines;
+  final Future<({String disk, String copy})?> Function(
+    WritingDocumentTarget,
+    String,
+  )?
+  onReviewInlineDraft;
   final VoidCallback onUndoLastWrite;
-  final ValueChanged<String> onSendWriterMessage;
+  final void Function(String text, List<WritingAttachment> attachments)
+  onSendWriterMessage;
+  final Future<List<WritingAttachment>> Function()? onPickAttachments;
+  final Future<({List<WritingAttachment> attachments, String? text})>
+  Function()?
+  onPasteAttachments;
+  final Widget Function(
+    BuildContext context,
+    Widget child,
+    ValueChanged<List<WritingAttachment>> onDrop,
+    ValueChanged<bool> onHighlight,
+  )?
+  wrapComposerDrop;
   final VoidCallback onStopWriter;
   final VoidCallback onStartNewWriterSession;
   final void Function(String providerId, String modelId) onSetWriterModel;
@@ -236,6 +294,7 @@ class WritingStudioActions {
   final VoidCallback onRunExport;
   final VoidCallback onRunQuickAudit;
   final VoidCallback onOpenWorkspaceFolder;
+  final VoidCallback? onCopyInstructions, onSyncFiles, onPublishBook;
   final VoidCallback onOpenModelSettings;
   final VoidCallback onRefreshWorkspace;
   final ValueChanged<String?>? onSetDocFontFamily;
@@ -243,14 +302,13 @@ class WritingStudioActions {
   final ValueChanged<WritingFreeNodeKind>? onCreateFreeItem;
   final ValueChanged<String>? onToggleFreeFolder;
   final ValueChanged<WritingFreeNode>? onRenameFreeNode;
-  final void Function(String nodeId, WritingFreeNodeKind kind)? onSetFreeNodeKind;
+  final void Function(String nodeId, WritingFreeNodeKind kind)?
+  onSetFreeNodeKind;
   final void Function(String nodeId, String? targetParentId, int? targetIndex)?
   onMoveFreeNode;
   final ValueChanged<WritingFreeNode>? onRemoveFreeNode;
   final ValueChanged<bool>? onSetSplitViewEnabled;
   final ValueChanged<double>? onSetSplitRatio;
-  final ValueChanged<bool>? onSetAutoIndexEnabled;
   final VoidCallback? onOpenStyleInstructions;
-  final VoidCallback? onRequestHandoffBrief;
   final ValueChanged<WritingQuoteRef>? onAskArchivistAboutSelection;
 }

@@ -77,16 +77,7 @@ final textAgentToolsProvider = Provider<NaiTextAgentTools>((ref) {
   return NaiTextAgentTools(
     readController: () => ref.read(textStudioControllerProvider.notifier),
     readState: () => ref.read(textStudioControllerProvider),
-    forgeScene: forgeSvc.forgeScene,
-    delegateBoard: ({
-      required storyId,
-      required message,
-      required cancellation,
-    }) => forgeSvc.delegateBoardMessage(
-      storyId: storyId,
-      message: message,
-      cancellation: cancellation,
-    ),
+    delegateBoard: forgeSvc.delegateBoardMessage,
     isAlive: () => alive,
   );
 });

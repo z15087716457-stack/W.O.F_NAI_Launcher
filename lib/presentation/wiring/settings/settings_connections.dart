@@ -13,7 +13,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../providers/comfyui/comfyui_provider.dart';
 import '../../providers/krita/krita_bridge_notifier.dart';
-import '../../providers/proxy_settings_provider.dart';
+import '../../../data/providers/proxy_settings_provider.dart';
 import '../../ui/settings/settings_contract.dart';
 import '../../widgets/bridge/agent_bridge_indicator.dart';
 
@@ -159,7 +159,8 @@ SettingsBridgesData settingsBridgesData(BuildContext context, WidgetRef ref) {
     kritaDiscovery: bridge.discoveryFilePath ?? '',
     agentClients: bridge.session.agents.length,
     activity: [
-      for (final activity in bridge.session.activities.take(20))
+      for (final activity
+          in bridge.session.activities.where((a) => a.client.isAgent).take(20))
         SettingsBridgeActivity(
           client: activity.client.name,
           action: bridgeOperationLabel(context.l10n, activity.operation),
@@ -204,15 +205,7 @@ class SettingsConnectionActions {
     }
   }
 
-  Future<void> copyTakeover() async {
-    final bundle = await ref.read(bridgeClientBundleProvider.future);
-    if (!bundle.available || !context.mounted) {
-      throw StateError('Bridge client is unavailable');
-    }
-    await Clipboard.setData(
-      ClipboardData(text: bridgeTakeoverGuide(context.l10n, bundle.path)),
-    );
-  }
+  Future<void> copyTakeover() => copyBridgeTakeover(context, ref);
 
   Future<void> testComfy() async {
     final state = ref.read(settingsComfyTestProvider.notifier);

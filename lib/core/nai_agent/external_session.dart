@@ -1,11 +1,39 @@
+import 'dart:convert';
+
+/// Stable across CLI invocations. A null target denotes the image workspace.
+typedef ExternalProject = ({String scope, String id, String world});
+
+ExternalProject? externalProject(Object? value) {
+  if (value == null) return null;
+  if (value case {
+    'scope': final String scope,
+    'id': final String id,
+    'world': final String world,
+  } when (scope == 'writing' || scope == 'game') && id.isNotEmpty) {
+    return (scope: scope, id: id, world: world);
+  }
+  throw const FormatException('Invalid Studio project target');
+}
+
+extension ExternalBinding on ExternalProject {
+  Map<String, String> toJson() => {'scope': scope, 'id': id, 'world': world};
+
+  // Keep titles, quotes, and spaces out of shell syntax. This is not a credential.
+  String get argument => base64Url.encode(utf8.encode(jsonEncode(toJson())));
+}
+
 /// External operations are saved separately from official Pi conversations.
 /// The message-shaped projection below is only an input to the shared UI mapper.
 class ExternalAgentSession {
-  ExternalAgentSession({this.summary = '', List<ExternalAgentCall>? calls})
-    : calls = calls ?? [];
+  ExternalAgentSession({
+    this.summary = '',
+    this.project,
+    List<ExternalAgentCall>? calls,
+  }) : calls = calls ?? [];
 
   factory ExternalAgentSession.fromJson(Map<String, dynamic> value) =>
       ExternalAgentSession(
+        project: externalProject(value['project']),
         summary: value['summary'] as String? ?? '',
         calls: [
           for (final row in value['calls'] as List? ?? const [])
@@ -13,6 +41,7 @@ class ExternalAgentSession {
         ],
       );
 
+  final ExternalProject? project;
   String summary;
   final List<ExternalAgentCall> calls;
   final Set<String> connections = {};
@@ -24,6 +53,7 @@ class ExternalAgentSession {
 
   Map<String, dynamic> toJson() => {
     'schema': 1,
+    if (project != null) 'project': project!.toJson(),
     'summary': summary,
     'calls': [for (final call in calls) call.toJson()],
   };

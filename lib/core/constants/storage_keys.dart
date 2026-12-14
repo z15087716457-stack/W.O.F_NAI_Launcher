@@ -303,6 +303,8 @@ class StorageKeys {
       'danbooru_tags_refresh_interval';
   static const String danbooruTagsRefreshIntervalDays =
       'danbooru_tags_refresh_interval_days';
+  static const String tipJournal = 'tip_journal_v1';
+
   static const String firstLaunchVersion = 'first_launch_version';
   static const String enableSmartTagRecommendation =
       'enable_smart_tag_recommendation';
@@ -396,6 +398,7 @@ class StorageKeys {
       'comfyui_seedvr2_blocks_to_swap';
 
   // Krita Bridge 设置
+  static const String agentBridgeEnabled = 'agent_bridge_enabled';
   static const String kritaBridgeEnabled = 'krita_bridge_enabled';
 
   // 工作流设置

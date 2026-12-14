@@ -51,6 +51,7 @@ test('self management is discoverable with business MCP disabled and keeps seven
   const f = await fixture("text(await tools.agent_manage({resource:'settings'}));", {session:{mcp:{builtinEnabled:false}}});
   try {
     await f.session.prompt('Read Agent settings');
+    assert.match(f.requests[0].messages[0].content, /mcp__nai_studio is unavailable/);
     assert.equal(f.calls[0].name,'agent_manage');
     assert.equal(f.calls[0].params.resource,'settings');
     assert.deepEqual(f.requests[0].tools.map(t => t.function.name).sort(),
@@ -293,11 +294,13 @@ test('direct and hidden exposures follow Pi loadouts, and disabled servers never
     await f.session.prompt('perform test');
     assert.ok(f.requests[0].tools.some(t => t.function.name === 'mcp__nai_studio__snapshot'));
     assert.ok(!f.session.getAllTools().some(t => t.name.startsWith('mcp__disabled')));
+    assert.match(f.requests[0].messages[0].content, /mcp__nai_studio tools directly/);
   } finally { await f.close(); }
   const hidden = await fixture('text(await searchTools("snapshot"));',
     { session: { mcp: { builtinExposure: 'hidden' } } });
   try {
     await hidden.session.prompt('perform test');
+    assert.match(hidden.requests[0].messages[0].content, /mcp__nai_studio is unavailable/);
     assert.ok(!hidden.session.getCallableToolNames().some(t => t.startsWith('mcp__nai_studio')));
   } finally { await hidden.close(); }
 });
@@ -370,6 +373,7 @@ test('deferred MCP tools loaded by official search remain active after resuming 
   try {
     f.session.setActiveToolsByName([...f.session.getActiveToolNames(),'tool_search']);
     await f.session.prompt('perform test');
+    assert.match(f.requests[0].messages[0].content, /mcp__nai_studio tools with tool_search/);
     assert.ok(f.requests[1].tools.some(tool => tool.function.name === 'mcp__nai_studio__snapshot'));
     const sessionFile = f.session.sessionFile;
     await f.closeRuntime();

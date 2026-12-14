@@ -89,6 +89,8 @@ class KritaBridgeServer {
   BridgeClient? get currentClient =>
       (Zone.current[_clientScope] as BridgeRequest?)?.client;
   bool agentToolsEnabled = false;
+  bool allowAgent = true;
+  bool allowKrita = true;
   bool ownsActiveOperation(String clientId) =>
       _mutationOwner?.client.id == clientId;
 
@@ -279,6 +281,22 @@ class KritaBridgeServer {
           continue;
         }
 
+        final isAgent =
+            _clients[clientId]?.isAgent ??
+            (message is KritaPingMessage && message.clientKind == 'agent');
+        if (!(isAgent ? allowAgent : allowKrita)) {
+          socket.add(
+            jsonEncode({
+              'type': 'error',
+              'code': 'disabled',
+              'message': isAgent
+                  ? 'External Agent bridge disabled'
+                  : 'Krita bridge disabled',
+            }),
+          );
+          await socket.close(WebSocketStatus.policyViolation);
+          break;
+        }
         if (message is KritaPingMessage) {
           _clients.putIfAbsent(
             clientId,
@@ -301,7 +319,7 @@ class KritaBridgeServer {
                 'multi_client',
                 'guarded_set',
                 'raw_draft',
-                if (agentToolsEnabled) 'agent_tools_v1',
+                if (allowAgent && agentToolsEnabled) 'agent_tools_v1',
               ],
               'client_id': clientId,
             }),
@@ -422,11 +440,13 @@ class KritaBridgeServer {
     if (!_sessions.isClosed) _sessions.add(session);
   }
 
-  Future<void> disconnectAgents() async {
-    final agents = _clients.values.where((c) => c.isAgent).toList();
-    await Future.wait(
-      agents.map((c) => _sockets[c.id]?.close() ?? Future.value()),
-    );
+  Future<void> disconnectAgents() => disconnectKind(BridgeClientKind.agent);
+
+  Future<void> disconnectKind(BridgeClientKind kind) async {
+    await Future.wait([
+      for (final client in _clients.values)
+        if (client.kind == kind) disconnectClient(client.id),
+    ]);
   }
 
   Future<void> disconnectClient(String id) async {

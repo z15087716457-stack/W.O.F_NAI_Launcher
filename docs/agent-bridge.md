@@ -1,6 +1,6 @@
 # 外部 Agent 与本机桥接
 
-设置 → 连接与集成 → 本机桥接。启用后，负面页签右侧的细线标识可复制接手说明、查看最近动作或结束 Agent 连接。Krita 单独展示连接状态，可与多个外部 Agent 同时使用。客户端名称是本机密钥认证后的自报名称，不是厂商认证。
+在「设置 → 桥接与集成」分别启用「外部 Agent 桥接」和「Krita 桥接」。单独关闭一项只断开对应客户端。客户端名称是本机密钥认证后的自报名称。生图可在负面页签右侧的桥接标识或设置里复制接管说明，写作和游戏工坊应从[对应项目](external-agent-session-2026-11-13.md#使用方式)复制。
 
 双环标识在执行时蓝色微动，成功确认当前内容后保持绿色；提示词、角色、积木文档、相关生成设置或参考参数变化立即变灰，撤销仍需新一次成功确认。绿色表示内容已确认，命令完成后正常断连不会清除；失败 / 中断为橙色。减少动态效果时保留变色与状态文字，停止图标运动。
 
@@ -24,7 +24,7 @@ $studioBridge = 'C:\Your Studio\tools\studio-bridge.exe'
 
 ## 业务工具入口
 
-`studio-bridge.exe` 只负责草稿读写、估价和生图。提示词卡、积木、图库、参考、设置等业务工具在同一 `tools/` 下的 `nai-agent/external-mcp.mjs`，用包内 `nai-agent/node.exe` 运行，共享同一本机桥接鉴权；需开启 NAI Agent 的 Studio 业务工具组。`studio-bridge.exe --help` 提示该入口，`status` 在 Studio 支持 `agent_tools_v1` 时返回 `business_tools`（node、script、help 命令）。
+`studio-bridge.exe` 负责检查连接、读取草稿和按版本写入参数。提示词卡、积木、图库、参考、设置等业务工具在同一 `tools/` 下的 `nai-agent/external-mcp.mjs`，用包内 `nai-agent/node.exe` 运行，共享同一本机桥接鉴权；需开启 NAI Agent 的 Studio 业务工具组。`studio-bridge.exe --help` 提示该入口，`status` 在 Studio 支持 `agent_tools_v1` 时返回 `business_tools`（node、script、help 命令）。
 
 ```powershell
 $node = 'C:\Your Studio\tools\nai-agent\node.exe'
@@ -36,34 +36,18 @@ $mcp = 'C:\Your Studio\tools\nai-agent\external-mcp.mjs'
 ```
 
 `--args` 接受 JSON 文件路径或以 `{` 开头的内联 JSON；PowerShell 里内联 JSON 的引号容易被改写，优先用文件。命令行输出为 ASCII 转义 JSON。MCP 接入与会话记录见[外部会话](external-agent-session-2026-11-13.md)，Studio 指引下发见[指引下发](external-agent-guidance-2026-11-24.md)。
-## 报价与生成
+## 生成操作
 
-接入和填参不授权生成。只有用户明确要求生成，才先报价、报告预计单价和当前已载入余额，然后执行：
-
-```powershell
-& $studioBridge quote --out quote.json --name Codex
-# 向用户报告 billing.estimated_anlas 与 billing.balance_anlas，已有明确生成授权。
-& $studioBridge gen --quote quote.json --authorized --out result.png --name Codex
-```
-
-报价读取现有账号数据并进行本地估算，不请求生成或额外刷新余额；实际计费以 NovelAI 服务端为准。客户端发现余额不可用会停止。一次报价固定一张，5 分钟有效且只能用一次，绑定客户端名称、账号、当前草稿 / 积木 / 参考图和冻结参数；生成前还会复核当前自定义预设、别名与格式化的生效参数。变化时重新报价，不能把新参数塞进旧报价。`ui-gen` 与 `gen` 使用相同约束。
-
-可用 Studio 原停止按钮或 Esc；客户端 Ctrl+C 会取消当前任务，也可用输出的 request_id：
-
-```powershell
-& $studioBridge cancel REQUEST_ID --name Codex
-```
-
-关闭生成命令连接会取消该连接拥有的任务。关闭其他 Agent / Krita 不取消它。取消命令必须使用同一 Agent 名称和匹配的请求 id。
+从 2.8.0 起，外部客户端和 Krita 桥接只负责填参。用户在 Studio 核对当前草稿、单价和余额后，手动发起生成或局部重绘。旧版报价、生成和取消命令会在连接前返回 `invalid_request`。桥接收到已停用的请求也会拒绝，不会修改草稿或取消界面中的任务。
 
 ## 连接与协议
 
 - 仅监听 `127.0.0.1`，端口和会话密钥从 `%APPDATA%/nai-launcher/krita-bridge.json` 发现；重新启用或重新生成会话会更换密钥。不要输出发现文件正文。
 - V1 ping 可带 `client: {kind: agent|krita, name: ...}`；旧 Krita ping 不受影响。新客户端先检查 pong 的 multi_client / guarded_set / raw_draft 能力，旧 Studio 不盲写。
-- 同时最多 16 个连接；未认证连接 5 秒超时。一个修改或生成任务占用写入槽，其他写入返回 busy，读取允许继续。不要无间隔重试。
+- 同时最多 16 个连接；未认证连接 5 秒超时。修改任务占用写入槽，其他写入返回 busy，读取允许继续。不要无间隔重试。
 - 回复、进度和结果按连接隔离，相同请求 id 在不同客户端不会串线。客户端失败或断开会释放自己的请求；未指定请求的发送图片只推给 Krita。
-- 界面服务保留 8 条动作摘要，面板显示最近 5 条；不记录完整提示词、修改 JSON、图片或会话密钥。正在执行的生成不会因读取历史滚动而消失。
-- Python 兼容脚本提供读写；生成迁移到独立 Windows 客户端。
+- 界面服务保留 8 条动作摘要，面板显示最近 5 条；不记录完整提示词、修改 JSON、图片或会话密钥。
+- Python 兼容脚本和独立 Windows 客户端使用相同的草稿读写限制。
 
 ## 验证边界
 

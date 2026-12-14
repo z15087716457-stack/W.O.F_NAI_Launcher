@@ -4,7 +4,15 @@
 
 ## 使用方式
 
-先在 Studio 设置开启本机 Krita／Agent 共享桥接，并保持 NAI Agent 的 Studio 业务工具组开启。无需连接 Krita，也无需给内置 Agent 选择模型。外部宿主负责自己的模型配置和推理。
+打开「设置 → 桥接与集成 → 外部 Agent 桥接」，保持 NAI Agent 的 Studio 业务工具组开启。Krita 可以单独关闭。外部宿主需要能在本机执行命令或启动 stdio MCP，自行提供模型和推理。复制说明不会启动服务、建立连接或携带密钥。
+
+| 复制接管说明的入口 | 首次调用 | 项目范围 |
+|---|---|---|
+| 生图页的桥接标识，或桥接设置 | `studio_context` | `--workspace` 指定 Studio 工作区。修改前先读技能和草稿版本，实际生成由用户手动发起。 |
+| 写作侧栏「打开目录」的下拉菜单 | `novel_status` | 对应写作工作区及可选的当前作品。先 `novel_read_lines`，再把同一文件的 `version` 交给 `novel_edit_lines`。`novel_write_file` 只能新建。改稿沿用当前写入与审稿规则。 |
+| 游戏工坊项目侧栏底部 | `game_read` | 只操作指定草案。`game_edit` 带上最新 `revision`，用 `game_check` 和 `game_trial` 验证。`game_art` 提交美术需求。没有发布、玩家存档修改、委派或盲玩模型调用。 |
+
+写作和游戏工坊保留说明中的完整 `--target`，它标识项目和作品范围，不能代替鉴权。切换任务时使用新的 `--session-file`。按说明中的原命令追加 `--list` 或 `--schema 工具名` 可以离线查看该项目支持的工具与参数。
 
 MCP 宿主使用 stdio 启动随应用提供的 Node 和 `external-mcp.mjs`。下例 `<应用目录>` 应替换为实际安装目录；Mac 使用应用包内相同工具目录下的 `node`，无需 `.exe`。
 
@@ -21,9 +29,9 @@ MCP 宿主使用 stdio 启动随应用提供的 Node 和 `external-mcp.mjs`。�
 
 开发态可用登记的 Node 24.18.0 启动源码 `tool/nai_agent/external-mcp.mjs`。可选 `--workspace <Studio工作区UUID>` 固定工作区，省略时在创建逻辑会话时采用当前 Studio 工作区。`--discovery <FILE>` 仅用于显式指定本地发现文件／隔离测试，不接受远程服务地址。
 
-推荐每个逻辑任务先调用 `studio_session(action=open, summary=用户请求)`；会话 ID 由 Studio 返回。`action=resume` 携带原 `session_id` 和 `workspace_id` 继续，`action=end` 结束连接归属并取消未完成工具，产物保留。并发调用同一会话返回 `busy`，不自动排队或重放写操作。一个适配器进程同时使用一个逻辑会话。
+MCP 每个逻辑任务先调 `studio_session(action=open, summary=用户请求)`，用 `action=resume` 和原 `session_id`、`workspace_id` 继续，用 `action=end` 结束连接并取消未完成操作，产物保留。命令行通过 `--session-file` 自动建立或续接会话。每个会话逐个调用，并发返回 `busy`，不会自动重放写操作。
 
-`studio_skills()` 列出当前工作区解析后的已启用 Skill（包括 auto/manual 标志）；`studio_skills(key=..., path=...)` 读取正文或相对引用。MCP `resources/list` / `resources/read` 提供同一内容，资源 URI 形如 `nai-skill:///builtin%2Fnai-studio?path=references/blocks.md`。Skill 的优先级、禁用项及包解析复用原有清单；读取引用不能越出该 Skill 目录。外部宿主决定何时采用 Skill，Studio 不假定所有宿主会自动加载。
+生图会话用 `studio_skills()` 列出当前工作区启用的 Skill 和 auto/manual 标志，`studio_skills(key=..., path=...)` 读取正文或相对引用。MCP `resources/list` 和 `resources/read` 提供同一内容。引用不能越出该 Skill 目录。写作和游戏不附带生图指引或 Skill。
 
 不使用 MCP 的外部 Agent 可使用同一入口的命令行模式：
 
@@ -38,9 +46,9 @@ node external-mcp.mjs --client Codex --session-file task.json --summary "整理�
 - 顶栏、会话列表和请求行明确标注外部及客户端名称；底部显示已连接／已结束，提供停止和断开。客户端名称是通过本机密钥鉴权后的自报标签，不是厂商身份认证。
 - 只读查询不抢焦点。首次写入、创建卡片或需要确认时可展开侧栏；当前内部会话正在运行、输入文字或附图时保留它，显示外部提示及「查看」。点击查看会保存未发送草稿。
 - 同一逻辑会话手动收起后，不反复自动展开（外部生成提示词卡例外，见[指引下发](external-agent-guidance-2026-11-24.md)）；画布底部提示显示约五秒，可点击「查看」，按钮角标及打开侧栏后的查看入口继续提示未读活动。新逻辑任务重新获得一次自动揭示机会。
-- 复用 25 个原生 Studio 业务工具（另有 `studio_session`、`studio_skills`，MCP 共 27 个），包含 `ask_user`、提示词组、积木、图库、参考、设置、查询与生成准备／运行／取消。定义直接由内部 `studioTools` 共享，不维护另一份参数 schema。
+- 三个入口均提供 `studio_session`。生图另有 `studio_skills` 和 24 个业务工具，写作另有 8 个工具，游戏工坊另有 6 个。CLI 和 MCP 共用工具声明。
 - 外部入口不代跑宿主的 `read/write/edit/bash`、自管理工具或第三方 MCP；外部 Agent 使用自身文件工具。工作区 Skill 引用可以通过上述资源读取。
-- 权限从 Studio 当前设置读取：只读拦截写入及付费运行；询问模式和自动模式下的危险操作使用原生确认卡，拒绝即不执行。付费业务仍必须经过既有原生报价和确认，不接受一个外部 `authorized` 布尔值代替。待确认期间改变权限会使该调用失效。
+- 只读拦截写入，需要确认时使用原生确认卡，拒绝即停止。待确认期间权限变化会使该调用失效。生图可以查询报价与余额，外部入口不能直接发起生成。
 - 工具直接调用既有业务 binding，沿用草稿备份、字段版本、库版本、实际生成忙碌检查、取消及原有产物操作；没有启动第二个内置推理循环。冷初始化暂缓 MCP 宿主；打开内部会话仍主动加载，普通控制器的自动连接默认行为保留。
 
 ## 数据与实现
@@ -59,4 +67,4 @@ MCP 适配器 stdout 只输出换行 JSON-RPC，stderr 用于错误；连接建�
 
 五语言、明暗主题、320／360／460／520px 均做布局检查，保存 10 张原生实绘；截图使用现有卡片测试数据，不是实际生图。没有启动桌面 Studio、请求真实模型或 NAI、生图、安装、打包或提交 Git。完整测试计数和最终分析结果见本次验证记录及接手入口。
 
-打包仍按既有 tracked-source 流程；本轮新增适配器和共享 `lib/studio-tools.mjs` 必须随源码一起纳入后续构建清单，不能只替换 Flutter 文件。Windows 与 Mac 均需要这两个文件及 `lib/external-bridge.mjs`，没有新增 npm 依赖。
+打包沿用 tracked-source 流程。除 Flutter 代码外，Windows 与 Mac 均需同步 `external-mcp.mjs` 和配套 `lib/`，包括 `external-bridge.mjs`、`studio-tools.mjs`、`writing-schemas.mjs`、`game-tools.mjs` 和 `codemode-tools.mjs`。没有新增 npm 依赖。

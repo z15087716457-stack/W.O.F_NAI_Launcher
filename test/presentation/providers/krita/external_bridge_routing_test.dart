@@ -29,6 +29,78 @@ class _Agent implements BridgeAgentService {
 }
 
 void main() {
+  test(
+    'independent switches preserve the other socket and discovery file',
+    () async {
+      final root = await Directory.systemTemp.createTemp('external-switches-');
+      final saved = <(bool, bool)>[];
+      final notifier = KritaBridgeNotifier(
+        persistEnabled: (s) => saved.add((s.kritaEnabled, s.agentEnabled)),
+        serverFactory: () => KritaBridgeServer(discoveryDirectory: root),
+      );
+      addTearDown(() async {
+        await notifier.close();
+        notifier.dispose();
+        await root.delete(recursive: true);
+      });
+      await notifier.setAgentEnabled(true);
+      final server = notifier.server!;
+      Future<WebSocket> connect(String kind, {bool rejected = false}) async {
+        final socket = await WebSocket.connect(
+          'ws://127.0.0.1:${server.port}/krita',
+        );
+        final reply = Completer<Map>();
+        socket.listen((event) {
+          if (!reply.isCompleted) reply.complete(jsonDecode(event));
+        });
+        socket.add(
+          jsonEncode({
+            'type': 'ping',
+            'version': 1,
+            'secret': server.secret,
+            'client': {'kind': kind, 'name': kind},
+          }),
+        );
+        final frame = await reply.future.timeout(const Duration(seconds: 3));
+        expect(
+          rejected ? frame['code'] : frame['type'],
+          rejected ? 'disabled' : 'pong',
+        );
+        return socket;
+      }
+
+      final agent = await connect('agent');
+      await connect('krita', rejected: true);
+      await notifier.setEnabled(true);
+      final krita = await connect('krita');
+      expect(server.session.clients, hasLength(2));
+      await notifier.setAgentEnabled(false);
+      await agent.done;
+      expect(krita.readyState, WebSocket.open);
+      await connect('agent', rejected: true);
+      await notifier.setAgentEnabled(true);
+      final other = await connect('agent');
+      await notifier.setEnabled(false);
+      await krita.done;
+      expect(other.readyState, WebSocket.open);
+      expect(notifier.server, same(server));
+      await notifier.regenerateSession();
+      expect(notifier.state.agentEnabled, isTrue);
+      expect(notifier.state.kritaEnabled, isFalse);
+      await notifier.setAgentEnabled(false);
+      expect(notifier.server, isNull);
+      expect(server.discoveryFile.existsSync(), isFalse);
+      expect(saved, [
+        (false, true),
+        (true, true),
+        (true, false),
+        (true, true),
+        (false, true),
+        (false, false),
+      ]);
+    },
+  );
+
   for (final enabled in [false, true]) {
     test(
       'notifier routes external tools without capturing classic requests: enabled=$enabled',

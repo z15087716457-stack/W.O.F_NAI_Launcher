@@ -331,7 +331,7 @@ class _CurrentGenState extends State<_CurrentGen> {
       UiBtn(
         key: const Key('explore-generate-children'),
         tone: UiBtnTone.evo,
-        onTap: busy ? null : () => a.onGenerateChildren(line.id, count, _mode),
+        onTap: busy ? null : () => a.onGenerateChildren(line.id, _mode),
         children: [
           UiGlyph(UiGlyphs.play, size: 12, filled: true, color: c.onEvo),
           Text(genLabel),
@@ -564,7 +564,7 @@ class _CurrentGenState extends State<_CurrentGen> {
                     tone: UiBtnTone.evo,
                     onTap: busy
                         ? null
-                        : () => a.onGenerateChildren(line.id, count, _mode),
+                        : () => a.onGenerateChildren(line.id, _mode),
                     children: [
                       UiGlyph(
                         UiGlyphs.play,
@@ -1402,7 +1402,6 @@ class _OldGenState extends State<_OldGen> {
             ? null
             : () => a.onGenerateChildren(
                 line.id,
-                count,
                 _mode,
                 generationId: genId,
               ),

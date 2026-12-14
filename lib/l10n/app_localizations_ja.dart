@@ -9,6 +9,3447 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get gwRules => 'ゲームルール';
+
+  @override
+  String get gwStats => 'パラメータ';
+
+  @override
+  String get gwStat => '項目名';
+
+  @override
+  String get gwInitial => '初期値';
+
+  @override
+  String get gwLower => '下限';
+
+  @override
+  String get gwUpper => '上限';
+
+  @override
+  String get gwDecimals => '小数点以下の桁数';
+
+  @override
+  String get gwVisible => 'プレイヤーに表示';
+
+  @override
+  String get gwEvents => '時刻イベント';
+
+  @override
+  String get gwStartTime => '開始時刻（分）';
+
+  @override
+  String get gwMinute => '発生時刻（分）';
+
+  @override
+  String get gwPriority => '優先度';
+
+  @override
+  String get gwMessage => 'イベントの説明';
+
+  @override
+  String get gwCost => '所要時間（分）';
+
+  @override
+  String get gwEffects => '条件と変化';
+
+  @override
+  String get gwAtLeast => '以上';
+
+  @override
+  String get gwAtMost => '以下';
+
+  @override
+  String get gwSetValue => '指定値';
+
+  @override
+  String get gwChange => '増減';
+
+  @override
+  String get gwDie => 'ダイスの面数';
+
+  @override
+  String get gwInvalid => '名前、範囲、時刻を確認してください';
+
+  @override
+  String get gwLocked => '条件未達成';
+
+  @override
+  String get gwTimeHelp => 'ゲーム内の分単位で進み、同時刻は優先度順に発生します。';
+
+  @override
+  String get gwNewStat => '項目を追加';
+
+  @override
+  String get gwNewEvent => 'イベントを追加';
+
+  @override
+  String get gwRuleHelp => '条件を確認し、値の指定、増減、出目の加算の順に適用します。空欄は無視されます。';
+
+  @override
+  String get gwMap => '星図';
+
+  @override
+  String get gwList => 'ルート一覧';
+
+  @override
+  String get gwSkin => '星図の外観';
+
+  @override
+  String get gwFolds => '連続する経過を折りたたむ';
+
+  @override
+  String get gwUnfold => 'すべて展開';
+
+  @override
+  String get gwSkinInvalid => '星図の設定ファイルを読み込めません';
+
+  @override
+  String get gwSkinWrite => '星図の設定を保存できません';
+
+  @override
+  String get gwDirection => '進行方向';
+
+  @override
+  String get gwMarkers => '星の色';
+
+  @override
+  String get gwLocate => '選択位置を表示';
+
+  @override
+  String get gwNewPanel => 'パネルを追加';
+
+  @override
+  String get gwPanel => 'パネル';
+
+  @override
+  String get gwStay => '現在のページに留まる';
+
+  @override
+  String get gwPanelHelp => '表示する値を選択します。進行状況は全ページ共通です。';
+
+  @override
+  String get gwDock => 'サイドに固定';
+
+  @override
+  String get gwFloat => 'フローティング表示';
+
+  @override
+  String get gwInline => 'メイン画面に表示';
+
+  @override
+  String get gwShowAction => '操作を表示';
+
+  @override
+  String get gwHideAction => '操作を非表示';
+
+  @override
+  String get gwAppearance => 'パネルの配置';
+
+  @override
+  String get gwPanelName => 'パネル名';
+
+  @override
+  String get gwMove => 'パネルを移動';
+
+  @override
+  String get gwNoPanelBody => '説明文（任意）';
+
+  @override
+  String get gwImportPage => 'プロジェクトファイルを読み込む';
+
+  @override
+  String get gwExportPage => 'プロジェクトファイルを書き出す';
+
+  @override
+  String get gwPageEditor => '制作画面';
+
+  @override
+  String get gwPageHint =>
+      '制作画面またはプレイ時のみスクリプトが動作します。書き出しには制作コードと設定が含まれ、個人メモやセーブは含まれません。';
+
+  @override
+  String get gwPageFailed => 'ページを実行できません。スクリプトを確認してください';
+
+  @override
+  String get gwPageTimeout => '実行時間が上限を超えたため操作を中止しました';
+
+  @override
+  String get gwPageRejected => '変更を保存できません。開き直してください';
+
+  @override
+  String get gwPageFileError => 'プロジェクトの形式またはパスを確認してください';
+
+  @override
+  String get gwPageUndo => '設定を元に戻す';
+
+  @override
+  String get gwPagePlatform => 'カスタムページは現在 Windows のみ対応しています';
+
+  @override
+  String get gwPageSource => 'プロジェクトを編集';
+
+  @override
+  String get gwDesigner => 'ゲームデザイナー';
+
+  @override
+  String get gwDesignerHello => 'どんなゲームを作りましょうか？';
+
+  @override
+  String get gwDesignerHint => 'アイデアから始めることも、今のページを編集することもできます。';
+
+  @override
+  String get gwPlan => '遊び方を相談';
+
+  @override
+  String get gwPlanHint => 'プレイヤーの行動を決める';
+
+  @override
+  String get gwPlanAsk => 'プロジェクトと資料を確認し、編集する前に遊び方を相談してください。';
+
+  @override
+  String get gwTrial => 'チェックとテスト';
+
+  @override
+  String get gwTrialHint => '経路と主要な操作を確認';
+
+  @override
+  String get gwTrialAsk => '草稿をチェックして主要経路を試し、確認済みと未検証の操作を分けてください。';
+
+  @override
+  String get gwDesign => 'デザイナー';
+
+  @override
+  String get gwDesignChanges => '変更履歴';
+
+  @override
+  String get gwDesignUndo => 'この変更を元に戻す';
+
+  @override
+  String get gwDesignNoUndo => 'まだ変更はありません';
+
+  @override
+  String get gwDesignManual => 'その後の編集内容を保持しました';
+
+  @override
+  String get gwCheck => 'ゲームチェック';
+
+  @override
+  String get gwUnreachable => '未接続';
+
+  @override
+  String get gwIncomplete => '未完成';
+
+  @override
+  String get gwManagePages => 'ページを整理';
+
+  @override
+  String get gwPageName => 'ページ名';
+
+  @override
+  String get gwHidePage => 'サイドバーから非表示';
+
+  @override
+  String get gwShowPage => 'サイドバーに表示';
+
+  @override
+  String get gwBlank => '空のプロジェクト';
+
+  @override
+  String get gwNewConcept => 'どんな世界を作りますか？';
+
+  @override
+  String get gwNewPrompt => 'ゲームの説明を入力、または小説や世界設定、キャラクター画像を追加…';
+
+  @override
+  String get gwDraft => '草稿を作成';
+
+  @override
+  String get gwCoDesign => '共同制作';
+
+  @override
+  String get gwDelegate => 'おまかせ';
+
+  @override
+  String get gwBlind => 'ネタバレ防止';
+
+  @override
+  String get gwReference => '資料を追加';
+
+  @override
+  String get gwDocuments => '参考資料';
+
+  @override
+  String get gwAddDoc => '新規文書';
+
+  @override
+  String get gwTemplate => 'こちらから始める';
+
+  @override
+  String get gwMemory => '制作メモ';
+
+  @override
+  String get gwNoModel => 'デザイナーでモデルを選んでください。構想は保存済みです。';
+
+  @override
+  String get gwInspectHint => '接続と必須項目のみ確認します。実際の動作は試遊で確認してください。';
+
+  @override
+  String get gwDesignHistory => '前回の変更';
+
+  @override
+  String get gwBasic => '基本項目';
+
+  @override
+  String get gwBasicHint => '設定を直接変更します。次のテストプレイから反映されます。';
+
+  @override
+  String get gwFieldError => '数値を確認してください';
+
+  @override
+  String get gwGraph => 'ストーリーマップ';
+
+  @override
+  String get gwSearchScenes => 'シーン、本文、選択肢を検索';
+
+  @override
+  String get gwFit => '全体を表示';
+
+  @override
+  String get gwZoomIn => '拡大';
+
+  @override
+  String get gwZoomOut => '縮小';
+
+  @override
+  String get gwReveal => '内容を表示';
+
+  @override
+  String get gwConceal => '再び隠す';
+
+  @override
+  String get gwOnDemand => '資料は必要に応じて読み込み';
+
+  @override
+  String get gwEntryHint => '資料をもとに遊べる導入を作成してください。';
+
+  @override
+  String get gwTeamHint => 'まず遊び方を相談し、確認後に制作してください。';
+
+  @override
+  String get gwOwnHint => '遊べる草稿を作り、確認してテストしてください。';
+
+  @override
+  String get gwBlindHint => '未登場の人物や展開、結末は伏せてください。';
+
+  @override
+  String get gwBriefSaved => '資料に保存しました';
+
+  @override
+  String get gwSettingsSaved => '設定を反映しました';
+
+  @override
+  String get gwPlayPreview => '最初からテスト';
+
+  @override
+  String get gwContinuePreview => 'テスト再開';
+
+  @override
+  String get gwPlayScene => 'このシーンからテスト';
+
+  @override
+  String get gwTryPast => '過去のテスト';
+
+  @override
+  String get gwFeedbackHint => '実際の動作と期待した動作を教えてください';
+
+  @override
+  String get gwReplay => 'コピーで再テスト';
+
+  @override
+  String get gwSimulate => '一括シミュレーション';
+
+  @override
+  String get gwRuns => '実行回数';
+
+  @override
+  String get gwBlocked => '進行不可';
+
+  @override
+  String get gwMaySpoil => '未探索の情報を含みます';
+
+  @override
+  String get gwIndependent => 'テストデータは個別に保存されます';
+
+  @override
+  String get rpGames => 'このルートの遊び';
+
+  @override
+  String get rpMakeGame => '遊びを設計';
+
+  @override
+  String get rpGameHint => '工房からプレイできる下書きを選ぶか、この会話用の遊びを設計します。';
+
+  @override
+  String get rpGameAllow => 'このルートで有効にする';
+
+  @override
+  String get rpGameScope => '下書きのコピーを使います。操作と公開結果はこのルートに記録し、次のターンで GM に渡します。';
+
+  @override
+  String get rpGameStop => '遊びを無効にする';
+
+  @override
+  String get rpGameStarted => '有効';
+
+  @override
+  String get rpGameStopped => '無効';
+
+  @override
+  String get rpGameReturn => '会話に戻る';
+
+  @override
+  String get rpGameError => '開始できませんでした。進行状況は保存されています。工房で確認してください。';
+
+  @override
+  String get rpGameElsewhere => '進行状況が変わりました。このルートの遊びを開き直してください。';
+
+  @override
+  String get rpGameOpening => 'この会話用';
+
+  @override
+  String get gwTeam => '臨時アシスタント';
+
+  @override
+  String get gwBudget => '許可するリクエスト数';
+
+  @override
+  String get gwParallel => '同時実行数';
+
+  @override
+  String get gwTeamHelp =>
+      'このプロジェクトで終了時まで有効。指定した部分のみを読み、各作業に 1 リクエスト使います。料金はサービスによります。';
+
+  @override
+  String get gwAuthorize => '許可する';
+
+  @override
+  String get gwRevoke => '停止して許可を解除';
+
+  @override
+  String get gwConsumed => '開始済み';
+
+  @override
+  String get gwLeft => '残り';
+
+  @override
+  String get gwActive => '実行中';
+
+  @override
+  String get gwRole => 'ストーリー進行';
+
+  @override
+  String get gwFixed => '台本通り';
+
+  @override
+  String get gwGuided => '一部自由';
+
+  @override
+  String get gwFree => '自由進行';
+
+  @override
+  String get gwRoleHint => '標準 RP で有効。オフラインではローカルルールで進みます。';
+
+  @override
+  String get gwRoleBrief => 'GM に伝える設定と範囲';
+
+  @override
+  String get gwKnownEnds => '想定する結末を 1 行に 1 件';
+
+  @override
+  String get gwExtraEnds => '新しい結末を許可';
+
+  @override
+  String get gwCue => '舞台裏の監督';
+
+  @override
+  String get gwCueHelp => 'プレイヤーの許可後、語句と条件が一致したときだけ監督に依頼します。各ルートで語句ごとに一度まで。';
+
+  @override
+  String get gwCueNotes => '監督だけに伝える計画';
+
+  @override
+  String get gwCuePermit =>
+      '現在の GM モデルを使い、キーワードごとに最大 1 回リクエストを追加します。料金はサービスによります。';
+
+  @override
+  String get gwCueUnavailable => '監督の応答がないため、現在の筋書きで進めます。';
+
+  @override
+  String get gwEnding => 'このルートの結末';
+
+  @override
+  String get gwCueKey => '例　録音を聞く';
+
+  @override
+  String get gwCueLines => 'GM に伝えられる変化を 1 行に 1 件';
+
+  @override
+  String get gwCueNew => '条件を追加';
+
+  @override
+  String get gwCueCheck => '重複しない語句と、表示できる変化を一つ以上入力します。';
+
+  @override
+  String get gwRoleOff => '元の会話に従う';
+
+  @override
+  String get gwHostRequired => 'GM モデルが必要';
+
+  @override
+  String get gwHostOptional => 'GM は任意';
+
+  @override
+  String get gwHostMode => '標準 RP';
+
+  @override
+  String get gwLocalMode => 'オフライン';
+
+  @override
+  String get gwHostStart => 'GM と開始';
+
+  @override
+  String get gwHostReady => '開始時は読み込みのみ。行動を送ると GM モデルが応答します。';
+
+  @override
+  String get gwHostHint => '進行に GM を使います。オフラインでも履歴は読めます。';
+
+  @override
+  String get gwArt => 'アート依頼';
+
+  @override
+  String get gwCommission => '新規依頼';
+
+  @override
+  String get gwArtName => '素材名';
+
+  @override
+  String get gwArtTarget => '使用シーン';
+
+  @override
+  String get gwArtNote => '構図・光・余白の指定';
+
+  @override
+  String get gwArtSubmit => '納品';
+
+  @override
+  String get gwArtSent => '納品済み';
+
+  @override
+  String get gwArtApplied => '使用中';
+
+  @override
+  String get gwArtCurrent => '現在の画像を使う';
+
+  @override
+  String get gwArtPick => '画像を選択';
+
+  @override
+  String get gwArtCompare => '比較プレビュー';
+
+  @override
+  String get gwArtClose => '依頼を終了';
+
+  @override
+  String get gwArtCancelHint => '依頼と候補を削除します。採用した素材は残ります。';
+
+  @override
+  String get gwArtApply => '作品に採用';
+
+  @override
+  String get gwArtRestore => '再納品';
+
+  @override
+  String get gwArtDrafts => '候補';
+
+  @override
+  String get gwArtDrop => '画像をドロップまたは選択';
+
+  @override
+  String get gwArtRef => '参考にする';
+
+  @override
+  String get gwArtUnref => '参考から外す';
+
+  @override
+  String get gwArtNext => '画像生成へ';
+
+  @override
+  String get gwArtWorkshop => '作品へ戻る';
+
+  @override
+  String get gwArtKeep => '納品に含める';
+
+  @override
+  String get gwArtTray => '生成履歴やギャラリーからドロップ、またはファイルを選択。';
+
+  @override
+  String get gwArtUsage => '参考画像は生成設定に影響しません。';
+
+  @override
+  String get gwArtRefImages => '参考画像';
+
+  @override
+  String get gwArtCover => '表紙';
+
+  @override
+  String get gwArtBanner => 'バナー';
+
+  @override
+  String get gwArtLogo => 'ロゴ';
+
+  @override
+  String get gwArtBackground => 'シーン背景';
+
+  @override
+  String get gwArtPortrait => '立ち絵';
+
+  @override
+  String get gwArtExpression => '表情差分';
+
+  @override
+  String get gwArtStyle => '画風見本';
+
+  @override
+  String get gwArtOther => '作品素材';
+
+  @override
+  String get gwArtTrans => '透過、余白を保持';
+
+  @override
+  String get gwArtNoTarget => '対象シーンがありません。選び直してください。';
+
+  @override
+  String get gwArtOld => '使用中';
+
+  @override
+  String get gwArtPreview => '試着';
+
+  @override
+  String get gwArtWidth => '幅';
+
+  @override
+  String get gwArtHeight => '高さ';
+
+  @override
+  String get rpPhoto => 'この場面を描く';
+
+  @override
+  String get rpStill => '挿絵';
+
+  @override
+  String get rpPhotoMoment => '構図';
+
+  @override
+  String get rpPhotoAsk => '構図を相談';
+
+  @override
+  String get rpPhotoInvite => '挿絵の候補';
+
+  @override
+  String get rpPhotoSuggested => '挿絵の提案を表示';
+
+  @override
+  String get rpPhotoRequest => '挿絵を依頼';
+
+  @override
+  String get rpPhotoModel => '構図だけをモデルに1回送信。画像生成なし。';
+
+  @override
+  String get rpPhotoPick => '選んだ順で採用';
+
+  @override
+  String get rpPhotoIntro => '画像を選ぶか、描きたい瞬間を記入。';
+
+  @override
+  String get rpPhotoSave => '候補を残す';
+
+  @override
+  String get rpPhotoWaiting => '構図を作成中';
+
+  @override
+  String get rpPhotoAdd => '画像を追加';
+
+  @override
+  String get rpPhotoSelect => '表示順に画像を選択。元画像は保持。';
+
+  @override
+  String get rpPhotoDiscard => '候補から外す';
+
+  @override
+  String get rpPhotoProject => '作品に保存';
+
+  @override
+  String get rpPhotoCopy => '構図をコピー';
+
+  @override
+  String get gwSoundLab => '音声と演出';
+
+  @override
+  String get gwAudioAmb => '環境ループ';
+
+  @override
+  String get gwAudioFx => '登場効果音';
+
+  @override
+  String get gwAudioVoice => '台詞の録音';
+
+  @override
+  String get gwAudioMusic => 'BGM';
+
+  @override
+  String get gwAudioRemove => '関連付けを解除';
+
+  @override
+  String get gwAudioPick => '音声を選択';
+
+  @override
+  String get gwAudioPreview => '演出を確認';
+
+  @override
+  String get gwAudioMissing => '音声を利用できません。本文は読めます。';
+
+  @override
+  String get gwAudioMuted => 'ミュート中';
+
+  @override
+  String get gwAudioMute => 'ミュート';
+
+  @override
+  String get gwAudioWake => 'ミュート解除';
+
+  @override
+  String get gwAudioStop => '演出をスキップ';
+
+  @override
+  String get gwAudioRepeat => 'もう一度聞く';
+
+  @override
+  String get gwAudioSpeech => 'システム読み上げ';
+
+  @override
+  String get gwAudioVoiceHint => '録音を優先。読み上げは端末内の音声を使用。';
+
+  @override
+  String get gwAudioIntro => '音声はシーンごとに保存。確認では進行しません。';
+
+  @override
+  String get wlBy => '著者名';
+
+  @override
+  String get wlSubtitle => 'サブタイトル';
+
+  @override
+  String get wlAbout => '作品紹介';
+
+  @override
+  String get wlPreset => '装丁スタイル';
+
+  @override
+  String get wlRecentTab => '最近';
+
+  @override
+  String get wlOrder => '追加順';
+
+  @override
+  String get wlLength => '文字数';
+
+  @override
+  String get wlMoreChapters => '全章';
+
+  @override
+  String get wlBookCount => '冊';
+
+  @override
+  String get wlGameCount => '作品';
+
+  @override
+  String get gwIntro => '概要';
+
+  @override
+  String get gwEditIntro => '概要を編集';
+
+  @override
+  String get gwDeskTools => 'プロジェクト設定';
+
+  @override
+  String get gwBlankPage => '制作ページを追加';
+
+  @override
+  String get gwDeskFocus => 'プロジェクト欄を閉じる';
+
+  @override
+  String get gwDeskExpand => 'プロジェクト欄を開く';
+
+  @override
+  String get gwFind => 'プロジェクト検索';
+
+  @override
+  String get gwWelcome => 'ゲームプロジェクト作成';
+
+  @override
+  String get gwControls => '制作ツール';
+
+  @override
+  String get gwSections => '制作ページ';
+
+  @override
+  String get gwViews => 'プレイヤーパネル';
+
+  @override
+  String get gwCover => '表紙とバナー';
+
+  @override
+  String get gwStoryFlow => '物語の流れ';
+
+  @override
+  String get gwMediaAssets => '素材';
+
+  @override
+  String get gwBuild => '制作バージョン';
+
+  @override
+  String get gwHiddenStart => '未探索の内容を非表示';
+
+  @override
+  String get gwStartStory => 'オープニング';
+
+  @override
+  String get gwAddScene => 'シーンを作成';
+
+  @override
+  String get gwPlot => '物語と結末';
+
+  @override
+  String get gwScenes => 'シーン一覧';
+
+  @override
+  String get gwOptions => '選択肢';
+
+  @override
+  String get gwEditScene => 'シーンを編集';
+
+  @override
+  String get gwReadScene => 'シーンをプレビュー';
+
+  @override
+  String get gwGoGraph => 'マップに戻る';
+
+  @override
+  String get gwNoOptions => 'シーンの終わり';
+
+  @override
+  String get gwNoDestination => '遷移先なし';
+
+  @override
+  String get gwNextOption => '次の一致';
+
+  @override
+  String get gwPageCount => 'シーン';
+
+  @override
+  String get gwEndCount => 'エンディング';
+
+  @override
+  String get gwPathCount => '選択肢';
+
+  @override
+  String get gwChain => '分岐図';
+
+  @override
+  String get gwReturnDesk => '工房に戻る';
+
+  @override
+  String get gwExpandScene => '画像を表示';
+
+  @override
+  String get gwTextView => '読書モード';
+
+  @override
+  String get gwStageView => '没入モード';
+
+  @override
+  String get gwNarration => 'シーン本文';
+
+  @override
+  String get gwHistoryAt => '現在に戻る';
+
+  @override
+  String get gwStep => '刻み幅';
+
+  @override
+  String get gwBind => '調整する値';
+
+  @override
+  String get gwStatDisplay => '表示のみ';
+
+  @override
+  String get gwShownIn => '表示するシーン';
+
+  @override
+  String get gwAnyScene => '全シーン';
+
+  @override
+  String get gwGlyph => 'パネルアイコン';
+
+  @override
+  String get gwMarkDevice => '端末';
+
+  @override
+  String get gwMarkJournal => '日誌';
+
+  @override
+  String get gwMarkBox => 'アイテム';
+
+  @override
+  String get gwMarkClock => '時計';
+
+  @override
+  String get gwMarkMap => '地図';
+
+  @override
+  String get gwMarkActor => '人物';
+
+  @override
+  String get gwAdjustHelp => '上下限があり、プレイヤーに見える数値を選びます。';
+
+  @override
+  String get gwStepUp => '増やす';
+
+  @override
+  String get gwStepDown => '減らす';
+
+  @override
+  String get gwEditTemplate => 'パネルテンプレート';
+
+  @override
+  String get gwSaveTemplate => 'テンプレートとして保存';
+
+  @override
+  String get gwChooseTemplate => 'テンプレートから追加';
+
+  @override
+  String get gwTemplateValues => '数値を再設定';
+
+  @override
+  String get gwTemplateReady => 'テンプレートを保存しました';
+
+  @override
+  String get gwTemplatePick => '関連付けを選択';
+
+  @override
+  String get gwNewSessionRules => '変更は新規プレイに適用され、既存データのルールは変わりません。';
+
+  @override
+  String get gwPrevPage => '前のページ';
+
+  @override
+  String get gwNextPage => '次のページ';
+
+  @override
+  String get gwArtEnlarge => 'プレビューを拡大';
+
+  @override
+  String get gwArtArrange => '画面の指示';
+
+  @override
+  String get gwArtEdit => '依頼を編集';
+
+  @override
+  String get gwArtStage => '合成プレビュー';
+
+  @override
+  String get gwArtPrompt => '画面の指示をコピー';
+
+  @override
+  String get gwArtNeutral => '依頼だけ表示';
+
+  @override
+  String get gwArtUnveil => 'この依頼を見る';
+
+  @override
+  String get gwAddTrack => 'トラックを追加';
+
+  @override
+  String get gwAudioSolo => '単独で試聴';
+
+  @override
+  String get gwReplaceTrack => 'トラックを交換';
+
+  @override
+  String get gwTakeOver => '操作を引き継ぐ';
+
+  @override
+  String get gwHandoff => 'デザイナーに渡す';
+
+  @override
+  String get gwTryPause => 'テストを一時停止';
+
+  @override
+  String get gwObserve => '観戦中';
+
+  @override
+  String get gwTryGoal => '何を試しますか？';
+
+  @override
+  String get gwPreviewPoint => '範囲または項目を選択';
+
+  @override
+  String get gwPreviewIssue => '問題の記録';
+
+  @override
+  String get gwPreviewEmpty => 'テスト履歴がありません';
+
+  @override
+  String get gwPreviewTrace => '操作を見る';
+
+  @override
+  String get gwPreviewReplayed => '発生直前に復元済み';
+
+  @override
+  String get gwPreviewMismatch => '変更前と一致する最後の手順で停止しました';
+
+  @override
+  String get gwPreviewFlag => '問題をマーク';
+
+  @override
+  String get gwPreviewSummary => 'テストレポート';
+
+  @override
+  String get gwPreviewSession => 'テストプレイ';
+
+  @override
+  String get gwPreviewOrigin => '制作バージョン';
+
+  @override
+  String get gwPreviewFrozen => '画面と操作を一時停止中';
+
+  @override
+  String get gwTryHandoffHint => 'デザイナーに今回のテストと目標を渡します。いつでも引き継げます。';
+
+  @override
+  String get gwTrialSend => 'フィードバックを送る';
+
+  @override
+  String get gwTrialFixed => '再テスト合格';
+
+  @override
+  String get gwTrialRetry => '未解決';
+
+  @override
+  String get gwTrialIncomplete => '未確認のルートがあります';
+
+  @override
+  String get gwTrialSteps => '各回の手順数';
+
+  @override
+  String get gwTrialReach => '到達';
+
+  @override
+  String get gwTrialSave => 'セーブの確認';
+
+  @override
+  String get gwTrialHold => '操作の引き継ぎ待ち';
+
+  @override
+  String get gwTrialIssueSaved => 'レポートに記録しました';
+
+  @override
+  String get gwImageDeskTitle => 'この場面をどう描きますか？';
+
+  @override
+  String get gwImageDeskHint => '構図、光、差分を相談し、選んだ画像を提出できます。';
+
+  @override
+  String get gwImageBrief => '素材を計画';
+
+  @override
+  String get gwImageBriefHint => '用途・寸法・構図の整理';
+
+  @override
+  String get gwImageBriefAsk =>
+      'プロジェクトと選択箇所、既存の依頼を確認し、画像の寸法と透明部分、構図を提案してください。重複依頼や画像生成はしません。';
+
+  @override
+  String get gwImageCheck => '納品を確認';
+
+  @override
+  String get gwImageCheckHint => 'シーンへの割り当て';
+
+  @override
+  String get gwImageCheckAsk =>
+      '納品された素材とシーンの参照を照合し、不足や未採用をネタバレせず報告してください。まだ編集しません。';
+
+  @override
+  String get gwTryDeskTitle => '一緒にプレイテスト';
+
+  @override
+  String get gwTryDeskHint => '今回の目標と報告を確認。いつでも一時停止できます。';
+
+  @override
+  String get gwTryDeskAsk =>
+      'テスト目標と報告を確認し、引き継ぎ後にプレイヤー操作で確認し、問題のある所で止めてください。確認済みと未確認を分けて報告してください。';
+
+  @override
+  String get gwRouteName => 'ルート名';
+
+  @override
+  String get gwRenameRoute => 'ルート名を変更';
+
+  @override
+  String get gwRouteCount => 'ルート';
+
+  @override
+  String get gwVisited => '地点';
+
+  @override
+  String get gwRoutePrev => '一つ前';
+
+  @override
+  String get gwRouteNext => '次の地点';
+
+  @override
+  String get gwTrail => 'ルートのアルバム';
+
+  @override
+  String get gwHideLabels => '文字を隠す';
+
+  @override
+  String get gwShowLabels => '文字を表示';
+
+  @override
+  String get gwMainRoute => '起点';
+
+  @override
+  String get gwForkPoint => '分岐点へ';
+
+  @override
+  String get gwRouteSave => 'ここをマーク';
+
+  @override
+  String get gwArchived => '手動セーブ';
+
+  @override
+  String get gwClearMark => 'マークを外す';
+
+  @override
+  String get rpBeginHere => 'どこから始めよう？';
+
+  @override
+  String get rpBeginCompact => 'どこから？';
+
+  @override
+  String get rpInspector => 'サイドバー';
+
+  @override
+  String get rpMoveOut => 'フォルダーから出す';
+
+  @override
+  String get rpNewFolder => '新規フォルダー';
+
+  @override
+  String get rpHero => '主人公';
+
+  @override
+  String get rpNobody => '主人公なし';
+
+  @override
+  String get rpTicket => '明日の乗船券';
+
+  @override
+  String get rpInn => '真夜中の宿';
+
+  @override
+  String get rpLetter => '二通の手紙';
+
+  @override
+  String get rpTicketStart => '渡し場で目が覚めた。手には明日の乗船券を握っている。';
+
+  @override
+  String get rpInnStart => '真夜中、雪の日にしか開かない宿を引き継いだ。';
+
+  @override
+  String get rpLetterStart => '同じ筆跡の手紙が二通届いた。一通は招待状、もう一通は行くなという懇願だった。';
+
+  @override
+  String get rpBindTitle => '主人公を選ぶ';
+
+  @override
+  String get rpBindHint => 'キャラクターを選んで冒険を始める';
+
+  @override
+  String get rpCurrentLead => '現在の主人公';
+
+  @override
+  String get rpPanelHint => '持ち物や手がかり、状態が冒険中に表示されます。';
+
+  @override
+  String get gwInspectLocal => 'ローカル検査';
+
+  @override
+  String get gwInspectScene => 'この場面だけを確認します。冒頭からの到達は未確認です。';
+
+  @override
+  String get gwInspectChanged => '草案を変更しました。再テストが必要です';
+
+  @override
+  String get gwInspectScope => '実機の操作、音、表示は別途ご確認ください。';
+
+  @override
+  String get gwInspectPath => '確認できた最短ルート';
+
+  @override
+  String get gwInspectNoRun => '未実施';
+
+  @override
+  String get gwInspectRoll => 'ランダム選択';
+
+  @override
+  String get gwInspectBranch => '探索優先';
+
+  @override
+  String get gwInspectFirst => '最初の選択肢';
+
+  @override
+  String get gwInspectSeed => '初期シード';
+
+  @override
+  String get gwInspectUnseen => '未確認';
+
+  @override
+  String get gwInspectPrevious => '前回の同条件';
+
+  @override
+  String get gwInspectBlind => '初見プレイ';
+
+  @override
+  String get gwInspectBlindHelp =>
+      '初見プレイヤーには今の文章と選択肢のみ表示されます。各操作に承認済みのリクエストを1回使用します。';
+
+  @override
+  String get gwInspectContext => 'このプロジェクトのテストと目標を確認し、進行を保持したままコピーで再現してください。';
+
+  @override
+  String get gwInspectControl => '引き継いだテストの目標に従い、指定の位置で一時停止してください。';
+
+  @override
+  String get gwInspectMissing => '素材と開始地点を確認';
+
+  @override
+  String get gwInspectPathHint => '冒頭から確認します。未確認ルートも到達できる可能性があります。';
+
+  @override
+  String get gwInspectCard => 'テストオプション';
+
+  @override
+  String get gwCheckSummary => '検査結果';
+
+  @override
+  String get gwCheckLinks => 'シーン接続';
+
+  @override
+  String get gwCheckAssets => '画像と音声';
+
+  @override
+  String get gwCheckValid => '接続済み';
+
+  @override
+  String get gwCheckLocked => '現在のルールでは条件を満たせません';
+
+  @override
+  String get gwCheckGoal => '結末まで到達';
+
+  @override
+  String get gwCheckReveal => '次を開く';
+
+  @override
+  String get gwCheckStart => 'シミュレーション開始';
+
+  @override
+  String get gwCheckLook => '初見プレイ開始';
+
+  @override
+  String get gwCheckControl => '値を調整';
+
+  @override
+  String get gwCheckForecast => '終了時の値';
+
+  @override
+  String get gwCheckSpan => '範囲';
+
+  @override
+  String get gwCheckMean => '平均';
+
+  @override
+  String get gwCheckCustom => 'カスタム画面と操作はテストプレイで確認';
+
+  @override
+  String get gwCheckRest => '未終了';
+
+  @override
+  String get gwCheckReplay => 'この経路で再テスト';
+
+  @override
+  String get gwPendingFeedback => '記録済みです。送信後にデザイナーに届きます。';
+
+  @override
+  String get gwPendingGoal => '目標を送信するとテストが始まります。';
+
+  @override
+  String get gwShareTitle => 'ゲームを共有';
+
+  @override
+  String get gwShareWrite => 'ゲームパックを保存';
+
+  @override
+  String get gwShareCredit => '作者名（任意）';
+
+  @override
+  String get gwShareReceive => 'ゲームを取り込む';
+
+  @override
+  String get gwShareNew => 'ライブラリに追加';
+
+  @override
+  String get gwShareLaunch => '追加してプレイ';
+
+  @override
+  String get gwSharePatch => '新しい版を追加';
+
+  @override
+  String get gwShareReplay => 'ゲームを表示';
+
+  @override
+  String get gwShareReady => '追加済み';
+
+  @override
+  String get gwShareOwner => 'この作品は工房から更新してください。';
+
+  @override
+  String get gwShareUpgrade => '新しいゲームだけ新版を使用し、既存のセーブは元の版を使用します。';
+
+  @override
+  String get gwShareOlder => 'より新しい版をインストール済みです。';
+
+  @override
+  String get gwShareConflict => '同じ版に異なる内容があります。既存の作品を維持します。';
+
+  @override
+  String get gwShareInvalid => 'パックが不完全または破損しています';
+
+  @override
+  String get gwShareNeeds => '別のバージョンのランチャーが必要です';
+
+  @override
+  String get gwShareNeedsPC => 'この画面には Windows 版が必要です';
+
+  @override
+  String get gwShareLocal => '対応する W.O.F ランチャーでオフラインプレイできます。';
+
+  @override
+  String get gwShareOptional => 'オフラインで遊べます。モデルの使用は任意です。';
+
+  @override
+  String get gwShareRequired => 'プレイヤーのモデルが必要です。行動送信後に使用します。';
+
+  @override
+  String get gwSharePublish => '保存時に自分のライブラリも更新';
+
+  @override
+  String get gwSharePrivate => 'プレイ内容のみ';
+
+  @override
+  String get gwShareOmit => '制作メモ、会話、アカウント、セーブを除外。';
+
+  @override
+  String get gwShareParts => 'スクリプトと使用素材を同梱';
+
+  @override
+  String get gwSharePicture => '画像';
+
+  @override
+  String get gwShareSound => '音声';
+
+  @override
+  String get gwSharePreparing => 'ゲームを準備中…';
+
+  @override
+  String get gwShareDone => 'ゲームパックを保存しました';
+
+  @override
+  String get gwShareWriteError => '保存先と空き容量を確認してください。';
+
+  @override
+  String get gwShareReadError => 'ファイルを読み取れません。選び直してください。';
+
+  @override
+  String get gwShareCheck => '書き出す前に開始地点、ルール、素材を確認してください。';
+
+  @override
+  String get gwShareNoModel => '追加後にモデルを設定できます。';
+
+  @override
+  String get csActions => 'ゲーム操作';
+
+  @override
+  String get csReplies => 'モデルの応答';
+
+  @override
+  String get csUndated => '日付のない過去の操作はカレンダーの集計外です';
+
+  @override
+  String get csTask => '委任と補助';
+
+  @override
+  String get csUsageUnknown => '使用量の報告なし';
+
+  @override
+  String get gwWorld => '世界と登場人物';
+
+  @override
+  String get gwWorldHint => '名前、キーワード、本文を検索…';
+
+  @override
+  String get gwWorldCast => '人の登場人物';
+
+  @override
+  String get gwWorldCount => '件の設定';
+
+  @override
+  String get gwWorldAdd => '項目を追加';
+
+  @override
+  String get gwWorldTrigger => '起動条件';
+
+  @override
+  String get gwWorldTest => '起動テスト';
+
+  @override
+  String get gwWorldScene => '世界設定';
+
+  @override
+  String get gwWorldChoose => 'キャラクター・実体を関連付け';
+
+  @override
+  String get gwWorldLink => 'リンクしたブック';
+
+  @override
+  String get gwWorldStore => 'ライブラリに保存';
+
+  @override
+  String get gwWorldImport => '世界書を読み込む';
+
+  @override
+  String get gwWorldAttach => 'リンク';
+
+  @override
+  String get gwWorldDetach => '解除';
+
+  @override
+  String get gwWorldLinked => 'リンク済み';
+
+  @override
+  String get gwWorldMine => 'このプロジェクト';
+
+  @override
+  String get gwWorldNone => '設定はまだありません';
+
+  @override
+  String get gwWorldStart => '人物や場所を追加するか、ライブラリの世界書をリンクします。';
+
+  @override
+  String get gwWorldViews => 'カード表示';
+
+  @override
+  String get gwWorldRows => '一覧と一括操作';
+
+  @override
+  String get gwWorldType => '分類を編集';
+
+  @override
+  String get gwWorldEmpty => 'ライブラリに世界書がありません';
+
+  @override
+  String get gwWorldPlayer => 'プレイヤーに指定';
+
+  @override
+  String get gwWorldNPC => 'プレイヤー指定を解除';
+
+  @override
+  String get gwWorldCastEmpty => '人物・実体ライブラリに登録がありません';
+
+  @override
+  String get gwWorldLocalize => 'ローカル項目として保存';
+
+  @override
+  String get gwWorldPin => '採用中の版';
+
+  @override
+  String get gwWorldChanged => '原本に更新あり';
+
+  @override
+  String get gwWorldMissing => '原本は削除済み。コピーを保持中';
+
+  @override
+  String get gwWorldAdopt => '更新を適用';
+
+  @override
+  String get gwWorldConfirm => '選択した項目を削除しますか？';
+
+  @override
+  String get gwWorldNoMatch => '一致なし';
+
+  @override
+  String get gwWorldHit => '一致';
+
+  @override
+  String get gwWorldContext => '直近の本文を含める';
+
+  @override
+  String get gwWorldRecursive => '再帰スキャン';
+
+  @override
+  String get gwWorldDepth => 'スキャン深度';
+
+  @override
+  String get gwWorldBudget => 'トークン上限 · 0 で無制限';
+
+  @override
+  String get gwWorldInput => '行動を入力して起動する項目を確認…';
+
+  @override
+  String get gwWorldTry => 'テキスト冒険のテスト';
+
+  @override
+  String get gwWorldTryHint => 'ローカル照合のみ。モデルの呼出やセーブはしません。';
+
+  @override
+  String get gwWorldTransfer => '保存先の世界書を選択';
+
+  @override
+  String get gwWorldCopied => 'ライブラリに保存しました';
+
+  @override
+  String get gwWorldFileError => '世界書の形式と内容を確認してください。';
+
+  @override
+  String get gwWorldEditImage => '画像を変更';
+
+  @override
+  String get gwWorldRemoveImage => '画像を外す';
+
+  @override
+  String get gwWorldCreate => 'この本からゲームを作る';
+
+  @override
+  String get gwWorldBooks => '世界書';
+
+  @override
+  String get gwWorldNew => '世界書を作成';
+
+  @override
+  String get gwWorldShowSource => '原本を開く';
+
+  @override
+  String get gwWorldGroup => '未分類';
+
+  @override
+  String get gwWorldShelfHint => '書名や項目を検索…';
+
+  @override
+  String get gwWorldCatalog => 'ライブラリ';
+
+  @override
+  String get gwWorldStored => '関連付け済み';
+
+  @override
+  String get gwWorldEntry => '設定項目';
+
+  @override
+  String get gwWorldPicture => 'プロジェクトの画像から選択';
+
+  @override
+  String get gwWorldBookTitle => '世界書の名前';
+
+  @override
+  String get gwWorldDraft => 'この作品に必要な資料のみリンクします。';
+
+  @override
+  String get gwWorldBrowse => '人物・実体ライブラリへ';
+
+  @override
+  String get gwWorldLocate => 'ライブラリを開く';
+
+  @override
+  String get gwShelfCast => 'キャラクター・実体ライブラリ';
+
+  @override
+  String get gwShelfCastNew => 'キャラクターを追加';
+
+  @override
+  String get gwShelfCastFile => 'キャラクターを読み込む';
+
+  @override
+  String get gwShelfLoose => '共通項目';
+
+  @override
+  String get gwShelfAudio => 'サウンド';
+
+  @override
+  String get gwShelfCastLinked => '関連キャラクター';
+
+  @override
+  String get gwShelfFolder => 'フォルダーを追加';
+
+  @override
+  String get gwShelfFolderName => 'フォルダー名';
+
+  @override
+  String get gwShelfDescription => '概要';
+
+  @override
+  String get gwShelfPack => '素材付きブック';
+
+  @override
+  String get gwShelfExtra => '背景、音声、キャラクターも管理できます';
+
+  @override
+  String get gwShelfRemove => 'この世界書を削除しますか？';
+
+  @override
+  String get gwShelfRemoveInfo =>
+      '項目は共通項目へ移ります。ブック内の素材は削除されます。ゲームにリンクしたコピーは保持されます。';
+
+  @override
+  String get gwShelfPick => 'ゲームにリンク';
+
+  @override
+  String get gwShelfUsed => '件のプロジェクトで使用中';
+
+  @override
+  String get gwShelfNoMatch => '一致する世界書はありません';
+
+  @override
+  String get gwShelfDrop => '世界書をここにドロップ';
+
+  @override
+  String get gwShelfMove => 'フォルダーに移動';
+
+  @override
+  String get gwShelfKeep => 'キャラクター・実体ライブラリに保存';
+
+  @override
+  String get gwShelfIcon => 'その他の操作';
+
+  @override
+  String get gwShelfIntoGeneral => '共通項目に移動';
+
+  @override
+  String get gwSoundAmbient => '環境音ループ';
+
+  @override
+  String get gwSoundShort => '効果音';
+
+  @override
+  String get gwSoundLoop => '音楽';
+
+  @override
+  String get gwSoundLoad => '音声を読み込む';
+
+  @override
+  String get gwSoundLookup => 'サウンドを検索…';
+
+  @override
+  String get gwSoundBase => '共通音源';
+
+  @override
+  String get gwSoundCustom => 'ローカルの音源';
+
+  @override
+  String get gwSoundScope => '共通音源はすべての冒険で使えます。ローカルの音源は物語ごとに設定できます。';
+
+  @override
+  String get gwSoundUsed => 'シーンに追加';
+
+  @override
+  String get gwSoundUse => '使用';
+
+  @override
+  String get gwSoundOff => '消音';
+
+  @override
+  String get gwSoundOn => '消音を解除';
+
+  @override
+  String get gwSoundPreview => '試聴';
+
+  @override
+  String get gwSoundStop => '試聴を停止';
+
+  @override
+  String get gwSoundEmpty => '音声はまだありません';
+
+  @override
+  String get gwSoundLess => '折りたたむ';
+
+  @override
+  String get gwSoundAll => 'すべて表示';
+
+  @override
+  String get gwSoundAdd => 'ゲームとシーンを選択';
+
+  @override
+  String get gwSoundNoGame => '先に工房でシーンを作成してください。';
+
+  @override
+  String get gwSoundFailed => '音声を追加できませんでした。元のファイルを確認してください。';
+
+  @override
+  String get gwSoundAttached => 'シーンに追加しました';
+
+  @override
+  String get gwSoundReady => '入場時に一度だけ再生';
+
+  @override
+  String get gwSoundReplace => '現在の音声を置き換える';
+
+  @override
+  String get gwSoundTitle => '音源名';
+
+  @override
+  String get gwSoundKind => '再生方法';
+
+  @override
+  String get gwSoundNote => 'メモ（任意）';
+
+  @override
+  String get gwSoundHint => '例　灯台の上階に降る雨';
+
+  @override
+  String get gwShelfExpand => '設定パックに拡張';
+
+  @override
+  String get gwShelfExpanded => 'シーン、音声、登場人物を有効にしました';
+
+  @override
+  String get gwRoleBasics => '設定';
+
+  @override
+  String get gwRoleRules => '発動条件';
+
+  @override
+  String get gwRoleArt => '画像';
+
+  @override
+  String get gwRoleProfile => 'プロフィール';
+
+  @override
+  String get gwRoleIdentity => '身分と関係';
+
+  @override
+  String get gwRoleVoice => '話し方';
+
+  @override
+  String get gwRoleLook => '容姿と立ち絵';
+
+  @override
+  String get gwRolePlay => '演じ方のヒント';
+
+  @override
+  String get gwRoleStore => 'キャラクター・実体にも保存';
+
+  @override
+  String get gwRoleCopy => '別のプロジェクトでも使える独立したプロフィールを保存します。';
+
+  @override
+  String get gwRoleName => '例　凪、北岸灯台';
+
+  @override
+  String get gwRoleArtNote => 'カードに表示し、ゲームパックにも含めます。';
+
+  @override
+  String get gwActionBox => 'アクションボックス';
+
+  @override
+  String get gwActionOptions => '実行方法';
+
+  @override
+  String get gwActionCommand => '合言葉';
+
+  @override
+  String get gwActionExact => 'この文と完全に一致したときのみ';
+
+  @override
+  String get gwActionBatch => '数量を指定できる';
+
+  @override
+  String get gwActionBatchHelp => '数量に応じて増減と時間を計算します。代入やダイスは併用できません。';
+
+  @override
+  String get gwActionTimer => '時刻で実行';
+
+  @override
+  String get gwActionMinute => 'ゲーム内の分';
+
+  @override
+  String get gwActionTimerHelp => '指定時刻に一度試みます。移動せず時間も消費しない操作に限ります。';
+
+  @override
+  String get gwActionType => '合言葉を入力するか操作を選択';
+
+  @override
+  String get gwActionUnknown => '操作を特定できません。下から選択してください。';
+
+  @override
+  String get gwActionQuantity => '数量';
+
+  @override
+  String get gwActionApply => '実行を確定';
+
+  @override
+  String get gwFocusPanel => 'メイン画面に広げる';
+
+  @override
+  String get gwUnfocusPanel => 'パネルを戻す';
+
+  @override
+  String get gwPanelIcon => 'パネルアイコンを変更';
+
+  @override
+  String get gwPanelOriginal => '作品のアイコンを使う';
+
+  @override
+  String get gwPlayPause => '一時停止';
+
+  @override
+  String get gwPlayResume => 'ゲームを続ける';
+
+  @override
+  String get gwPlayLeave => 'ゲームを閉じる';
+
+  @override
+  String get gwPlaySafe => '進行状況を自動保存しました';
+
+  @override
+  String get gwPlayMemo => 'セーブメモ';
+
+  @override
+  String get gwActionHeld => '現在';
+
+  @override
+  String get rpCastEmpty => 'キャラクターや小道具はまだありません';
+
+  @override
+  String get rpCastHint => 'アイコンと立ち絵を設定したキャラクターや小道具を、複数の物語で使えます。';
+
+  @override
+  String get rpStCard => '酒場カードを読み込む';
+
+  @override
+  String get rpStPreset => '酒場プリセットを読み込む';
+
+  @override
+  String rpOpenerCount(Object count) {
+    return '導入 $count 件';
+  }
+
+  @override
+  String get rpStatusPrompt => 'ステータスプロンプト';
+
+  @override
+  String get rpPresetModules => 'プロンプトモジュールの設定';
+
+  @override
+  String rpModuleCount(Object count) {
+    return 'モジュール $count';
+  }
+
+  @override
+  String get rpNeedModel => 'Pi モデルの設定が必要です';
+
+  @override
+  String get rpImportStory => '物語・テキストを読み込む';
+
+  @override
+  String get rpImportStoryHint => '物語を開くか、テキスト・Markdown から標準 RP を開始';
+
+  @override
+  String get rpInvalidStory => '読み込める物語がありません。ファイル形式をご確認ください。';
+
+  @override
+  String rpOmittedAssets(Object count) {
+    return '$count 件の素材を同梱できませんでした';
+  }
+
+  @override
+  String rpMissingAssets(Object count) {
+    return '$count 件の素材を復元できませんでした';
+  }
+
+  @override
+  String get rpAssetLimit =>
+      '不足・破損・容量超過の可能性があります。本文は保持されます。素材は各 12 MB、合計 40 MB までです。';
+
+  @override
+  String get rpBranchShare => 'このルートの追加機能でこの値を使う';
+
+  @override
+  String get rpBranchNew => '新しい遊びを依頼';
+
+  @override
+  String get rpBranchTitle => '進行役の提案';
+
+  @override
+  String get rpBranchDecline => '見送る';
+
+  @override
+  String get rpBranchPrompt => 'このルートにどんな遊びを加えますか？';
+
+  @override
+  String get rpBranchContext => '送信するのはこの依頼文と以下の値のみです';
+
+  @override
+  String get rpBranchPrivate => '依頼文のみを送信します。会話やプロジェクトファイルは含みません。';
+
+  @override
+  String get rpBranchCost => 'モデルへのリクエストは1回です。料金は提供元に準じます。適用前の進行状況は変わりません。';
+
+  @override
+  String get rpBranchApprove => '今回のみ許可';
+
+  @override
+  String get rpBranchWaiting => '設計と動作確認中…';
+
+  @override
+  String get rpBranchInvalid => '検証に通りませんでした。依頼内容を変更して再試行してください。進行状況は変わりません。';
+
+  @override
+  String get rpBranchFailed => '依頼が完了しませんでした。接続の確認やモデルの変更をお試しください。進行状況は変わりません。';
+
+  @override
+  String get rpBranchReview => '試遊は保存されません。適用はこのルート限定で、世界線から今の地点に戻れます。';
+
+  @override
+  String get rpBranchApply => 'このルートで使う';
+
+  @override
+  String get rpBranchLive => 'ルート試遊';
+
+  @override
+  String get rpBranchNoModel => '「設定 → モデルと API」でモデルを追加してください。';
+
+  @override
+  String get gwUnreadableProjects => '一部の下書きを開けませんでした';
+
+  @override
+  String get gwUnreadableDetail =>
+      '以下のプロジェクトの元の記録は保持されています。ID をコピーしてバックアップと照合できます。他のプロジェクトは引き続き編集できます。';
+
+  @override
+  String get wlVisited => '世界線の地点';
+
+  @override
+  String get wlEndings => '見つけた結末';
+
+  @override
+  String get wlViewHistory => '世界線とセーブ';
+
+  @override
+  String get wlViewStory => '元の会話に戻る';
+
+  @override
+  String get wlPlayingOn => '現在のセーブ';
+
+  @override
+  String get wlNewOn => '新しいゲーム';
+
+  @override
+  String get wlLastVisit => '前回の地点';
+
+  @override
+  String get wlVisitedPictures => '挿絵';
+
+  @override
+  String get gwSecretEnd => '隠しエンディング';
+
+  @override
+  String get gwSecretEndHint => '発見するまで結末の総数を隠す';
+
+  @override
+  String get gwStatLinks => '関連ルール';
+
+  @override
+  String get gwPanelPreview => 'パネルのプレビュー';
+
+  @override
+  String get gwPanelInitial => '初期値を調整';
+
+  @override
+  String get gwGoToPanel => 'パネルを編集';
+
+  @override
+  String get gwOpenBounds => '制限なし';
+
+  @override
+  String get gwInitialStats => '初期値';
+
+  @override
+  String get wlWorldlineBusy => '現在のターン終了後に世界線を開いてください';
+
+  @override
+  String get gwFirstIdea => '何から始めますか？';
+
+  @override
+  String get gwDraftWorldHint => '人物の関係と世界のルール';
+
+  @override
+  String get gwDraftWorldAsk =>
+      '舞台と二人の人物、その関係を変える世界のルールを一つ一緒に考えてください。項目を追加する前に相談しましょう。';
+
+  @override
+  String get gwDraftShop => 'お店を作る';
+
+  @override
+  String get gwDraftShopHint => '商品・在庫・売買';
+
+  @override
+  String get gwDraftShopAsk =>
+      '実際に売買できるお店を作ってください。制作画面で商品画像・価格・在庫・販売状態を編集でき、購入した商品が持ち物に入るようにします。';
+
+  @override
+  String get gwDraftSide => 'サイドバーを作る';
+
+  @override
+  String get gwDraftSideHint => '必要なときに状態を表示';
+
+  @override
+  String get gwDraftSideAsk =>
+      'プレイ中に折りたためるサイドバーを一緒に考えましょう。よく確認する情報を決めてから、配置や操作を設計します。';
+
+  @override
+  String get roleSetLead => '主人公にする';
+
+  @override
+  String get roleJoin => '物語に追加';
+
+  @override
+  String get roleJoined => '登場中';
+
+  @override
+  String get roleCast => 'キャラクター';
+
+  @override
+  String get roleCharacter => 'キャラ';
+
+  @override
+  String get roleProps => '物・道具';
+
+  @override
+  String get roleEntered => '登場中';
+
+  @override
+  String get rolePortraits => '立ち絵あり';
+
+  @override
+  String get roleSearch => '名前・紹介・ステージ ID を検索';
+
+  @override
+  String get roleFindNone => '該当するキャラクターや道具がありません';
+
+  @override
+  String get rolePOV => '主人公視点';
+
+  @override
+  String get roleDelete => 'ライブラリから削除しますか？';
+
+  @override
+  String get roleDeleteHint => 'リンク先の物語や設定集からも関連付けが外れます。';
+
+  @override
+  String get roleActive => '現在の物語';
+
+  @override
+  String get roleOpen => '物語へ';
+
+  @override
+  String get roleNoCast => 'キャスト未選択';
+
+  @override
+  String get roleNoLead => '主人公なし';
+
+  @override
+  String get roleLead => '主人公';
+
+  @override
+  String get roleOthers => '出演';
+
+  @override
+  String get rolePack => 'キャラを書き出す';
+
+  @override
+  String get roleResize => 'ドラッグで幅を変更、ダブルクリックでリセット';
+
+  @override
+  String get roleIdentity => 'プロフィール';
+
+  @override
+  String get roleStage => '演出と台詞';
+
+  @override
+  String get rolePicture => 'アイコン';
+
+  @override
+  String get roleInitial => '頭文字';
+
+  @override
+  String get roleChangePicture => '画像を選択';
+
+  @override
+  String get roleFromSprite => '立ち絵を使用';
+
+  @override
+  String get roleReframe => '調整';
+
+  @override
+  String get roleArt => '立ち絵';
+
+  @override
+  String get roleStageId => 'ステージ ID';
+
+  @override
+  String get roleAuto => '自動';
+
+  @override
+  String get roleKind => '種類';
+
+  @override
+  String get roleNewDefault => '新しい物語の主人公にする';
+
+  @override
+  String get roleShort => '一言紹介';
+
+  @override
+  String get roleBriefHint => 'カードと一覧に表示';
+
+  @override
+  String get roleProfile => '人物設定';
+
+  @override
+  String get roleProfileHint => '外見、性格、過去、持ち物';
+
+  @override
+  String get rolePOVHint => '主人公のときのみ';
+
+  @override
+  String get rolePOVExample => '二人称で見えるものを描写し、判断は私に任せる。';
+
+  @override
+  String get roleColor => '台詞の色';
+
+  @override
+  String get roleNameplate => '肩書き';
+
+  @override
+  String get roleNameplateHint => 'メイン回線 · 司令員';
+
+  @override
+  String get roleFixedArt => 'イラストの特徴';
+
+  @override
+  String get roleFixedHint => '挿絵ごとに変えたくない特徴';
+
+  @override
+  String get rolePreview => '立ち絵プレビュー';
+
+  @override
+  String get roleBackClear => '透明';
+
+  @override
+  String get roleBackDark => '舞台';
+
+  @override
+  String get roleBust => 'バストアップ';
+
+  @override
+  String get roleBustFocus => '焦点';
+
+  @override
+  String get roleBustZoom => '拡大';
+
+  @override
+  String get rolePreviewAvatar => 'アイコンのプレビュー';
+
+  @override
+  String get roleNoArt => '立ち絵がありません';
+
+  @override
+  String get roleImport => '立ち絵を追加';
+
+  @override
+  String get roleSlots => '初期位置';
+
+  @override
+  String get roleArtSize => '大きさ';
+
+  @override
+  String get roleFlip => '左右反転';
+
+  @override
+  String get roleFlipped => '反転中';
+
+  @override
+  String get roleProp => '通常';
+
+  @override
+  String get roleGiant => '横長';
+
+  @override
+  String get roleVariants => '差分素材';
+
+  @override
+  String get roleLayers => 'レイヤー';
+
+  @override
+  String get roleFlats => '一枚絵';
+
+  @override
+  String get roleBodyLayers => 'ポーズ・等倍のベース';
+
+  @override
+  String get roleKeepCanvas => 'キャンバスと座標を維持';
+
+  @override
+  String get roleAddPose => 'ポーズ追加';
+
+  @override
+  String get roleFaceLayers => '表情';
+
+  @override
+  String get roleFaceHint => 'ポーズごとに変更可能';
+
+  @override
+  String get roleAddFace => '表情を追加';
+
+  @override
+  String get roleTrim => '透明部分をトリミング';
+
+  @override
+  String get roleEditCue => '画像を選んで条件を編集';
+
+  @override
+  String get roleAddArt => '画像を追加';
+
+  @override
+  String get rolePose => 'ポーズ';
+
+  @override
+  String get roleFace => '表情';
+
+  @override
+  String get roleLook => '状態';
+
+  @override
+  String get roleCalm => '平静';
+
+  @override
+  String get roleReplaceHead => '専用画像を変更';
+
+  @override
+  String get roleAddHead => '専用画像を設定';
+
+  @override
+  String get roleClearHead => '専用設定を解除';
+
+  @override
+  String get roleOwn => '専用';
+
+  @override
+  String get roleStateKey => '状態キー';
+
+  @override
+  String get roleLabel => '表示名';
+
+  @override
+  String get roleWhen => '切り替え条件';
+
+  @override
+  String get roleWhenHint => '例：聞き覚えのある声がしたとき';
+
+  @override
+  String get roleCue => '演出メモ';
+
+  @override
+  String get roleClearSlot => 'もう一度選択して解除';
+
+  @override
+  String get roleCrop => 'アイコンを調整';
+
+  @override
+  String get roleCropHint => 'ドラッグで移動、ホイールで拡大縮小。';
+
+  @override
+  String get roleCardAvatar => 'カード';
+
+  @override
+  String get roleSmallAvatar => 'サイドバー';
+
+  @override
+  String get roleUseCrop => '適用';
+
+  @override
+  String get roleMirrored => '反転';
+
+  @override
+  String roleStacked(int pose, int face) {
+    return 'レイヤー · $pose × $face';
+  }
+
+  @override
+  String roleFlatCount(int count) {
+    return '一枚絵 · $count';
+  }
+
+  @override
+  String get roleAnchorLT => '左上';
+
+  @override
+  String get roleAnchorLM => '左中';
+
+  @override
+  String get roleAnchorLB => '左下';
+
+  @override
+  String get roleAnchorRT => '右上';
+
+  @override
+  String get roleAnchorRM => '右中';
+
+  @override
+  String get roleAnchorRB => '右下';
+
+  @override
+  String get roleAnchorMid => '中央';
+
+  @override
+  String get rpMixerTitle => 'サウンド';
+
+  @override
+  String get rpFadeAudio => 'すべてフェードアウト';
+
+  @override
+  String get rpAudioDesk => '音源を管理';
+
+  @override
+  String get rpAmbience => '環境音';
+
+  @override
+  String get rpEffects => '効果音';
+
+  @override
+  String get rpStopSound => '停止';
+
+  @override
+  String get rpAudioTracks => 'この物語';
+
+  @override
+  String get rpSoundStack => '環境音に重ねる';
+
+  @override
+  String get rpSoundEdit => '用途メモ';
+
+  @override
+  String get rpSoundHint => 'この音を使う場面';
+
+  @override
+  String get rpRemoveTrack => '音源を削除しますか？';
+
+  @override
+  String get rpFilterNatural => '原音';
+
+  @override
+  String get rpFilterSoft => '壁越し';
+
+  @override
+  String get rpFilterRadio => '無線';
+
+  @override
+  String get rpFilterEcho => '残響';
+
+  @override
+  String get rpAmbNature => '自然・天候';
+
+  @override
+  String get rpAmbIndoor => '屋内・幻想';
+
+  @override
+  String get rpAmbCity => '都市・交通';
+
+  @override
+  String get rpAmbTension => 'サスペンス・SF';
+
+  @override
+  String get rpFxRoom => '扉・足音';
+
+  @override
+  String get rpFxItems => '調査・道具';
+
+  @override
+  String get rpFxHaunt => '怪異';
+
+  @override
+  String get rpFxAction => '戦闘・荒野';
+
+  @override
+  String get rpFxTech => '技術・生活';
+
+  @override
+  String get rpFxCheck => '判定・イベント';
+
+  @override
+  String rpTrackCount(int count) {
+    return '$count トラック';
+  }
+
+  @override
+  String get rpAudioBase => '基本音源';
+
+  @override
+  String get rpAudioTint => 'フィルター';
+
+  @override
+  String get rpAudioLocal => 'この物語';
+
+  @override
+  String get rpAudioUse => 'BGM を再生';
+
+  @override
+  String get rpStageTitle => 'ビジュアル';
+
+  @override
+  String rpStageContents(int cast, int pictures) {
+    return '$cast 点 · 背景 $pictures';
+  }
+
+  @override
+  String get rpStageClear => '舞台をクリア';
+
+  @override
+  String get rpStageGallery => '背景一覧';
+
+  @override
+  String get rpStageAssets => 'ライブラリから';
+
+  @override
+  String get rpCastManage => '管理';
+
+  @override
+  String get rpCastPlain => 'テキストのみ';
+
+  @override
+  String get rpStageOut => '退場';
+
+  @override
+  String get rpStageShow => '舞台に出す';
+
+  @override
+  String get rpStageLive => '出演中';
+
+  @override
+  String get rpStageProps => '小道具';
+
+  @override
+  String get rpStageSets => '背景';
+
+  @override
+  String get rpStageNewProp => '道具を追加';
+
+  @override
+  String get rpStageNewPerson => '人物を追加';
+
+  @override
+  String get rpStageLiveFx => 'プレビュー';
+
+  @override
+  String get rpStageReveal => '姿を見せる';
+
+  @override
+  String get rpStageLook => '表現';
+
+  @override
+  String get rpStageEffect => '動き';
+
+  @override
+  String get rpStyleNatural => '通常';
+
+  @override
+  String get rpStyleSilhouette => 'シルエット';
+
+  @override
+  String get rpStyleComms => '通信';
+
+  @override
+  String get rpStyleGlitch => 'ノイズ';
+
+  @override
+  String get rpStyleMemory => '回想';
+
+  @override
+  String get rpStyleLight => '逆光';
+
+  @override
+  String get rpFxRecoil => 'のけぞる';
+
+  @override
+  String get rpFxNod => 'うなずく';
+
+  @override
+  String get rpFxTense => '震える';
+
+  @override
+  String get rpFxLoom => '迫る';
+
+  @override
+  String get rpFxHit => '白く光る';
+
+  @override
+  String get rpFxStartle => '跳ねる';
+
+  @override
+  String get rpFxFlash => '出現';
+
+  @override
+  String get rpFxVanish => '消える';
+
+  @override
+  String get rpStageFade => 'フェードイン';
+
+  @override
+  String get rpStageBlack => '暗転';
+
+  @override
+  String get rpStageBlur => 'ぼかす';
+
+  @override
+  String get rpStageSharp => 'ぼかしを解除';
+
+  @override
+  String get rpStageHide => '背景を隠す';
+
+  @override
+  String get rpStageImport => '背景を追加';
+
+  @override
+  String get rpStageLabel => '名前';
+
+  @override
+  String get rpStageSceneName => '背景名';
+
+  @override
+  String get rpStageMood => '雰囲気';
+
+  @override
+  String get rpStageMoodHint => '深夜の廊下で赤い表示灯が点滅する';
+
+  @override
+  String get rpStageBind => 'レイヤー立ち絵';
+
+  @override
+  String get rpStageBindHint => '身体と表情には同じサイズの透明なキャンバスを使います。';
+
+  @override
+  String get rpStageCreation => '作成して編集';
+
+  @override
+  String get rpStageEmptyArt => '画像はありません';
+
+  @override
+  String get rpStageImportImage => '画像を選択';
+
+  @override
+  String get rpStageRemove => 'この物語から削除しますか？';
+
+  @override
+  String get rpStageEdit => '編集・画像追加';
+
+  @override
+  String get rpStageFilters => 'カテゴリ';
+
+  @override
+  String get rpStageCastFrom => 'ライブラリから追加';
+
+  @override
+  String get rpStageAssetId => '状態 ID';
+
+  @override
+  String get rpStageAssetNote => '切り替え条件';
+
+  @override
+  String get rpStageTarget => '対象';
+
+  @override
+  String get gwDirectorHost => '進行と結末';
+
+  @override
+  String get gwDirectorActors => 'その場で知る人物';
+
+  @override
+  String get gwDirectorWho => '例　林夜、陳硯。空欄なら GM が判断します';
+
+  @override
+  String get gwDirectorLimit => '数値条件';
+
+  @override
+  String get gwDirectorAddLimit => '数値条件を追加';
+
+  @override
+  String get gwDirectorTrigger => 'トリガー';
+
+  @override
+  String get gwDirectorNoEnd => '空欄なら結末を指定しません';
+
+  @override
+  String get gwDirectorPlan => '例　約束の時間に来ない周の代役を探す。';
+
+  @override
+  String get gwDirectorNotice => '例　ドアの下にメモが差し込まれる。';
+
+  @override
+  String get gwDirectorLimitsHelp => '条件ごとに上限か下限を入力し、下限が上限を超えないようにします。';
+
+  @override
+  String get gwRuleRange => '下限が上限を超えています';
+
+  @override
+  String get gwBackdropGuide => '画像を選ぶと読書画面を確認できます。切替タグをコピーして物語で使えます。';
+
+  @override
+  String get gwBackdropImport => '背景を読み込む';
+
+  @override
+  String get gwBackdropEmpty => '背景はまだありません';
+
+  @override
+  String get gwBackdropFirst => '横長の画像を読み込んで文章と合わせてみましょう。';
+
+  @override
+  String get gwBackdropNote => '進行役への場面転換のヒント';
+
+  @override
+  String get gwBackdropHint => '雰囲気やこの背景に切り替えるタイミング';
+
+  @override
+  String get gwBackdropEdit => '背景を編集';
+
+  @override
+  String get gwBackdropPreview => '読書プレビュー';
+
+  @override
+  String get gwBackdropTag => '切替タグをコピー';
+
+  @override
+  String get gwAssetCopied => 'タグをコピーしました';
+
+  @override
+  String get gwBackdropDefault => '開始時の背景';
+
+  @override
+  String get gwBackdropClear => '開始時の背景を解除';
+
+  @override
+  String get gwBackdropDim => '暗さ';
+
+  @override
+  String get gwBackdropBlur => 'ぼかし';
+
+  @override
+  String get gwBackdropText => '表示する文章';
+
+  @override
+  String get gwBackdropLookup => '背景名・メモを検索…';
+
+  @override
+  String get gwBackdropMissing => '背景画像が見つかりません';
+
+  @override
+  String get gwBackdropNoteEmpty => 'ここから、物語が始まる。';
+
+  @override
+  String get gwAssetUnfile => 'ここにドロップしてフォルダから出す';
+
+  @override
+  String get gwAssetNoMatch => '一致する素材はありません';
+
+  @override
+  String get gwAudioModified => '変更済み';
+
+  @override
+  String get gwAudioUser => '自分の音源';
+
+  @override
+  String get gwAudioReplace => 'ファイルを置換';
+
+  @override
+  String get gwAudioReplaced => '置換済み';
+
+  @override
+  String get gwAudioRestore => '初期設定に戻す';
+
+  @override
+  String get gwAudioRestoreRemoved => '非表示の音源を復元';
+
+  @override
+  String get gwAudioDb => 'ゲイン';
+
+  @override
+  String get gwAudioNormalize => 'ラウドネスを揃える';
+
+  @override
+  String get gwAudioNormalizeHint =>
+      '再生・試聴時は環境音を −18 dBFS、音楽と効果音を −15 dBFS に揃えてからゲインを適用します。';
+
+  @override
+  String get gwAudioSource => '音源';
+
+  @override
+  String get gwAudioCopyTag => 'タグをコピー';
+
+  @override
+  String get gwAudioHide => '一覧から隠す';
+
+  @override
+  String get gwAudioPreviewing => '試聴中';
+
+  @override
+  String get gwAudioNote => '再生のヒント';
+
+  @override
+  String get gwAssetCastHint => '連携した物語で選択した人物の立ち絵とプロフィールを使えます。';
+
+  @override
+  String get gwAssetCastEmpty => 'ライブラリでキャラクターを作成すると、ここで連携できます。';
+
+  @override
+  String get gwAssetCastImages => '差分';
+
+  @override
+  String get gwAssetCastPlain => 'テキストのみ';
+
+  @override
+  String get gwAssetLinked => '連携中';
+
+  @override
+  String get gwAssetLink => '連携';
+
+  @override
+  String get gwAssetView => '表示';
+
+  @override
+  String get gwAssetRemoveInfo => 'ライブラリのファイルを削除します。ゲームにコピーした素材は残ります。';
+
+  @override
+  String get gwAssetImported => '読み込みました';
+
+  @override
+  String get gwAssetRestored => '初期の音源に戻しました';
+
+  @override
+  String get gwAssetUnhidden => '非表示の音源を復元しました';
+
+  @override
+  String get gwAssetRefreshed => 'ディスクから素材を再読み込みしました';
+
+  @override
+  String get gwAssetSwapError => 'ファイルを差し替えられませんでした';
+
+  @override
+  String get gwAssetImportError => '読み込めませんでした';
+
+  @override
+  String get gwAudioChange => '音声ファイルを差し替えました';
+
+  @override
+  String get gwArtUnkeep => '今回の納品から外す';
+
+  @override
+  String get rpLineContinue => 'ここから続ける';
+
+  @override
+  String get rpLineCurrent => '現在地';
+
+  @override
+  String get rpLineReadonly => '閲覧のみ';
+
+  @override
+  String get rpLineMissing => 'この時点に戻れません。現在の進行状況は保持されます。';
+
+  @override
+  String get rpLineAll => 'すべて';
+
+  @override
+  String get rpLineMarked => 'マークのみ';
+
+  @override
+  String get rpLineSearch => '本文・ルート・メモを検索';
+
+  @override
+  String get rpLineNoMatch => '記録が見つかりません';
+
+  @override
+  String get rpLineAction => 'プレイヤーの選択';
+
+  @override
+  String get rpLineCompare => '比較';
+
+  @override
+  String get rpLineCompareEnd => '比較を終了';
+
+  @override
+  String get rpLineAlbum => '画集';
+
+  @override
+  String get rpLineEmptyAlbum => 'まだ挿絵がありません';
+
+  @override
+  String get rpLineProse => '本文に戻る';
+
+  @override
+  String get gwWorkshop => 'ゲーム工房';
+
+  @override
+  String get gwWriting => '物語工房';
+
+  @override
+  String get gwAssets => '共有素材';
+
+  @override
+  String get gwNew => '新規プロジェクト';
+
+  @override
+  String get gwAddPage => 'ページ追加';
+
+  @override
+  String get gwScene => 'シーン';
+
+  @override
+  String get gwSceneName => 'シーン名';
+
+  @override
+  String get gwEntry => '導入';
+
+  @override
+  String get gwMakeEntry => '導入にする';
+
+  @override
+  String get gwBody => 'この場面の描写を書きましょう';
+
+  @override
+  String get gwTitle => '作品名';
+
+  @override
+  String get gwSummary => '作品紹介';
+
+  @override
+  String get gwNext => '移動先';
+
+  @override
+  String get gwChoice => '選択肢を追加';
+
+  @override
+  String get gwAction => 'プレイヤーの選択';
+
+  @override
+  String get gwNotes => '制作メモ';
+
+  @override
+  String get gwPrivate => '制作者のみ閲覧可';
+
+  @override
+  String get gwPreview => 'テストプレイ';
+
+  @override
+  String get gwPublish => 'ライブラリに反映';
+
+  @override
+  String get gwReleased => 'ライブラリに追加しました';
+
+  @override
+  String get gwEdit => '工房に戻る';
+
+  @override
+  String get gwStart => 'プレイ';
+
+  @override
+  String get gwRestart => '新しく始める';
+
+  @override
+  String get gwSaved => '保存済み';
+
+  @override
+  String get gwProblem => 'タイトル、場面、選択肢と移動先を入力してください';
+
+  @override
+  String get gwConflict => '作品が変更されました。開き直してください';
+
+  @override
+  String get gwEnd => '結末';
+
+  @override
+  String get gwWorlds => '世界線';
+
+  @override
+  String get gwEmptyHint => 'シーンを追加するかメモを書き留めましょう。';
+
+  @override
+  String get gwUnlink => '先にこの場面への参照を解除してください';
+
+  @override
+  String get gwConfirm => '削除を確定';
+
+  @override
+  String get gwSaves => 'セーブ';
+
+  @override
+  String get gwMemo => 'セーブメモ';
+
+  @override
+  String get wlBooks => '本棚';
+
+  @override
+  String get wlGames => 'ゲームライブラリ';
+
+  @override
+  String get wlCharacters => 'キャラクターと実体';
+
+  @override
+  String get wlPublish => '本棚に追加・更新';
+
+  @override
+  String get wlPublished => '本棚を更新しました';
+
+  @override
+  String get wlPublishError => '本文とフォルダーを確認してください';
+
+  @override
+  String get wlSaveFirst => '先に変更を保存してください';
+
+  @override
+  String get wlUnavailable => '原稿のフォルダーを確認してください';
+
+  @override
+  String get wlOpenSource => '原稿を開く';
+
+  @override
+  String get wlEmptyBooks => '「書き出し」から「本棚に追加・更新」を選びます。';
+
+  @override
+  String get wlEmptyGames => '会話を始めるか、冒険を開いてください。';
+
+  @override
+  String get wlAll => 'すべて';
+
+  @override
+  String get wlFavorites => 'お気に入り';
+
+  @override
+  String get wlUnfavorite => 'お気に入りから削除';
+
+  @override
+  String get wlHidden => '非表示';
+
+  @override
+  String get wlRestore => '戻す';
+
+  @override
+  String get wlRemove => '棚から外す';
+
+  @override
+  String get wlSearch => '作品を検索';
+
+  @override
+  String get wlNoMatch => '一致する作品がありません';
+
+  @override
+  String get wlRecent => '最近開いた順';
+
+  @override
+  String get wlTitle => 'タイトル順';
+
+  @override
+  String get wlDensity => '表示サイズ';
+
+  @override
+  String get wlSpines => '背表紙';
+
+  @override
+  String get wlCovers => '表紙';
+
+  @override
+  String get wlGroup => 'グループ';
+
+  @override
+  String get wlUngrouped => '未分類';
+
+  @override
+  String get wlRead => '読み始める';
+
+  @override
+  String get wlResume => '続きを読む';
+
+  @override
+  String get wlLocate => '目次から章を選び直してください';
+
+  @override
+  String get wlToc => '目次';
+
+  @override
+  String get wlMark => 'しおりを追加';
+
+  @override
+  String get wlUnmark => 'しおりを削除';
+
+  @override
+  String get wlMarks => 'しおり';
+
+  @override
+  String get wlPaperTitle => '用紙';
+
+  @override
+  String get wlWhite => '白紙';
+
+  @override
+  String get wlTea => '暖褐色';
+
+  @override
+  String get wlNight => '墨色';
+
+  @override
+  String get wlParchment => '羊皮紙';
+
+  @override
+  String get wlRice => '画仙紙';
+
+  @override
+  String get wlCarbon => '木炭紙';
+
+  @override
+  String get wlSample => '山月';
+
+  @override
+  String get wlFindChapter => '章を検索';
+
+  @override
+  String get wsWhole => 'ワークスペース全体';
+
+  @override
+  String get wsBackScope => '全体に戻る';
+
+  @override
+  String get wsSwitchScope => '執筆範囲';
+
+  @override
+  String wsBookCount(int count) {
+    return '$count 作品';
+  }
+
+  @override
+  String get wsChooseSave => '保存先を選択';
+
+  @override
+  String get wsSharedNotes => '共有メモ';
+
+  @override
+  String get wsProgress => '作業の流れ';
+
+  @override
+  String get wsReads => '原稿と目次を確認';
+
+  @override
+  String get wsCheckSources => '資料の確認';
+
+  @override
+  String get wsDetails => '引数';
+
+  @override
+  String get wsOutput => '結果';
+
+  @override
+  String wsBadArg(String field) {
+    return '不明な引数 $field';
+  }
+
+  @override
+  String get wsProcessRetry => '失敗した項目を再確認';
+
+  @override
+  String get wsRetryRequest =>
+      '失敗した呼び出しの引数やパスを確認し、書き込みの重複を避けて失敗した項目のみ再試行してください。';
+
+  @override
+  String get wsProcessThought => '思考過程';
+
+  @override
+  String wsNestedCalls(int count) {
+    return '呼び出し $count 回';
+  }
+
+  @override
+  String get wlPaper => '用紙を変更';
+
+  @override
+  String get wlLarger => '文字を拡大';
+
+  @override
+  String get wlSmaller => '文字を縮小';
+
+  @override
+  String get wlPrevious => '前の章';
+
+  @override
+  String get wlNext => '次の章';
+
+  @override
+  String get wlBack => '戻る';
+
+  @override
+  String get wlClose => '閉じる';
+
+  @override
+  String get wlRP => '標準 RP';
+
+  @override
+  String get wlNewAdventure => '新しい冒険';
+
+  @override
+  String get wlContinue => '続きから';
+
+  @override
+  String get wlArchives => '冒険の記録';
+
+  @override
+  String get wlResetCover => '表紙をリセット';
+
+  @override
+  String get wlDesign => '装丁';
+
+  @override
+  String get wlBanner => 'バナー';
+
+  @override
+  String get wlLogo => 'ロゴ';
+
+  @override
+  String get wlOverlay => 'タイトルと装飾を重ねる';
+
+  @override
+  String get wlInvalidImage => '画像を読み込めません';
+
+  @override
+  String get wlReady => '完了';
+
+  @override
+  String get csWord => '字';
+
+  @override
+  String get csTurn => 'ターン';
+
+  @override
+  String get csBook => '作';
+
+  @override
+  String get csChapter => '章';
+
+  @override
+  String get csDaysUnit => '日';
+
+  @override
+  String get csBranch => '件';
+
+  @override
+  String csBranchCount(int count) {
+    return '$count 件の分岐';
+  }
+
+  @override
+  String get csWritingAverage => '執筆日平均';
+
+  @override
+  String get csGameAverage => 'プレイ日平均';
+
+  @override
+  String csNew(String month) {
+    return '$monthの追加';
+  }
+
+  @override
+  String get csComplete => '完成章';
+
+  @override
+  String get csLongest => '最長';
+
+  @override
+  String get csCount => '活動回数';
+
+  @override
+  String get csHigh => 'ピーク';
+
+  @override
+  String get csWritingDays => '執筆日数';
+
+  @override
+  String get csGameDays => '冒険日数';
+
+  @override
+  String get csViewAll => 'すべて見る';
+
+  @override
+  String get csTotal => '合計';
+
+  @override
+  String get csDistribution => '内訳';
+
+  @override
+  String get csStart => '開始';
+
+  @override
+  String get csLast => '最新';
+
+  @override
+  String get csAverage => '平均';
+
+  @override
+  String get csYear => '年';
+
+  @override
+  String get csChartWords => '文字数';
+
+  @override
+  String get csMonthSuffix => '月';
+
+  @override
+  String get csStoryCount => '物語';
+
+  @override
+  String get csPlay => 'プレイ';
+
+  @override
+  String get csSessions => '同じ時間帯の同じ物語のターンをまとめます。';
+
+  @override
+  String get csTitle => '創作統計';
+
+  @override
+  String get csOverview => '概要';
+
+  @override
+  String get csWriting => '執筆';
+
+  @override
+  String get csGame => '冒険';
+
+  @override
+  String get csExportBook => '書き出し';
+
+  @override
+  String get csOpenDir => 'フォルダー';
+
+  @override
+  String get csExternal => '外部連携';
+
+  @override
+  String get csSync => '新規資料を同期';
+
+  @override
+  String get csSynced => 'サイドバーに追加済み';
+
+  @override
+  String get csNone => '新規資料なし';
+
+  @override
+  String get csSyncHint => 'グループと並び順を維持し、次のファイルを追加します。';
+
+  @override
+  String get csAbout => '集計方法';
+
+  @override
+  String get csHelp =>
+      '本文の総量には NAI の続きも含みます。初回スキャン以降、増分を検出日に記録し、削除しても過去の記録は残ります。冒険では保存したモデルの応答と確定したゲーム操作を集計します。分岐前の共通部分は一度だけ数え、応答切り替え、ロード、試遊、シミュレーションは含めません。平均文字数は応答のみです。使用量は再試行を含む Pi の報告に基づき、空欄は未報告を示します。待ち時間は応答開始から最初の本文までです。';
+
+  @override
+  String get csSince => '執筆記録開始';
+
+  @override
+  String get csMissing => '未接続のフォルダーを除外';
+
+  @override
+  String get csEmpty => '記録なし';
+
+  @override
+  String get csPlate => '蔵書票';
+
+  @override
+  String get csAnnual => '年間蔵書票';
+
+  @override
+  String get csGold => '金色の夜';
+
+  @override
+  String get csPaper => '薄紙の山';
+
+  @override
+  String get csBlue => '藍の星空';
+
+  @override
+  String get csSave => '画像を保存';
+
+  @override
+  String get csSaved => '保存済み';
+
+  @override
+  String get csCsv => '日別 CSV 出力';
+
+  @override
+  String get csWords => '本文総文字数';
+
+  @override
+  String get csAdded => '追加文字数';
+
+  @override
+  String get csBooks => '作品';
+
+  @override
+  String get csGames => '冒険物語';
+
+  @override
+  String get csTurns => '冒険ターン';
+
+  @override
+  String get csDays => '創作日数';
+
+  @override
+  String get csLength => '平均章長';
+
+  @override
+  String get csIndex => '索引率';
+
+  @override
+  String get csIndexed => '登録済み';
+
+  @override
+  String get csPending => '未登録';
+
+  @override
+  String get csForks => '分岐';
+
+  @override
+  String get csMean => '平均応答文字数';
+
+  @override
+  String get csCalendar => '創作カレンダー';
+
+  @override
+  String get csStreak => '最長連続';
+
+  @override
+  String get csAvg => '活動日平均';
+
+  @override
+  String get csPeak => '1 日の最高';
+
+  @override
+  String get csTrend => '創作の推移';
+
+  @override
+  String get csClock => '創作時間';
+
+  @override
+  String get csDay => '日';
+
+  @override
+  String get csWeek => '週';
+
+  @override
+  String get csMonth => '月';
+
+  @override
+  String get csMore => '多';
+
+  @override
+  String get csLess => '少';
+
+  @override
+  String get csStrip => '章と索引';
+
+  @override
+  String get csModels => 'モデル使用量';
+
+  @override
+  String get csModel => 'モデル';
+
+  @override
+  String get csCalls => '呼出回数';
+
+  @override
+  String get csLatency => '初回応答';
+
+  @override
+  String get csInput => '入力';
+
+  @override
+  String get csOutput => '出力';
+
+  @override
+  String get csCache => 'キャッシュ読込';
+
+  @override
+  String get csWriter => '執筆者';
+
+  @override
+  String get csArchivist => '資料係';
+
+  @override
+  String get csHost => '進行役';
+
+  @override
+  String get csAll => 'すべて';
+
+  @override
+  String get csAllBooks => '全作品';
+
+  @override
+  String get csAllGames => '全物語';
+
+  @override
+  String get csDawn => '深夜';
+
+  @override
+  String get csMorning => '午前';
+
+  @override
+  String get csAfternoon => '午後';
+
+  @override
+  String get csEvening => '夜';
+
+  @override
+  String get csNow => '現在';
+
+  @override
+  String get csOut => '年間比率';
+
+  @override
+  String get csTheme => '明暗切替';
+
+  @override
   String get set_importInstallation => '旧バージョンのフォルダーから移行';
 
   @override
@@ -3815,12 +7256,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'うっかり Anlas を大量に使うのが心配なら、設定で Anlas の高コスト警告をオンに。1 回の見積もりが設定値を超えると、生成前に確認が入ります。';
 
   @override
-  String get tips_studio_trick_1 =>
-      'シードが「何を引くか」を決めます。パラメーターとシードが同じなら、出てくるのも同じ一枚。神絵を再現したいならシードも控えておくこと。運を変えたいなら、そのシードはもう見つめないこと。';
+  String get tips_studio_trick_1 => '画風を比べるときはシード、モデル、設定をそろえ、一か所ずつ変えてみましょう。';
 
   @override
   String get tips_studio_trick_2 =>
-      'エンコード済みの Vibe を使い回せば、2 Anlas のエンコード代がかかりません。2 Anlas なんて大したことない？ 1 日に何回 Vibe を使っているか、数えてみてください。';
+      '同じ Vibe はエンコード結果を保存。モデルを変えるときは互換性を確認しましょう。';
 
   @override
   String get tips_studio_trick_3 =>
@@ -3831,8 +7271,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '絵師タグは長ければいいわけではありません。10 人を超えたあたりで、モデルはたぶん誰のタッチが欲しいのか分からなくなっています。いくつかのブロックに分けて、ランダム抽出で順番に登場させましょう。';
 
   @override
-  String get tips_studio_trick_5 =>
-      '1 回のクリックで何回リクエストするかと、1 回で何枚出すかは別の数字です。ボタンに出ているのは合計枚数で、Anlas も合計で計算されます。押す前に確認を。なぜ知っているかは聞かないで。';
+  String get tips_studio_trick_5 => '生成前に枚数と予想消費量を確認。構図のお試しなら一枚でも十分です。';
 
   @override
   String get tips_studio_trick_6 =>
@@ -3875,46 +7314,37 @@ class AppLocalizationsJa extends AppLocalizations {
       '夜もふけて、遠くのサーバールームの GPU もあくびをした。このバッチが終わったら寝よう。ギャラリーはぼくが見張っておく。';
 
   @override
-  String get tips_lab_guide_1 => '引いた候補は今の探索に残ります。気に入った画像を親に選ぶと、進化ラインを始められます。';
+  String get tips_lab_guide_1 => '画風探索では候補から親を選んで進化を始めます。';
 
   @override
-  String get tips_lab_guide_2 =>
-      'ハートとフォルダーは自分用の整理で、遺伝には影響しません。次の世代を決めるのは「複数選択でブランチ」で選んだ候補です。';
+  String get tips_lab_guide_2 => 'お気に入りやグループは整理用。分岐時に選んだ候補が親になります。';
 
   @override
-  String get tips_lab_guide_3 =>
-      '迷ったら「A/B比較」へ。親の画像が 2 枚並ぶので、どちらが理想の画風に近いかだけ答えれば OK。上位の親ほど、次のラウンドで子を持ちやすくなります。';
+  String get tips_lab_guide_3 => 'A/B 比較で目標に近い画風を選んでください。';
 
   @override
-  String get tips_lab_guide_4 =>
-      '子を生成するには、メインプロンプトに遺伝を有効にしたランダムブロックが 1 つ以上必要です。';
+  String get tips_lab_guide_4 => '進化の前にメイン欄のランダムブロックで遺伝を有効にします。';
 
   @override
-  String get tips_lab_guide_5 =>
-      '候補の組み合わせが気に入ったら「ブロックに収録」でブロックライブラリに保存できます。生成ページでもそのまま使えます。複数選べば「まとめて収録」で一つのブロックにすることも。';
+  String get tips_lab_guide_5 => '気に入った候補をブロックとして保存し、生成画面でも使えます。';
 
   @override
-  String get tips_lab_guide_6 =>
-      '探索ランを削除しても、消えるのはランフォルダー内の候補コピーだけ。ギャラリーの元画像は残ります。安心して片付けて。実験場は少し散らかっているくらいでいい。';
+  String get tips_lab_guide_6 => '画風探索の並び順を変えて、初期の候補を振り返れます。';
 
   @override
-  String get tips_lab_trick_1 => 'お気に入りをまとめて進化させるには、お気に入りで絞り込み、複数選択からすべて選択します。';
+  String get tips_lab_trick_1 => 'お気に入りで絞ってから複数選択すると、候補を比べやすくなります。';
 
   @override
-  String get tips_lab_trick_2 =>
-      'ブランチを作れるのは最新世代の候補の山からだけ。振り返るのは自由でも、途中から枝分かれはできません。進化とはそういう非情なものです。';
+  String get tips_lab_trick_2 => '候補をお気に入りに。数世代後に見ると好みが分かります。';
 
   @override
-  String get tips_lab_trick_3 =>
-      '変異エンジンが「十分に異なる子を作れない」と言うことがあります。サボっているのではなく、遺伝子プールが小さすぎるだけ。ランダムブロックに候補を少し足せば、すぐ仕事に戻ります。';
+  String get tips_lab_trick_3 => '子が似すぎたら、遺伝するブロックの候補を増やしてみましょう。';
 
   @override
-  String get tips_lab_trick_4 =>
-      '候補の山のサムネイルにカーソルを合わせれば大きく表示されます。一枚ずつ開かなくて大丈夫。審査員には審査員の効率がある。';
+  String get tips_lab_trick_4 => '構図はサムネイルで、筆遣いは拡大して確認を。';
 
   @override
-  String get tips_lab_trick_5 =>
-      '候補のパラメーター一式が気に入ったら「メタデータを導入」で、プロンプトとパラメーターをそのまま編集エリアに戻せます。そこから続きをどうぞ。';
+  String get tips_lab_trick_5 => '候補のメタデータを読み込み、光だけを変えてみましょう。';
 
   @override
   String get tips_lab_wolf_1 =>
@@ -4007,7 +7437,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'まず一文で欲しい絵を言葉にして、それからタグに分ける。逆にすると、タグの山と意味不明な絵ができがちなんだ。';
 
   @override
-  String get tips_prompt_wolf_3 => '打ってるところ、見てるよ。大丈夫、英語は読めないから。';
+  String get tips_prompt_wolf_3 => '最初に目を引くものから書き、細部はあとで。';
 
   @override
   String get tips_prompt_wolf_4 => 'どこか遠くの GPU が、君のプロンプトにため息をついた。';
@@ -4076,62 +7506,52 @@ class AppLocalizationsJa extends AppLocalizations {
       '遺伝学はよく知らないけど、これだけは分かる。うるさい審査員ほど、きれいな子オオカミを育てる。';
 
   @override
-  String get tips_character_guide_1 =>
-      'キャラクター枠の正体は配置枠。猫でもランプでも看板でも、人である必要はありません。';
+  String get tips_character_guide_1 => '人物や物の位置を指定';
 
   @override
-  String get tips_character_guide_2 =>
-      '上の「位置」を「カスタム」にして、プレビュー上のアンカーをドラッグ。離せば反映されます。';
+  String get tips_character_guide_2 => '手動配置で目印をドラッグ';
 
   @override
-  String get tips_character_guide_3 =>
-      '「AIにおまかせ」なら配置はモデル任せ。「カスタム」に戻せば、前に決めた位置はそのまま残っています。';
+  String get tips_character_guide_3 => '自動なら配置はモデル任せ';
 
   @override
-  String get tips_character_guide_4 => 'キャラクター枠ごとに除外したい要素があり、その枠のキャラにだけ効きます。';
+  String get tips_character_guide_4 => '除外指定は個別に設定';
 
   @override
-  String get tips_character_guide_5 => '右上のチェックで一時的に無効化できます。消して書き直す必要はありません。';
+  String get tips_character_guide_5 => '残しておくなら一時オフ';
 
   @override
-  String get tips_character_guide_6 => 'タイトルをクリックすれば名前を変えられます。番号より見分けやすいですよ。';
+  String get tips_character_guide_6 => '名前はタイトルから変更';
 
   @override
-  String get tips_character_guide_7 =>
-      '右上の ⋯ から、このキャラクターをブロックライブラリに追加できます。あとでこの描写を使い回せます。';
+  String get tips_character_guide_7 => '説明はブロックに保存';
 
   @override
-  String get tips_character_trick_1 =>
-      '場面と画風はメインへ、この枠にはこのキャラだけ。両方に同じ服を書くと、よほど好きなんだと思われます。';
+  String get tips_character_trick_1 => '画風はメイン欄へ';
 
   @override
-  String get tips_character_trick_2 =>
-      '二人が近すぎるとくっつきがち。separate を十回書くより、アンカーを少し離すほうが効きます。';
+  String get tips_character_trick_2 => '近すぎたら目印を離す';
 
   @override
-  String get tips_character_trick_3 =>
-      '左に木を立てたい？ キャラクター枠をあげて左へドラッグ。木は自分がキャラじゃないなんて文句を言いません。';
+  String get tips_character_trick_3 => '木にも専用の場所を';
 
   @override
-  String get tips_character_trick_4 =>
-      'キャラクター枠でもブロックと重みの構文が使えます。メインプロンプトと同じです。';
+  String get tips_character_trick_4 => 'ブロックや重みも使えます';
 
   @override
-  String get tips_character_trick_5 =>
-      'キャラが多すぎたら数人を無効に。窮屈だとモデルが勝手に人を選び、たいてい残したかった子が外れます。';
+  String get tips_character_trick_5 => '主役の位置を最初に';
 
   @override
-  String get tips_character_wolf_1 => 'ぼくもキャラクター枠がほしいけど、画面の外から見ているほうが性に合ってる。';
+  String get tips_character_wolf_1 => '飛び入りのお客さんに一席';
 
   @override
-  String get tips_character_wolf_2 => '一つの枠に、一つの場所、一つの役目。いい人生哲学だと思う。';
+  String get tips_character_wolf_2 => '一枠に一つの工夫';
 
   @override
-  String get tips_character_wolf_3 => '立ち位置を決めるのは君、ぼくは横で「もうちょい左」って言う係。';
+  String get tips_character_wolf_3 => 'もう少しだけ左へ';
 
   @override
-  String get tips_character_wolf_4 =>
-      'オオカミの群れだって隊形を組んで歩く。キャラが多いときは、まず誰を真ん中にするか決めよう。';
+  String get tips_character_wolf_4 => '真ん中に立つのは誰？';
 
   @override
   String get tips_gallery_guide_1 => 'ファイル名やプロンプト本文で検索';
@@ -4164,7 +7584,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tips_gallery_trick_3 => '自分のプロンプトが最強の検索語';
 
   @override
-  String get tips_gallery_trick_4 => 'ゴミ箱は次の起動で空に';
+  String get tips_gallery_trick_4 => '珍しい単語から検索すると早い';
 
   @override
   String get tips_gallery_trick_5 => 'masterpiece はほぼ全件';
@@ -4191,7 +7611,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tips_online_guide_3 => 'ブラックリストのタグは非表示';
 
   @override
-  String get tips_online_guide_4 => 'ログインでお気に入りが使えます';
+  String get tips_online_guide_4 => 'タグ一つから徐々に絞り込む';
 
   @override
   String get tips_online_trick_1 => '複数語は下線で：blue_eyes';
@@ -4299,7 +7719,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tips_generating_trick_2 => 'プレビューは少しずつ鮮明に';
 
   @override
-  String get tips_generating_trick_3 => '完成した画像は標準でギャラリーに保存';
+  String get tips_generating_trick_3 => '自動保存の設定も忘れずに';
 
   @override
   String get tips_generating_trick_4 => 'サンプリングの一歩ごとにノイズが減る';
@@ -4317,10 +7737,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tips_splash_guide_4 => 'よく使うプロンプトはブロックにすれば、次はワンクリックで再利用できます。';
 
   @override
-  String get tips_splash_trick_1 => '上の STEP /28 は、標準の 28 ステップへのオマージュです。';
+  String get tips_splash_trick_1 => 'まず絵に残したいものを一つ決めてから、引き算を。';
 
   @override
-  String get tips_splash_trick_2 => 'エンコード済みの Vibe は無料で再利用でき、2 Anlas の節約に。';
+  String get tips_splash_trick_2 => '比較するときはシードを固定し、設定を一つずつ変えてみてください。';
 
   @override
   String get tips_splash_trick_3 => '初回のギャラリー索引づくりは少し時間がかかりますが、その間も普通に使えます。';
@@ -4329,7 +7749,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tips_splash_wolf_1 => 'あと五分だけ……わかった、起きるよ。';
 
   @override
-  String get tips_splash_wolf_2 => '巣をちょっと片付けてる。すぐ終わるよ。';
+  String get tips_splash_wolf_2 => '今日の思いつきのために白紙を一枚。';
 
   @override
   String get tips_splash_wolf_3 => 'GPU よし、月よし。あとは君だけ。';
@@ -4338,7 +7758,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tips_splash_wolf_4 => 'におわない？ 新しいプロンプトのにおいがする。';
 
   @override
-  String get tips_splash_wolf_5 => '今日もいいガチャを。';
+  String get tips_splash_wolf_5 => '昨日見送った案が、今日はぴったりかも。';
 
   @override
   String genButton_normal(int count) {
@@ -4346,40 +7766,40 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get genButton_one_1 => 'この一枚で決める';
+  String get genButton_one_1 => '構図を試す';
 
   @override
-  String get genButton_one_2 => 'いい一枚をください';
+  String get genButton_one_2 => 'ひらめき';
 
   @override
-  String get genButton_one_3 => '単発、信じて飛べ';
+  String get genButton_one_3 => '別視点';
 
   @override
-  String get genButton_one_4 => 'まずは一枚お試し';
+  String get genButton_one_4 => 'お試し';
 
   @override
-  String get genButton_one_5 => '一枚で勝負';
+  String get genButton_one_5 => '一瞬';
 
   @override
-  String get genButton_one_6 => 'これは神絵の予感';
+  String get genButton_one_6 => '下描き';
 
   @override
-  String get genButton_one_7 => '一枚だけ、ほんとに';
+  String get genButton_one_7 => '一筆目';
 
   @override
-  String get genButton_one_8 => '新アイコンはこれで';
+  String get genButton_one_8 => '主役';
 
   @override
-  String get genButton_one_9 => '一発入魂';
+  String get genButton_one_9 => '光と影';
 
   @override
-  String get genButton_one_10 => '壁紙にできるやつを';
+  String get genButton_one_10 => '画角';
 
   @override
-  String get genButton_one_11 => 'そっと一枚';
+  String get genButton_one_11 => '余白';
 
   @override
-  String get genButton_one_12 => '一枚くわえてくる';
+  String get genButton_one_12 => '仕上がり';
 
   @override
   String genButton_few_1(int count) {
@@ -4433,7 +7853,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String genButton_batch_3(int count) {
-    return '$count 枚、ハマってきた';
+    return '$count枚で見比べる';
   }
 
   @override
@@ -4453,7 +7873,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String genButton_batch_7(int count) {
-    return '$count 枚、群れで出撃';
+    return '$count枚の絵コンテ';
   }
 
   @override
@@ -4483,7 +7903,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String genButton_many_5(int count) {
-    return '$count 枚、Anlas が燃える';
+    return '$count枚を一列に';
   }
 
   @override
@@ -4498,7 +7918,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String genButton_many_8(int count) {
-    return '$count 枚、オオカミもあ然';
+    return '$count枚を広げる';
   }
 
   @override
@@ -4538,50 +7958,50 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String genButton_huge_8(int count) {
-    return '$count 枚、オオカミが応援を呼びに';
+    return '$count枚を並べる';
   }
 
   @override
-  String get genButton_rare_1 => 'SSR 確定演出';
+  String get genButton_rare_1 => '薄明';
 
   @override
-  String get genButton_rare_2 => 'AI の調子が良いらしい';
+  String get genButton_rare_2 => 'きらめき';
 
   @override
-  String get genButton_rare_3 => '今日の運勢：大吉';
+  String get genButton_rare_3 => '紙の光';
 
   @override
-  String get genButton_rare_4 => 'このボタン、君と相性がいい';
+  String get genButton_rare_4 => '偶然';
 
   @override
-  String get genButton_rare_5 => 'オオカミが月に吠えた';
+  String get genButton_rare_5 => '遠い便り';
 
   @override
-  String get genButton_rare_6 => '運気上昇中';
+  String get genButton_rare_6 => '別世界';
 
   @override
-  String get genButton_rare_7 => '運気チャージ完了';
+  String get genButton_rare_7 => '光の束';
 
   @override
-  String get genButton_rare_8 => 'このガチャはオオカミの提供です';
+  String get genButton_rare_8 => 'そよ風';
 
   @override
-  String get genButton_rare_9 => '来い、神引き！';
+  String get genButton_rare_9 => '焦点';
 
   @override
-  String get genButton_rare_10 => '押す者は救われる';
+  String get genButton_rare_10 => '刹那';
 
   @override
-  String get genButton_night_1 => '夜も更けた、ラスト一回';
+  String get genButton_night_1 => '夜色';
 
   @override
-  String get genButton_night_2 => 'これ引いたら寝る';
+  String get genButton_night_2 => '灯の下';
 
   @override
-  String get genButton_night_3 => '深夜の美意識は大胆';
+  String get genButton_night_3 => '星屑';
 
   @override
-  String get genButton_night_4 => 'オオカミも夜ふかし中';
+  String get genButton_night_4 => '月光';
 
   @override
   String genButton_special_7(int count) {
@@ -5376,7 +8796,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get modelService_chooseInterfaceModel =>
-      '先に「設定 → モデルとAPI → 機能インターフェース」でサービスとモデルを選択してください。';
+      '「設定 → モデルと API → 機能の割り当て」でプロバイダーとモデルを選択してください。';
 
   @override
   String get modelService_enableServiceModel =>
@@ -7246,9 +10666,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bridge_recent => '最近の操作';
 
   @override
-  String get bridge_empty => '操作履歴はありません';
-
-  @override
   String get bridge_copyGuide => '接続手順をコピー';
 
   @override
@@ -7282,8 +10699,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get bridge_timeout => '操作がタイムアウトしました。再試行してください。';
 
   @override
-  String bridge_guide(Object clientPath, Object nodePath, Object scriptPath) {
-    return 'ローカル接続で W.O.F NAI Studio の操作を支援してください。\nクライアント：$clientPath\n\n1. シェルに合わせてパスを引用し、status --name <名前> で接続を確認してください。手順のコピーだけでは接続されません。\n2. get --name <名前> --out current.json で現在の状態を読み取ります。編集可能な原文は _draft.fields、競合確認用の値は field_versions にあります。他の値に含まれる品質タグを原文へ重複して書き戻さないでください。\n3. ユーザーが許可した項目だけを changes.json に保存し、set-json changes.json --base current.json --name <名前> を実行します。Studio はバックアップ後に対象項目を再確認します。競合時は中止して再読込し、新しい編集を上書きしないでください。readback を確認します。characters はリスト全体の置換です。無関係な名前、有効状態、位置、id を保持してください。参照画像は現在読み取り専用です。\n4. 接続や設定編集は生成の許可を意味しません。明示的な生成指示がある場合、quote --out quote.json --name <名前> を実行し、推定 Anlas 単価と読込済みの残高を報告します。最終請求はサーバーによります。許可と報告の後に gen --quote quote.json --authorized --name <名前> を実行します。1 回 1 枚、設定変更後は再見積もりが必要です。\n5. 操作完了後は切断します。Krita と同時接続できます。busy は処理完了を待ち、エラー後に即座の再試行を繰り返さないでください。Studio の停止、Ctrl+C、または返された request_id を使った cancel <request_id> --name <同じ名前> で生成を停止できます。発見ファイルのセッション秘密鍵を出力しないでください。\n6. プロンプトカード、ブロック、ギャラリー、参照、設定などの業務ツールはこのクライアントにはありません。同じパッケージの業務ツール入口を使ってください：$nodePath $scriptPath。まず --help 付きで実行して使い方を確認します。コマンドラインでは --client <名前> --session-file task.json --summary \"<タスク>\" --call <ツール> --args args.json の形で呼び出し、MCP ホストは stdio で起動することもできます。最初に --call studio_skills で key が builtin/nai-studio の Skill を読んでください。新しいセッションの結果には Studio のガイド（studio_guidance）が付くので、それに従ってください。\n';
+  String get bridge_offCopied =>
+      'コピーしました。接続前に「設定 → ブリッジと連携」で外部エージェントを有効にしてください。';
+
+  @override
+  String get bridge_toolsOff => 'エージェント設定で Studio ツールを有効にしてください。';
+
+  @override
+  String bridge_start(Object command, Object first) {
+    return 'W.O.F NAI Studio と「設定 → ブリッジと連携 → 外部エージェント」を有効にする。推論は外部ホストで行う。シェルに合わせてパスを引用し、引数を保持する。\n$command\n--list または --schema TOOL を追加する。初回は --client Agent --session-file task.json --call $first を追加し、必要なら --args args.json で UTF-8 のオブジェクトを渡す。タスクごとに一時ファイルを分け、順次呼び出す。stdio MCP にも対応。\n依頼と権限を守り、競合時は再読込、拒否時は停止する。秘密情報の出力と内部ファイルの編集は禁止。';
+  }
+
+  @override
+  String bridge_gameGuide(Object title) {
+    return 'ゲーム工房「$title」。game_read で方針と最新版、guide、changes と必要な design を読む。ネタバレ設定と手動編集を尊重し、revision を指定して game_edit で変更。game_check と game_trial で確認。game_art は美術依頼専用。公開やセーブの変更は禁止。';
+  }
+
+  @override
+  String bridge_guide(Object clientPath) {
+    return '画像制作では studio_skills で builtin/nai-studio、プロンプト編集前に builtin/nai-prompt を読む。studio_context scope=draft で原文とバージョンを確認し、必要な項目のみ prompt_update で変更。生成はユーザーが手動で開始する。\n下書き専用の \"$clientPath\" では get --name Agent --out current.json の後に set-json changes.json --base current.json --name Agent を使う。';
   }
 
   @override
@@ -13845,13 +17279,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get naiAgent_chatGptSignIn => 'ChatGPT で続行';
 
   @override
-  String get naiAgent_chatGptHint => '対象となるエージェントのリクエストに ChatGPT プランを使用できます。';
+  String get naiAgent_chatGptHint => 'ChatGPT プランの利用枠を消費します。';
 
   @override
   String get naiAgent_chatGptBrowser => 'ブラウザーでサインインを完了してください。';
 
   @override
-  String get naiAgent_chatGptConnected => '接続済み。エージェントのモデル一覧から選択できます。';
+  String get naiAgent_chatGptConnected => '接続済みです。各ワークスペースで以下のモデルを選べます。';
 
   @override
   String get naiAgent_chatGptNoModels => 'このアカウントで使える対応モデルがありません。';
@@ -15734,7 +19168,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_mdTasks => '機能の割り当て';
 
   @override
-  String get set_mdTaskHint => '翻訳を使わなくても、意味単位への分割や構造化した並べ替えなどにモデルを利用できます。';
+  String get set_mdTaskHint => 'エージェントのモデルは各ワークスペースで選択します。';
 
   @override
   String get set_mdPresets => 'プロンプトプリセット';
@@ -16548,7 +19982,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_brDesc => 'この PC の他のアプリと連携：Krita、外部 Agent、ComfyUI。';
 
   @override
-  String get set_brKritaSub => 'Krita から生成し、結果をレイヤーに戻します。';
+  String get set_brKritaSub => '外部エージェントとは別にローカルの Krita プラグインに接続します。';
 
   @override
   String get set_brKrita => 'Krita ブリッジ';
@@ -16572,21 +20006,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get set_brAgents => '外部 Agent';
 
   @override
-  String get set_brAgentsSub => 'Claude Code や Codex などがパラメーターの読み書きと生成を行えます。';
+  String get set_brAgentsSub =>
+      'ローカルコマンドを実行できるエージェント用です。執筆とゲームの手順は各プロジェクトからコピーできます。';
 
   @override
-  String get set_brAgentsRequiresKrita =>
-      'この機能を使用するには、上の Krita ブリッジを有効にしてください。';
+  String get set_brGuidance => '画像ワークスペースの指示を含める';
 
   @override
-  String get set_brGuidance => '外部 Agent に Studio のガイドを送る';
+  String get set_brGuidanceSub => '画像セッションにプロンプトの接頭辞、共通指示、有効なスキル一覧を送ります。';
 
   @override
-  String get set_brGuidanceSub =>
-      '外部 Agent の接続時に、外部向け基本プロンプト、システムプロンプトの接頭辞、グローバル指示、有効な Skill 一覧を送ります。オフにするとツールのみを提供します。';
-
-  @override
-  String get set_brLocal => 'ローカルブリッジ';
+  String get set_brLocal => '外部エージェントブリッジ';
 
   @override
   String set_brClients(Object n) {
@@ -16595,9 +20025,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_brNoClients => '接続中の Agent なし';
-
-  @override
-  String get set_brTakeover => '接続手順をコピー';
 
   @override
   String get set_brEnd => '接続を終了';
@@ -17570,18 +20997,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ag_sloganBase =>
-      '顔料を練っています…\n画師帳をめくっています…\nタグを数えています…\n重みを調整中…\n構図を確認中…\nキャラにポーズを取らせています…\n鉛筆を削っています…\n色温度を整えています…\n筆を選んでいます…\nパレットに絵の具を出しています…\n一歩引いて全体を見ています…\n下塗り中…\nアイデアを整理中…\n資料を探しています…\n比率を測っています…\n別の角度から考えています…\n線を整えています…\nコーヒーをひと口…\n光と影に相談中…\n余白にスケッチ中…';
+      '考えをまとめています…\n手がかりをつないでいます…\n一歩先を考えています…\n別の角度から…\n順番を整理しています…\n糸口を探しています…';
 
   @override
   String get ag_sloganEgg =>
-      'AI に手を正しく描くよう説得中…\n指を一本多く描いて…消しました\nAnlas は使っていません（今のところ）\nキャンバスの隅にサイン…やっぱり消す\nKrita と目配せ中…\n猫耳のいい角度を探しています…\n六本目の指で数えるのをやめました…\nmasterpiece, best quality, お願い…';
+      'ひらめきが鍵を探しています…\nちょうどいい間を待っています…\n考えが角を曲がりました…\n三点リーダーの点を数えています…';
 
   @override
-  String get ag_sloganThink => '考え中…\n頭の中で一度描いています…\n別の角度から考えています…\n段取りを整理中…';
+  String get ag_sloganThink => '考え中…\n考えを整理しています…\n可能性を探っています…\n視点を変えています…';
 
   @override
-  String get ag_sloganRead =>
-      '資料を読んでいます…\nタグ辞典を引いています…\n下書きを確認中…\n過去作をめくっています…';
+  String get ag_sloganRead => '読み取り中…\n細部に目を通しています…\n通して読んでいます…\n前後を確認しています…';
 
   @override
   String get ag_sloganRun => 'コマンドを打っています…\nターミナルを走らせています…\nスクリプト待ち…';
@@ -17591,7 +21017,8 @@ class AppLocalizationsJa extends AppLocalizations {
       '絵をじっと見ています…\n細部を観察中…\nキャラの人数を数えています…\n筆致を近くで見ています…';
 
   @override
-  String get ag_sloganWrite => '筆を入れています…\nプロンプトを書き換え中…\n一筆描き直しています…\n重みを調整中…';
+  String get ag_sloganWrite =>
+      '書き込み中…\n内容を整理しています…\n思いつきを書き留めています…\n言葉を選んでいます…';
 
   @override
   String get ag_sloganGen =>
@@ -18833,9 +22260,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mp_chatGptPlan => 'ChatGPT プラン';
-
-  @override
-  String get mp_chatGptAgentOnly => 'NAI Agent 専用';
 
   @override
   String get mp_manageAccount => 'アカウントを管理';
@@ -20509,15 +23933,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navShell_group_textStudio => 'テキスト工房';
 
   @override
-  String get navShell_text_writing => '執筆工房';
-
-  @override
-  String get navShell_text_stories => '冒険・RP';
-
-  @override
-  String get navShell_text_lorebook => '物語設定庫';
-
-  @override
   String get navShell_text_presets => 'プリセット';
 
   @override
@@ -20528,9 +23943,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_newStoryTitle => '新しいローカル物語';
-
-  @override
-  String get textStudio_importStory => '.story 読込';
 
   @override
   String get textStudio_exportStory => '.story 出力';
@@ -20665,25 +24077,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_rewindHere => 'ここまで戻る';
 
   @override
-  String get textStudio_sceneIllus => '挿絵';
-
-  @override
-  String get textStudio_sendToImage => '画像へ送る';
-
-  @override
-  String get textStudio_attachLocalImage => '画像を添付';
-
-  @override
   String get textStudio_collapseIllus => '折りたたむ';
 
   @override
   String get textStudio_expandIllus => '挿絵を表示';
-
-  @override
-  String get textStudio_removeIllus => '添付解除';
-
-  @override
-  String get textStudio_sentToImageDraft => 'シーンを画像生成の下書きに送りました';
 
   @override
   String get textStudio_tabStatusMemory => '状態・記憶';
@@ -20737,10 +24134,455 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_loreContent => '内容';
 
   @override
-  String get textStudio_loreTriggered => '発動中';
+  String get localGallery_trashSkipped =>
+      '変更済み、使用中、または記録不足のファイルをスキップしました。復元して確認してください。';
 
   @override
-  String get textStudio_loreIdle => '待機中';
+  String get wsContext => 'コンテキスト';
+
+  @override
+  String get wsDialog => '会話';
+
+  @override
+  String get wsSources => '資料と引用';
+
+  @override
+  String get wsSystem => 'システム指示';
+
+  @override
+  String get wsComposition => '現在の内容から Pi が割合を推定';
+
+  @override
+  String get wsAutoOn => '上限に近づくと自動で要約し、元の会話も残します。';
+
+  @override
+  String get wsAutoOff => 'オフです。手動圧縮はいつでもできます。';
+
+  @override
+  String get wsNoData => '会話を始めると使用量が表示されます';
+
+  @override
+  String get wsUsed => '使用済み';
+
+  @override
+  String get wsAvailable => '残り';
+
+  @override
+  String get wsPick => '選択中';
+
+  @override
+  String get wsDone => '完了';
+
+  @override
+  String get wsHereHint => '現在の原稿内を検索';
+
+  @override
+  String get wsBookHint => '本文・構成・資料を検索';
+
+  @override
+  String get wsPathHint => '章名、資料名、パスを入力';
+
+  @override
+  String get wsNoMatch => '一致する項目がありません';
+
+  @override
+  String get wsReadFailed => '読み込めません。ファイルの場所と権限をご確認ください。';
+
+  @override
+  String get wsOpen => '開く';
+
+  @override
+  String get wsWriterChat => '執筆チャット';
+
+  @override
+  String get wsFinished => '確認済み';
+
+  @override
+  String get wsAccepted => '採用しました。元の原稿は履歴に残ります。';
+
+  @override
+  String get wsDeclined => '却下しました。本文は変更されていません。';
+
+  @override
+  String get wsRevisit => '再確認';
+
+  @override
+  String get wsStale => '本文が変更されました。最新の本文を確認してください。';
+
+  @override
+  String get wsLive => '現在の本文';
+
+  @override
+  String get wsPicked => '選択した版';
+
+  @override
+  String get wsSame => '現在の本文と同じです';
+
+  @override
+  String get wsSaved => '保存済みの版';
+
+  @override
+  String get wsBeforeEdit => '手動編集前';
+
+  @override
+  String get wsBeforeAccept => '採用前';
+
+  @override
+  String get wsBeforeRestore => '復元前';
+
+  @override
+  String get wsBeforeUndo => '取り消し前';
+
+  @override
+  String get wsBeforeWrite => '執筆エージェントの編集前';
+
+  @override
+  String get wsRemoveRef => '引用を削除';
+
+  @override
+  String wsChapterNumber(int number) {
+    return '第$number章';
+  }
+
+  @override
+  String get wsPaused => '執筆を一時停止しました';
+
+  @override
+  String get wsNoCheckpoint => '再開点がありません。編集して再送すると元の会話が残ります。';
+
+  @override
+  String get wsRestored => '復元しました。元の原稿は保存されています。';
+
+  @override
+  String get wsForked => '分岐を作成しました。元の会話は残ります。';
+
+  @override
+  String get wsBranch => 'ここから分岐';
+
+  @override
+  String get wsEdit => '編集して再送';
+
+  @override
+  String get wsMark => 'ブックマーク';
+
+  @override
+  String get wsUnmark => 'ブックマーク解除';
+
+  @override
+  String get wsResume => '続きから再開';
+
+  @override
+  String get wsAuto => '自動圧縮';
+
+  @override
+  String get wsCompact => '今すぐ圧縮';
+
+  @override
+  String get wsArchivist => '資料係';
+
+  @override
+  String get wsArchivistWorking => '資料を検索中';
+
+  @override
+  String get wsSplit => '分割';
+
+  @override
+  String get wsSplitOpen => '左に原稿、右に執筆担当を表示';
+
+  @override
+  String get wsSplitClose => '分割を解除';
+
+  @override
+  String get wsStyleTitle => '執筆設定と文体の指示';
+
+  @override
+  String get wsStyleScope => '次の送信から、すべてのプロジェクトの執筆担当に適用されます。';
+
+  @override
+  String get wsBeforePrompt => '内蔵プロンプトの前';
+
+  @override
+  String get wsBeforeHint => '想定読者、創作の背景、語りのルールなど…';
+
+  @override
+  String get wsAfterPrompt => '内蔵プロンプトの後';
+
+  @override
+  String get wsGlobalStyle => '標準の文体';
+
+  @override
+  String get wsGlobalStyleHint => '例：三人称一元視点で、心情は独白よりも動作や細部で表現する…';
+
+  @override
+  String get wsStyleSaved => '執筆設定を保存しました';
+
+  @override
+  String get wsStyle => '文体';
+
+  @override
+  String get wsCollapseTree => '目次を閉じる';
+
+  @override
+  String get wsExpandTree => '目次を開く';
+
+  @override
+  String get wsNewScratchpad => 'メモを作成';
+
+  @override
+  String get wsScratchpadHint => '直近の出来事や執筆の意図、次の作業を記録します。目安の文字数を超えても保存できます。';
+
+  @override
+  String get wsScratchpadName => 'メモ名';
+
+  @override
+  String get wsScratchpadLimit => '文字数の目安';
+
+  @override
+  String get wsAddFile => '画像やファイルを追加';
+
+  @override
+  String get wsFilePrompt => '添付資料を確認してください。';
+
+  @override
+  String get wsFileTypes =>
+      'PNG・JPEG・WebP・GIF・BMP 画像と UTF-8 の TXT・MD・CSV・JSON に対応しています。';
+
+  @override
+  String get wsImageModel => '画像対応モデルに切り替えるか、画像を削除してください。';
+
+  @override
+  String get wsWriteMode => '書き込みモード';
+
+  @override
+  String get wsDiscuss => '相談のみ';
+
+  @override
+  String get wsStandard => '通常';
+
+  @override
+  String get wsDirect => '自動書き込み';
+
+  @override
+  String get wsDiscussHint => '資料の閲覧と相談のみ。ファイルは変更しません。';
+
+  @override
+  String get wsStandardHint => '新章・メモ・あらすじは直接書き込み、既存章の修正は確認します。';
+
+  @override
+  String get wsDirectHint => '全章に直接書き込み、直前の版を保存します。';
+
+  @override
+  String get wsNew => '新規会話';
+
+  @override
+  String get wsHistory => '会話履歴';
+
+  @override
+  String get wsSearch => 'この作品の会話を検索';
+
+  @override
+  String get wsCurrent => '現在';
+
+  @override
+  String get wsOpening => 'クイックオープン';
+
+  @override
+  String get wsFull => '作品内検索';
+
+  @override
+  String get wsHere => '章内検索';
+
+  @override
+  String get wsCite => '資料を参照';
+
+  @override
+  String get wsFind => '章と資料を検索';
+
+  @override
+  String get wsReview => '要確認';
+
+  @override
+  String get wsVersions => '版の履歴';
+
+  @override
+  String get wsRestore => 'この版を復元';
+
+  @override
+  String get wsRestoreHint => '現在の原稿も保存されます';
+
+  @override
+  String get wsVersionEmpty => '以前の版はありません';
+
+  @override
+  String get wsApprove => '変更を反映';
+
+  @override
+  String get wsReject => '却下';
+
+  @override
+  String get wsOriginal => '元の会話は残ります';
+
+  @override
+  String get wsStopAsk => '執筆を一時停止して切り替えますか？';
+
+  @override
+  String get wsReading => '本文を開く';
+
+  @override
+  String get wsQuoteHint => '参照資料をもとに続けてください。';
+
+  @override
+  String get wsHistoryBusy => '執筆を一時停止してから切り替えてください。';
+
+  @override
+  String get wsSwitch => '一時停止して切り替え';
+
+  @override
+  String get wsMe => 'あなた';
+
+  @override
+  String get wsToolBatch => '作業記録';
+
+  @override
+  String wsReadChapters(int chapters, int count) {
+    return '$chapters 章の本文を $count 箇所参照';
+  }
+
+  @override
+  String wsReadCount(int files, int count) {
+    return '$files ファイル、$count 箇所を参照';
+  }
+
+  @override
+  String wsToolFailed(int count) {
+    return '$count 件失敗';
+  }
+
+  @override
+  String get wsToolRunning => '処理中';
+
+  @override
+  String get wsToolStatus => '原稿の状態を確認';
+
+  @override
+  String get wsToolToc => '目次を参照';
+
+  @override
+  String get wsToolPrep => '資料を準備';
+
+  @override
+  String get wsToolRead => '本文を参照';
+
+  @override
+  String get wsToolSearch => '原稿と索引を検索';
+
+  @override
+  String get wsToolCheck => '原稿を検査';
+
+  @override
+  String get wsToolIndex => '索引を更新';
+
+  @override
+  String get wsToolPatch => '索引を修正';
+
+  @override
+  String get wsToolWrite => 'ファイルを書き込む';
+
+  @override
+  String get wsToolEdit => '原稿を修正';
+
+  @override
+  String get wsToolOrganize => '作業領域を整理';
+
+  @override
+  String get wsToolExport => '作品を書き出す';
+
+  @override
+  String get wsToolAsk => '資料担当に依頼';
+
+  @override
+  String get wsToolAudit => '整合性を確認';
+
+  @override
+  String get wsToolReceipt => '資料担当の回答';
+
+  @override
+  String get wsAuthor => '執筆者';
+
+  @override
+  String get writing_map => 'ワークスペースマップ';
+
+  @override
+  String get writing_resources => '資料';
+
+  @override
+  String get writing_body => '本文';
+
+  @override
+  String writing_chapters(String count) {
+    return '全$count章';
+  }
+
+  @override
+  String writing_chars(String count) {
+    return '$count文字';
+  }
+
+  @override
+  String writing_largeChars(String count) {
+    return '$count万文字';
+  }
+
+  @override
+  String get writing_begin => 'どこから書き始めますか？';
+
+  @override
+  String get writing_continue => '続きを相談する…';
+
+  @override
+  String get writing_writeError => '保存に失敗しました';
+
+  @override
+  String get writing_mountNotice =>
+      'Markdown フォルダーの接続時は読み取りのみで、プロジェクト設定は別に保存されます。本文の直接編集は元のファイルに自動保存され、修正を適用すると対象の章が更新されます。';
+
+  @override
+  String get writing_restoreRegistry => '元の一覧をバックアップしてコピーから復元…';
+
+  @override
+  String get writing_registryReadFailed =>
+      'プロジェクト一覧を読み込めません。保存を停止しました。registry.json をバックアップして修復し、再試行してください。';
+
+  @override
+  String get writing_compareDraft => '原稿を比較';
+
+  @override
+  String get writing_diskVersion => 'ディスク上の原稿';
+
+  @override
+  String get writing_localDraft => '編集中の原稿';
+
+  @override
+  String get writing_reloadAfterCopy => 'コピーを残して再読み込み';
+
+  @override
+  String get textStudio_backupUnreadable => '破損ファイルをバックアップ';
+
+  @override
+  String get textStudio_writeFailed => '保存できません。空き容量とファイルの権限を確認してから再試行してください。';
+
+  @override
+  String get textStudio_retryScope => '入力済みの内容を残して直前のリクエストを再試行します。';
+
+  @override
+  String get writing_recoverySaved => '変更のコピーを保存しました';
+
+  @override
+  String get textStudio_storageReadFailed =>
+      '次のファイルを読み込めないため保存を停止しました。バックアップして修復し、再読み込みしてください。';
+
+  @override
+  String get textStudio_unsaved => '未保存';
 
   @override
   String get textStudio_importLorebook => '.lorebook 読込';
@@ -20795,6 +24637,26 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_startFromScenario => 'このシナリオで開始';
+
+  @override
+  String get textStudio_storyReadFailed =>
+      '物語ライブラリを読み込めないため保存を停止しました。stories.json をバックアップして修復してから再試行してください。';
+
+  @override
+  String get writing_fileChanged => 'ファイルが変更されたため上書きしませんでした。現在の内容を確認してください。';
+
+  @override
+  String get writing_invalidUtf8 =>
+      'UTF-8 として読めないため書き込みませんでした。コピーで文字コードを確認してください。';
+
+  @override
+  String get writing_readOnly => '相談モードではプロジェクトファイルは読み取り専用です。';
+
+  @override
+  String get writing_revisionExpired => '原稿は保持されています。内容を確認し、修正案を再作成してください。';
+
+  @override
+  String get writing_saveFailed => '保存できません。ファイルと書き込み権限を確認してください。';
 
   @override
   String get textStudio_missingTokenError =>
@@ -20884,23 +24746,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_widthWide => '広';
 
   @override
-  String get textStudio_viewLargeImage => '拡大表示';
-
-  @override
-  String get textStudio_redrawInImage => '再描画';
-
-  @override
-  String get textStudio_loreLibraryTitle => '物語設定庫';
-
-  @override
-  String get textStudio_loreHitCurrentStory => '現在の物語で発動';
-
-  @override
   String get textStudio_presetsPageTitle => 'シナリオとエンジンプリセット';
-
-  @override
-  String get textStudio_presetsPageSubtitle =>
-      'デュアルエンジン対応の開始シナリオと、エンジン別のスタイル・サンプリングプリセットを管理';
 
   @override
   String get textStudio_presetDefaultBadge => '標準';
@@ -20918,9 +24764,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get textStudio_presetCreativeDesc =>
       '発想の飛躍と意外な展開を強化し、自由探索やファンタジー創作に向きます。';
-
-  @override
-  String get textStudio_scenariosSectionTitle => 'クイック開始シナリオ（クリックでローカル物語を作成）';
 
   @override
   String get textStudio_refreshSuggestions => '現在の展開に合わせて候補を更新';
@@ -21096,7 +24939,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_noThirdPartyModelsHint =>
-      'サードパーティモデルが未設定です。設定 → モデルとプロバイダーから追加してください';
+      '「設定 → モデルと API」で外部モデルを追加してください。';
 
   @override
   String get textStudio_suggestionsConfigTitle => '行動候補（グローバル）';
@@ -21112,31 +24955,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_suggestionsEffortLowest => '利用可能な最小レベル';
-
-  @override
-  String get textStudio_codexSharedSection => '世界と設定パック';
-
-  @override
-  String get textStudio_codexGroupName => '設定パック名';
-
-  @override
-  String get textStudio_codexGroupDesc => '説明（任意）';
-
-  @override
-  String get textStudio_codexOpenWorkbench => '物語工房で開く';
-
-  @override
-  String get textStudio_codexMoveToGroup => '所属を移動';
-
-  @override
-  String get textStudio_codexMountSharedGroups => 'マウント中の設定パック';
-
-  @override
-  String get textStudio_codexEmptyGroup =>
-      'このパックにはまだロアブックがありません。右上の「+ 項目追加」から作成してください。';
-
-  @override
-  String get textStudio_codexStoryDossier => '物語設定ファイル';
 
   @override
   String get textStudio_keepThinkingToggle => '思考履歴を保持';
@@ -21346,9 +25164,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get textStudio_presetNaiSectionDesc =>
       'NovelAI 公式モデルの Temperature・Top P・最大出力長を管理';
-
-  @override
-  String get textStudio_presetMatchActive => '現在の物語に適用可';
 
   @override
   String get textStudio_presetCrossEngineGuard => '別エンジンのため閲覧・編集のみ';
@@ -21566,4 +25381,309 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_enableStageFx => '演出エフェクト';
+
+  @override
+  String get ag_sloganImageWork =>
+      '光の位置を考えています…\n少し引いて構図を見ています…\n色を試しています…\nカメラの位置を検討中…\n奥行きを考えています…\n視線の先を探しています…\n逆光を想像しています…\n画角を選んでいます…';
+
+  @override
+  String get ag_sloganAuthor =>
+      '言葉を選んでいます…\n人物の動機を考えています…\n心の中で読んでいます…\n口調を思い描いています…\n文のリズムを探っています…\n余白を考えています…\n響き合う箇所を探しています…\n書き出しを考えています…';
+
+  @override
+  String get ag_sloganArchivist =>
+      '時系列を整理しています…\n過去の記録をたどっています…\n手がかりを並べています…\n細部を照合しています…\n噂と事実を分けています…\n出典をたどっています…\n居合わせた人物を確認中…\n手がかりを分類中…';
+
+  @override
+  String get ag_sloganDesigner =>
+      'ルールを検討中…\n分岐を整理しています…\nプレイヤーの視点で…\n選ぶ楽しさを考えています…\n最初の一手を想像中…\n反応のタイミングを検討中…\n別の道を考えています…\n仕組みをつないでいます…';
+
+  @override
+  String get ag_sloganGm =>
+      '世界が応えようとしています…\n次の幕が上がります…\n遠くにこだまが…\n運命が筆を取ります…\n時がひとつ進みました…\n物語の次のページへ…\n幕が揺れます…\n風向きが変わりました…';
+
+  @override
+  String get tips_writing_guide_1 => '作品を選ぶ前でも作業スペースで設定を相談できます。';
+
+  @override
+  String get tips_writing_guide_2 => '残したい表現はメモに控え、あとで執筆担当に照合を頼めます。';
+
+  @override
+  String get tips_writing_guide_3 => '入力欄のリングからコンテキスト使用量と自動圧縮の設定を確認できます。';
+
+  @override
+  String get tips_writing_trick_1 => '言えないひと言を、しぐさに置き換えてみましょう。';
+
+  @override
+  String get tips_writing_trick_2 => '次の章に迷ったら、先延ばしにできない決断を一つ。';
+
+  @override
+  String get tips_writing_trick_3 => '設定を変える前に、資料担当に前後の原文を並べてもらいましょう。';
+
+  @override
+  String get tips_reading_guide_1 => '用紙を変えると目次としおりも同じ色合いになります。';
+
+  @override
+  String get tips_reading_guide_2 => '目次で章の名前を検索して、読みたい章に移動できます。';
+
+  @override
+  String get tips_reading_guide_3 => '本棚には公開した版が並びます。改稿後は新版を本棚へ。';
+
+  @override
+  String get tips_reading_trick_1 => '一週間後、初めての読者になったつもりで冒頭を読んでみましょう。';
+
+  @override
+  String get tips_reading_trick_2 => '直したい箇所にしおりを挟み、章末まで読んでから戻りましょう。';
+
+  @override
+  String get tips_reading_trick_3 => '会話を声に出すと、どこで間を取るか耳が教えてくれます。';
+
+  @override
+  String get tips_workshop_guide_1 => '制作画面とプレイ画面では、同じ店でも別の情報を表示できます。';
+
+  @override
+  String get tips_workshop_guide_2 => '工房は白紙から。必要な画面を設計担当に頼めます。';
+
+  @override
+  String get tips_workshop_guide_3 => '設計担当に必要な素材を挙げてもらい、選んだ絵を各枠へ。';
+
+  @override
+  String get tips_workshop_trick_1 => '大陸の経済を考える前に、まずは小さな店を一軒。';
+
+  @override
+  String get tips_workshop_trick_2 => 'ルールを一つ増やすたび、試遊で意外な一手を試してみましょう。';
+
+  @override
+  String get tips_workshop_trick_3 => '同じ扉に着いても、向こうの人は選択を覚えているかもしれません。';
+
+  @override
+  String get tips_adventure_guide_1 => '標準RPは一文から。キャラクターや世界設定は必要なときに。';
+
+  @override
+  String get tips_adventure_guide_2 => '冒険中もサイドパネルで世界設定を確認できます。';
+
+  @override
+  String get tips_adventure_guide_3 => '冒険の入力欄で Tab を押すと行動や会話に切り替わります。';
+
+  @override
+  String get tips_adventure_trick_1 => '後悔しそうな決断の直前は、絶好のセーブ時です。';
+
+  @override
+  String get tips_adventure_trick_2 => 'セーブにそのときの疑問を一言。時刻より頼りになるかもしれません。';
+
+  @override
+  String get tips_adventure_trick_3 => '同じ道をもう一度。今度は黙ってみるのも一手です。';
+
+  @override
+  String get tips_agent_guide_1 => 'ローカルツールを使える外部エージェントに引き継ぎ手順をコピーできます。';
+
+  @override
+  String get tips_agent_guide_2 => '作業の経過を開くとツールの結果を確認できます。';
+
+  @override
+  String get tips_agent_guide_3 => '原稿の相談だけなら、書き込みモードを読み取り専用にできます。';
+
+  @override
+  String get tips_agent_trick_1 => '欲しい成果を先に伝え、手順はエージェントに任せてみましょう。';
+
+  @override
+  String get tips_agent_trick_2 => 'そのまま残したい箇所を先に伝えると、やり取りが減ります。';
+
+  @override
+  String get tips_agent_trick_3 => '好きな例を一つ挙げ、理由も一言添えてみましょう。';
+
+  @override
+  String get tips_note => '余白';
+
+  @override
+  String get tips_note_game => 'ゲームが棚に並びました。誰かがこの世界に足を踏み入れられます。';
+
+  @override
+  String get tips_note_book => '本棚に一冊増えました。この本もかつては白紙でした。';
+
+  @override
+  String get tips_note_chapter => '最初の一行から、この世界の歴史が始まります。';
+
+  @override
+  String get tips_note_words1 => '一万字。あの思いつきが小さな一冊になりました。';
+
+  @override
+  String get tips_note_words2 => '十万字。最初の一文を覚えていますか？';
+
+  @override
+  String get tips_note_words3 => '百万字。物語のために本棚を丸ごと一つ。';
+
+  @override
+  String get tips_note_images1 => '百枚。壁一面に並べたい瞬間です。';
+
+  @override
+  String get tips_note_images2 => '千枚。一冊にしたら、背表紙はどれほど厚くなるでしょう。';
+
+  @override
+  String get tips_note_images3 => '一万枚。全部飾るなら、とても長い回廊が必要ですね。';
+
+  @override
+  String get tips_note_seed => 'また会ったね、この数字。';
+
+  @override
+  String get tips_note_batch => '小さな個展が開けそう。';
+
+  @override
+  String get tips_note_year => '同じ日が巡ってきました。今年の創作に一ページ。';
+
+  @override
+  String get tips_note_month => 'お久しぶりです。窓際の席は空いています。';
+
+  @override
+  String get tips_note_week => 'おかえりなさい。少し離れると新しい細部が見えるかも。';
+
+  @override
+  String get tips_note_january => '新年の真っ白な一枚を、あなたに。';
+
+  @override
+  String get tips_note_again => '扉は開けておきましょうか。';
+
+  @override
+  String get tips_note_night => '夜更けの一文の判断は朝に。';
+
+  @override
+  String get tips_note_early => '夜明けの紙に、まだ少し青が残っています。';
+
+  @override
+  String get tips_note_tea => '午後の光が本の背に届きました。';
+
+  @override
+  String get tips_story_1 => '窓辺に宛先のない手紙。';
+
+  @override
+  String get tips_story_2 => '手紙の中には白い切符が一枚。';
+
+  @override
+  String get tips_story_3 => '切符の裏に「明日」の文字。';
+
+  @override
+  String get tips_story_4 => '昨夜、星がインクに落ちました。';
+
+  @override
+  String get tips_story_5 => 'あのインク、句点が光ります。';
+
+  @override
+  String get tips_story_6 => '光る句点を結ぶと、川に。';
+
+  @override
+  String get tips_story_7 => 'ページの間に鍵が一本。';
+
+  @override
+  String get tips_story_8 => 'どの扉も鍵が合いません。';
+
+  @override
+  String get tips_story_9 => '鍵が回りました。鍵穴は表紙に。';
+
+  @override
+  String get tips_story_10 => 'グラスの中に海を描いた人がいます。';
+
+  @override
+  String get tips_story_11 => '夜になるとグラスが満ち潮に。';
+
+  @override
+  String get tips_story_12 => '今朝、縁に小舟が一隻。';
+
+  @override
+  String get tips_story_13 => '日曜の後に新しい曜日が。';
+
+  @override
+  String get tips_story_14 => 'その曜日の予定は空白です。';
+
+  @override
+  String get tips_story_15 => 'その日を折って、ポケットへ。';
+
+  @override
+  String get tips_story_16 => '昨日、遠い山に灯はありませんでした。';
+
+  @override
+  String get tips_story_17 => '山の灯が二度またたき、待っています。';
+
+  @override
+  String get tips_story_18 => '二度返すと、谷じゅうに灯が。';
+
+  @override
+  String get tips_story_19 => '砂時計の最後の一粒が宙に。';
+
+  @override
+  String get tips_story_20 => '砂を待つ間にお茶を一杯。';
+
+  @override
+  String get tips_story_21 => 'お茶が冷めると、砂は上へ。';
+
+  @override
+  String get tips_story_22 => '地図の中に落ち葉が一枚。';
+
+  @override
+  String get tips_story_23 => '葉脈が山道になりました。';
+
+  @override
+  String get tips_story_24 => '道の先には秋がまるごと。';
+
+  @override
+  String get tips_story_25 => '風鈴の音が一つ足りません。';
+
+  @override
+  String get tips_story_26 => '消えた音はピアノの黒鍵に。';
+
+  @override
+  String get tips_story_27 => '黒鍵を押すと、夏の風。';
+
+  @override
+  String get tips_story_28 => '旅に備えて鉛筆は先をとがらせました。';
+
+  @override
+  String get tips_story_29 => '鉛筆の後ろには細い線。';
+
+  @override
+  String get tips_story_30 => '出発点に戻ると、紙に島が一つ。';
+
+  @override
+  String get tips_story_31 => '窓と同じ大きさの雲が一つ。';
+
+  @override
+  String get tips_story_32 => '雲をどけると、もう一つの窓。';
+
+  @override
+  String get tips_story_33 => '向こうでも誰かが雲を動かしています。';
+
+  @override
+  String get tips_story_34 => '机の端に立ったままの硬貨。';
+
+  @override
+  String get tips_story_35 => '硬貨の縁に小さな番地の列。';
+
+  @override
+  String get tips_story_36 => '硬貨をノックすると、中から足音が。';
+
+  @override
+  String get tips_story_37 => '夢の続きを窓辺に干しました。';
+
+  @override
+  String get tips_story_38 => '雨で夢が少しにじみました。';
+
+  @override
+  String get tips_story_39 => '乾いた夢に、結末が二つ。';
+
+  @override
+  String get tips_story_40 => '余白に読点を一粒まきました。';
+
+  @override
+  String get tips_story_41 => '読点からかぎ括弧の双葉が。';
+
+  @override
+  String get tips_story_42 => '括弧が咲いて「おはよう」と一言。';
+
+  @override
+  String get tips_story_43 => '海辺の郵便局に空き瓶が届きました。';
+
+  @override
+  String get tips_story_44 => '瓶の中に短い静けさ。';
+
+  @override
+  String get tips_story_45 => '栓を抜くと、三秒だけ波音が消えました。';
 }

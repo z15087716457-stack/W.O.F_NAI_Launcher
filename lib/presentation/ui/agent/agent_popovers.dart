@@ -524,31 +524,32 @@ class _AgentChatsPopoverState extends State<AgentChatsPopover> {
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: c.line)),
+              if (!d.projectBound)
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(color: c.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      AgentButton(
+                        key: const Key('agent-new-workspace'),
+                        label: l.ag_chatsNewWorkspace,
+                        glyph: AgentGlyphs.plus,
+                        style: AgentButtonStyle.ghost,
+                        height: 26,
+                        onPressed: () {
+                          widget.onClose();
+                          s.rename(
+                            title: l.ag_chatsNewWorkspace,
+                            value: '',
+                            save: a.onCreateWorkspace,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    AgentButton(
-                      key: const Key('agent-new-workspace'),
-                      label: l.ag_chatsNewWorkspace,
-                      glyph: AgentGlyphs.plus,
-                      style: AgentButtonStyle.ghost,
-                      height: 26,
-                      onPressed: () {
-                        widget.onClose();
-                        s.rename(
-                          title: l.ag_chatsNewWorkspace,
-                          value: '',
-                          save: a.onCreateWorkspace,
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),

@@ -179,6 +179,7 @@ class BlocksToolbar extends StatelessWidget {
                           child: KeyedSubtree(
                             key: const Key('blocks-search'),
                             child: UiSearchField(
+                              showSlashHint: true,
                               key: ValueKey(d.scope),
                               value: d.query,
                               hint: l10n.blocks_searchLibrary,

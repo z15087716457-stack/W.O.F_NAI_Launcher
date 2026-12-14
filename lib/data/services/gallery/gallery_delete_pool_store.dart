@@ -3,171 +3,160 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:synchronized/synchronized.dart';
 
 import '../../../core/constants/storage_keys.dart';
 import '../../../core/utils/gallery_path_utils.dart';
 
-/// 本地画廊删除池的 SharedPreferences 持久化。
-///
-/// 删除动作不再物理删文件：DB 立即软删标记（is_deleted=1）+ 路径入池，
-/// 图从内存列表即时消失；实际文件在下次启动时由启动清理步骤逐条物理删除。
-///
-/// 池只是 DB 软删标记的「磁盘延迟」——会话内一切以 DB is_deleted 为准
-/// （文件列表/扫描器都按 DB 排除），池只负责让启动清理知道删哪些文件。
-///
-/// 独立小类以便单元测试（测试用 `SharedPreferences.setMockInitialValues`）。
+/// DB 管理图库可见性，删除池保留入池时的文件特征，供重启与手动清理复核。
 class GalleryDeletePoolStore {
   const GalleryDeletePoolStore();
 
   static final _changes = StreamController<void>.broadcast();
-
+  static final _lock = Lock();
   Stream<void> get changes => _changes.stream;
 
-  /// Pending deletions follow a native directory move; otherwise a later
-  /// scan can resurrect the deleted image at its new path.
+  static String _stamp(FileStat stat) =>
+      '${stat.size}:${stat.modified.microsecondsSinceEpoch}';
+
+  /// 旧版只有路径，仍可恢复，但不能据此删除当前磁盘上的文件。
+  Future<Map<String, String?>> _read() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(StorageKeys.galleryDeletePool);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final data = jsonDecode(raw);
+      if (data is List) {
+        return {for (final path in data.whereType<String>()) path: null};
+      }
+      if (data is Map<String, dynamic>) {
+        return {
+          for (final entry in data.entries)
+            entry.key: entry.value is String ? entry.value as String : null,
+        };
+      }
+    } on FormatException {
+      // 无法还原意图时不执行清理。
+    }
+    return {};
+  }
+
+  Future<void> _save(Map<String, String?> entries) async {
+    final prefs = await SharedPreferences.getInstance();
+    // SharedPreferences 会先改内存缓存。持久化被拒绝时不能让缓存继续参与清理。
+    try {
+      if (!await prefs.setString(StorageKeys.galleryDeletePool, jsonEncode(entries))) {
+        throw StateError('Failed to persist gallery delete pool');
+      }
+    } catch (_) {
+      await prefs.reload();
+      rethrow;
+    }
+    _changes.add(null);
+  }
+
+  Future<List<String>> load() async => (await _read()).keys.toList();
+
   Future<void> relocateDirectory(
     String oldRoot,
     String newRoot, {
     Map<String, String> aliases = const {},
-  }) async {
-    final current = await load();
+  }) => _lock.synchronized(() async {
+    final current = await _read();
     final mappings = {...aliases, oldRoot: newRoot};
-    final updated = current
-        .map((path) {
-          final mapping = mappings.entries
-              .where((entry) => galleryPathIsWithin(entry.key, path))
-              .firstOrNull;
-          if (mapping == null) return path;
-          final normalizedRoot = normalizeGalleryFilePath(
-            mapping.key,
-          ).replaceAll(RegExp(r'[\\/]+$'), '');
-          final relative = normalizeGalleryFilePath(path)
-              .substring(normalizedRoot.length)
-              .replaceFirst(RegExp(r'^[\\/]+'), '');
-          return '${mapping.value}${Platform.pathSeparator}$relative';
-        })
-        .toSet()
-        .toList();
-    if (jsonEncode(current) == jsonEncode(updated)) return;
-    final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setString(
-      StorageKeys.galleryDeletePool,
-      jsonEncode(updated),
-    )) {
-      throw StateError('Failed to relocate gallery delete pool');
-    }
-    _changes.add(null);
-  }
-
-  /// 读取删除池路径列表；无记录或解析失败时返回空表。
-  Future<List<String>> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(StorageKeys.galleryDeletePool);
-    if (raw == null || raw.isEmpty) return const [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is List) {
-        return decoded.whereType<String>().toList(growable: false);
+    final updated = <String, String?>{};
+    var changed = false;
+    for (final entry in current.entries) {
+      var path = entry.key;
+      for (final mapping in mappings.entries) {
+        if (!galleryPathIsWithin(mapping.key, path)) continue;
+        final root = normalizeGalleryFilePath(
+          mapping.key,
+        ).replaceAll(RegExp(r'[\\/]+$'), '');
+        final relative = normalizeGalleryFilePath(
+          path,
+        ).substring(root.length).replaceFirst(RegExp(r'^[\\/]+'), '');
+        path = '${mapping.value}${Platform.pathSeparator}$relative';
+        changed = true;
+        break;
       }
-    } catch (_) {
-      // 数据损坏按空池处理，避免启动清理失败
+      updated[path] = entry.value;
     }
-    return const [];
-  }
+    if (changed) await _save(updated);
+  });
 
-  /// 追加路径（按原样去重合并，不归一化——删除/撤销按同一串路径往返）。
-  Future<void> addAll(List<String> paths) async {
+  Future<void> addAll(List<String> paths) => _lock.synchronized(() async {
     if (paths.isEmpty) return;
-    final prefs = await SharedPreferences.getInstance();
-    final current = await load();
-    final seen = <String>{...current};
-    final merged = List<String>.of(current);
+    final entries = await _read();
     for (final path in paths) {
-      if (seen.add(path)) merged.add(path);
+      if (entries.containsKey(path)) continue;
+      final stat = await FileStat.stat(path);
+      entries[path] = stat.type == FileSystemEntityType.file
+          ? _stamp(stat)
+          : null;
     }
-    if (!await prefs.setString(
-      StorageKeys.galleryDeletePool,
-      jsonEncode(merged),
-    )) {
-      throw StateError('Failed to persist gallery delete pool');
-    }
-    _changes.add(null);
-  }
+    await _save(entries);
+  });
 
-  /// 移除路径（幂等；路径不在池中时无操作）。
-  Future<List<String>> removeAll(List<String> paths) async {
-    if (paths.isEmpty) return const [];
-    final prefs = await SharedPreferences.getInstance();
-    final current = await load();
-    final targets = paths.toSet();
-    final removed = current.where(targets.contains).toList();
-    if (removed.isEmpty) return const [];
-    final remaining = current
-        .where((path) => !targets.contains(path))
-        .toList(growable: false);
-    if (!await prefs.setString(
-      StorageKeys.galleryDeletePool,
-      jsonEncode(remaining),
-    )) {
-      throw StateError('Failed to persist gallery delete pool removal');
-    }
-    _changes.add(null);
-    return removed;
-  }
+  Future<List<String>> removeAll(List<String> paths) => _remove(paths, null);
 
-  /// Restore must stop durable startup cleanup before exposing an index row.
+  Future<List<String>> _remove(
+    List<String> paths,
+    Future<void> Function()? restoreIndex,
+  ) => _lock.synchronized(() async {
+    final entries = await _read();
+    final before = Map.of(entries);
+    final removed = paths.where(entries.containsKey).toSet();
+    if (removed.isNotEmpty) {
+      entries.removeWhere((path, _) => removed.contains(path));
+      await _save(entries);
+    }
+    if (restoreIndex != null) {
+      try {
+        await restoreIndex();
+      } catch (_) {
+        if (removed.isNotEmpty) await _save(before);
+        rethrow;
+      }
+    }
+    return removed.toList();
+  });
+
   Future<void> restore(
     List<String> paths,
     Future<void> Function() restoreIndex,
   ) async {
-    final removed = await removeAll(paths);
-    try {
-      await restoreIndex();
-    } catch (_) {
-      await addAll(removed);
-      rethrow;
-    }
+    await _remove(paths, restoreIndex);
   }
 
-  /// 清空删除池（物理文件不受影响）。
-  Future<void> clear() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (await prefs.remove(StorageKeys.galleryDeletePool)) _changes.add(null);
-  }
+  Future<void> clear() => _lock.synchronized(() => _save({}));
 
-  /// 启动清理：逐条物理删除池内文件。
-  ///
-  /// - 文件不存在 = 成功（目标已消失，无需删除）
-  /// - 删除失败（如文件被占用/权限不足）= 保留在池中，下次启动再试
-  /// - 成功的路径从池中移除
-  ///
-  /// 返回本次成功清理的文件数。
-  Future<int> cleanupPendingFiles() async {
-    final paths = await load();
-    if (paths.isEmpty) return 0;
+  Future<int> cleanupPendingFiles() async => (await purge()).length;
 
-    var deletedCount = 0;
-    final remaining = <String>[];
-    for (final path in paths) {
-      try {
-        final file = File(path);
-        if (await file.exists()) {
-          await file.delete();
+  /// 路径被复用或文件不可用时保留池项，用户仍可恢复并检查。
+  Future<List<String>> purge([List<String>? paths]) =>
+      _lock.synchronized(() async {
+        final entries = await _read();
+        final removed = <String>[];
+        for (final path in paths?.toSet() ?? entries.keys.toSet()) {
+          if (!entries.containsKey(path)) continue;
+          final file = File(path);
+          try {
+            final stat = await file.stat();
+            if (stat.type != FileSystemEntityType.notFound) {
+              if (stat.type != FileSystemEntityType.file ||
+                  _stamp(stat) != entries[path]) {
+                continue;
+              }
+              await file.delete();
+            }
+            entries.remove(path);
+            removed.add(path);
+          } on FileSystemException {
+            continue;
+          }
         }
-        deletedCount++;
-      } catch (e) {
-        remaining.add(path);
-      }
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    final saved = remaining.isEmpty
-        ? await prefs.remove(StorageKeys.galleryDeletePool)
-        : await prefs.setString(
-            StorageKeys.galleryDeletePool,
-            jsonEncode(remaining),
-          );
-    if (saved) _changes.add(null);
-    return deletedCount;
-  }
+        if (removed.isNotEmpty) await _save(entries);
+        return removed;
+      });
 }

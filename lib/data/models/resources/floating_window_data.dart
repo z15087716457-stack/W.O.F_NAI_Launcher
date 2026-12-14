@@ -2,9 +2,9 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../presentation/ui/kit/ui_resource_kind.dart';
+import 'ui_resource_kind.dart';
 
-export '../../../presentation/ui/kit/ui_resource_kind.dart';
+export 'ui_resource_kind.dart';
 
 @immutable
 class FloatingResourceScope {

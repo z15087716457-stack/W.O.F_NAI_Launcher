@@ -329,16 +329,21 @@ void main() {
 
   group('TextStudioController foreground proactive scheduler', () {
     late Directory tempDir;
+    late TextStudioStorageService storage;
     late _ProactiveFakePiBridge fakeBridge;
     late DateTime fakeNow;
     late TextStudioController controller;
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('proactive_world_test_');
+      final root = await Directory.systemTemp.createTemp(
+        'proactive_world_test_',
+      );
+      tempDir = root;
+      storage = TextStudioStorageService(rootDirProvider: () async => root);
       fakeBridge = _ProactiveFakePiBridge();
       fakeNow = DateTime(2026, 12, 9, 21, 0, 0);
       controller = TextStudioController(
-        storage: TextStudioStorageService(rootDirProvider: () async => tempDir),
+        storage: storage,
         api: NaiTextGenerationApiService(
           dio: Dio(),
           readNaiAccessToken: () async => null,
@@ -369,7 +374,7 @@ void main() {
 
     tearDown(() async {
       controller.dispose();
-      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await storage.flush();
       try {
         if (await tempDir.exists()) {
           await tempDir.delete(recursive: true);
