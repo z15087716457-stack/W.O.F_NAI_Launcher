@@ -17,6 +17,7 @@ import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_commands
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_quick_messages.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_controller.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_provider.dart';
+import 'package:nai_launcher/presentation/providers/tips_provider.dart';
 import 'package:nai_launcher/presentation/themes/app_theme.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_panel.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent/agent_wiring.dart';
@@ -228,6 +229,7 @@ class AgentWiringHarness {
     await c.updateSettings({'providerId': 'local', 'modelId': 'model'});
     container = ProviderContainer(
       overrides: [
+        tipJournalProvider.overrideWithValue(TipJournal()),
         naiAgentControllerProvider.overrideWith((_) => c),
         naiAgentWorkspaceStoreProvider.overrideWithValue(c.store),
         naiAgentNativeDragEnabledProvider.overrideWithValue(false),
