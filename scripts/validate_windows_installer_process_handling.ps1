@@ -306,6 +306,11 @@ try {
   # install into the explicit directory, even when the path contains spaces.
   $updateDir = Join-Path $tempRoot 'update install'
   [void](New-Item -ItemType Directory -Path $updateDir)
+  $protectedData = @('user-data', 'agent-data', 'text-agent-data', 'writing-studio-data', '.studio-data-backup-fixture')
+  foreach ($folder in $protectedData) {
+    $dataDir = New-Item -ItemType Directory -Path (Join-Path $updateDir $folder)
+    [IO.File]::WriteAllText((Join-Path $dataDir.FullName 'state.txt'), $folder)
+  }
   $updateExe = Join-Path $updateDir $appName
   Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\whoami.exe') -Destination $updateExe
   $updateProcess = Start-Process -FilePath $normalInstaller `
@@ -320,7 +325,16 @@ try {
     throw 'The visible update did not replace the program in its original directory.'
   }
 
-  Write-Host 'Windows installer process isolation, lock-probe, payload-write failure, retry and visible update checks passed.'
+  $exit = Invoke-SilentExecutable -Path (Join-Path $updateDir 'Uninstall.exe')
+  if ($exit -ne 0 -or (Test-Path -LiteralPath $updateExe)) {
+    throw 'The test uninstaller failed to remove the updated program.'
+  }
+  foreach ($folder in $protectedData) {
+    if ([IO.File]::ReadAllText((Join-Path $updateDir "$folder/state.txt")) -cne $folder) {
+      throw "Update or uninstall modified private state in $folder."
+    }
+  }
+  Write-Host 'Windows installer process isolation, lock-probe, payload-write failure, retry, visible update and private data preservation checks passed.'
 } finally {
   foreach ($process in $script:StartedProcesses) {
     try {

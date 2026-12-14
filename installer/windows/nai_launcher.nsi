@@ -397,7 +397,7 @@ Section "${APP_NAME}" SecMain
   SetOverwrite on
   ClearErrors
   SetOutPath "$INSTDIR"
-  File /r /x user-data /x agent-data /x nai_launcher.exe.WebView2 /x .studio-data-* "${SOURCE_DIR}\*.*"
+  File /r /x user-data /x agent-data /x text-agent-data /x writing-studio-data /x nai_launcher.exe.WebView2 /x .studio-data-* "${SOURCE_DIR}\*.*"
   IfErrors payload_write_failed
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -476,6 +476,8 @@ uninstall_program_files:
   StrCmp $1 ".." uninstall_program_files_next
   StrCmp $1 "user-data" uninstall_program_files_next
   StrCmp $1 "agent-data" uninstall_program_files_next
+  StrCmp $1 "text-agent-data" uninstall_program_files_next
+  StrCmp $1 "writing-studio-data" uninstall_program_files_next
   StrCmp $1 "nai_launcher.exe.WebView2" uninstall_program_files_next
   StrCpy $2 $1 13
   StrCmp $2 ".studio-data-" uninstall_program_files_next

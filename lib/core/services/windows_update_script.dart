@@ -127,12 +127,17 @@ try {
 \$ScriptPath = \$MyInvocation.MyCommand.Path
 \$OldAppMoved = \$false
 
+function Get-ProtectedApplicationData {
+  param([string]\$Root)
+  Get-ChildItem -LiteralPath \$Root -Directory -Force | Where-Object {
+    \$_.Name -in @('user-data', 'agent-data', 'text-agent-data', 'writing-studio-data', 'nai_launcher.exe.WebView2') -or
+    \$_.Name.StartsWith('.studio-data-')
+  }
+}
+
 function Move-ProtectedApplicationData {
   param([string]\$From, [string]\$To)
-  Get-ChildItem -LiteralPath \$From -Directory -Force | Where-Object {
-    \$_.Name -in @('user-data', 'agent-data', 'nai_launcher.exe.WebView2') -or
-    \$_.Name.StartsWith('.studio-data-backup-')
-  } | ForEach-Object {
+  Get-ProtectedApplicationData -Root \$From | ForEach-Object {
     \$Destination = Join-Path \$To \$_.Name
     if (Test-Path -LiteralPath \$Destination) {
       throw 'An update package must not contain private application data.'
@@ -167,10 +172,7 @@ try {
   if (!(Test-Path -LiteralPath (Join-Path \$SourceDir \$ExeName))) {
     throw 'The extracted update does not contain the application executable.'
   }
-  if (@(Get-ChildItem -LiteralPath \$SourceDir -Directory -Force | Where-Object {
-    \$_.Name -in @('user-data', 'agent-data', 'nai_launcher.exe.WebView2') -or
-    \$_.Name.StartsWith('.studio-data-backup-')
-  }).Count -gt 0) {
+  if (@(Get-ProtectedApplicationData -Root \$SourceDir).Count -gt 0) {
     throw 'An update package must not contain private application data.'
   }
 

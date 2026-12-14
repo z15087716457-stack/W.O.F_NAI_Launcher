@@ -6,7 +6,13 @@ import 'package:nai_launcher/core/services/windows_update_script.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
-  for (final scenario in ['success', 'rollback', 'private-package']) {
+  const privateFolders = [
+    'user-data',
+    'agent-data',
+    'text-agent-data',
+    'writing-studio-data',
+  ];
+  for (final scenario in ['success', 'rollback', ...privateFolders]) {
     test('adjacent application data survives update: $scenario', () async {
       final root = await Directory.systemTemp.createTemp(
         'adjacent-update-test-',
@@ -27,14 +33,20 @@ void main() {
         await write(app, 'nai_launcher.exe', 'old program');
         await write(app, 'user-data/draft.txt', 'original draft');
         await write(app, 'agent-data/chat.txt', 'agent session');
+        await write(app, 'text-agent-data/sessions/one.json', 'text session');
+        await write(app, 'writing-studio-data/trees/book.json', 'chapter tree');
         await write(
           app,
           '.studio-data-backup-fixture/backup.txt',
           'backup data',
         );
         await write(source, 'nai_launcher.exe', 'new program');
-        if (scenario == 'private-package') {
-          await write(source, 'user-data/draft.txt', 'publisher private data');
+        if (privateFolders.contains(scenario)) {
+          await write(
+            source,
+            '$scenario/private.txt',
+            'publisher private data',
+          );
         }
         final zip = p.join(root.path, 'update.zip');
         final packed = await Process.run(
@@ -72,6 +84,7 @@ function Start-Process {
   $script:MockStarts++
   if ($env:STUDIO_SCENARIO -eq 'rollback' -and $script:MockStarts -eq 1) {
     [IO.File]::WriteAllText((Join-Path $env:STUDIO_APP 'user-data/draft.txt'), 'newest draft')
+    [IO.File]::WriteAllText((Join-Path $env:STUDIO_APP 'writing-studio-data/trees/book.json'), 'newest tree')
     return [PSCustomObject]@{ HasExited = $true; ExitCode = 7 }
   }
   return [PSCustomObject]@{ HasExited = $false; ExitCode = 0 }
@@ -108,6 +121,18 @@ function Start-Process {
         expect(
           await File(p.join(app.path, 'agent-data/chat.txt')).readAsString(),
           'agent session',
+        );
+        expect(
+          await File(
+            p.join(app.path, 'text-agent-data/sessions/one.json'),
+          ).readAsString(),
+          'text session',
+        );
+        expect(
+          await File(
+            p.join(app.path, 'writing-studio-data/trees/book.json'),
+          ).readAsString(),
+          scenario == 'rollback' ? 'newest tree' : 'chapter tree',
         );
         expect(
           await File(
