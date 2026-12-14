@@ -49,11 +49,15 @@ class AgentPayloadTest(unittest.TestCase):
         self.write(destination / 'data/app.so', {})
         self.write(self.root / 'flutter.json', {'frameworkVersion': '3.47.7', 'dartSdkVersion': '3.13.5'})
         self.write(self.root / 'crt.json', [])
-        with patch.object(payload.subprocess, 'check_output', side_effect=['v24.18.0\n', 'fixture-commit\n']):
-            payload.finish(self.root, destination, '2.2.5+80', '2.2.5', self.root / 'flutter.json', self.root / 'crt.json')
-        info = json.loads((destination / 'package-info.json').read_text(encoding='utf-8'))
-        self.assertEqual(info['piVersion'], '1.5.0')
-        self.assertEqual(info['buildVersion'], '2.2.5+80')
+        for display, channel in [('2.2.5', 'stable'), ('3.0.0-rc.1', 'preview')]:
+            with self.subTest(display=display):
+                version = f'{display}+80'
+                with patch.object(payload.subprocess, 'check_output', side_effect=['v24.18.0\n', 'fixture-commit\n']):
+                    payload.finish(self.root, destination, version, display, self.root / 'flutter.json', self.root / 'crt.json')
+                info = json.loads((destination / 'package-info.json').read_text(encoding='utf-8'))
+                self.assertEqual(info['piVersion'], '1.5.0')
+                self.assertEqual(info['buildVersion'], version)
+                self.assertEqual(info['channel'], channel)
 
 
 if __name__ == '__main__':
