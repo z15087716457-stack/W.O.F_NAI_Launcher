@@ -10,7 +10,7 @@
   <strong>한국어</strong>
 </p>
 
-<h3 align="center">NovelAI 이미지 생성을 쌓아 두고 다시 활용하는 창작 작업 공간으로 만듭니다</h3>
+<h3 align="center">한 장의 그림에서 한 권의 책으로, 직접 플레이하는 이야기로</h3>
 
 <p align="center">
   <a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/z15087716457-stack/W.O.F_NAI_Launcher?label=%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&color=2f80ed" alt="다운로드"></a>
@@ -24,7 +24,7 @@
   <img src="docs/images/readme/en/hero.webp" alt="W.O.F NAI Studio 이미지 생성 페이지" width="100%">
 </p>
 
-W.O.F NAI Studio는 Windows와 macOS를 지원하는 NovelAI 서드파티 데스크톱 클라이언트입니다. 단순히 공식 사이트를 데스크톱으로 옮긴 것이 아닙니다. 자주 쓰는 프롬프트를 **블록**으로 저장해 재사용하고, **화풍 유전**으로 작가 조합을 직접 선발·수렴하며, 네이티브 **법전 도감(Codex Atlas)**에서 화풍을 탐색하고 조합할 수 있습니다. 생소한 태그는 **경량 번역·태그 백과·로컬 시맨틱 검색**이 돕고, 19종의 동적 캔버스 배경과 접이식 프로스트 도크로 몰입감 있게 작업할 수 있습니다. 프롬프트 다듬기나 갤러리 정리는 내장 **NAI Agent**에 맡길 수도 있습니다.
+W.O.F NAI Studio는 Windows와 macOS용 비공식 NovelAI 데스크톱 클라이언트입니다. 자주 쓰는 프롬프트를 블록으로 저장하고 무한 캔버스에서 고른 그림을 게임에 활용하세요. 로컬 Markdown 폴더에서 원고를 다듬고 내 책장에 올릴 수도 있습니다.
 
 > NovelAI와 무관한 비공식 프로젝트입니다. 본인의 NovelAI 계정을 사용하고 [NovelAI 이용약관](https://novelai.net/terms)을 준수하십시오.
 
@@ -38,23 +38,40 @@ W.O.F NAI Studio는 Windows와 macOS를 지원하는 NovelAI 서드파티 데스
 | `WOF_NAI_Studio_Windows_<version>_Portable.zip` | 원하는 폴더나 USB에 담아 여러 PC에서 휴대할 때. 압축 해제 후 `nai_launcher.exe`를 실행합니다. |
 | `WOF_NAI_Studio_macOS_<version>_Portable.zip` | macOS 13.5 이상 Apple Silicon 및 Intel Mac 공용 유니버설 패키지. |
 
-Windows 두 버전 모두 앱 내 업데이트를 지원하며 설정·갤러리 DB·Agent 데이터는 실행 파일 옆 `user-data/`와 `agent-data/`에 저장됩니다. macOS는 사용자의 Application Support 폴더에 데이터를 보관하고, 업데이트 다운로드 및 검증 후 Finder에서 앱을 교체합니다.
+두 Windows 버전 모두 앱 내 업데이트를 지원합니다. macOS는 Application Support에 데이터를 보관하고 업데이트 시 Finder에서 앱을 교체합니다. 업데이트 전 Windows 실행 파일 옆의 다음 폴더와 외부 원고를 백업하세요. `user-data/` · `agent-data/` · `text-agent-data/` · `writing-studio-data/`
 
 > **미서명 빌드 안내**: Windows 및 macOS 패키지는 아직 정식 코드 서명/Apple 공증이 적용되지 않았습니다. Windows 첫 실행 시 SmartScreen 경고가 뜨면 “추가 정보 → 실행”을 선택하세요. macOS에서는 앱을 우클릭해 “열기”를 선택하거나 “시스템 설정 → 개인정보 보호 및 보안”에서 실행을 허용합니다. 모든 릴리스에는 SHA-256 체크섬이 포함됩니다.
 >
-> **Windows 포터블 2.2.3 이하에서 첫 업그레이드 시**: 앱을 완전히 종료한 뒤 `user-data/`와 `agent-data/`를 유지한 채 새 버전을 덮어쓰기하세요. 2.2.4 이후부터는 앱 내 업데이트를 바로 사용할 수 있습니다.
+> **Windows 포터블 2.2.3 이하에서 첫 업그레이드 시**: 앱을 완전히 종료한 뒤 `user-data/`와 `agent-data/` · `text-agent-data/` · `writing-studio-data/`를 유지한 채 새 버전을 덮어쓰기하세요. 2.2.4 이후부터는 앱 내 업데이트를 바로 사용할 수 있습니다.
 
-## 2.8 주요 업데이트 하이라이트
+## 3.0 출시 후보 버전
 
-- **약관 준수 및 작업 공간 개선 (2.8.0)**: 연속 반복 생성 및 요청 간격 제어를 제거하고 픽셀 수 기준 1회 생성 장수 제한을 적용했습니다. Agent의 생성 및 클라우드 이미지 도구는 0 비용·전체 권한을 포함한 모든 모드에서 매번 가격 카드 수동 확인이 필요하며, 외부 MCP·Krita 브리지는 초안 읽기/쓰기와 파라미터 입력에 집중합니다(생성은 Studio 내에서 실행). **좌우 패널 드래그 접기 및 프로스트 플로팅 도크** 추가, 내장 **Pi 1.8.0** 업그레이드, 영·일·한 UI 자동완성·백과 요약 최적화도 포함되었습니다.
-- **화풍 유전 직접 선발 개편 (2.7.0)**: 기존 1:1 비교를 제거하고 마음에 드는 자손 직접 선택·부모 유지·커스텀 텍스트 부모 추가 방식으로 개편했습니다. **유전자 패널(일반/고정/제외)**, **발산/균형/수렴** 3단계 전략, 이전 세대 추가 추첨을 지원합니다.
-- **네이티브 「법전 도감」 (2.6.7)**: 온라인 갤러리에 15권의 커뮤니티 법전을 내장해 단일 작가 인스펙터(화풍 설명, 중앙 가중치, V5 재현도 평가, 화풍 스트링 역조회, 유사 작가 최대 20명)와 **Tag 릴레이 도크** 조합·즉시 전송을 제공합니다.
-- **19종 동적 캔버스 배경 (2.5.0 / 2.6.5)**: **14종 GPU 실시간 셰이더 월드**(오닐 콜로니, 침수 폐도시, 해상 철도 등)와 **5종 ASCII/기호 아트 테마**를 추가했으며 시작 시 랜덤 전환, 마우스 시차, 사이드바 투명도 조절을 지원합니다.
-- **V5 정밀 참조 및 편의성 강화 (2.4–2.6)**: V5 전용 「의상」 참조 및 「의상 동시 참조」(최대 16장, 강도 0–5.0) 완전 지원; 인라인 **경량 번역** 및 선택형 자동 보완 번역, **EmbeddingGemma 2** 원클릭 설치, 80%–150% 통합 UI 배율, 블록 다중 미리보기 정렬, 리소스 서브창 원클릭 호출, Windows 자동 시작 및 구버전 마이그레이션 지원.
+이 페이지에서는 3.0을 소개합니다. 위의 다운로드 링크는 최신 정식 버전으로 연결됩니다. [3.0 변경 사항](CHANGELOG.md#300-rc1---2026-12-14)
 
-자세한 변경 내역은 [CHANGELOG.md](CHANGELOG.md#280---2026-12-06) 및 [Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest)에서 확인할 수 있습니다.
+<table>
+  <tr>
+    <td width="50%"><a href="docs/images/studio/workspace.png"><img src="docs/images/studio/workspace.png" alt="집필 작업실" width="100%"></a></td>
+    <td width="50%"><a href="docs/images/studio/bookshelf.png"><img src="docs/images/studio/bookshelf.png" alt="내 책장" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>집필 작업실</b><br>작업 공간 전체를 정리하거나 책 한 권을 선택하세요. 집필과 자료 조사를 나누고 장별로 검토한 뒤 TXT 또는 EPUB로 내보낼 수 있습니다.</td>
+    <td valign="top"><b>내 책장</b><br>판본에 맞는 표지와 종이를 고르고 책마다 책갈피와 읽던 위치를 저장합니다.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/studio/workshop-graph.png"><img src="docs/images/studio/workshop-graph.png" alt="게임 공방" width="100%"></a></td>
+    <td width="50%"><a href="docs/images/studio/game-play.png"><img src="docs/images/studio/game-play.png" alt="인터랙티브 모험" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>게임 공방</b><br>표준 RP로 바로 시작하거나 장면과 규칙, 화면을 직접 설계하세요. 캔버스나 갤러리에서 의뢰받은 그림을 골라 전달할 수 있습니다.</td>
+    <td valign="top"><b>인터랙티브 모험</b><br>게임을 이어 하거나 이전 저장 지점에서 다른 길을 선택하세요. 분기를 미리 작성한 작품은 오프라인으로 플레이할 수 있습니다.</td>
+  </tr>
+</table>
 
-## 3단계로 시작하기
+<sub>3.0 화면은 예시 데이터를 넣어 중국어로 표시했습니다. 일부 이미지 작업 화면은 이전 버전입니다.</sub>
+
+내장 Pi 1.9.0을 사용하거나 이미지, 집필, 게임 작업실에서 외부 Agent용 인계 안내를 복사할 수 있습니다. Krita 연결은 따로 설정합니다.
+
+## 이미지 생성 3단계
 
 1. **로그인**: NovelAI API Token(권장), 계정 비밀번호 또는 호환 서드파티 API로 로그인합니다. 게스트 모드로 로컬 기능을 먼저 둘러볼 수도 있습니다.
 2. **생성**: 왼쪽에 프롬프트를 입력하고 `Ctrl+Enter`를 누르면 결과가 중앙 무한 캔버스에 배치됩니다. 좌우 경계선을 가장자리로 드래그하면 프로스트 도크로 접혀 화면 전체로 작품을 감상할 수 있습니다.
@@ -156,7 +173,7 @@ Windows 두 버전 모두 앱 내 업데이트를 지원하며 설정·갤러리
   </tr>
 </table>
 
-**Pi 1.8.0** 기반 AI 비서를 생성 페이지나 화풍 탐색 우측에 도킹할 수 있습니다. 직접 설정한 LLM 서비스로 프롬프트 수정, 임시 블록 분할, 태그·백과·온라인 갤러리 조회, 블록/갤러리 일괄 정리, 참조 이미지 설정, 생성 준비를 대화로 처리합니다:
+**Pi 1.9.0** 기반 AI 비서를 생성 페이지나 화풍 탐색 우측에 도킹할 수 있습니다. 직접 설정한 LLM 서비스로 프롬프트 수정, 임시 블록 분할, 태그·백과·온라인 갤러리 조회, 블록/갤러리 일괄 정리, 참조 이미지 설정, 생성 준비를 대화로 처리합니다:
 
 - **투명하고 되돌리기 쉬운 변경**: 모든 수정이 diff 카드, 파라미터 카드, 캐릭터 위치 미니맵, 갤러리 배치 카드로 표시되며 개별 또는 일괄 실행 취소를 지원합니다.
 - **엄격한 확인 경계**: 읽기 전용/확인/자동/전체 4단계 권한을 제공하며, **Agent가 시작하는 생성 및 클라우드 이미지 도구는 0 비용·전체 권한을 포함해 매번 가격 카드에서 직접 확인**해야 합니다.

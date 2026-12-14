@@ -10,7 +10,7 @@
   <a href="README.ko.md">한국어</a>
 </p>
 
-<h3 align="center">讓 NovelAI 生圖成為一套能累積、能重複使用的創作工作台</h3>
+<h3 align="center">畫一張圖，寫一本書，做一場可以重來的冒險</h3>
 
 <p align="center">
   <a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/z15087716457-stack/W.O.F_NAI_Launcher?label=%E4%B8%8B%E8%BC%89&color=2f80ed" alt="下載"></a>
@@ -24,7 +24,7 @@
   <img src="docs/images/readme/zh/hero.webp" alt="W.O.F NAI Studio 生圖頁" width="100%">
 </p>
 
-W.O.F NAI Studio 是一款支援 Windows 與 macOS 的 NovelAI 第三方桌面用戶端。它不只是把官網搬到桌面：常用的提示詞可以存成**積木**重複使用，畫師組合可以交給**畫風遺傳**直接選育與收斂，找畫風還能在原生**法典圖鑑**裡檢索與拼串；看不懂的標籤有**輕量翻譯、標籤百科與本機語義檢索**幫忙，19 景動態畫布與摺疊毛玻璃浮島讓瀏覽更沉浸，生成前的整理、改詞與圖庫雜事也能交給內建的 **NAI Agent**。
+W.O.F NAI Studio 是 Windows 與 macOS 上的第三方 NovelAI 桌面用戶端。把常用提示詞存成積木，在無限畫布上探索畫風，再將滿意的圖交給遊戲工坊。也能開啟本機 Markdown 資料夾，與主筆一起改稿，把定稿放上私人書架。
 
 > 這是非官方專案，與 NovelAI 無關。請使用你自己的 NovelAI 帳號，並遵守 [NovelAI 服務條款](https://novelai.net/terms)。
 
@@ -38,23 +38,40 @@ W.O.F NAI Studio 是一款支援 Windows 與 macOS 的 NovelAI 第三方桌面�
 | `WOF_NAI_Studio_Windows_<版本>_Portable.zip` | 想放在指定資料夾、隨身碟或多台電腦間隨身攜帶，解壓縮後執行 `nai_launcher.exe`。 |
 | `WOF_NAI_Studio_macOS_<版本>_Portable.zip` | macOS 13.5 及以上的 Apple 晶片與 Intel Mac 通用包。 |
 
-Windows 兩個版本皆支援應用程式內更新，設定、圖庫資料庫與 Agent 資料存放在程式旁的 `user-data/` 與 `agent-data/`。macOS 資料存於使用者的 Application Support 目錄，更新下載並驗證後透過 Finder 取代應用程式。
+Windows 兩種版本皆支援應用程式內更新。macOS 資料存於 Application Support，更新時透過 Finder 取代應用程式。 更新前請備份 Windows 程式旁的資料夾及外部書稿。 `user-data/` · `agent-data/` · `text-agent-data/` · `writing-studio-data/`
 
 > **未簽章提示**：Windows 安裝包與 macOS 通用包暫未進行正式程式碼簽章／Apple 公證。Windows 首次執行若出現「已保護您的電腦」，點選「其他資訊 → 仍要執行」即可；macOS 首次開啟請對應用程式按右鍵選「打開」，或在「系統設定 → 隱私權與安全性」允許執行。每個版本均附有 SHA-256 校驗檔。
 >
-> **從 2.2.3 及更早 Windows 可攜版首次升級**：請完全結束應用程式，解壓縮新版覆蓋原程式資料夾，保留 `user-data/` 與 `agent-data/`；2.2.4 及之後可正常使用應用程式內更新。
+> **從 2.2.3 及更早 Windows 可攜版首次升級**：請完全結束應用程式，解壓縮新版覆蓋原程式資料夾，保留 `user-data/` 與 `agent-data/` · `text-agent-data/` · `writing-studio-data/`；2.2.4 及之後可正常使用應用程式內更新。
 
-## 2.8 近期重點更新
+## 3.0 候選版
 
-- **合規與互動升級（2.8.0）**：移除循環連發與請求節奏，依總像素數動態調整單次張數上限；Agent 發起的生圖與雲端圖像操作在任何權限及 0 費用下均須逐次於價格卡手動確認；外部 MCP 與 Krita 橋接專注於讀寫草稿與填參，由使用者在 Studio 內發起生成。主生圖頁新增**左右欄拖曳摺疊與毛玻璃浮島**；內建 Agent 升級至 **Pi 1.8.0**，並最佳化英／日／韓介面的補全釋義與百科顯示。
-- **畫風遺傳直接選育重構（2.7.0）**：移除舊版兩兩評分，改為直接勾選喜歡的子代與保留父本；新增**基因面板（一般／鎖定／排除）**、**發散／均衡／收口**三檔策略、追加文字父本與跨代補抽。
-- **線上畫廊原生「法典圖鑑」（2.6.7）**：接入 15 本法典，提供單畫師檢視器（畫風簡介、常用權重中位數、V5 還原度評估、畫風串反查與最多 20 位相似畫師）以及 **Tag 中轉站**組合拼串並一鍵送入生圖頁。
-- **19 景動態畫布背景（2.5.0 / 2.6.5）**：新增 **14 個 GPU 即時背景世界**（奧尼爾殖民地、水淹廢都、海上鐵道等）與 **5 套 ASCII／符號動態主題**，支援每次啟動隨機切換、滑鼠視差、側欄通透與點擊互動。
-- **V5 精準參考與體驗打磨（2.4–2.6）**：完整適配 V5 專屬「服裝」參考與「同時參考服裝」（最多 16 張、0–5.0 強度）；新增原位**輕量翻譯**與可選自動補譯、EmbeddingGemma 2 一鍵下載安裝、統一介面縮放（80%–150%）、積木多圖預覽拖曳排序、獨立資源小窗一鍵叫回及 Windows 開機自啟／舊版目錄移轉。
+本頁介紹 3.0 的功能。上方下載連結指向最新正式版。 [3.0 更新說明](CHANGELOG.md#300-rc1---2026-12-14)
 
-完整變更與升級說明見 [CHANGELOG.md](CHANGELOG.md#280---2026-12-06) 與 [Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest)。
+<table>
+  <tr>
+    <td width="50%"><a href="docs/images/studio/workspace.png"><img src="docs/images/studio/workspace.png" alt="寫作工坊" width="100%"></a></td>
+    <td width="50%"><a href="docs/images/studio/bookshelf.png"><img src="docs/images/studio/bookshelf.png" alt="私人書架" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>寫作工坊</b><br>整理整個工作區，或選定一本書。主筆與資料員分工查證，逐章審稿後可匯出 TXT 或 EPUB。</td>
+    <td valign="top"><b>私人書架</b><br>替選定的版本設定封面與紙張。每本書分別保留書籤和閱讀進度。</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/studio/workshop-graph.png"><img src="docs/images/studio/workshop-graph.png" alt="遊戲工坊" width="100%"></a></td>
+    <td width="50%"><a href="docs/images/studio/game-play.png"><img src="docs/images/studio/game-play.png" alt="互動冒險" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>遊戲工坊</b><br>從標準 RP 開局，或自行設計劇情、規則與互動。從畫布或圖庫挑選圖片，完成美術委託。</td>
+    <td valign="top"><b>互動冒險</b><br>從遊戲庫接續進度，或從舊存檔開啟另一條世界線。預先寫好的分支劇本可離線遊玩。</td>
+  </tr>
+</table>
 
-## 三步上手
+<sub>以示範資料實繪的 3.0 簡中介面。部分圖像工作區插圖來自先前版本。</sub>
+
+可使用內建 Pi 1.9.0 助手，或在生圖、寫作及遊戲工坊複製外部 Agent 接管說明。外部 Agent 與 Krita 可分別啟用。
+
+## 生圖三步上手
 
 1. **登入**：用 NovelAI API Token（推薦）或帳號密碼登入，也支援第三方相容介面；或先以訪客身分進入體驗全部本機功能。
 2. **生成**：在左側寫提示詞並按 `Ctrl+Enter`，結果會按批次鋪在中間的無限畫布上；把左右分界線拖向邊緣即可摺疊為毛玻璃浮島，騰出全畫面賞圖。
@@ -156,7 +173,7 @@ Windows 兩個版本皆支援應用程式內更新，設定、圖庫資料庫與
   </tr>
 </table>
 
-內建基於 **Pi 1.8.0** 的 AI 助手，可在生圖頁或畫風探索頁右側展開。使用你自己在「模型與介面」裡設定的大模型服務，透過對話改寫提示詞、拆臨時塊、查標籤／百科／線上畫廊、批次整理積木與圖庫、設定參考圖或準備生成：
+內建基於 **Pi 1.9.0** 的 AI 助手，可在生圖頁或畫風探索頁右側展開。使用你自己在「模型與介面」裡設定的大模型服務，透過對話改寫提示詞、拆臨時塊、查標籤／百科／線上畫廊、批次整理積木與圖庫、設定參考圖或準備生成：
 
 - **可追溯、可復原**：每次改動皆以差異卡、參數卡、定位板或圖庫批次卡呈現，支援單張或整批復原；
 - **嚴格確認邊界**：權限分唯讀、詢問、自動、完全四檔；**Agent 發起的生圖與雲端圖像操作在任何權限（含 0 費用）下皆須由你在價格卡上逐次確認**；

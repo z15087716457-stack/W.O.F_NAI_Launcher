@@ -10,7 +10,7 @@
   <a href="README.ko.md">한국어</a>
 </p>
 
-<h3 align="center">Turn NovelAI image generation into a creative workspace you can build on and reuse</h3>
+<h3 align="center">Illustrate a scene, write a book, or build a branching adventure</h3>
 
 <p align="center">
   <a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/z15087716457-stack/W.O.F_NAI_Launcher?label=Download&color=2f80ed" alt="Download"></a>
@@ -24,7 +24,7 @@
   <img src="docs/images/readme/en/hero.webp" alt="W.O.F NAI Studio generation page" width="100%">
 </p>
 
-W.O.F NAI Studio is a third-party NovelAI desktop client for Windows and macOS. It does more than put the website on your desktop: save frequently used prompts as reusable **blocks**, evolve artist combinations directly with **style evolution**, browse and mix artist strings in the native **Codex Atlas**, and understand unfamiliar tags with **lightweight translation, Tag Wiki and local semantic search**. Enjoy 19 animated canvas backdrops and collapsible frosted docks, and let the built-in **NAI Agent** help with prompt editing, library organization and generation prep.
+W.O.F NAI Studio is a third-party NovelAI desktop client for Windows and macOS. Save prompts as reusable blocks, explore styles on an infinite canvas, and send artwork to a game project. You can also open a local Markdown folder, revise a manuscript, and add an edition to your bookshelf.
 
 > This is an unofficial project and is not affiliated with NovelAI. Use your own NovelAI account and follow [NovelAI's Terms of Service](https://novelai.net/terms).
 
@@ -38,23 +38,40 @@ Get the latest package for your system from [Releases](https://github.com/z15087
 | `WOF_NAI_Studio_Windows_<version>_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
 | `WOF_NAI_Studio_macOS_<version>_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
 
-Both Windows packages support in-app updates, storing settings, the gallery database and Agent data in `user-data/` and `agent-data/` beside the executable. On macOS, data lives in Application Support; after an update is downloaded and verified, Finder opens so you can replace the app.
+Both Windows editions support in-app updates. macOS stores data in Application Support and uses Finder to replace the app after verification. Before upgrading, back up these folders next to the Windows executable and any external manuscripts. `user-data/` · `agent-data/` · `text-agent-data/` · `writing-studio-data/`
 
 > **Unsigned builds:** Windows and macOS packages are not formally code-signed or notarized yet. On Windows SmartScreen, click “More info → Run anyway.” On macOS, right-click the app and choose “Open” (or allow it in System Settings → Privacy & Security). Every release ships with SHA-256 checksums.
 >
-> **First upgrade from Windows Portable 2.2.3 or earlier:** Exit the app completely and extract the new release over the existing folder while keeping `user-data/` and `agent-data/`. In-app updates work normally from 2.2.4 onward.
+> **First upgrade from Windows Portable 2.2.3 or earlier:** Exit the app completely and extract the new release over the existing folder while keeping `user-data/` and `agent-data/` · `text-agent-data/` · `writing-studio-data/`. In-app updates work normally from 2.2.4 onward.
 
-## Highlights through 2.8
+## 3.0 release candidate
 
-- **Compliance & workspace polish (2.8.0):** Removed continuous repeat loops and request pacing, enforcing pixel-based per-request image limits; Agent generations and cloud image tools now require per-action price-card confirmation at every permission level (including 0-cost calls); external MCP and Krita bridges focus on reading/writing drafts and parameters while you trigger generation in Studio. Added **collapsible sidebars with frosted floating docks**, upgraded the built-in Agent runtime to **Pi 1.8.0**, and improved English/Japanese/Korean autocomplete & Wiki summaries.
-- **Direct-selection Style Evolution (2.7.0):** Replaced pairwise scoring with direct breeding—pick favorite offspring and keep parents across generations, pin or exclude genes in the gene panel, switch between Diverge / Balanced / Converge modes, add custom text parents and draw more offspring for any historical generation.
-- **Native Codex Atlas (2.6.7):** Built into Online Gallery with 15 community codex books, a single-artist inspector (style summary, median weights, V5 fidelity rank, string reverse lookup, up to 20 similar artists) and a **Tag Relay Dock** for mixing and sending artist strings directly to the generation workspace.
-- **19 Animated Canvas Backdrops (2.5.0 / 2.6.5):** 14 GPU real-time shader worlds (O'Neill Colony, Sunken City, Sea Rail and more) plus 5 ASCII/glyph art themes, with startup shuffle, mouse parallax, adjustable sidebar transparency and click ripples.
-- **V5 Precise Reference & QoL (2.4–2.6):** Full V5 Precise Reference support including Outfit type, “Include outfit” toggle, 0–5.0 strength and up to 16 active references; inline **lightweight translation** with optional auto-follow-up; one-click **EmbeddingGemma 2** RAG installer; unified 80%–150% UI scaling; multi-image block previews; one-click resource window recall; Windows launch-at-login and legacy installation migration.
+This page describes 3.0. The download links above point to the latest stable release. [3.0 release notes](CHANGELOG.md#300-rc1---2026-12-14)
 
-See [CHANGELOG.md](CHANGELOG.md#280---2026-12-06) and [Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest) for full release notes.
+<table>
+  <tr>
+    <td width="50%"><a href="docs/images/studio/workspace.png"><img src="docs/images/studio/workspace.png" alt="Writing studio" width="100%"></a></td>
+    <td width="50%"><a href="docs/images/studio/bookshelf.png"><img src="docs/images/studio/bookshelf.png" alt="Private bookshelf" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Writing studio</b><br>Work across a folder or select one book. Ask the writer and archivist to check sources, review changes chapter by chapter, then export TXT or EPUB.</td>
+    <td valign="top"><b>Private bookshelf</b><br>Choose a cover and paper for a saved edition. Each book keeps its own bookmarks and reading position.</td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/studio/workshop-graph.png"><img src="docs/images/studio/workshop-graph.png" alt="Game workshop" width="100%"></a></td>
+    <td width="50%"><a href="docs/images/studio/game-play.png"><img src="docs/images/studio/game-play.png" alt="Interactive adventures" width="100%"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Game workshop</b><br>Start with standard roleplay or design scenes, rules and interfaces. Send art requests to the canvas and fill them from your gallery.</td>
+    <td valign="top"><b>Interactive adventures</b><br>Resume a saved game or branch from an earlier choice. Games with prewritten local branches can run offline.</td>
+  </tr>
+</table>
 
-## Get started in three steps
+<sub>These 3.0 views use real interface components and sample data in Chinese. Some image workspace screenshots show earlier builds.</sub>
+
+Use the built-in Pi 1.9.0 assistants or copy the handoff instructions for an external agent from the image, writing or game workspace. External agent and Krita connections have separate switches.
+
+## Generate an image in three steps
 
 1. **Sign in:** Use a NovelAI API Token (recommended), account credentials, or a compatible third-party endpoint—or enter as a guest to explore all local features first.
 2. **Generate:** Write a prompt on the left and press `Ctrl+Enter`. Results land in batches on the infinite canvas; drag either divider toward the edge to collapse sidebars into frosted docks for full-window viewing.
@@ -156,7 +173,7 @@ Optional component featuring **one-click EmbeddingGemma 2 download & install** (
   </tr>
 </table>
 
-Powered by **Pi 1.8.0**, NAI Agent docks beside the generation or Style Explore workspace using your own configured LLM provider. Chat naturally to rewrite prompts, split temporary blocks, query tags/Wiki/online galleries, batch-organize blocks and gallery folders, assign references or prepare generations:
+Powered by **Pi 1.9.0**, NAI Agent docks beside the generation or Style Explore workspace using your own configured LLM provider. Chat naturally to rewrite prompts, split temporary blocks, query tags/Wiki/online galleries, batch-organize blocks and gallery folders, assign references or prepare generations:
 
 - **Transparent & undoable:** Every edit renders as a diff card, parameter card, character-position minimap or gallery batch card with single or batch undo.
 - **Strict confirmation boundary:** Four permission levels (Read-only, Ask, Auto, Full); **every Agent-initiated generation or cloud image tool requires your manual click on a price card, even at 0 cost or Full permission**.
