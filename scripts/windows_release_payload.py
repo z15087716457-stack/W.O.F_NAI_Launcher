@@ -73,7 +73,10 @@ def stage(root, release, destination, runtime):
     if destination.exists():
         reject_private(destination)
         shutil.rmtree(destination)
-    shutil.copytree(release, destination)
+    # Root build metadata contains local paths. Keep Flutter's runtime manifest.
+    build_only = {'native_assets.json', 'nai_launcher.exp', 'nai_launcher.lib'}
+    shutil.copytree(release, destination,
+                    ignore=lambda folder, names: build_only if Path(folder) == release else ())
     # Never inherit old auxiliary runtimes from an incremental Flutter output.
     agent = destination / 'tools/nai-agent'
     if agent.exists():

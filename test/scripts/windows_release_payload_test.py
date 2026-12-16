@@ -43,6 +43,22 @@ class AgentPayloadTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'Expected Pi 1.5.0: pi-schema'):
             payload.verify_agent(self.root, self.runtime)
 
+    def test_stage_omits_root_build_outputs_and_keeps_the_runtime_manifest(self):
+        release = self.root / 'release'
+        destination = self.root / 'package'
+        manifest = 'data/flutter_assets/NativeAssetsManifest.json'
+        self.write(release / manifest, {'asset': 'runtime'})
+        outputs = ('native_assets.json', 'nai_launcher.exp', 'nai_launcher.lib')
+        for name in outputs:
+            self.write(release / name, 'local build')
+        for name in ('README.md', 'README.en-US.md', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE'):
+            (self.root / name).touch()
+        with patch.object(payload.subprocess, 'check_output', side_effect=['v24.18.0\n', b'']):
+            payload.stage(self.root, release, destination, self.runtime)
+        self.assertEqual((destination / manifest).read_bytes(), (release / manifest).read_bytes())
+        for name in outputs:
+            self.assertFalse((destination / name).exists())
+
     def test_package_metadata_reports_the_actual_bundled_pi_version(self):
         destination = self.root / 'package'
         self.write(destination / 'tools/nai-agent/node_modules/@earendil-works/pi-coding-agent/package.json', {'version': '1.5.0'})
