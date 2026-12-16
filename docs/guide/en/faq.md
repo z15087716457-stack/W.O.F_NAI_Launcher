@@ -49,6 +49,12 @@ For [GitHub Issues](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/iss
 
 A sample report could read “Windows Portable 3.0. Import a PNG, choose prompts, leave seed unchecked. After import the seed changed.” State how often it occurs and on which model. This is an illustration of a report. A sanitized sample is enough if it reproduces the issue.
 
+## Try a short exercise
+
+Spot-check a backup without replacing originals. Open a copied PNG and a manuscript in a separate location. Verify dimensions, readable text and external image files. Record app version and backup date. For billing retain time and service records, redacting accounts and keys before sharing.
+
+[Creative Lab](../../lab/en/README.md) · [23 Habits](../../lab/en/23-habits.md) · [28 Curator](../../lab/en/28-curator.md)
+
 **Next**　[Install and generate](quick-start.md) · [Local Gallery and parameter reuse](gallery.md) · [NAI Agent for images](nai-agent.md)
 
 ---

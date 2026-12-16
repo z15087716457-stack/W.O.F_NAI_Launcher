@@ -8,6 +8,18 @@
 
 **[按場景看進階案例](../../../README.zh-TW.md#ideas)**
 
+
+## [創意玩法實驗室 · 35](../../lab/zh-TW/README.md)
+
+需要找按鈕時，按下方功能目錄查。想把幾項功能串起來完成一件作品，可以沿著這些路線跳讀，每一步都有一個能留給下一步的結果。
+
+- **從一張喜歡的圖到一套畫風**　[21 審美檔案](../../lab/zh-TW/21-taste.md) → [02 畫師消融](../../lab/zh-TW/02-ablation.md) → [03 權重](../../lab/zh-TW/03-weights.md) → [04 八題泛化](../../lab/zh-TW/04-transfer.md)
+- **給自己的角色做可用立繪**　[11 OC 設定](../../lab/zh-TW/11-oc.md) → [12 換裝圖鑑](../../lab/zh-TW/12-wardrobe.md) → [13 表情差分](../../lab/zh-TW/13-expressions.md) → [19 透明素材](../../lab/zh-TW/19-alpha.md)
+- **只翻舊圖也能完成的專案**　[22 廢稿回收](../../lab/zh-TW/22-salvage.md) → [24 舊圖復興](../../lab/zh-TW/24-revival.md) → [25 以圖策展](../../lab/zh-TW/25-exhibition.md)
+- **把插畫變成一段可玩的故事**　[06 世界觀抽籤](../../lab/zh-TW/06-world-draw.md) → [29 分鏡設計師](../../lab/zh-TW/29-storyboard.md) → [32 視覺小說](../../lab/zh-TW/32-visual-novel.md) → [35 世界觀工程](../../lab/zh-TW/35-world.md)
+
+[實驗記錄表](../../lab/zh-TW/README.md#sheet)
+
 ## 從安裝到第一張圖
 
 | 教學 | 這篇能學到什麼 |

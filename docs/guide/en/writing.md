@@ -31,6 +31,12 @@ Add the selected book to your private shelf and open it in the reader. Jump betw
 
 Pick a recurring object such as a torn blue umbrella. Show the tear in chapter one, mention a repair in chapter three and reveal the owner in seven. Keep clues in project notes. Ask the writer to check for spoilers before shelving only the chapters meant for readers.
 
+## Try a short exercise
+
+Track what the character knows, what the reader knows and what the art reveals early. An open envelope may spoil next chapter’s reveal. Move the image back one passage and reread. You may recover the suspense without changing a sentence.
+
+[Creative Lab](../../lab/en/README.md) · [31 Illustrated fiction](../../lab/en/31-illustrated.md) · [35 Worldbuilding](../../lab/en/35-world.md)
+
 **Next**　[Game library and workshop](games.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

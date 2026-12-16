@@ -28,6 +28,12 @@ Automatic updates start off. When enabled they check the cache and translate edi
 
 Translate `1.2::warm light, window light::`. Compare the number, double colons and group boundaries with the source. Change the second term and refresh. For an artist name that resembles a common word, verify its category in the wiki and keep its spelling.
 
+## Try a short exercise
+
+Translate “she watches the person in the glass” twice. Is it a stranger beyond the pane or her own reflection? Check head count, gaze and which side of the glass holds the figure. Settle these relations before adding emphasis.
+
+[Creative Lab](../../lab/en/README.md) · [06 World draw](../../lab/en/06-world-draw.md) · [08 Camera](../../lab/en/08-camera.md)
+
 **Next**　[Autocomplete and Tag Wiki](tags-wiki.md) · [Prompt blocks](blocks.md) · [NAI Agent for images](nai-agent.md)
 
 ---

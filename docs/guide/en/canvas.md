@@ -33,6 +33,12 @@ Visual backdrops include 14 real-time scenes and five character-art themes. Pick
 
 Pin three candidates and shrink them to bookshelf size. Give yourself a second to find each subject and note where a title could fit. Then zoom in for detail. A busy favorite may lose its subject at thumbnail size while a simpler image reads as a cover.
 
+## Try a short exercise
+
+Pin a baseline on the left and rotate candidates on the right. Choose once by silhouette at small scale and again by eye detail at equal zoom. Keep both decisions. The best cover and best avatar can come from different images.
+
+[Creative Lab](../../lab/en/README.md) · [08 Camera](../../lab/en/08-camera.md) · [09 Time](../../lab/en/09-time.md)
+
 **Next**　[Local Gallery and parameter reuse](gallery.md) · [Inpainting, Director Tools and upscaling](image-tools.md)
 
 ---

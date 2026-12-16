@@ -57,6 +57,12 @@ Try a tighter crop and a neutral backdrop before repainting. Turn your review se
   </tr>
 </table>
 
+## Try a short exercise
+
+Ask for two ways to make the station feel emptier while protecting the person and blue umbrella. Request proposed removals and what might be lost. Start read-only, then pick one suggestion for a diff. If identity changes, narrow the edit.
+
+[Creative Lab](../../lab/en/README.md) · [26 Art director](../../lab/en/26-direction.md) · [29 Storyboard](../../lab/en/29-storyboard.md)
+
 **Next**　[Prompt blocks](blocks.md) · [Local semantic and image search](rag.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

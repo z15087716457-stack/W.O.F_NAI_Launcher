@@ -39,6 +39,12 @@ For line work, clean stray marks, extract lines and color them. For cutouts, rem
 
 Start surprise, hesitation and relief from the same neutral image. Repeatedly editing the last expression can shift the face. Arrange them in dialogue order at game size. If hard to distinguish, adjust brows and mouth corners before adding tears or blush.
 
+## Try a short exercise
+
+Draft two masks for a glass in someone’s hand. Cover just the damaged rim in one and include a narrow margin in the other. Compare with OLD for fingers and reflected lines before choosing one to submit. For transparent exports check both dark and light backdrops.
+
+[Creative Lab](../../lab/en/README.md) · [18 Sketches](../../lab/en/18-sketch.md) · [19 Alpha](../../lab/en/19-alpha.md)
+
 **Next**　[Image to image, Vibe and Precise Reference](references.md) · [Canvas and history](canvas.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

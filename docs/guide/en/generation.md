@@ -39,6 +39,12 @@ girl, long brown hair, holding blue umbrella, white jacket
 
 Try a still life. Put overhead view, a wooden table and window light in the shared prompt. Choose Other and place `open book` at lower left, then put `cup of coffee` at upper right. Swap them and compare shadows. Anchors guide placement. For precise spacing, sketch the layout and use image to image.
 
+## Try a short exercise
+
+Save a draft with a red coat and a blue umbrella. Swap only the two anchors. Does each color move with its owner or stay on its original side? If both hold blue umbrellas, check the shared prompt for a holding action before editing character fields.
+
+[Creative Lab](../../lab/en/README.md) · [14 Relationships](../../lab/en/14-distance.md) · [15 Consistency](../../lab/en/15-continuity.md)
+
 **Next**　[Autocomplete and Tag Wiki](tags-wiki.md) · [Image to image, Vibe and Precise Reference](references.md) · [Canvas and history](canvas.md)
 
 ---

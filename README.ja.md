@@ -4,7 +4,7 @@
 
 <h1 align="center">NovelAI 画像生成ランチャー</h1>
 
-<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>3.0 をダウンロード</b></a>　·　<a href="docs/guide/ja/README.md"><b>チュートリアル一覧</b></a>　·　<a href="docs/guide/ja/quick-start.md"><b>初めての生成</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>変更履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
+<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>3.0 をダウンロード</b></a>　·　<a href="docs/guide/ja/README.md"><b>チュートリアル一覧</b></a>　·　<a href="docs/lab/ja/README.md"><b>創作実験室 · 35</b></a>　·　<a href="docs/guide/ja/quick-start.md"><b>初めての生成</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>変更履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
 
 **W.O.F NAI Studio** は Windows と macOS で使える非公式の NovelAI 画像生成クライアントです。プロンプトの編集、作家タグの調整、キャラクターの参照、部分修正、原画像の管理をひとつのウィンドウで行えます。
 
@@ -29,6 +29,44 @@
 | **[NAI Agent](docs/guide/ja/nai-agent.md)** | タグ調査、長いプロンプトの整理、絵コンテの案出しを依頼し、変更点とクラウド処理の費用を確認できます。 |
 
 [画風選び](#styles) · [着せ替え](#mixes) · [参照と修正](#editing) · [過去の絵](#archive) · [会話例](#assistant) · [ゲーム](#stories) · [ガイド一覧](#guide)
+
+<a id="lab"></a>
+
+## 一枚の絵から、何を作れる？
+
+海は干上がったのに、海底の測量士はなぜ重い潜水服を着ているのでしょう。塩が空へ落ち、彼女は真鍮の靴を片方、配達人に渡す。重力のルール一つで、構図も衣装も物語の最初の選択も決まります。
+
+**干上がった海を作る**　[06 世界くじ](docs/lab/ja/06-world-draw.md) → [11 設定集](docs/lab/ja/11-oc.md) → [29 絵コンテ](docs/lab/ja/29-storyboard.md) → [35 世界設定](docs/lab/ja/35-world.md)
+
+### [創作実験室 · 35](docs/lab/ja/README.md)
+
+作りたいものを選ぶと準備、手順、見極め、直し方が分かります。まず公開作例3枚で絵の読み方を試せます。
+
+| やりたいこと | 題名から個別の手順へ |
+| --- | --- |
+| **[画風研究](docs/lab/ja/README.md#g1)** | [01 選育](docs/lab/ja/01-breed.md) · [02 引き算](docs/lab/ja/02-ablation.md) · [03 重み](docs/lab/ja/03-weights.md) · [04 8題テスト](docs/lab/ja/04-transfer.md) · [05 意外な組合せ](docs/lab/ja/05-collisions.md) |
+| **[プロンプト制作](docs/lab/ja/README.md#g2)** | [06 世界くじ](docs/lab/ja/06-world-draw.md) · [07 低確率](docs/lab/ja/07-chance.md) · [08 カメラ](docs/lab/ja/08-camera.md) · [09 時間](docs/lab/ja/09-time.md) · [10 配色](docs/lab/ja/10-palette.md) |
+| **[キャラクター設計](docs/lab/ja/README.md#g3)** | [11 設定集](docs/lab/ja/11-oc.md) · [12 着せ替え](docs/lab/ja/12-wardrobe.md) · [13 表情差分](docs/lab/ja/13-expressions.md) · [14 二人の距離](docs/lab/ja/14-distance.md) · [15 同一性](docs/lab/ja/15-continuity.md) |
+| **[画像実験](docs/lab/ja/README.md#g4)** | [16 Vibe](docs/lab/ja/16-vibe.md) · [17 質感](docs/lab/ja/17-material.md) · [18 ラフ](docs/lab/ja/18-sketch.md) · [19 透過](docs/lab/ja/19-alpha.md) · [20 ドット絵](docs/lab/ja/20-pixel.md) |
+| **[ギャラリーと好み](docs/lab/ja/README.md#g5)** | [21 好み](docs/lab/ja/21-taste.md) · [22 再利用](docs/lab/ja/22-salvage.md) · [23 習慣](docs/lab/ja/23-habits.md) · [24 旧作再現](docs/lab/ja/24-revival.md) · [25 展示](docs/lab/ja/25-exhibition.md) |
+| **[Agentの活用例](docs/lab/ja/README.md#g6)** | [26 美術監督](docs/lab/ja/26-direction.md) · [27 画風研究](docs/lab/ja/27-researcher.md) · [28 素材整理](docs/lab/ja/28-curator.md) · [29 絵コンテ](docs/lab/ja/29-storyboard.md) · [30 つながり](docs/lab/ja/30-script-check.md) |
+| **[ワークスペースをつなぐ制作](docs/lab/ja/README.md#g7)** | [31 挿絵小説](docs/lab/ja/31-illustrated.md) · [32 ノベルゲーム](docs/lab/ja/32-visual-novel.md) · [33 参加型絵本](docs/lab/ja/33-picture-book.md) · [34 RP挿絵](docs/lab/ja/34-rp.md) · [35 世界設定](docs/lab/ja/35-world.md) |
+
+[全35題と記録用紙](docs/lab/ja/README.md#sheet)
+
+### 次の一枚にどこを借りたいですか？
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c01.jpg"><img src="assets/images/explore-example-c01.jpg" alt="薄緑の遺跡と小さな人" width="100%"></a><br><sub>A · 薄緑の遺跡と小さな人</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c04.jpg"><img src="assets/images/explore-example-c04.jpg" alt="紺の水辺と白い服" width="100%"></a><br><sub>B · 紺の水辺と白い服</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c12.jpg"><img src="assets/images/explore-example-c12.jpg" alt="ピンクと大胆な遠近" width="100%"></a><br><sub>C · ピンクと大胆な遠近</sub></td>
+  </tr>
+</table>
+
+Aの人物を囲む遺跡、Bの白い布に映る青い光、Cの手前に迫る手袋を見てください。3人を同じ配達人に替えるなら、残したいのはAの空間、Bの光、Cの勢いのどれでしょう。そこから次にカメラ、配色、作家の組み合わせのどれを動かすか選べます。
+
+リポジトリの画風探索用作例です。題材と構図が異なるため観察に使い、タグや参照強度の効果は別に検証します。　**[3枚の観察実験へ →](docs/lab/ja/21-taste.md)**
 
 <a id="ideas"></a>
 
@@ -60,6 +98,12 @@
 ### 「湿った空気」を絵の中のものに置き換える
 
 「雨上がり、ホームの明かりが足元まで届く」。水たまりの反射、霧ににじむ光、レンズの雨粒でぼける遠くのヘッドライト。3通りに分けてみると、比べたいものがはっきりします。
+
+~~~text
+rain, puddle, reflection, wet pavement
+mist, backlighting, light rays
+water droplets, out of focus, bokeh
+~~~
 
 Ctrl（Mac では ⌘）を押しながらクリックして別名と意味を確認。範囲を選べば一緒に使われるタグが分かります。ミニ百科の用例と反例で、レンズの雨粒か髪の水滴かを見分けます。関連語を Shift クリックして集め、索引を作れば説明文でも検索できます。
 

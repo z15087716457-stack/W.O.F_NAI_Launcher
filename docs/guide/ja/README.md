@@ -8,6 +8,18 @@
 
 **[作例から探す](../../../README.ja.md#ideas)**
 
+
+## [創作実験室 · 35](../../lab/ja/README.md)
+
+操作は下の機能別ガイドへ。作品を仕上げるなら、各段階の成果を次に使えるコースを選べます。
+
+- **好きな1枚から画風へ**　[21 好み](../../lab/ja/21-taste.md) → [02 引き算](../../lab/ja/02-ablation.md) → [03 重み](../../lab/ja/03-weights.md) → [04 8題テスト](../../lab/ja/04-transfer.md)
+- **使える立ち絵を作る**　[11 設定集](../../lab/ja/11-oc.md) → [12 着せ替え](../../lab/ja/12-wardrobe.md) → [13 表情差分](../../lab/ja/13-expressions.md) → [19 透過](../../lab/ja/19-alpha.md)
+- **手持ちの絵で作る**　[22 再利用](../../lab/ja/22-salvage.md) → [24 旧作再現](../../lab/ja/24-revival.md) → [25 展示](../../lab/ja/25-exhibition.md)
+- **挿絵から遊べる物語へ**　[06 世界くじ](../../lab/ja/06-world-draw.md) → [29 絵コンテ](../../lab/ja/29-storyboard.md) → [32 ノベルゲーム](../../lab/ja/32-visual-novel.md) → [35 世界設定](../../lab/ja/35-world.md)
+
+[実験記録](../../lab/ja/README.md#sheet)
+
 ## 最初の1枚を作る
 
 | ガイド | このページでできること |

@@ -28,6 +28,12 @@ Save a block for further exploration. To see a tag in context, switch to Danboor
 
 Keep the original mix. Swap one tag for a similar artist and try the same weight, then that artist’s usual weight. If faces change but backgrounds stay close, keep the pair as a character-linework pool. Compare against an existing community mix.
 
+## Try a short exercise
+
+Choose one artist for line and one for color from examples. Preserve order in the relay dock. Record both individual tags and the pair. Test a white cup, rating the handle line separately from the shadow to limit subject bias.
+
+[Creative Lab](../../lab/en/README.md) · [02 Ablation](../../lab/en/02-ablation.md) · [03 Weights](../../lab/en/03-weights.md)
+
 **Next**　[Prompt blocks](blocks.md) · [Style exploration and selection](style-explore.md) · [Autocomplete and Tag Wiki](tags-wiki.md)
 
 ---

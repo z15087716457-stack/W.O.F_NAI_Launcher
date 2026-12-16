@@ -32,6 +32,12 @@ Save the mix as a style block with negatives, settings and previews. Change the 
 
 Save the original eight-tag mix and image. Disable the first four, then the last four, holding other settings still. If the luminous shadows vanish in both tests, pair one tag from each half. Test another seed before attributing the effect to any one artist.
 
+## Try a short exercise
+
+Set two selection criteria. Judge broad color masses at small size in round one and edge treatment up close in round two. Test shared artists on a different still life. Keep a stable palette even if you continue looking for the right line.
+
+[Creative Lab](../../lab/en/README.md) · [01 Breeding](../../lab/en/01-breed.md) · [04 Eight subjects](../../lab/en/04-transfer.md)
+
 **Next**　[Codex Atlas and online galleries](codex.md) · [Prompt blocks](blocks.md) · [Local Gallery and parameter reuse](gallery.md)
 
 ---

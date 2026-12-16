@@ -4,7 +4,7 @@
 
 <h1 align="center">NovelAI desktop image generator</h1>
 
-<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>Download 3.0</b></a>　·　<a href="docs/guide/en/README.md"><b>All guides</b></a>　·　<a href="docs/guide/en/quick-start.md"><b>First image</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>What’s new</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
+<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>Download 3.0</b></a>　·　<a href="docs/guide/en/README.md"><b>All guides</b></a>　·　<a href="docs/lab/en/README.md"><b>Creative Lab · 35</b></a>　·　<a href="docs/guide/en/quick-start.md"><b>First image</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>What’s new</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
 
 **W.O.F NAI Studio** is an unofficial NovelAI image client for Windows and macOS. Write prompts, blend artist tags, guide characters with references, repaint details and organize the originals in one window.
 
@@ -29,6 +29,44 @@
 | **[NAI Agent](docs/guide/en/nai-agent.md)** | Ask for tag research, prompt edits or a set of storyboard shots. Inspect changes and review cloud costs. |
 
 [Style experiments](#styles) · [Outfits](#mixes) · [Editing](#editing) · [Archives](#archive) · [Agent requests](#assistant) · [Games](#stories) · [Guides](#guide)
+
+<a id="lab"></a>
+
+## What can one image become?
+
+The sea is dry. Why is a surveyor on the seabed still wearing a heavy diving suit? Let salt fall upward. Have her offer one brass boot to a courier. One strange law of gravity now shapes the composition, costume and first decision of a story.
+
+**Build the dry sea project**　[06 World draw](docs/lab/en/06-world-draw.md) → [11 OC dossier](docs/lab/en/11-oc.md) → [29 Storyboard](docs/lab/en/29-storyboard.md) → [35 Worldbuilding](docs/lab/en/35-world.md)
+
+### [Creative Lab · 35](docs/lab/en/README.md)
+
+Pick a project for materials, steps, checks and fixes. Start with three existing illustrations to practice reading a picture.
+
+| Area | Open a project |
+| --- | --- |
+| **[Style research](docs/lab/en/README.md#g1)** | [01 Breeding](docs/lab/en/01-breed.md) · [02 Ablation](docs/lab/en/02-ablation.md) · [03 Weights](docs/lab/en/03-weights.md) · [04 Eight subjects](docs/lab/en/04-transfer.md) · [05 Unlikely mixes](docs/lab/en/05-collisions.md) |
+| **[Prompt design](docs/lab/en/README.md#g2)** | [06 World draw](docs/lab/en/06-world-draw.md) · [07 Rare events](docs/lab/en/07-chance.md) · [08 Camera](docs/lab/en/08-camera.md) · [09 Time](docs/lab/en/09-time.md) · [10 Color](docs/lab/en/10-palette.md) |
+| **[Character design](docs/lab/en/README.md#g3)** | [11 OC dossier](docs/lab/en/11-oc.md) · [12 Wardrobe](docs/lab/en/12-wardrobe.md) · [13 Expressions](docs/lab/en/13-expressions.md) · [14 Relationships](docs/lab/en/14-distance.md) · [15 Consistency](docs/lab/en/15-continuity.md) |
+| **[Image experiments](docs/lab/en/README.md#g4)** | [16 Vibe recipes](docs/lab/en/16-vibe.md) · [17 Materials](docs/lab/en/17-material.md) · [18 Sketches](docs/lab/en/18-sketch.md) · [19 Alpha](docs/lab/en/19-alpha.md) · [20 Pixel art](docs/lab/en/20-pixel.md) |
+| **[Gallery and taste](docs/lab/en/README.md#g5)** | [21 Taste journal](docs/lab/en/21-taste.md) · [22 Salvage](docs/lab/en/22-salvage.md) · [23 Habits](docs/lab/en/23-habits.md) · [24 Revival](docs/lab/en/24-revival.md) · [25 Exhibition](docs/lab/en/25-exhibition.md) |
+| **[Working with Agent](docs/lab/en/README.md#g6)** | [26 Art director](docs/lab/en/26-direction.md) · [27 Researcher](docs/lab/en/27-researcher.md) · [28 Curator](docs/lab/en/28-curator.md) · [29 Storyboard](docs/lab/en/29-storyboard.md) · [30 Continuity](docs/lab/en/30-script-check.md) |
+| **[Projects across workspaces](docs/lab/en/README.md#g7)** | [31 Illustrated fiction](docs/lab/en/31-illustrated.md) · [32 Visual novel](docs/lab/en/32-visual-novel.md) · [33 Picture book](docs/lab/en/33-picture-book.md) · [34 RP scenes](docs/lab/en/34-rp.md) · [35 Worldbuilding](docs/lab/en/35-world.md) |
+
+[35 projects and a lab sheet](docs/lab/en/README.md#sheet)
+
+### Which detail would you borrow for your next picture?
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c01.jpg"><img src="assets/images/explore-example-c01.jpg" alt="Small figure in mint ruins" width="100%"></a><br><sub>A · Small figure in mint ruins</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c04.jpg"><img src="assets/images/explore-example-c04.jpg" alt="White dress by dark blue water" width="100%"></a><br><sub>B · White dress by dark blue water</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c12.jpg"><img src="assets/images/explore-example-c12.jpg" alt="Foreshortening against pink" width="100%"></a><br><sub>C · Foreshortening against pink</sub></td>
+  </tr>
+</table>
+
+Look at the ruins framing the figure in A, blue light on white fabric in B and the glove reaching toward the lens in C. Now imagine the same courier in all three. Would you keep A’s sense of scale, B’s light or C’s forward rush? Naming the feature helps you decide whether to change the camera, palette or artist mix first.
+
+These are existing style exploration samples from the repository. They differ in subject and framing. Use them for observation. They cannot establish the effect of a tag or reference strength.　**[Try the three-picture exercise →](docs/lab/en/21-taste.md)**
 
 <a id="ideas"></a>
 
@@ -60,6 +98,12 @@ Pin that image, split the prompt, remove half the mix and bring back the parts y
 ### From “damp” to visible details
 
 “After the rain, the station lights reach all the way to her feet” could mean a reflection in wet paving, a halo in the mist, or droplets on a lens turning distant headlights into soft spots. Keep one version for each interpretation and you have a meaningful first comparison.
+
+~~~text
+rain, puddle, reflection, wet pavement
+mist, backlighting, light rays
+water droplets, out of focus, bokeh
+~~~
 
 Ctrl-click a tag (⌘ on Mac) for aliases and definitions, or drag-select a group to see common companions. Read examples and counterexamples to distinguish drops on the lens from wet hair. Shift-click useful related tags into a block. A local index also lets you search by description.
 

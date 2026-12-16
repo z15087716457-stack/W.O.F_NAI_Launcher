@@ -4,7 +4,7 @@
 
 <h1 align="center">NovelAI 生圖啟動器</h1>
 
-<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>下載 3.0</b></a>　·　<a href="docs/guide/zh-TW/README.md"><b>教學目錄</b></a>　·　<a href="docs/guide/zh-TW/quick-start.md"><b>第一次生圖</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>回報問題</b></a></p>
+<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>下載 3.0</b></a>　·　<a href="docs/guide/zh-TW/README.md"><b>教學目錄</b></a>　·　<a href="docs/lab/zh-TW/README.md"><b>創意玩法實驗室 · 35</b></a>　·　<a href="docs/guide/zh-TW/quick-start.md"><b>第一次生圖</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>回報問題</b></a></p>
 
 **W.O.F NAI Studio** 是 Windows 和 macOS 上的非官方 NovelAI 生圖用戶端。寫提示詞、調畫師權重、用參考圖控制角色、局部重繪和整理原圖，都可以在同一個視窗完成。
 
@@ -29,6 +29,44 @@
 | **[NAI Agent](docs/guide/zh-TW/nai-agent.md)** | 讓助手查標籤、拆解長提示詞、設計多組分鏡。可逐項檢視修改內容和雲端操作的費用。 |
 
 [畫師串選育](#styles) · [角色換裝](#mixes) · [參考與修圖](#editing) · [舊圖與畫布](#archive) · [助手對話範例](#assistant) · [插畫做遊戲](#stories) · [完整教學目錄](#guide)
+
+<a id="lab"></a>
+
+## 從一張圖開始，接下來能做什麼？
+
+海已經乾了，站在海底的測繪員為什麼還穿著沉重的潛水服？試著讓鹽塵往天空落，讓她把一隻銅靴遞給郵差。一條古怪的重力規則就能決定你的構圖、服裝和故事裡的第一個選擇。
+
+**跟著乾海專案做一遍**　[06 世界觀抽籤](docs/lab/zh-TW/06-world-draw.md) → [11 OC 設定](docs/lab/zh-TW/11-oc.md) → [29 分鏡設計師](docs/lab/zh-TW/29-storyboard.md) → [35 世界觀工程](docs/lab/zh-TW/35-world.md)
+
+### [創意玩法實驗室 · 35](docs/lab/zh-TW/README.md)
+
+挑一個想做的成品，點進專題就能看到準備材料、操作、判斷標準和跑偏後的改法。第一次來可以先用三幅現成作品練習讀圖。
+
+| 想嘗試的方向 | 點標題進入獨立教程 |
+| --- | --- |
+| **[畫風研究](docs/lab/zh-TW/README.md#g1)** | [01 畫風選育](docs/lab/zh-TW/01-breed.md) · [02 畫師消融](docs/lab/zh-TW/02-ablation.md) · [03 權重](docs/lab/zh-TW/03-weights.md) · [04 八題泛化](docs/lab/zh-TW/04-transfer.md) · [05 反常識混搭](docs/lab/zh-TW/05-collisions.md) |
+| **[提示詞創作](docs/lab/zh-TW/README.md#g2)** | [06 世界觀抽籤](docs/lab/zh-TW/06-world-draw.md) · [07 低機率事件](docs/lab/zh-TW/07-chance.md) · [08 鏡頭語言](docs/lab/zh-TW/08-camera.md) · [09 時間流逝](docs/lab/zh-TW/09-time.md) · [10 色彩實驗](docs/lab/zh-TW/10-palette.md) |
+| **[角色設計](docs/lab/zh-TW/README.md#g3)** | [11 OC 設定](docs/lab/zh-TW/11-oc.md) · [12 換裝圖鑑](docs/lab/zh-TW/12-wardrobe.md) · [13 表情差分](docs/lab/zh-TW/13-expressions.md) · [14 多人關係](docs/lab/zh-TW/14-distance.md) · [15 跨場景一致性](docs/lab/zh-TW/15-continuity.md) |
+| **[影像實驗](docs/lab/zh-TW/README.md#g4)** | [16 Vibe 配方](docs/lab/zh-TW/16-vibe.md) · [17 材質遷移](docs/lab/zh-TW/17-material.md) · [18 草稿精修](docs/lab/zh-TW/18-sketch.md) · [19 透明素材](docs/lab/zh-TW/19-alpha.md) · [20 像素資產](docs/lab/zh-TW/20-pixel.md) |
+| **[圖庫與審美](docs/lab/zh-TW/README.md#g5)** | [21 審美檔案](docs/lab/zh-TW/21-taste.md) · [22 廢稿回收](docs/lab/zh-TW/22-salvage.md) · [23 創作習慣](docs/lab/zh-TW/23-habits.md) · [24 舊圖復興](docs/lab/zh-TW/24-revival.md) · [25 以圖策展](docs/lab/zh-TW/25-exhibition.md) |
+| **[Agent 案例](docs/lab/zh-TW/README.md#g6)** | [26 美術指導](docs/lab/zh-TW/26-direction.md) · [27 畫風研究員](docs/lab/zh-TW/27-researcher.md) · [28 素材管理員](docs/lab/zh-TW/28-curator.md) · [29 分鏡設計師](docs/lab/zh-TW/29-storyboard.md) · [30 連續性檢查](docs/lab/zh-TW/30-script-check.md) |
+| **[跨工作區創作](docs/lab/zh-TW/README.md#g7)** | [31 插畫小說](docs/lab/zh-TW/31-illustrated.md) · [32 視覺小說](docs/lab/zh-TW/32-visual-novel.md) · [33 互動繪本](docs/lab/zh-TW/33-picture-book.md) · [34 RP 插畫](docs/lab/zh-TW/34-rp.md) · [35 世界觀工程](docs/lab/zh-TW/35-world.md) |
+
+[35 個專題與實驗記錄表](docs/lab/zh-TW/README.md#sheet)
+
+### 你會把哪一張的畫法借給下一張圖？
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c01.jpg"><img src="assets/images/explore-example-c01.jpg" alt="薄荷綠色遺蹟中的小小身影" width="100%"></a><br><sub>A · 薄荷綠色遺蹟中的小小身影</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c04.jpg"><img src="assets/images/explore-example-c04.jpg" alt="深藍水邊的白裙" width="100%"></a><br><sub>B · 深藍水邊的白裙</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c12.jpg"><img src="assets/images/explore-example-c12.jpg" alt="粉色背景的近大遠小" width="100%"></a><br><sub>C · 粉色背景的近大遠小</sub></td>
+  </tr>
+</table>
+
+先看 A 的遺蹟怎樣圍住人物，再看 B 的藍光怎樣落在白布上，最後看 C 的手套怎樣伸到鏡頭前。現在把主角都換成同一個郵差。你會想保留 A 的空間、B 的光，還是 C 那種彷彿下一秒就會衝出畫面的動作？把喜歡的地方拆開，就能決定下一輪該動鏡頭、顏色還是畫師串。
+
+三幅圖來自倉庫的畫風探索樣例。它們的題材和構圖不同，適合練習觀察。僅憑這些圖無法判斷某個標籤或參考強度的效果。　**[開啟三幅作品的讀圖實驗 →](docs/lab/zh-TW/21-taste.md)**
 
 <a id="ideas"></a>
 
@@ -60,6 +98,12 @@
 ### 把「空氣很潮溼」換成畫面裡看得見的東西
 
 輸入「雨後，站臺上的燈一直亮到腳邊」，你想到的可能有三種畫面。地面有水，看得到燈的倒影。空氣中有霧，燈周圍有一圈散開的光。鏡頭上有水珠，遠處的車燈虛成一片。給這三種畫面分別留一個版本，就有了第一組可以對照的提示詞。
+
+~~~text
+rain, puddle, reflection, wet pavement
+mist, backlighting, light rays
+water droplets, out of focus, bokeh
+~~~
 
 在標籤上按 Ctrl 單擊（Mac 用 ⌘）查別名和解釋，拖選一組詞查常用搭配。開啟小百科的範例和反例，確認它指的是鏡頭上的水滴，還是人物頭髮上的水滴。喜歡的詞用 Shift 單擊收進積木。忘了具體英文時，還能在建好本機索引後用中文找相近的標籤。
 

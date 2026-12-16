@@ -4,7 +4,7 @@
 
 <h1 align="center">NovelAI 生图启动器</h1>
 
-<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>下载 3.0</b></a>　·　<a href="docs/guide/zh-CN/README.md"><b>教程目录</b></a>　·　<a href="docs/guide/zh-CN/quick-start.md"><b>第一次生图</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>更新日志</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反馈问题</b></a></p>
+<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>下载 3.0</b></a>　·　<a href="docs/guide/zh-CN/README.md"><b>教程目录</b></a>　·　<a href="docs/lab/zh-CN/README.md"><b>创意玩法实验室 · 35</b></a>　·　<a href="docs/guide/zh-CN/quick-start.md"><b>第一次生图</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>更新日志</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反馈问题</b></a></p>
 
 **W.O.F NAI Studio** 是 Windows 和 macOS 上的非官方 NovelAI 生图客户端。写提示词、调画师权重、用参考图控制角色、局部重绘和整理原图，都可以在同一个窗口完成。
 
@@ -29,6 +29,44 @@
 | **[NAI Agent](docs/guide/zh-CN/nai-agent.md)** | 让助手查标签、拆解长提示词、设计多组分镜。可逐项查看修改内容和云端操作的费用。 |
 
 [画师串选育](#styles) · [角色换装](#mixes) · [参考与修图](#editing) · [旧图与画布](#archive) · [助手对话示例](#assistant) · [插画做游戏](#stories) · [完整教程目录](#guide)
+
+<a id="lab"></a>
+
+## 从一张图开始，接下来能做什么？
+
+海已经干了，站在海底的测绘员为什么还穿着沉重的潜水服？试着让盐尘往天空落，让她把一只铜靴递给邮差。一条古怪的重力规则就能决定你的构图、服装和故事里的第一个选择。
+
+**跟着干海项目做一遍**　[06 世界观抽签](docs/lab/zh-CN/06-world-draw.md) → [11 OC 设定](docs/lab/zh-CN/11-oc.md) → [29 分镜设计师](docs/lab/zh-CN/29-storyboard.md) → [35 世界观工程](docs/lab/zh-CN/35-world.md)
+
+### [创意玩法实验室 · 35](docs/lab/zh-CN/README.md)
+
+挑一个想做的成品，点进专题就能看到准备材料、操作、判断标准和跑偏后的改法。第一次来可以先用三幅现成作品练习读图。
+
+| 想尝试的方向 | 点标题进入独立教程 |
+| --- | --- |
+| **[画风研究](docs/lab/zh-CN/README.md#g1)** | [01 画风选育](docs/lab/zh-CN/01-breed.md) · [02 画师消融](docs/lab/zh-CN/02-ablation.md) · [03 权重](docs/lab/zh-CN/03-weights.md) · [04 八题泛化](docs/lab/zh-CN/04-transfer.md) · [05 反常识混搭](docs/lab/zh-CN/05-collisions.md) |
+| **[提示词创作](docs/lab/zh-CN/README.md#g2)** | [06 世界观抽签](docs/lab/zh-CN/06-world-draw.md) · [07 低概率事件](docs/lab/zh-CN/07-chance.md) · [08 镜头语言](docs/lab/zh-CN/08-camera.md) · [09 时间流逝](docs/lab/zh-CN/09-time.md) · [10 色彩实验](docs/lab/zh-CN/10-palette.md) |
+| **[角色设计](docs/lab/zh-CN/README.md#g3)** | [11 OC 设定](docs/lab/zh-CN/11-oc.md) · [12 换装图鉴](docs/lab/zh-CN/12-wardrobe.md) · [13 表情差分](docs/lab/zh-CN/13-expressions.md) · [14 多人关系](docs/lab/zh-CN/14-distance.md) · [15 跨场景一致性](docs/lab/zh-CN/15-continuity.md) |
+| **[图像实验](docs/lab/zh-CN/README.md#g4)** | [16 Vibe 配方](docs/lab/zh-CN/16-vibe.md) · [17 材质迁移](docs/lab/zh-CN/17-material.md) · [18 草稿精修](docs/lab/zh-CN/18-sketch.md) · [19 透明素材](docs/lab/zh-CN/19-alpha.md) · [20 像素资产](docs/lab/zh-CN/20-pixel.md) |
+| **[图库与审美](docs/lab/zh-CN/README.md#g5)** | [21 审美档案](docs/lab/zh-CN/21-taste.md) · [22 废稿回收](docs/lab/zh-CN/22-salvage.md) · [23 创作习惯](docs/lab/zh-CN/23-habits.md) · [24 旧图复兴](docs/lab/zh-CN/24-revival.md) · [25 以图策展](docs/lab/zh-CN/25-exhibition.md) |
+| **[Agent 案例](docs/lab/zh-CN/README.md#g6)** | [26 美术指导](docs/lab/zh-CN/26-direction.md) · [27 画风研究员](docs/lab/zh-CN/27-researcher.md) · [28 素材管理员](docs/lab/zh-CN/28-curator.md) · [29 分镜设计师](docs/lab/zh-CN/29-storyboard.md) · [30 连续性检查](docs/lab/zh-CN/30-script-check.md) |
+| **[跨工作区创作](docs/lab/zh-CN/README.md#g7)** | [31 插画小说](docs/lab/zh-CN/31-illustrated.md) · [32 视觉小说](docs/lab/zh-CN/32-visual-novel.md) · [33 互动绘本](docs/lab/zh-CN/33-picture-book.md) · [34 RP 插画](docs/lab/zh-CN/34-rp.md) · [35 世界观工程](docs/lab/zh-CN/35-world.md) |
+
+[35 个专题与实验记录表](docs/lab/zh-CN/README.md#sheet)
+
+### 你会把哪一张的画法借给下一张图？
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c01.jpg"><img src="assets/images/explore-example-c01.jpg" alt="薄荷绿色遗迹中的小小身影" width="100%"></a><br><sub>A · 薄荷绿色遗迹中的小小身影</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c04.jpg"><img src="assets/images/explore-example-c04.jpg" alt="深蓝水边的白裙" width="100%"></a><br><sub>B · 深蓝水边的白裙</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c12.jpg"><img src="assets/images/explore-example-c12.jpg" alt="粉色背景的近大远小" width="100%"></a><br><sub>C · 粉色背景的近大远小</sub></td>
+  </tr>
+</table>
+
+先看 A 的遗迹怎样围住人物，再看 B 的蓝光怎样落在白布上，最后看 C 的手套怎样伸到镜头前。现在把主角都换成同一个邮差。你会想保留 A 的空间、B 的光，还是 C 那种仿佛下一秒就会冲出画面的动作？把喜欢的地方拆开，就能决定下一轮该动镜头、颜色还是画师串。
+
+三幅图来自仓库的画风探索样例。它们的题材和构图不同，适合练习观察。仅凭这些图无法判断某个标签或参考强度的效果。　**[打开三幅作品的读图实验 →](docs/lab/zh-CN/21-taste.md)**
 
 <a id="ideas"></a>
 
@@ -60,6 +98,12 @@
 ### 把「空气很潮湿」换成画面里看得见的东西
 
 输入「雨后，站台上的灯一直亮到脚边」，你想到的可能有三种画面。地面有水，看得到灯的倒影。空气中有雾，灯周围有一圈散开的光。镜头上有水珠，远处的车灯虚成一片。给这三种画面分别留一个版本，就有了第一组可以对照的提示词。
+
+~~~text
+rain, puddle, reflection, wet pavement
+mist, backlighting, light rays
+water droplets, out of focus, bokeh
+~~~
 
 在标签上按 Ctrl 单击（Mac 用 ⌘）查别名和解释，拖选一组词查常用搭配。打开小百科的示例和反例，确认它指的是镜头上的水滴，还是人物头发上的水滴。喜欢的词用 Shift 单击收进积木。忘了具体英文时，还能在建好本地索引后用中文找相近的标签。
 

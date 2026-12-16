@@ -4,7 +4,7 @@
 
 <h1 align="center">NovelAI 이미지 생성 런처</h1>
 
-<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>3.0 다운로드</b></a>　·　<a href="docs/guide/ko/README.md"><b>튜토리얼 목차</b></a>　·　<a href="docs/guide/ko/quick-start.md"><b>첫 이미지</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>변경 내역</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>문제 신고</b></a></p>
+<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>3.0 다운로드</b></a>　·　<a href="docs/guide/ko/README.md"><b>튜토리얼 목차</b></a>　·　<a href="docs/lab/ko/README.md"><b>창작 실험실 · 35</b></a>　·　<a href="docs/guide/ko/quick-start.md"><b>첫 이미지</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>변경 내역</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>문제 신고</b></a></p>
 
 **W.O.F NAI Studio**는 Windows와 macOS용 비공식 NovelAI 이미지 생성 클라이언트입니다. 한 창에서 프롬프트 작성, 작가 태그 조합, 캐릭터 참조, 부분 수정, 원본 정리를 할 수 있습니다.
 
@@ -29,6 +29,44 @@
 | **[NAI Agent](docs/guide/ko/nai-agent.md)** | 태그 조사, 긴 프롬프트 정리, 여러 컷의 구성을 요청합니다. 변경 사항과 클라우드 작업 비용을 검토할 수 있습니다. |
 
 [화풍 실험](#styles) · [의상](#mixes) · [참조와 보정](#editing) · [과거 그림](#archive) · [도우미 대화](#assistant) · [게임](#stories) · [튜토리얼](#guide)
+
+<a id="lab"></a>
+
+## 그림 한 장으로 무엇을 만들 수 있을까요?
+
+바다가 말랐는데 해저의 측량사는 왜 무거운 잠수복을 입고 있을까요? 소금이 하늘로 떨어지고 그녀가 황동 장화 한 짝을 배달부에게 내밉니다. 낯선 중력 법칙 하나로 구도와 의상, 이야기의 첫 선택이 정해집니다.
+
+**마른 바다 프로젝트 따라 하기**　[06 세계 추첨](docs/lab/ko/06-world-draw.md) → [11 설정집](docs/lab/ko/11-oc.md) → [29 콘티](docs/lab/ko/29-storyboard.md) → [35 세계관](docs/lab/ko/35-world.md)
+
+### [창작 실험실 · 35](docs/lab/ko/README.md)
+
+만들고 싶은 결과를 고르면 준비물, 절차, 판정과 수정 방법이 나옵니다. 공개 그림 세 장으로 읽는 연습부터 해도 됩니다.
+
+| 분야 | 제목을 눌러 실습 열기 |
+| --- | --- |
+| **[화풍 연구](docs/lab/ko/README.md#g1)** | [01 선발](docs/lab/ko/01-breed.md) · [02 제거 실험](docs/lab/ko/02-ablation.md) · [03 가중치](docs/lab/ko/03-weights.md) · [04 여덟 소재](docs/lab/ko/04-transfer.md) · [05 이색 조합](docs/lab/ko/05-collisions.md) |
+| **[프롬프트 창작](docs/lab/ko/README.md#g2)** | [06 세계 추첨](docs/lab/ko/06-world-draw.md) · [07 희귀 사건](docs/lab/ko/07-chance.md) · [08 촬영](docs/lab/ko/08-camera.md) · [09 시간](docs/lab/ko/09-time.md) · [10 배색](docs/lab/ko/10-palette.md) |
+| **[캐릭터 디자인](docs/lab/ko/README.md#g3)** | [11 설정집](docs/lab/ko/11-oc.md) · [12 의상](docs/lab/ko/12-wardrobe.md) · [13 표정](docs/lab/ko/13-expressions.md) · [14 관계](docs/lab/ko/14-distance.md) · [15 일관성](docs/lab/ko/15-continuity.md) |
+| **[이미지 실험](docs/lab/ko/README.md#g4)** | [16 Vibe](docs/lab/ko/16-vibe.md) · [17 질감](docs/lab/ko/17-material.md) · [18 스케치](docs/lab/ko/18-sketch.md) · [19 투명 소재](docs/lab/ko/19-alpha.md) · [20 픽셀](docs/lab/ko/20-pixel.md) |
+| **[갤러리와 취향](docs/lab/ko/README.md#g5)** | [21 취향](docs/lab/ko/21-taste.md) · [22 재활용](docs/lab/ko/22-salvage.md) · [23 습관](docs/lab/ko/23-habits.md) · [24 복원](docs/lab/ko/24-revival.md) · [25 전시](docs/lab/ko/25-exhibition.md) |
+| **[Agent 활용 사례](docs/lab/ko/README.md#g6)** | [26 미술 감독](docs/lab/ko/26-direction.md) · [27 연구원](docs/lab/ko/27-researcher.md) · [28 소재 관리](docs/lab/ko/28-curator.md) · [29 콘티](docs/lab/ko/29-storyboard.md) · [30 연속성](docs/lab/ko/30-script-check.md) |
+| **[작업공간 연계 창작](docs/lab/ko/README.md#g7)** | [31 삽화 소설](docs/lab/ko/31-illustrated.md) · [32 비주얼 노벨](docs/lab/ko/32-visual-novel.md) · [33 그림책](docs/lab/ko/33-picture-book.md) · [34 RP 삽화](docs/lab/ko/34-rp.md) · [35 세계관](docs/lab/ko/35-world.md) |
+
+[35개 주제와 기록표](docs/lab/ko/README.md#sheet)
+
+### 다음 그림에 어떤 표현을 빌리고 싶나요?
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c01.jpg"><img src="assets/images/explore-example-c01.jpg" alt="연녹색 유적과 작은 인물" width="100%"></a><br><sub>A · 연녹색 유적과 작은 인물</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c04.jpg"><img src="assets/images/explore-example-c04.jpg" alt="남색 물가와 흰옷" width="100%"></a><br><sub>B · 남색 물가와 흰옷</sub></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c12.jpg"><img src="assets/images/explore-example-c12.jpg" alt="분홍 배경과 원근" width="100%"></a><br><sub>C · 분홍 배경과 원근</sub></td>
+  </tr>
+</table>
+
+A의 인물을 감싸는 유적, B의 흰 천에 맺힌 푸른빛, C의 앞으로 뻗은 장갑을 보세요. 모두 같은 배달부라면 A의 공간감, B의 빛, C의 튀어나올 듯한 동작 중 무엇을 남길까요? 마음에 드는 점을 짚으면 시점, 배색, 작가 조합 중 무엇부터 바꿀지 정할 수 있습니다.
+
+저장소의 화풍 탐색 예시입니다. 소재와 구도가 다르므로 관찰에 쓰고 태그나 참조 강도의 효과는 따로 검증합니다.　**[세 그림 관찰 실험 열기 →](docs/lab/ko/21-taste.md)**
 
 <a id="ideas"></a>
 
@@ -60,6 +98,12 @@
 ### ‘축축한 느낌’을 눈에 보이는 요소로 바꾸기
 
 ‘비 온 뒤 승강장 불빛이 발끝까지 닿는다’는 세 장면이 될 수 있습니다. 고인 물에 비친 불빛, 안개에 번지는 빛무리, 렌즈에 맺힌 물방울 너머 흐려진 전조등입니다. 세 가지를 따로 남기면 무엇이 다른지 비교할 수 있습니다.
+
+~~~text
+rain, puddle, reflection, wet pavement
+mist, backlighting, light rays
+water droplets, out of focus, bokeh
+~~~
 
 Ctrl(Mac은 ⌘)을 누르고 클릭해 별칭과 뜻을 확인하고 구간을 선택해 함께 쓰는 태그를 봅니다. 미니 백과의 예와 반례에서 렌즈의 빗방울과 젖은 머리카락을 구분합니다. 연관어를 Shift 클릭해 블록에 모으고 색인을 만든 뒤 설명으로 검색할 수도 있습니다.
 

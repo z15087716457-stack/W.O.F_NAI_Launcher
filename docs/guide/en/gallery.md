@@ -34,6 +34,12 @@ Try bulk actions on a small selection first. Use collections for grouping and mo
 
 Keep shots with good perspective in a composition collection even if a face failed. Compare with the final and note camera height, figure size and horizon. Copy the camera terms from the viewer into a temporary block and test them with a different cast and style.
 
+## Try a short exercise
+
+Practice finding work three months later. Record date, source and purpose for an original and crop. Close the viewer. Recover once by date and model, then by prompt and collection. Verify size and settings each time and note the quicker path.
+
+[Creative Lab](../../lab/en/README.md) · [22 Salvage](../../lab/en/22-salvage.md) · [23 Habits](../../lab/en/23-habits.md)
+
 **Next**　[Local semantic and image search](rag.md) · [Image to image, Vibe and Precise Reference](references.md) · [Prompt blocks](blocks.md)
 
 ---
