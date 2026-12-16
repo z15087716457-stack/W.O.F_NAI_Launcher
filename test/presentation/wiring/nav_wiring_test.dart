@@ -26,7 +26,9 @@ import 'package:nai_launcher/presentation/providers/layout_state_provider.dart';
 import 'package:nai_launcher/presentation/providers/nav_activity_provider.dart';
 import 'package:nai_launcher/presentation/providers/settings_navigation_provider.dart';
 import 'package:nai_launcher/presentation/providers/shortcuts_provider.dart';
+import 'package:nai_launcher/presentation/providers/studio_navigation.dart';
 import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
+import 'package:nai_launcher/presentation/providers/text_studio/text_studio_provider.dart';
 import 'package:nai_launcher/presentation/providers/update_provider.dart';
 import 'package:nai_launcher/presentation/router/app_branch.dart';
 import 'package:nai_launcher/presentation/router/app_router.dart';
@@ -426,6 +428,44 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('external navigation follows the mounted desktop rail', (
+    tester,
+  ) async {
+    await mount(tester, desktop: true);
+    final navigation = container.read(studioNavigationProvider);
+    expect(navigation.current, 'image.statistics');
+    expect(
+      navigation.pages,
+      hasLength(NavPage.values.length + NavTextPage.destinations.length),
+    );
+    final routes = File('tool/nai_agent/studio/routes.md').readAsStringSync();
+    for (final key in navigation.pages.keys) {
+      expect(routes, contains('`$key`'));
+    }
+    navigation.pages['text.workshop']!();
+    await tester.pumpAndSettle();
+    expect(
+      container.read(studioWorkspaceModeProvider),
+      StudioWorkspaceMode.text,
+    );
+    expect(
+      container.read(textStudioSubPageProvider),
+      TextStudioSubPage.workshop,
+    );
+    expect(navigation.current, 'text.workshop');
+    navigation.pages['image.generation']!();
+    await tester.pumpAndSettle();
+    expect(
+      container.read(studioWorkspaceModeProvider),
+      StudioWorkspaceMode.image,
+    );
+    expect(branchIndex, AppBranch.generation.index);
+    expect(navigation.current, 'image.generation');
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(navigation.pages, isEmpty);
+    expect(navigation.current, isNull);
+  });
 
   testWidgets('returning canvas paints before exploration is unmounted', (
     tester,

@@ -55,16 +55,25 @@ void main() {
                 height: 760,
               );
               final capsule = find.byKey(const Key('gen-model-capsule'));
-              // Keep the mode segment compact without squeezing its contents.
+              final bounds = t.getRect(capsule);
+              expect(t.getSize(find.byKey(const Key('gen-mode'))).height, 26);
+              final model = t.getRect(find.byKey(const Key('gen-model')));
+              final quota = t.getRect(find.byKey(const Key('gen-quota')));
+              expect(model.left - bounds.left, closeTo(4, .01));
+              expect(quota.left - bounds.right, greaterThanOrEqualTo(6));
+              expect(
+                find.descendant(of: capsule, matching: find.text('Model')),
+                findsNothing,
+              );
               expect(
                 t.getSize(find.byKey(const Key('gen-mode'))).width,
-                inExclusiveRange(32, 42),
+                closeTo(furry ? 68.164 : 73.312, .02),
               );
               expect(t.getSize(find.byKey(const Key('gen-header'))).height, 37);
               expect(
                 find.descendant(
                   of: capsule,
-                  matching: find.text(furry ? 'F' : 'A'),
+                  matching: find.text(furry ? 'Furry' : 'Anime'),
                 ),
                 findsOneWidget,
               );
@@ -77,6 +86,9 @@ void main() {
                 ),
                 findsOneWidget,
               );
+              await t.tap(find.byKey(const Key('gen-mode')));
+              await t.pumpAndSettle();
+              expect(r.last('onFurryChanged'), 'onFurryChanged(${!furry})');
               final count = r.calls
                   .where((s) => s.startsWith('onTurboChanged'))
                   .length;
@@ -96,12 +108,11 @@ void main() {
               expect(t.takeException(), isNull);
               if (locale.languageCode == 'zh' &&
                   locale.countryCode == null &&
-                  !furry &&
                   width == 1100) {
                 await captureUiuxRegion(
                   t,
                   find.byKey(const Key('gen-capture')),
-                  'turbo-${active ?? 'unavailable'}-${dark ? 'dark' : 'light'}',
+                  'turbo-${furry ? 'furry-' : ''}${active ?? 'unavailable'}-${dark ? 'dark' : 'light'}',
                   t.getRect(find.byKey(const Key('gen-header'))),
                 );
               }

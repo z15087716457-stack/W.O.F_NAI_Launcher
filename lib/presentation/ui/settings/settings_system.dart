@@ -179,7 +179,7 @@ class SettingsBridgesPage extends StatelessWidget {
                     ),
                   SettingsBtn(
                     key: const Key('agent-copy-takeover'),
-                    label: l.bridge_copyGuide,
+                    label: l.bridge_copyStudioGuide,
                     glyph: SettingsGlyphs.copy,
                     small: true,
                     onTap: a.onCopyAgentTakeover,

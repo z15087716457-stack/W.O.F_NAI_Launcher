@@ -14,6 +14,7 @@ import '../../../core/nai_agent/tool_catalog.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
 import 'external_project_tools.dart';
+import 'external_workbench.dart';
 import 'nai_agent_questions.dart';
 import 'nai_agent_skills_provider.dart';
 import 'nai_agent_studio_provider.dart';
@@ -109,8 +110,16 @@ class NaiAgentExternalBridge implements BridgeAgentService {
       )
       .toSet();
 
+  static final _studioTools = {
+    ..._imageTools,
+    ...externalWritingTools,
+    ...externalGameTools,
+    'studio_workbench',
+  };
+
   static Set<String> _tools(ExternalProject? project) =>
       switch (project?.scope) {
+        'studio' => _studioTools,
         'writing' => externalWritingTools,
         'game' => externalGameTools,
         _ => _imageTools,
@@ -140,9 +149,19 @@ class NaiAgentExternalBridge implements BridgeAgentService {
       return {'enabled': guidance != null, ...?guidance};
     }
     if (message.operation == 'session') {
-      final workspaceId =
-          _string(args, 'workspace_id') ?? controller.selectedWorkspace!.id;
       final project = externalProject(args['project']);
+      final requested = _string(args, 'workspace_id');
+      if (project == studioTarget &&
+          requested != null &&
+          requested != studioTarget.id) {
+        throw const NaiAgentToolError(
+          'target_changed',
+          'Use the Studio workspace for global tasks.',
+        );
+      }
+      final workspaceId = project == studioTarget
+          ? studioTarget.id
+          : requested ?? controller.selectedWorkspace!.id;
       final runtime = await controller.openExternal(
         project: project,
         workspaceId: workspaceId,
@@ -203,7 +222,8 @@ class NaiAgentExternalBridge implements BridgeAgentService {
       return {'cancelled': true};
     }
     if (message.operation == 'skills' || message.operation == 'skill_read') {
-      if (runtime.external!.project != null) {
+      if (runtime.external!.project != null &&
+          runtime.external!.project != studioTarget) {
         throw const NaiAgentToolError(
           'unknown_tool',
           'Image skills are not part of this project',
@@ -211,8 +231,15 @@ class NaiAgentExternalBridge implements BridgeAgentService {
       }
       final skills = await _activeSkills(runtime.workspace.id);
       if (message.operation == 'skills') {
+        final settings = await controller.store.readSettings();
         return {
           'skills': [for (final skill in skills) _skillJson(skill)],
+          if (runtime.external!.project == studioTarget &&
+              settings.externalGuidance)
+            'instructions': naiAgentExternalInstructions(
+              settings,
+              runtime.workspace,
+            ),
         };
       }
       final key = _string(args, 'key');
@@ -332,7 +359,8 @@ class NaiAgentExternalBridge implements BridgeAgentService {
     final payload = message.payload;
     final name = _string(payload, 'name');
     final project = runtime.external!.project;
-    if (project == null && name == 'generation_run') {
+    final global = project == studioTarget;
+    if ((project == null || global) && name == 'generation_run') {
       throw const NaiAgentToolError(
         'external_generation_disabled',
         'Start generation manually in Studio',
@@ -386,7 +414,7 @@ class NaiAgentExternalBridge implements BridgeAgentService {
           (mode == 'ask' ||
               mode == 'auto' && access == ExternalToolAccess.danger);
       if (approval ||
-          project == null &&
+          _imageTools.contains(name) &&
               (access != ExternalToolAccess.read || name == 'ask_user')) {
         await _reveal(runtime);
       }
@@ -439,7 +467,21 @@ class NaiAgentExternalBridge implements BridgeAgentService {
           'Settings changed; retry with the current permissions',
         );
       }
-      if (project != null) {
+      if (name == 'studio_workbench') {
+        call.result = naiAgentTextResult(
+          await externalWorkbench(ref, raw, token),
+        );
+      } else if (global && !_imageTools.contains(name)) {
+        final args = Map.of(raw);
+        final target = workbenchTarget(name, args);
+        call.result = await executeExternalProject(
+          ref,
+          target,
+          name,
+          args,
+          token,
+        );
+      } else if (project != null && !global) {
         call.result = await executeExternalProject(
           ref,
           project,

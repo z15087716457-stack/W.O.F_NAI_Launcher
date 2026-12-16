@@ -81,6 +81,14 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
   }
 
   final _grid = ScrollController();
+  (int, double, String?)? _gridLayout;
+  Color _headerTint(BuildContext context) {
+    final c = context.ui;
+    return (books ? c.goldInk : c.accent).withValues(
+      alpha: c.dark ? .052 : .06,
+    );
+  }
+
   PointerDownEvent? _down;
   PointerDownEvent? _lastSelection;
 
@@ -319,122 +327,128 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
       visible.sort((a, b) => b.accession.compareTo(a.accession));
     }
     final current = visible.where((w) => w.id == selected).firstOrNull;
+    final dragHeight = WindowChromeScope.activeOf(context)
+        ? WindowChromeScope.heightOf(context)
+        : 8.0;
     return ColoredBox(
       color: c.page,
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
           if (playing == null)
-            WindowHeaderDragSurface(
-              child: SizedBox(
-                width: double.infinity,
-                height: WindowChromeScope.activeOf(context)
-                    ? WindowChromeScope.heightOf(context)
-                    : 8,
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: dragHeight,
+              child: ColoredBox(
+                color: works.isEmpty ? c.page : _headerTint(context),
               ),
             ),
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Visibility(
-                  visible: playing == null,
-                  maintainState: true,
-                  child: CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.escape): () {
-                        if (search.hasFocus) {
-                          search.unfocus();
-                        } else {
-                          setState(() => selected = null);
-                        }
-                      },
-                      if (works.isNotEmpty) ...{
-                        const SingleActivator(
-                          LogicalKeyboardKey.keyF,
-                          control: true,
-                        ): search.requestFocus,
-                        const SingleActivator(LogicalKeyboardKey.slash):
-                            search.requestFocus,
-                      },
-                    },
-                    child: Focus(
-                      autofocus: true,
-                      child: LayoutBuilder(
-                        builder: (context, box) {
-                          final narrow = box.maxWidth < 980;
-                          final width = box.maxWidth.clamp(0.0, 396.0);
-                          final docked = !narrow && current != null;
-                          return Listener(
-                            onPointerDown: (event) => _pointer(event, current),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                Padding(
-                                  padding: EdgeInsets.only(
-                                    right: docked ? width : 0,
-                                  ),
-                                  child: _shelves(
-                                    context,
-                                    visible,
-                                    groups,
-                                    current,
-                                    box.maxWidth - (docked ? width : 0),
+          Visibility(
+            visible: playing == null,
+            maintainState: true,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): () {
+                  if (search.hasFocus) {
+                    search.unfocus();
+                  } else {
+                    setState(() => selected = null);
+                  }
+                },
+                if (works.isNotEmpty) ...{
+                  const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                      search.requestFocus,
+                  const SingleActivator(LogicalKeyboardKey.slash):
+                      search.requestFocus,
+                },
+              },
+              child: Focus(
+                autofocus: true,
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final narrow = box.maxWidth < 980;
+                    final width = box.maxWidth.clamp(0.0, 396.0);
+                    final docked = !narrow && current != null;
+                    return Listener(
+                      onPointerDown: (event) => _pointer(event, current),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: dragHeight,
+                              right: docked ? width : 0,
+                            ),
+                            child: _shelves(
+                              context,
+                              visible,
+                              groups,
+                              current,
+                              box.maxWidth - (docked ? width : 0),
+                              box.maxWidth,
+                            ),
+                          ),
+                          if (current != null) ...[
+                            if (narrow)
+                              Positioned.fill(
+                                top: dragHeight,
+                                child: GestureDetector(
+                                  onTap: () => setState(() => selected = null),
+                                  child: const ColoredBox(
+                                    color: Colors.black38,
                                   ),
                                 ),
-                                if (current != null) ...[
-                                  if (narrow)
-                                    Positioned.fill(
-                                      child: GestureDetector(
-                                        onTap: () =>
-                                            setState(() => selected = null),
-                                        child: const ColoredBox(
-                                          color: Colors.black38,
-                                        ),
-                                      ),
-                                    ),
-                                  Positioned(
-                                    key: ValueKey('detail-${current.id}'),
-                                    top: 0,
-                                    bottom: 0,
-                                    right: 0,
-                                    width: width,
-                                    child: _details(current, groups),
-                                  ),
-                                ],
-                              ],
+                              ),
+                            Positioned(
+                              key: ValueKey('detail-${current.id}'),
+                              top: 0,
+                              bottom: 0,
+                              right: 0,
+                              width: width,
+                              child: _details(current, groups, dragHeight),
                             ),
-                          );
-                        },
+                          ],
+                        ],
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
-                if (playing case final session?)
-                  ScenePlayer(
-                    sounds: actions.sounds,
-                    session: session,
-                    entry: _entry,
-                    onEnter: actions.visit,
-                    readLayout: (key) =>
-                        actions.getOption('layout.${session.work}.$key'),
-                    saveLayout: (key, value) =>
-                        actions.setOption('layout.${session.work}.$key', value),
-                    orbit: actions.orbit,
-                    artwork: actions.artwork,
-                    advance: actions.advance,
-                    adjustPanel: actions.adjustPanel,
-                    advanceProgram: actions.advanceProgram,
-                    surface: actions.surface,
-                    annotate: actions.annotate,
-                    onExit: () {
-                      _inspected = playing = null;
-                      _entry = GameEntry.play;
-                      _refresh();
-                    },
-                  ),
-              ],
+              ),
             ),
           ),
+          if (playing case final session?)
+            ScenePlayer(
+              sounds: actions.sounds,
+              session: session,
+              entry: _entry,
+              onEnter: actions.visit,
+              readLayout: (key) =>
+                  actions.getOption('layout.${session.work}.$key'),
+              saveLayout: (key, value) =>
+                  actions.setOption('layout.${session.work}.$key', value),
+              orbit: actions.orbit,
+              artwork: actions.artwork,
+              advance: actions.advance,
+              adjustPanel: actions.adjustPanel,
+              advanceProgram: actions.advanceProgram,
+              surface: actions.surface,
+              annotate: actions.annotate,
+              onExit: () {
+                _inspected = playing = null;
+                _entry = GameEntry.play;
+                _refresh();
+              },
+            ),
+          if (playing == null)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: dragHeight,
+              child: const WindowHeaderDragSurface(child: SizedBox.expand()),
+            ),
         ],
       ),
     );
@@ -517,6 +531,7 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
     List<String> groups,
     LibraryWork? current,
     double width,
+    double shelfWidth,
   ) {
     final l = context.l10n, c = context.ui;
     if (works.isEmpty) {
@@ -556,11 +571,7 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
     final narrow = width < 840;
     final compact = width < 475;
     final tint = books ? c.goldInk : c.accent;
-    final pad = narrow
-        ? 18.0
-        : current == null
-        ? 48.0
-        : 36.0;
+    final pad = shelfWidth < 840 ? 18.0 : 48.0;
     Widget tab(_Filter option, String title) {
       final on = filter == option;
       return Semantics(
@@ -619,10 +630,7 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [
-                tint.withValues(alpha: c.dark ? .052 : .06),
-                tint.withValues(alpha: .018),
-              ],
+              colors: [_headerTint(context), tint.withValues(alpha: .018)],
             ),
           ),
           child: Column(
@@ -754,7 +762,7 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
         Expanded(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: pad),
-            child: _covers(context, visible, current),
+            child: _covers(context, visible, current, shelfWidth),
           ),
         ),
       ],
@@ -765,6 +773,7 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
     BuildContext context,
     List<LibraryWork> visible,
     LibraryWork? current,
+    double shelfWidth,
   ) {
     final l = context.l10n, c = context.ui;
     return visible.isEmpty
@@ -777,20 +786,51 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
           )
         : LayoutBuilder(
             builder: (context, area) {
-              final spacing = spines
-                  ? 2.0
-                  : (area.maxWidth > 780 ? 22.0 : 15.0);
+              final spacing = spines ? 2.0 : (shelfWidth >= 840 ? 22.0 : 15.0);
               final requested = spines
                   ? [60, 82, 101][density]
                   : [158, books ? 218 : 240, 289][density];
               final columns =
                   ((area.maxWidth + spacing) / (requested + spacing))
-                      .round()
+                      .floor()
                       .clamp(1, 100);
-              final width = (area.maxWidth - (columns - 1) * spacing) / columns;
+              final width = requested.toDouble().clamp(0.0, area.maxWidth);
               final height = spines
                   ? (width * 4.45).clamp(180.0, 390.0)
                   : width * 1.5;
+              final extent =
+                  height +
+                  (spines
+                      ? 48
+                      : books
+                      ? 38
+                      : 22);
+              final gridLayout = (columns, height, current?.id);
+              if (_gridLayout != gridLayout) {
+                _gridLayout = gridLayout;
+                if (current != null) {
+                  final top = 27 + visible.indexOf(current) ~/ columns * extent;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted ||
+                        !_grid.hasClients ||
+                        _gridLayout != gridLayout) {
+                      return;
+                    }
+                    final pos = _grid.position;
+                    final target = pos.pixels
+                        .clamp(
+                          top -
+                              (pos.viewportDimension - height).clamp(
+                                0.0,
+                                double.infinity,
+                              ),
+                          top,
+                        )
+                        .clamp(0.0, pos.maxScrollExtent);
+                    if (target != pos.pixels) _grid.jumpTo(target);
+                  });
+                }
+              }
               Widget tile(LibraryWork work) => SizedBox(
                 width: width,
                 height: height - (spines ? (jacketPrint(work) % 4) * 9.0 : 0),
@@ -815,13 +855,7 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
                 key: PageStorageKey('work-library-$scope'),
                 controller: _grid,
                 padding: const EdgeInsets.only(top: 27, bottom: 20),
-                itemExtent:
-                    height +
-                    (spines
-                        ? 48
-                        : books
-                        ? 38
-                        : 22),
+                itemExtent: extent,
                 itemCount: (visible.length / columns).ceil(),
                 itemBuilder: (context, row) => Column(
                   children: [
@@ -944,7 +978,7 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
     );
   }
 
-  Widget _details(LibraryWork work, List<String> groups) {
+  Widget _details(LibraryWork work, List<String> groups, double dragHeight) {
     final c = context.ui, l = context.l10n;
     final edition = books ? actions.openBook(work) : null;
     final game = !books && work.edition > 0;
@@ -971,17 +1005,15 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
     final description = books
         ? work.imprint.synopsis
         : host?.description ?? original?.subtitle ?? '';
-    return Container(
-      decoration: BoxDecoration(
-        color: c.panel,
-        border: Border(left: BorderSide(color: c.border)),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 26)],
-      ),
+    final tint = Color.alphaBlend(_headerTint(context), c.page);
+    final content = ColoredBox(
+      color: c.panel,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
           SizedBox(
-            height: 250,
+            key: const Key('library-detail-banner'),
+            height: 250 + dragHeight,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -1009,9 +1041,26 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
                   ),
                 ),
                 Positioned(
+                  left: 0,
+                  top: 0,
+                  width: 115,
+                  height: 105,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: Alignment.topLeft,
+                          radius: 1,
+                          colors: [tint, tint.withValues(alpha: 0)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
                   left: 15,
                   right: 15,
-                  top: 12,
+                  top: dragHeight + 12,
                   child: Row(
                     spacing: 4,
                     children: [
@@ -1293,6 +1342,55 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
           ),
         ],
       ),
+    );
+    // Keep the window controls readable as the artwork scrolls underneath.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        content,
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: dragHeight + 12,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              key: const Key('library-detail-fade'),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    tint,
+                    tint.withValues(alpha: .89),
+                    tint.withValues(alpha: .53),
+                    tint.withValues(alpha: 0),
+                  ],
+                  stops: const [0, .24, .58, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 1,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [c.border.withValues(alpha: 0), c.border],
+                  stops: const [0, .2],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

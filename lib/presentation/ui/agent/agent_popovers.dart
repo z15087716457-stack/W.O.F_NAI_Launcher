@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_context_usage.dart';
 import '../kit/ui_popover.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
@@ -656,157 +657,72 @@ class AgentUsagePopover extends StatelessWidget {
     final u = s.data.usage;
     final c = context.ui;
     final l = context.l10n;
-    final f = u.fraction;
-    Widget row(String label, int? value) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.5),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(label, style: UiText.sans(12, color: c.muted)),
-          ),
-          Text(
-            value == null ? '—' : agentNumber(value),
-            style: UiText.mono(12, color: c.ink),
-          ),
-        ],
-      ),
-    );
+    final session = [
+      for (final (label, value) in [
+        (l.ag_usageInput, u.input),
+        (l.ag_usageOutput, u.output),
+        (l.ag_usageCacheRead, u.cacheRead),
+        (l.ag_usageCacheWrite, u.cacheWrite),
+        (l.ag_usageTotal, u.total),
+      ])
+        if (value != null) UiContextRow(label, groupedNumber(value)),
+      if (u.userMessages != null ||
+          u.assistantMessages != null ||
+          u.toolCalls != null)
+        UiContextRow(
+          l.ag_usageMessages,
+          '${u.userMessages ?? '—'} / ${u.assistantMessages ?? '—'} · ${u.toolCalls ?? '—'}',
+        ),
+      if ((u.anlas ?? 0) > 0)
+        UiContextRow(
+          l.ag_usageAnlas,
+          '≈ ${u.anlas} Anlas',
+          key: const Key('agent-usage-anlas'),
+        ),
+    ];
     return UiPopoverSurface(
       key: const Key('agent-usage-popover'),
-      width: 272,
+      width: 292,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l.ag_usageTitle,
-            style: UiText.sans(13, weight: FontWeight.w600, color: c.ink),
-          ),
-          const SizedBox(height: 10),
-          AgentEyebrow(l.ag_usageContext),
-          const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            spacing: 6,
-            children: [
-              Text(
-                f == null ? '—' : '${(f * 100).toStringAsFixed(1)}%',
-                style: UiText.mono(
-                  22,
-                  weight: FontWeight.w600,
-                  color: c.ink,
-                  height: 1.1,
-                ),
-              ),
-              if (u.tokens != null && u.window != null)
-                Flexible(
-                  child: Text(
-                    '${agentTokens(u.tokens!)} / ${agentTokens(u.window!)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: UiText.mono(11.5, color: c.faint),
-                  ),
-                ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            UiContextUsage(
+              used: u.tokens,
+              limit: u.window,
+              title: l.ag_usageTitle,
+            ),
+            if (session.isNotEmpty) ...[
+              Divider(height: 22, color: c.line),
+              AgentEyebrow(l.ag_usageSession),
+              const SizedBox(height: 6),
+              ...session,
             ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: SizedBox(
-              height: 4,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: ColoredBox(color: c.control)),
-                  if (f != null)
-                    FractionallySizedBox(
-                      widthFactor: f,
-                      child: ColoredBox(color: f > .85 ? c.warn : c.accent),
-                    ),
-                ],
-              ),
+            if (u.cacheWarming case final w?) ...[
+              Divider(height: 22, color: c.line),
+              AgentCacheWarmingSection(data: w),
+            ],
+            if (session.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(l.ag_usageCost, style: UiText.sans(11, color: c.faint)),
+            ],
+            const SizedBox(height: 12),
+            AgentButton(
+              key: const Key('agent-usage-compact'),
+              label: l.ag_usageCompact,
+              glyph: AgentGlyphs.layers,
+              expand: true,
+              onPressed: s.data.status == AgentRunStatus.idle
+                  ? () {
+                      onClose();
+                      s.run(s.actions.onCompact);
+                    }
+                  : null,
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            f == null
-                ? l.ag_usageUnknown
-                : l.ag_usageRemaining(agentNumber(u.window! - u.tokens!)),
-            style: UiText.sans(11.5, color: c.faint),
-          ),
-          Container(
-            height: 1,
-            color: c.line,
-            margin: const EdgeInsets.symmetric(vertical: 10),
-          ),
-          AgentEyebrow(l.ag_usageSession),
-          const SizedBox(height: 6),
-          row(l.ag_usageInput, u.input),
-          row(l.ag_usageOutput, u.output),
-          row(l.ag_usageCacheRead, u.cacheRead),
-          row(l.ag_usageCacheWrite, u.cacheWrite),
-          row(l.ag_usageTotal, u.total),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2.5),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l.ag_usageMessages,
-                    style: UiText.sans(12, color: c.muted),
-                  ),
-                ),
-                Text(
-                  '${u.userMessages ?? '—'} / ${u.assistantMessages ?? '—'} · ${u.toolCalls ?? '—'}',
-                  style: UiText.mono(12, color: c.ink),
-                ),
-              ],
-            ),
-          ),
-          if ((u.anlas ?? 0) > 0)
-            Padding(
-              key: const Key('agent-usage-anlas'),
-              padding: const EdgeInsets.symmetric(vertical: 2.5),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l.ag_usageAnlas,
-                      style: UiText.sans(12, color: c.muted),
-                    ),
-                  ),
-                  Text(
-                    '≈ ${u.anlas} Anlas',
-                    style: UiText.mono(12, color: c.ink),
-                  ),
-                ],
-              ),
-            ),
-          if (u.cacheWarming case final w?) ...[
-            Container(
-              height: 1,
-              color: c.line,
-              margin: const EdgeInsets.symmetric(vertical: 10),
-            ),
-            AgentCacheWarmingSection(data: w),
           ],
-          const SizedBox(height: 4),
-          Text(l.ag_usageCost, style: UiText.sans(11, color: c.faint)),
-          const SizedBox(height: 12),
-          AgentButton(
-            key: const Key('agent-usage-compact'),
-            label: l.ag_usageCompact,
-            glyph: AgentGlyphs.layers,
-            expand: true,
-            onPressed: s.data.status == AgentRunStatus.idle
-                ? () {
-                    onClose();
-                    s.run(s.actions.onCompact);
-                  }
-                : null,
-          ),
-        ],
+        ),
       ),
     );
   }

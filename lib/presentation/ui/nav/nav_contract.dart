@@ -43,10 +43,8 @@ enum NavTextPage {
   workshop,
   characters,
   lorebook,
-  statistics,
-  presets;
+  statistics;
 
-  // Presets remain addressable inside shared assets and by old links.
   static const destinations = [
     novels,
     stories,

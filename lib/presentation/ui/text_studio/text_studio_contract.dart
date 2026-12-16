@@ -262,9 +262,7 @@ class TextStudioActions {
     this.onApplyPresetForEngine,
     this.onSaveCustomPreset,
     this.onDeleteCustomPreset,
-    this.onSaveCustomScenario,
-    this.onDeleteCustomScenario,
-    this.onRestoreDefaultScenarios,
+    this.onSaveOpening,
     this.onToggleAgent,
     this.onUpsertBoardCard,
     this.onRemoveBoardCard,
@@ -521,23 +519,7 @@ class TextStudioActions {
   })?
   onSaveCustomPreset;
   final ValueChanged<String>? onDeleteCustomPreset;
-  final void Function({
-    String? id,
-    required TextStoryMode mode,
-    required String title,
-    required String description,
-    String genre,
-    String tags,
-    String memory,
-    String authorsNote,
-    String opening,
-    TextAdventureNotes adventureNotes,
-    List<TextStoryEngine> supportedEngines,
-    String boardBlueprint,
-  })?
-  onSaveCustomScenario;
-  final ValueChanged<String>? onDeleteCustomScenario;
-  final VoidCallback? onRestoreDefaultScenarios;
+  final TextScenarioTemplate Function(TextScenarioTemplate)? onSaveOpening;
   final VoidCallback? onToggleAgent;
   final ValueChanged<TextStoryBoardCard>? onUpsertBoardCard;
   final ValueChanged<String>? onRemoveBoardCard;
@@ -623,7 +605,7 @@ class TextStudioActions {
   final ValueChanged<String?>? onOpenCharacterLibrary;
   final VoidCallback? onConsumeCodexPersonaJump;
   final ValueChanged<String>? onConvertLoreToPersona;
-  final VoidCallback? onImportSillyTavernCard;
+  final Future<TextScenarioTemplate?> Function()? onImportSillyTavernCard;
   final VoidCallback? onImportSillyTavernPreset;
   final void Function({
     required String filePrefix,

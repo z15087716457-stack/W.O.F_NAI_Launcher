@@ -74,7 +74,7 @@ extension _WriterContext on _WritingStudioViewState {
     final c = context.ui, l = context.l10n, d = widget.data;
     final window = d.writerContextWindow, used = d.writerContextTokens;
     final fraction = window > 0 ? (used / window).clamp(0.0, 1.0) : 0.0;
-    const fmt = _WritingStudioViewState._formatTokens;
+    const fmt = contextTokens;
     final parts = d.writerRunning ? null : d.draft?.composition;
     final total =
         '${parts?.tokens == null && used > 0 ? '≈' : ''}${fmt(used)}${window > 0 ? ' / ${fmt(window)}' : ''}';
@@ -144,94 +144,31 @@ extension _WriterContext on _WritingStudioViewState {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l.wsContext,
-                          style: UiText.sans(
-                            14,
-                            weight: FontWeight.w600,
-                            color: c.ink,
-                          ),
-                        ),
-                      ),
-                      Text(total, style: UiText.mono(12, color: c.muted)),
-                    ],
+                  UiContextUsage(
+                    used: used,
+                    limit: window,
+                    title: l.wsContext,
+                    estimated: parts?.tokens == null && used > 0,
+                    emptyHint: used == 0 ? l.wsNoData : null,
+                    accent: gold,
+                    groups: groups,
                   ),
-                  const SizedBox(height: 12),
-                  if (window > 0)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: Container(
-                        height: 6,
-                        alignment: Alignment.centerLeft,
-                        color: c.border,
-                        child: FractionallySizedBox(
-                          widthFactor: fraction,
-                          heightFactor: 1,
-                          child: groups.isEmpty
-                              ? ColoredBox(color: gold)
-                              : Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    for (final (_, amount, color) in groups)
-                                      if (amount > 0)
-                                        Expanded(
-                                          flex: amount,
-                                          child: ColoredBox(color: color),
-                                        ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 9),
-                  if (groups.isEmpty)
-                    Text(
-                      used == 0
-                          ? l.wsNoData
-                          : window > 0
-                          ? '${l.wsAvailable}  ${fmt(math.max(0, window - used))}'
-                          : '${l.wsUsed}  $total',
-                      style: UiText.sans(12, color: c.muted),
-                    )
-                  else
+                  if (groups.isNotEmpty) ...[
+                    Divider(height: 18, color: c.line),
                     Tooltip(
                       message: l.wsComposition,
                       child: Column(
                         children: [
                           for (final (title, amount, color) in groups)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 7,
-                                    height: 7,
-                                    decoration: BoxDecoration(
-                                      color: color,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      title,
-                                      style: UiText.sans(12.5, color: c.muted),
-                                    ),
-                                  ),
-                                  Text(
-                                    '≈ ${(amount * 100 / parts!.total).toStringAsFixed(0)}%',
-                                    style: UiText.mono(12, color: c.ink),
-                                  ),
-                                ],
-                              ),
+                            UiContextRow(
+                              title,
+                              '≈ ${(amount * 100 / parts!.total).toStringAsFixed(0)}%',
+                              color: color,
                             ),
                         ],
                       ),
                     ),
+                  ],
                   Divider(height: 18, color: c.border),
                   Semantics(
                     toggled: auto,

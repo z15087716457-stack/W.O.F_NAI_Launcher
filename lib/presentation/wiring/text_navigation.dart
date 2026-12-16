@@ -10,14 +10,8 @@ NavTextPage textNavigationTarget(TextStudioSubPage page) => switch (page) {
   TextStudioSubPage.writing => NavTextPage.writing,
   TextStudioSubPage.characters => NavTextPage.characters,
   TextStudioSubPage.lorebook => NavTextPage.lorebook,
-  TextStudioSubPage.presets => NavTextPage.presets,
   TextStudioSubPage.statistics => NavTextPage.statistics,
 };
-
-NavTextPage textRailTarget(TextStudioSubPage page) =>
-    page == TextStudioSubPage.presets
-    ? NavTextPage.lorebook
-    : textNavigationTarget(page);
 
 TextStudioSubPage textDestination(NavTextPage page) => switch (page) {
   NavTextPage.workshop => TextStudioSubPage.workshop,
@@ -26,6 +20,5 @@ TextStudioSubPage textDestination(NavTextPage page) => switch (page) {
   NavTextPage.novels => TextStudioSubPage.novels,
   NavTextPage.characters => TextStudioSubPage.characters,
   NavTextPage.lorebook => TextStudioSubPage.lorebook,
-  NavTextPage.presets => TextStudioSubPage.presets,
   NavTextPage.statistics => TextStudioSubPage.statistics,
 };

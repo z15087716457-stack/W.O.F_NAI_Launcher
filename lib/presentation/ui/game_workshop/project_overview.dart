@@ -17,10 +17,8 @@ extension _ProjectHome on _GameWorkshopViewState {
       if (p.scenes.length > 1 && endings > 0) (UiGlyphs.star, l.gwEnd, endings),
       if (p.panels.isNotEmpty) (UiGlyphs.panel, l.gwPanel, p.panels.length),
       if (editors != null && editors.isNotEmpty)
-        (UiGlyphs.wrench, l.gwSections, editors.length),
+        (UiGlyphs.layers, l.gwSections, editors.length),
       if (assets.isNotEmpty) (UiGlyphs.image, l.gwMediaAssets, assets.length),
-      if (p.documents.isNotEmpty)
-        (UiGlyphs.folder, l.gwNotes, p.documents.length),
     ];
     if (totals.isNotEmpty) {
       widgets.add(
@@ -246,7 +244,11 @@ extension _ProjectHome on _GameWorkshopViewState {
                       UiBtn(
                         tone: UiBtnTone.ghost,
                         size: UiBtnSize.large,
-                        onTap: () => _addDocument(p),
+                        onTap: () {
+                          collapsed = false;
+                          drawerOpen = true;
+                          _startNew(fileRoot!, folder: false);
+                        },
                         children: [
                           const UiGlyph(UiGlyphs.file),
                           Text(l.gwAddDoc),

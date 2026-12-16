@@ -170,7 +170,7 @@ void main() {
     expect(t.getSize(controls).height, 43);
     await show(TextStudioSubPage.lorebook);
     expect(t.getSize(controls).height, WindowChromeScope.height);
-    await show(TextStudioSubPage.presets);
+    await show(TextStudioSubPage.characters);
     expect(t.getSize(controls).height, WindowChromeScope.height);
   });
 

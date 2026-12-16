@@ -64,6 +64,7 @@ class WritingStudioViewData {
     required this.projects,
     required this.activeProject,
     required this.snapshot,
+    this.browsingBook,
     required this.stageMode,
     required this.activeDocPath,
     required this.activeDocLines,
@@ -105,6 +106,8 @@ class WritingStudioViewData {
   final List<WritingProjectEntry> projects;
   final WritingProjectEntry? activeProject;
   final WritingWorkspaceSnapshot? snapshot;
+  final WritingWorkspaceSnapshot? browsingBook;
+  WritingWorkspaceSnapshot? get sidebar => browsingBook ?? snapshot;
   final WritingStageMode stageMode;
   final String? activeDocPath;
   final List<String> activeDocLines;
@@ -172,6 +175,7 @@ class WritingStudioActions {
     required this.onSelectProject,
     required this.onUnlinkProject,
     required this.onSelectWorld,
+    this.onBrowseBook,
     required this.onCreateWorld,
     required this.onCreateChapter,
     required this.onSetStageMode,
@@ -254,6 +258,7 @@ class WritingStudioActions {
   final ValueChanged<String> onSelectProject;
   final ValueChanged<String> onUnlinkProject;
   final ValueChanged<String> onSelectWorld;
+  final ValueChanged<String>? onBrowseBook;
   final VoidCallback onCreateWorld;
   final VoidCallback onCreateChapter;
   final ValueChanged<WritingStageMode> onSetStageMode;

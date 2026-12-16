@@ -4,7 +4,7 @@
 
 ## 指引下发
 
-设置 › 桥接与集成 › 外部 Agent 的「附带生图工作区指引」存于 `AgentSettings.externalGuidance`，默认开启。写作和游戏工坊使用各自的接管说明，不附带生图指引或技能。开启后生图会话能拿到以下内容。
+设置 › 桥接与集成 › 外部 Agent 的「附带生图工作区指引」存于 `AgentSettings.externalGuidance`，默认开启。生图会话在连接时获取指引。全局会话从[启动器工作区](../tool/nai_agent/studio/AGENTS.md)开始，仅在主动列出 `studio_skills` 时附生图指引。写作与游戏工坊的单项说明不附带生图指引或技能。
 
 - 系统提示词前缀：工作区前缀优先，否则用全局前缀；
 - 外部版基础提示词 `naiAgentExternalPromptFor`，按界面语言选中文或英文，位于 `lib/data/services/nai_agent/agent_workspace_store.dart`；
@@ -13,7 +13,7 @@
 
 外部版只保留业务规则（会话、Skill、草稿保护、权限与手动生成、提示词卡导入规则、ask_user），不含 Pi 的 codemode／mcp__nai_studio 工具映射和 read/write/bash。内置基础提示词或其工作区覆盖、单个对话前缀、工作区 AGENTS.md 仍只给内置 Pi。
 
-下发位置：
+单独生图的指引通过以下位置下发。
 
 - 桥接 `agent_request` 的 `session` 结果带 `guidance`，新增无需会话的 `guidance` 操作（返回 `enabled` 及同样内容，工作区不存在报 `workspace_missing`）；
 - MCP `initialize` 的 `instructions` 在原固定说明后追加指引；Studio 未开或 3 秒内无响应时只给固定说明，不影响离线初始化；

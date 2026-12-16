@@ -10,9 +10,8 @@ import 'nav_contract.dart';
 /// 母版留存于 `tool/branding/studio_icons/text_*.svg`）。
 ///
 /// - [NavTextPage.writing]：稿纸页框 · 钢笔尖（点击时笔尖飞入行尾划出新一行墨迹再落回）；
-/// - [NavTextPage.stories]：游戏库 · 旋转水晶；
+/// - [NavTextPage.stories]：游戏库 · 手柄按键；
 /// - [NavTextPage.lorebook]：星徽典籍（点击时书身微压轻弹，封面四芒星徽顺时针旋亮 90°）；
-/// - [NavTextPage.presets]：叠层剧本推子卡（点击时后卡扇形探出，双推子错峰滑拨归位）。
 class TextNavAnimatedIcon extends StatefulWidget {
   const TextNavAnimatedIcon({
     super.key,
@@ -86,9 +85,7 @@ class _TextNavAnimatedIconState extends State<TextNavAnimatedIcon>
           NavTextPage.characters ||
           NavTextPage.stories => 600,
           NavTextPage.lorebook => 580,
-          NavTextPage.workshop ||
-          NavTextPage.presets ||
-          NavTextPage.statistics => 560,
+          NavTextPage.workshop || NavTextPage.statistics => 560,
         },
       );
       _playing = true;
@@ -207,7 +204,7 @@ class TextNavIconPainter extends CustomPainter {
       case NavTextPage.writing:
         _paintWriting(canvas, t);
       case NavTextPage.stories:
-        _crystal(canvas, t);
+        _gamepad(canvas, t);
       case NavTextPage.novels:
         _book(canvas, t);
       case NavTextPage.characters:
@@ -226,8 +223,7 @@ class TextNavIconPainter extends CustomPainter {
       case NavTextPage.lorebook:
         _paintLorebook(canvas, t);
       case NavTextPage.workshop:
-      case NavTextPage.presets:
-        _paintPresets(canvas, t);
+        _paintWorkshop(canvas, t);
       case NavTextPage.statistics:
         break;
     }
@@ -262,37 +258,36 @@ class TextNavIconPainter extends CustomPainter {
     );
   }
 
-  void _crystal(Canvas c, double t) {
-    final a = _pulse(t, 0, 1);
-    c.save();
-    _around(c, 11, 12, angle: math.pi * 2 * _ease(t));
-    final gem = Path()
-      ..moveTo(11, 2)
-      ..lineTo(18, 10)
-      ..lineTo(11, 22)
-      ..lineTo(4, 10)
-      ..close();
-    c.drawPath(gem, _fill(opacity: .07 + .2 * a));
-    c.drawPath(gem, _stroke(1.6));
-    c.drawPath(
-      Path()
-        ..moveTo(4, 10)
-        ..lineTo(11, 13)
-        ..lineTo(18, 10)
-        ..moveTo(11, 2)
-        ..lineTo(11, 22),
-      _stroke(1.4),
+  void _gamepad(Canvas c, double t) {
+    _around(
+      c,
+      12,
+      12,
+      angle: _keys(t, const [(0, 0), (.3, -.14), (.67, .087), (1, 0)]),
     );
-    c.restore();
-    _around(c, 20, 4, angle: t * math.pi, sx: 1 + a * .5, sy: 1 + a * .5);
-    c.drawPath(
-      Path()
-        ..moveTo(20, 2)
-        ..lineTo(20, 6)
-        ..moveTo(18, 4)
-        ..lineTo(22, 4),
-      _stroke(1.6),
-    );
+    final shell = Path()
+      ..moveTo(8, 5.8)
+      ..cubicTo(4.8, 5, 3.6, 7, 2.7, 10.6)
+      ..cubicTo(1.8, 14.3, .7, 19, 3.6, 19)
+      ..cubicTo(5.2, 19, 7.1, 15.4, 8.7, 15.4)
+      ..lineTo(15.3, 15.4)
+      ..cubicTo(16.9, 15.4, 18.8, 19, 20.4, 19)
+      ..cubicTo(23.3, 19, 22.2, 14.3, 21.3, 10.6)
+      ..cubicTo(20.4, 7, 19.2, 5, 16, 5.8)
+      ..quadraticBezierTo(12, 6.8, 8, 5.8)
+      ..close()
+      ..moveTo(5.7, 10.9)
+      ..relativeLineTo(4, 0)
+      ..moveTo(7.7, 8.9)
+      ..relativeLineTo(0, 4);
+    c.drawPath(shell, _stroke(1.7));
+    void key(Offset center, double offset) {
+      final press = _pulse(t, offset, offset + .42);
+      c.drawCircle(center, 1.25 - .55 * press, _fill(opacity: 1 - .4 * press));
+    }
+
+    key(const Offset(15.1, 11.9), .1);
+    key(const Offset(17.9, 9.7), .32);
   }
 
   /// ① 写作工坊：稿纸页框 · 钢笔尖（与生图「画框 + 画笔」成双子对偶）。
@@ -428,7 +423,7 @@ class TextNavIconPainter extends CustomPainter {
   }
 
   /// ③ 预设与剧本：叠层剧本推子卡（方案 A，后倾剧本副卡 + 前卡双微调推子）。
-  void _paintPresets(Canvas canvas, double t) {
+  void _paintWorkshop(Canvas canvas, double t) {
     canvas.save();
     final fanAngle =
         (t == 0

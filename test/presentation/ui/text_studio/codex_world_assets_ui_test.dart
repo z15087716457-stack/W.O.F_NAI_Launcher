@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_slider.dart';
@@ -194,9 +195,7 @@ void main() {
       final personasRect = tester.getRect(
         find.byKey(const Key('codex-group-personas')),
       );
-      final generalRect = tester.getRect(
-        find.byKey(const Key('codex-group-unassigned')),
-      );
+      final generalRect = tester.getRect(find.byKey(const Key('codex-sounds')));
       final projectRect = tester.getRect(
         find.byKey(const Key('codex-group-shared-grp_proj')),
       );
@@ -253,9 +252,10 @@ void main() {
       // 4. General asset pool -> 音乐与音频: compact soundboard grid + base/custom switcher + single ? tip + collapsible inspector
       await tester.tap(find.byKey(const Key('codex-return')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('codex-group-unassigned')));
+      await tester.tap(find.byKey(const Key('codex-sounds')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('codex-subtab-audio')));
+      expect(find.byKey(const Key('codex-return')), findsNothing);
+      expect(find.byKey(const Key('codex-books')), findsOneWidget);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('codex-audio-tab-base')), findsOneWidget);
       expect(find.byKey(const Key('codex-audio-tab-custom')), findsOneWidget);
@@ -269,12 +269,10 @@ void main() {
         Key('codex-audio-tile-builtin:${kTextBuiltinAmbSounds.first.id}'),
       );
       expect(firstBuiltinTile, findsOneWidget);
-      // #5 卡片内部改用彩色圆点代替重复的「环境音/音效」文字，右侧展示可点击筛选的音轨图例
+      expect(tester.getSize(firstBuiltinTile).height, 40);
       expect(
-        find.byKey(
-          Key('codex-audio-kind-dot-builtin:${kTextBuiltinAmbSounds.first.id}'),
-        ),
-        findsOneWidget,
+        find.descendant(of: firstBuiltinTile, matching: find.byType(Image)),
+        findsNothing,
       );
       expect(
         find.descendant(of: firstBuiltinTile, matching: find.text('环境音')),
@@ -294,7 +292,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(firstBuiltinTile, findsOneWidget);
 
+      expect(tester.getSize(firstSfxTile).height, 40);
       await tester.tap(firstBuiltinTile);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('codex-audio-inspector')), findsNothing);
+      await tester.tap(firstBuiltinTile, buttons: kSecondaryMouseButton);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('codex-audio-inspector')), findsOneWidget);
       expect(find.byKey(const Key('codex-audio-gain-slider')), findsOneWidget);
@@ -317,14 +319,24 @@ void main() {
       expect(find.byKey(const Key('codex-audio-inspector')), findsNothing);
 
       // #1: General asset pool -> 通用词条 shows minimal default ['规则'] + '+ 管理分类'
-      await tester.tap(find.byKey(const Key('codex-subtab-lore')));
+      await tester.tap(find.byKey(const Key('codex-audio-tab-custom')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('codex-general-lore')));
       await tester.pumpAndSettle();
       expect(find.text('规则'), findsOneWidget);
       expect(find.text('势力'), findsNothing);
       expect(find.byKey(const Key('world-categories')), findsOneWidget);
 
-      // Refresh belongs to the catalog.
-      await tester.tap(find.byKey(const Key('codex-return')));
+      // General categories stay at the same level.
+      await tester.tap(find.byKey(const Key('codex-books')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('codex-sounds')));
+      await tester.pumpAndSettle();
+      expect(firstBuiltinTile, findsNothing);
+      await tester.tap(find.byKey(const Key('codex-audio-tab-base')));
+      await tester.pumpAndSettle();
+      expect(firstBuiltinTile, findsOneWidget);
+      await tester.tap(find.byKey(const Key('codex-books')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('codex-reload-disk-btn')));
       await tester.pump();
@@ -400,7 +412,9 @@ void main() {
           matching: find.byType(UiSlider),
         );
         final rect = tester.getRect(slider);
-        await tester.tapAt(Offset(rect.left + rect.width * level, rect.center.dy));
+        await tester.tapAt(
+          Offset(rect.left + rect.width * level, rect.center.dy),
+        );
         await tester.pump();
       }
       expect(bgmSet, closeTo(0.4, 0.001));

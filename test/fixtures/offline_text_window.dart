@@ -206,7 +206,9 @@ Widget offlineTextWindow() => IntegratedTitleBarShell(
   deferToRoute: true,
   child: Consumer(
     builder: (context, ref, child) {
-      final selected = textRailTarget(ref.watch(textStudioSubPageProvider));
+      final selected = textNavigationTarget(
+        ref.watch(textStudioSubPageProvider),
+      );
       return Row(
         children: [
           NavRail(

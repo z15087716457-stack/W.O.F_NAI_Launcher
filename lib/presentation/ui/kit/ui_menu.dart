@@ -69,11 +69,12 @@ class UiMenu extends StatelessWidget {
     super.key,
     required this.items,
     required this.onClose,
-    this.width = 210,
+    this.width = defaultWidth,
     this.maxHeight = 420,
   });
   final List<UiMenuItem> items;
   final VoidCallback onClose;
+  static const double defaultWidth = 210;
   final double width;
   final double maxHeight;
 

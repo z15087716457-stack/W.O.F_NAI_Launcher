@@ -10,16 +10,20 @@ class UiAnchoredMenu extends StatefulWidget {
     required this.items,
     required this.trigger,
     this.right = false,
+    this.above = false,
+    this.matchTriggerWidth = false,
   });
   final List<UiMenuItem> items;
   final Widget Function(VoidCallback open) trigger;
-  final bool right;
+  final bool right, above;
+  final bool matchTriggerWidth;
   @override
   State<UiAnchoredMenu> createState() => _UiAnchoredMenuState();
 }
 
 class _UiAnchoredMenuState extends State<UiAnchoredMenu> {
   UiPopoverAnchor? anchor;
+  double _width = UiMenu.defaultWidth;
   final _menuFocus = FocusNode();
 
   @override
@@ -37,12 +41,16 @@ class _UiAnchoredMenuState extends State<UiAnchoredMenu> {
     // Autofocus alone leaves Escape on the already-focused page underneath.
     _menuFocus.requestFocus();
     final box = context.findRenderObject()! as RenderBox;
+    _width = widget.matchTriggerWidth ? box.size.width : UiMenu.defaultWidth;
     final corner = widget.right
         ? box.size.bottomRight(Offset.zero)
         : box.size.bottomLeft(Offset.zero);
     setState(
       () => anchor = UiPopoverAnchor(
-        box.localToGlobal(corner + const Offset(0, 5)),
+        box.localToGlobal(
+          widget.above ? Offset(corner.dx, -5) : corner + const Offset(0, 5),
+        ),
+        alignBottom: widget.above,
         alignRight: widget.right,
       ),
     );
@@ -54,7 +62,7 @@ class _UiAnchoredMenuState extends State<UiAnchoredMenu> {
     onDismiss: _close,
     builder: (_) => Focus(
       focusNode: _menuFocus,
-      child: UiMenu(items: widget.items, onClose: _close),
+      child: UiMenu(width: _width, items: widget.items, onClose: _close),
     ),
     child: widget.trigger(_open),
   );

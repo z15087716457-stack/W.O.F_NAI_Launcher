@@ -92,6 +92,26 @@ void main() {
     await sandbox.delete(recursive: true);
   });
 
+  test('跨书工作时左栏保留章节，浏览、开章和切换项目都不串书', () async {
+    await service.writeTextFile(a, '正文/回声/01_雨.md', 'original-E');
+    await ctrl.refreshWorkspace();
+    await ctrl.selectWorld('');
+    expect(current().sidebar!.activeWorld, 'A');
+    expect(current().sidebar!.chapters, hasLength(1));
+    current().desk!.draft(null).input = '跨书对照';
+    await ctrl.browseBook('回声');
+    expect(current().sidebar!.activeWorld, '回声');
+    expect(current().snapshot!.workspaceWide, isTrue);
+    expect(await ctrl.createNextChapter('夜'), '正文/回声/02_夜.md');
+    expect(current().sidebar!.chapters, hasLength(2));
+    expect(current().snapshot!.chapters, isEmpty);
+    expect(current().activeWorld, '');
+    expect(current().desk!.draft(null).input, '跨书对照');
+    expect((await service.loadRegistry()).projects.first.activeWorld, '');
+    await ctrl.selectProject(b.id);
+    expect(current().sidebar!.activeWorld, 'B');
+  });
+
   test('工作区范围可持久化，跨书搜索和定向查询不切换作品或串用桌面', () async {
     await service.writeTextFile(a, '正文/回声/01_雨.md', 'original-E');
     await service.writeTextFile(a, 'note.md', '应留给 A');

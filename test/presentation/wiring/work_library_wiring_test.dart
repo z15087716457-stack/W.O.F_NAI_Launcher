@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import '../../fixtures/offline_text_window.dart';
 import '../../fixtures/branch_game.dart';
@@ -26,12 +27,18 @@ import 'package:nai_launcher/presentation/ui/text_studio/text_studio_character_w
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_codex_assets_views.dart'
     show showSoundImport;
 import 'package:nai_launcher/presentation/wiring/world_shelf_wiring.dart';
+import 'package:nai_launcher/presentation/wiring/game_sounds_wiring.dart';
+import 'package:nai_launcher/presentation/ui/game_workshop/game_sounds.dart';
+import 'package:nai_launcher/presentation/ui/game_workshop/opening_editor.dart';
 import 'package:nai_launcher/presentation/wiring/story_artist_wiring.dart';
 import 'package:nai_launcher/presentation/wiring/story_exchange_wiring.dart';
 import 'package:nai_launcher/presentation/ui/game_workshop/art_desk.dart';
+import 'package:nai_launcher/presentation/ui/game_workshop/design_contract.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
 import 'package:nai_launcher/presentation/wiring/art_desk_wiring.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerScrollEvent, kSecondaryMouseButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,8 +50,12 @@ import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
 import 'package:nai_launcher/data/models/work_library.dart';
 import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.dart';
 import 'package:nai_launcher/data/services/text_studio_soundscape_engine.dart'
-    show textSoundscapeControllerProvider;
+    show
+        textSoundscapeControllerProvider,
+        textSoundscapeBackendProvider,
+        NoopTextSoundscapeBackend;
 import 'package:nai_launcher/data/services/text_studio_storage_service.dart';
+import 'package:nai_launcher/data/services/game_designer.dart';
 import 'package:nai_launcher/data/services/work_library_service.dart';
 import 'package:nai_launcher/data/services/writing_studio_service.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
@@ -65,11 +76,51 @@ import 'package:nai_launcher/presentation/wiring/nai_agent/game_designer_wiring.
 import 'package:nai_launcher/presentation/wiring/text_navigation.dart';
 import 'package:nai_launcher/presentation/wiring/work_library_wiring.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/integrated_title_bar.dart';
+import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart'
+    show WindowChromeScope;
 import '../../helpers/studio_capture_fonts.dart';
 import '../../helpers/generation_drop_platform.dart';
 import '../../helpers/uiux_frontend_capture.dart';
 
+class _ReferencePicker extends FilePicker {
+  _ReferencePicker(this.file);
+  final File file;
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = true,
+    int compressionQuality = 30,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async {
+    return FilePickerResult([
+      PlatformFile(
+        path: file.path,
+        name: file.uri.pathSegments.last,
+        size: file.lengthSync(),
+      ),
+    ]);
+  }
+}
+
 class _GalleryDrag extends Mock implements DragSession {}
+
+class _PreviewBackend extends NoopTextSoundscapeBackend {
+  @override
+  Future<Duration?> playPreview({
+    required String sourcePath,
+    required bool isFilePath,
+    required bool loop,
+    double volume = .85,
+  }) async => const Duration(seconds: 2);
+}
 
 void main() {
   late Uint8List searail;
@@ -113,6 +164,7 @@ void main() {
     providers = ProviderContainer(
       overrides: [
         ...offlineTextServices(library, storage, writing),
+        textSoundscapeBackendProvider.overrideWithValue(_PreviewBackend()),
         galleryServiceProvider.overrideWith(
           () => FakeGalleryServiceNotifier(photos),
         ),
@@ -284,6 +336,688 @@ void main() {
     }
     expect(storage.saveStatus.value, (saving: false, failed: ''));
   }
+
+  // The game designer and RP welcome illustrations keep animating while open.
+  Future<void> interact(WidgetTester tester, Finder target) async {
+    await tester.tap(target);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump();
+  }
+
+  testWidgets(
+    'standard RP creates a reusable opening and starts it with the chosen engine',
+    (tester) async {
+      final controller = providers.read(textStudioControllerProvider.notifier);
+      await tester.runAsync(controller.ensureLoaded);
+      final novel = controller.saveCustomScenario(
+        mode: TextStoryMode.story,
+        title: '小说草稿',
+        opening: '序章',
+      );
+      final page = providers.read(textStudioSubPageProvider.notifier);
+      page.state = TextStudioSubPage.games;
+      await mount(
+        tester,
+        child: TextStudioWiring(onOpenImageGeneration: () {}),
+      );
+      await interact(tester, find.text('标准 RP').first);
+      await drain(tester);
+      Finder k(String key) => find.byKey(Key(key));
+      Future<void> press(String key) => interact(tester, k(key));
+      final editor = k('rp-opening-editor');
+      final fields = find.descendant(
+        of: editor,
+        matching: find.byType(EditableText),
+      );
+      await press('rp-open-openings');
+      expect(k('scenario-preview-${novel.id}'), findsNothing);
+      await interact(tester, find.text('新建开局'));
+      expect(page.state, TextStudioSubPage.stories);
+      expect(find.text('小说续写'), findsNothing);
+      expect(find.text('保存并选用'), findsOneWidget);
+      await shot(tester, 'rp-new-opening');
+      await press('opening-icon-field');
+      await press('opening-icon-moon');
+      await press('opening-engine-thirdParty');
+      await tester.enterText(fields.first, '月台');
+      await tester.enterText(fields.last, '钟响了。');
+      await press('opening-add-line');
+      await tester.enterText(fields.last, '下雪了。');
+      await press('opening-line-menu');
+      await interact(tester, find.text('设为默认'));
+      await shot(tester, 'rp-opening-pi');
+      await press('opening-save');
+      expect(editor, findsNothing);
+      expect(page.state, TextStudioSubPage.stories);
+      final story = controller.state.activeStory!;
+      expect(story.mode, TextStoryMode.adventure);
+      expect(story.engine, TextStoryEngine.thirdParty);
+      expect(story.blocks.first.activeText, '下雪了。');
+      await drain(tester);
+      final data = (await tester.runAsync(storage.loadAll))!;
+      expect(data.customScenarios.any((t) => t.id == novel.id), isTrue);
+      final created = data.customScenarios.singleWhere((t) => t.title == '月台');
+      expect(created.allOpenings, ['下雪了。', '钟响了。']);
+      expect(created.icon, 'moon');
+      expect(created.preferredEngine, TextStoryEngine.thirdParty);
+      expect(created.supportsOfficialNai, isTrue);
+    },
+  );
+
+  testWidgets(
+    'standard RP can reuse an adventure on a small screen without Pi',
+    (tester) async {
+      final controller = providers.read(textStudioControllerProvider.notifier);
+      await tester.runAsync(controller.ensureLoaded);
+      final source = controller.createStory(
+        mode: TextStoryMode.adventure,
+        title: '灯塔',
+        opening: '海面上升起一座城。',
+        engine: TextStoryEngine.officialNai,
+      );
+      await drain(tester);
+      await mount(
+        tester,
+        child: const SizedBox.shrink(),
+        dark: false,
+        size: const Size(385, 568),
+      );
+      final result = showOpeningEditor(
+        tester.element(find.byType(Scaffold)),
+        stories: [source],
+        hasThirdParty: false,
+      );
+      await tester.pumpAndSettle();
+      Finder k(String key) => find.byKey(Key(key));
+      Future<void> press(String key) async {
+        await tester.ensureVisible(k(key));
+        await click(tester, k(key));
+      }
+
+      await press('opening-fill');
+      await press('opening-source-${source.id}');
+      await shot(tester, 'rp-opening-small');
+      expect(find.text(source.title), findsOneWidget);
+      await press('opening-engine-thirdParty');
+      expect(find.text('保存并选用'), findsNothing);
+      await press('opening-engine-officialNai');
+      await press('opening-more');
+      await press('opening-section-2');
+      await press('opening-allow-both');
+      await shot(tester, 'rp-opening-settings');
+      await press('opening-save');
+      final created = (await result)!;
+      expect(created.supportedEngines, [TextStoryEngine.officialNai]);
+      expect(created.opening, source.blocks.first.activeText);
+      expect(created.title, source.title);
+    },
+  );
+
+  for (final lang in ['en', 'ja', 'ko']) {
+    testWidgets(
+      'standard RP opening keeps both engines and controls visible in $lang',
+      (tester) async {
+        await mount(tester, child: const SizedBox.shrink(), lang: lang);
+        final result = showOpeningEditor(
+          tester.element(find.byType(Scaffold)),
+          stories: const [],
+          hasThirdParty: true,
+        );
+        await tester.pumpAndSettle();
+        Finder k(String key) => find.byKey(Key(key));
+        await click(tester, k('opening-add-line'));
+        for (final width in [540, 385]) {
+          tester.view.physicalSize = Size(width.toDouble(), 620);
+          await tester.pumpAndSettle();
+          expect(k('opening-engine-officialNai').hitTestable(), findsOneWidget);
+          expect(k('opening-engine-thirdParty').hitTestable(), findsOneWidget);
+          expect(k('opening-next-line').hitTestable(), findsOneWidget);
+          expect(k('opening-back').hitTestable(), findsOneWidget);
+          await shot(tester, 'rp-opening-$lang-$width');
+        }
+        await click(tester, k('opening-back'));
+        await click(
+          tester,
+          find.text(
+            AppLocalizations.of(
+              tester.element(find.byType(Scaffold)),
+            )!.modelSettings_discard,
+          ),
+        );
+        expect(await result, isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'standard RP edits openings in place and scopes parameters to this story',
+    (tester) async {
+      final controller = providers.read(textStudioControllerProvider.notifier);
+      await tester.runAsync(controller.ensureLoaded);
+      final saved = controller.saveCustomScenario(
+        mode: TextStoryMode.adventure,
+        title: '夜车',
+        opening: '窗外的站台上没有人。',
+        alternateOpenings: ['最后一班车刚刚离站。'],
+        characterName: '列车员',
+        boardBlueprint: '旅客名单',
+        supportedEngines: const [
+          TextStoryEngine.thirdParty,
+          TextStoryEngine.officialNai,
+        ],
+      );
+      final before = controller.state.stories.length;
+      final page = providers.read(textStudioSubPageProvider.notifier);
+      page.state = TextStudioSubPage.games;
+      await mount(
+        tester,
+        child: TextStudioWiring(onOpenImageGeneration: () {}),
+      );
+      await interact(tester, find.text('标准 RP').first);
+      Finder k(String key) => find.byKey(Key(key));
+      Future<void> press(String key) => interact(tester, k(key));
+      expect(page.state, TextStudioSubPage.stories);
+      await drain(tester);
+      await press('rp-open-openings');
+      await shot(tester, 'rp-openings');
+      expect(find.text('自由开局'), findsOneWidget);
+      await press('scenario-icon-${saved.id}');
+      await shot(tester, 'rp-icon-picker');
+      expect(
+        tester.getTopLeft(k('opening-icon-train')).dx,
+        greaterThan(tester.getTopRight(k('scenario-preview-${saved.id}')).dx),
+      );
+      await press('opening-icon-train');
+      await shot(tester, 'rp-opening-icons');
+      expect(
+        controller.state.customScenarios
+            .firstWhere((t) => t.id == saved.id)
+            .icon,
+        'train',
+      );
+      expect(
+        find.descendant(
+          of: k('scenario-preview-${saved.id}'),
+          matching: find.textContaining('NAI'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: k('scenario-preview-${saved.id}'),
+          matching: find.textContaining('Pi'),
+        ),
+        findsNothing,
+      );
+      await press('scenario-preview-${saved.id}');
+      await shot(tester, 'rp-preview');
+      await tester.tapAt(const Offset(60, 90));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      await press('rp-open-openings');
+      final row = k('scenario-preview-${saved.id}');
+      final edit = find.byTooltip('编辑开局').hitTestable();
+      final title = find.descendant(of: row, matching: find.text('夜车'));
+      final original = tester.getRect(title);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      Future<void> hover(Offset point) async {
+        await mouse.moveTo(point);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+
+      expect(edit, findsNothing);
+      await hover(original.center);
+      expect(edit, findsOneWidget);
+      expect(tester.getRect(title), original);
+      expect(tester.getCenter(edit).dy, tester.getCenter(row).dy);
+      await shot(tester, 'rp-opening-hover');
+      await hover(Offset.zero);
+      expect(edit, findsNothing);
+      await hover(tester.getCenter(k('scenario-icon-${saved.id}')));
+      await hover(tester.getCenter(edit));
+      await interact(tester, edit);
+      await mouse.removePointer();
+      expect(page.state, TextStudioSubPage.stories);
+      await shot(tester, 'rp-editor');
+      await press('opening-next-line');
+      await tester.enterText(
+        find
+            .descendant(
+              of: k('rp-opening-editor'),
+              matching: find.byType(EditableText),
+            )
+            .last,
+        '凌晨三点，列车停在海上。',
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      await press('opening-back');
+      expect(find.text('放弃未保存的修改？'), findsOneWidget);
+      await interact(tester, find.text('取消').last);
+      expect(page.state, TextStudioSubPage.stories);
+      await tester.ensureVisible(k('opening-save'));
+      await press('opening-save');
+      final updated = controller.state.customScenarios.firstWhere(
+        (s) => s.id == saved.id,
+      );
+      expect(updated.alternateOpenings, ['凌晨三点，列车停在海上。']);
+      expect(updated.characterName, '列车员');
+      expect(updated.boardBlueprint, '旅客名单');
+      expect(updated.icon, 'train');
+      expect(k('rp-opening-editor'), findsNothing);
+      expect(page.state, TextStudioSubPage.stories);
+      await drain(tester);
+      await press('rp-open-openings');
+      await press('scenario-preview-${saved.id}');
+      await interact(tester, find.byKey(const Key('opening-next')));
+      expect(find.textContaining('列车停在海上'), findsOneWidget);
+      await interact(tester, find.text('以 Pi 开局'));
+      expect(
+        controller.state.activeStory!.blocks.first.activeText,
+        contains('列车停在海上'),
+      );
+      expect(controller.state.stories, hasLength(before + 1));
+      await press('rp-inspector');
+      await interact(tester, find.text('参数'));
+      await press('session-presets');
+      expect(find.text('导入酒馆预设'), findsOneWidget);
+      await shot(tester, 'rp-session-params');
+      await press('preset-card-pi_deep_rp');
+      expect(controller.state.activeStory!.params.presetId, 'pi_deep_rp');
+      await press('session-presets');
+      await interact(tester, find.text('另存为预设'));
+      await tester.enterText(
+        find.descendant(
+          of: k('preset-name'),
+          matching: find.byType(EditableText),
+        ),
+        '夜班',
+      );
+      await tester.pump();
+      await press('save-session-preset');
+      expect(
+        controller.state.activeStory!.params.presetId,
+        controller.state.customPresets.singleWhere((p) => p.name == '夜班').id,
+      );
+      await drain(tester);
+    },
+  );
+
+  testWidgets(
+    'RC1 project button opens below itself and keeps search separate',
+    (tester) async {
+      final controller = providers.read(textStudioControllerProvider.notifier);
+      await tester.runAsync(controller.ensureLoaded);
+      final samples = workshopSamples(library);
+      final ids = <String, String>{};
+      for (final sample in samples.take(2)) {
+        final game = (await tester.runAsync(sample.open))!;
+        ids[game.title] = game.id;
+        library.saveDraft(game);
+      }
+      providers.read(textStudioSubPageProvider.notifier).state =
+          TextStudioSubPage.workshop;
+      await mount(
+        tester,
+        child: TextStudioWiring(onOpenImageGeneration: () {}),
+      );
+      final button = find.byKey(const Key('game-project-button'));
+      final menu = find.byKey(const Key('game-project-menu'));
+      await interact(tester, button);
+      expect(
+        tester.getRect(menu).top,
+        closeTo(tester.getRect(button).bottom + 6, 1),
+      );
+      expect(tester.getSize(menu).width, tester.getSize(button).width);
+      expect(find.text('开局模板'), findsOneWidget);
+      await shot(tester, 'workshop-menu');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      expect(menu, findsNothing);
+      await interact(tester, button);
+      await tester.tapAt(const Offset(450, 330));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      expect(menu, findsNothing);
+      await interact(tester, button);
+      final name =
+          find
+              .descendant(of: button, matching: find.text('候月台'))
+              .evaluate()
+              .isEmpty
+          ? '候月台'
+          : '十三楼怪谈';
+      final other = find.descendant(of: menu, matching: find.text(name));
+      await interact(tester, other);
+      expect(
+        find.descendant(of: button, matching: find.text(name)),
+        findsOneWidget,
+      );
+      await interact(tester, find.byTooltip('搜索项目'));
+      expect(find.text('搜索项目'), findsWidgets);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      final agent = (await tester.runAsync(() async {
+        final a = providers.read(gameDesignerControllerProvider(ids[name]!));
+        await a.ready;
+        return a;
+      }))!;
+      await interact(tester, find.text('设计师').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await shot(tester, 'workshop-designer');
+      await interact(tester, find.text('设计师').first);
+      await interact(tester, find.byTooltip('新建项目').first);
+      expect(find.text('开局模板'), findsNothing);
+      await shot(tester, 'workshop-start');
+      expect(
+        tester.getCenter(find.byKey(const Key('game-idea'))).dy,
+        lessThan(450),
+      );
+      await tester.runAsync(agent.close);
+      await drain(tester);
+    },
+  );
+
+  testWidgets('external workshop switches preserve an unsent game idea', (
+    tester,
+  ) async {
+    await mount(tester, workshop: true, animated: true);
+    final binding = providers.read(workshopBufferProvider).active!;
+    final idea = find.byKey(const Key('game-idea'));
+    await tester.enterText(idea, '开往星港的末班列车');
+    await tester.pump();
+    final draft = GameProject.blank('砂海旅店');
+    expect(library.saveDraft(draft), isTrue);
+    binding.replace(draft);
+    expect(binding.navigate(draft), isFalse);
+    expect(binding.navigate(null), isFalse);
+    await tester.pump();
+    expect(find.text('开往星港的末班列车'), findsOneWidget);
+    await tester.enterText(idea, '');
+    expect(binding.navigate(draft), isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(providers.read(gameProjectIdProvider), draft.id);
+    expect(find.text('砂海旅店'), findsWidgets);
+    expect(idea, findsNothing);
+    expect(binding.focus(draft.id), isNotNull);
+  });
+
+  testWidgets(
+    'RC6 workshop context shows a real breakdown and a small nonzero estimate',
+    (tester) async {
+      const model = (
+        id: 'million',
+        provider: 'local',
+        providerName: '本机测试',
+        name: '示例模型',
+        window: 1000000,
+        efforts: <String, String>{},
+        effort: null,
+      );
+      final page = ProviderScope(
+        overrides: [
+          designerLaunchProvider.overrideWithValue(
+            () async => (models: [model], selected: model),
+          ),
+        ],
+        child: const GameWorkshopWiring(),
+      );
+      final trigger = find.byKey(const Key('workshop-context-trigger'));
+      final base = estimateTextTokens(GameDesigner.instruction);
+      await mount(tester, child: page);
+      await click(tester, trigger);
+      expect(find.text('<0.1%'), findsOneWidget);
+      expect(find.text('$base / 1M'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
+      expect(find.textContaining('附件'), findsNothing);
+      expect(find.text('设计师指令'), findsOneWidget);
+      final panel = find.byKey(const Key('workshop-context-usage'));
+      expect(
+        tester.getCenter(panel).dx,
+        closeTo(tester.getCenter(trigger).dx, 1),
+      );
+      expect(
+        tester.getBottomLeft(panel).dy,
+        lessThan(tester.getTopLeft(trigger).dy),
+      );
+      await shot(tester, 'rc6-context');
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      const prompt = '海风吹过山间的药庐。';
+      await tester.enterText(find.byKey(const Key('game-idea')), prompt);
+      await tester.pumpAndSettle();
+      FilePicker? original;
+      try {
+        original = FilePicker.platform;
+      } catch (_) {
+        // No platform picker registered in the test process.
+      }
+      addTearDown(() {
+        if (original != null) FilePicker.platform = original;
+      });
+      const reference = '山间药庐的委托人与每一份药方背后的故事大纲.md';
+      final file = File('${root.path}/$reference')
+        ..writeAsStringSync('附件内容' * 500);
+      FilePicker.platform = _ReferencePicker(file);
+      await tester.tap(find.byTooltip('添加参考资料'));
+      await waitFor(tester, () => find.text(reference).evaluate().isNotEmpty);
+      await click(tester, trigger);
+      expect(find.text('附件 1'), findsOneWidget);
+      expect(find.textContaining('资料按需读取'), findsOneWidget);
+      await shot(tester, 'rc6-context-attachment');
+      expect(
+        find.text('${base + estimateTextTokens(prompt)} / 1M'),
+        findsOneWidget,
+      );
+      expect(find.text('${estimateTextTokens(prompt)}'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await mount(
+        tester,
+        child: page,
+        size: const Size(385, 620),
+        dark: false,
+        lang: 'en',
+      );
+      await click(tester, trigger);
+      final area = tester.getRect(panel);
+      expect(area.left, greaterThan(0));
+      expect(area.right, lessThan(385));
+      await shot(tester, 'rc6-context-light');
+    },
+  );
+
+  testWidgets(
+    'RC6 move the plot group and panels, keep story order on reopen',
+    (tester) async {
+      final game = apothecary()..world = GameWorld();
+      final panel = game.addPanel('对讲机');
+      library.saveDraft(game);
+      final saved = library.draft(game.id);
+      await mount(tester, workshop: true, size: const Size(1392, 1080));
+      final intro = find.text('项目概览').first;
+      final add = find.text('添加制作页');
+      final plot = find.byKey(const Key('section-plot'));
+      final world = find.byKey(const Key('section-world'));
+      final rules = find.byKey(const Key('section-rules'));
+      final custom = find.byKey(ValueKey('page-${panel.id}'));
+      final yard = find.byKey(const ValueKey('page-yard'));
+      final quiet = find.byKey(const ValueKey('page-quiet'));
+      double y(Finder f) => tester.getTopLeft(f).dy;
+      Future<void> drag(
+        Finder row,
+        Finder target, {
+        bool after = false,
+        bool capture = false,
+      }) async {
+        final start = tester.getTopLeft(row) + const Offset(62, 15);
+        final dy = after ? tester.getBottomLeft(target).dy - 4 : y(target) + 4;
+        final pointer = await tester.startGesture(
+          start,
+          kind: PointerDeviceKind.mouse,
+        );
+        await pointer.moveTo(Offset(start.dx, dy));
+        await tester.pump();
+        await pointer.moveTo(Offset(start.dx, dy + 1));
+        await tester.pump();
+        expect(find.byKey(const Key('page-insertion-line')), findsOneWidget);
+        if (capture) await shot(tester, 'rc6-pages-moving');
+        await pointer.up();
+        await tester.pumpAndSettle();
+      }
+
+      final top = y(intro);
+      await drag(custom, world);
+      expect(y(custom), lessThan(y(world)));
+      await click(tester, find.byTooltip('场景列表'));
+      await drag(plot, custom, capture: true);
+      expect(y(plot), lessThan(y(yard)));
+      expect(y(yard), lessThan(y(quiet)));
+      expect(y(quiet), lessThan(y(custom)));
+      await drag(quiet, yard);
+      await drag(world, rules, after: true);
+      expect(y(intro), top);
+      expect(y(world), lessThan(y(add)));
+      await shot(tester, 'rc6-pages');
+      expect(
+        library.draft(game.id).encode(draft: true),
+        saved.encode(draft: true),
+      );
+      expect(library.draft(game.id).revision, saved.revision);
+      await tester.pumpWidget(const SizedBox());
+      await mount(tester, workshop: true, size: const Size(1392, 1080));
+      await click(tester, find.byTooltip('场景列表'));
+      final order = [intro, plot, quiet, yard, custom, rules, world, add];
+      for (var i = 1; i < order.length; i++) {
+        expect(y(order[i - 1]), lessThan(y(order[i])), reason: 'index $i');
+      }
+      expect(
+        library.pageOrder(library.projectFiles(GameProject.blank('另一个项目'))),
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets('Workshop effort menu follows the hovered row after scrolling', (
+    tester,
+  ) async {
+    final models = <DesignModel>[
+      for (var i = 0; i < 11; i++)
+        (
+          id: '$i',
+          provider: 'local',
+          providerName: 'OpenCode Go',
+          name: i == 10 ? 'GLM-5.3' : '示例模型 $i',
+          window: 65536,
+          efforts: i == 9
+              ? <String, String>{}
+              : {'low': 'Low', 'high': 'High', 'max': 'Max'},
+          effort: i == 9 ? null : 'low',
+        ),
+    ];
+    final page = ProviderScope(
+      overrides: [
+        designerLaunchProvider.overrideWithValue(
+          () async => (models: models, selected: models.first),
+        ),
+      ],
+      child: const GameWorkshopWiring(),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    final flyout = find.byKey(const Key('design-efforts'));
+    final last = find.text('GLM-5.3');
+    final menu = find.ancestor(
+      of: last,
+      matching: find.byType(UiPopoverSurface),
+    );
+    Future<void> move(Offset point) async {
+      await mouse.moveTo(point);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+    }
+
+    for (final narrow in [false, true]) {
+      await mount(
+        tester,
+        child: page,
+        dark: !narrow,
+        animated: true,
+        size: narrow ? const Size(385, 590) : const Size(1392, 900),
+      );
+      await interact(tester, find.text(narrow ? 'GLM-5.3' : '示例模型 0'));
+      expect(flyout, findsNothing);
+      final list = find
+          .descendant(of: menu, matching: find.byType(Scrollable))
+          .first;
+      final scroll = tester.state<ScrollableState>(list).position;
+      expect(scroll.maxScrollExtent, greaterThan(0));
+      await move(tester.getCenter(find.text('示例模型 4')));
+      expect(flyout, findsOneWidget);
+      final initialTop = tester.getTopLeft(flyout).dy;
+      scroll.jumpTo(14);
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getTopLeft(flyout).dy, closeTo(initialTop - 14, 1));
+      scroll.jumpTo(scroll.maxScrollExtent);
+      await tester.pump();
+      await tester.pump();
+      final main = tester.getRect(menu);
+      final point = tester.getCenter(last.last);
+      await move(point);
+      final sub = tester.getRect(flyout);
+      expect(tester.getRect(menu), main);
+      expect(sub.top, lessThan(point.dy));
+      expect(sub.bottom, greaterThan(point.dy));
+      expect(sub.bottom, lessThanOrEqualTo(tester.view.physicalSize.height));
+      expect(sub.left, greaterThanOrEqualTo(0));
+      expect(sub.right, lessThanOrEqualTo(tester.view.physicalSize.width));
+      final edge = narrow ? main.left : main.right;
+      final near = narrow ? sub.right : sub.left;
+      expect(near - edge, closeTo(narrow ? -6 : 6, 1));
+      await move(Offset((edge + near) / 2, point.dy));
+      await move(Offset(sub.center.dx, point.dy));
+      expect(flyout, findsOneWidget);
+      await shot(tester, narrow ? 'efforts-left' : 'efforts-right');
+      await move(tester.getCenter(find.text('示例模型 9')));
+      expect(flyout, findsNothing);
+      expect(tester.getRect(menu), main);
+      await move(point);
+      if (!narrow) {
+        await interact(
+          tester,
+          find.descendant(of: flyout, matching: find.text('Max')),
+        );
+        expect(flyout, findsNothing);
+        expect(find.text('Max'), findsOneWidget);
+        expect(last, findsOneWidget);
+      } else {
+        tester.view.physicalSize = const Size(385, 360);
+        await tester.pump();
+        await tester.pump();
+        expect(tester.getBottomLeft(flyout).dy, lessThanOrEqualTo(356));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        expect(flyout, findsNothing);
+        expect(menu, findsNothing);
+      }
+      await move(Offset.zero);
+    }
+    await mouse.removePointer();
+  });
 
   testWidgets(
     'A21 drawer keeps the RP prompt private and returns candidates to the original node',
@@ -1444,7 +2178,12 @@ void main() {
         final button = k(name);
         await tester.ensureVisible(button);
         await tester.pumpAndSettle();
-        await click(tester, button);
+        if (name.startsWith('codex-audio-tile-')) {
+          await tester.tap(button, buttons: kSecondaryMouseButton);
+          await tester.pumpAndSettle();
+        } else {
+          await click(tester, button);
+        }
       }
 
       Future<void> page(String lang, Size size) async {
@@ -1458,8 +2197,34 @@ void main() {
       }
 
       await page('zh', const Size(1392, 900));
-      await press('codex-group-unassigned');
-      await press('codex-audio-tile-builtin:rain');
+      await press('codex-sounds');
+      final first = k('codex-audio-tile-builtin:rain');
+      final light = k('codex-audio-tile-builtin:rain_light');
+      final bounds = tester.getRect(first);
+      String? playing() =>
+          providers.read(textSoundscapeControllerProvider).previewingId;
+      await tester.tap(first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 360));
+      expect(playing(), 'rain');
+      expect(k('codex-audio-inspector'), findsNothing);
+      expect(tester.getRect(first), bounds);
+      await shot(tester, 'rc5-listen');
+      Focus.of(tester.element(light)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(playing(), 'rain_light');
+      await click(tester, light);
+      expect(playing(), isNull);
+      expect(tester.getRect(first), bounds);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: bounds.center);
+      await mouse.moveTo(bounds.center);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(first), bounds);
+      await click(tester, k('sound-details-builtin:rain'));
+      await mouse.removePointer();
       await tester.enterText(field('codex-audio-note'), '潮水漫过石阶时');
       await click(tester, k('codex-audio-inspector-close'));
       TextGeneralAssetPool pool() => ctrl.state.generalAssets;
@@ -1514,7 +2279,7 @@ void main() {
       expect(pool().builtinSoundOverrides['rain']!.customNote, 'At high tide');
       expect(pool().builtinSoundOverrides['rain']!.autoNormalize, isFalse);
       await shot(tester, 'world-mix-en-385');
-      await press('codex-subtab-backdrops');
+      await press('codex-backgrounds');
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 60)),
       );
@@ -1535,11 +2300,11 @@ void main() {
         await shot(tester, 'world-background-edit-$lang');
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
-        await press('codex-subtab-audio');
+        await press('codex-sounds');
         await press('codex-audio-tab-custom');
         await press('codex-audio-tile-custom:${imported.id}');
         await shot(tester, 'world-audio-$lang');
-        await press('codex-subtab-backdrops');
+        await press('codex-backgrounds');
       }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -1634,7 +2399,7 @@ void main() {
       await click(tester, k('codex-return'));
       await click(tester, k('codex-general-lore'));
       expect(find.text('白灯塔'), findsOneWidget);
-      await click(tester, k('codex-return'));
+      await click(tester, k('codex-books'));
       await click(tester, k('codex-create-pack'));
       await tester.enterText(
         find.descendant(
@@ -1658,9 +2423,10 @@ void main() {
       await click(tester, k('codex-subtab-characters'));
       await shot(tester, 'world-pack-people');
       await click(tester, k('codex-return'));
-      await click(tester, k('codex-group-unassigned'));
+      await click(tester, k('codex-sounds'));
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
+      await waitFor(tester, () => find.text('0:13').evaluate().isNotEmpty);
       await shot(tester, 'world-sound');
       await checkWidths(tester, 'world-sound');
       final request = showSoundImport(
@@ -1689,17 +2455,33 @@ void main() {
       await checkWidths(tester, 'world-sound-import');
       await click(tester, k('sound-import-confirm'));
       expect(await request, (name: '北岸的雨', kind: 'amb', note: '值班室关灯后使用'));
-      await click(tester, k('sound-use-builtin:rain'));
+      expect(k('sound-use-builtin:rain'), findsNothing);
+      expect(find.text('添加到场景'), findsNothing);
+      final rain = k('codex-audio-tile-builtin:rain');
+      expect(tester.getSize(rain).height, 40);
+      final draft = library.draft(game.id);
+      final soundScene = draft.scenes.single;
+      unawaited(
+        editSceneSounds(
+          tester.element(rain),
+          soundScene,
+          providers.read(gameSoundsProvider),
+          (update) {
+            update();
+            library.saveDraft(draft);
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await click(tester, k('sound-load-atmosphere'));
       await shot(tester, 'world-sound-pick');
-      await click(tester, k('scene-destination-${target.id}'));
+      await checkWidths(tester, 'world-sound-pick');
+      await click(tester, k('sound-select-builtin:rain'));
+      expect(soundScene.sounds, isEmpty);
+      await click(tester, k('sound-pick-apply'));
       await waitFor(
         tester,
-        () => library
-            .draft(game.id)
-            .scenes
-            .single
-            .sounds
-            .containsKey(GameTrack.atmosphere),
+        () => soundScene.sounds.containsKey(GameTrack.atmosphere),
       );
       final key = library
           .draft(game.id)
@@ -1707,7 +2489,15 @@ void main() {
           .single
           .sounds[GameTrack.atmosphere]!;
       expect(library.audioFile(key).lengthSync(), greaterThan(0));
-      await click(tester, k('codex-audio-tile-builtin:rain'));
+      await click(tester, k('sound-load-atmosphere'));
+      expect(find.textContaining(soundScene.clipNames[key]!), findsWidgets);
+      await click(tester, k('sound-pick-custom'));
+      expect(k('sound-pick-file'), findsOneWidget);
+      await click(tester, find.text('取消').last);
+      expect(soundScene.sounds[GameTrack.atmosphere], key);
+      await click(tester, find.text('确定').last);
+      await tester.tap(rain, buttons: kSecondaryMouseButton);
+      await tester.pumpAndSettle();
       await shot(tester, 'world-mix');
       await checkWidths(tester, 'world-mix');
       await click(tester, k('codex-audio-inspector-close'));
@@ -1725,7 +2515,7 @@ void main() {
           note: '潮水退去，灯塔的门开了。',
         ),
       );
-      await click(tester, k('codex-subtab-backdrops'));
+      await click(tester, k('codex-backgrounds'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 60)),
       );
@@ -1792,7 +2582,6 @@ void main() {
       expect(scene.sounds[GameTrack.atmosphere], key);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
-      await click(tester, k('codex-return'));
       await click(tester, k('codex-group-personas'));
       expect(
         providers.read(textStudioSubPageProvider),
@@ -2486,9 +3275,18 @@ void main() {
         providers.read(textStudioSubPageProvider),
         TextStudioSubPage.workshop,
       );
-      expect(library.draft(start.id).title, start.title);
+      final linked = library.draft(start.id);
+      expect(linked.title, start.title);
+      linked.addScene('渡口').body = '江上最后一盏渔火明明灭灭。';
+      library.saveDraft(linked);
       await mount(tester, workshop: true);
       expect(find.text('更新游戏库'), findsNothing);
+      expect(find.text('推送至游戏库'), findsNothing);
+      await click(tester, find.byKey(const Key('trial-menu')));
+      expect(find.text('推送至游戏库'), findsOneWidget);
+      await shot(tester, 'rp-publish-menu');
+      await tester.tapAt(const Offset(10, 100));
+      await tester.pumpAndSettle();
       await click(tester, find.text('回到对话'));
       expect(
         providers.read(textStudioSubPageProvider),
@@ -2538,8 +3336,8 @@ void main() {
       await click(tester, find.text('play 5 / 0'));
       expect(find.text('play 5 / 2'), findsOneWidget);
       await click(tester, find.byTooltip('返回'));
-      await click(tester, find.byTooltip('返回'));
-      await click(tester, find.text('更新游戏库'));
+      await click(tester, find.text('项目概览'));
+      await click(tester, find.text('推送至游戏库'));
       final work = library.list(WorkKind.adventure).single;
       expect(library.plays(work.id), isEmpty);
       await tester.runAsync(() async {
@@ -2559,6 +3357,61 @@ void main() {
     },
   );
 
+  testWidgets('Workshop basic fields scroll between fixed title and actions', (
+    tester,
+  ) async {
+    final game = GameProgram.fromSource(
+      File('tool/game_workshop/examples/lunar.wof.json').readAsStringSync(),
+    );
+    game.program!.settings = {
+      'target': 7,
+      'radio': [
+        for (var i = 1; i <= 7; i++) [i, '第 $i 站', '远处有细碎的声音。', '打开电台，静静地听。'],
+      ],
+      'limit': 4,
+    };
+    library.saveDraft(game);
+    await mount(tester, workshop: true);
+    await click(tester, find.text('制作界面'));
+    await click(tester, find.byTooltip('基础字段'));
+    await shot(tester, 'basic-fields-top');
+    tester.view.physicalSize = const Size(720, 480);
+    await tester.pumpAndSettle();
+
+    Future<void> wheel(Offset at, double dy) async {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(position: at, scrollDelta: Offset(0, dy)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final first = find.byKey(const ValueKey('field/target'));
+    final last = find.byKey(const ValueKey('field/limit'));
+    final title = find.text('基础字段');
+    final save = find.text('保存');
+    final header = tester.getRect(title), footer = tester.getRect(save);
+    expect(last.hitTestable(), findsNothing);
+    await tester.enterText(first, '12');
+    await tester.pumpAndSettle();
+    final start = tester.getCenter(first);
+    await wheel(start, 40);
+    expect(tester.getCenter(first).dy, lessThan(start.dy));
+    await wheel(tester.getCenter(find.text('radio')), 3000);
+    expect(last.hitTestable(), findsOneWidget);
+    expect(tester.getBottomRight(last).dy, lessThan(footer.top));
+    expect(tester.getRect(title), header);
+    expect(tester.getRect(save), footer);
+    await shot(tester, 'basic-fields-bottom');
+    await tester.enterText(last, '9');
+    await tester.pumpAndSettle();
+    await wheel(Offset(header.left - 10, tester.getCenter(last).dy), -3000);
+    expect(first.hitTestable(), findsOneWidget);
+    await click(tester, save);
+    final saved = library.draft(game.id).program!.settings;
+    expect(saved['target'], 12);
+    expect(saved['limit'], 9);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
   testWidgets(
     'A16 private editors move, rename and hide without touching the published game',
     (tester) async {
@@ -2569,26 +3422,42 @@ void main() {
       library.saveDraft(game);
       final work = library.publishGame(game);
       await mount(tester, workshop: true);
-      await click(tester, find.byTooltip('整理页面'));
-      await click(tester, find.byTooltip('上移').last);
-      await tester.enterText(
-        find
-            .descendant(
-              of: find.byType(ReorderableListView),
-              matching: find.byType(EditableText),
-            )
-            .first,
-        '星图预览',
+      expect(find.text('整理页面'), findsNothing);
+      final row = find.byKey(const ValueKey('page-map'));
+      final drag = await tester.startGesture(
+        tester.getCenter(row),
+        kind: PointerDeviceKind.mouse,
       );
       await tester.pump();
-      await click(tester, find.byTooltip('从侧栏隐藏').last);
+      for (var i = 0; i < 6; i++) {
+        await drag.moveBy(const Offset(0, -8));
+        await tester.pump(const Duration(milliseconds: 70));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+      await tester.tap(row, buttons: 2);
+      await tester.pumpAndSettle();
       await shot(tester, 'game-page-order');
-      await click(tester, find.text('保存'));
+      await click(tester, find.text('重命名'));
+      await tester.enterText(
+        find.descendant(of: row, matching: find.byType(EditableText)),
+        '星图预览',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('page-main')), buttons: 2);
+      await tester.pumpAndSettle();
+      await click(tester, find.text('从侧栏隐藏'));
       expect(find.text('星图预览'), findsOneWidget);
       expect(find.text('制作界面'), findsNothing);
       final result = library.draft(game.id).program!;
-      expect(result.editors.map((e) => e.id), ['map', 'main']);
-      expect(result.editors.last.hidden, true);
+      // Only the workshop navigation changes. Keep the designer's first editor.
+      expect(result.editors.map((e) => e.id), ['main', 'map']);
+      expect(result.editors.first.hidden, true);
+      expect(library.pageOrder(library.projectFiles(game)), [
+        'editor:map',
+        'editor:main',
+      ]);
       expect(result.settings, game.program!.settings);
       await click(tester, find.text('基础字段'));
       await tester.enterText(find.byKey(const ValueKey('field/target')), 'NaN');
@@ -2604,13 +3473,197 @@ void main() {
       await click(tester, find.text('撤销上次设定'));
       expect(library.draft(game.id).program!.settings['target'], 7);
       expect(library.publishedGame(work).program!.editors, isEmpty);
-      await click(tester, find.byTooltip('整理页面'));
-      await click(tester, find.byTooltip('显示到侧栏'));
-      await click(tester, find.text('保存'));
+      await click(tester, find.text('已隐藏页面'));
+      await click(tester, find.text('制作界面'));
       expect(find.text('制作界面'), findsOneWidget);
     },
   );
 
+  testWidgets('RC5 custom editor icons, editable templates and removal', (
+    tester,
+  ) async {
+    final game = GameProgram.fromSource(
+      File('tool/game_workshop/examples/lunar.wof.json').readAsStringSync(),
+    );
+    game.program!.settings['items'] = [
+      {'name': '北岸', 'count': 9},
+    ];
+    library.saveDraft(game);
+    await mount(tester, workshop: true);
+    await click(tester, find.text('添加制作页'));
+    await shot(tester, 'rc5-templates');
+    await click(tester, find.text('数据表格'));
+    await click(tester, find.text('关联已有数据 · items'));
+    await click(tester, find.text('添加'));
+    final created = library.draft(game.id).program!;
+    expect(created.settings, game.program!.settings);
+    final page = created.editors.last;
+    expect(page.title, '数据表格');
+    expect(page.code, contains('"field":"items"'));
+    final row = find.byKey(ValueKey('page-${page.id}'));
+    await tester.tap(row, buttons: 2);
+    await tester.pumpAndSettle();
+    await click(tester, find.text('更换图标'));
+    await click(tester, find.byKey(const ValueKey('icon-backpack')));
+    await click(tester, find.byKey(const ValueKey('badge-star')));
+    await shot(tester, 'rc5-icon');
+    await click(tester, find.text('保存'));
+    final saved = library.draft(game.id).program!.editors.last;
+    expect((saved.icon, saved.badge), ('backpack', 'star'));
+    await tester.tap(row, buttons: 2);
+    await tester.pumpAndSettle();
+    await click(tester, find.text('删除制作页'));
+    await click(tester, find.text('删除制作页').last);
+    final after = library.draft(game.id).program!;
+    expect(after.editors, hasLength(1));
+    expect(after.settings, game.program!.settings);
+    expect(after.player, game.program!.player);
+  });
+
+  testWidgets('RC5 project menu moves to trash, restores last project', (
+    tester,
+  ) async {
+    final first = GameProject.blank('第一册'), second = GameProject.blank('第二册');
+    library.saveDraft(first);
+    library.saveDraft(second);
+    await mount(tester, workshop: true);
+    await click(tester, find.text('项目设置'));
+    Future<void> remove(GameProject p) async {
+      await click(tester, find.byKey(const Key('game-project-button')));
+      await tester.tap(find.byKey(ValueKey('project-${p.id}')), buttons: 2);
+      await tester.pumpAndSettle();
+      await shot(tester, 'rc5-project-menu');
+      await click(tester, find.text('删除项目'));
+      await shot(tester, 'rc5-delete');
+      await click(tester, find.text('移入回收站'));
+    }
+
+    await remove(first);
+    expect(find.byKey(const Key('game-title')), findsOneWidget);
+    await remove(second);
+    expect(library.drafts(), isEmpty);
+    await click(tester, find.byKey(const Key('workshop-recover')));
+    await click(tester, find.text('还原').first);
+    expect(library.drafts().single.title, second.title);
+    expect(library.recycledDrafts().single.title, first.title);
+  });
+
+  testWidgets(
+    'RC5 create folders, reorder and move the open document back to root',
+    (tester) async {
+      final project = GameProject.blank('星河');
+      library.saveDraft(project);
+      final root = library.projectFiles(project);
+      for (final name in ['手稿', '蓝图']) {
+        File('${root.path}/$name.md').writeAsStringSync(name);
+      }
+      await mount(tester, workshop: true);
+      await click(tester, find.byKey(const Key('workshop-new-md')));
+      await click(tester, find.text('新建文件夹'));
+      final input = find.descendant(
+        of: find.byKey(const Key('workshop-create-name')),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(input, '手记');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(Directory('${root.path}/手记').existsSync(), isTrue);
+      Finder row(String name) => find.text(name).first;
+      Future<void> drag(String name, String to, {double edge = 0}) async {
+        final start = tester.getCenter(row(name));
+        final end = tester.getCenter(row(to)) + Offset(0, edge);
+        final gesture = await tester.startGesture(
+          start,
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveTo(start + const Offset(24, 0));
+        await tester.pump();
+        await gesture.moveTo(end);
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+
+      await drag('蓝图.md', '手记', edge: -12);
+      expect(
+        tester.getTopLeft(row('蓝图.md')).dy,
+        lessThan(tester.getTopLeft(row('手记')).dy),
+      );
+      await drag('蓝图.md', '手稿.md', edge: 12);
+      expect(
+        tester.getTopLeft(row('蓝图.md')).dy,
+        greaterThan(tester.getTopLeft(row('手稿.md')).dy),
+      );
+      await click(tester, row('蓝图.md'));
+      await click(tester, find.text('编辑'));
+      await tester.enterText(
+        find.byKey(const Key('workshop-file-editor')),
+        '第十三阶的灯亮了。',
+      );
+      await drag('蓝图.md', '手记');
+      expect(File('${root.path}/手记/蓝图.md').readAsStringSync(), '第十三阶的灯亮了。');
+      expect(find.byKey(const Key('workshop-file-editor')), findsOneWidget);
+      await shot(tester, 'rc5-folders');
+      await drag('蓝图.md', '项目文件');
+      expect(File('${root.path}/蓝图.md').readAsStringSync(), '第十三阶的灯亮了。');
+      expect(File('${root.path}/手记/蓝图.md').existsSync(), isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('RC5 workspace split, conflicting edits and both photo strips', (
+    tester,
+  ) async {
+    final project = GameProject.blank('海雾');
+    library.saveDraft(project);
+    final root = library.projectFiles(project);
+    final file = File('${root.path}/故事.md')..writeAsStringSync('# 参考');
+    for (final i in [1, 2, 3]) {
+      File('${root.path}/view$i.jpg').writeAsBytesSync(searail);
+    }
+    await mount(tester, workshop: true);
+    final split = find.byKey(const Key('workshop-divider'));
+    final footer = find.byKey(const Key('workshop-footer'));
+    final old = tester.getRect(footer);
+    final start = tester.getCenter(split);
+    final gesture = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+    );
+    for (final delta in [50.0, 125.0, 200.0]) {
+      await gesture.moveTo(start + Offset(0, delta));
+    }
+    await tester.pump();
+    expect(tester.getCenter(split).dy, closeTo(start.dy + 200, .5));
+    await gesture.moveTo(start + const Offset(0, 80));
+    await tester.pump();
+    expect(tester.getCenter(split).dy, closeTo(start.dy + 80, .5));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(library.preference('workshop.split'), greaterThan(42));
+    expect(tester.getRect(footer), old);
+    await click(tester, find.text('故事.md'));
+    await click(tester, find.text('编辑'));
+    await tester.enterText(
+      find.byKey(const Key('workshop-file-editor')),
+      '桌面修改',
+    );
+    file.writeAsStringSync('外部修改');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(file.readAsStringSync(), '外部修改');
+    await click(tester, find.text('另存副本'));
+    expect(File('${root.path}/故事 (2).md').readAsStringSync(), '桌面修改');
+    await click(tester, find.text('view1.jpg'));
+    await shot(tester, 'rc5-photos');
+    expect(find.byKey(const Key('viewer-filmstrip')), findsOneWidget);
+    await click(tester, find.byKey(const Key('workshop-expand-image')));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    await shot(tester, 'rc5-zoom');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('view2.jpg'), findsNWidgets(2));
+  });
   testWidgets(
     'A18 project sidebar, private files, stale local text, handoff and undo',
     (tester) async {
@@ -2627,9 +3680,15 @@ void main() {
       expect(find.text('一起做个怎样的游戏？'), findsOneWidget);
       expect(find.textContaining('完全权限'), findsNothing);
       await shot(tester, 'game-designer');
-      await click(tester, find.text('自由资料区'));
-      await click(tester, find.text('新建文档'));
-      expect(find.text('新建文档 1.md'), findsWidgets);
+      await click(tester, find.byKey(const Key('workshop-new-md')));
+      await click(tester, find.text('新建 Markdown'));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('workshop-file-editor')),
+        '## 初稿',
+      );
+      expect(find.text('新建文档.md'), findsWidgets);
       await tester.pump(const Duration(milliseconds: 480));
       await click(tester, find.text('项目设置').last);
       await tester.enterText(find.byKey(const Key('game-title')), '手写标题');
@@ -2645,7 +3704,10 @@ void main() {
       }, NaiAgentCancellation());
       await tester.pumpAndSettle();
       expect(find.text('白鹭湾的信'), findsWidgets);
-      expect(library.draft(project.id).documents, hasLength(1));
+      expect(
+        File('${read['details']['projectFiles']}/新建文档.md').readAsStringSync(),
+        '## 初稿',
+      );
       await click(tester, find.text('设计变更'));
       expect(find.text('拟定篇名'), findsOneWidget);
       await click(tester, find.text('撤销这次修改'));
@@ -2791,7 +3853,7 @@ void main() {
       await click(tester, find.byTooltip('返回'));
       expect(library.list(WorkKind.adventure), isEmpty);
       await click(tester, find.byTooltip('收起项目栏'));
-      expect(find.text('自由资料区'), findsNothing);
+      expect(find.text('项目文件'), findsNothing);
       await click(tester, find.byTooltip('展开项目栏'));
       await click(tester, find.text('剧情与结局').first);
       expect(draft.scenes[2].portrait, draft.panels.single.art);
@@ -2837,6 +3899,49 @@ void main() {
       await click(tester, find.byTooltip('编辑场景').first);
       await shot(tester, 'workshop-page');
       await checkWidths(tester, 'workshop-page');
+      final studio = providers.read(textStudioControllerProvider.notifier);
+      await tester.runAsync(studio.ensureLoaded);
+      const bell = 'assets/sounds/text_studio/sfx_doorbell.ogg';
+      final clip = (await tester.runAsync(
+        () => studio.importGeneralAudio(
+          sourcePath: bell,
+          name: '门口的风铃',
+          kindHint: 'sfx',
+        ),
+      ))!;
+      Finder button(String s) => find.byKey(ValueKey(s));
+      await tester.ensureVisible(button('scene-audio'));
+      await click(tester, button('scene-audio'));
+      await shot(tester, 'rc5-sound-lab');
+      await click(tester, button('sound-load-effect'));
+      final lookup = find.descendant(
+        of: button('sound-pick-search'),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(lookup, '敲门');
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(button('sound-select-builtin:rain'), findsNothing);
+      expect(find.text('敲门声'), findsOneWidget);
+      await click(tester, button('sound-pick-custom'));
+      final choose = button('sound-select-custom:${clip.id}');
+      await click(tester, choose);
+      await shot(tester, 'rc5-sound-selection');
+      await click(tester, button('sound-pick-apply'));
+      await waitFor(
+        tester,
+        () =>
+            find.text(clip.name).evaluate().length == 1 &&
+            button('sound-pick-apply').evaluate().isEmpty,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      final changed = library.draft(draft.id).scenes.first;
+      final bound = changed.sounds[GameTrack.effect]!;
+      expect(changed.clipNames[bound], clip.name);
+      expect(
+        library.audioFile(bound).readAsBytesSync(),
+        File(bell).readAsBytesSync(),
+      );
+      await click(tester, find.text('确定').last);
       await click(tester, find.byTooltip('查看原图'));
       await shot(tester, 'workshop-scene-art');
       await click(tester, find.byTooltip('关闭').last);
@@ -3049,15 +4154,36 @@ void main() {
     },
   );
 
+  testWidgets('Workshop offers to republish a hidden game at narrow width', (
+    tester,
+  ) async {
+    final game = GameProject.blank('夜航');
+    game.addScene('甲板').body = '海面上升起薄雾。';
+    library.saveDraft(game);
+    final work = library.publishGame(game);
+    library.setListed(work.id, false);
+
+    await mount(tester, workshop: true, size: const Size(480, 800));
+    await click(tester, find.byTooltip('推送至游戏库'));
+    expect(library.list(WorkKind.adventure).single.id, work.id);
+    expect(find.byTooltip('更新游戏库'), findsOneWidget);
+  });
+
   testWidgets(
     'A16 workshop starts blank and does not publish unfinished pages',
     (tester) async {
       await mount(tester, workshop: true);
       await shot(tester, 'game-concept');
       await click(tester, find.text('选择模型'));
+      expect(find.text('高'), findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(find.text('示例模型')));
+      await tester.pumpAndSettle();
       expect(find.text('高'), findsOneWidget);
       await click(tester, find.text('高'));
+      await mouse.removePointer();
       expect(find.text('示例模型'), findsOneWidget);
+      expect(find.text('高'), findsOneWidget);
       await click(tester, find.text('共同设计'));
       await click(tester, find.text('不剧透制作'));
       await tester.enterText(
@@ -3087,13 +4213,16 @@ void main() {
       await click(tester, find.text('添加制作页'));
       await shot(tester, 'game-add');
       await click(tester, find.text('新建场景'));
-      await click(tester, find.text('更新游戏库'));
+      await click(tester, find.text('推送至游戏库'));
       expect(library.list(WorkKind.adventure), isEmpty);
       expect(library.drafts().single.scenes, hasLength(1));
       await tester.enterText(find.byType(EditableText).last, '夜色渐深，巷口的店铺点起了灯。');
       await tester.pump(const Duration(milliseconds: 500));
-      await click(tester, find.text('更新游戏库'));
+      await click(tester, find.text('推送至游戏库'));
       expect(library.list(WorkKind.adventure).single.edition, 1);
+      expect(find.text('更新游戏库'), findsOneWidget);
+      expect(find.text('推送至游戏库'), findsNothing);
+      await shot(tester, 'game-published');
       await tester.runAsync(() => providers.read(designer).close());
     },
   );
@@ -3163,7 +4292,7 @@ void main() {
       await click(tester, find.byKey(const Key('visit-continue')));
       expect(find.text('00:00'), findsOneWidget);
       await click(tester, find.byTooltip('返回'));
-      await click(tester, find.text('更新游戏库'));
+      await click(tester, find.text('推送至游戏库'));
       expect(library.list(WorkKind.adventure).single.title, '海上气象站');
     },
   );
@@ -3368,14 +4497,19 @@ void main() {
     library.saveDraft(draft);
     await mount(tester, workshop: true);
     await click(tester, find.text('潮汐').first);
+    expect(find.byKey(const Key('game-copy-takeover')), findsNothing);
+    await click(tester, find.byKey(const Key('game-tools-menu')));
     expect(find.byKey(const Key('game-copy-takeover')), findsOneWidget);
+    await shot(tester, 'workshop-tools');
+    await tester.tapAt(const Offset(300, 220));
+    await tester.pumpAndSettle();
     await shot(tester, 'game-editor');
     await checkWidths(tester, 'game-editor');
     await click(tester, find.text('试玩'));
     await click(tester, find.text('拆开那封信'));
     expect(find.text(b.body), findsOneWidget);
     await click(tester, find.byTooltip('返回'));
-    await click(tester, find.text('更新游戏库'));
+    await click(tester, find.text('推送至游戏库'));
     final work = library.list(WorkKind.adventure).single;
     expect(library.plays(work.id), isEmpty);
     await tester.runAsync(() async {
@@ -3436,6 +4570,38 @@ void main() {
     setUp(() async {
       (series, work) = await sampleBooks(library, writing);
     });
+    testWidgets('RC5 shelf preserves jacket bounds with details open', (
+      tester,
+    ) async {
+      await mount(
+        tester,
+        size: const Size(1760, 900),
+        child: const WindowChromeScope(child: WorkLibraryWiring(books: true)),
+      );
+      final first = find.byKey(ValueKey(library.list(WorkKind.book).first.id));
+      final before = tester.getRect(first);
+      await shot(tester, 'rc5-shelf');
+      await click(tester, first);
+      expect(tester.getRect(first), before);
+      final banner = tester.getRect(
+        find.byKey(const Key('library-detail-banner')),
+      );
+      expect(banner.top, 0);
+      expect(banner.height, 250 + WindowChromeScope.height);
+      expect(
+        tester.getRect(find.byKey(const Key('library-detail-fade'))).height,
+        48,
+      );
+      await shot(tester, 'rc5-shelf-detail');
+      await mount(
+        tester,
+        size: const Size(385, 672),
+        dark: false,
+        child: const WindowChromeScope(child: WorkLibraryWiring(books: true)),
+      );
+      await shot(tester, 'rc5-shelf-overlay');
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('A05 find a byline, jump to a chapter and reopen from recent', (
       tester,
     ) async {
@@ -3481,7 +4647,9 @@ void main() {
             TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(channel, (call) async {
           calls.add(call.method);
-          return call.method == 'isMaximized' ? false : null;
+          return ['isMaximized', 'isFullScreen'].contains(call.method)
+              ? false
+              : null;
         });
         addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
         await tester.runAsync(() => prepareTextWindow(providers, series));
@@ -3525,6 +4693,20 @@ void main() {
           }
           expect(page.state, textDestination(dest));
           final title = 'rail-${dest.name}';
+          if (dest == NavTextPage.lorebook || dest == NavTextPage.workshop) {
+            for (final x in [
+              174.0,
+              524.0,
+              710.0,
+              828.0,
+              if (dest == NavTextPage.lorebook) 1200.0,
+            ]) {
+              calls.clear();
+              await tester.dragFrom(Offset(x, 19), const Offset(45, 10));
+              await tester.pumpAndSettle();
+              expect(calls, contains('startDragging'), reason: '$title · x=$x');
+            }
+          }
           await shot(tester, title);
           for (final width in [1440, 1024, 770]) {
             tester.view.physicalSize = Size(
@@ -3567,31 +4749,28 @@ void main() {
         expect(calls, contains('maximize'));
         expect(find.byKey(const Key('main-nav-text-presets')), findsNothing);
         await click(tester, rail(NavTextPage.lorebook));
-        await click(tester, find.text('预设剧本'));
-        expect(page.state, TextStudioSubPage.presets);
-        expect(textRailTarget(page.state), NavTextPage.lorebook);
-        await shot(tester, 'rail-presets');
-        tester.view.physicalSize = const Size(770, 720);
-        await tester.pumpAndSettle();
-        await shot(tester, 'rail-presets-770');
-        tester.view.physicalSize = const Size(433, 720);
-        await tester.pumpAndSettle();
-        await shot(tester, 'rail-presets-385');
-        expect(tester.takeException(), isNull);
-        await click(
-          tester,
-          find.byKey(const Key('text-studio-presets-tab-presets')),
-        );
-        await shot(tester, 'rail-engine-385');
-        expect(tester.takeException(), isNull);
-        tester.view.physicalSize = const Size(770, 720);
-        await tester.pumpAndSettle();
-        await shot(tester, 'rail-engine-770');
-        tester.view.physicalSize = const Size(1440, 900);
-        await tester.pumpAndSettle();
-        await shot(tester, 'rail-engine');
-        await click(tester, find.text('第三方模型 (Pi)'));
-        await shot(tester, 'rail-engine-pi');
+        expect(find.text('预设剧本'), findsNothing);
+        expect(page.state, TextStudioSubPage.lorebook);
+        for (final tab in [
+          'codex-backgrounds',
+          'codex-general-lore',
+          'codex-sounds',
+        ]) {
+          calls.clear();
+          await click(tester, find.byKey(Key(tab)));
+          expect(page.state, TextStudioSubPage.lorebook);
+          expect(calls, isNot(contains('startDragging')));
+          await tester.dragFrom(const Offset(710, 19), const Offset(45, 10));
+          await tester.pumpAndSettle();
+          expect(calls, contains('startDragging'), reason: tab);
+        }
+        await shot(tester, 'rail-sounds');
+        for (final width in [770, 433]) {
+          tester.view.physicalSize = Size(width.toDouble(), 720);
+          await tester.pumpAndSettle();
+          await shot(tester, 'rail-sounds-$width');
+          expect(tester.takeException(), isNull);
+        }
         await mount(
           tester,
           child: shell,
@@ -3599,12 +4778,7 @@ void main() {
           dark: false,
           size: const Size(484, 720),
         );
-        await shot(tester, 'rail-engine-en');
-        await click(
-          tester,
-          find.byKey(const Key('text-studio-presets-tab-scenarios')),
-        );
-        await shot(tester, 'rail-presets-en');
+        await shot(tester, 'rail-assets-en');
         expect(tester.takeException(), isNull);
         await mount(tester, child: shell, size: const Size(1440, 900));
         await click(tester, rail(NavTextPage.novels));
@@ -3898,7 +5072,27 @@ void main() {
         expect(library.openBook(work).position, place);
         await click(tester, find.byTooltip('添加书签'));
         await click(tester, find.byTooltip('放大字号'));
+        final pageScroll = find
+            .descendant(
+              of: find.byType(ReadingView),
+              matching: find.byType(SingleChildScrollView),
+            )
+            .first;
+        expect(
+          tester.getRect(pageScroll),
+          tester.getRect(find.byType(ReadingView)),
+        );
         await shot(tester, 'reading');
+        final page = tester
+            .widget<SingleChildScrollView>(pageScroll)
+            .controller!;
+        final readingOffset = page.offset;
+        page.jumpTo(page.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        expect(tester.widget<Text>(progress).data, '100%');
+        await shot(tester, 'rc5-reading-end');
+        page.jumpTo(readingOffset);
+        await tester.pumpAndSettle();
         await click(tester, find.byTooltip('返回'));
         expect(find.text('继续阅读'), findsOneWidget);
         await click(tester, find.text('继续阅读'));
@@ -4159,7 +5353,11 @@ void main() {
             .read(textStudioControllerProvider.notifier)
             .ensureLoaded();
       });
-      await mount(tester, books: false);
+      await mount(
+        tester,
+        books: false,
+        child: const WindowChromeScope(child: WorkLibraryWiring(books: false)),
+      );
       await shot(tester, 'game-wall');
       final long = find.byKey(ValueKey(works[10].id));
       await click(tester, long);

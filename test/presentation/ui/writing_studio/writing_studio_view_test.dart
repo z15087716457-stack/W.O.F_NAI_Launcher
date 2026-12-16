@@ -24,6 +24,7 @@ import '../../../helpers/uiux_frontend_capture.dart';
 WritingStudioViewData _sampleData({
   WritingProjectEntry? activeProject,
   WritingWorkspaceSnapshot? snapshot,
+  WritingWorkspaceSnapshot? browsingBook,
   WritingStageMode stageMode = WritingStageMode.writer,
   String? activeDocPath,
   List<String> activeDocLines = const [],
@@ -56,6 +57,7 @@ WritingStudioViewData _sampleData({
     projects: project == null ? const [] : [project],
     activeProject: project,
     snapshot: snapshot,
+    browsingBook: browsingBook,
     stageMode: stageMode,
     activeDocPath: activeDocPath,
     activeDocLines: activeDocLines,
@@ -278,6 +280,7 @@ void main() {
     WritingNoteChoice? pending;
     Future<void> display(
       WritingWorkspaceSnapshot snapshot, {
+      WritingWorkspaceSnapshot? browsingBook,
       List<WritingChatTurn> turns = const [],
     }) async {
       await tester.pumpWidget(
@@ -288,6 +291,7 @@ void main() {
               data: _sampleData(
                 activeProject: sampleProject,
                 snapshot: snapshot,
+                browsingBook: browsingBook,
                 writerTurns: turns,
               ),
               actions: _noopActions(
@@ -340,6 +344,23 @@ void main() {
     await tester.tap(find.byKey(const Key('writing-back-workspace')));
     await tester.pumpAndSettle();
     expect(selection, '');
+    await display(whole, browsingBook: sampleSnapshot);
+    expect(find.byKey(const Key('writing-new-chapter-btn')), findsOneWidget);
+    expect(
+      tester
+          .widget<InkWell>(find.byKey(const Key('writing-back-workspace')))
+          .onTap,
+      isNull,
+    );
+    expect(find.text('正文 · 奈落（1）'), findsOneWidget);
+    expect(find.text('坠落'), findsOneWidget);
+    expect(find.textContaining('整个工作区'), findsOneWidget);
+    await captureUiuxRegion(
+      tester,
+      find.byKey(key),
+      'writing-kept-book',
+      Offset.zero & tester.view.physicalSize,
+    );
     const first = '先核对书稿与章节目录。';
     const last = '再确认缺失的文件。';
     await display(
@@ -2343,14 +2364,17 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      _host(
-        WritingStudioView(
-          data: _sampleData(
-            activeProject: sampleProject,
-            snapshot: sampleSnapshot,
-            stageMode: WritingStageMode.writer,
+      RepaintBoundary(
+        key: const Key('writing-usage-shot'),
+        child: _host(
+          WritingStudioView(
+            data: _sampleData(
+              activeProject: sampleProject,
+              snapshot: sampleSnapshot,
+              stageMode: WritingStageMode.writer,
+            ),
+            actions: _noopActions(onSetEngineMode: (_) {}),
           ),
-          actions: _noopActions(onSetEngineMode: (_) {}),
         ),
       ),
     );
@@ -2389,6 +2413,12 @@ void main() {
     final popoverFinder = find.byKey(const Key('writing-context-popover'));
     expect(popoverFinder, findsOneWidget);
     final popoverRect = tester.getRect(popoverFinder);
+    await captureUiuxRegion(
+      tester,
+      find.byKey(const Key('writing-usage-shot')),
+      'rc6-writing-context',
+      popoverRect.inflate(16),
+    );
     expect(popoverRect.bottom, lessThanOrEqualTo(triggerRect.top));
 
     expect(popoverRect.width, 296);
@@ -2405,7 +2435,15 @@ void main() {
     expect(tester.getSize(fill).width, closeTo(264 * 28400 / 1000000, .01));
     expect(find.text('当前上下文 · 估算'), findsNothing);
     expect(find.text('系统指令'), findsNothing);
-    for (final label in const ['上下文', '≈28.4k / 1M', '自动压缩', '立即压缩']) {
+    for (final label in const [
+      '上下文',
+      '估算',
+      '2.8%',
+      '28.4k / 1M',
+      '剩余 971,600 tokens',
+      '自动压缩',
+      '立即压缩',
+    ]) {
       expect(
         find.descendant(of: popoverFinder, matching: find.text(label)),
         findsOneWidget,
@@ -2451,7 +2489,10 @@ void main() {
     );
 
     await tester.pumpWidget(
-      _host(WritingStudioView(data: data, actions: _noopActions())),
+      RepaintBoundary(
+        key: const Key('orchestrator-shot'),
+        child: _host(WritingStudioView(data: data, actions: _noopActions())),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -2464,7 +2505,15 @@ void main() {
 
     final pop = find.byKey(const Key('writing-orchestrator-popover'));
     expect(pop, findsOneWidget);
+    final trigger = find.byKey(const Key('writing-orchestrator-trigger'));
+    expect(tester.getCenter(pop).dx, closeTo(tester.getCenter(trigger).dx, 1));
     expect(tester.getSize(pop).width, greaterThan(384.0));
+    await captureUiuxRegion(
+      tester,
+      find.byKey(const Key('orchestrator-shot')),
+      'writing-centered',
+      Offset.zero & tester.view.physicalSize,
+    );
     expect(find.textContaining('始终保留历史思维链'), findsNothing);
     expect(find.text('OpenCode Go'), findsOneWidget);
 

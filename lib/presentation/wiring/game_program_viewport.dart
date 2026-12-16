@@ -82,7 +82,9 @@ Future<GameProject?> programFile(
 }
 
 InAppWebViewSettings _settings() => InAppWebViewSettings(
-  transparentBackground: true,
+  // flutter_inappwebview_windows 0.6.0 initializes WebView2 with a transparent
+  // backdrop only when this flag is false. True flashes white before first paint.
+  transparentBackground: false,
   disableContextMenu: true,
   allowFileAccess: false,
   allowContentAccess: false,
@@ -196,6 +198,7 @@ class _ViewportState extends State<_Viewport> {
     context,
   ).loadString('assets/data/workshop_host.html');
   InAppWebViewController? active;
+  bool opened = false;
 
   @override
   Widget build(BuildContext context) {
@@ -220,6 +223,7 @@ class _ViewportState extends State<_Viewport> {
           initialSettings: _settings(),
           onWebViewCreated: (view) {
             active = view;
+            opened = false;
             view.addJavaScriptHandler(
               handlerName: 'workshop',
               callback: (args) async {
@@ -276,7 +280,8 @@ class _ViewportState extends State<_Viewport> {
           },
           onLoadStop: (view, _) async {
             // Windows wraps the same platform controller separately for load events.
-            if (!mounted || active?.platform != view.platform) return;
+            if (!mounted || active?.platform != view.platform || opened) return;
+            opened = true;
             final pictures = <String, String>{};
             for (final id in GameProgram.pictures([
               widget.settings,

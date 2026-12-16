@@ -119,10 +119,10 @@ class _UiPopoverState extends State<UiPopover> {
                 ),
               ),
               CustomSingleChildLayout(
-                delegate: _ClampedLayout(
+                delegate: UiPopoverLayout(
                   point,
-                  anchor.alignBottom,
-                  anchor.alignRight,
+                  alignBottom: anchor.alignBottom,
+                  alignRight: anchor.alignRight,
                 ),
                 child: Focus(
                   autofocus: true,
@@ -161,8 +161,14 @@ class _UiPopoverState extends State<UiPopover> {
   }
 }
 
-class _ClampedLayout extends SingleChildLayoutDelegate {
-  const _ClampedLayout(this.point, this.alignBottom, this.alignRight);
+/// 主菜单和子菜单共用同一套边界。point 是相对 Overlay 的位置。
+class UiPopoverLayout extends SingleChildLayoutDelegate {
+  const UiPopoverLayout(
+    this.point, {
+    this.alignBottom = false,
+    this.alignRight = false,
+  });
+  static const margin = 4.0;
   final Offset point;
   final bool alignBottom;
   final bool alignRight;
@@ -171,20 +177,26 @@ class _ClampedLayout extends SingleChildLayoutDelegate {
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
       BoxConstraints.loose(
         constraints.biggest,
-      ).deflate(const EdgeInsets.all(4));
+      ).deflate(const EdgeInsets.all(margin));
 
   @override
-  Offset getPositionForChild(Size size, Size child) {
-    final top = alignBottom ? point.dy - child.height : point.dy;
-    final left = alignRight ? point.dx - child.width : point.dx;
+  Offset getPositionForChild(Size size, Size childSize) {
+    final top = alignBottom ? point.dy - childSize.height : point.dy;
+    final left = alignRight ? point.dx - childSize.width : point.dx;
     return Offset(
-      left.clamp(4, math.max(4, size.width - child.width - 4)),
-      top.clamp(4, math.max(4, size.height - child.height - 4)),
+      left.clamp(
+        margin,
+        math.max(margin, size.width - childSize.width - margin),
+      ),
+      top.clamp(
+        margin,
+        math.max(margin, size.height - childSize.height - margin),
+      ),
     );
   }
 
   @override
-  bool shouldRelayout(_ClampedLayout old) =>
+  bool shouldRelayout(UiPopoverLayout old) =>
       old.point != point ||
       old.alignBottom != alignBottom ||
       old.alignRight != alignRight;

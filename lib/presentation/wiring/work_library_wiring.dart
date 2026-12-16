@@ -168,11 +168,7 @@ class _WorkLibraryWiringState extends ConsumerState<WorkLibraryWiring> {
     if (!state.loaded) return;
     final controller = ref.read(textStudioControllerProvider.notifier);
     if (work == null) {
-      controller.createStory(
-        mode: TextStoryMode.adventure,
-        engine: TextStoryEngine.thirdParty,
-        title: context.l10n.wlNewAdventure,
-      );
+      controller.startStandardRp(context.l10n.wlNewAdventure);
     } else {
       if (!state.stories.any((s) => s.id == work.source.project)) return;
       if (state.activeStoryId != work.source.project) {

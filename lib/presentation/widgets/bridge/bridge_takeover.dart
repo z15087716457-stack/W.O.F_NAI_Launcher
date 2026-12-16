@@ -55,11 +55,15 @@ String bridgeTakeoverGuide(
   final adapter = _adapter(clientPath);
   final command = [
     '"${adapter.node}" "${adapter.script}"',
-    if (project != null)
-      '--target ${project.argument}'
-    else if (workspaceId != null)
-      '--workspace "$workspaceId"',
+    if (project != null) '--target ${project.argument}',
+    if (project == null && workspaceId != null) '--workspace "$workspaceId"',
   ].join(' ');
+  if (project == studioTarget) {
+    return l.bridge_studioGuide(
+      p.join(p.dirname(adapter.script), 'studio', 'AGENTS.md'),
+      command,
+    );
+  }
   final (first, instructions) = switch (project?.scope) {
     'writing' => ('novel_status', contextText),
     'game' => ('game_read', l.bridge_gameGuide(contextText)),

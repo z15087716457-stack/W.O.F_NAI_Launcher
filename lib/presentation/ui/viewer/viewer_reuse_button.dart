@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../kit/ui_colors.dart';
-import '../kit/ui_glyph.dart';
 import '../kit/ui_text.dart';
 import 'viewer_format.dart';
 
@@ -34,12 +33,29 @@ class ViewerReuseButton extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       onPressed: onPressed,
-      child: Row(spacing: 7, children: [
-        const UiGlyph(UiGlyphs.spark, size: 15),
-        Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        if (hint != null)
-          Flexible(child: Text(hint, style: UiText.mono(11, color: onPressed != null ? c.panel : c.muted), overflow: TextOverflow.ellipsis)),
-      ]),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        spacing: 7,
+        children: [
+          Flexible(
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          if (hint != null)
+            Flexible(
+              child: Text(
+                hint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.mono(
+                  11,
+                  color: onPressed != null
+                      ? c.panel.withValues(alpha: .7)
+                      : c.muted,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

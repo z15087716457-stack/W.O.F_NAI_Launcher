@@ -1,5 +1,6 @@
 import 'package:nai_launcher/core/utils/primary_activator.dart';
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
@@ -602,6 +603,13 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
                   entries: state.timeline.entries,
                   groupMode: state.groupMode,
                   scrollController: _scroll,
+                  thumbnail: (index) async {
+                    final path = state.timeline.entries[index].path;
+                    final cache = ThumbnailCacheService.instance;
+                    await cache.init();
+                    final thumb = await cache.getOrGenerateThumbnail(path);
+                    return thumb == null ? null : FileImage(File(thumb));
+                  },
                 ),
               ),
             ],

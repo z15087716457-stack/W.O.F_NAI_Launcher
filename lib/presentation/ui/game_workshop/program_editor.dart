@@ -104,60 +104,17 @@ extension _ProgramEditor on _GameWorkshopViewState {
   }
 
   Widget _authorPage(GameProject p) {
-    final l = context.l10n, c = context.ui, program = p.program!;
+    final program = p.program!;
     final editor = program.editors.firstWhere((e) => e.id == editorId);
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: Row(
-            spacing: 8,
-            children: [
-              UiIconButton(
-                glyph: UiGlyphs.arrowLeft,
-                tooltip: l.wlBack,
-                onPressed: () => _show(null),
-              ),
-              Expanded(
-                child: Text(
-                  conflict
-                      ? l.gwConflict
-                      : editor.title.isEmpty
-                      ? p.title
-                      : editor.title,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.sans(14, color: conflict ? c.error : c.muted),
-                ),
-              ),
-              if (program.settings.isNotEmpty)
-                UiIconButton(
-                  glyph: UiGlyphs.list,
-                  tooltip: l.gwBasic,
-                  onPressed: () => _fields(p),
-                ),
-              if (undoSettings != null)
-                UiIconButton(
-                  glyph: UiGlyphs.undo,
-                  tooltip: l.gwPageUndo,
-                  onPressed: () => _settings(p, undoSettings!, undo: true),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: KeyedSubtree(
-            key: ValueKey((p.id, editorId, fileRevision)),
-            child: widget.surface(
-              script: editor.code,
-              chooseArtwork: widget.attach,
-              state: program.settings,
-              settings: const {},
-              commit: (change) =>
-                  editorId == editor.id && _settings(p, change.state),
-            ),
-          ),
-        ),
-      ],
+    return KeyedSubtree(
+      key: ValueKey((p.id, editorId, fileRevision)),
+      child: widget.surface(
+        script: editor.code,
+        chooseArtwork: widget.attach,
+        state: program.settings,
+        settings: const {},
+        commit: (change) => editorId == editor.id && _settings(p, change.state),
+      ),
     );
   }
 }

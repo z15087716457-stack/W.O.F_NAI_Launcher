@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/krita/bridge_session.dart';
+import '../../../core/nai_agent/external_session.dart';
 import '../../../core/network/nai_api_endpoint_service.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
@@ -205,7 +206,8 @@ class SettingsConnectionActions {
     }
   }
 
-  Future<void> copyTakeover() => copyBridgeTakeover(context, ref);
+  Future<void> copyTakeover() =>
+      copyBridgeTakeover(context, ref, project: studioTarget);
 
   Future<void> testComfy() async {
     final state = ref.read(settingsComfyTestProvider.notifier);

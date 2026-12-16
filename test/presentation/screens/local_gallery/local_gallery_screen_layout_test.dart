@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_filter_service.dart';
+import 'package:nai_launcher/data/services/gallery/gallery_group_mode.dart';
 import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
 import 'package:nai_launcher/presentation/providers/gallery_trash_provider.dart';
 import 'package:nai_launcher/presentation/router/gallery_navigation_request.dart';
@@ -637,6 +638,93 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
     },
   );
+
+  for (final (locale, dark, width) in [
+    (const Locale('zh'), true, 1440.0),
+    (const Locale('en'), false, 1000.0),
+    (const Locale('ja'), true, 1120.0),
+  ]) {
+    testWidgets(
+      'gallery time rail zoom and photo preview ${locale.languageCode}',
+      (tester) async {
+        final dated = [
+          for (final (i, record) in records.indexed)
+            record.copyWith(
+              modifiedAt: DateTime(2026, 8, 17, 9, 47).subtract(
+                Duration(minutes: i * 17 + const [0, 7, -4, 2, 10][i % 5]),
+              ),
+            ),
+        ];
+        final container = await _pumpScreen(
+          tester,
+          records: dated,
+          dimensions: dimensions,
+          locale: locale,
+          dark: dark,
+          size: Size(width, 720),
+        );
+        container
+            .read(localGalleryNotifierProvider.notifier)
+            .setGroupMode(GalleryGroupMode.month);
+        await _settle(tester, rounds: 4);
+        final rail = find.byKey(const Key('gallery-timeline-scrubber'));
+        final scroll = tester
+            .widget<SingleChildScrollView>(
+              find.byKey(const Key('gallery-timeline-scroll')),
+            )
+            .controller!;
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        final center = tester.getCenter(rail);
+        await mouse.addPointer(location: center);
+        await mouse.moveTo(center);
+        await tester.pump();
+        final before = scroll.offset;
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: center,
+            scrollDelta: const Offset(0, -200),
+          ),
+        );
+        await _settle(tester);
+        expect(scroll.offset, before);
+        expect(
+          container.read(localGalleryNotifierProvider).groupMode,
+          GalleryGroupMode.month,
+        );
+        final time = find.descendant(of: rail, matching: find.text('4:07'));
+        expect(time, findsOneWidget);
+        await mouse.moveTo(tester.getCenter(time));
+        await _settle(tester, rounds: 8);
+        expect(
+          find.descendant(of: rail, matching: find.textContaining(' 4:07')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: rail, matching: find.byType(Image)),
+          findsOneWidget,
+        );
+        await _capture(tester, 'rail-preview-${locale.languageCode}');
+        await mouse.down(tester.getCenter(time));
+        await tester.pump();
+        await mouse.up();
+        await _settle(tester);
+        expect(scroll.offset, greaterThan(before));
+        expect(
+          tester
+              .getCenter(
+                find.byKey(const Key('gallery-timeline-scrubber-thumb')),
+              )
+              .dy,
+          closeTo(tester.getCenter(time).dy, 1),
+        );
+        await _capture(tester, 'rail-picked-${locale.languageCode}');
+        await mouse.removePointer();
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+        await tester.pump(const Duration(minutes: 1));
+      },
+    );
+  }
 
   for (final (locale, dark, size, name) in cases) {
     testWidgets('local gallery three-pane layout $name', (tester) async {

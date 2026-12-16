@@ -112,10 +112,9 @@ void main() {
 
         final rootDir = await storage.resolveRootDirPath();
         // Simulate partial/corrupt stories.json alongside a valid external lorebook_groups.json write
-        await File('$rootDir/stories.json').writeAsString(
-          '{"stories": [TRUNCATED',
-          flush: true,
-        );
+        await File(
+          '$rootDir/stories.json',
+        ).writeAsString('{"stories": [TRUNCATED', flush: true);
         await File('$rootDir/lorebook_groups.json').writeAsString(
           '[{"id":"grp_ext","name":"外部健康设定包","createdAt":"2026-12-11T00:00:00.000"}]',
           flush: true,
@@ -330,21 +329,18 @@ void main() {
         expect(controller.state.lorebookGroups.length, groupsBefore);
 
         // Export World Info preserves iconName and roundtrips cleanly
-        final exported = SillyTavernInteropService.exportWorldInfoJson(
-          const [
-            TextLorebookEntry(
-              id: 'e1',
-              name: '红雾协议',
-              keys: ['红雾'],
-              content: '午夜触发的异常协议。',
-              category: '规则',
-              iconName: 'warning',
-              caseSensitive: true,
-              matchWholeWords: true,
-            ),
-          ],
-          name: '雾港档案',
-        );
+        final exported = SillyTavernInteropService.exportWorldInfoJson(const [
+          TextLorebookEntry(
+            id: 'e1',
+            name: '红雾协议',
+            keys: ['红雾'],
+            content: '午夜触发的异常协议。',
+            category: '规则',
+            iconName: 'warning',
+            caseSensitive: true,
+            matchWholeWords: true,
+          ),
+        ], name: '雾港档案');
         final importedPack = controller.importLorebookAsNewPack(
           jsonEncode(exported),
           fallbackName: 'fallback_name',
@@ -407,13 +403,43 @@ void main() {
           idGenerator: () => 'id1',
         );
         expect(parsed.loreGroup?.kind, TextCodexPackKind.lorebook);
-        expect(
-          parsed.warnings.any((w) => w.contains('非封面内嵌资产')),
-          isTrue,
-        );
+        expect(parsed.warnings.any((w) => w.contains('非封面内嵌资产')), isTrue);
       },
     );
 
+    test(
+      'opening a template keeps edits and existing saves after reloading',
+      () async {
+        final saved = controller.saveCustomScenario(
+          mode: TextStoryMode.adventure,
+          title: '夜班',
+          opening: '电梯停在十三楼。',
+        );
+        controller.startStandardRp('标准 RP');
+        final previous = controller.state.activeStoryId;
+        controller.updateMemory('已设定的角色背景');
+        final created = controller.createFromScenario(
+          saved,
+          engine: TextStoryEngine.thirdParty,
+        );
+        await storage.flush();
+        await controller.reloadFromDisk();
+        expect(
+          controller.state.stories
+              .singleWhere((story) => story.id == previous)
+              .memory,
+          '已设定的角色背景',
+        );
+        expect(
+          controller.state.stories
+              .singleWhere((story) => story.id == created.id)
+              .blocks
+              .first
+              .activeText,
+          '电梯停在十三楼。',
+        );
+      },
+    );
     test(
       'saveCustomScenario preserves unedited fields and createFromScenario isolates official vs thirdParty',
       () {

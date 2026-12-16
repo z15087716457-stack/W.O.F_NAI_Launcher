@@ -139,9 +139,13 @@ class _ProjectFieldsState extends State<_ProjectFields> {
       title: l.gwBasic,
       subtitle: invalid.isEmpty ? l.gwBasicHint : l.gwFieldError,
       width: 640,
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: _rows(value, '', 0).toList(),
+      bodyPadding: EdgeInsets.zero,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: _rows(value, '', 0).toList(),
+        ),
       ),
       actions: [
         UiBtn(

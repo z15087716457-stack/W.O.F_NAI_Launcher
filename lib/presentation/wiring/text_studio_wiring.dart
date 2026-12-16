@@ -28,7 +28,7 @@ import '../ui/agent/agent_mark.dart';
 import '../ui/creation_statistics/creation_view.dart';
 import '../ui/kit/app_visibility_scope.dart';
 import '../ui/kit/ui_colors.dart';
-import '../ui/kit/ui_lib_controls.dart';
+import '../ui/game_workshop/opening_editor.dart';
 import '../ui/kit/ui_studio_dialog.dart';
 import '../ui/kit/ui_text.dart';
 import '../ui/text_studio/text_studio_contract.dart';
@@ -69,8 +69,7 @@ WindowChromePage textStudioWindow({
     TextStudioSubPage.writing ||
     TextStudioSubPage.stories => TextStudioView.storyToolbarHeight,
     TextStudioSubPage.characters ||
-    TextStudioSubPage.lorebook ||
-    TextStudioSubPage.presets => WindowChromeScope.height,
+    TextStudioSubPage.lorebook => WindowChromeScope.height,
   };
   return WindowChromePage(captionHeight: height, child: child);
 }
@@ -161,8 +160,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       _proactiveController = ctrl;
       ctrl.setProactiveForegroundActive(active);
     }
-    // #2 故事声场严格限定仅在故事主会话页内播放，切去设定集/预设/图像工作区立即淡出暂停；
-    // 设定集手动试听走独立 _previewBus 互不干扰，切离设定集（去故事/预设/图像工作区）时自动停止试听。
+    // 故事声场和资源库试听分开管理，离开其所在页面时分别停止。
     final inStoryAudioVisible =
         workspace == StudioWorkspaceMode.text &&
         subPage == TextStudioSubPage.stories &&
@@ -372,13 +370,13 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     _showSnack('World Info: ${p.basename(savePath)}');
   }
 
-  Future<void> _importSillyTavernCard() async {
+  Future<TextScenarioTemplate?> _importSillyTavernCard() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['png', 'charx', 'json'],
     );
     final path = result?.files.single.path;
-    if (path == null) return;
+    if (path == null) return null;
     try {
       final bytes = await File(path).readAsBytes();
       final imported = await ref
@@ -395,8 +393,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
         if (imported.warnings.isNotEmpty) imported.warnings.first,
       ];
       _showSnack(parts.join(' · '));
+      return imported.scenario;
     } catch (e) {
       _showSnack(e.toString());
+      return null;
     }
   }
 
@@ -623,6 +623,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
 
   String? _pendingCodexPersonaJumpId;
   String? _pendingCodexSectionJump;
+  String? _editingOpening;
 
   Future<String?> _pickAndImportPersonaAvatar(String personaId) async {
     final path = await pickArtworkPath(context, context.l10n.rolePicture);
@@ -725,6 +726,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     }
     final workspaceMode = ref.watch(studioWorkspaceModeProvider);
     final subPage = ref.watch(textStudioSubPageProvider);
+    ref.listen(textStudioSubPageProvider, (_, next) {
+      if (next != TextStudioSubPage.workshop) _editingOpening = null;
+    });
     final inStoriesVisible =
         workspaceMode == StudioWorkspaceMode.text &&
         subPage == TextStudioSubPage.stories &&
@@ -944,10 +948,40 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       );
     }
     if (subPage == TextStudioSubPage.workshop) {
+      final id = _editingOpening;
+      final workshop = GameWorkshopWiring(
+        editingOpening: id != null,
+        openGeneration: widget.onOpenImageGeneration,
+        openBook: (key) => _pendingCodexSectionJump = key,
+        openTemplates: !state.loaded
+            ? null
+            : () => setState(() {
+                _editingOpening = state.customScenarios.firstOrNull?.id ?? '';
+              }),
+      );
       return window(
-        GameWorkshopWiring(
-          openGeneration: widget.onOpenImageGeneration,
-          openBook: (key) => _pendingCodexSectionJump = key,
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            Offstage(offstage: id != null, child: workshop),
+            if (id != null)
+              WorkshopOpeningEditor(
+                templates: state.customScenarios,
+                initialId: id,
+                stories: state.stories,
+                save: controller.saveOpening,
+                restore: controller.restoreDefaultScenarios,
+                remove: controller.deleteCustomScenario,
+                close: () => setState(() => _editingOpening = null),
+                play: (tpl, engine) {
+                  final created = controller.createFromScenario(
+                    tpl,
+                    engine: engine,
+                  );
+                  openStoryWorkbench(ref, created.engine, created.mode);
+                },
+              ),
+          ],
         ),
       );
     }
@@ -1063,12 +1097,18 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                       required opening,
                       engine,
                     }) {
-                      controller.createStory(
-                        mode: mode,
-                        title: title,
-                        opening: opening,
-                        engine: engine,
-                      );
+                      if (mode == TextStoryMode.adventure &&
+                          engine == TextStoryEngine.thirdParty &&
+                          opening.isEmpty) {
+                        controller.startStandardRp(title);
+                      } else {
+                        controller.createStory(
+                          mode: mode,
+                          title: title,
+                          opening: opening,
+                          engine: engine,
+                        );
+                      }
                       openStoryWorkbench(
                         ref,
                         engine ?? TextStoryEngine.officialNai,
@@ -1076,18 +1116,11 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                       );
                     },
                 onCreateFromScenario: (tpl, {engine}) {
-                  controller.createFromScenario(tpl, engine: engine);
-                  final resolvedEngine =
-                      engine ??
-                      (tpl.supportedEngines.contains(
-                                TextStoryEngine.officialNai,
-                              ) &&
-                              tpl.mode == TextStoryMode.story
-                          ? TextStoryEngine.officialNai
-                          : (tpl.supportedEngines.isNotEmpty
-                                ? tpl.supportedEngines.first
-                                : TextStoryEngine.officialNai));
-                  openStoryWorkbench(ref, resolvedEngine, tpl.mode);
+                  final created = controller.createFromScenario(
+                    tpl,
+                    engine: engine,
+                  );
+                  openStoryWorkbench(ref, created.engine, created.mode);
                 },
                 onDeleteStory: controller.deleteStory,
                 onRenameStory: controller.renameActiveStory,
@@ -1286,47 +1319,23 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                       required description,
                       required params,
                       engine = TextStoryEngine.officialNai,
-                    }) => controller.saveCustomPreset(
-                      id: id,
-                      name: name,
-                      description: description,
-                      params: params,
-                      engine: engine,
-                    ),
+                    }) {
+                      final saved = controller.saveCustomPreset(
+                        id: id,
+                        name: name,
+                        description: description,
+                        params: params,
+                        engine: engine,
+                      );
+                      if (id == null) {
+                        controller.applyPresetForActiveStory(
+                          engine,
+                          saved.params,
+                        );
+                      }
+                    },
                 onDeleteCustomPreset: controller.deleteCustomPreset,
-                onSaveCustomScenario:
-                    ({
-                      id,
-                      required mode,
-                      required title,
-                      required description,
-                      genre = '',
-                      tags = '',
-                      memory = '',
-                      authorsNote = '',
-                      opening = '',
-                      adventureNotes = const TextAdventureNotes(),
-                      supportedEngines = const [
-                        TextStoryEngine.officialNai,
-                        TextStoryEngine.thirdParty,
-                      ],
-                      boardBlueprint = '',
-                    }) => controller.saveCustomScenario(
-                      id: id,
-                      mode: mode,
-                      title: title,
-                      description: description,
-                      genre: genre,
-                      tags: tags,
-                      memory: memory,
-                      authorsNote: authorsNote,
-                      opening: opening,
-                      adventureNotes: adventureNotes,
-                      supportedEngines: supportedEngines,
-                      boardBlueprint: boardBlueprint,
-                    ),
-                onDeleteCustomScenario: controller.deleteCustomScenario,
-                onRestoreDefaultScenarios: controller.restoreDefaultScenarios,
+                onSaveOpening: controller.saveOpening,
                 onUpsertBoardCard: (card) => controller.upsertBoardCard(card),
                 onRemoveBoardCard: (id) => controller.removeBoardCard(id),
                 onReorderBoardCards: (ids) => controller.reorderBoardCards(ids),
@@ -1443,24 +1452,14 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                       );
                     },
                 onStartScenario: (tpl, {engine, personaId, openingIndex = 0}) {
-                  controller.createFromScenario(
+                  final created = controller.createFromScenario(
                     tpl,
                     engine: engine,
                     personaId: personaId,
                     openingIndex: openingIndex,
                     bindDefaultPersona: personaId == null,
                   );
-                  final resolvedEngine =
-                      engine ??
-                      (tpl.supportedEngines.contains(
-                                TextStoryEngine.officialNai,
-                              ) &&
-                              tpl.mode == TextStoryMode.story
-                          ? TextStoryEngine.officialNai
-                          : (tpl.supportedEngines.isNotEmpty
-                                ? tpl.supportedEngines.first
-                                : TextStoryEngine.officialNai));
-                  openStoryWorkbench(ref, resolvedEngine, tpl.mode);
+                  openStoryWorkbench(ref, created.engine, created.mode);
                 },
                 onAddLorebookEntry: (entry) => controller.addLorebook(
                   name: entry.name,
@@ -1612,8 +1611,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     _showSnack('已转为角色档案「${created.name}」');
                   }
                 },
-                onImportSillyTavernCard: () =>
-                    unawaited(_importSillyTavernCard()),
+                onImportSillyTavernCard: _importSillyTavernCard,
                 onImportSillyTavernPreset: () =>
                     unawaited(_importSillyTavernPreset()),
                 onExportWorldInfoScoped:
@@ -1897,8 +1895,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
               ),
             ),
     );
-    if (subPage == TextStudioSubPage.presets ||
-        subPage == TextStudioSubPage.lorebook) {
+    if (subPage == TextStudioSubPage.lorebook) {
       final l = context.l10n;
       return window(
         Column(
@@ -1907,39 +1904,13 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
               headerHeight: WindowChromeScope.height,
               child: Row(
                 children: [
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          for (final entry in {
-                            TextStudioSubPage.lorebook: l.gwAssets,
-                            TextStudioSubPage.presets: l.navShell_text_presets,
-                          }.entries)
-                            UiBtn(
-                              size: UiBtnSize.small,
-                              tone: entry.key == subPage
-                                  ? UiBtnTone.normal
-                                  : UiBtnTone.ghost,
-                              onTap: () =>
-                                  ref
-                                      .read(textStudioSubPageProvider.notifier)
-                                      .state = entry
-                                      .key,
-                              children: [Text(entry.value)],
-                            ),
-                        ],
-                      ),
-                    ),
+                  const Spacer(),
+                  AgentToggleButton(
+                    expanded: agentOpen,
+                    badge: agentBadge,
+                    tooltip: l.textStudio_agentToggleTooltip,
+                    onPressed: toggleAgent,
                   ),
-                  if (subPage == TextStudioSubPage.lorebook)
-                    AgentToggleButton(
-                      expanded: agentOpen,
-                      badge: agentBadge,
-                      tooltip: l.textStudio_agentToggleTooltip,
-                      onPressed: toggleAgent,
-                    ),
                   const SizedBox(width: 12),
                 ],
               ),

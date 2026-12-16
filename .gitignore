@@ -53,6 +53,7 @@ __pycache__/
 
 # 本地 Codex/agent 指令
 AGENTS.md
+!/tool/nai_agent/studio/AGENTS.md
 
 
 # ===========================================================================

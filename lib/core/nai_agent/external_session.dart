@@ -3,8 +3,13 @@ import 'dart:convert';
 /// Stable across CLI invocations. A null target denotes the image workspace.
 typedef ExternalProject = ({String scope, String id, String world});
 
+const studioTarget = (scope: 'studio', id: 'studio', world: '');
+
 ExternalProject? externalProject(Object? value) {
   if (value == null) return null;
+  if (value case {'scope': 'studio', 'id': 'studio', 'world': ''}) {
+    return studioTarget;
+  }
   if (value case {
     'scope': final String scope,
     'id': final String id,
@@ -19,7 +24,9 @@ extension ExternalBinding on ExternalProject {
   Map<String, String> toJson() => {'scope': scope, 'id': id, 'world': world};
 
   // Keep titles, quotes, and spaces out of shell syntax. This is not a credential.
-  String get argument => base64Url.encode(utf8.encode(jsonEncode(toJson())));
+  String get argument => this == studioTarget
+      ? 'studio'
+      : base64Url.encode(utf8.encode(jsonEncode(toJson())));
 }
 
 /// External operations are saved separately from official Pi conversations.

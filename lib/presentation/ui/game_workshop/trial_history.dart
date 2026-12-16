@@ -54,7 +54,7 @@ extension _TrialHistory on _GameWorkshopViewState {
               ),
               if (p.playable && widget.storyLink?.call(p.id) != null)
                 UiMenuItem(
-                  label: l.gwPublish,
+                  label: _publishLabel(p),
                   glyph: UiGlyphs.upload,
                   onTap: () => _launch(true),
                 ),

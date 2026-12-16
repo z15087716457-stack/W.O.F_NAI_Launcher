@@ -18,6 +18,7 @@ import '../../../data/models/game_project.dart';
 import '../kit/ui_anchored_menu.dart';
 import '../kit/ui_glyph.dart';
 import '../kit/ui_inputs.dart';
+import '../kit/ui_scrollable_row.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_menu.dart';
 import '../world/world_desk.dart';
@@ -60,7 +61,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
   String? _draggingFolderId;
   _PersonaLibraryFilter _personaFilter = _PersonaLibraryFilter.all;
 
-  String _bookQuery = "";
+  final _visited = <CodexSubTab>{};
+  String _bookQuery = '';
   String _personaQuery = '';
   TextPersona? _newPersona;
 
@@ -632,19 +634,8 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         a = widget.actions;
     final compact = width < 620;
     final small = width < 445;
-    final pool = data.generalAssets;
-    final count =
-        pool.visibleBuiltinCount +
-        pool.customAudioEntries.length +
-        pool.baseAudioEntries.length;
-    final description = cast
-        ? '${l.roleCast} ${data.personas.where((p) => !p.isEntity).length}   ·   ${l.roleProps} ${data.personas.where((p) => p.isEntity).length}'
-        : [
-            '${l.gwWorldBooks} ${data.lorebookGroups.length}',
-            if (!compact || pool.stageBackdrops.isNotEmpty)
-              '${l.gwArtBackground} ${pool.stageBackdrops.length}',
-            if (!small) '${l.gwShelfAudio} $count',
-          ].join('   ·   ');
+    final description =
+        '${l.roleCast} ${data.personas.where((p) => !p.isEntity).length}   ·   ${l.roleProps} ${data.personas.where((p) => p.isEntity).length}';
     return Row(
       spacing: 6,
       children: [
@@ -659,16 +650,17 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              Text(
-                description,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: UiText.sans(12, color: c.muted),
-              ),
+              if (cast)
+                Text(
+                  description,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(12, color: c.muted),
+                ),
             ],
           ),
         ),
-        if (!compact)
+        if (cast && !compact)
           const _CodexFrameworkBadges(engines: TextStoryEngine.values),
         if (a.onReloadFromDisk != null)
           UiIconBox(
@@ -710,83 +702,155 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
               if (!small) Text(l.gwShelfCastNew),
             ],
           ),
-        ] else ...[
-          if (a.onCreateCodexFolder != null)
-            UiIconBox(
-              key: const Key('codex-new-folder'),
-              glyph: UiGlyphs.folderPlus,
-              tooltip: l.gwShelfFolder,
-              onTap: () => _edit(folder: true),
-            ),
+        ] else
           UiBtn(
-            key: const Key('codex-import-pack'),
-            tooltip: l.gwWorldImport,
+            key: const Key('codex-group-personas'),
             tone: UiBtnTone.ghost,
-            onTap: a.onImportLorebookAsNewPack ?? a.onImportLorebook,
+            tooltip: l.wlCharacters,
+            onTap: _openCast,
             children: [
-              const UiGlyph(UiGlyphs.upload, size: 14),
-              if (!compact) Text(l.gwWorldImport),
+              const UiGlyph(UiGlyphs.user, size: 15),
+              if (!small) Text(l.wlCharacters),
+              const UiGlyph(UiGlyphs.external, size: 11),
             ],
           ),
-          UiBtn(
-            key: const Key('codex-create-pack'),
-            tooltip: l.gwWorldNew,
-            tone: UiBtnTone.solid,
-            onTap: () => _edit(),
-            children: [
-              const UiGlyph(UiGlyphs.plus, size: 14),
-              if (!small) Text(l.gwWorldNew),
-            ],
-          ),
-        ],
         if (cast && a.onToggleAgent != null) _toggleAgent(),
       ],
     );
   }
 
+  Widget _catalogTabs(double width, int selected) {
+    final l = context.l10n,
+        c = context.ui,
+        a = widget.actions,
+        data = widget.data;
+    final compact = width < 840, small = width < 720;
+    final pool = data.generalAssets;
+    final sections = [
+      ('codex-books', l.gwWorldBooks, data.lorebookGroups.length),
+      ('codex-backgrounds', l.gwArtBackground, pool.stageBackdrops.length),
+      (
+        'codex-sounds',
+        l.gwShelfAudio,
+        pool.visibleBuiltinCount +
+            pool.customAudioEntries.length +
+            pool.baseAudioEntries.length,
+      ),
+      (
+        'codex-general-lore',
+        l.gwShelfLoose,
+        data.lorebooks.where((e) => e.isUnassigned).length,
+      ),
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.line)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: UiScrollableRow(
+              shrinkWrap: true,
+              spacing: small ? 15 : 26,
+              children: [
+                for (final (i, tab) in sections.indexed)
+                  UiPressable(
+                    key: Key(tab.$1),
+                    onTap: () {
+                      if (i == selected) return;
+                      FocusScope.of(context).unfocus();
+                      if (selected == 2 &&
+                          data.soundscape.previewingId != null) {
+                        a.onStopSoundscapePreview?.call();
+                      }
+                      if (i == 0) {
+                        _openBook();
+                      } else {
+                        _general(_generalTabs[i - 1]);
+                      }
+                    },
+                    builder: (_, over) => Container(
+                      height: 56,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            width: 2,
+                            color: i == selected
+                                ? c.accent
+                                : Colors.transparent,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        spacing: 7,
+                        children: [
+                          Text(
+                            tab.$2,
+                            style: UiText.sans(
+                              13,
+                              color: over || i == selected ? c.ink : c.muted,
+                              weight: i == selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                          if (!small)
+                            Text(
+                              '${tab.$3}',
+                              style: UiText.mono(
+                                11,
+                                color: i == selected ? c.accent : c.faint,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (selected == 0) ...[
+            if (a.onCreateCodexFolder != null)
+              UiIconBox(
+                key: const Key('codex-new-folder'),
+                glyph: UiGlyphs.folderPlus,
+                tooltip: l.gwShelfFolder,
+                onTap: () => _edit(folder: true),
+              ),
+            UiBtn(
+              key: const Key('codex-import-pack'),
+              tooltip: l.gwWorldImport,
+              tone: UiBtnTone.ghost,
+              onTap: a.onImportLorebookAsNewPack ?? a.onImportLorebook,
+              children: [
+                const UiGlyph(UiGlyphs.upload, size: 14),
+                if (!compact) Text(l.gwWorldImport),
+              ],
+            ),
+            UiBtn(
+              key: const Key('codex-create-pack'),
+              tooltip: l.gwWorldNew,
+              tone: UiBtnTone.solid,
+              onTap: () => _edit(),
+              children: [
+                const UiGlyph(UiGlyphs.plus, size: 14),
+                if (!small) Text(l.gwWorldNew),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static const _generalTabs = [
+    CodexSubTab.backdrops,
+    CodexSubTab.audio,
+    CodexSubTab.lore,
+  ];
   Widget _catalog(double width) {
     final l = context.l10n;
-    final links = Wrap(
-      spacing: 7,
-      runSpacing: 7,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        UiFilterChip(label: l.gwWorldBooks, selected: true),
-        UiFilterChip(
-          label: l.gwArtBackground,
-          selected: false,
-          onTap: () => _general(CodexSubTab.backdrops),
-        ),
-        UiFilterChip(
-          key: const Key('codex-group-unassigned'),
-          label: l.gwShelfAudio,
-          selected: false,
-          onTap: () => _general(CodexSubTab.audio),
-        ),
-        UiFilterChip(
-          key: const Key('codex-general-lore'),
-          label: l.gwShelfLoose,
-          selected: false,
-          onTap: () => _general(CodexSubTab.lore),
-        ),
-        if (width < 550)
-          UiIconBox(
-            key: const Key('codex-group-personas'),
-            glyph: UiGlyphs.user,
-            tooltip: l.wlCharacters,
-            size: 28,
-            onTap: _openCast,
-          )
-        else
-          UiFilterChip(
-            key: const Key('codex-group-personas'),
-            label: l.wlCharacters,
-            leading: const UiGlyph(UiGlyphs.external, size: 11),
-            selected: false,
-            onTap: _openCast,
-          ),
-      ],
-    );
     final search = UiSearchField(
       key: const Key('codex-search'),
       value: _bookQuery,
@@ -798,20 +862,10 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
       key: const Key('text-studio-codex-catalog'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _libraryTitle(false, width),
-        const SizedBox(height: 20),
-        if (width < 810) ...[
-          links,
-          const SizedBox(height: 12),
-          search,
-        ] else
-          Row(
-            spacing: 20,
-            children: [
-              Expanded(child: links),
-              SizedBox(width: 284, child: search),
-            ],
-          ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: SizedBox(width: width.clamp(0.0, 284.0), child: search),
+        ),
         const SizedBox(height: 22),
         if (_notice.isNotEmpty)
           Padding(
@@ -831,7 +885,12 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
         pool = widget.data.generalAssets,
         shelf = widget.actions.shelf;
     final name = group?.name ?? context.l10n.gwShelfLoose;
-    final entries = _entriesForBucket(_bucketKind, group?.id);
+    final entries = _entriesForBucket(
+      group == null
+          ? _CodexBucketKind.unassigned
+          : _CodexBucketKind.sharedGroup,
+      group?.id,
+    );
     final book = GameWorld(
       entries: entries.map((e) => e.copyWith(clearGroupId: true)),
       categories: group?.lorebookCategories ?? pool.lorebookCategories,
@@ -862,10 +921,10 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
     );
   }
 
-  Widget _bookTabs(TextLorebookGroup? group, double width) {
+  Widget _bookTabs(TextLorebookGroup group, double width) {
     final compact = width < 535;
     final c = context.ui, l = context.l10n;
-    final light = group?.isLightweightLorebook == true;
+    final light = group.isLightweightLorebook;
     return Wrap(
       spacing: 6,
       runSpacing: 7,
@@ -899,10 +958,10 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
           ),
         if (!light)
           for (final tab in {
-            CodexSubTab.lore: group == null ? l.gwShelfLoose : l.gwWorldBooks,
+            CodexSubTab.lore: l.gwWorldBooks,
             CodexSubTab.backdrops: l.gwArtBackground,
             CodexSubTab.audio: l.gwShelfAudio,
-            if (group != null) CodexSubTab.characters: l.gwShelfCastLinked,
+            CodexSubTab.characters: l.gwShelfCastLinked,
           }.entries)
             UiFilterChip(
               padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 10),
@@ -917,24 +976,24 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
             size: UiBtnSize.small,
             tone: UiBtnTone.ghost,
             tooltip: l.gwShelfExtra,
-            onTap: () => widget.actions.onUpgradeCodexPackToProject!(group!.id),
+            onTap: () => widget.actions.onUpgradeCodexPackToProject!(group.id),
             children: [
               const UiGlyph(UiGlyphs.layers, size: 14),
               Text(l.gwShelfExpand),
             ],
           ),
-        if (group != null) _bookActions(group),
+        _bookActions(group),
       ],
     );
   }
 
-  Widget _detail(TextLorebookGroup? group) {
+  Widget _detail(TextLorebookGroup group) {
     final c = context.ui;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 18,
       children: [
-        if (group != null && _subTab != CodexSubTab.lore)
+        if (_subTab != CodexSubTab.lore)
           Text(
             group.name,
             maxLines: 2,
@@ -947,7 +1006,7 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
           CodexSubTab.audio => _audio(group),
           CodexSubTab.characters => CodexLinkedCharactersView(
             personas: widget.data.personas,
-            group: group!,
+            group: group,
             imageResolver: widget.data.visualImageResolver,
             onToggleGroupPersona:
                 widget.actions.onToggleWorldGroupPersona == null
@@ -1005,68 +1064,94 @@ class _TextStudioCodexPageState extends State<TextStudioCodexPage> {
                         ? 28.0
                         : 16.0;
                     final width = (box.maxWidth - pad * 2).clamp(0.0, 1024.0);
-                    final detail = !catalog && !cast;
-                    final contents = SingleChildScrollView(
-                      key: PageStorageKey(
-                        'shelf-$_bucketKind-$_selectedId-$_subTab',
-                      ),
-                      padding: EdgeInsets.fromLTRB(
-                        pad,
-                        detail ? 18 : 28,
-                        pad,
-                        52,
-                      ),
-                      child: Center(
-                        child: SizedBox(
-                          width: width,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 18,
-                            children: [
-                              if (cast && !widget.charactersOnly)
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: UiBtn(
-                                    key: const Key('codex-return'),
-                                    size: UiBtnSize.small,
-                                    tone: UiBtnTone.ghost,
-                                    onTap: () => _openBook(),
-                                    children: [
-                                      const UiGlyph(
-                                        UiGlyphs.arrowLeft,
-                                        size: 14,
-                                      ),
-                                      Text(l.gwWorldCatalog),
-                                    ],
-                                  ),
-                                ),
-                              if (cast) ...[
-                                _libraryTitle(true, width),
-                                if (data.activeStory != null &&
-                                    data.personas.isNotEmpty &&
-                                    data.activeStory!.isThirdPartyEngine)
-                                  _storyCast(width),
-                                _castShelf(width),
-                              ] else if (catalog)
-                                _catalog(width)
-                              else
-                                _detail(group),
-                            ],
+                    Widget scroll(String id, Widget child) =>
+                        SingleChildScrollView(
+                          key: PageStorageKey('shelf-$id'),
+                          primary: false,
+                          padding: EdgeInsets.fromLTRB(pad, 18, pad, 52),
+                          child: Center(
+                            child: SizedBox(width: width, child: child),
                           ),
+                        );
+                    if (cast) {
+                      return scroll(
+                        'cast',
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 18,
+                          children: [
+                            if (!widget.charactersOnly)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: UiBtn(
+                                  key: const Key('codex-return'),
+                                  size: UiBtnSize.small,
+                                  tone: UiBtnTone.ghost,
+                                  onTap: () => _openBook(),
+                                  children: [
+                                    const UiGlyph(UiGlyphs.arrowLeft, size: 14),
+                                    Text(l.gwWorldCatalog),
+                                  ],
+                                ),
+                              ),
+
+                            _libraryTitle(true, width),
+                            if (data.activeStory != null &&
+                                data.personas.isNotEmpty &&
+                                data.activeStory!.isThirdPartyEngine)
+                              _storyCast(width),
+                            _castShelf(width),
+                          ],
                         ),
-                      ),
-                    );
-                    if (!detail) return contents;
+                      );
+                    }
+                    final index = group != null
+                        ? 4
+                        : catalog
+                        ? 0
+                        : _generalTabs.indexOf(_subTab) + 1;
+                    if (group == null && !catalog) _visited.add(_subTab);
                     return Column(
                       children: [
                         Padding(
-                          padding: EdgeInsets.fromLTRB(pad, 22, pad, 6),
+                          padding: EdgeInsets.fromLTRB(pad, 24, pad, 0),
                           child: SizedBox(
                             width: width,
-                            child: _bookTabs(group, width),
+                            child: group != null
+                                ? _bookTabs(group, width)
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _libraryTitle(false, width),
+                                      _catalogTabs(width, index),
+                                    ],
+                                  ),
                           ),
                         ),
-                        Expanded(child: contents),
+                        Expanded(
+                          child: IndexedStack(
+                            index: index,
+                            sizing: StackFit.expand,
+                            children: [
+                              scroll('books', _catalog(width)),
+                              if (_visited.contains(CodexSubTab.backdrops))
+                                scroll('backdrops', _backdrops(null))
+                              else
+                                const SizedBox.shrink(),
+                              if (_visited.contains(CodexSubTab.audio))
+                                scroll('audio', _audio(null))
+                              else
+                                const SizedBox.shrink(),
+                              if (_visited.contains(CodexSubTab.lore))
+                                scroll('loose', _editor(null))
+                              else
+                                const SizedBox.shrink(),
+                              if (group != null)
+                                scroll('${group.id}-$_subTab', _detail(group)),
+                            ],
+                          ),
+                        ),
                       ],
                     );
                   },

@@ -198,29 +198,38 @@ void main() {
         if (historyFocus.evaluate().isNotEmpty) {
           allowFrame(t.getRect(historyFocus));
         }
-        // Only the user-approved Turbo + A/F area changes. Keep the model
-        // button, quota, header size and all original PNGs under comparison.
-        final turbo = find.byKey(const Key('gen-turbo'));
+        // The removed Model prefix shifts the whole model selector and its
+        // anchored menu. Keep the reference PNGs and check the capsule in
+        // gen_turbo_test, including both full mode labels and the quota gap.
         final modelCapsule = find.byKey(const Key('gen-model-capsule'));
-        if (turbo.evaluate().isNotEmpty && modelCapsule.evaluate().isNotEmpty) {
-          final button = t.getRect(turbo), capsule = t.getRect(modelCapsule);
-          final mode = find.byKey(const Key('gen-mode'));
-          final furry = find
-              .descendant(of: mode, matching: find.text('F'))
+        if (modelCapsule.evaluate().isNotEmpty) {
+          final capsule = t.getRect(modelCapsule);
+          // The original prefix took 47 px more than the new inset. V5
+          // now uses 25 of those pixels for Turbo beside the full mode.
+          final hasTurbo = find
+              .byKey(const Key('gen-turbo'))
               .evaluate()
               .isNotEmpty;
-          // Retain the same pre-Turbo right edge after the user-requested
-          // narrowing; include only the pixels previously inside that capsule.
-          final originalRight =
-              capsule.right + (furry ? 43.164 : 48.312) - t.getSize(mode).width;
           masks.add(
-            Rect.fromLTRB(
-              button.left,
-              capsule.top,
-              originalRight,
-              capsule.bottom,
+            capsule.expandToInclude(
+              capsule.shift(Offset(hasTurbo ? 22 : 47, 0)),
             ),
           );
+          if (name == 'model-menu') {
+            final menu = t.getRect(find.byType(UiPopoverSurface));
+            final model = t.getRect(find.byKey(const Key('gen-model')));
+            expect(menu.left, closeTo(model.left, 1));
+            expect(menu.top, greaterThanOrEqualTo(model.bottom));
+            // Include both anchor positions and the popover shadow.
+            masks.add(
+              Rect.fromLTRB(
+                menu.left - 48,
+                capsule.top,
+                menu.right + 47 + 48,
+                menu.bottom + 60,
+              ),
+            );
+          }
         }
         final tools = find.byKey(const Key('gen-tool-menu'));
         final prompt = find.byKey(const Key('gen-prompt'));

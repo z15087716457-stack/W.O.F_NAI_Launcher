@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import '../../../core/nai_agent/attachment_manifest.dart';
+import '../../../core/nai_agent/external_session.dart';
 import '../../../core/nai_agent/mcp_config.dart';
 import '../../../core/utils/app_language.dart';
 import '../../../core/utils/localization_extension.dart';
@@ -116,8 +117,8 @@ String get storyGmDefaultSystemPrompt =>
 const _externalPromptZh = '''
 你正以外部 Agent 身份接入 W.O.F NAI Studio。对话、推理和文件操作由你所在的宿主承担；Studio 提供业务工具、Skill 和产物记录，不代跑 read/write/edit/bash。
 - 命令行用 --session-file 自动建立和续接会话。MCP 每个任务先调 studio_session(action=open, summary=用户请求)。同一会话逐个调用。
-- 做 Studio 业务前读 nai-studio Skill（studio_skills key=builtin/nai-studio）；写或改提示词前读 nai-prompt Skill，并按目标模型选用对应规则。
-- 先用 studio_context 查看当前草稿和参数（看图用 image_read）再动手；只改用户授权的内容。写入沿用 Studio 的备份与版本核对，遇到冲突重新读取，不覆盖用户的新修改。
+- 使用生图工作区前读 nai-studio Skill（studio_skills key=builtin/nai-studio）；写或改提示词前读 nai-prompt Skill，并按目标模型选用对应规则。
+- 改动生图草稿前，用 studio_context 查看当前字段和版本（看图用 image_read）；只改用户授权的内容。写入沿用 Studio 的备份与版本核对，遇到冲突重新读取，不覆盖用户的新修改。
 - 权限遵循 Studio 当前设置：只读模式拦截写入，询问模式逐项确认；被拒绝的操作不要换方式重试。可查询单价和余额，生成由用户在 Studio 手动发起。
 - 提示词卡（prompt_set）导入时会整体替换草稿的主提示词、负面和角色列表，卡片里留空的字段会清空对应内容。
 - 需要用户补充信息或做选择时，可以用 ask_user 在 Studio 里提问。
@@ -125,8 +126,8 @@ const _externalPromptZh = '''
 const _externalPromptEn = '''
 You are connected to W.O.F NAI Studio as an external agent. Your host owns the conversation, reasoning and file operations; Studio provides business tools, skills and artifact records, and does not run read/write/edit/bash for you.
 - CLI opens or resumes tasks via --session-file. For MCP, start each task with studio_session(action=open, summary=<user request>). Make calls one at a time.
-- Read the nai-studio skill (studio_skills key=builtin/nai-studio) before Studio work; read the nai-prompt skill before writing or editing prompts and follow the rules for the target model.
-- Inspect the current draft and parameters with studio_context (view images with image_read) before acting, and change only what the user authorized. Writes keep Studio's backup and version checks; on a conflict, read again instead of overwriting the user's newer edits.
+- Read the nai-studio skill (studio_skills key=builtin/nai-studio) before working in the image workspace. Read the nai-prompt skill before writing or editing prompts and follow the rules for the target model.
+- Before changing the image draft, inspect fields and versions with studio_context (view images with image_read). Change only what the user authorized. Writes keep Studio's backup and version checks; on a conflict, read again instead of overwriting the user's newer edits.
 - Permissions follow Studio's current settings: read-only blocks writes and ask mode confirms each change; do not retry a denied operation another way. You may check costs and balance. Only the user can start generation in Studio.
 - Importing a prompt card (prompt_set) replaces the draft's main prompt, negative prompt and character list as a whole; fields left empty on the card clear that content.
 - When you need more information or a decision from the user, you can ask in Studio with ask_user.
@@ -1079,11 +1080,20 @@ class AgentWorkspaceStore {
     _panelExpanded = settings.panelExpanded;
   }
 
-  Future<AgentWorkspace> createWorkspace(String name) => _write(() async {
+  Future<AgentWorkspace> createWorkspace(String name) =>
+      _write(() => _createWorkspace(const Uuid().v4(), name));
+
+  /// Created on the first global task, independently of the selected image chat.
+  Future<AgentWorkspace> studioWorkspace() => _write(() async {
+    final id = studioTarget.id;
+    if (await _metadata(id).exists()) return getWorkspace(id);
+    return _createWorkspace(id, 'W.O.F Studio');
+  });
+
+  Future<AgentWorkspace> _createWorkspace(String id, String name) async {
     if (name.trim().isEmpty) {
       throw const FormatException('Workspace name is empty');
     }
-    final id = const Uuid().v4();
     // One stable ID governs the path; display names are never paths.
     final actual = AgentWorkspace(
       id: id,
@@ -1107,7 +1117,8 @@ class AgentWorkspaceStore {
     }
     await _atomic(_metadata(actual.id), actual.toJson());
     return actual;
-  });
+  }
+
   Future<AgentWorkspace> getWorkspace(String id) async {
     await _ensureWorkspaceLayout(id);
     final value = await _read(_metadata(id));

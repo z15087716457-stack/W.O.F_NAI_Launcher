@@ -9,6 +9,100 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get gwHiddenPages => '已隐藏页面';
+
+  @override
+  String get gwIconPick => '更换图标';
+
+  @override
+  String get gwPageIcon => '页面图标';
+
+  @override
+  String get gwBadgePick => '右下角标';
+
+  @override
+  String get gwDropPage => '删除制作页';
+
+  @override
+  String get gwDropPageNote => '仅删除这一页的制作界面。共享设定、素材、游玩逻辑和已发布版本都会保留。';
+
+  @override
+  String get gwDropProject => '删除项目';
+
+  @override
+  String get gwDropProjectNote =>
+      '移入工坊回收站，可连同项目文件和设计师会话一起恢复。游戏库中的版本、存档、世界线和共享素材不受影响。';
+
+  @override
+  String get gwTrashBin => '工坊回收站';
+
+  @override
+  String get gwMoveBin => '移入回收站';
+
+  @override
+  String get gwProjectFiles => '项目文件';
+
+  @override
+  String get gwFileClash => '文件已在外部更改。可另存副本或重新载入。';
+
+  @override
+  String get gwCopyFile => '另存副本';
+
+  @override
+  String get gwReloadFile => '重新载入';
+
+  @override
+  String get gwFileRemoved => '移入项目目录中的 .trash 文件夹，可从磁盘找回。';
+
+  @override
+  String get gwAddMd => '新建 Markdown';
+
+  @override
+  String get gwMemo => '存档备注';
+
+  @override
+  String get gwEmptyEditor => '空白制作页';
+
+  @override
+  String get gwFormEditor => '字段表单';
+
+  @override
+  String get gwCardsEditor => '图文列表';
+
+  @override
+  String get gwGridEditor => '数据表格';
+
+  @override
+  String get gwGraphEditor => '关系图';
+
+  @override
+  String get gwMediaEditor => '素材陈列';
+
+  @override
+  String get gwNewBinding => '新建独立内容';
+
+  @override
+  String get gwBindExisting => '关联已有数据';
+
+  @override
+  String get gwSourceField => '数据来源';
+
+  @override
+  String get gwFieldKey => '字段名';
+
+  @override
+  String get gwFieldValue => '内容';
+
+  @override
+  String get gwFileImport => '导入文件';
+
+  @override
+  String get gwSplitTip => '拖动调整高度，双击复位';
+
+  @override
+  String get gwConflictName => '名称无效或已存在';
+
+  @override
   String get gwRules => '玩法与规则';
 
   @override
@@ -327,7 +421,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gwConceal => '重新隐藏';
 
   @override
-  String get gwOnDemand => '资料按需读取';
+  String get gwOnDemand => '资料按需读取，不预先占用上下文。';
 
   @override
   String get gwEntryHint => '先从资料整理出一个可试玩的开场。';
@@ -1848,6 +1942,174 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rpCastHint => '为角色或道具配好头像和立绘，就能在不同故事里重复使用。';
 
   @override
+  String get rpChooseOpening => '选择开局';
+
+  @override
+  String get rpFreeStart => '自由开局';
+
+  @override
+  String get rpOpenings => '开局模板';
+
+  @override
+  String get rpLocalPreset => '本局预设';
+
+  @override
+  String get rpAdjusted => '已调整';
+
+  @override
+  String get rpNewOpening => '新建开局';
+
+  @override
+  String get rpEditOpening => '编辑开局';
+
+  @override
+  String get rpOpeningIcon => '开局图标';
+
+  @override
+  String get rpOpeningName => '开局名称';
+
+  @override
+  String get rpOpeningNameHint => '给这个开局取个名字';
+
+  @override
+  String get rpOpeningNai => 'NovelAI 官方文字模型';
+
+  @override
+  String get rpOpeningPi => '第三方文字模型';
+
+  @override
+  String get rpOpeningFill => '从已有冒险填入';
+
+  @override
+  String get rpGreeting => '开场白';
+
+  @override
+  String get rpGreetingHint => '写下故事的第一幕，或留空让玩家自由开场…';
+
+  @override
+  String get rpGreetingCopy => '复制为新开场白';
+
+  @override
+  String get rpGreetingRemove => '删除这条开场白？';
+
+  @override
+  String get rpMoreSettings => '更多设定';
+
+  @override
+  String get rpInitialState => '初始状态';
+
+  @override
+  String get rpStartLocation => '初始地点';
+
+  @override
+  String get rpStartPanel => '状态面板';
+
+  @override
+  String get rpStartNote => '作者注释';
+
+  @override
+  String get rpStartGenre => '类型';
+
+  @override
+  String get rpStartTags => '标签';
+
+  @override
+  String get rpStartLocationHint => '从哪里开始';
+
+  @override
+  String get rpStartItemsHint => '用顿号或逗号分隔';
+
+  @override
+  String get rpStartMemoryHint => '希望模型始终记住的事实';
+
+  @override
+  String get rpStartNoteHint => '视角、语气与叙事节奏';
+
+  @override
+  String get rpGuidance => '记忆与引导';
+
+  @override
+  String get rpTemplateInfo => '模板信息';
+
+  @override
+  String get rpBothEngines => '允许开局时切换引擎';
+
+  @override
+  String get rpSaveUse => '保存并选用';
+
+  @override
+  String get rpExistingUnchanged => '已有存档保持不变';
+
+  @override
+  String get rpIconSlate => '场记板';
+
+  @override
+  String get rpIconMoon => '月夜';
+
+  @override
+  String get rpIconTower => '高楼';
+
+  @override
+  String get rpIconMail => '来信';
+
+  @override
+  String get rpIconKey => '钥匙';
+
+  @override
+  String get rpIconSail => '帆船';
+
+  @override
+  String get rpIconCompass => '罗盘';
+
+  @override
+  String get rpIconLamp => '提灯';
+
+  @override
+  String get rpIconTrain => '列车';
+
+  @override
+  String get rpIconCoffee => '咖啡';
+
+  @override
+  String get rpIconWorld => '世界';
+
+  @override
+  String get rpIconMountain => '群山';
+
+  @override
+  String get rpIconShop => '商店';
+
+  @override
+  String get rpIconSpark => '星光';
+
+  @override
+  String get rpIconHeart => '心愿';
+
+  @override
+  String get rpIconBook => '书本';
+
+  @override
+  String get rpSaveCopy => '另存为预设';
+
+  @override
+  String get rpEditOpeningHint => '只影响之后的新开局，已有存档保持不变。';
+
+  @override
+  String get rpAddGreeting => '添加开场白';
+
+  @override
+  String get rpDefaultGreeting => '默认开场白';
+
+  @override
+  String get rpAlternateGreeting => '备选开场白';
+
+  @override
+  String get rpUpdatePreset => '更新预设';
+
+  @override
+  String get rpUseCurrent => '保存本局当前参数。';
+
+  @override
   String get rpStCard => '导入酒馆卡';
 
   @override
@@ -1860,17 +2122,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get rpStatusPrompt => '含状态栏提示';
-
-  @override
-  String get rpPresetModules => '配置静态提示词模块';
-
-  @override
-  String rpModuleCount(Object count) {
-    return '静态模块 $count';
-  }
-
-  @override
-  String get rpNeedModel => '先配置 Pi 模型';
 
   @override
   String get rpImportStory => '导入故事或文本';
@@ -2869,6 +3120,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gwPreview => '试玩';
 
   @override
+  String get gwPublishNew => '推送至游戏库';
+
+  @override
   String get gwPublish => '更新游戏库';
 
   @override
@@ -2909,9 +3163,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gwSaves => '存档';
-
-  @override
-  String get gwMemo => '存档备注';
 
   @override
   String get wlBooks => '私人书架';
@@ -10521,6 +10772,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bridge_recent => '最近活动';
+
+  @override
+  String get bridge_copyStudioGuide => '复制全局接管说明';
+
+  @override
+  String bridge_studioGuide(Object entry, Object command) {
+    return '通过 W.O.F NAI Studio 本机桥接协助我。先读启动器工作区「$entry」，按任务查路由和工具。无法直接读文件时，在下方命令后加 --guide。保持 Studio 和外部 Agent 桥接开启。只执行我授权的操作，生成由我手动发起。\n$command';
+  }
 
   @override
   String get bridge_copyGuide => '复制接管说明';
@@ -19810,7 +20069,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_brAgents => '外部 Agent';
 
   @override
-  String get set_brAgentsSub => '供能执行本机命令的 Agent 使用。写作和游戏请到对应项目复制说明。';
+  String get set_brAgentsSub => '同一会话可切换页面，协作生图、写作和游戏制作。只接管一个项目时，请从对应工作区复制说明。';
 
   @override
   String get set_brGuidance => '附带生图工作区指引';
@@ -21611,17 +21870,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ag_thinkingUnsupported => '这个模型没有可调的思考档位';
 
   @override
-  String get ag_usageTitle => '上下文与用量';
+  String get contextUsageTitle => '上下文用量';
 
   @override
-  String get ag_usageContext => '当前上下文 · 估算';
+  String get contextUsageEstimate => '估算';
+
+  @override
+  String get contextUsageParts => '上下文构成';
+
+  @override
+  String get gwDesignerInstruction => '设计师指令';
+
+  @override
+  String get gwCurrentInput => '当前输入';
+
+  @override
+  String get contextWindowUnknown => '窗口大小未知';
+
+  @override
+  String get contextUsagePrefix => '静态前缀';
+
+  @override
+  String get contextUsageBoard => '动态面板';
+
+  @override
+  String get contextUsagePersona => '人设设定';
+
+  @override
+  String get contextUsageStory => '剧情正文';
+
+  @override
+  String get contextUsageHistory => '会话历史';
+
+  @override
+  String get ag_usageTitle => '上下文与用量';
 
   @override
   String get ag_usageUnknown => '等模型返回用量后显示';
 
   @override
   String ag_usageRemaining(String tokens) {
-    return '剩余 $tokens';
+    return '剩余 $tokens tokens';
   }
 
   @override
@@ -23702,9 +23991,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navShell_group_textStudio => '文本工坊';
 
   @override
-  String get navShell_text_presets => '预设剧本';
-
-  @override
   String get textStudio_localStories => '本地故事';
 
   @override
@@ -24400,12 +24686,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_showSuggestions => '冒险行动建议';
 
   @override
-  String get textStudio_scenariosTitle => '快速开局剧本';
-
-  @override
-  String get textStudio_startFromScenario => '以此剧本开局';
-
-  @override
   String get textStudio_storyReadFailed =>
       '无法读取故事库。已暂停保存，请先备份并修复 stories.json，再重试。';
 
@@ -24455,9 +24735,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_samplingPresets => '采样预设';
-
-  @override
-  String get textStudio_presetCompactHint => '新一代精简组';
 
   @override
   String get textStudio_defaultCollapsed => '默认折叠';
@@ -24510,37 +24787,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_widthWide => '宽';
 
   @override
-  String get textStudio_presetsPageTitle => '剧本与引擎预设';
-
-  @override
-  String get textStudio_presetDefaultBadge => '默认';
-
-  @override
-  String get textStudio_presetAdventureBadge => '冒险推荐';
-
-  @override
-  String get textStudio_presetStrictGmTitle => '严谨 GM（跑团）';
-
-  @override
-  String get textStudio_presetStrictGmDesc => '严格遵守物品栏、位置与世界书约束，绝不替玩家抢答行动。';
-
-  @override
-  String get textStudio_presetCreativeDesc => '强化意象跳跃与意外事件触发，适合开放探索与奇幻脑洞。';
-
-  @override
   String get textStudio_refreshSuggestions => '根据当前剧情换一批建议';
-
-  @override
-  String get textStudio_newPresetBtn => '新建预设';
-
-  @override
-  String get textStudio_newPresetTitle => '新建采样预设';
-
-  @override
-  String get textStudio_editPresetTitle => '编辑采样预设';
-
-  @override
-  String get textStudio_saveAsPreset => '存为预设';
 
   @override
   String get textStudio_presetNameLabel => '预设名称';
@@ -24555,16 +24802,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_presetDescHint => '记录这套参数适合的文风或场景（可选）';
 
   @override
-  String get textStudio_presetCustomFallbackDesc => '自定义预设，可应用到匹配引擎的故事。';
-
-  @override
   String get textStudio_customBadge => '自定义';
-
-  @override
-  String get textStudio_newScenarioBtn => '新建剧本';
-
-  @override
-  String get textStudio_newScenarioTitle => '新建开局剧本';
 
   @override
   String get textStudio_editScenarioTitle => '编辑开局剧本';
@@ -24657,12 +24895,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_presetDefault => '默认';
-
-  @override
-  String get textStudio_presetDefaultDesc => '不覆写采样参数，直接沿用模型服务端的官方默认设置。';
-
-  @override
-  String get textStudio_presetDefaultStats => '跟随默认';
 
   @override
   String get textStudio_suggestionsEmpty => '未能生成新的行动建议，请稍后重试。';
@@ -24864,21 +25096,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textStudio_sidebarResizeTooltip => '拖拽调整栏宽，双击还原默认';
 
   @override
-  String get textStudio_presetsTabEnginePresets => '引擎预设';
-
-  @override
-  String get textStudio_scenarioFilterAll => '全部';
-
-  @override
-  String get textStudio_scenarioSearchHint => '搜索剧本标题或题材…';
-
-  @override
-  String get textStudio_scenarioNoMatches => '没有匹配的开局剧本';
-
-  @override
-  String get textStudio_scenariosEmpty => '暂无开局剧本';
-
-  @override
   String get textStudio_restoreDefaultScenarios => '恢复默认示例';
 
   @override
@@ -24886,12 +25103,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get textStudio_scenarioLaunchNai => '以 NAI 开局';
-
-  @override
-  String get textStudio_scenarioPreviewTooltip => '预览开局内容';
-
-  @override
-  String get textStudio_scenarioEnginesLabel => '适用驱动框架';
 
   @override
   String get textStudio_scenarioEngineBoth => '双引擎通用';
@@ -24904,65 +25115,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '说明开局希望自动创建的面板卡片，例如：人物档案、当前状态条、线索清单…';
 
   @override
-  String get textStudio_scenarioBoardBlueprintTag => '含动态面板蓝图';
-
-  @override
-  String get textStudio_presetBuiltInBadge => '内置';
-
-  @override
-  String get textStudio_presetPiSectionDesc =>
-      '控制第三方模型的系统前置指令、思维链留存、自动压缩与默认思考档位';
-
-  @override
-  String get textStudio_presetNaiSectionDesc =>
-      '控制 NovelAI 官方故事模型的采样温度、核采样与输出长度';
-
-  @override
-  String get textStudio_presetCrossEngineGuard => '仅同引擎故事可用（当前仍可浏览与编辑）';
-
-  @override
-  String get textStudio_presetApplyBtn => '应用';
-
-  @override
-  String get textStudio_presetAppliedBtn => '当前生效';
-
-  @override
   String get textStudio_presetPiBalancedTitle => '标准沉浸 GM';
 
   @override
-  String get textStudio_presetPiBalancedDesc =>
-      '不回传旧思维链，80% 水位自动无损压缩，兼顾长线文风稳定与缓存命中率。';
-
-  @override
   String get textStudio_presetPiDeepRpTitle => '高阶推演';
-
-  @override
-  String get textStudio_presetPiDeepRpDesc =>
-      '保留历史思维链并默认启用高思考档位，适合密室推理、复杂暗线与重策略跑团。';
-
-  @override
-  String get textStudio_presetSystemPrefixLabel => '静态系统前置指令（缓存锚点）';
-
-  @override
-  String get textStudio_presetSystemPrefixHint =>
-      '置于会话最前端的长期规则或文风约束，留空则沿用默认 GM 规则';
-
-  @override
-  String get textStudio_presetHasPrefixTag => '含前置指令';
-
-  @override
-  String get textStudio_presetPiThinkingOn => '思维链 开';
-
-  @override
-  String get textStudio_presetPiThinkingOff => '思维链 关';
-
-  @override
-  String textStudio_presetPiCompactOn(int percent) {
-    return '压缩 $percent%';
-  }
-
-  @override
-  String get textStudio_presetPiCompactOff => '自动压缩 关';
 
   @override
   String get textStudio_proactiveTitle => '主动世界';
@@ -25445,6 +25601,100 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
 
   @override
+  String get gwHiddenPages => '已隱藏頁面';
+
+  @override
+  String get gwIconPick => '更換圖示';
+
+  @override
+  String get gwPageIcon => '頁面圖示';
+
+  @override
+  String get gwBadgePick => '右下角標';
+
+  @override
+  String get gwDropPage => '刪除製作頁';
+
+  @override
+  String get gwDropPageNote => '僅刪除這一頁的製作介面。共享設定、素材、遊玩邏輯和已釋出版本都會保留。';
+
+  @override
+  String get gwDropProject => '刪除專案';
+
+  @override
+  String get gwDropProjectNote =>
+      '移入工坊回收站，可連同專案檔案和設計師會話一起恢復。遊戲庫中的版本、存檔、世界線和共享素材不受影響。';
+
+  @override
+  String get gwTrashBin => '工坊回收站';
+
+  @override
+  String get gwMoveBin => '移入回收站';
+
+  @override
+  String get gwProjectFiles => '專案檔案';
+
+  @override
+  String get gwFileClash => '檔案已在外部更改。可另存副本或重新載入。';
+
+  @override
+  String get gwCopyFile => '另存副本';
+
+  @override
+  String get gwReloadFile => '重新載入';
+
+  @override
+  String get gwFileRemoved => '移入專案目錄中的 .trash 資料夾，可從磁碟找回。';
+
+  @override
+  String get gwAddMd => '新增 Markdown';
+
+  @override
+  String get gwMemo => '存檔備註';
+
+  @override
+  String get gwEmptyEditor => '空白製作頁';
+
+  @override
+  String get gwFormEditor => '欄位表單';
+
+  @override
+  String get gwCardsEditor => '圖文列表';
+
+  @override
+  String get gwGridEditor => '資料表格';
+
+  @override
+  String get gwGraphEditor => '關係圖';
+
+  @override
+  String get gwMediaEditor => '素材陳列';
+
+  @override
+  String get gwNewBinding => '新增獨立內容';
+
+  @override
+  String get gwBindExisting => '關聯已有資料';
+
+  @override
+  String get gwSourceField => '資料來源';
+
+  @override
+  String get gwFieldKey => '欄位名';
+
+  @override
+  String get gwFieldValue => '內容';
+
+  @override
+  String get gwFileImport => '匯入檔案';
+
+  @override
+  String get gwSplitTip => '拖動調整高度，雙擊復位';
+
+  @override
+  String get gwConflictName => '名稱無效或已存在';
+
+  @override
   String get gwRules => '玩法與規則';
 
   @override
@@ -25763,7 +26013,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get gwConceal => '重新隱藏';
 
   @override
-  String get gwOnDemand => '資料按需讀取';
+  String get gwOnDemand => '資料按需讀取，不預先佔用上下文。';
 
   @override
   String get gwEntryHint => '先從資料整理出一個可試玩的開場。';
@@ -27284,6 +27534,174 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get rpCastHint => '為角色或道具配好頭像和立繪，就能在不同故事裡重複使用。';
 
   @override
+  String get rpChooseOpening => '選擇開局';
+
+  @override
+  String get rpFreeStart => '自由開局';
+
+  @override
+  String get rpOpenings => '開局範本';
+
+  @override
+  String get rpLocalPreset => '本局預設';
+
+  @override
+  String get rpAdjusted => '已調整';
+
+  @override
+  String get rpNewOpening => '新增開局';
+
+  @override
+  String get rpEditOpening => '編輯開局';
+
+  @override
+  String get rpOpeningIcon => '開局圖示';
+
+  @override
+  String get rpOpeningName => '開局名稱';
+
+  @override
+  String get rpOpeningNameHint => '給這個開局取個名字';
+
+  @override
+  String get rpOpeningNai => 'NovelAI 官方文字模型';
+
+  @override
+  String get rpOpeningPi => '第三方文字模型';
+
+  @override
+  String get rpOpeningFill => '從已有冒險填入';
+
+  @override
+  String get rpGreeting => '開場白';
+
+  @override
+  String get rpGreetingHint => '寫下故事的第一幕，或留空讓玩家自由開場…';
+
+  @override
+  String get rpGreetingCopy => '複製為新開場白';
+
+  @override
+  String get rpGreetingRemove => '刪除這條開場白？';
+
+  @override
+  String get rpMoreSettings => '更多設定';
+
+  @override
+  String get rpInitialState => '初始狀態';
+
+  @override
+  String get rpStartLocation => '初始地點';
+
+  @override
+  String get rpStartPanel => '狀態面板';
+
+  @override
+  String get rpStartNote => '作者註釋';
+
+  @override
+  String get rpStartGenre => '類型';
+
+  @override
+  String get rpStartTags => '標籤';
+
+  @override
+  String get rpStartLocationHint => '從哪裡開始';
+
+  @override
+  String get rpStartItemsHint => '用頓號或逗號分隔';
+
+  @override
+  String get rpStartMemoryHint => '希望模型始終記住的事實';
+
+  @override
+  String get rpStartNoteHint => '視角、語氣與敘事節奏';
+
+  @override
+  String get rpGuidance => '記憶與引導';
+
+  @override
+  String get rpTemplateInfo => '範本資訊';
+
+  @override
+  String get rpBothEngines => '允許開局時切換引擎';
+
+  @override
+  String get rpSaveUse => '儲存並選用';
+
+  @override
+  String get rpExistingUnchanged => '已有存檔保持不變';
+
+  @override
+  String get rpIconSlate => '場記板';
+
+  @override
+  String get rpIconMoon => '月夜';
+
+  @override
+  String get rpIconTower => '高樓';
+
+  @override
+  String get rpIconMail => '來信';
+
+  @override
+  String get rpIconKey => '鑰匙';
+
+  @override
+  String get rpIconSail => '帆船';
+
+  @override
+  String get rpIconCompass => '羅盤';
+
+  @override
+  String get rpIconLamp => '提燈';
+
+  @override
+  String get rpIconTrain => '列車';
+
+  @override
+  String get rpIconCoffee => '咖啡';
+
+  @override
+  String get rpIconWorld => '世界';
+
+  @override
+  String get rpIconMountain => '群山';
+
+  @override
+  String get rpIconShop => '商店';
+
+  @override
+  String get rpIconSpark => '星光';
+
+  @override
+  String get rpIconHeart => '心願';
+
+  @override
+  String get rpIconBook => '書本';
+
+  @override
+  String get rpSaveCopy => '另存為預設';
+
+  @override
+  String get rpEditOpeningHint => '隻影響之後的新開局，已有存檔保持不變。';
+
+  @override
+  String get rpAddGreeting => '新增開場白';
+
+  @override
+  String get rpDefaultGreeting => '預設開場白';
+
+  @override
+  String get rpAlternateGreeting => '備選開場白';
+
+  @override
+  String get rpUpdatePreset => '更新預設';
+
+  @override
+  String get rpUseCurrent => '儲存本局當前參數。';
+
+  @override
   String get rpStCard => '匯入酒館卡';
 
   @override
@@ -27296,17 +27714,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get rpStatusPrompt => '含狀態列提示';
-
-  @override
-  String get rpPresetModules => '配置靜態提示詞模組';
-
-  @override
-  String rpModuleCount(Object count) {
-    return '靜態模組 $count';
-  }
-
-  @override
-  String get rpNeedModel => '先配置 Pi 模型';
 
   @override
   String get rpImportStory => '匯入故事或文本';
@@ -28305,6 +28712,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get gwPreview => '試玩';
 
   @override
+  String get gwPublishNew => '推送至遊戲庫';
+
+  @override
   String get gwPublish => '更新遊戲庫';
 
   @override
@@ -28345,9 +28755,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get gwSaves => '存檔';
-
-  @override
-  String get gwMemo => '存檔備註';
 
   @override
   String get wlBooks => '私人書架';
@@ -35957,6 +36364,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get bridge_recent => '最近活動';
+
+  @override
+  String get bridge_copyStudioGuide => '複製全域接管說明';
+
+  @override
+  String bridge_studioGuide(Object entry, Object command) {
+    return '通過 W.O.F NAI Studio 本機橋接協助我。先讀啟動器工作區「$entry」，按任務查路由和工具。無法直接讀檔案時，在下方命令後加 --guide。保持 Studio 和外部 Agent 橋接開啟。只執行我授權的操作，生成由我手動發起。\n$command';
+  }
 
   @override
   String get bridge_copyGuide => '複製接管說明';
@@ -45246,7 +45661,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_brAgents => '外部 Agent';
 
   @override
-  String get set_brAgentsSub => '供能執行本機命令的 Agent 使用。寫作和遊戲請到對應專案複製說明。';
+  String get set_brAgentsSub => '同一會話可切換頁面，協作生圖、寫作和遊戲製作。只接管一個專案時，請從對應工作區複製說明。';
 
   @override
   String get set_brGuidance => '附帶生圖工作區指引';
@@ -47047,17 +47462,47 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get ag_thinkingUnsupported => '這個模型沒有可調的思考檔位';
 
   @override
-  String get ag_usageTitle => '上下文與用量';
+  String get contextUsageTitle => '上下文用量';
 
   @override
-  String get ag_usageContext => '當前上下文 · 估算';
+  String get contextUsageEstimate => '估算';
+
+  @override
+  String get contextUsageParts => '上下文構成';
+
+  @override
+  String get gwDesignerInstruction => '設計師指令';
+
+  @override
+  String get gwCurrentInput => '當前輸入';
+
+  @override
+  String get contextWindowUnknown => '視窗大小未知';
+
+  @override
+  String get contextUsagePrefix => '靜態字首';
+
+  @override
+  String get contextUsageBoard => '動態面板';
+
+  @override
+  String get contextUsagePersona => '人設設定';
+
+  @override
+  String get contextUsageStory => '劇情正文';
+
+  @override
+  String get contextUsageHistory => '會話歷史';
+
+  @override
+  String get ag_usageTitle => '上下文與用量';
 
   @override
   String get ag_usageUnknown => '等模型返回用量後顯示';
 
   @override
   String ag_usageRemaining(String tokens) {
-    return '剩餘 $tokens';
+    return '剩餘 $tokens tokens';
   }
 
   @override
@@ -49138,9 +49583,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get navShell_group_textStudio => '文本工坊';
 
   @override
-  String get navShell_text_presets => '預設劇本';
-
-  @override
   String get textStudio_localStories => '本地故事';
 
   @override
@@ -49836,12 +50278,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_showSuggestions => '冒險行動建議';
 
   @override
-  String get textStudio_scenariosTitle => '快速開局劇本';
-
-  @override
-  String get textStudio_startFromScenario => '以此劇本開局';
-
-  @override
   String get textStudio_storyReadFailed =>
       '無法讀取故事庫。已暫停儲存，請先備份並修復 stories.json，再重試。';
 
@@ -49891,9 +50327,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_samplingPresets => '取樣預設';
-
-  @override
-  String get textStudio_presetCompactHint => '新一代精簡組';
 
   @override
   String get textStudio_defaultCollapsed => '預設摺疊';
@@ -49946,37 +50379,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_widthWide => '寬';
 
   @override
-  String get textStudio_presetsPageTitle => '劇本與引擎預設';
-
-  @override
-  String get textStudio_presetDefaultBadge => '預設';
-
-  @override
-  String get textStudio_presetAdventureBadge => '冒險推薦';
-
-  @override
-  String get textStudio_presetStrictGmTitle => '嚴謹 GM（跑團）';
-
-  @override
-  String get textStudio_presetStrictGmDesc => '嚴格遵守物品欄、位置與世界書約束，絕不替玩家搶答行動。';
-
-  @override
-  String get textStudio_presetCreativeDesc => '強化意象跳躍與意外事件觸發，適合開放探索與奇幻腦洞。';
-
-  @override
   String get textStudio_refreshSuggestions => '根據當前劇情換一批建議';
-
-  @override
-  String get textStudio_newPresetBtn => '新增預設';
-
-  @override
-  String get textStudio_newPresetTitle => '新增取樣預設';
-
-  @override
-  String get textStudio_editPresetTitle => '編輯取樣預設';
-
-  @override
-  String get textStudio_saveAsPreset => '存為預設';
 
   @override
   String get textStudio_presetNameLabel => '預設名稱';
@@ -49991,16 +50394,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_presetDescHint => '記錄這套參數適合的文風或場景（可選）';
 
   @override
-  String get textStudio_presetCustomFallbackDesc => '自訂預設，可應用到匹配引擎的故事。';
-
-  @override
   String get textStudio_customBadge => '自訂';
-
-  @override
-  String get textStudio_newScenarioBtn => '新增劇本';
-
-  @override
-  String get textStudio_newScenarioTitle => '新增開局劇本';
 
   @override
   String get textStudio_editScenarioTitle => '編輯開局劇本';
@@ -50093,12 +50487,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_presetDefault => '預設';
-
-  @override
-  String get textStudio_presetDefaultDesc => '不覆寫取樣參數，直接沿用模型服務端的官方預設設定。';
-
-  @override
-  String get textStudio_presetDefaultStats => '跟隨預設';
 
   @override
   String get textStudio_suggestionsEmpty => '未能生成新的行動建議，請稍後重試。';
@@ -50300,21 +50688,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get textStudio_sidebarResizeTooltip => '拖曳調整欄寬，雙擊還原預設';
 
   @override
-  String get textStudio_presetsTabEnginePresets => '引擎預設';
-
-  @override
-  String get textStudio_scenarioFilterAll => '全部';
-
-  @override
-  String get textStudio_scenarioSearchHint => '搜尋劇本標題或題材…';
-
-  @override
-  String get textStudio_scenarioNoMatches => '沒有匹配的開局劇本';
-
-  @override
-  String get textStudio_scenariosEmpty => '暫無開局劇本';
-
-  @override
   String get textStudio_restoreDefaultScenarios => '恢復預設示例';
 
   @override
@@ -50322,12 +50695,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get textStudio_scenarioLaunchNai => '以 NAI 開局';
-
-  @override
-  String get textStudio_scenarioPreviewTooltip => '預覽開局內容';
-
-  @override
-  String get textStudio_scenarioEnginesLabel => '適用驅動框架';
 
   @override
   String get textStudio_scenarioEngineBoth => '雙引擎通用';
@@ -50340,65 +50707,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
       '說明開局希望自動建立的面板卡片，例如：人物檔案、當前狀態條、線索清單…';
 
   @override
-  String get textStudio_scenarioBoardBlueprintTag => '含動態面板藍圖';
-
-  @override
-  String get textStudio_presetBuiltInBadge => '內建';
-
-  @override
-  String get textStudio_presetPiSectionDesc =>
-      '控制第三方模型的系統前置指令、思維鏈留存、自動壓縮與預設思考檔位';
-
-  @override
-  String get textStudio_presetNaiSectionDesc =>
-      '控制 NovelAI 官方故事模型的取樣溫度、核取樣與輸出長度';
-
-  @override
-  String get textStudio_presetCrossEngineGuard => '僅同引擎故事可用（當前仍可瀏覽與編輯）';
-
-  @override
-  String get textStudio_presetApplyBtn => '應用';
-
-  @override
-  String get textStudio_presetAppliedBtn => '當前生效';
-
-  @override
   String get textStudio_presetPiBalancedTitle => '標準沉浸 GM';
 
   @override
-  String get textStudio_presetPiBalancedDesc =>
-      '不回傳舊思維鏈，80% 水位自動無失真壓縮，兼顧長線文風穩定與快取命中率。';
-
-  @override
   String get textStudio_presetPiDeepRpTitle => '高階推演';
-
-  @override
-  String get textStudio_presetPiDeepRpDesc =>
-      '保留歷史思維鏈並預設啟用高思考檔位，適合密室推理、複雜暗線與重策略跑團。';
-
-  @override
-  String get textStudio_presetSystemPrefixLabel => '靜態系統前置指令（快取錨點）';
-
-  @override
-  String get textStudio_presetSystemPrefixHint =>
-      '置於會話最前端的長期規則或文風約束，留空則沿用預設 GM 規則';
-
-  @override
-  String get textStudio_presetHasPrefixTag => '含前置指令';
-
-  @override
-  String get textStudio_presetPiThinkingOn => '思維鏈 開';
-
-  @override
-  String get textStudio_presetPiThinkingOff => '思維鏈 關';
-
-  @override
-  String textStudio_presetPiCompactOn(int percent) {
-    return '壓縮 $percent%';
-  }
-
-  @override
-  String get textStudio_presetPiCompactOff => '自動壓縮 關';
 
   @override
   String get textStudio_proactiveTitle => '主動世界';

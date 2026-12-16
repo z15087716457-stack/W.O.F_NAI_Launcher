@@ -329,230 +329,15 @@ class _ReadingViewState extends State<ReadingView> {
             captionHeight: WindowChromeScope.height,
             captionTheme: surfaceTheme,
             child: sheet.surface(
-              Column(
-                children: [
-                  Builder(
-                    builder: (context) => WindowHeaderDragSurface(
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: WindowChromeScope.activeOf(context)
-                            ? WindowChromeScope.heightOf(context)
-                            : 8,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(15, 7, 15, 11),
-                    child: Row(
-                      spacing: 6,
-                      children: [
-                        button(UiGlyphs.arrowLeft, l.wlBack, widget.onExit),
-                        Expanded(
-                          child: Text(
-                            edition.work.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: literaryType(17, ink),
-                          ),
-                        ),
-                        UiBtn(
-                          tone: UiBtnTone.ghost,
-                          tooltip: l.wlToc,
-                          onTap: _toggleToc,
-                          color: sheet.muted,
-                          children: [
-                            const UiGlyph(UiGlyphs.list),
-                            if (MediaQuery.sizeOf(context).width > 600)
-                              Text(l.wlToc),
-                          ],
-                        ),
-                        button(
-                          UiGlyphs.minus,
-                          l.wlSmaller,
-                          size > 13 ? () => _font(-1) : null,
-                        ),
-                        Text(
-                          '$size',
-                          style: UiText.mono(12, color: sheet.muted),
-                        ),
-                        button(
-                          UiGlyphs.plus,
-                          l.wlLarger,
-                          size < 36 ? () => _font(1) : null,
-                        ),
-                        UiPopover(
-                          anchor: anchor,
-                          onDismiss: _closePaper,
-                          builder: (ctx) => Theme(
-                            data: selected.themeFor(theme),
-                            child: PaperPicker(
-                              selected: selected,
-                              preview: preview,
-                              onPreview: (value) =>
-                                  setState(() => preview = value),
-                              onSelect: (value) {
-                                paper = 10 + value.index;
-                                actions.setOption('paper', paper!);
-                                _closePaper();
-                              },
-                            ),
-                          ),
-                          child: Builder(
-                            builder: (ctx) =>
-                                button(readingSheet, l.wlPaper, () {
-                                  final box =
-                                      ctx.findRenderObject()! as RenderBox;
-                                  setState(
-                                    () => anchor = UiPopoverAnchor(
-                                      box.localToGlobal(
-                                        box.size.bottomRight(Offset.zero) +
-                                            const Offset(0, 7),
-                                      ),
-                                      alignRight: true,
-                                    ),
-                                  );
-                                }),
-                          ),
-                        ),
-                        button(
-                          readingRibbon,
-                          chapter.bookmark == null ? l.wlMark : l.wlUnmark,
-                          _mark,
-                          marked: chapter.bookmark != null,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ColoredBox(
-                          color: Colors.transparent,
-                          child: LayoutBuilder(
-                            builder: (context, area) {
-                              final next = (
-                                area.maxWidth,
-                                size,
-                                index,
-                                MediaQuery.textScalerOf(
-                                  context,
-                                ).scale(size.toDouble()),
-                              );
-                              if (layout != next) {
-                                layout = next;
-                                _restore();
-                              }
-                              return NotificationListener<ScrollNotification>(
-                                onNotification: (n) {
-                                  if (!repositioning && n.depth == 0) {
-                                    if (n is ScrollUpdateNotification) {
-                                      offset = top >= 0
-                                          ? 0
-                                          : text
-                                                .getPositionForOffset(
-                                                  Offset(0, 8 - top),
-                                                )
-                                                .offset;
-                                    } else if (n is ScrollEndNotification) {
-                                      _save();
-                                    }
-                                  }
-                                  return false;
-                                },
-                                child: SingleChildScrollView(
-                                  key: viewport,
-                                  controller: scroll,
-                                  primary: false,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 28,
-                                    vertical: 48,
-                                  ),
-                                  child: Center(
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 708,
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Text(
-                                            '${l.wsChapterNumber(index + 1)}   /   ${l.writing_chapters('${edition.chapters.length}')}',
-                                            style: UiText.sans(
-                                              12,
-                                              weight: FontWeight.w600,
-                                              color: binding,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 14),
-                                          Text(
-                                            chapter.title,
-                                            style: literaryType(29, ink),
-                                          ),
-                                          const SizedBox(height: 30),
-                                          SelectionArea(
-                                            child: Builder(
-                                              builder: (ctx) => RichText(
-                                                key: paragraph,
-                                                selectionRegistrar:
-                                                    SelectionContainer.maybeOf(
-                                                      ctx,
-                                                    ),
-                                                selectionColor: sheet.accent
-                                                    .withValues(alpha: .28),
-                                                textScaler:
-                                                    MediaQuery.textScalerOf(
-                                                      ctx,
-                                                    ),
-                                                text: TextSpan(
-                                                  text: body,
-                                                  style:
-                                                      literaryType(
-                                                        size.toDouble(),
-                                                        ink,
-                                                      ).copyWith(
-                                                        fontWeight:
-                                                            FontWeight.w400,
-                                                        height: 1.94,
-                                                      ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 52),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        if (showToc) ...[
-                          Positioned.fill(
-                            child: GestureDetector(
-                              onTap: back,
-                              child: ColoredBox(
-                                color: sheet.dark
-                                    ? Colors.black26
-                                    : sheet.ink.withValues(alpha: .13),
-                              ),
-                            ),
-                          ),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: SizedBox(
-                              width: 276,
-                              child: sheet.surface(Builder(builder: _contents)),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  Padding(
+              LayoutBuilder(
+                builder: (context, bounds) {
+                  final caption = WindowChromeScope.activeOf(context)
+                      ? WindowChromeScope.heightOf(context)
+                      : 8.0;
+                  final through =
+                      bounds.maxWidth >= 1340 &&
+                      MediaQuery.textScalerOf(context).scale(13) <= 16;
+                  final footer = Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: 9,
                       horizontal: 14,
@@ -565,13 +350,23 @@ class _ReadingViewState extends State<ReadingView> {
                           index > 0 ? () => _go(index - 1) : null,
                         ),
                         Expanded(
-                          child: GestureDetector(
-                            onTap: _toggleToc,
-                            child: Text(
-                              chapter.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: UiText.sans(12, color: sheet.muted),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: through
+                                    ? (bounds.maxWidth - 708) / 2 - 82
+                                    : double.infinity,
+                              ),
+                              child: GestureDetector(
+                                onTap: _toggleToc,
+                                child: Text(
+                                  chapter.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: UiText.sans(12, color: sheet.muted),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -605,8 +400,292 @@ class _ReadingViewState extends State<ReadingView> {
                         ),
                       ],
                     ),
-                  ),
-                ],
+                  );
+                  final controls = Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        height: caption,
+                        child: through
+                            ? const Row(
+                                children: [
+                                  Expanded(
+                                    child: WindowHeaderDragSurface(
+                                      child: SizedBox.expand(),
+                                    ),
+                                  ),
+                                  SizedBox(width: 708),
+                                  Expanded(
+                                    child: WindowHeaderDragSurface(
+                                      child: SizedBox.expand(),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : const WindowHeaderDragSurface(
+                                child: SizedBox.expand(),
+                              ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(15, 7, 15, 11),
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            button(UiGlyphs.arrowLeft, l.wlBack, widget.onExit),
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: through
+                                        ? (bounds.maxWidth - 708) / 2 - 82
+                                        : double.infinity,
+                                  ),
+                                  child: Text(
+                                    edition.work.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: literaryType(17, ink),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            UiBtn(
+                              tone: UiBtnTone.ghost,
+                              tooltip: l.wlToc,
+                              onTap: _toggleToc,
+                              color: sheet.muted,
+                              children: [
+                                const UiGlyph(UiGlyphs.list),
+                                if (MediaQuery.sizeOf(context).width > 600)
+                                  Text(l.wlToc),
+                              ],
+                            ),
+                            button(
+                              UiGlyphs.minus,
+                              l.wlSmaller,
+                              size > 13 ? () => _font(-1) : null,
+                            ),
+                            Text(
+                              '$size',
+                              style: UiText.mono(12, color: sheet.muted),
+                            ),
+                            button(
+                              UiGlyphs.plus,
+                              l.wlLarger,
+                              size < 36 ? () => _font(1) : null,
+                            ),
+                            UiPopover(
+                              anchor: anchor,
+                              onDismiss: _closePaper,
+                              builder: (ctx) => Theme(
+                                data: selected.themeFor(theme),
+                                child: PaperPicker(
+                                  selected: selected,
+                                  preview: preview,
+                                  onPreview: (value) =>
+                                      setState(() => preview = value),
+                                  onSelect: (value) {
+                                    paper = 10 + value.index;
+                                    actions.setOption('paper', paper!);
+                                    _closePaper();
+                                  },
+                                ),
+                              ),
+                              child: Builder(
+                                builder: (ctx) =>
+                                    button(readingSheet, l.wlPaper, () {
+                                      final box =
+                                          ctx.findRenderObject()! as RenderBox;
+                                      setState(
+                                        () => anchor = UiPopoverAnchor(
+                                          box.localToGlobal(
+                                            box.size.bottomRight(Offset.zero) +
+                                                const Offset(0, 7),
+                                          ),
+                                          alignRight: true,
+                                        ),
+                                      );
+                                    }),
+                              ),
+                            ),
+                            button(
+                              readingRibbon,
+                              chapter.bookmark == null ? l.wlMark : l.wlUnmark,
+                              _mark,
+                              marked: chapter.bookmark != null,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                  return Column(
+                    children: [
+                      if (!through) controls,
+                      Expanded(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ColoredBox(
+                              color: Colors.transparent,
+                              child: LayoutBuilder(
+                                builder: (context, area) {
+                                  final next = (
+                                    area.maxWidth,
+                                    size,
+                                    index,
+                                    MediaQuery.textScalerOf(
+                                      context,
+                                    ).scale(size.toDouble()),
+                                  );
+                                  if (layout != next) {
+                                    layout = next;
+                                    _restore();
+                                  }
+                                  return NotificationListener<
+                                    ScrollNotification
+                                  >(
+                                    onNotification: (n) {
+                                      if (!repositioning && n.depth == 0) {
+                                        if (n is ScrollUpdateNotification) {
+                                          offset = top >= 0
+                                              ? 0
+                                              : text
+                                                    .getPositionForOffset(
+                                                      Offset(0, 8 - top),
+                                                    )
+                                                    .offset;
+                                        } else if (n is ScrollEndNotification) {
+                                          _save();
+                                        }
+                                      }
+                                      return false;
+                                    },
+                                    child: SingleChildScrollView(
+                                      key: viewport,
+                                      controller: scroll,
+                                      primary: false,
+                                      padding: EdgeInsets.fromLTRB(
+                                        28,
+                                        48 + (through ? caption + 48 : 0),
+                                        28,
+                                        48,
+                                      ),
+                                      child: Center(
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 708,
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              Text(
+                                                '${l.wsChapterNumber(index + 1)}   /   ${l.writing_chapters('${edition.chapters.length}')}',
+                                                style: UiText.sans(
+                                                  12,
+                                                  weight: FontWeight.w600,
+                                                  color: binding,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 14),
+                                              Text(
+                                                chapter.title,
+                                                style: literaryType(29, ink),
+                                              ),
+                                              const SizedBox(height: 30),
+                                              SelectionArea(
+                                                child: Builder(
+                                                  builder: (ctx) => RichText(
+                                                    key: paragraph,
+                                                    selectionRegistrar:
+                                                        SelectionContainer.maybeOf(
+                                                          ctx,
+                                                        ),
+                                                    selectionColor: sheet.accent
+                                                        .withValues(alpha: .28),
+                                                    textScaler:
+                                                        MediaQuery.textScalerOf(
+                                                          ctx,
+                                                        ),
+                                                    text: TextSpan(
+                                                      text: body,
+                                                      style:
+                                                          literaryType(
+                                                            size.toDouble(),
+                                                            ink,
+                                                          ).copyWith(
+                                                            fontWeight:
+                                                                FontWeight.w400,
+                                                            height: 1.94,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 52),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            if (through)
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                child: controls,
+                              ),
+                            if (through)
+                              Positioned(
+                                left: 0,
+                                bottom: 0,
+                                right: 0,
+                                child: footer,
+                              ),
+                            if (showToc)
+                              Positioned.fill(
+                                bottom: through ? 48 : 0,
+                                top: through ? caption + 48 : 0,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Positioned.fill(
+                                      child: GestureDetector(
+                                        onTap: back,
+                                        child: ColoredBox(
+                                          color: sheet.dark
+                                              ? Colors.black26
+                                              : sheet.ink.withValues(
+                                                  alpha: .13,
+                                                ),
+                                        ),
+                                      ),
+                                    ),
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: SizedBox(
+                                        width: 276,
+                                        child: sheet.surface(
+                                          Builder(builder: _contents),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (!through) footer,
+                    ],
+                  );
+                },
               ),
             ),
           ),

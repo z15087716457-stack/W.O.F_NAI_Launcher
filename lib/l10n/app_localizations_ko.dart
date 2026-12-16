@@ -9,6 +9,101 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get gwHiddenPages => '숨긴 페이지';
+
+  @override
+  String get gwIconPick => '아이콘 변경';
+
+  @override
+  String get gwPageIcon => '페이지 아이콘';
+
+  @override
+  String get gwBadgePick => '우측 하단 배지';
+
+  @override
+  String get gwDropPage => '제작 페이지 삭제';
+
+  @override
+  String get gwDropPageNote =>
+      '이 제작 화면만 삭제합니다. 공유 설정과 소재, 게임 로직, 출시 버전은 유지됩니다.';
+
+  @override
+  String get gwDropProject => '프로젝트 삭제';
+
+  @override
+  String get gwDropProjectNote =>
+      '공방 휴지통으로 옮깁니다. 프로젝트 파일과 디자이너 대화도 복원할 수 있습니다. 라이브러리의 게임과 저장, 세계선, 공유 소재는 유지됩니다.';
+
+  @override
+  String get gwTrashBin => '공방 휴지통';
+
+  @override
+  String get gwMoveBin => '휴지통으로 이동';
+
+  @override
+  String get gwProjectFiles => '프로젝트 파일';
+
+  @override
+  String get gwFileClash => '외부에서 변경되었습니다. 사본을 저장하거나 다시 불러오세요.';
+
+  @override
+  String get gwCopyFile => '사본 저장';
+
+  @override
+  String get gwReloadFile => '다시 불러오기';
+
+  @override
+  String get gwFileRemoved => '프로젝트 .trash 폴더로 옮깁니다. 디스크에서 복원할 수 있습니다.';
+
+  @override
+  String get gwAddMd => 'Markdown 만들기';
+
+  @override
+  String get gwMemo => '저장 메모';
+
+  @override
+  String get gwEmptyEditor => '빈 페이지';
+
+  @override
+  String get gwFormEditor => '필드 양식';
+
+  @override
+  String get gwCardsEditor => '이미지 목록';
+
+  @override
+  String get gwGridEditor => '데이터 표';
+
+  @override
+  String get gwGraphEditor => '관계도';
+
+  @override
+  String get gwMediaEditor => '소재 갤러리';
+
+  @override
+  String get gwNewBinding => '새 데이터';
+
+  @override
+  String get gwBindExisting => '기존 데이터 연결';
+
+  @override
+  String get gwSourceField => '데이터 원본';
+
+  @override
+  String get gwFieldKey => '필드 이름';
+
+  @override
+  String get gwFieldValue => '내용';
+
+  @override
+  String get gwFileImport => '파일 가져오기';
+
+  @override
+  String get gwSplitTip => '드래그로 조절, 두 번 클릭해 초기화';
+
+  @override
+  String get gwConflictName => '잘못되었거나 중복된 이름';
+
+  @override
   String get gwRules => '게임 규칙';
 
   @override
@@ -328,7 +423,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get gwConceal => '다시 숨기기';
 
   @override
-  String get gwOnDemand => '필요할 때 자료 읽기';
+  String get gwOnDemand => '자료는 읽을 때만 컨텍스트를 사용합니다.';
 
   @override
   String get gwEntryHint => '참고 자료를 바탕으로 플레이 가능한 도입부를 만들어 주세요.';
@@ -1858,6 +1953,174 @@ class AppLocalizationsKo extends AppLocalizations {
       '초상화와 스탠딩 일러스트를 설정하면 여러 이야기에서 캐릭터와 소품을 다시 사용할 수 있습니다.';
 
   @override
+  String get rpChooseOpening => '시작 설정 선택';
+
+  @override
+  String get rpFreeStart => '자유 시작';
+
+  @override
+  String get rpOpenings => '시작 템플릿';
+
+  @override
+  String get rpLocalPreset => '현재 세션 프리셋';
+
+  @override
+  String get rpAdjusted => '조정됨';
+
+  @override
+  String get rpNewOpening => '새 시작 설정';
+
+  @override
+  String get rpEditOpening => '시작 설정 편집';
+
+  @override
+  String get rpOpeningIcon => '시작 아이콘';
+
+  @override
+  String get rpOpeningName => '시작 이름';
+
+  @override
+  String get rpOpeningNameHint => '시작 이름을 입력하세요';
+
+  @override
+  String get rpOpeningNai => 'NovelAI 공식 텍스트 모델';
+
+  @override
+  String get rpOpeningPi => '서드 파티 텍스트 모델';
+
+  @override
+  String get rpOpeningFill => '기존 모험에서 가져오기';
+
+  @override
+  String get rpGreeting => '첫 장면';
+
+  @override
+  String get rpGreetingHint => '첫 장면을 적거나 플레이어가 시작하도록 비워 두세요…';
+
+  @override
+  String get rpGreetingCopy => '첫 장면 복제';
+
+  @override
+  String get rpGreetingRemove => '이 첫 장면을 삭제할까요?';
+
+  @override
+  String get rpMoreSettings => '추가 설정';
+
+  @override
+  String get rpInitialState => '초기 상태';
+
+  @override
+  String get rpStartLocation => '시작 위치';
+
+  @override
+  String get rpStartPanel => '상태 패널';
+
+  @override
+  String get rpStartNote => '작가 노트';
+
+  @override
+  String get rpStartGenre => '장르';
+
+  @override
+  String get rpStartTags => '태그';
+
+  @override
+  String get rpStartLocationHint => '어디에서 시작하나요?';
+
+  @override
+  String get rpStartItemsHint => '쉼표로 구분하세요';
+
+  @override
+  String get rpStartMemoryHint => '모델이 기억해야 할 사실';
+
+  @override
+  String get rpStartNoteHint => '시점, 어조, 이야기의 속도';
+
+  @override
+  String get rpGuidance => '기억 및 지침';
+
+  @override
+  String get rpTemplateInfo => '템플릿 정보';
+
+  @override
+  String get rpBothEngines => '시작할 때 엔진 변경 허용';
+
+  @override
+  String get rpSaveUse => '저장 후 사용';
+
+  @override
+  String get rpExistingUnchanged => '기존 저장 데이터는 유지됩니다';
+
+  @override
+  String get rpIconSlate => '슬레이트';
+
+  @override
+  String get rpIconMoon => '달밤';
+
+  @override
+  String get rpIconTower => '고층 건물';
+
+  @override
+  String get rpIconMail => '편지';
+
+  @override
+  String get rpIconKey => '열쇠';
+
+  @override
+  String get rpIconSail => '범선';
+
+  @override
+  String get rpIconCompass => '나침반';
+
+  @override
+  String get rpIconLamp => '등불';
+
+  @override
+  String get rpIconTrain => '열차';
+
+  @override
+  String get rpIconCoffee => '커피';
+
+  @override
+  String get rpIconWorld => '세계';
+
+  @override
+  String get rpIconMountain => '산맥';
+
+  @override
+  String get rpIconShop => '상점';
+
+  @override
+  String get rpIconSpark => '별빛';
+
+  @override
+  String get rpIconHeart => '소원';
+
+  @override
+  String get rpIconBook => '책';
+
+  @override
+  String get rpSaveCopy => '프리셋으로 저장';
+
+  @override
+  String get rpEditOpeningHint => '변경 사항은 새 게임에만 적용됩니다.';
+
+  @override
+  String get rpAddGreeting => '첫 메시지 추가';
+
+  @override
+  String get rpDefaultGreeting => '기본 첫 메시지';
+
+  @override
+  String get rpAlternateGreeting => '대체 첫 메시지';
+
+  @override
+  String get rpUpdatePreset => '프리셋 업데이트';
+
+  @override
+  String get rpUseCurrent => '이 세션의 현재 설정을 저장합니다.';
+
+  @override
   String get rpStCard => '태번 카드 가져오기';
 
   @override
@@ -1870,17 +2133,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get rpStatusPrompt => '상태창 프롬프트';
-
-  @override
-  String get rpPresetModules => '프롬프트 모듈 설정';
-
-  @override
-  String rpModuleCount(Object count) {
-    return '모듈 $count';
-  }
-
-  @override
-  String get rpNeedModel => '먼저 Pi 모델을 설정하세요';
 
   @override
   String get rpImportStory => '이야기 또는 텍스트 가져오기';
@@ -2887,6 +3139,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get gwPreview => '테스트 플레이';
 
   @override
+  String get gwPublishNew => '라이브러리에 추가';
+
+  @override
   String get gwPublish => '라이브러리 업데이트';
 
   @override
@@ -2927,9 +3182,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get gwSaves => '저장 기록';
-
-  @override
-  String get gwMemo => '저장 메모';
 
   @override
   String get wlBooks => '내 책장';
@@ -10690,6 +10942,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get bridge_recent => '최근 활동';
+
+  @override
+  String get bridge_copyStudioGuide => '전체 연결 안내 복사';
+
+  @override
+  String bridge_studioGuide(Object entry, Object command) {
+    return 'W.O.F NAI Studio 로컬 브리지를 사용해 주세요. 먼저 스튜디오 작업 공간의 “$entry”를 읽고 필요한 경로와 도구만 확인하세요. 파일을 직접 읽을 수 없다면 아래 명령에 --guide 를 추가하세요. Studio와 외부 에이전트 브리지를 켜 두세요. 허용한 작업만 실행하고 이미지 생성은 제가 직접 시작합니다.\n$command';
+  }
 
   @override
   String get bridge_copyGuide => '연결 안내 복사';
@@ -20072,7 +20332,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get set_brAgentsSub =>
-      '로컬 명령을 실행할 수 있는 에이전트용입니다. 집필과 게임 안내는 해당 프로젝트에서 복사하세요.';
+      '한 세션에서 이미지, 집필, 게임 제작을 이용합니다. 한 프로젝트만 연결하려면 해당 작업 공간에서 안내를 복사하세요.';
 
   @override
   String get set_brGuidance => '이미지 작업 공간 지침 포함';
@@ -21896,10 +22156,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ag_thinkingUnsupported => '이 모델에는 조절할 수 있는 사고 수준이 없습니다';
 
   @override
-  String get ag_usageTitle => '컨텍스트 및 사용량';
+  String get contextUsageTitle => '컨텍스트 사용량';
 
   @override
-  String get ag_usageContext => '현재 컨텍스트 · 추정';
+  String get contextUsageEstimate => '추정';
+
+  @override
+  String get contextUsageParts => '사용량 구성';
+
+  @override
+  String get gwDesignerInstruction => '디자이너 지침';
+
+  @override
+  String get gwCurrentInput => '현재 입력';
+
+  @override
+  String get contextWindowUnknown => '컨텍스트 크기 알 수 없음';
+
+  @override
+  String get contextUsagePrefix => '고정 접두사';
+
+  @override
+  String get contextUsageBoard => '동적 패널';
+
+  @override
+  String get contextUsagePersona => '인물 설정과 메모';
+
+  @override
+  String get contextUsageStory => '스토리 본문';
+
+  @override
+  String get contextUsageHistory => '대화 기록';
+
+  @override
+  String get ag_usageTitle => '컨텍스트 및 사용량';
 
   @override
   String get ag_usageUnknown => '모델이 사용량을 보고하면 표시됩니다';
@@ -24009,9 +24299,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get navShell_group_textStudio => '텍스트 스튜디오';
 
   @override
-  String get navShell_text_presets => '프리셋·시나리오';
-
-  @override
   String get textStudio_localStories => '로컬 스토리';
 
   @override
@@ -24712,12 +24999,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_showSuggestions => '모험 행동 제안';
 
   @override
-  String get textStudio_scenariosTitle => '빠른 시작 시나리오';
-
-  @override
-  String get textStudio_startFromScenario => '이 시나리오로 시작';
-
-  @override
   String get textStudio_storyReadFailed =>
       '스토리 목록을 읽지 못해 저장을 중지했습니다. stories.json을 백업하고 복구한 후 다시 시도하세요.';
 
@@ -24772,9 +25053,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_samplingPresets => '샘플링 프리셋';
 
   @override
-  String get textStudio_presetCompactHint => '차세대 핵심';
-
-  @override
   String get textStudio_defaultCollapsed => '기본 접힘';
 
   @override
@@ -24825,39 +25103,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_widthWide => '넓게';
 
   @override
-  String get textStudio_presetsPageTitle => '시나리오 및 엔진 프리셋';
-
-  @override
-  String get textStudio_presetDefaultBadge => '기본';
-
-  @override
-  String get textStudio_presetAdventureBadge => '모험 추천';
-
-  @override
-  String get textStudio_presetStrictGmTitle => '엄격한 GM (TRPG)';
-
-  @override
-  String get textStudio_presetStrictGmDesc =>
-      '소지품, 위치, 로어북 제약을 엄격히 지키며 플레이어의 행동을 대신 결정하지 않습니다.';
-
-  @override
-  String get textStudio_presetCreativeDesc =>
-      '상상력 있는 전개와 예기치 못한 사건을 강화해 자유 탐험과 판타지에 어울립니다.';
-
-  @override
   String get textStudio_refreshSuggestions => '현재 전개에 맞춰 추천 새로고침';
-
-  @override
-  String get textStudio_newPresetBtn => '새 프리셋';
-
-  @override
-  String get textStudio_newPresetTitle => '샘플링 프리셋 만들기';
-
-  @override
-  String get textStudio_editPresetTitle => '샘플링 프리셋 편집';
-
-  @override
-  String get textStudio_saveAsPreset => '프리셋 저장';
 
   @override
   String get textStudio_presetNameLabel => '프리셋 이름';
@@ -24872,17 +25118,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_presetDescHint => '어울리는 문체나 용도 메모 (선택)';
 
   @override
-  String get textStudio_presetCustomFallbackDesc =>
-      '사용자 지정 프리셋입니다. 일치하는 엔진의 이야기에 적용됩니다.';
-
-  @override
   String get textStudio_customBadge => '사용자 지정';
-
-  @override
-  String get textStudio_newScenarioBtn => '새 시나리오';
-
-  @override
-  String get textStudio_newScenarioTitle => '시작 시나리오 만들기';
 
   @override
   String get textStudio_editScenarioTitle => '시작 시나리오 편집';
@@ -24980,13 +25216,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_presetDefault => '기본값';
-
-  @override
-  String get textStudio_presetDefaultDesc =>
-      '샘플링 재정의 없이 모델 제공자의 기본 설정으로 생성합니다.';
-
-  @override
-  String get textStudio_presetDefaultStats => '기본 설정';
 
   @override
   String get textStudio_suggestionsEmpty => '새 행동 제안을 생성하지 못했습니다. 다시 시도해 주세요.';
@@ -25194,21 +25423,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get textStudio_sidebarResizeTooltip => '드래그하여 너비 조절, 더블클릭으로 기본값 복원';
 
   @override
-  String get textStudio_presetsTabEnginePresets => '엔진 프리셋';
-
-  @override
-  String get textStudio_scenarioFilterAll => '전체';
-
-  @override
-  String get textStudio_scenarioSearchHint => '시나리오 제목이나 장르 검색…';
-
-  @override
-  String get textStudio_scenarioNoMatches => '일치하는 시나리오가 없습니다';
-
-  @override
-  String get textStudio_scenariosEmpty => '아직 시나리오가 없습니다';
-
-  @override
   String get textStudio_restoreDefaultScenarios => '기본 예시 복원';
 
   @override
@@ -25216,12 +25430,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get textStudio_scenarioLaunchNai => 'NAI로 시작';
-
-  @override
-  String get textStudio_scenarioPreviewTooltip => '시나리오 미리보기';
-
-  @override
-  String get textStudio_scenarioEnginesLabel => '지원 드라이버 엔진';
 
   @override
   String get textStudio_scenarioEngineBoth => '양쪽 엔진 공용';
@@ -25234,65 +25442,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '시작 시 Pi GM이 자동 생성할 보드 카드를 설명하세요 (예: 인물 시트, 상태 바, 단서 목록)…';
 
   @override
-  String get textStudio_scenarioBoardBlueprintTag => '보드 청사진 포함';
-
-  @override
-  String get textStudio_presetBuiltInBadge => '기본 제공';
-
-  @override
-  String get textStudio_presetPiSectionDesc =>
-      '서드파티 Pi 이야기의 시스템 접두사, 사고 기록 유지, 자동 압축 및 기본 추론 강도를 제어합니다';
-
-  @override
-  String get textStudio_presetNaiSectionDesc =>
-      'NovelAI 공식 모델의 Temperature, Top P 및 최대 출력 길이를 제어합니다';
-
-  @override
-  String get textStudio_presetCrossEngineGuard => '다른 엔진 — 조회 및 편집만 가능';
-
-  @override
-  String get textStudio_presetApplyBtn => '적용';
-
-  @override
-  String get textStudio_presetAppliedBtn => '적용 중';
-
-  @override
   String get textStudio_presetPiBalancedTitle => '표준 몰입 GM';
 
   @override
-  String get textStudio_presetPiBalancedDesc =>
-      '이전 사고 과정을 제외하고 80%에서 자동 압축하여 장편 안정성과 캐시 효율을 균형 있게 유지합니다.';
-
-  @override
   String get textStudio_presetPiDeepRpTitle => '심화 추론 GM';
-
-  @override
-  String get textStudio_presetPiDeepRpDesc =>
-      '이전 사고 기록을 유지하고 높은 추론 강도를 사용하여 복잡한 추리와 전략 플레이에 적합합니다.';
-
-  @override
-  String get textStudio_presetSystemPrefixLabel => '정적 시스템 접두사 (캐시 기준)';
-
-  @override
-  String get textStudio_presetSystemPrefixHint =>
-      '세션 맨 앞에 배치되는 장기 규칙이나 문체 지침 (비워 두면 기본 GM 규칙 사용)';
-
-  @override
-  String get textStudio_presetHasPrefixTag => '접두사 포함';
-
-  @override
-  String get textStudio_presetPiThinkingOn => '사고 유지 켜짐';
-
-  @override
-  String get textStudio_presetPiThinkingOff => '사고 유지 꺼짐';
-
-  @override
-  String textStudio_presetPiCompactOn(int percent) {
-    return '압축 $percent%';
-  }
-
-  @override
-  String get textStudio_presetPiCompactOff => '자동 압축 꺼짐';
 
   @override
   String get textStudio_proactiveTitle => '능동 세계';

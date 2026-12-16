@@ -10,7 +10,12 @@ import '../kit/ui_text.dart';
 
 typedef GameSounds = ({
   GamePerformanceAudio Function() create,
-  Future<({String id, String name})?> Function() pick,
+  Future<({String id, String name})?> Function(
+    BuildContext context,
+    GameTrack track,
+    String? current,
+  )
+  pick,
   bool Function() muted,
   ValueChanged<bool> mute,
 });
@@ -177,7 +182,12 @@ Future<void> editSceneSounds(
               'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3M9 21h6',
           };
           Future<void> load() async {
-            final asset = await sounds.pick();
+            player.currentState?.mixer.pause();
+            final asset = await sounds.pick(
+              ctx,
+              track,
+              id == null ? null : scene.clipNames[id] ?? id,
+            );
             if (ctx.mounted && asset != null) {
               update(() {
                 scene.sounds[track] = asset.id;
@@ -237,11 +247,17 @@ Future<void> editSceneSounds(
                       tooltip: l.gwAudioSolo,
                       onTap: () => player.currentState?.play(true, solo: track),
                     ),
-                    UiIconBox(
+                    UiBtn(
                       key: Key('sound-load-${track.name}'),
-                      glyph: UiGlyphs.refresh,
+                      tone: UiBtnTone.ghost,
+                      size: UiBtnSize.small,
                       tooltip: l.gwReplaceTrack,
                       onTap: load,
+                      children: [
+                        const UiGlyph(UiGlyphs.refresh),
+                        if (MediaQuery.sizeOf(ctx).width > 430)
+                          Text(l.gwReplaceTrack),
+                      ],
                     ),
                     UiIconBox(
                       glyph: UiGlyphs.close,
@@ -253,7 +269,7 @@ Future<void> editSceneSounds(
                       key: Key('sound-load-${track.name}'),
                       tone: UiBtnTone.ghost,
                       size: UiBtnSize.small,
-                      tooltip: l.gwAudioPick,
+                      tooltip: l.gwAddTrack,
                       onTap: load,
                       children: [
                         const UiGlyph(UiGlyphs.plus),

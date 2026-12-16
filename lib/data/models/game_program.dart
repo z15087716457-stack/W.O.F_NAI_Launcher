@@ -72,12 +72,16 @@ class GameProgram {
                 }
                 when id.trim().isNotEmpty &&
                     !editors.any((e) => e.id == id) &&
+                    (page['icon'] == null || page['icon'] is String) &&
+                    (page['badge'] == null || page['badge'] is String) &&
                     (page['hidden'] == null || page['hidden'] is bool)) {
               editors.add(
                 GameEditor(
                   id,
                   title,
                   _script(code),
+                  icon: page['icon'] ?? 'file',
+                  badge: page['badge'] ?? '',
                   hidden: page['hidden'] ?? false,
                 ),
               );

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -165,6 +166,31 @@ void main() {
           true,
         );
         final before = scroll.offset;
+        final center = t.getCenter(rail);
+        for (var i = 0; i < 6; i++) {
+          await t.sendEventToBinding(
+            PointerScrollEvent(
+              position: center,
+              scrollDelta: const Offset(0, -200),
+            ),
+          );
+        }
+        await t.pumpAndSettle();
+        await t.pump(const Duration(milliseconds: 120));
+        await t.pumpAndSettle();
+        expect(scroll.offset, before);
+        expect(
+          find.descendant(of: rail, matching: find.text('12:00')),
+          findsWidgets,
+        );
+        expect(
+          find.descendant(of: rail, matching: find.byType(Image)),
+          findsOneWidget,
+        );
+        expect(
+          calls.where((c) => c['method'] == 'resources.query'),
+          hasLength(1),
+        );
         revision++;
         controller.changed({'kind': 'gallery', 'revision': revision});
         await t.pumpAndSettle();

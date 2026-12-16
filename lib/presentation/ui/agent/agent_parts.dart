@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/utils/localization_extension.dart';
 
 import '../kit/ui_colors.dart';
+import '../kit/ui_context_usage.dart' show groupedNumber;
 import '../kit/ui_text.dart';
 import 'agent_glyphs.dart';
 
@@ -738,16 +739,7 @@ InputDecoration agentBareInput({
 Color agentSunk(UiColors c) =>
     c.dark ? const Color(0xFF131313) : const Color(0xFFF7F7F7);
 
-/// 千分位。
-String agentNumber(int value) {
-  final s = value.abs().toString();
-  final b = StringBuffer(value < 0 ? '-' : '');
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
-    b.write(s[i]);
-  }
-  return b.toString();
-}
+String agentNumber(int value) => groupedNumber(value);
 
 /// 紧凑 tokens：43.2k / 1.2M。
 String agentTokens(int value) {

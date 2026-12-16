@@ -7,6 +7,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../agent/agent_parts.dart' show AgentRing;
 import '../kit/ui_colors.dart';
+import '../kit/ui_context_usage.dart';
 import '../kit/ui_popover.dart';
 import '../kit/ui_text.dart';
 import 'text_studio_v2_dialogs.dart';
@@ -115,6 +116,78 @@ class TextStudioContextCapsule extends StatefulWidget {
       _TextStudioContextCapsuleState();
 }
 
+List<ContextBudgetSegment> textContextSegments(
+  BuildContext context, {
+  ThirdPartyContextStats? stats,
+  TextContextAssembly? assembly,
+}) {
+  final p = TextStudioContextPalette.of(context.ui);
+  final l = context.l10n;
+  if (stats case final tp?) {
+    final personaNotes = tp.personaTokens + tp.notesTokens;
+    return [
+      ContextBudgetSegment(
+        id: 'static',
+        label: l.contextUsagePrefix,
+        tokens: tp.staticTokens,
+        color: p.staticPrefix,
+      ),
+      ContextBudgetSegment(
+        id: 'lore',
+        label: l.textStudio_tabLorebook,
+        tokens: tp.loreTokens,
+        color: p.lore,
+      ),
+      ContextBudgetSegment(
+        id: 'board',
+        label: l.contextUsageBoard,
+        tokens: tp.boardTokens,
+        color: p.board,
+      ),
+      ContextBudgetSegment(
+        id: 'persona',
+        label: l.contextUsagePersona,
+        tokens: personaNotes,
+        color: p.personaNotes,
+      ),
+      ContextBudgetSegment(
+        id: 'story',
+        label: l.contextUsageStory,
+        tokens: tp.storyTokens,
+        color: p.story,
+      ),
+    ];
+  }
+  final a = assembly;
+  if (a == null) return const [];
+  return [
+    ContextBudgetSegment(
+      id: 'memory',
+      label: l.textStudio_memoryTitle,
+      tokens: a.memoryTokens,
+      color: p.staticPrefix,
+    ),
+    ContextBudgetSegment(
+      id: 'lore',
+      label: l.textStudio_tabLorebook,
+      tokens: a.lorebookTokens,
+      color: p.lore,
+    ),
+    ContextBudgetSegment(
+      id: 'story',
+      label: l.contextUsageStory,
+      tokens: a.storyTokens,
+      color: p.story,
+    ),
+    ContextBudgetSegment(
+      id: 'note',
+      label: l.textStudio_authorsNoteTitle,
+      tokens: a.authorsNoteTokens,
+      color: p.personaNotes,
+    ),
+  ];
+}
+
 class _TextStudioContextCapsuleState extends State<TextStudioContextCapsule> {
   final _capsuleAnchorKey = GlobalKey();
   var _hover = false;
@@ -135,82 +208,6 @@ class _TextStudioContextCapsuleState extends State<TextStudioContextCapsule> {
     widget.onTap();
   }
 
-  List<ContextBudgetSegment> _buildSegments(TextStudioContextPalette p) {
-    final tp = widget.thirdPartyStats;
-    if (tp != null) {
-      final personaNotes = tp.personaTokens + tp.notesTokens;
-      return [
-        if (tp.staticTokens > 0)
-          ContextBudgetSegment(
-            id: 'static',
-            label: '静态前缀',
-            tokens: tp.staticTokens,
-            color: p.staticPrefix,
-          ),
-        if (tp.loreTokens > 0)
-          ContextBudgetSegment(
-            id: 'lore',
-            label: '世界书',
-            tokens: tp.loreTokens,
-            color: p.lore,
-          ),
-        if (tp.boardTokens > 0)
-          ContextBudgetSegment(
-            id: 'board',
-            label: '动态面板',
-            tokens: tp.boardTokens,
-            color: p.board,
-          ),
-        if (personaNotes > 0)
-          ContextBudgetSegment(
-            id: 'persona',
-            label: '人设设定',
-            tokens: personaNotes,
-            color: p.personaNotes,
-          ),
-        if (tp.storyTokens > 0)
-          ContextBudgetSegment(
-            id: 'story',
-            label: '剧情正文',
-            tokens: tp.storyTokens,
-            color: p.story,
-          ),
-      ];
-    }
-    final a = widget.assembly;
-    if (a == null) return const [];
-    return [
-      if (a.memoryTokens > 0)
-        ContextBudgetSegment(
-          id: 'memory',
-          label: 'Memory',
-          tokens: a.memoryTokens,
-          color: p.staticPrefix,
-        ),
-      if (a.lorebookTokens > 0)
-        ContextBudgetSegment(
-          id: 'lore',
-          label: '世界书',
-          tokens: a.lorebookTokens,
-          color: p.lore,
-        ),
-      if (a.storyTokens > 0)
-        ContextBudgetSegment(
-          id: 'story',
-          label: '剧情正文',
-          tokens: a.storyTokens,
-          color: p.story,
-        ),
-      if (a.authorsNoteTokens > 0)
-        ContextBudgetSegment(
-          id: 'note',
-          label: 'Note',
-          tokens: a.authorsNoteTokens,
-          color: p.personaNotes,
-        ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
@@ -223,7 +220,11 @@ class _TextStudioContextCapsuleState extends State<TextStudioContextCapsule> {
         !isCritical &&
         ((threshold != null && ratio >= threshold) || ratio >= 0.80);
 
-    final segments = _buildSegments(p);
+    final segments = textContextSegments(
+      context,
+      stats: widget.thirdPartyStats,
+      assembly: widget.assembly,
+    ).where((s) => s.tokens > 0).toList();
     final bgColor = _hover
         ? (isCritical
               ? p.critical.withValues(alpha: c.dark ? .12 : .09)
@@ -1615,17 +1616,15 @@ OverlayEntry showTextStudioContextPopover({
   required List<ContextBudgetSegment> segments,
   required VoidCallback onDismiss,
   Rect? triggerRect,
+  bool estimated = true,
   int extraOverheadTokens = 0,
   double? compactionThreshold,
 }) {
   final overlayState = Overlay.of(context, rootOverlay: true);
   final overlayBox = overlayState.context.findRenderObject() as RenderBox?;
   final screen = overlayBox?.size ?? MediaQuery.sizeOf(context);
-  const popoverWidth = 436.0;
-  final clampedWidth = math.min(
-    popoverWidth,
-    math.max(280.0, screen.width - 20),
-  );
+  const popoverWidth = 304.0;
+  final clampedWidth = math.min(popoverWidth, math.max(0.0, screen.width - 20));
   final left = triggerRect != null
       ? triggerRect.left
             .clamp(10.0, math.max(10.0, screen.width - clampedWidth - 10.0))
@@ -1648,6 +1647,7 @@ OverlayEntry showTextStudioContextPopover({
       totalTokens: totalTokens,
       windowTokens: windowTokens,
       segments: segments,
+      estimated: estimated,
       extraOverheadTokens: extraOverheadTokens,
       compactionThreshold: compactionThreshold,
       onDismiss: onDismiss,
@@ -1666,6 +1666,7 @@ class _TextStudioContextUpwardPopover extends StatelessWidget {
     required this.totalTokens,
     required this.windowTokens,
     required this.segments,
+    required this.estimated,
     required this.extraOverheadTokens,
     required this.compactionThreshold,
     required this.onDismiss,
@@ -1678,6 +1679,7 @@ class _TextStudioContextUpwardPopover extends StatelessWidget {
   final int totalTokens;
   final int windowTokens;
   final List<ContextBudgetSegment> segments;
+  final bool estimated;
   final int extraOverheadTokens;
   final double? compactionThreshold;
   final VoidCallback onDismiss;
@@ -1685,38 +1687,18 @@ class _TextStudioContextUpwardPopover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final p = TextStudioContextPalette.of(c);
-    final window = windowTokens <= 0 ? 28672 : windowTokens;
-    final remaining = math.max(0, window - totalTokens);
-    final ratio = (totalTokens / window).clamp(0.0, 1.0);
-    final usagePct = ratio * 100;
-    final threshold = compactionThreshold?.clamp(0.5, 0.98);
-    final isCritical = ratio >= 0.92;
-    final isWarn =
-        !isCritical &&
-        ((threshold != null && ratio >= threshold) || ratio >= 0.80);
-    final statusColor = isCritical
-        ? p.critical
-        : isWarn
-        ? p.warn
-        : p.lore;
-    final statusLabel = isCritical
-        ? '接近上限'
-        : isWarn
-        ? '建议压缩'
-        : '窗口充裕';
-    final pctLabel = usagePct < 1 && totalTokens > 0
-        ? '${usagePct.toStringAsFixed(2)}%'
-        : '${usagePct.toStringAsFixed(1)}%';
-
-    final nonZeroSegments = segments
-        .where((s) => s.tokens > 0)
-        .toList(growable: false);
-    final compositionSum = math.max(
-      1,
-      nonZeroSegments.fold<int>(0, (sum, e) => sum + e.tokens),
-    );
-
+    final l = context.l10n;
+    final parts = [
+      ...segments.where((part) => part.tokens > 0),
+      if (extraOverheadTokens > 0)
+        ContextBudgetSegment(
+          id: 'history',
+          label: l.contextUsageHistory,
+          tokens: extraOverheadTokens,
+          color: c.muted,
+        ),
+    ];
+    final total = parts.fold<int>(0, (sum, part) => sum + part.tokens);
     return Positioned.fill(
       child: CallbackShortcuts(
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): onDismiss},
@@ -1751,174 +1733,56 @@ class _TextStudioContextUpwardPopover extends StatelessWidget {
                     width: width,
                     radius: 12,
                     padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 11,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              child: Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: formatTextStudioTokens(totalTokens),
-                                      style: UiText.mono(
-                                        19,
-                                        weight: FontWeight.w700,
-                                        color: c.ink,
-                                      ),
-                                    ),
-                                    TextSpan(
-                                      text:
-                                          ' / ${formatTextStudioTokens(window)} tokens',
-                                      style: UiText.mono(11.5, color: c.faint),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: statusColor.withValues(alpha: .11),
-                                borderRadius: BorderRadius.circular(99),
-                                border: Border.all(
-                                  color: statusColor.withValues(alpha: .26),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 5,
-                                children: [
-                                  Container(
-                                    width: 5.5,
-                                    height: 5.5,
-                                    decoration: BoxDecoration(
-                                      color: statusColor,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  Text(
-                                    '$pctLabel · $statusLabel',
-                                    style: UiText.mono(
-                                      10.5,
-                                      weight: FontWeight.w500,
-                                      color: statusColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: math.max(
+                          0,
+                          MediaQuery.sizeOf(context).height - bottom - 42,
                         ),
-                        Column(
+                      ),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 5,
                           children: [
-                            Row(
-                              children: [
-                                Text(
-                                  '窗口总水位',
-                                  style: UiText.sans(10.5, color: c.muted),
-                                ),
-                                const Spacer(),
-                                if (threshold != null) ...[
-                                  Text(
-                                    '自动压缩 ${(threshold * 100).round()}%',
-                                    style: UiText.mono(
-                                      10,
-                                      color: p.warn.withValues(alpha: .9),
-                                    ),
-                                  ),
-                                  Text(
-                                    ' · ',
-                                    style: UiText.mono(10, color: c.faint),
-                                  ),
-                                ],
-                                Text(
-                                  '余量 ${formatTextStudioTokens(remaining)}',
-                                  style: UiText.mono(10.5, color: c.muted),
-                                ),
-                              ],
+                            UiContextUsage(
+                              used: totalTokens,
+                              limit: windowTokens,
+                              estimated: estimated,
+                              threshold: compactionThreshold?.clamp(.5, .98),
                             ),
-                            SizedBox(
-                              height: 11,
-                              child: CustomPaint(
-                                painter: _WindowWatermarkPainter(
-                                  ratio: ratio,
-                                  threshold: threshold,
-                                  trackColor: c.dark
-                                      ? const Color(0xFF1F1F24)
-                                      : c.control,
-                                  fillColor: isCritical
-                                      ? p.critical
-                                      : isWarn
-                                      ? p.warn
-                                      : p.board,
-                                  tickColor: p.warn.withValues(alpha: .72),
+                            if (total > 0) ...[
+                              Divider(height: 22, color: c.line),
+                              Text(
+                                l.contextUsageParts,
+                                style: UiText.sans(
+                                  12,
+                                  weight: FontWeight.w600,
+                                  color: c.ink,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        if (nonZeroSegments.isNotEmpty) ...[
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 5,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    '已用构成（按 ${formatTextStudioTokens(compositionSum)} 拆分）',
-                                    style: UiText.sans(10.5, color: c.muted),
-                                  ),
-                                  const Spacer(),
-                                  Text(
-                                    extraOverheadTokens > 50
-                                        ? '含会话历史 +${formatTextStudioTokens(extraOverheadTokens)}'
-                                        : '${nonZeroSegments.length} 个注入段',
-                                    style: UiText.mono(10, color: c.faint),
-                                  ),
-                                ],
-                              ),
+                              const SizedBox(height: 8),
                               SizedBox(
-                                height: 6.5,
+                                height: 5,
                                 child: CustomPaint(
                                   painter: _CompositionBarPainter(
-                                    segments: nonZeroSegments,
-                                    total: compositionSum,
+                                    segments: parts,
+                                    total: total,
                                     highlightedId: null,
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
-                          Row(
-                            spacing: 6,
-                            children: [
-                              for (final seg in segments)
-                                Expanded(
-                                  child: _SegmentMetricTile(
-                                    segment: seg,
-                                    pct: seg.tokens <= 0
-                                        ? 0
-                                        : ((seg.tokens / compositionSum) * 100)
-                                              .round(),
-                                    selected: false,
-                                    dimmed: false,
-                                    onTap: null,
-                                  ),
+                              const SizedBox(height: 6),
+                              for (final part in parts)
+                                UiContextRow(
+                                  part.label,
+                                  '${groupedNumber(part.tokens)}  ·  ${(100 * part.tokens / total).round()}%',
+                                  color: part.color,
                                 ),
                             ],
-                          ),
-                        ],
-                      ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

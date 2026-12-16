@@ -109,7 +109,7 @@ class _SceneGraphState extends State<_SceneGraph> {
         }
         final inset = math.min(
           graph.size.width / 2,
-          size.width / (scale * 2) + 19,
+          size.width / (scale * 2) + (compact ? 19 : 0),
         );
         final x = node.center.dx.clamp(inset, graph.size.width - inset);
         _at(Offset(x, node.center.dy), scale);
@@ -713,21 +713,25 @@ class _GraphLayout {
     // Give up image width before shrinking type. Keep the space for a choice
     // between adjacent columns, even with the designer pane open.
     final count = math.max(1, columns.length);
-    final gap = compact ? 58.0 : 108.0;
+    final gap = compact ? 58.0 : 106.0;
+    final inset = compact ? 39.0 : 16.0;
     final width = compact
         ? 180.0
-        : ((availableWidth - 78 - (count - 1) * gap) / count).clamp(
-            136.0,
-            200.0,
+        : ((availableWidth - inset * 2 - (count - 1) * gap) / count).clamp(
+            148.0,
+            212.0,
           );
-    final height = compact ? 66.0 : 56 + .36 * width;
+    final height = compact ? 66.0 : 56 + .36 * (width - 12);
     final dx = width + gap, dy = height + (compact ? 28 : 36);
-    pairWidth = width + dx + 40;
-    size = Size(dx * (count - 1) + width + 78, dy * (rows - 1) + height + 68);
+    pairWidth = width + dx + (compact ? 40 : 2 * inset);
+    size = Size(
+      dx * (count - 1) + width + 2 * inset,
+      dy * (rows - 1) + height + 68,
+    );
     for (final (depth, keys) in columns.indexed) {
       for (final (i, key) in keys.indexed) {
         nodes[key] = Rect.fromLTWH(
-          39 + depth * dx,
+          inset + depth * dx,
           (size.height - height) / 2 + (i - (keys.length - 1) / 2) * dy,
           width,
           height,

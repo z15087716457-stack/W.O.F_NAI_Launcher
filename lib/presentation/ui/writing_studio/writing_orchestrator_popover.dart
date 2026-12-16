@@ -88,10 +88,9 @@ class _WritingOrchestratorButtonState extends State<WritingOrchestratorButton> {
 
   void _show() {
     final overlay = Overlay.of(context, rootOverlay: true);
-    final anchorRect = _measureTriggerRect();
     _overlay = OverlayEntry(
       builder: (ctx) => _WritingOrchestratorOverlay(
-        anchorRect: anchorRect,
+        anchorRect: _measureTriggerRect(),
         data: widget.data,
         actions: widget.actions,
         onClose: _close,
@@ -328,16 +327,14 @@ class _WritingOrchestratorOverlayState
 
     double neededForRow(String label, List<(String, String)> efforts) {
       if (efforts.isEmpty) return baseWidth;
-      final labelWidth = _measureTextWidth(label, modelStyle, textScaler) + 28.0;
+      final labelWidth =
+          _measureTextWidth(label, modelStyle, textScaler) + 28.0;
       final leftWidth = labelWidth.clamp(164.0, 248.0);
       final segWidth = _measureEffortSegmentWidth(efforts, textScaler);
       return chromeOverhead + leftWidth + segWidth;
     }
 
-    var desired = math.max(
-      baseWidth,
-      neededForRow(writerModel, writerEfforts),
-    );
+    var desired = math.max(baseWidth, neededForRow(writerModel, writerEfforts));
     if (archivistEnabled) {
       desired = math.max(desired, neededForRow(archModel, archEfforts));
     }
@@ -403,13 +400,16 @@ class _WritingOrchestratorOverlayState
       archEfforts: archEfforts,
     );
     final maxSegmentWidth = math.max(120.0, popoverWidth - 196.0);
-    final left = (widget.anchorRect.right - popoverWidth)
+    final left = (widget.anchorRect.center.dx - popoverWidth / 2)
         .clamp(12.0, math.max(12.0, screen.width - popoverWidth - 12.0))
         .toDouble();
     final top = (widget.anchorRect.bottom + 6.0)
         .clamp(12.0, math.max(12.0, screen.height - 220.0))
         .toDouble();
-    final maxHeight = math.max(240.0, math.min(560.0, screen.height - top - 16.0));
+    final maxHeight = math.max(
+      240.0,
+      math.min(560.0, screen.height - top - 16.0),
+    );
 
     return Stack(
       children: [
@@ -519,11 +519,13 @@ class _WritingOrchestratorOverlayState
                                         color: c.ink,
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '只负责创作与落笔',
-                                      style: UiText.sans(11, color: c.faint),
-                                    ),
+                                    if (d.archivistEnabled)
+                                      const SizedBox(width: 6),
+                                    if (d.archivistEnabled)
+                                      Text(
+                                        '只负责创作与落笔',
+                                        style: UiText.sans(11, color: c.faint),
+                                      ),
                                   ],
                                 ),
                                 const SizedBox(height: 8),
@@ -541,8 +543,7 @@ class _WritingOrchestratorOverlayState
                                               'writing-orchestrator-writer-model-trigger',
                                             ),
                                             label: writerModelLabel,
-                                            expanded:
-                                                _expandedRole == 'writer',
+                                            expanded: _expandedRole == 'writer',
                                             textColor: c.ink,
                                             chevronColor: c.muted,
                                             onTap: () => setState(() {
@@ -904,18 +905,13 @@ class _BookmarkCard extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 3),
-              child: child,
-            ),
+            Padding(padding: const EdgeInsets.only(left: 3), child: child),
             Positioned(
               left: 0,
               top: 0,
               bottom: 0,
               width: 3,
-              child: IgnorePointer(
-                child: ColoredBox(color: spineColor),
-              ),
+              child: IgnorePointer(child: ColoredBox(color: spineColor)),
             ),
           ],
         ),
@@ -952,10 +948,7 @@ class _EffortSegment extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onSelect(id),
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 2,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: selected == id
                       ? accent.withValues(alpha: 0.18)
@@ -966,9 +959,7 @@ class _EffortSegment extends StatelessWidget {
                   label,
                   style: UiText.sans(
                     10.5,
-                    weight: selected == id
-                        ? FontWeight.w600
-                        : FontWeight.w400,
+                    weight: selected == id ? FontWeight.w600 : FontWeight.w400,
                     color: selected == id ? accent : c.faint,
                   ),
                 ),
@@ -989,10 +980,7 @@ class _EffortSegment extends StatelessWidget {
       ),
       child: maxWidth == null
           ? row
-          : SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: row,
-            ),
+          : SingleChildScrollView(scrollDirection: Axis.horizontal, child: row),
     );
   }
 }
@@ -1121,10 +1109,7 @@ class _ModelPickerRowState extends State<_ModelPickerRow> {
               if (widget.choice.isFast)
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: Text(
-                    '快',
-                    style: UiText.mono(10, color: c.faint),
-                  ),
+                  child: Text('快', style: UiText.mono(10, color: c.faint)),
                 ),
               if (widget.selected)
                 Icon(Icons.check_rounded, size: 14, color: widget.accent),

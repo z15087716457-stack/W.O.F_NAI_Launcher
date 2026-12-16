@@ -4,18 +4,44 @@ typedef DraftBinding = ({
   bool Function(String) flush,
   String? Function(String) focus,
   void Function(GameProject) replace,
+  // A null destination means leaving the workshop for another page.
+  bool Function(GameProject? next) navigate,
 });
 
 /// Private, stable page identities are independent of the layout and player rules.
-class GameEditor {
-  GameEditor(this.id, this.title, this.code, {this.hidden = false});
-  final String id, code;
-  String title;
+abstract interface class WorkshopPage {
+  String get id;
+  String get name;
+  set name(String value);
+  bool get hidden;
+  set hidden(bool value);
+}
+
+class GameEditor implements WorkshopPage {
+  @override
+  String get name => title;
+  @override
+  set name(String value) => title = value;
+  GameEditor(
+    this.id,
+    this.title,
+    this.code, {
+    this.hidden = false,
+    this.icon = 'file',
+    this.badge = '',
+  });
+  @override
+  final String id;
+  final String code;
+  String title, icon, badge;
+  @override
   bool hidden;
 
   ProgramState toJson() => {
     'id': id,
     'title': title,
+    if (icon != 'file') 'icon': icon,
+    if (badge.isNotEmpty) 'badge': badge,
     'code': code.split('\n'),
     if (hidden) 'hidden': true,
   };

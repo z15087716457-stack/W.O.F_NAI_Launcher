@@ -2,7 +2,9 @@ part of 'game_workshop_view.dart';
 
 class _DesignStart extends StatefulWidget {
   const _DesignStart({
+    super.key,
     required this.port,
+    required this.recover,
     required this.back,
     required this.artwork,
     required this.start,
@@ -11,7 +13,7 @@ class _DesignStart extends StatefulWidget {
     required this.example,
   });
   final WorkshopDesigner port;
-  final VoidCallback? back;
+  final VoidCallback? back, recover;
   final VoidCallback blank, importFile;
   final ValueChanged<GameProject> example;
   final ImageProvider Function(String) artwork;
@@ -24,8 +26,16 @@ class _DesignStartState extends State<_DesignStart> {
   final idea = TextEditingController();
   final docs = <GameDocument>[];
   bool choosing = false;
+  bool get hasInput => choosing || docs.isNotEmpty || idea.text.isNotEmpty;
   List<DesignModel> models = [];
-  DesignModel? selected, hover;
+  DesignModel? selected;
+  ({DesignModel model, OverlayPortalController portal})? hover;
+  static const _usageWidth = 288.0;
+  static const _modelWidth = 258.0;
+  static const _effortWidth = 152.0;
+  static const _gap = 6.0;
+  static const _sideSpace = _gap + _effortWidth + UiPopoverLayout.margin;
+  bool effortsLeft = false;
   String? effort;
   bool delegated = false, blind = false;
   UiPopoverAnchor? anchor;
@@ -66,13 +76,27 @@ class _DesignStartState extends State<_DesignStart> {
       final corner = next == 'design'
           ? Offset.zero
           : box.size.topRight(Offset.zero);
+      final overlay = Overlay.of(key).context.findRenderObject()! as RenderBox;
+      var point = box.localToGlobal(corner, ancestor: overlay);
+      if (next == 'usage') {
+        point = point.translate((_usageWidth - box.size.width) / 2, 0);
+      }
+      if (next == 'models') {
+        // Leave space on one side before hover, so switching rows never moves the list.
+        effortsLeft = point.dx + _sideSpace > overlay.size.width;
+        if (effortsLeft) {
+          point = Offset(
+            math.max(point.dx, _modelWidth + _sideSpace),
+            point.dy,
+          );
+        }
+      }
       anchor = UiPopoverAnchor(
-        box.localToGlobal(corner) + const Offset(0, -6),
+        overlay.localToGlobal(point - const Offset(0, 6)),
         alignBottom: true,
         alignRight: next != 'design',
       );
       menu = next;
-      if (next == 'models') hover = selected ?? models.firstOrNull;
     });
   }
 
@@ -81,6 +105,7 @@ class _DesignStartState extends State<_DesignStart> {
     VoidCallback action, {
     bool active = false,
     bool expand = false,
+    bool highlighted = false,
     String? hint,
     String? glyph,
   }) {
@@ -91,7 +116,7 @@ class _DesignStartState extends State<_DesignStart> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(7),
-          color: over
+          color: over || highlighted
               ? c.hover
               : active
               ? c.control
@@ -129,7 +154,11 @@ class _DesignStartState extends State<_DesignStart> {
                 color: WritingArchivistPalette.accent(c),
               ),
             if (expand)
-              UiGlyph(UiGlyphs.chevronRight, size: 12, color: c.faint),
+              UiGlyph(
+                effortsLeft ? UiGlyphs.chevronLeft : UiGlyphs.chevronRight,
+                size: 12,
+                color: c.faint,
+              ),
           ],
         ),
       ),
@@ -142,110 +171,156 @@ class _DesignStartState extends State<_DesignStart> {
     _dismiss();
   }
 
+  void _hoverModel(DesignModel? model) {
+    if (model == hover?.model) return;
+    setState(() {
+      hover = model == null
+          ? null
+          : (model: model, portal: OverlayPortalController()..show());
+    });
+  }
+
+  Widget _modelRow(DesignModel model) {
+    final expand = model.efforts.isNotEmpty;
+    final level = model == selected ? effort : model.effort;
+    final current = hover;
+    final row = _row(
+      model.name,
+      () => _select(model, level),
+      hint: model.providerName,
+      active: model == selected,
+      expand: expand,
+      highlighted: current?.model == model,
+    );
+    return MouseRegion(
+      onEnter: (_) => _hoverModel(expand ? model : null),
+      child: current == null || current.model != model
+          ? row
+          : OverlayPortal.overlayChildLayoutBuilder(
+              controller: current.portal,
+              overlayChildBuilder: (context, info) {
+                final rect = MatrixUtils.transformRect(
+                  info.childPaintTransform,
+                  Offset.zero & info.childSize,
+                ).inflate(6); // 5 px menu padding plus the surface border.
+                final x = effortsLeft ? rect.left - _gap : rect.right + _gap;
+                return CustomSingleChildLayout(
+                  delegate: UiPopoverLayout(
+                    Offset(x, rect.top),
+                    alignRight: effortsLeft,
+                  ),
+                  child: _efforts(model, level),
+                );
+              },
+              child: row,
+            ),
+    );
+  }
+
+  Widget _efforts(DesignModel model, String? level) {
+    return UiPopoverSurface(
+      key: const Key('design-efforts'),
+      width: _effortWidth,
+      padding: const EdgeInsets.all(5),
+      child: SingleChildScrollView(
+        primary: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              child: Text(
+                context.l10n.modelReasoning_strength,
+                style: UiText.sans(11, color: context.ui.muted),
+              ),
+            ),
+            for (final entry in model.efforts.entries)
+              _row(
+                entry.value,
+                () => _select(model, entry.key),
+                active: entry.key == level,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _popup(BuildContext ctx) {
     final l = context.l10n, c = context.ui;
     Widget body;
     var width = 246.0;
     if (menu == 'models') {
-      final target = hover;
-      final levels = target != null && target.efforts.isNotEmpty;
-      width = levels ? 418 : 258;
-      body = Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      width = math.min(
+        _modelWidth,
+        MediaQuery.sizeOf(ctx).width - _sideSpace - UiPopoverLayout.margin,
+      );
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            flex: 3,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final item in models)
-                  MouseRegion(
-                    onEnter: (_) {
-                      if (hover != item) setState(() => hover = item);
-                    },
-                    child: _row(
-                      item.name,
-                      () => _select(
-                        item,
-                        selected == item ? effort : item.effort,
-                      ),
-                      hint: item.providerName,
-                      active: selected == item,
-                      expand: item.efforts.isNotEmpty,
-                    ),
-                  ),
-                if (models.isNotEmpty) Divider(color: c.line, height: 10),
-                _row(l.modelService_modelSettings, () {
-                  _dismiss();
-                  widget.port.configure();
-                }, glyph: UiGlyphs.wrench),
-              ],
-            ),
+          for (final item in models) _modelRow(item),
+          if (models.isNotEmpty) Divider(color: c.line, height: 10),
+          MouseRegion(
+            onEnter: (_) => _hoverModel(null),
+            child: _row(l.modelService_modelSettings, () {
+              _dismiss();
+              widget.port.configure();
+            }, glyph: UiGlyphs.wrench),
           ),
-          if (levels) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 2,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      l.modelReasoning_strength,
-                      style: UiText.sans(11, color: c.muted),
-                    ),
-                  ),
-                  for (final level in target.efforts.entries)
-                    _row(
-                      level.value,
-                      () => _select(target, level.key),
-                      active: target == selected
-                          ? level.key == effort
-                          : level.key == target.effort,
-                    ),
-                ],
-              ),
-            ),
-          ],
         ],
       );
     } else if (menu == 'usage') {
-      final limit = selected?.window;
+      final input = estimateTextTokens(idea.text);
+      width = _usageWidth;
       body = Padding(
-        padding: const EdgeInsets.all(9),
+        padding: const EdgeInsets.all(10),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 11,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              l.ag_usageContext,
-              style: UiText.sans(13, color: c.ink, weight: FontWeight.w600),
+            UiContextUsage(
+              key: const Key('workshop-context-usage'),
+              used: widget.port.baseTokens + input,
+              limit: selected?.window,
             ),
+            Divider(height: 22, color: c.line),
             Text(
-              '$_tokens / ${limit ?? "—"}',
-              style: UiText.sans(14, color: c.ink),
+              l.contextUsageParts,
+              style: UiText.sans(12, color: c.ink, weight: FontWeight.w600),
             ),
-            if (limit != null)
+            const SizedBox(height: 5),
+            UiContextRow(
+              l.gwDesignerInstruction,
+              groupedNumber(widget.port.baseTokens),
+            ),
+            UiContextRow(l.gwCurrentInput, groupedNumber(input)),
+            if (docs.isNotEmpty) ...[
+              Divider(height: 22, color: c.line),
               Text(
-                l.ag_usageRemaining(
-                  (limit - _tokens).clamp(0, limit).toString(),
+                l.ag_shelfAttachments(docs.length),
+                style: UiText.sans(12, color: c.ink, weight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(l.gwOnDemand, style: UiText.sans(11.5, color: c.muted)),
+              const SizedBox(height: 4),
+              for (final doc in docs)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      UiGlyph(UiGlyphs.file, size: 13, color: c.muted),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: AgentOverflowText(
+                          doc.path,
+                          style: UiText.sans(12, color: c.ink),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                style: UiText.sans(12, color: c.muted),
-              ),
-            Divider(height: 1, color: c.line),
-            Text(
-              '${l.ag_shelfAttachments(docs.length)}  ·  ${l.gwOnDemand}',
-              style: UiText.sans(12, color: c.muted),
-            ),
-            for (final doc in docs)
-              Text(
-                doc.path,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: UiText.sans(12, color: c.ink),
-              ),
+            ],
           ],
         ),
       );
@@ -415,13 +490,14 @@ class _DesignStartState extends State<_DesignStart> {
           builder: (key) => Tooltip(
             message: l.ag_usageTitle,
             child: UiPressable(
+              key: const Key('workshop-context-trigger'),
               onTap: () => _open(key, 'usage'),
               builder: (_, over) => Padding(
                 padding: const EdgeInsets.all(6),
                 child: AgentRing(
                   size: 16,
                   fraction: limit == null || limit < 1
-                      ? 0
+                      ? null
                       : (_tokens / limit).clamp(0, 1),
                 ),
               ),
@@ -559,43 +635,56 @@ class _DesignStartState extends State<_DesignStart> {
     return LayoutBuilder(
       builder: (ctx, b) {
         final width = (b.maxWidth - 40).clamp(0.0, 760.0);
+        final raise = ((b.maxHeight - 535) * .145).clamp(0.0, 44.5);
         return Column(
           children: [
-            Container(
-              height: 46,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+            WindowHeader(
+              minimumInlineWidth: 380,
+              dragBackground: true,
+              dragBelowCaptions: true,
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: c.line)),
               ),
-              child: Row(
-                spacing: 8,
-                children: [
-                  if (widget.back != null)
-                    UiIconBox(
-                      glyph: UiGlyphs.arrowLeft,
-                      tooltip: l.wlBack,
-                      onTap: widget.back,
+              child: Container(
+                height: 46,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    if (widget.back != null)
+                      UiIconBox(
+                        glyph: UiGlyphs.arrowLeft,
+                        tooltip: l.wlBack,
+                        onTap: widget.back,
+                      ),
+                    if (widget.recover != null)
+                      UiIconBox(
+                        key: const Key('workshop-recover'),
+                        glyph: UiGlyphs.trash,
+                        tooltip: l.gwTrashBin,
+                        onTap: hasInput ? null : widget.recover,
+                      ),
+                    Text(
+                      l.gwWelcome,
+                      style: UiText.sans(
+                        13,
+                        color: c.ink,
+                        weight: FontWeight.w600,
+                      ),
                     ),
-                  Text(
-                    l.gwWelcome,
-                    style: UiText.sans(
-                      13,
-                      color: c.ink,
-                      weight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 30,
-                ),
+                padding: EdgeInsets.fromLTRB(20, 30, 20, 30 + 2 * raise),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: (b.maxHeight - 106).clamp(0, double.infinity),
+                    minHeight: (b.maxHeight - 106 - 2 * raise).clamp(
+                      0,
+                      double.infinity,
+                    ),
                   ),
                   child: Center(
                     child: SizedBox(

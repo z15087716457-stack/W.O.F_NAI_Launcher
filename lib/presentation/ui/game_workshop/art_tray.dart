@@ -176,6 +176,7 @@ class _ArtTrayState extends State<ArtTray> {
       }.map(desk.project).nonNulls.firstOrNull;
       if (draft == null) return const SizedBox.shrink();
       final id = draft.id;
+      final singleProject = ids.length == 1;
       final jobs = all.where((e) => e.project == id).toList();
       final sent = jobs.where((e) => e.delivered != null).length;
       final l = context.l10n, c = context.ui;
@@ -240,8 +241,10 @@ class _ArtTrayState extends State<ArtTray> {
                             ),
                           ],
                         ),
+                        // The project switcher already has 5 px of inner padding.
+                        SizedBox(width: singleProject ? 10 : 5),
                         Expanded(
-                          child: ids.length == 1
+                          child: singleProject
                               ? title
                               : UiAnchoredMenu(
                                   items: [

@@ -516,6 +516,7 @@ void main() {
     'TextStoryGmTools & TextStudioController three-way soundscape integration',
     () {
       late Directory tempDir;
+      late TextStudioStorageService storage;
       late _RecordingSoundscapeBackend backend;
       late TextSoundscapeController soundscape;
       late TextStudioController controller;
@@ -523,7 +524,7 @@ void main() {
 
       setUp(() async {
         tempDir = await Directory.systemTemp.createTemp('soundscape_test_');
-        final storage = TextStudioStorageService(
+        storage = TextStudioStorageService(
           rootDirProvider: () async => tempDir,
         );
         backend = _RecordingSoundscapeBackend();
@@ -560,12 +561,9 @@ void main() {
       tearDown(() async {
         controller.dispose();
         soundscape.dispose();
-        await Future<void>.delayed(const Duration(milliseconds: 60));
-        if (await tempDir.exists()) {
-          try {
-            await tempDir.delete(recursive: true);
-          } catch (_) {}
-        }
+        await storage.flush();
+        await tempDir.delete(recursive: true);
+        expect(storage.saveStatus.value.failed, isEmpty);
       });
 
       test(
@@ -697,9 +695,7 @@ void main() {
           expect(entry, isNotNull);
           expect(entry!.customRef, startsWith('custom:'));
 
-          final audioDir = await TextStudioStorageService(
-            rootDirProvider: () async => tempDir,
-          ).resolveStoryAudioDir(story.id);
+          final audioDir = await storage.resolveStoryAudioDir(story.id);
           final copiedFile = File('${audioDir.path}/${entry.fileName}');
           expect(copiedFile.existsSync(), isTrue);
 

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 
@@ -64,4 +65,29 @@ class WorkshopDesigner {
   final Future<List<GameDocument>> Function() references;
   final GameRevision? Function(String) latest;
   final GameProject? Function(String, int) undo;
+}
+
+class WorkshopStorage {
+  const WorkshopStorage({
+    required this.files,
+    required this.recycle,
+    required this.restore,
+    required this.recycled,
+    required this.reveal,
+    required this.pick,
+    required this.split,
+    required this.setSplit,
+    required this.pageOrder,
+    required this.setPageOrder,
+  });
+  final Directory Function(GameProject) files;
+  final bool Function(GameProject) recycle;
+  final GameProject? Function(String) restore;
+  final List<GameProject> Function() recycled;
+  final ValueChanged<FileSystemEntity> reveal;
+  final Future<List<File>> Function() pick;
+  final double split;
+  final ValueChanged<double> setSplit;
+  final List<String> Function(Directory) pageOrder;
+  final void Function(Directory, List<String>) setPageOrder;
 }

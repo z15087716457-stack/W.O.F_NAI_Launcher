@@ -3,8 +3,6 @@ import 'package:flutter/widgets.dart';
 import '../../../data/models/game_project.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 
-typedef ShelfClip = ({String source, bool asset, String name, GameTrack track});
-
 /// Both the project and shared editor use the same shelf. Selection and
 /// revision checks use the latest data, not a copy held by the page.
 class WorldShelf {
@@ -23,7 +21,6 @@ class WorldShelf {
     required this.exportFile,
     required this.create,
     required this.projects,
-    required this.assignSound,
     required this.assignBackdrop,
     required this.link,
     required this.loose,
@@ -49,12 +46,6 @@ class WorldShelf {
   final Future<bool> Function(String name, GameWorld book) exportFile;
   final void Function(TextLorebookGroup group) create;
   final List<GameProject> Function() projects;
-  final Future<bool> Function(
-    GameProject project,
-    GameScene scene,
-    ShelfClip clip,
-  )
-  assignSound;
   final Future<bool> Function(GameProject, GameScene, String) assignBackdrop;
   final bool Function(String project, TextLorebookGroup group) link;
   final ValueChanged<GameWorld> loose;

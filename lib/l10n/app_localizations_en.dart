@@ -9,6 +9,102 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get gwHiddenPages => 'Hidden pages';
+
+  @override
+  String get gwIconPick => 'Change icon';
+
+  @override
+  String get gwPageIcon => 'Page icon';
+
+  @override
+  String get gwBadgePick => 'Corner badge';
+
+  @override
+  String get gwDropPage => 'Delete editor';
+
+  @override
+  String get gwDropPageNote =>
+      'Only this editor will be deleted. Shared settings, assets, gameplay and published versions will stay intact.';
+
+  @override
+  String get gwDropProject => 'Delete project';
+
+  @override
+  String get gwDropProjectNote =>
+      'Move to Workshop trash. You can restore the project with its files and designer chats. Library editions, saves, timelines and shared assets stay intact.';
+
+  @override
+  String get gwTrashBin => 'Workshop trash';
+
+  @override
+  String get gwMoveBin => 'Move to trash';
+
+  @override
+  String get gwProjectFiles => 'Project files';
+
+  @override
+  String get gwFileClash => 'File changed on disk. Save a copy or reload.';
+
+  @override
+  String get gwCopyFile => 'Save a copy';
+
+  @override
+  String get gwReloadFile => 'Reload';
+
+  @override
+  String get gwFileRemoved =>
+      'Move to the project’s .trash folder. You can recover it from disk.';
+
+  @override
+  String get gwAddMd => 'New Markdown';
+
+  @override
+  String get gwMemo => 'Save note';
+
+  @override
+  String get gwEmptyEditor => 'Blank page';
+
+  @override
+  String get gwFormEditor => 'Field form';
+
+  @override
+  String get gwCardsEditor => 'Illustrated list';
+
+  @override
+  String get gwGridEditor => 'Data table';
+
+  @override
+  String get gwGraphEditor => 'Relationships';
+
+  @override
+  String get gwMediaEditor => 'Asset gallery';
+
+  @override
+  String get gwNewBinding => 'New data';
+
+  @override
+  String get gwBindExisting => 'Link existing data';
+
+  @override
+  String get gwSourceField => 'Data source';
+
+  @override
+  String get gwFieldKey => 'Field name';
+
+  @override
+  String get gwFieldValue => 'Value';
+
+  @override
+  String get gwFileImport => 'Import files';
+
+  @override
+  String get gwSplitTip => 'Drag to resize, double-click to reset';
+
+  @override
+  String get gwConflictName => 'Invalid or duplicate name';
+
+  @override
   String get gwRules => 'Game rules';
 
   @override
@@ -337,7 +433,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gwConceal => 'Hide details';
 
   @override
-  String get gwOnDemand => 'References load on demand';
+  String get gwOnDemand => 'References only use context when read.';
 
   @override
   String get gwEntryHint =>
@@ -1915,6 +2011,175 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add portraits and poses to reuse a character or prop across stories.';
 
   @override
+  String get rpChooseOpening => 'Choose opening';
+
+  @override
+  String get rpFreeStart => 'Free start';
+
+  @override
+  String get rpOpenings => 'Opening templates';
+
+  @override
+  String get rpLocalPreset => 'Session preset';
+
+  @override
+  String get rpAdjusted => 'Adjusted';
+
+  @override
+  String get rpNewOpening => 'New opening';
+
+  @override
+  String get rpEditOpening => 'Edit opening';
+
+  @override
+  String get rpOpeningIcon => 'Opening icon';
+
+  @override
+  String get rpOpeningName => 'Opening name';
+
+  @override
+  String get rpOpeningNameHint => 'Name this opening';
+
+  @override
+  String get rpOpeningNai => 'Official NovelAI text models';
+
+  @override
+  String get rpOpeningPi => 'Third-party text models';
+
+  @override
+  String get rpOpeningFill => 'Fill from adventure';
+
+  @override
+  String get rpGreeting => 'Opening line';
+
+  @override
+  String get rpGreetingHint =>
+      'Write the first scene or leave it blank for the player…';
+
+  @override
+  String get rpGreetingCopy => 'Duplicate opening line';
+
+  @override
+  String get rpGreetingRemove => 'Delete this opening line?';
+
+  @override
+  String get rpMoreSettings => 'More settings';
+
+  @override
+  String get rpInitialState => 'Initial state';
+
+  @override
+  String get rpStartLocation => 'Starting location';
+
+  @override
+  String get rpStartPanel => 'Status panel';
+
+  @override
+  String get rpStartNote => 'Author’s note';
+
+  @override
+  String get rpStartGenre => 'Genre';
+
+  @override
+  String get rpStartTags => 'Tags';
+
+  @override
+  String get rpStartLocationHint => 'Where does the story begin?';
+
+  @override
+  String get rpStartItemsHint => 'Separate items with commas';
+
+  @override
+  String get rpStartMemoryHint => 'Facts for the model to remember';
+
+  @override
+  String get rpStartNoteHint => 'Point of view, tone and pacing';
+
+  @override
+  String get rpGuidance => 'Memory and guidance';
+
+  @override
+  String get rpTemplateInfo => 'Template details';
+
+  @override
+  String get rpBothEngines => 'Allow either engine at launch';
+
+  @override
+  String get rpSaveUse => 'Save and use';
+
+  @override
+  String get rpExistingUnchanged => 'Existing saves stay unchanged';
+
+  @override
+  String get rpIconSlate => 'Clapperboard';
+
+  @override
+  String get rpIconMoon => 'Moon';
+
+  @override
+  String get rpIconTower => 'Tower';
+
+  @override
+  String get rpIconMail => 'Letter';
+
+  @override
+  String get rpIconKey => 'Key';
+
+  @override
+  String get rpIconSail => 'Sailboat';
+
+  @override
+  String get rpIconCompass => 'Compass';
+
+  @override
+  String get rpIconLamp => 'Lantern';
+
+  @override
+  String get rpIconTrain => 'Train';
+
+  @override
+  String get rpIconCoffee => 'Coffee';
+
+  @override
+  String get rpIconWorld => 'World';
+
+  @override
+  String get rpIconMountain => 'Mountains';
+
+  @override
+  String get rpIconShop => 'Shop';
+
+  @override
+  String get rpIconSpark => 'Starlight';
+
+  @override
+  String get rpIconHeart => 'Wish';
+
+  @override
+  String get rpIconBook => 'Book';
+
+  @override
+  String get rpSaveCopy => 'Save as preset';
+
+  @override
+  String get rpEditOpeningHint => 'Changes apply only to new sessions.';
+
+  @override
+  String get rpAddGreeting => 'Add greeting';
+
+  @override
+  String get rpDefaultGreeting => 'Default greeting';
+
+  @override
+  String get rpAlternateGreeting => 'Alternate greeting';
+
+  @override
+  String get rpUpdatePreset => 'Update preset';
+
+  @override
+  String get rpUseCurrent => 'Save this session’s current settings.';
+
+  @override
   String get rpStCard => 'Import Tavern card';
 
   @override
@@ -1927,17 +2192,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rpStatusPrompt => 'Status prompt';
-
-  @override
-  String get rpPresetModules => 'Edit prompt modules';
-
-  @override
-  String rpModuleCount(Object count) {
-    return 'Modules $count';
-  }
-
-  @override
-  String get rpNeedModel => 'Set up a Pi model first';
 
   @override
   String get rpImportStory => 'Import story or text';
@@ -2963,7 +3217,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gwPreview => 'Test play';
 
   @override
-  String get gwPublish => 'Publish to library';
+  String get gwPublishNew => 'Publish to library';
+
+  @override
+  String get gwPublish => 'Update library';
 
   @override
   String get gwReleased => 'Published to library';
@@ -3003,9 +3260,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gwSaves => 'Saves';
-
-  @override
-  String get gwMemo => 'Save note';
 
   @override
   String get wlBooks => 'Bookshelf';
@@ -11031,6 +11285,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bridge_recent => 'Recent activity';
+
+  @override
+  String get bridge_copyStudioGuide => 'Copy Studio-wide guide';
+
+  @override
+  String bridge_studioGuide(Object entry, Object command) {
+    return 'Use the local W.O.F NAI Studio bridge. Start with the Studio workspace at “$entry” and look up routes and tools as needed. If you cannot read the file, append --guide to the command below. Keep Studio and the external agent bridge on. Only perform authorized actions. I start generation manually.\n$command';
+  }
 
   @override
   String get bridge_copyGuide => 'Copy connection instructions';
@@ -20639,7 +20901,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get set_brAgentsSub =>
-      'For agents with local command access. Copy writing and game instructions from the project itself.';
+      'One session for images, writing and games. For a single project, copy the guide in its workspace.';
 
   @override
   String get set_brGuidance => 'Include image workspace guidance';
@@ -22611,17 +22873,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ag_thinkingUnsupported => 'This model has no adjustable thinking';
 
   @override
-  String get ag_usageTitle => 'Context & usage';
+  String get contextUsageTitle => 'Context usage';
 
   @override
-  String get ag_usageContext => 'Current context · estimate';
+  String get contextUsageEstimate => 'Estimate';
+
+  @override
+  String get contextUsageParts => 'Breakdown';
+
+  @override
+  String get gwDesignerInstruction => 'Designer instructions';
+
+  @override
+  String get gwCurrentInput => 'Current input';
+
+  @override
+  String get contextWindowUnknown => 'Window size unknown';
+
+  @override
+  String get contextUsagePrefix => 'Static prefix';
+
+  @override
+  String get contextUsageBoard => 'Live panels';
+
+  @override
+  String get contextUsagePersona => 'Persona & notes';
+
+  @override
+  String get contextUsageStory => 'Story';
+
+  @override
+  String get contextUsageHistory => 'Chat history';
+
+  @override
+  String get ag_usageTitle => 'Context & usage';
 
   @override
   String get ag_usageUnknown => 'Shown after the model reports usage';
 
   @override
   String ag_usageRemaining(String tokens) {
-    return '$tokens left';
+    return '$tokens tokens left';
   }
 
   @override
@@ -24772,9 +25064,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navShell_group_textStudio => 'Text Studio';
 
   @override
-  String get navShell_text_presets => 'Presets & Scenarios';
-
-  @override
   String get textStudio_localStories => 'Local Stories';
 
   @override
@@ -25495,12 +25784,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_showSuggestions => 'Action suggestions';
 
   @override
-  String get textStudio_scenariosTitle => 'Starter Scenarios';
-
-  @override
-  String get textStudio_startFromScenario => 'Start this scenario';
-
-  @override
   String get textStudio_storyReadFailed =>
       'Cannot read the story library. Saving is paused. Back up and repair stories.json, then retry.';
 
@@ -25559,9 +25842,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_samplingPresets => 'Sampling Presets';
 
   @override
-  String get textStudio_presetCompactHint => 'Next-Gen Core';
-
-  @override
   String get textStudio_defaultCollapsed => 'Collapsed';
 
   @override
@@ -25612,40 +25892,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_widthWide => 'Wide';
 
   @override
-  String get textStudio_presetsPageTitle => 'Scenarios & Engine Presets';
-
-  @override
-  String get textStudio_presetDefaultBadge => 'Default';
-
-  @override
-  String get textStudio_presetAdventureBadge => 'Adventure';
-
-  @override
-  String get textStudio_presetStrictGmTitle => 'Strict GM (Tabletop)';
-
-  @override
-  String get textStudio_presetStrictGmDesc =>
-      'Strictly honors inventory, location, and lorebook rules without acting for the player.';
-
-  @override
-  String get textStudio_presetCreativeDesc =>
-      'Boosts vivid imagery and unexpected twists for open-ended exploration and fantasy.';
-
-  @override
   String get textStudio_refreshSuggestions =>
       'Refresh suggestions from current scene';
-
-  @override
-  String get textStudio_newPresetBtn => 'New Preset';
-
-  @override
-  String get textStudio_newPresetTitle => 'New Sampling Preset';
-
-  @override
-  String get textStudio_editPresetTitle => 'Edit Sampling Preset';
-
-  @override
-  String get textStudio_saveAsPreset => 'Save Preset';
 
   @override
   String get textStudio_presetNameLabel => 'Preset Name';
@@ -25662,17 +25910,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Notes on style or best use case (optional)';
 
   @override
-  String get textStudio_presetCustomFallbackDesc =>
-      'Custom preset — apply to matching engine stories.';
-
-  @override
   String get textStudio_customBadge => 'Custom';
-
-  @override
-  String get textStudio_newScenarioBtn => 'New Scenario';
-
-  @override
-  String get textStudio_newScenarioTitle => 'New Scenario Template';
 
   @override
   String get textStudio_editScenarioTitle => 'Edit Scenario Template';
@@ -25778,13 +26016,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_presetDefault => 'Default';
-
-  @override
-  String get textStudio_presetDefaultDesc =>
-      'Omits sampling overrides so the model provider uses its default configuration.';
-
-  @override
-  String get textStudio_presetDefaultStats => 'Provider default';
 
   @override
   String get textStudio_suggestionsEmpty =>
@@ -25998,21 +26229,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag to resize, double-click to reset';
 
   @override
-  String get textStudio_presetsTabEnginePresets => 'Engine Presets';
-
-  @override
-  String get textStudio_scenarioFilterAll => 'All';
-
-  @override
-  String get textStudio_scenarioSearchHint => 'Search scenarios or genre…';
-
-  @override
-  String get textStudio_scenarioNoMatches => 'No matching scenarios';
-
-  @override
-  String get textStudio_scenariosEmpty => 'No scenarios yet';
-
-  @override
   String get textStudio_restoreDefaultScenarios => 'Restore starter scenarios';
 
   @override
@@ -26020,12 +26236,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_scenarioLaunchNai => 'Start with NAI';
-
-  @override
-  String get textStudio_scenarioPreviewTooltip => 'Preview scenario';
-
-  @override
-  String get textStudio_scenarioEnginesLabel => 'Supported Engines';
 
   @override
   String get textStudio_scenarioEngineBoth => 'Both Engines';
@@ -26039,67 +26249,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Describe cards the Pi GM should set up on start, e.g. character sheet, vital meters, clue list…';
 
   @override
-  String get textStudio_scenarioBoardBlueprintTag => 'Board blueprint';
-
-  @override
-  String get textStudio_presetBuiltInBadge => 'Built-in';
-
-  @override
-  String get textStudio_presetPiSectionDesc =>
-      'Controls system prefix, thinking history, auto-compaction, and default reasoning effort for third-party Pi stories';
-
-  @override
-  String get textStudio_presetNaiSectionDesc =>
-      'Controls temperature, top-p, and max output tokens for official NovelAI models';
-
-  @override
-  String get textStudio_presetCrossEngineGuard =>
-      'Different engine — browse & edit only';
-
-  @override
-  String get textStudio_presetApplyBtn => 'Apply';
-
-  @override
-  String get textStudio_presetAppliedBtn => 'Active';
-
-  @override
   String get textStudio_presetPiBalancedTitle => 'Balanced GM';
 
   @override
-  String get textStudio_presetPiBalancedDesc =>
-      'Drops old thinking blocks and auto-compacts at 80% for steady long-run prose and cache hits.';
-
-  @override
   String get textStudio_presetPiDeepRpTitle => 'Deep Reasoning GM';
-
-  @override
-  String get textStudio_presetPiDeepRpDesc =>
-      'Keeps thinking history with High reasoning effort for intricate mysteries and tactical RPGs.';
-
-  @override
-  String get textStudio_presetSystemPrefixLabel =>
-      'Static System Prefix (Cache Anchor)';
-
-  @override
-  String get textStudio_presetSystemPrefixHint =>
-      'Long-lived style rules placed at the start of the session; leave blank for default GM rules';
-
-  @override
-  String get textStudio_presetHasPrefixTag => 'Custom prefix';
-
-  @override
-  String get textStudio_presetPiThinkingOn => 'Thinking On';
-
-  @override
-  String get textStudio_presetPiThinkingOff => 'Thinking Off';
-
-  @override
-  String textStudio_presetPiCompactOn(int percent) {
-    return 'Compact $percent%';
-  }
-
-  @override
-  String get textStudio_presetPiCompactOff => 'Auto-compact Off';
 
   @override
   String get textStudio_proactiveTitle => 'Proactive World';

@@ -8,6 +8,7 @@ class TextStudioInspector extends StatefulWidget {
     required this.actions,
     this.width = TextReadingPrefs.defaultRightInspectorWidth,
     this.initialTab = 0,
+    this.presetChooser,
     this.highlightedLoreId,
     this.topChromeHeight = 0,
     this.sceneViewportBuilder,
@@ -23,6 +24,7 @@ class TextStudioInspector extends StatefulWidget {
   });
 
   final TextStudioViewData data;
+  final Widget Function(TextStory)? presetChooser;
   final TextStudioActions actions;
   final double width;
   final int initialTab;
@@ -1916,83 +1918,6 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
     );
   }
 
-  Future<void> _openSaveCurrentPresetDialog(
-    TextGenerationParams current,
-  ) async {
-    final c = context.ui;
-    final l = context.l10n;
-    final nameCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: c.raised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border),
-        ),
-        child: SizedBox(
-          width: 400,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
-                Text(
-                  l.textStudio_saveAsPreset,
-                  style: UiText.sans(14, weight: FontWeight.w600, color: c.ink),
-                ),
-                Text(
-                  widget.data.activeModel.isOfficialNai
-                      ? 'T ${current.temperature.toStringAsFixed(2)}  ·  P ${current.topP.toStringAsFixed(2)}  ·  ${current.maxTokens} tok'
-                      : 'T ${current.temperature.toStringAsFixed(2)}  ·  P ${current.topP.toStringAsFixed(2)}',
-                  style: UiText.mono(11, color: c.muted),
-                ),
-                TextStudioInputField(
-                  controller: nameCtrl,
-                  hint: l.textStudio_presetNameHint,
-                  autofocus: true,
-                ),
-                TextStudioInputField(
-                  controller: descCtrl,
-                  hint: l.textStudio_presetDescHint,
-                  minLines: 2,
-                  maxLines: 3,
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  spacing: 8,
-                  children: [
-                    UiChipButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      children: [Text(l.common_cancel)],
-                    ),
-                    UiChipButton(
-                      primary: true,
-                      onPressed: () => Navigator.pop(ctx, true),
-                      children: [Text(l.common_confirm)],
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-      widget.actions.onSaveCustomPreset?.call(
-        name: nameCtrl.text.trim(),
-        description: descCtrl.text.trim(),
-        params: current,
-      );
-    }
-    nameCtrl.dispose();
-    descCtrl.dispose();
-  }
-
   Widget _buildSuggestionsConfigCard(UiColors c, AppLocalizations l) {
     final prefs = widget.data.readingPrefs;
     final models = widget.data.availableModels;
@@ -2151,7 +2076,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
 
   Widget _buildParamsTab(UiColors c, AppLocalizations l, TextStory story) {
     final p = story.params;
-    final customPresets = widget.data.customPresets;
+    final chooser = widget.presetChooser?.call(story);
     final model = widget.data.activeModel;
     final isThirdParty = story.isThirdPartyEngine;
 
@@ -2160,6 +2085,7 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
+          if (chooser != null) chooser,
           // 0. 沉浸声场与瞬发音效混音台（专驻右侧参数面板，零侵入主画布与底部输入框）
           TextStudioSoundscapePanel(
             story: story,
@@ -2465,62 +2391,14 @@ class _TextStudioInspectorState extends State<TextStudioInspector> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
+        if (chooser != null) chooser,
         _InspectorCard(
           key: const Key('text-studio-nai-presets-card'),
           title: l.textStudio_samplingPresets,
-          trailing: widget.actions.onSaveCustomPreset != null
-              ? Tooltip(
-                  message: l.textStudio_presetCompactHint,
-                  child: _TinyAction(
-                    label: '+ ${l.textStudio_saveAsPreset}',
-                    accent: true,
-                    onTap: () => _openSaveCurrentPresetDialog(p),
-                  ),
-                )
-              : Text(
-                  l.textStudio_presetCompactHint,
-                  style: UiText.sans(11, color: c.faint),
-                ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              _FullWidthPresetBar(
-                selected: p.presetId,
-                labels: {
-                  'default': l.textStudio_presetDefault,
-                  'creative': l.textStudio_presetCreative,
-                  'strict_gm': l.textStudio_presetStrictGm,
-                },
-                onChanged: (id) {
-                  final next = switch (id) {
-                    'strict_gm' => TextGenerationParams.strictGm,
-                    'creative' => TextGenerationParams.creative,
-                    _ => TextGenerationParams.defaultPreset,
-                  };
-                  widget.actions.onUpdateParams(
-                    next.copyWith(
-                      stopSequences: p.stopSequences,
-                      systemPrompt: p.systemPrompt,
-                      systemPromptPrefix: p.systemPromptPrefix,
-                      reasoningEffort: p.reasoningEffort,
-                    ),
-                  );
-                },
-              ),
-              if (customPresets.isNotEmpty)
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final cp in customPresets)
-                      _CustomPresetChip(
-                        label: cp.name,
-                        selected: p.presetId == cp.id,
-                        onTap: () => widget.actions.onUpdateParams(cp.params),
-                      ),
-                  ],
-                ),
               _ParamSlider(
                 label: l.textStudio_temperature,
                 valueLabel: p.isDefaultPreset
@@ -3142,78 +3020,6 @@ class _FullWidthInspectorTabs extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FullWidthPresetBar extends StatelessWidget {
-  const _FullWidthPresetBar({
-    required this.selected,
-    required this.labels,
-    required this.onChanged,
-  });
-
-  final String selected;
-  final Map<String, String> labels;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: c.control,
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Row(
-        spacing: 2,
-        children: [
-          for (final entry in labels.entries)
-            Expanded(
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(entry.key),
-                  child: Container(
-                    height: 24,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: selected == entry.key
-                          ? c.raised
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(5),
-                      boxShadow: selected == entry.key
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: c.dark ? .35 : .08,
-                                ),
-                                blurRadius: 2,
-                                offset: const Offset(0, 1),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      entry.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: UiText.sans(
-                        11.5,
-                        weight: selected == entry.key
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: selected == entry.key ? c.ink : c.muted,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

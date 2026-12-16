@@ -102,13 +102,7 @@ class _ModelCapsule extends StatelessWidget {
     return _Capsule(
       key: const Key('gen-model-capsule'),
       children: [
-        Padding(
-          padding: const EdgeInsets.only(left: 10, right: 6),
-          child: Text(
-            'Model',
-            style: UiText.sans(12, color: GenFormat.ink55(c)),
-          ),
-        ),
+        const SizedBox(width: 3),
         Builder(
           builder: (context) => UiPressable(
             key: const Key('gen-model'),
@@ -156,11 +150,7 @@ class _ModelCapsule extends StatelessWidget {
             key: const Key('gen-mode'),
             onTap: () => scope.actions.onFurryChanged(!furry),
             builder: (context, hover) {
-              final compact = data.turboVisible;
               final mode = Row(
-                mainAxisAlignment: compact
-                    ? MainAxisAlignment.center
-                    : MainAxisAlignment.start,
                 spacing: 5,
                 children: [
                   GenNaiIcon(
@@ -169,7 +159,7 @@ class _ModelCapsule extends StatelessWidget {
                     color: hover ? c.ink : c.muted,
                   ),
                   Text(
-                    compact ? (furry ? 'F' : 'A') : (furry ? 'Furry' : 'Anime'),
+                    furry ? 'Furry' : 'Anime',
                     style: UiText.sans(
                       12,
                       weight: FontWeight.w700,
@@ -180,18 +170,10 @@ class _ModelCapsule extends StatelessWidget {
               );
               return Tooltip(
                 message: context.l10n.gen_modeTip,
-                child: compact
-                    ? SizedBox(
-                        height: 26,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: mode,
-                        ),
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.only(left: 10, right: 9),
-                        child: mode,
-                      ),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 9),
+                  child: SizedBox(height: 26, child: mode),
+                ),
               );
             },
           ),

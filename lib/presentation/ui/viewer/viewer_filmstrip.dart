@@ -11,7 +11,21 @@ import 'viewer_parts.dart';
 /// 胶片条（82 高）：按原图比例的缩略图（52 高，当前张 60 高加白框），按天分隔（按时间排序时），
 /// 两端渐隐；当前张换了自动滚到可见处；滚到窗口边缘续读。生成结果居中、不分隔。
 class ViewerFilmstrip extends StatefulWidget {
-  const ViewerFilmstrip({super.key});
+  const ViewerFilmstrip({super.key})
+    : photos = null,
+      selected = null,
+      select = null;
+  const ViewerFilmstrip.photos({
+    super.key,
+    required List<ViewerItem> items,
+    required String current,
+    required ValueChanged<String> onSelect,
+  }) : photos = items,
+       selected = current,
+       select = onSelect;
+  final List<ViewerItem>? photos;
+  final String? selected;
+  final ValueChanged<String>? select;
 
   static const height = 82.0;
 
@@ -38,7 +52,7 @@ class _ViewerFilmstripState extends State<ViewerFilmstrip> {
   }
 
   void _edge() {
-    if (!_scroll.hasClients) return;
+    if (widget.photos != null || !_scroll.hasClients) return;
     final scope = ViewerPageScope.of(context);
     final count = scope.data.items.length;
     if (_edgeAt == count) return;
@@ -71,18 +85,20 @@ class _ViewerFilmstripState extends State<ViewerFilmstrip> {
 
   @override
   Widget build(BuildContext context) {
-    final scope = ViewerPageScope.of(context);
-    final data = scope.data;
-    final gen = data.mode == ViewerMode.generation;
+    final scope = widget.photos == null ? ViewerPageScope.of(context) : null;
+    final data = scope?.data;
+    final items = widget.photos ?? data!.items;
+    final current = widget.selected ?? data!.currentKey;
+    final select = widget.select ?? scope!.actions.onSelect;
+    final gen = widget.photos != null || data?.mode == ViewerMode.generation;
     final byDate =
         !gen &&
-        (data.scope?.sort == ViewerSort.modified ||
-            data.scope?.sort == ViewerSort.created);
-    _reveal(data.currentKey);
-
+        (data?.scope?.sort == ViewerSort.modified ||
+            data?.scope?.sort == ViewerSort.created);
+    _reveal(current);
     final children = <Widget>[];
     DateTime? last;
-    for (final it in data.items) {
+    for (final it in items) {
       final d = it.date;
       if (byDate &&
           d != null &&
@@ -90,12 +106,12 @@ class _ViewerFilmstripState extends State<ViewerFilmstrip> {
         children.add(_DayLabel(viewerDay(context, d)));
         last = d;
       }
-      final on = it.key == data.currentKey;
+      final on = it.key == current;
       final thumb = _Thumb(
         key: on ? _currentKey : ValueKey('viewer-film-${it.key}'),
         item: it,
         on: on,
-        onTap: () => scope.actions.onSelect(it.key),
+        onTap: () => select(it.key),
       );
       children.add(
         on

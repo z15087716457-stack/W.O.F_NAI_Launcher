@@ -75,6 +75,8 @@ void main() {
           await tester.tap(find.byKey(const Key('agent-usage')));
           await tester.pumpAndSettle();
           expect(find.text(expected), findsOneWidget);
+          expect(find.text(l.ag_usageSession), findsNothing);
+          expect(find.text('29.5%'), findsOneWidget);
           expect(find.text(l.ag_cacheWarmIdle), findsNothing);
           expect(tester.takeException(), isNull);
           final output = Platform.environment['AGENT_CACHE_WARMING_CAPTURES'];

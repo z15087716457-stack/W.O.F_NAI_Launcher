@@ -91,20 +91,45 @@ extension GameLibrary on WorkLibraryService {
     }
   }
 
-  GameProject? _findDraft(String id) {
-    final row = _db.select('SELECT * FROM game_draft WHERE id=?', [
-      id,
-    ]).singleOrNull;
+  bool recycleDraft(GameProject project) {
+    _db.execute(
+      'INSERT OR IGNORE INTO game_trash SELECT id,? FROM game_draft WHERE id=? AND revision=?',
+      [DateTime.now().microsecondsSinceEpoch, project.id, project.revision],
+    );
+    if (_db.updatedRows != 1) return false;
+    _commissions.add(project.id);
+    return true;
+  }
+
+  GameProject? restoreDraft(String id) {
+    _db.execute('DELETE FROM game_trash WHERE id=?', [id]);
+    if (_db.updatedRows == 1) _commissions.add(id);
+    return findDraft(id);
+  }
+
+  List<GameProject> recycledDrafts() => [
+    for (final row in _db.select(
+      'SELECT d.* FROM game_draft d JOIN game_trash t USING(id) ORDER BY t.removed DESC',
+    ))
+      if (_readDraft(row) case final project?) project,
+  ];
+
+  GameProject? findDraft(String id) {
+    final row = _db.select(
+      'SELECT * FROM game_draft WHERE id=? AND id NOT IN (SELECT id FROM game_trash)',
+      [id],
+    ).singleOrNull;
     return row == null ? null : _readDraft(row);
   }
 
   GameProject draft(String id) =>
-      _findDraft(id) ?? (throw FormatException('Unreadable game_draft $id'));
+      findDraft(id) ?? (throw FormatException('Unreadable game_draft $id'));
 
   bool ensureStoryDraft(TextStory story) {
-    final row = _db.select('SELECT * FROM game_draft WHERE id=?', [
-      story.id,
-    ]).singleOrNull;
+    final row = _db.select(
+      'SELECT * FROM game_draft WHERE id=? AND id NOT IN (SELECT id FROM game_trash)',
+      [story.id],
+    ).singleOrNull;
     return row == null
         ? saveDraft(GameProject(id: story.id, title: story.title))
         : _readDraft(row) != null;
@@ -128,8 +153,12 @@ extension GameLibrary on WorkLibraryService {
   // A designer handoff creates one reversible boundary, irrespective of the
   // number of fields changed. Routine keystrokes still use saveDraft directly.
   bool applyDesign(GameProject update, String reason) => _transaction(() {
-    final prior = draft(update.id);
-    if (prior.revision != update.revision || !saveDraft(update)) return false;
+    final prior = findDraft(update.id);
+    if (prior == null ||
+        prior.revision != update.revision ||
+        !saveDraft(update)) {
+      return false;
+    }
     _db.execute('INSERT INTO game_edit VALUES(?,?,?,?,?)', [
       update.id,
       update.revision,
@@ -170,7 +199,7 @@ extension GameLibrary on WorkLibraryService {
   List<GameProject> drafts({void Function(String id)? onUnreadable}) {
     final projects = <GameProject>[];
     for (final row in _db.select(
-      'SELECT * FROM game_draft ORDER BY updated DESC,rowid DESC',
+      'SELECT * FROM game_draft WHERE id NOT IN (SELECT id FROM game_trash) ORDER BY updated DESC,rowid DESC',
     )) {
       final project = _readDraft(row);
       if (project == null) {
@@ -188,7 +217,7 @@ extension GameLibrary on WorkLibraryService {
       '''
       INSERT INTO game_draft(id,revision,content,updated) VALUES(?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET revision=excluded.revision,content=excluded.content,updated=excluded.updated
-      WHERE revision=excluded.revision-1
+      WHERE revision=excluded.revision-1 AND game_draft.id NOT IN (SELECT id FROM game_trash)
     ''',
       [
         draft.id,
@@ -224,7 +253,7 @@ extension GameLibrary on WorkLibraryService {
     if (!draft.playable) throw StateError('Incomplete game');
     checkGameArt(draft);
     final saved = _db.select(
-      'SELECT content FROM game_draft WHERE id=? AND revision=?',
+      'SELECT content FROM game_draft WHERE id=? AND revision=? AND id NOT IN (SELECT id FROM game_trash)',
       [draft.id, draft.revision],
     );
     if (saved.singleOrNull?['content'] != draft.encode(draft: true)) {
@@ -246,15 +275,20 @@ extension GameLibrary on WorkLibraryService {
     return (edition: (previous?.edition ?? 0) + 1, publish: true);
   }
 
+  bool isGameListed(String projectId) =>
+      _installationTarget((project: projectId, node: 'game'))?.listed == true;
+
+  // First publication promotes the RP card in place, retaining its local
+  // identity and presentation. Imported packages have their own namespace.
+  LibraryWork? _installationTarget(BookSource source) =>
+      find(WorkKind.adventure, source) ??
+      (source.node == 'game'
+          ? find(WorkKind.adventure, (project: source.project, node: ''))
+          : null);
+
   LibraryWork _installEdition(GameProject draft, int edition, String node) {
     final source = (project: draft.id, node: node);
-    // First publication promotes the RP card in place, retaining its local
-    // identity and presentation. Imported packages have their own namespace.
-    final previous =
-        find(WorkKind.adventure, source) ??
-        (node == 'game'
-            ? find(WorkKind.adventure, (project: draft.id, node: ''))
-            : null);
+    final previous = _installationTarget(source);
     final work = previous?.id ?? WorkLibraryService._uuid.v4();
     final content = draft.encode();
     if (previous?.edition == edition) {

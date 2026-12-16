@@ -36,12 +36,10 @@ part 'text_studio_worldline.dart';
 /// 顶层双工作区模式：图像工作区 vs 文本工作区。
 enum StudioWorkspaceMode { image, text }
 
-/// 工作区子页包含可独立定位的旧冒险和预设。
 enum TextStudioSubPage {
   writing,
   stories,
   lorebook,
-  presets,
   statistics,
   novels,
   games,
@@ -606,7 +604,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     state = state.copyWith(composerMode: next);
   }
 
+  // 仅允许模板替换刚刚新建且未修改的标准 RP 空白局。
+  TextStory? _freeOpening;
+  void startStandardRp(String title) {
+    _freeOpening = createStory(
+      mode: TextStoryMode.adventure,
+      engine: TextStoryEngine.thirdParty,
+      title: title,
+    );
+  }
+
   TextStory createStory({
+    bool replaceFreeOpening = false,
     StoryEdition? origin,
     String? openingPlayer,
     required TextStoryMode mode,
@@ -794,7 +803,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       createdAt: now,
       updatedAt: now,
     );
-    final next = [story, ...state.stories];
+    final next = [
+      story,
+      for (final old in state.stories)
+        if (!replaceFreeOpening ||
+            !identical(old, _freeOpening) ||
+            state.activeStoryId != old.id)
+          old,
+    ];
+    _freeOpening = null;
     _lastFailedRequest = null;
     state = state.copyWith(
       stories: List.unmodifiable(next),
@@ -837,6 +854,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         template.linkedLoreGroupId!.trim(),
     ];
     final created = createStory(
+      replaceFreeOpening: true,
       mode: template.mode,
       title: template.title,
       subtitle: template.subtitle,
@@ -2257,6 +2275,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       authorsNote: authorsNote.trim(),
       opening: opening.trim(),
       alternateOpenings: resolvedAltOpenings,
+      icon: existing?.icon ?? '',
       coverPath: resolvedCoverPath,
       characterName: characterName.trim().isNotEmpty
           ? characterName.trim()
@@ -2282,13 +2301,21 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       boardBlueprint: boardBlueprint.trim(),
       isCustom: true,
     );
-    final exists = existing != null;
-    final next = exists
-        ? [
-            for (final s in state.customScenarios)
-              s.id == scenarioId ? entry : s,
-          ]
-        : [...state.customScenarios, entry];
+    return saveOpening(entry);
+  }
+
+  TextScenarioTemplate saveOpening(TextScenarioTemplate template) {
+    final entry = template.copyWith(
+      id: template.id.isEmpty ? 'scenario_${_uuid.v4()}' : template.id,
+      isCustom: true,
+    );
+    final next = [...state.customScenarios];
+    final at = next.indexWhere((s) => s.id == entry.id);
+    if (at < 0) {
+      next.add(entry);
+    } else {
+      next[at] = entry;
+    }
     state = state.copyWith(customScenarios: List.unmodifiable(next));
     unawaited(_storage.saveCustomScenarios(next));
     return entry;

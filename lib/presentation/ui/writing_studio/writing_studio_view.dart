@@ -10,6 +10,7 @@ import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
 import '../kit/ui_anchored_menu.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_context_usage.dart';
 import '../kit/ui_controls.dart' show UiSwitch;
 import '../kit/ui_glyph.dart';
 import '../kit/ui_lib_controls.dart';
@@ -180,6 +181,10 @@ class _WritingStudioViewState extends State<WritingStudioView> {
       _reviewId = null;
       _restoreInput();
       if (oldWidget.data.scope != widget.data.scope) _docEditing = false;
+    }
+    if (oldWidget.data.activeProject?.id != widget.data.activeProject?.id ||
+        oldWidget.data.sidebar?.activeWorld !=
+            widget.data.sidebar?.activeWorld) {
       _collapsedParts.clear();
     }
     if (widget.data.reviewed.length > oldWidget.data.reviewed.length) {
@@ -662,9 +667,10 @@ class _WritingStudioViewState extends State<WritingStudioView> {
     final c = context.ui;
     final d = widget.data;
     final project = d.activeProject!;
-    final snap = d.snapshot;
+    final snap = d.sidebar;
+    final book = snap?.activeWorld ?? d.activeWorld;
     final archAccent = WritingArchivistPalette.accent(c);
-    final freeNodes = _effectiveFreeNodes(snap, project);
+    final freeNodes = _effectiveFreeNodes(d.snapshot, project);
     final docVisible =
         d.stageMode == WritingStageMode.document || d.splitViewEnabled;
 
@@ -1014,10 +1020,15 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                   nodes: freeNodes,
                   activeDocPath: d.activeDocPath,
                   docViewVisible: docVisible,
-                  activeWorld: d.activeWorld,
+                  activeWorld: book,
                   onOpenDocument: widget.actions.onOpenDocument,
-                  onSelectBook: (name) =>
-                      _switchSafely(() => widget.actions.onSelectWorld(name)),
+                  onSelectBook:
+                      d.activeWorld.isEmpty &&
+                          widget.actions.onBrowseBook != null
+                      ? widget.actions.onBrowseBook!
+                      : (name) => _switchSafely(
+                          () => widget.actions.onSelectWorld(name),
+                        ),
                   onToggleFolder: widget.actions.onToggleFreeFolder,
                   onRenameNode: widget.actions.onRenameFreeNode,
                   onSetNodeKind: widget.actions.onSetFreeNodeKind,
@@ -1025,14 +1036,14 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                   onRemoveNode: widget.actions.onRemoveFreeNode,
                 ),
 
-                if (d.activeWorld.isNotEmpty) ...[
+                if (book.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
                         child: _SectionHeader(
-                          label: d.activeWorld != project.name
-                              ? '正文 · ${d.activeWorld}（${snap?.chapters.length ?? 0}）'
+                          label: book != project.name
+                              ? '正文 · $book（${snap?.chapters.length ?? 0}）'
                               : '正文卷章（${snap?.chapters.length ?? 0}）',
                         ),
                       ),
@@ -1119,14 +1130,14 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                 Row(
                   children: [
                     Text(
-                      d.activeWorld.isEmpty
+                      book.isEmpty
                           ? context.l10n.wsWhole
                           : '共 ${_formatWords(snap?.totalWords ?? 0)} 字',
                       style: UiText.mono(11, color: c.muted),
                     ),
                     const Spacer(),
                     Text(
-                      d.activeWorld.isEmpty
+                      book.isEmpty
                           ? context.l10n.wsBookCount(snap?.worlds.length ?? 0)
                           : '${snap?.chapters.length ?? 0} 章',
                       style: UiText.mono(11, color: c.faint),
@@ -1135,7 +1146,7 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                 ),
                 Row(
                   children: [
-                    if (d.activeWorld.isNotEmpty) ...[
+                    if (book.isNotEmpty) ...[
                       _FooterToolButton(
                         icon: UiGlyphs.book,
                         label: context.l10n.csExportBook,
@@ -2595,22 +2606,6 @@ class _WritingStudioViewState extends State<WritingStudioView> {
         ),
       ),
     );
-  }
-
-  static String _formatTokens(int value) {
-    if (value >= 1000000) {
-      final m = value / 1000000;
-      return m == m.roundToDouble()
-          ? '${m.round()}M'
-          : '${m.toStringAsFixed(1)}M';
-    }
-    if (value >= 1000) {
-      final k = value / 1000;
-      return k == k.roundToDouble()
-          ? '${k.round()}k'
-          : '${k.toStringAsFixed(1)}k';
-    }
-    return '$value';
   }
 
   static String _formatWords(int value) {

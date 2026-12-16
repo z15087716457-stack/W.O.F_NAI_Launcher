@@ -21,6 +21,7 @@ import '../providers/layout_state_provider.dart';
 import '../providers/nav_activity_provider.dart';
 import '../providers/settings_navigation_provider.dart';
 import '../providers/shortcuts_provider.dart';
+import '../providers/studio_navigation.dart';
 import '../providers/subscription_provider.dart';
 import '../providers/text_studio/text_studio_provider.dart';
 import '../providers/tips_provider.dart';
@@ -320,6 +321,14 @@ class NavWiring extends ConsumerStatefulWidget {
 }
 
 class _NavWiringState extends ConsumerState<NavWiring> {
+  late final navigation = ref.read(studioNavigationProvider);
+
+  @override
+  void dispose() {
+    navigation.detach();
+    super.dispose();
+  }
+
   final Map<String, bool> _avatarExists = <String, bool>{};
   final Set<String> _pendingAvatarChecks = <String>{};
 
@@ -412,14 +421,14 @@ class _NavWiringState extends ConsumerState<NavWiring> {
             ),
           )
         : false;
-    return NavShell(
+    final shell = NavShell(
       data: NavViewData(
         current: navPageForBranch(branch),
         workspace: NavWorkspaceData(
           mode: workspaceMode == StudioWorkspaceMode.text
               ? NavWorkspaceMode.text
               : NavWorkspaceMode.image,
-          textPage: textRailTarget(textSubPage),
+          textPage: textNavigationTarget(textSubPage),
           generatingText: generatingText,
           writingBusy: writingBusy,
         ),
@@ -526,5 +535,7 @@ class _NavWiringState extends ConsumerState<NavWiring> {
       ),
       child: widget.child,
     );
+    navigation.attach(shell.data, shell.actions);
+    return shell;
   }
 }

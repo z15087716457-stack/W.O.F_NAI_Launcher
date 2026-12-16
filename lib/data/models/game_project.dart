@@ -250,7 +250,7 @@ class GameProject {
   }
 }
 
-class GameScene {
+class GameScene implements WorkshopPage {
   GameScene({
     required this.id,
     required this.name,
@@ -350,9 +350,14 @@ class GameScene {
     ],
   );
 
+  @override
   final String id;
-  String name, body;
-  bool hidden, secretEnding;
+  @override
+  String name;
+  String body;
+  @override
+  bool hidden;
+  bool secretEnding;
   String? art, portrait, expression;
   final Map<GameTrack, String> sounds;
   final Map<String, String> clipNames;

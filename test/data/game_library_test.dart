@@ -33,6 +33,97 @@ void main() {
     library.close();
     await root.delete(recursive: true);
   });
+  test('RC5 manual order survives new files, folder moves and reopening', () {
+    final root = library.projectFiles(project);
+    final a = File('${root.path}/a.md')..writeAsStringSync('keep');
+    final z = File('${root.path}/z.md')..createSync();
+    final dir = Directory('${root.path}/files')..createSync();
+    final order = ProjectFileOrder(root);
+    order.place(a, root, 'a.md', anchor: 'files');
+    File('${root.path}/0.md').createSync();
+    List<String> names(Directory dir) => ProjectFileOrder(root)
+        .children(dir)
+        .map((x) => x.uri.pathSegments.where((s) => s.isNotEmpty).last)
+        .toList();
+    expect(names(root), ['a.md', 'files', 'z.md', '0.md']);
+    order.place(a, dir, 'a.md');
+    order.place(z, dir, 'z.md', anchor: 'a.md');
+    final newDir = order.place(dir, root, 'renamed') as Directory;
+    expect(names(newDir), ['z.md', 'a.md']);
+    final inside = File('${newDir.path}/a.md');
+    expect(
+      () => order.place(inside, newDir, 'z.md'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(
+      () => order.place(newDir, newDir, 'sub'),
+      throwsA(isA<FileSystemException>()),
+    );
+    order.place(inside, root, 'a.md', anchor: '0.md', after: true);
+    expect(names(root), ['renamed', '0.md', 'a.md']);
+    expect(a.readAsStringSync(), 'keep');
+  });
+  test(
+    'RC5 recoverable removal keeps published game, saves and private files',
+    () async {
+      final work = library.publishGame(project);
+      final stale = library.draft(project.id);
+      final dir = library.projectFiles(project);
+      final notes = File('${dir.path}/idea.md')..writeAsStringSync('A');
+      library.requestArt(
+        GameArtBrief(
+          project: project.id,
+          name: '潮',
+          role: ArtRole.cover,
+          width: 800,
+          height: 1200,
+        ),
+      );
+      project.title = 'two';
+      expect(library.saveDraft(project), isTrue);
+      expect(library.recycleDraft(stale), isFalse);
+      expect(library.recycleDraft(project), isTrue);
+      expect(library.findDraft(project.id), isNull);
+      expect(library.drafts(), isEmpty);
+      expect(library.recycledDrafts().single.title, 'two');
+      expect(library.artBriefs(), isEmpty);
+      expect(library.saveDraft(project), isFalse);
+      expect(library.publishedGame(work).title, '潮汐');
+      expect(library.isGameListed(project.id), isTrue);
+      final again = library.restoreDraft(project.id)!;
+      expect(again.revision, project.revision);
+      expect(library.artBriefs().single.name, '潮');
+      expect(notes.readAsStringSync(), 'A');
+      expect(library.recycledDrafts(), isEmpty);
+      expect(library.saveDraft(again), isTrue);
+    },
+  );
+  test(
+    'RC5 attachments seed private files once, leave manual edits intact',
+    () async {
+      final art = await library.storeArtwork(Uint8List.fromList([12, 13]));
+      final dir = library.projectFiles(project);
+      final file = File('${dir.path}/ref.md')..writeAsStringSync('new');
+      project.documents.addAll([
+        GameDocument('note', 'ref.md', text: 'original'),
+        GameDocument('pic', 'pic.png', art: art, text: 'scene'),
+      ]);
+      library.projectFiles(project);
+      expect(file.readAsStringSync(), 'new');
+      final copy = File('${dir.path}/ref (2).md');
+      expect(copy.readAsStringSync(), 'original');
+      copy.renameSync('${dir.path}/moved.md');
+      expect(File('${dir.path}/pic.png.md').readAsStringSync(), 'scene');
+      expect(File('${dir.path}/pic.png').readAsBytesSync(), [12, 13]);
+      Directory('${dir.path}/.trash').createSync();
+      expect(projectChildren(library.projectFiles(project)), hasLength(4));
+      expect(copy.existsSync(), isFalse);
+      expect(project.encode(), isNot(contains('original')));
+      expect(validProjectName('..'), isFalse);
+      expect(validProjectName(r'..oo.md'), isFalse);
+      expect(validProjectName('灯塔'), isTrue);
+    },
+  );
   test(
     'A18 plain cues round trip, scoped ones only read existing scenes and values',
     () {
@@ -377,6 +468,27 @@ void main() {
       expect(await library.artwork(original).readAsBytes(), bytes);
     },
   );
+  test('RC5 v11 upgrade backs up a draft and keeps its saved game', () {
+    final play = library.startGame(library.publishGame(project));
+    library.close();
+    final db = sqlite3.open('${root.path}/library.sqlite');
+    db.execute('DROP TABLE game_trash; PRAGMA user_version=11;');
+    db.dispose();
+    library = WorkLibraryService(root);
+    expect(library.recycleDraft(project), isTrue);
+    final backup = root.listSync().whereType<File>().singleWhere(
+      (file) => file.path.contains('library-v11-'),
+    );
+    final copy = sqlite3.open(backup.path, mode: OpenMode.readOnly);
+    expect(copy.userVersion, 11);
+    expect(copy.select('SELECT id FROM game_draft').single['id'], project.id);
+    copy.dispose();
+    library.close();
+    library = WorkLibraryService(root);
+    expect(library.resumeGame(play.id).head, play.head);
+    expect(library.recycledDrafts().single.id, project.id);
+    expect(library.restoreDraft(project.id)!.title, project.title);
+  });
   test('v3 saves and notes remain playable after the frame migration', () {
     final work = library.publishGame(project);
     final start = library.startGame(work);

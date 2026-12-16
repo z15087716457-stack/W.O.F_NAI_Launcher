@@ -4189,6 +4189,7 @@ class TextScenarioTemplate {
     required this.opening,
     this.adventureNotes = const TextAdventureNotes(),
     this.initialSuggestions = const [],
+    this.icon = '',
     this.supportedEngines = const [
       TextStoryEngine.officialNai,
       TextStoryEngine.thirdParty,
@@ -4221,7 +4222,12 @@ class TextScenarioTemplate {
   final String opening;
   final TextAdventureNotes adventureNotes;
   final List<TextAdventureSuggestion> initialSuggestions;
+  final String icon;
+
+  /// The first supported engine is the default. Older templates retain their order.
   final List<TextStoryEngine> supportedEngines;
+  TextStoryEngine get preferredEngine =>
+      supportedEngines.firstOrNull ?? TextStoryEngine.officialNai;
   final String boardBlueprint;
   final TextActionDeck? initialActionDeck;
   final List<String> alternateOpenings;
@@ -4260,6 +4266,7 @@ class TextScenarioTemplate {
     String? opening,
     TextAdventureNotes? adventureNotes,
     List<TextAdventureSuggestion>? initialSuggestions,
+    String? icon,
     List<TextStoryEngine>? supportedEngines,
     String? boardBlueprint,
     TextActionDeck? initialActionDeck,
@@ -4291,6 +4298,7 @@ class TextScenarioTemplate {
     opening: opening ?? this.opening,
     adventureNotes: adventureNotes ?? this.adventureNotes,
     initialSuggestions: initialSuggestions ?? this.initialSuggestions,
+    icon: icon ?? this.icon,
     supportedEngines: supportedEngines ?? this.supportedEngines,
     boardBlueprint: boardBlueprint ?? this.boardBlueprint,
     initialActionDeck: clearInitialActionDeck
@@ -4326,6 +4334,7 @@ class TextScenarioTemplate {
     'adventureNotes': adventureNotes.toJson(),
     if (initialSuggestions.isNotEmpty)
       'initialSuggestions': initialSuggestions.map((s) => s.toJson()).toList(),
+    if (icon.isNotEmpty) 'icon': icon,
     'supportedEngines': supportedEngines.map((e) => e.name).toList(),
     if (boardBlueprint.isNotEmpty) 'boardBlueprint': boardBlueprint,
     if (initialActionDeck != null && initialActionDeck!.isVisible)
@@ -4389,6 +4398,7 @@ class TextScenarioTemplate {
             .map(TextAdventureSuggestion.fromJson)
             .where((s) => s.text.isNotEmpty),
       ),
+      icon: json['icon'] is String ? json['icon'] as String : '',
       supportedEngines: List.unmodifiable(parsedEngines),
       boardBlueprint: (json['boardBlueprint'] as String?) ?? '',
       initialActionDeck: json['initialActionDeck'] is Map<String, dynamic>

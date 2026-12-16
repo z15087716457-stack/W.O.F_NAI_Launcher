@@ -65,6 +65,7 @@ void main() {
       final rp = story(game.id);
       library.indexAdventures([rp]);
       final card = library.list(WorkKind.adventure).single;
+      expect(library.isGameListed(game.id), isTrue);
       library.setFavorite(card.id, true);
       library.setGroup(card.id, '星光');
       library.setImprint(card.id, (
@@ -82,11 +83,13 @@ void main() {
       expect(library.publishedGame(open).notes, isEmpty);
       final play = library.startGame(open);
       library.setListed(card.id, false);
+      expect(library.isGameListed(game.id), isFalse);
       library.indexAdventures([rp]);
       expect(library.list(WorkKind.adventure), isEmpty);
       game.title = '灯塔';
       library.saveDraft(game);
       final latest = library.publishGame(game);
+      expect(library.isGameListed(game.id), isTrue);
       expect(latest.edition, 2);
       library.indexAdventures([rp]);
       library.indexAdventures([rp.copyWith(title: '原对话')]);

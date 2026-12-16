@@ -11,6 +11,7 @@ import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.da
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/creation_statistics/creation_view.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 
 import '../../helpers/studio_capture_fonts.dart';
 
@@ -203,18 +204,16 @@ void main() {
       theme: GeistTheme.dark,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (_, child) => RepaintBoundary(key: screen, child: child),
       home: Scaffold(
-        body: RepaintBoundary(
-          key: screen,
-          child: CreationView(
-            data: data,
-            today: today,
-            onRefresh: () {},
-            onExport: (name, bytes) async {
-              exported = bytes;
-              saved = name;
-            },
-          ),
+        body: CreationView(
+          data: data,
+          today: today,
+          onRefresh: () {},
+          onExport: (name, bytes) async {
+            exported = bytes;
+            saved = name;
+          },
         ),
       ),
     );
@@ -329,24 +328,71 @@ void main() {
       }
     }
     final l = AppLocalizations.of(tester.element(find.byType(CreationView)))!;
-    final report = CreationReport(
-      data,
-      today.year,
-      CreationTab.overview,
-      today: today,
-    );
-    await tester.runAsync(() async {
-      for (var i = 0; i < 3; i++) {
-        final png = await renderBookplate(report, l, i);
-        expect(ByteData.sublistView(png).getUint32(16), 1440);
-        expect(ByteData.sublistView(png).getUint32(20), 1920);
-        if (dest != null) {
-          await File(
-            '$dest/${i == 0 ? 'bookplate' : 'poster$i'}.png',
-          ).writeAsBytes(png);
-        }
+    await tester.tap(find.byTooltip(l.csPlate));
+    final dialog = find.byType(StudioDialogFrame);
+    final paper = find.descendant(of: dialog, matching: find.byType(RawImage));
+    final save = find.textContaining('1440 × 1920');
+    final themes = [l.csGold, l.csPaper, l.csBlue];
+    for (final (i, size) in const [
+      Size(1440, 960),
+      Size(620, 720),
+      Size(385, 600),
+    ].indexed) {
+      final scale = i == 1 ? 1.25 : 1.0;
+      tester.view.devicePixelRatio = scale;
+      tester.view.physicalSize = size * scale;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      for (final name in themes) {
+        expect(find.text(name).hitTestable(), findsOneWidget);
       }
-    });
+      await tester.tap(find.text(themes[i]));
+      await tester.pump();
+      for (var n = 0; n < 150; n++) {
+        if (paper.evaluate().isNotEmpty &&
+            tester.widget<RawImage>(paper).image != null) {
+          break;
+        }
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 16)),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(tester.widget<RawImage>(paper).image, isNotNull);
+      final rect = tester.getRect(paper);
+      expect(rect.width / rect.height, closeTo(.75, .001));
+      expect(
+        rect.bottom,
+        lessThan(tester.getTopLeft(find.text(themes.first)).dy),
+      );
+      expect(
+        tester.getBottomLeft(find.text(themes.last)).dy,
+        lessThan(tester.getTopLeft(save).dy),
+      );
+      await tester.pumpAndSettle();
+      await capture('preview-$i');
+      await tester.tap(save);
+      await tester.pump();
+      expect(saved, endsWith('-${themes[i]}.png'));
+      final header = ByteData.sublistView(exported as Uint8List);
+      expect(header.getUint32(16), 1440);
+      expect(header.getUint32(20), 1920);
+      if (dest != null) {
+        await tester.runAsync(
+          () => File(
+            '$dest/${i == 0 ? 'bookplate' : 'poster$i'}.png',
+          ).writeAsBytes(exported),
+        );
+      }
+    }
+    tester.view.physicalSize = const Size(510, 390);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(themes.last));
+    await tester.pumpAndSettle();
+    expect(find.text(themes.last).hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
     tester.platformDispatcher.textScaleFactorTestValue = 1.2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(studio('en'));

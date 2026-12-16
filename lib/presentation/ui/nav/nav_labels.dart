@@ -54,7 +54,6 @@ extension NavTextPageLook on NavTextPage {
     NavTextPage.novels => Icons.auto_stories_outlined,
     NavTextPage.characters => Icons.people_outline,
     NavTextPage.lorebook => Icons.public_outlined,
-    NavTextPage.presets => Icons.tune_outlined,
     NavTextPage.statistics => StudioIcons.statistics,
   };
 
@@ -67,7 +66,6 @@ extension NavTextPageLook on NavTextPage {
       NavTextPage.novels => l.wlBooks,
       NavTextPage.characters => l.wlCharacters,
       NavTextPage.lorebook => l.gwAssets,
-      NavTextPage.presets => l.navShell_text_presets,
       NavTextPage.statistics => l.csTitle,
     };
   }

@@ -10,6 +10,7 @@ import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.da
 import 'package:nai_launcher/data/services/work_library_service.dart';
 import 'package:nai_launcher/data/services/writing_studio_service.dart';
 import 'package:nai_launcher/presentation/providers/work_library_provider.dart';
+import 'package:nai_launcher/presentation/providers/studio_navigation.dart';
 import 'package:nai_launcher/presentation/providers/writing_studio/writing_studio_provider.dart';
 import 'package:nai_launcher/core/krita/krita_bridge_server.dart';
 import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
@@ -38,6 +39,7 @@ extension _Next<T> on StreamIterator<T> {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
   late AgentWorkspaceStore store;
   late NaiAgentWorkspaceController controller;
@@ -650,6 +652,250 @@ void main() {
   }
 
   test(
+    'a single global CLI session writes a book, builds a game, rehearses and returns to images',
+    () async {
+      Future<Map> call(String name, [Map? args]) =>
+          projectCli(studioTarget, name, args);
+      final nav = container.read(studioNavigationProvider);
+      final opened = <String>[];
+      for (final page in [
+        'text.writing',
+        'text.workshop',
+        'image.generation',
+      ]) {
+        nav.pages[page] = () => opened.add(page);
+      }
+      final library = container.read(workLibraryProvider);
+      final sibling = GameProject.blank('旁边的草稿');
+      library.saveDraft(sibling);
+      final original = controller.selectedWorkspace!.id;
+      final initial = await call('studio_workbench');
+      expect(controller.selectedWorkspace!.id, original);
+      expect(
+        controller.workspaces.where((w) => w.id == studioTarget.id),
+        hasLength(1),
+      );
+      expect(initial['pages'], contains('text.workshop'));
+      expect(initial.keys, unorderedEquals(['page', 'pages', 'sections']));
+      Future<Map> list(String section) =>
+          call('studio_workbench', {'section': section});
+      expect((await list('games'))['games'].single['project_id'], sibling.id);
+      expect((await list('library'))['library'], isEmpty);
+      expect((await list('unknown'))['code'], 'invalid_args');
+      for (final bad in [
+        {'action': 'open', 'page': 'text.workshop', 'project_id': 'missing'},
+        {
+          'action': 'open',
+          'page': 'image.generation',
+          'project_id': sibling.id,
+        },
+        {'action': 'create', 'kind': 'writing', 'name': r'..\test'},
+      ]) {
+        expect((await call('studio_workbench', bad))['code'], 'invalid_args');
+      }
+      final writing = await call('studio_workbench', {
+        'action': 'create',
+        'kind': 'writing',
+        'name': '灯塔',
+      });
+      final author = {'project_id': writing['project_id']};
+      final book = await call('studio_workbench', {
+        'action': 'create',
+        'kind': 'book',
+        'name': '长夜',
+        ...author,
+      });
+      expect(book['active_book'], '长夜', reason: book.toString());
+      final selected = {...author, 'active_book': '长夜'};
+      expect((await call('novel_status', selected))['ok'], true);
+      final chapter = {...selected, 'path': '正文/长夜/01_夜航.md'};
+      final written = await call('novel_write_file', {
+        ...chapter,
+        'content': '最后一盏灯熄灭了。',
+      });
+      expect(written['ok'], true, reason: written.toString());
+      final read = await call('novel_read_lines', chapter);
+      expect(read['text'], contains('最后一盏灯'));
+      final game = await call('studio_workbench', {
+        'action': 'create',
+        'kind': 'game',
+        'name': '灯塔来信',
+      });
+      final target = {'project_id': game['project_id']};
+      final before = await call('game_read', target);
+      expect(before['revision'], game['revision']);
+      final edit = {
+        ...target,
+        'revision': before['revision'],
+        'reason': '添加开局与两个选择',
+        'ops': [
+          {'path': '/entry', 'value': 'pier'},
+          {
+            'path': '/scenes',
+            'value': [
+              {
+                'id': 'pier',
+                'title': '码头',
+                'body': read['text'],
+                'choices': [
+                  {'label': '点灯', 'target': 'lit'},
+                  {'label': '等待', 'target': 'dark'},
+                ],
+              },
+              {'id': 'lit', 'title': '归来', 'body': '船靠岸了。', 'choices': []},
+              {'id': 'dark', 'title': '黎明', 'body': '雾散了。', 'choices': []},
+            ],
+          },
+        ],
+      };
+      expect((await call('game_edit', edit))['playable'], true);
+      final check = await call('game_check', target);
+      expect(check['blockers'], isEmpty);
+      expect(check['endings'], hasLength(2));
+      for (final (index, end) in ['lit', 'dark'].indexed) {
+        final trial = await call('game_trial', {
+          ...target,
+          'steps': [
+            {'id': '$index'},
+          ],
+        });
+        expect(trial['node'], end);
+      }
+      expect(library.trials(game['project_id']), isEmpty);
+      expect(library.draft(sibling.id).scenes, isEmpty);
+      expect((await call('game_edit', edit))['code'], 'conflict');
+      expect((await call('game_read'))['code'], 'invalid_args');
+      expect(
+        (await call('game_trial', {...target, 'mode': 'blind'}))['code'],
+        'disabled',
+      );
+      expect(opened, isEmpty);
+      await call('studio_workbench', {
+        'action': 'open',
+        'page': 'text.workshop',
+        ...target,
+      });
+      expect(container.read(gameProjectIdProvider), game['project_id']);
+      await call('studio_workbench', {
+        'action': 'open',
+        'page': 'text.writing',
+        ...author,
+        'active_book': '',
+      });
+      expect(
+        (await call('novel_read_lines', chapter))['code'],
+        'target_changed',
+      );
+      await call('studio_workbench', {
+        'action': 'open',
+        'page': 'image.generation',
+      });
+      expect(opened, ['text.workshop', 'text.writing', 'image.generation']);
+      expect((await call('studio_context'))['native'], true);
+      expect((await list('games'))['games'], hasLength(2));
+      final inventory = await list('writing');
+      expect(inventory, isNot(contains('games')));
+      expect(inventory['selection']['active_book'], '');
+      expect(inventory['selection']['books'], contains('长夜'));
+      final reopen = {'action': 'open', 'page': 'text.writing', ...selected};
+      expect(
+        (await call('studio_workbench', {
+          ...reopen,
+          'active_book': '未知作品',
+        }))['code'],
+        'invalid_args',
+      );
+      expect(opened.last, 'image.generation');
+      expect((await call('studio_workbench', reopen))['active_book'], '长夜');
+      expect((await call('novel_read_lines', chapter))['text'], read['text']);
+      final tasks = controller.heldRuntimes.where(
+        (r) => r.external?.project == studioTarget,
+      );
+      expect(tasks, hasLength(1));
+      expect(tasks.single.workspace.id, studioTarget.id);
+      expect(
+        (await store.listChats(
+          original,
+        )).where((chat) => chat.id == tasks.single.chat.id),
+        isEmpty,
+      );
+      expect(
+        tasks.single.external!.calls.map((c) => c.name),
+        containsAll(['game_edit', 'novel_write_file', 'studio_context']),
+      );
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test('global permissions and target boundaries survive reconnects', () async {
+    final wrong = await request('call', {
+      'name': 'studio_workbench',
+      'arguments': {},
+    });
+    expect(wrong['code'], 'unknown_tool');
+    final wrongHome = await request('session', {
+      'project': studioTarget.toJson(),
+      'workspace_id': controller.selectedWorkspace!.id,
+    });
+    expect(wrongHome['code'], 'target_changed');
+    final opened = await request('session', {'project': studioTarget.toJson()});
+    sessionId = opened['result']['session_id'];
+    expect(opened['result']['workspace_id'], 'studio');
+    expect(opened['result'], isNot(contains('guidance')));
+    expect(
+      opened['result']['tools'],
+      containsAll([
+        'studio_context',
+        'game_read',
+        'novel_status',
+        'studio_workbench',
+      ]),
+    );
+    expect(
+      (await request('session', {
+        'session_id': sessionId,
+        'workspace_id': 'studio',
+      }))['code'],
+      'target_changed',
+    );
+    expect(
+      (await request('skills'))['result']['skills'].single['key'],
+      'builtin/test',
+    );
+    await store.patchSettings({'permissionMode': 'readonly'});
+    Future<Map> run(Map args) =>
+        request('call', {'name': 'studio_workbench', 'arguments': args});
+    expect(
+      (await run({'section': 'games'}))['result']['details']['games'],
+      isEmpty,
+    );
+    final create = {'action': 'create', 'kind': 'game', 'name': '航线'};
+    expect((await run(create))['result']['details']['code'], 'readonly');
+    expect(
+      (await run({
+        'action': 'open',
+        'page': 'text.workshop',
+      }))['result']['details']['code'],
+      'readonly',
+    );
+    expect(
+      (await request('call', {
+        'name': 'generation_run',
+        'arguments': {},
+      }))['code'],
+      'external_generation_disabled',
+    );
+    await store.patchSettings({'permissionMode': 'ask'});
+    final result = run(create);
+    final questions = container.read(naiAgentQuestionsProvider);
+    await until(() => questions.forChat(sessionId).isNotEmpty);
+    final gate = questions.forChat(sessionId).single;
+    questions.answer(gate.id, {'approve': gate.questions.single.options.last});
+    expect((await result)['result']['details']['code'], 'denied');
+    expect(container.read(workLibraryProvider).drafts(), isEmpty);
+  });
+
+  test(
     'project CLI checks the active book and queues changes for review',
     () async {
       final service = container.read(writingStudioServiceProvider);
@@ -961,96 +1207,151 @@ void main() {
       }
     },
   );
-  test(
-    'real stdio MCP reaches authenticated native card persistence without Pi',
-    () async {
-      final process = await Process.start(agentTestNode, [
-        File('tool/nai_agent/external-mcp.mjs').absolute.path,
-        '--client',
-        'CLI test',
-        '--discovery',
-        server.discoveryFile.path,
-      ]);
-      final lines = StreamIterator(
-        process.stdout.transform(utf8.decoder).transform(const LineSplitter()),
-      );
-      final errors = process.stderr.transform(utf8.decoder).join();
-      Future<Map> rpc(int id, String method, [Map args = const {}]) async {
-        process.stdin.writeln(
-          jsonEncode({
-            'jsonrpc': '2.0',
-            'id': id,
-            'method': method,
-            'params': args,
-          }),
-        );
-        return jsonDecode(await lines.next.timeout(const Duration(seconds: 20)))
-            as Map;
-      }
+  for (final global in [false, true]) {
+    test(
+      'real stdio MCP reaches authenticated native card persistence without Pi (global: $global)',
+      () async {
+        final process = await Process.start(agentTestNode, [
+          File('tool/nai_agent/external-mcp.mjs').absolute.path,
+          '--client',
+          'CLI test',
+          '--discovery',
+          server.discoveryFile.path,
+          if (global) ...['--target', 'studio'],
+        ]);
+        Map<String, dynamic> business(String name, Map args) {
+          final call = {'name': name, 'arguments': args};
+          return global ? {'name': 'studio_call', 'arguments': call} : call;
+        }
 
-      try {
-        final init = await rpc(1, 'initialize');
-        expect(init['result']['capabilities']['tools'], isNotNull);
-        expect(init['result']['instructions'], contains('studio_session'));
-        expect(init['result']['instructions'], contains('builtin/test'));
-        final list = await rpc(2, 'tools/list');
-        final tools = list['result']['tools'] as List;
-        expect(tools, hasLength(26));
-        expect(
-          tools.map((tool) => tool['name']),
-          isNot(contains('generation_run')),
+        final lines = StreamIterator(
+          process.stdout
+              .transform(utf8.decoder)
+              .transform(const LineSplitter()),
         );
-        expect(tools.map((tool) => tool['name']), contains('online_gallery'));
-        final card = await rpc(3, 'tools/call', {
-          'name': 'prompt_set',
-          'arguments': promptSetInput(),
-        });
-        expect(card['result']['isError'], isNot(true));
-        expect(card['result']['details']['set_id'], isNotEmpty);
-        final external = controller.heldRuntimes.firstWhere(
-          (r) => r.chat.externalClient == 'CLI test',
-        );
-        expect(external.client, isNull);
-        expect(external.external!.calls, hasLength(1));
-        final inventory = await rpc(4, 'resources/list');
-        expect(inventory['result']['resources'], hasLength(1));
-        final skill = await rpc(5, 'resources/read', {
-          'uri': 'nai-skill:///builtin%2Ftest?path=reference.md',
-        });
-        expect(skill['result']['contents'][0]['text'], 'Reference text');
-        slow = (args, token) async {
-          await token.whenCancelled;
-          token.check();
-          return {};
-        };
-        process.stdin.writeln(
-          jsonEncode({
-            'jsonrpc': '2.0',
-            'id': 6,
-            'method': 'tools/call',
-            'params': {'name': 'settings_update', 'arguments': {}},
-          }),
-        );
-        await until(() => executed == 2);
-        process.stdin.writeln(
-          jsonEncode({
-            'jsonrpc': '2.0',
-            'method': 'notifications/cancelled',
-            'params': {'requestId': 6},
-          }),
-        );
-        final cancelled =
-            jsonDecode(await lines.next.timeout(const Duration(seconds: 10)))
-                as Map;
-        expect(cancelled['id'], 6);
-        expect(cancelled['result']['isError'], isTrue);
-        expect(cancelled['result']['details']['code'], 'cancelled');
-      } finally {
-        await process.stdin.close();
-        await process.exitCode.timeout(const Duration(seconds: 10));
-        await lines.cancel();
-        expect(await errors, isEmpty);
-      }
-    },
-  );
+        final errors = process.stderr.transform(utf8.decoder).join();
+        Future<Map> rpc(int id, String method, [Map args = const {}]) async {
+          process.stdin.writeln(
+            jsonEncode({
+              'jsonrpc': '2.0',
+              'id': id,
+              'method': method,
+              'params': args,
+            }),
+          );
+          return jsonDecode(
+                await lines.next.timeout(const Duration(seconds: 20)),
+              )
+              as Map;
+        }
+
+        try {
+          final init = await rpc(1, 'initialize');
+          expect(init['result']['capabilities']['tools'], isNotNull);
+          expect(init['result']['instructions'], contains('studio_session'));
+          expect(
+            init['result']['instructions'],
+            global ? isNot(contains('builtin/test')) : contains('builtin/test'),
+          );
+          final list = await rpc(2, 'tools/list');
+          final tools = list['result']['tools'] as List;
+          expect(tools, hasLength(global ? 4 : 26));
+          if (global) {
+            expect(
+              init['result']['instructions'],
+              contains('studio_workbench'),
+            );
+            final create = await rpc(7, 'tools/call', {
+              'name': 'studio_workbench',
+              'arguments': {'action': 'create', 'kind': 'game', 'name': '星光码头'},
+            });
+            final read = await rpc(
+              8,
+              'tools/call',
+              business('game_read', {
+                'project_id': create['result']['details']['project_id'],
+              }),
+            );
+            final skills = await rpc(
+              9,
+              'tools/call',
+              business('studio_skills', {}),
+            );
+            expect(
+              skills['result']['content'].single['text'],
+              contains('builtin/test'),
+            );
+            expect(read['result']['isError'], isNot(true));
+            expect(
+              read['result']['details']['revision'],
+              create['result']['details']['revision'],
+            );
+          }
+          expect(
+            tools.map((tool) => tool['name']),
+            isNot(contains('generation_run')),
+          );
+          expect(
+            tools.map((tool) => tool['name']),
+            contains(global ? 'studio_call' : 'online_gallery'),
+          );
+          final card = await rpc(
+            3,
+            'tools/call',
+            business('prompt_set', promptSetInput()),
+          );
+          expect(card['result']['isError'], isNot(true));
+          expect(card['result']['details']['set_id'], isNotEmpty);
+          final external = controller.heldRuntimes.firstWhere(
+            (r) => r.chat.externalClient == 'CLI test',
+          );
+          expect(external.client, isNull);
+          expect(external.external!.calls, hasLength(global ? 3 : 1));
+          final inventory = await rpc(4, 'resources/list');
+          expect(inventory['result']['resources'], hasLength(global ? 6 : 1));
+          final skill = await rpc(5, 'resources/read', {
+            'uri': global
+                ? 'studio://guide/game'
+                : 'nai-skill:///builtin%2Ftest?path=reference.md',
+          });
+          expect(
+            skill['result']['contents'][0]['text'],
+            global ? contains('game_edit') : 'Reference text',
+          );
+          slow = (args, token) async {
+            await token.whenCancelled;
+            token.check();
+            return {};
+          };
+          process.stdin.writeln(
+            jsonEncode({
+              'jsonrpc': '2.0',
+              'id': 6,
+              'method': 'tools/call',
+              'params': business('settings_update', {}),
+            }),
+          );
+          await until(() => executed == 2);
+          process.stdin.writeln(
+            jsonEncode({
+              'jsonrpc': '2.0',
+              'method': 'notifications/cancelled',
+              'params': {'requestId': 6},
+            }),
+          );
+          final cancelled =
+              jsonDecode(await lines.next.timeout(const Duration(seconds: 10)))
+                  as Map;
+          expect(cancelled['id'], 6);
+          expect(cancelled['result']['isError'], isTrue);
+          expect(cancelled['result']['details']['code'], 'cancelled');
+        } finally {
+          await process.stdin.close();
+          await process.exitCode.timeout(const Duration(seconds: 10));
+          await lines.cancel();
+          expect(await errors, isEmpty);
+        }
+      },
+    );
+  }
 }

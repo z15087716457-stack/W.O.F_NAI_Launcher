@@ -394,7 +394,12 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     String summary = '',
   }) async {
     await ready;
-    final workspace = await store.getWorkspace(workspaceId);
+    final workspace = project == studioTarget && sessionId == null
+        ? await store.studioWorkspace()
+        : await store.getWorkspace(workspaceId);
+    if (!workspaces.any((w) => w.id == workspace.id)) {
+      workspaces = [...workspaces, workspace];
+    }
     final AgentChat chat;
     if (sessionId == null) {
       chat = await store.createChat(

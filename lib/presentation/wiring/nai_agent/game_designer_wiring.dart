@@ -82,7 +82,7 @@ final gameDesignerControllerProvider =
             modelId: settings.modelId,
             workspaceId: workspace.id,
             chatId: chat.id,
-            workspace: workspace.directory,
+            workspace: library.projectFiles(library.draft(id)),
             data: workspace.agentDirectory,
             sessionDirectory: workspace.sessions,
             sessionFile: resume,

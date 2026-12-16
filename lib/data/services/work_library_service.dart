@@ -12,6 +12,7 @@ import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/utils/image_share_sanitizer.dart';
+import '../../core/utils/project_files.dart';
 import '../models/creation_statistics.dart' show GameTurn;
 import '../models/game_package.dart';
 import '../models/game_project.dart';
@@ -20,7 +21,10 @@ import '../models/work_library.dart';
 import '../models/writing_studio/writing_studio_models.dart';
 import 'writing_studio_service.dart';
 
+export '../../core/utils/project_files.dart';
+
 part 'game_library.dart';
+part 'workshop_files.dart';
 part 'game_exchange.dart';
 part 'art_library.dart';
 part 'trial_library.dart';
@@ -34,7 +38,7 @@ class WorkLibraryService {
     directory.createSync(recursive: true);
     _db = sqlite3.open(p.join(directory.path, 'library.sqlite'));
     _db.execute('PRAGMA foreign_keys=ON');
-    const latest = 11;
+    const latest = 12;
     final from = _db.userVersion;
     if (from > latest) {
       _db.dispose();
@@ -166,6 +170,14 @@ class WorkLibraryService {
         ALTER TABLE visit ADD COLUMN recorded INTEGER;
         PRAGMA user_version=11;
       '''),
+      );
+    }
+    if (_db.userVersion == 11) {
+      _transaction(
+        () => _db.execute("""
+        CREATE TABLE IF NOT EXISTS game_trash(id TEXT PRIMARY KEY REFERENCES game_draft(id) ON DELETE CASCADE, removed INTEGER NOT NULL);
+        PRAGMA user_version=12;
+      """),
       );
     }
   }

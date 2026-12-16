@@ -67,9 +67,9 @@ Optional /world for characters or setting: {entries:[{id,name,category,content,k
 Optional /direction for standard RP: {style:scripted|guided|free,requireModel?:bool,brief:string,endings:string[],openEnd:bool,plan:string,cues:{trigger:[visible observation,...]}}. Only the director sees plan. For limited events use {lines:string[],scene?:sceneId,conditions?:[{stat,min?,max?}],witnesses?:string} in place of a cue's string list. Use existing local numeric stats only. All bounds must hold on the current branch. Never write state from a cue. Name only direct witnesses and list only observations safe for the GM. Trigger matches a substring of player input once per branch. Empty endings with openEnd=false means no ending. A player must allow additional director requests.
 Native mode: scenes and panels are arrays of {id,title,body,choices:[{label,target,rule?,command?,batch?,quick?,autoAt?}],fields?:statIds,art?,portrait?,expression?,sounds?:{music?,atmosphere?,effect?,voice?},narrate?:bool,secretEnding?:bool}. A secret ending hides the ending count from players until reached. Use existing artwork hashes and uploaded audio IDs only. music and atmosphere loop. narrate reads body with the local system voice if no recorded voice was provided. Set entry to a scene id. Panels can use target:"" to stay. Each panel may have mark:panel|device|journal|box|clock|map|actor, visibleIn:[scene IDs] (empty for all), and control:statId for an adjustable slider. Bind only visible stats with min, max and positive step. Stats: {id,name,initial,min?,max?,precision?,step?,hidden?,allowBranch?}. Only with explicit author approval set allowBranch:true for a visible stat to allow player-approved extensions to read and change it on one route. Rule: {minutes?,effects:[{stat,min?,max?,set?,delta?,die?}]}. Reuse one choice across the button, quick:true (action box), command (an exact phrase for the player and GM), and autoAt (absolute minute for a one-shot, zero-time action that stays here). Set batch:true only for additive deltas without dice or assignment. Use game_trial steps [{id:"0",quantity:1}] for zero-based choices (scene then visible panels) or {id:"dial:<panel id>",fields:{value:"7"}}. These are offline simulations.
 game_trial without mode is disposable. Use mode:"start" with goal, steps and pause:true to leave a trial for the author. Use mode:"read" with trial ID for the pinned scene, controls, issues and steps. Continue only if owner is designer, respecting the goal. mode:"pause" yields control. For feedback use mode:"replay" with trial and zero-based issue to create a new independent copy and check blocked before reporting. Never silently switch versions or assume a skipped route is unreachable. For local samples use mode:"batch", runs, limit and a seed. Supply a plan in steps, or choose strategy first, random or explore. Report visited, blocked and untested separately. Only on explicit author request and with extraRequests available use mode:"blind" for isolated text-only first impressions, one request per step.
-Custom mode: set /program to {settings:{},initial:{},player:string[],editors:[{id,title,code:string[],hidden?:bool}]}. An editor and player are JS function bodies as arrays of lines. Do not combine native scenes, panels or stats with a custom player. Pages share settings. Editor state is draft settings. Player state starts at initial, settings is read-only configuration. State is JSON. Runs are synchronous in disposable offline workers without DOM. action===null means return HTML text. Embed CSS, tables, inline SVG, PNG/JPEG/WebP data images, forms and buttons with data-action. Variables dark, escape(text), state, settings, action. No scripts, external assets, event handlers or file access. Use theme variables --ink, --muted, --line, --gold, --surface.
+Custom mode: set /program to {settings:{},initial:{},player:string[],editors:[{id,title,code:string[],hidden?:bool,icon?:string,badge?:string}]}. Use a distinct editor icon (file, journal, backpack, mail, map, actor, clock, art, box, table, graph, list, book, dice, star, spark, tag, heart, globe, layers), optional corner badge (star, plus, check, pin, clock, lock). An editor and player are JS function bodies as arrays of lines. Do not combine native scenes, panels or stats with a custom player. Pages share settings. Editor state is draft settings. Player state starts at initial, settings is read-only configuration. State is JSON. Runs are synchronous in disposable offline workers without DOM. action===null means return HTML text. Embed CSS, tables, inline SVG, PNG/JPEG/WebP data images, forms and buttons with data-action. Variables dark, escape(text), state, settings, action. No scripts, external assets, event handlers or file access. Use theme variables --ink, --muted, --line, --gold, --surface.
 Action input is {id,fields} from a button's nearest form, values strings except checkbox booleans. Validate an action, return {label,state} with complete new state, or {error:reason}. Do not depend on globals. Trial steps use the same action ids and fields. Verify alternate branches and rejected inputs. Prefer stable IDs over array position. If this is a branch extension, state.summary is a concise public receipt for the GM. Never include hidden information there.
-Notes and documents (array of {id,path,text}) are private author materials. Use data-action buttons for operations. Returning {view:{...}} only changes transient presentation, such as a filter or a tab, and does not count as a turn. Use the view variable to read it. A state-changing action can also supply view. Store art:<hash> strings in settings and use them as img src. In an editor only, a button with data-picture and data-action will ask the user for a local picture and supply action.picture. Never inline author materials in the player.
+Use the projectFiles directory from overview for shared private author files. Leave sessions, configuration and hidden folders alone. Notes and original attachment snapshots in documents (array of {id,path,text}) are private author materials. Use data-action buttons for operations. Returning {view:{...}} only changes transient presentation, such as a filter or a tab, and does not count as a turn. Use the view variable to read it. A state-changing action can also supply view. Store art:<hash> strings in settings and use them as img src. In an editor only, a button with data-picture and data-action will ask the user for a local picture and supply action.picture. Never inline author materials in the player.
 Only edit the author's documents on explicit request. memory is your private project handoff. No secrets in settings, code or visible pages.''';
 
   Future<ProgramState> execute(
@@ -79,7 +79,13 @@ Only edit the author's documents on explicit request. memory is your private pro
   ) async {
     cancellation.check();
     buffer.flush(id);
-    final project = library.draft(id);
+    final project = library.findDraft(id);
+    if (project == null) {
+      throw const NaiAgentToolError(
+        'target_changed',
+        'Project unavailable. Reopen it in Game Workshop.',
+      );
+    }
     if (name == 'game_art' ||
         name == 'game_edit' ||
         name == 'game_undo' ||
@@ -211,6 +217,7 @@ Only edit the author's documents on explicit request. memory is your private pro
             },
           'focus': buffer.active?.focus(id),
           'memory': p.memory,
+          'projectFiles': library.projectFiles(p).path,
           'notesLength': p.notes.length,
           if (p.world != null) 'worldEntries': p.world!.entries.length,
           'art': [for (final job in library.artBriefs(id)) job.brief],
@@ -234,7 +241,13 @@ Only edit the author's documents on explicit request. memory is your private pro
           'editors': [
             if (p.program != null)
               for (final e in p.program!.editors)
-                {'id': e.id, 'title': e.title, 'hidden': e.hidden},
+                {
+                  'id': e.id,
+                  'title': e.title,
+                  'icon': e.icon,
+                  'badge': e.badge,
+                  'hidden': e.hidden,
+                },
           ],
           if (last != null)
             'authorChanges': p.changesSince(last.after).toList(),

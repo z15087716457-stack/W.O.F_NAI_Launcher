@@ -9,6 +9,100 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get gwHiddenPages => '非表示のページ';
+
+  @override
+  String get gwIconPick => 'アイコンを変更';
+
+  @override
+  String get gwPageIcon => 'ページアイコン';
+
+  @override
+  String get gwBadgePick => '右下のバッジ';
+
+  @override
+  String get gwDropPage => '制作ページを削除';
+
+  @override
+  String get gwDropPageNote => 'この制作画面のみを削除します。共有設定、素材、ゲームの動作、公開済みの版は保持されます。';
+
+  @override
+  String get gwDropProject => 'プロジェクトを削除';
+
+  @override
+  String get gwDropProjectNote =>
+      '工房のごみ箱に移します。ファイルとデザイナーの会話も復元できます。ライブラリの作品、セーブ、世界線、共有素材に影響はありません。';
+
+  @override
+  String get gwTrashBin => '工房のごみ箱';
+
+  @override
+  String get gwMoveBin => 'ごみ箱に移動';
+
+  @override
+  String get gwProjectFiles => 'プロジェクトファイル';
+
+  @override
+  String get gwFileClash => '外部で変更されました。別名保存または再読み込みしてください。';
+
+  @override
+  String get gwCopyFile => '別名保存';
+
+  @override
+  String get gwReloadFile => '再読み込み';
+
+  @override
+  String get gwFileRemoved => 'プロジェクトの .trash に移動します。ディスクから復元できます。';
+
+  @override
+  String get gwAddMd => 'Markdown を作成';
+
+  @override
+  String get gwMemo => 'セーブメモ';
+
+  @override
+  String get gwEmptyEditor => '空白のページ';
+
+  @override
+  String get gwFormEditor => '入力フォーム';
+
+  @override
+  String get gwCardsEditor => '画像付きリスト';
+
+  @override
+  String get gwGridEditor => 'データ表';
+
+  @override
+  String get gwGraphEditor => '関係図';
+
+  @override
+  String get gwMediaEditor => '素材ギャラリー';
+
+  @override
+  String get gwNewBinding => '新規データ';
+
+  @override
+  String get gwBindExisting => '既存データと連携';
+
+  @override
+  String get gwSourceField => 'データソース';
+
+  @override
+  String get gwFieldKey => '項目名';
+
+  @override
+  String get gwFieldValue => '内容';
+
+  @override
+  String get gwFileImport => 'ファイルを読み込む';
+
+  @override
+  String get gwSplitTip => 'ドラッグで高さを調整、ダブルクリックでリセット';
+
+  @override
+  String get gwConflictName => '無効または重複した名前';
+
+  @override
   String get gwRules => 'ゲームルール';
 
   @override
@@ -328,7 +422,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gwConceal => '再び隠す';
 
   @override
-  String get gwOnDemand => '資料は必要に応じて読み込み';
+  String get gwOnDemand => '資料は読み込まれたときだけコンテキストを使用します。';
 
   @override
   String get gwEntryHint => '資料をもとに遊べる導入を作成してください。';
@@ -1853,6 +1947,174 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rpCastHint => 'アイコンと立ち絵を設定したキャラクターや小道具を、複数の物語で使えます。';
 
   @override
+  String get rpChooseOpening => '開始設定を選ぶ';
+
+  @override
+  String get rpFreeStart => '自由に開始';
+
+  @override
+  String get rpOpenings => '開始テンプレート';
+
+  @override
+  String get rpLocalPreset => '今回のプリセット';
+
+  @override
+  String get rpAdjusted => '調整済み';
+
+  @override
+  String get rpNewOpening => '開始設定を作成';
+
+  @override
+  String get rpEditOpening => '開始設定を編集';
+
+  @override
+  String get rpOpeningIcon => '開始アイコン';
+
+  @override
+  String get rpOpeningName => '開始設定の名前';
+
+  @override
+  String get rpOpeningNameHint => '名前を入力';
+
+  @override
+  String get rpOpeningNai => 'NovelAI 公式テキストモデル';
+
+  @override
+  String get rpOpeningPi => '外部テキストモデル';
+
+  @override
+  String get rpOpeningFill => '冒険から入力';
+
+  @override
+  String get rpGreeting => '冒頭文';
+
+  @override
+  String get rpGreetingHint => '最初の場面を入力。空欄ならプレイヤーが自由に始められます…';
+
+  @override
+  String get rpGreetingCopy => '冒頭文を複製';
+
+  @override
+  String get rpGreetingRemove => 'この冒頭文を削除しますか？';
+
+  @override
+  String get rpMoreSettings => 'その他の設定';
+
+  @override
+  String get rpInitialState => '初期状態';
+
+  @override
+  String get rpStartLocation => '開始地点';
+
+  @override
+  String get rpStartPanel => 'ステータスパネル';
+
+  @override
+  String get rpStartNote => '作者メモ';
+
+  @override
+  String get rpStartGenre => 'ジャンル';
+
+  @override
+  String get rpStartTags => 'タグ';
+
+  @override
+  String get rpStartLocationHint => 'どこから始めますか？';
+
+  @override
+  String get rpStartItemsHint => '読点またはコンマで区切ります';
+
+  @override
+  String get rpStartMemoryHint => 'モデルに覚えておいてほしいこと';
+
+  @override
+  String get rpStartNoteHint => '視点、口調、物語のテンポ';
+
+  @override
+  String get rpGuidance => 'メモリーとガイド';
+
+  @override
+  String get rpTemplateInfo => 'テンプレート情報';
+
+  @override
+  String get rpBothEngines => '開始時にエンジンを選択可能にする';
+
+  @override
+  String get rpSaveUse => '保存して使用';
+
+  @override
+  String get rpExistingUnchanged => '既存のセーブには影響しません';
+
+  @override
+  String get rpIconSlate => 'カチンコ';
+
+  @override
+  String get rpIconMoon => '月夜';
+
+  @override
+  String get rpIconTower => '高層ビル';
+
+  @override
+  String get rpIconMail => '手紙';
+
+  @override
+  String get rpIconKey => '鍵';
+
+  @override
+  String get rpIconSail => '帆船';
+
+  @override
+  String get rpIconCompass => '羅針盤';
+
+  @override
+  String get rpIconLamp => 'ランタン';
+
+  @override
+  String get rpIconTrain => '列車';
+
+  @override
+  String get rpIconCoffee => 'コーヒー';
+
+  @override
+  String get rpIconWorld => '世界';
+
+  @override
+  String get rpIconMountain => '山々';
+
+  @override
+  String get rpIconShop => '店';
+
+  @override
+  String get rpIconSpark => '星明かり';
+
+  @override
+  String get rpIconHeart => '願い';
+
+  @override
+  String get rpIconBook => '本';
+
+  @override
+  String get rpSaveCopy => 'プリセットとして保存';
+
+  @override
+  String get rpEditOpeningHint => '変更は新しく開始したゲームにのみ適用されます。';
+
+  @override
+  String get rpAddGreeting => '挨拶を追加';
+
+  @override
+  String get rpDefaultGreeting => '最初の挨拶';
+
+  @override
+  String get rpAlternateGreeting => '別の挨拶';
+
+  @override
+  String get rpUpdatePreset => 'プリセットを更新';
+
+  @override
+  String get rpUseCurrent => '今回の設定を保存します。';
+
+  @override
   String get rpStCard => '酒場カードを読み込む';
 
   @override
@@ -1865,17 +2127,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get rpStatusPrompt => 'ステータスプロンプト';
-
-  @override
-  String get rpPresetModules => 'プロンプトモジュールの設定';
-
-  @override
-  String rpModuleCount(Object count) {
-    return 'モジュール $count';
-  }
-
-  @override
-  String get rpNeedModel => 'Pi モデルの設定が必要です';
 
   @override
   String get rpImportStory => '物語・テキストを読み込む';
@@ -2877,7 +3128,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gwPreview => 'テストプレイ';
 
   @override
-  String get gwPublish => 'ライブラリに反映';
+  String get gwPublishNew => 'ライブラリに追加';
+
+  @override
+  String get gwPublish => 'ライブラリを更新';
 
   @override
   String get gwReleased => 'ライブラリに追加しました';
@@ -2917,9 +3171,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gwSaves => 'セーブ';
-
-  @override
-  String get gwMemo => 'セーブメモ';
 
   @override
   String get wlBooks => '本棚';
@@ -10664,6 +10915,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bridge_recent => '最近の操作';
+
+  @override
+  String get bridge_copyStudioGuide => '全体の接続手順をコピー';
+
+  @override
+  String bridge_studioGuide(Object entry, Object command) {
+    return 'W.O.F NAI Studio のローカルブリッジを使用してください。最初に「$entry」を読み、必要な経路とツールを確認してください。直接読めない場合は下のコマンドに --guide を追加します。Studio と外部エージェントブリッジを有効にしてください。許可した操作だけを実行し、画像生成は私が手動で開始します。\n$command';
+  }
 
   @override
   String get bridge_copyGuide => '接続手順をコピー';
@@ -20007,7 +20266,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_brAgentsSub =>
-      'ローカルコマンドを実行できるエージェント用です。執筆とゲームの手順は各プロジェクトからコピーできます。';
+      '一つのセッションで画像、執筆、ゲーム制作を操作できます。単独のプロジェクトに限る場合は各作業画面で手順をコピーしてください。';
 
   @override
   String get set_brGuidance => '画像ワークスペースの指示を含める';
@@ -21826,17 +22085,47 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ag_thinkingUnsupported => 'このモデルには調整できる思考レベルがありません';
 
   @override
-  String get ag_usageTitle => 'コンテキストと使用量';
+  String get contextUsageTitle => 'コンテキスト使用量';
 
   @override
-  String get ag_usageContext => '現在のコンテキスト · 推定';
+  String get contextUsageEstimate => '推定';
+
+  @override
+  String get contextUsageParts => '内訳';
+
+  @override
+  String get gwDesignerInstruction => 'デザイナーへの指示';
+
+  @override
+  String get gwCurrentInput => '現在の入力';
+
+  @override
+  String get contextWindowUnknown => 'ウィンドウサイズ不明';
+
+  @override
+  String get contextUsagePrefix => '固定プレフィックス';
+
+  @override
+  String get contextUsageBoard => '動的パネル';
+
+  @override
+  String get contextUsagePersona => '人物設定とメモ';
+
+  @override
+  String get contextUsageStory => '物語本文';
+
+  @override
+  String get contextUsageHistory => '会話履歴';
+
+  @override
+  String get ag_usageTitle => 'コンテキストと使用量';
 
   @override
   String get ag_usageUnknown => 'モデルが使用量を返すと表示されます';
 
   @override
   String ag_usageRemaining(String tokens) {
-    return '残り $tokens';
+    return '残り $tokens トークン';
   }
 
   @override
@@ -23933,9 +24222,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navShell_group_textStudio => 'テキスト工房';
 
   @override
-  String get navShell_text_presets => 'プリセット';
-
-  @override
   String get textStudio_localStories => 'ローカル物語';
 
   @override
@@ -24633,12 +24919,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_showSuggestions => '行動候補を表示';
 
   @override
-  String get textStudio_scenariosTitle => 'スターターシナリオ';
-
-  @override
-  String get textStudio_startFromScenario => 'このシナリオで開始';
-
-  @override
   String get textStudio_storyReadFailed =>
       '物語ライブラリを読み込めないため保存を停止しました。stories.json をバックアップして修復してから再試行してください。';
 
@@ -24693,9 +24973,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_samplingPresets => 'サンプリングプリセット';
 
   @override
-  String get textStudio_presetCompactHint => '次世代コア';
-
-  @override
   String get textStudio_defaultCollapsed => '折りたたみ';
 
   @override
@@ -24746,39 +25023,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_widthWide => '広';
 
   @override
-  String get textStudio_presetsPageTitle => 'シナリオとエンジンプリセット';
-
-  @override
-  String get textStudio_presetDefaultBadge => '標準';
-
-  @override
-  String get textStudio_presetAdventureBadge => '冒険向け';
-
-  @override
-  String get textStudio_presetStrictGmTitle => '厳格 GM（TRPG）';
-
-  @override
-  String get textStudio_presetStrictGmDesc =>
-      '所持品・位置・ロアブック制約を厳守し、プレイヤーの行動を勝手に代行しません。';
-
-  @override
-  String get textStudio_presetCreativeDesc =>
-      '発想の飛躍と意外な展開を強化し、自由探索やファンタジー創作に向きます。';
-
-  @override
   String get textStudio_refreshSuggestions => '現在の展開に合わせて候補を更新';
-
-  @override
-  String get textStudio_newPresetBtn => '新規プリセット';
-
-  @override
-  String get textStudio_newPresetTitle => 'サンプリングプリセットを作成';
-
-  @override
-  String get textStudio_editPresetTitle => 'サンプリングプリセットを編集';
-
-  @override
-  String get textStudio_saveAsPreset => 'プリセット保存';
 
   @override
   String get textStudio_presetNameLabel => 'プリセット名';
@@ -24793,17 +25038,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_presetDescHint => '向いている文体や用途のメモ（任意）';
 
   @override
-  String get textStudio_presetCustomFallbackDesc =>
-      'カスタムプリセット。一致するエンジンの物語へ適用できます。';
-
-  @override
   String get textStudio_customBadge => 'カスタム';
-
-  @override
-  String get textStudio_newScenarioBtn => '新規シナリオ';
-
-  @override
-  String get textStudio_newScenarioTitle => '開始シナリオを作成';
 
   @override
   String get textStudio_editScenarioTitle => '開始シナリオを編集';
@@ -24901,12 +25136,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_presetDefault => 'デフォルト';
-
-  @override
-  String get textStudio_presetDefaultDesc => 'サンプリング値を上書きせず、モデル提供元の既定設定で生成します。';
-
-  @override
-  String get textStudio_presetDefaultStats => '既定設定';
 
   @override
   String get textStudio_suggestionsEmpty => '新しい行動候補を生成できませんでした。もう一度お試しください。';
@@ -25112,21 +25341,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_sidebarResizeTooltip => 'ドラッグで幅調整・ダブルクリックで初期化';
 
   @override
-  String get textStudio_presetsTabEnginePresets => 'エンジンプリセット';
-
-  @override
-  String get textStudio_scenarioFilterAll => 'すべて';
-
-  @override
-  String get textStudio_scenarioSearchHint => 'シナリオ名やジャンルで検索…';
-
-  @override
-  String get textStudio_scenarioNoMatches => '一致するシナリオがありません';
-
-  @override
-  String get textStudio_scenariosEmpty => 'シナリオがまだありません';
-
-  @override
   String get textStudio_restoreDefaultScenarios => 'サンプルを復元';
 
   @override
@@ -25134,12 +25348,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_scenarioLaunchNai => 'NAI で開始';
-
-  @override
-  String get textStudio_scenarioPreviewTooltip => '冒頭をプレビュー';
-
-  @override
-  String get textStudio_scenarioEnginesLabel => '対応エンジン';
 
   @override
   String get textStudio_scenarioEngineBoth => '両エンジン対応';
@@ -25152,65 +25360,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '開始時に自動作成したいカード（例：ステータスバー、手がかり一覧）…';
 
   @override
-  String get textStudio_scenarioBoardBlueprintTag => 'ボード設計あり';
-
-  @override
-  String get textStudio_presetBuiltInBadge => '標準';
-
-  @override
-  String get textStudio_presetPiSectionDesc =>
-      'サードパーティモデルのシステム前置き・思考履歴・自動圧縮・思考強度を管理';
-
-  @override
-  String get textStudio_presetNaiSectionDesc =>
-      'NovelAI 公式モデルの Temperature・Top P・最大出力長を管理';
-
-  @override
-  String get textStudio_presetCrossEngineGuard => '別エンジンのため閲覧・編集のみ';
-
-  @override
-  String get textStudio_presetApplyBtn => '適用';
-
-  @override
-  String get textStudio_presetAppliedBtn => '適用中';
-
-  @override
   String get textStudio_presetPiBalancedTitle => '標準イマーシブ GM';
 
   @override
-  String get textStudio_presetPiBalancedDesc =>
-      '古い思考を返さず 80% で自動圧縮。長編の安定性とキャッシュ効率を両立します。';
-
-  @override
   String get textStudio_presetPiDeepRpTitle => '高度推論 GM';
-
-  @override
-  String get textStudio_presetPiDeepRpDesc =>
-      '思考履歴を保持し高推論強度を使用。緻密な推理や複雑なTRPG向けです。';
-
-  @override
-  String get textStudio_presetSystemPrefixLabel => '静的システム前置き（キャッシュ基点）';
-
-  @override
-  String get textStudio_presetSystemPrefixHint =>
-      'セッション先頭に置く長期ルール（空欄で標準 GM ルール）';
-
-  @override
-  String get textStudio_presetHasPrefixTag => '前置きあり';
-
-  @override
-  String get textStudio_presetPiThinkingOn => '思考保持 ON';
-
-  @override
-  String get textStudio_presetPiThinkingOff => '思考保持 OFF';
-
-  @override
-  String textStudio_presetPiCompactOn(int percent) {
-    return '圧縮 $percent%';
-  }
-
-  @override
-  String get textStudio_presetPiCompactOff => '自動圧縮 OFF';
 
   @override
   String get textStudio_proactiveTitle => 'プロアクティブ世界';

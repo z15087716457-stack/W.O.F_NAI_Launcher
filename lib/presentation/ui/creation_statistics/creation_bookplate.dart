@@ -27,23 +27,19 @@ void _bookplate(
           index,
           () => renderBookplate(report, l, index),
         );
-        return StudioDialogFrame(
-          title: l.csAnnual,
-          subtitle: '${current.year}   ·   ${l.csAllBooks} / ${l.csAllGames}',
-          width: 550,
-          body: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                height: (MediaQuery.sizeOf(ctx).height - 300).clamp(
-                  180.0,
-                  590.0,
-                ),
+        final content = Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: AspectRatio(
+                aspectRatio: 3 / 4,
                 child: FutureBuilder<Uint8List>(
                   key: ValueKey(index),
                   future: image,
                   builder: (_, s) {
-                    if (s.hasError) return Center(child: Text(l.common_error));
+                    if (s.hasError) {
+                      return Center(child: Text(l.common_error));
+                    }
                     if (!s.hasData) {
                       return Center(
                         child: CircularProgressIndicator(color: ctx.ui.muted),
@@ -59,23 +55,38 @@ void _bookplate(
                   },
                 ),
               ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final (i, name) in themes.indexed)
-                    StudioDialogBtn(
-                      label: name,
-                      small: true,
-                      tone: i == index
-                          ? StudioDialogBtnTone.primary
-                          : StudioDialogBtnTone.normal,
-                      onPressed: () => update(() => index = i),
-                    ),
-                ],
-              ),
-            ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (i, name) in themes.indexed)
+                  StudioDialogBtn(
+                    label: name,
+                    small: true,
+                    tone: i == index
+                        ? StudioDialogBtnTone.primary
+                        : StudioDialogBtnTone.normal,
+                    onPressed: () => update(() => index = i),
+                  ),
+              ],
+            ),
+          ],
+        );
+        return StudioDialogFrame(
+          title: l.csAnnual,
+          subtitle: '${current.year}   ·   ${l.csAllBooks} / ${l.csAllGames}',
+          width: 550,
+          maxHeight: 800,
+          body: LayoutBuilder(
+            builder: (context, bounds) {
+              const minimum = 280.0;
+              if (bounds.maxHeight >= minimum) return content;
+              return SingleChildScrollView(
+                child: SizedBox(height: minimum, child: content),
+              );
+            },
           ),
           actions: [
             StudioDialogBtn(

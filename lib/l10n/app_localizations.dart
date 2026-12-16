@@ -103,6 +103,192 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @gwHiddenPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden pages'**
+  String get gwHiddenPages;
+
+  /// No description provided for @gwIconPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Change icon'**
+  String get gwIconPick;
+
+  /// No description provided for @gwPageIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Page icon'**
+  String get gwPageIcon;
+
+  /// No description provided for @gwBadgePick.
+  ///
+  /// In en, this message translates to:
+  /// **'Corner badge'**
+  String get gwBadgePick;
+
+  /// No description provided for @gwDropPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete editor'**
+  String get gwDropPage;
+
+  /// No description provided for @gwDropPageNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this editor will be deleted. Shared settings, assets, gameplay and published versions will stay intact.'**
+  String get gwDropPageNote;
+
+  /// No description provided for @gwDropProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete project'**
+  String get gwDropProject;
+
+  /// No description provided for @gwDropProjectNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Workshop trash. You can restore the project with its files and designer chats. Library editions, saves, timelines and shared assets stay intact.'**
+  String get gwDropProjectNote;
+
+  /// No description provided for @gwTrashBin.
+  ///
+  /// In en, this message translates to:
+  /// **'Workshop trash'**
+  String get gwTrashBin;
+
+  /// No description provided for @gwMoveBin.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to trash'**
+  String get gwMoveBin;
+
+  /// No description provided for @gwProjectFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Project files'**
+  String get gwProjectFiles;
+
+  /// No description provided for @gwFileClash.
+  ///
+  /// In en, this message translates to:
+  /// **'File changed on disk. Save a copy or reload.'**
+  String get gwFileClash;
+
+  /// No description provided for @gwCopyFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a copy'**
+  String get gwCopyFile;
+
+  /// No description provided for @gwReloadFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get gwReloadFile;
+
+  /// No description provided for @gwFileRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to the project’s .trash folder. You can recover it from disk.'**
+  String get gwFileRemoved;
+
+  /// No description provided for @gwAddMd.
+  ///
+  /// In en, this message translates to:
+  /// **'New Markdown'**
+  String get gwAddMd;
+
+  /// No description provided for @gwMemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get gwMemo;
+
+  /// No description provided for @gwEmptyEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank page'**
+  String get gwEmptyEditor;
+
+  /// No description provided for @gwFormEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Field form'**
+  String get gwFormEditor;
+
+  /// No description provided for @gwCardsEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustrated list'**
+  String get gwCardsEditor;
+
+  /// No description provided for @gwGridEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Data table'**
+  String get gwGridEditor;
+
+  /// No description provided for @gwGraphEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationships'**
+  String get gwGraphEditor;
+
+  /// No description provided for @gwMediaEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Asset gallery'**
+  String get gwMediaEditor;
+
+  /// No description provided for @gwNewBinding.
+  ///
+  /// In en, this message translates to:
+  /// **'New data'**
+  String get gwNewBinding;
+
+  /// No description provided for @gwBindExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Link existing data'**
+  String get gwBindExisting;
+
+  /// No description provided for @gwSourceField.
+  ///
+  /// In en, this message translates to:
+  /// **'Data source'**
+  String get gwSourceField;
+
+  /// No description provided for @gwFieldKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Field name'**
+  String get gwFieldKey;
+
+  /// No description provided for @gwFieldValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get gwFieldValue;
+
+  /// No description provided for @gwFileImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import files'**
+  String get gwFileImport;
+
+  /// No description provided for @gwSplitTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to resize, double-click to reset'**
+  String get gwSplitTip;
+
+  /// No description provided for @gwConflictName.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid or duplicate name'**
+  String get gwConflictName;
+
   /// No description provided for @gwRules.
   ///
   /// In en, this message translates to:
@@ -742,7 +928,7 @@ abstract class AppLocalizations {
   /// No description provided for @gwOnDemand.
   ///
   /// In en, this message translates to:
-  /// **'References load on demand'**
+  /// **'References only use context when read.'**
   String get gwOnDemand;
 
   /// No description provided for @gwEntryHint.
@@ -3775,6 +3961,342 @@ abstract class AppLocalizations {
   /// **'Add portraits and poses to reuse a character or prop across stories.'**
   String get rpCastHint;
 
+  /// No description provided for @rpChooseOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose opening'**
+  String get rpChooseOpening;
+
+  /// No description provided for @rpFreeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Free start'**
+  String get rpFreeStart;
+
+  /// No description provided for @rpOpenings.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening templates'**
+  String get rpOpenings;
+
+  /// No description provided for @rpLocalPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Session preset'**
+  String get rpLocalPreset;
+
+  /// No description provided for @rpAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted'**
+  String get rpAdjusted;
+
+  /// No description provided for @rpNewOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'New opening'**
+  String get rpNewOpening;
+
+  /// No description provided for @rpEditOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit opening'**
+  String get rpEditOpening;
+
+  /// No description provided for @rpOpeningIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening icon'**
+  String get rpOpeningIcon;
+
+  /// No description provided for @rpOpeningName.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening name'**
+  String get rpOpeningName;
+
+  /// No description provided for @rpOpeningNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name this opening'**
+  String get rpOpeningNameHint;
+
+  /// No description provided for @rpOpeningNai.
+  ///
+  /// In en, this message translates to:
+  /// **'Official NovelAI text models'**
+  String get rpOpeningNai;
+
+  /// No description provided for @rpOpeningPi.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party text models'**
+  String get rpOpeningPi;
+
+  /// No description provided for @rpOpeningFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from adventure'**
+  String get rpOpeningFill;
+
+  /// No description provided for @rpGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening line'**
+  String get rpGreeting;
+
+  /// No description provided for @rpGreetingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the first scene or leave it blank for the player…'**
+  String get rpGreetingHint;
+
+  /// No description provided for @rpGreetingCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate opening line'**
+  String get rpGreetingCopy;
+
+  /// No description provided for @rpGreetingRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this opening line?'**
+  String get rpGreetingRemove;
+
+  /// No description provided for @rpMoreSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'More settings'**
+  String get rpMoreSettings;
+
+  /// No description provided for @rpInitialState.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial state'**
+  String get rpInitialState;
+
+  /// No description provided for @rpStartLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting location'**
+  String get rpStartLocation;
+
+  /// No description provided for @rpStartPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status panel'**
+  String get rpStartPanel;
+
+  /// No description provided for @rpStartNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Author’s note'**
+  String get rpStartNote;
+
+  /// No description provided for @rpStartGenre.
+  ///
+  /// In en, this message translates to:
+  /// **'Genre'**
+  String get rpStartGenre;
+
+  /// No description provided for @rpStartTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get rpStartTags;
+
+  /// No description provided for @rpStartLocationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Where does the story begin?'**
+  String get rpStartLocationHint;
+
+  /// No description provided for @rpStartItemsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate items with commas'**
+  String get rpStartItemsHint;
+
+  /// No description provided for @rpStartMemoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Facts for the model to remember'**
+  String get rpStartMemoryHint;
+
+  /// No description provided for @rpStartNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point of view, tone and pacing'**
+  String get rpStartNoteHint;
+
+  /// No description provided for @rpGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory and guidance'**
+  String get rpGuidance;
+
+  /// No description provided for @rpTemplateInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Template details'**
+  String get rpTemplateInfo;
+
+  /// No description provided for @rpBothEngines.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow either engine at launch'**
+  String get rpBothEngines;
+
+  /// No description provided for @rpSaveUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and use'**
+  String get rpSaveUse;
+
+  /// No description provided for @rpExistingUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing saves stay unchanged'**
+  String get rpExistingUnchanged;
+
+  /// No description provided for @rpIconSlate.
+  ///
+  /// In en, this message translates to:
+  /// **'Clapperboard'**
+  String get rpIconSlate;
+
+  /// No description provided for @rpIconMoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Moon'**
+  String get rpIconMoon;
+
+  /// No description provided for @rpIconTower.
+  ///
+  /// In en, this message translates to:
+  /// **'Tower'**
+  String get rpIconTower;
+
+  /// No description provided for @rpIconMail.
+  ///
+  /// In en, this message translates to:
+  /// **'Letter'**
+  String get rpIconMail;
+
+  /// No description provided for @rpIconKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Key'**
+  String get rpIconKey;
+
+  /// No description provided for @rpIconSail.
+  ///
+  /// In en, this message translates to:
+  /// **'Sailboat'**
+  String get rpIconSail;
+
+  /// No description provided for @rpIconCompass.
+  ///
+  /// In en, this message translates to:
+  /// **'Compass'**
+  String get rpIconCompass;
+
+  /// No description provided for @rpIconLamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Lantern'**
+  String get rpIconLamp;
+
+  /// No description provided for @rpIconTrain.
+  ///
+  /// In en, this message translates to:
+  /// **'Train'**
+  String get rpIconTrain;
+
+  /// No description provided for @rpIconCoffee.
+  ///
+  /// In en, this message translates to:
+  /// **'Coffee'**
+  String get rpIconCoffee;
+
+  /// No description provided for @rpIconWorld.
+  ///
+  /// In en, this message translates to:
+  /// **'World'**
+  String get rpIconWorld;
+
+  /// No description provided for @rpIconMountain.
+  ///
+  /// In en, this message translates to:
+  /// **'Mountains'**
+  String get rpIconMountain;
+
+  /// No description provided for @rpIconShop.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop'**
+  String get rpIconShop;
+
+  /// No description provided for @rpIconSpark.
+  ///
+  /// In en, this message translates to:
+  /// **'Starlight'**
+  String get rpIconSpark;
+
+  /// No description provided for @rpIconHeart.
+  ///
+  /// In en, this message translates to:
+  /// **'Wish'**
+  String get rpIconHeart;
+
+  /// No description provided for @rpIconBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get rpIconBook;
+
+  /// No description provided for @rpSaveCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as preset'**
+  String get rpSaveCopy;
+
+  /// No description provided for @rpEditOpeningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes apply only to new sessions.'**
+  String get rpEditOpeningHint;
+
+  /// No description provided for @rpAddGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Add greeting'**
+  String get rpAddGreeting;
+
+  /// No description provided for @rpDefaultGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Default greeting'**
+  String get rpDefaultGreeting;
+
+  /// No description provided for @rpAlternateGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Alternate greeting'**
+  String get rpAlternateGreeting;
+
+  /// No description provided for @rpUpdatePreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Update preset'**
+  String get rpUpdatePreset;
+
+  /// No description provided for @rpUseCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this session’s current settings.'**
+  String get rpUseCurrent;
+
   /// No description provided for @rpStCard.
   ///
   /// In en, this message translates to:
@@ -3798,24 +4320,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Status prompt'**
   String get rpStatusPrompt;
-
-  /// No description provided for @rpPresetModules.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit prompt modules'**
-  String get rpPresetModules;
-
-  /// No description provided for @rpModuleCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Modules {count}'**
-  String rpModuleCount(Object count);
-
-  /// No description provided for @rpNeedModel.
-  ///
-  /// In en, this message translates to:
-  /// **'Set up a Pi model first'**
-  String get rpNeedModel;
 
   /// No description provided for @rpImportStory.
   ///
@@ -5779,10 +6283,16 @@ abstract class AppLocalizations {
   /// **'Test play'**
   String get gwPreview;
 
-  /// No description provided for @gwPublish.
+  /// No description provided for @gwPublishNew.
   ///
   /// In en, this message translates to:
   /// **'Publish to library'**
+  String get gwPublishNew;
+
+  /// No description provided for @gwPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Update library'**
   String get gwPublish;
 
   /// No description provided for @gwReleased.
@@ -5862,12 +6372,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saves'**
   String get gwSaves;
-
-  /// No description provided for @gwMemo.
-  ///
-  /// In en, this message translates to:
-  /// **'Save note'**
-  String get gwMemo;
 
   /// No description provided for @wlBooks.
   ///
@@ -19682,6 +20186,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recent activity'**
   String get bridge_recent;
+
+  /// No description provided for @bridge_copyStudioGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Studio-wide guide'**
+  String get bridge_copyStudioGuide;
+
+  /// No description provided for @bridge_studioGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the local W.O.F NAI Studio bridge. Start with the Studio workspace at “{entry}” and look up routes and tools as needed. If you cannot read the file, append --guide to the command below. Keep Studio and the external agent bridge on. Only perform authorized actions. I start generation manually.\n{command}'**
+  String bridge_studioGuide(Object entry, Object command);
 
   /// No description provided for @bridge_copyGuide.
   ///
@@ -36543,7 +37059,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_brAgentsSub.
   ///
   /// In en, this message translates to:
-  /// **'For agents with local command access. Copy writing and game instructions from the project itself.'**
+  /// **'One session for images, writing and games. For a single project, copy the guide in its workspace.'**
   String get set_brAgentsSub;
 
   /// No description provided for @set_brGuidance.
@@ -39780,17 +40296,77 @@ abstract class AppLocalizations {
   /// **'This model has no adjustable thinking'**
   String get ag_thinkingUnsupported;
 
+  /// No description provided for @contextUsageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Context usage'**
+  String get contextUsageTitle;
+
+  /// No description provided for @contextUsageEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get contextUsageEstimate;
+
+  /// No description provided for @contextUsageParts.
+  ///
+  /// In en, this message translates to:
+  /// **'Breakdown'**
+  String get contextUsageParts;
+
+  /// No description provided for @gwDesignerInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Designer instructions'**
+  String get gwDesignerInstruction;
+
+  /// No description provided for @gwCurrentInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Current input'**
+  String get gwCurrentInput;
+
+  /// No description provided for @contextWindowUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Window size unknown'**
+  String get contextWindowUnknown;
+
+  /// No description provided for @contextUsagePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Static prefix'**
+  String get contextUsagePrefix;
+
+  /// No description provided for @contextUsageBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Live panels'**
+  String get contextUsageBoard;
+
+  /// No description provided for @contextUsagePersona.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona & notes'**
+  String get contextUsagePersona;
+
+  /// No description provided for @contextUsageStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Story'**
+  String get contextUsageStory;
+
+  /// No description provided for @contextUsageHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat history'**
+  String get contextUsageHistory;
+
   /// No description provided for @ag_usageTitle.
   ///
   /// In en, this message translates to:
   /// **'Context & usage'**
   String get ag_usageTitle;
-
-  /// No description provided for @ag_usageContext.
-  ///
-  /// In en, this message translates to:
-  /// **'Current context · estimate'**
-  String get ag_usageContext;
 
   /// No description provided for @ag_usageUnknown.
   ///
@@ -39801,7 +40377,7 @@ abstract class AppLocalizations {
   /// No description provided for @ag_usageRemaining.
   ///
   /// In en, this message translates to:
-  /// **'{tokens} left'**
+  /// **'{tokens} tokens left'**
   String ag_usageRemaining(String tokens);
 
   /// No description provided for @ag_usageSession.
@@ -43590,12 +44166,6 @@ abstract class AppLocalizations {
   /// **'Text Studio'**
   String get navShell_group_textStudio;
 
-  /// No description provided for @navShell_text_presets.
-  ///
-  /// In en, this message translates to:
-  /// **'Presets & Scenarios'**
-  String get navShell_text_presets;
-
   /// No description provided for @textStudio_localStories.
   ///
   /// In en, this message translates to:
@@ -44952,18 +45522,6 @@ abstract class AppLocalizations {
   /// **'Action suggestions'**
   String get textStudio_showSuggestions;
 
-  /// No description provided for @textStudio_scenariosTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Starter Scenarios'**
-  String get textStudio_scenariosTitle;
-
-  /// No description provided for @textStudio_startFromScenario.
-  ///
-  /// In en, this message translates to:
-  /// **'Start this scenario'**
-  String get textStudio_startFromScenario;
-
   /// No description provided for @textStudio_storyReadFailed.
   ///
   /// In en, this message translates to:
@@ -45060,12 +45618,6 @@ abstract class AppLocalizations {
   /// **'Sampling Presets'**
   String get textStudio_samplingPresets;
 
-  /// No description provided for @textStudio_presetCompactHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Next-Gen Core'**
-  String get textStudio_presetCompactHint;
-
   /// No description provided for @textStudio_defaultCollapsed.
   ///
   /// In en, this message translates to:
@@ -45156,71 +45708,11 @@ abstract class AppLocalizations {
   /// **'Wide'**
   String get textStudio_widthWide;
 
-  /// No description provided for @textStudio_presetsPageTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Scenarios & Engine Presets'**
-  String get textStudio_presetsPageTitle;
-
-  /// No description provided for @textStudio_presetDefaultBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Default'**
-  String get textStudio_presetDefaultBadge;
-
-  /// No description provided for @textStudio_presetAdventureBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Adventure'**
-  String get textStudio_presetAdventureBadge;
-
-  /// No description provided for @textStudio_presetStrictGmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Strict GM (Tabletop)'**
-  String get textStudio_presetStrictGmTitle;
-
-  /// No description provided for @textStudio_presetStrictGmDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Strictly honors inventory, location, and lorebook rules without acting for the player.'**
-  String get textStudio_presetStrictGmDesc;
-
-  /// No description provided for @textStudio_presetCreativeDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Boosts vivid imagery and unexpected twists for open-ended exploration and fantasy.'**
-  String get textStudio_presetCreativeDesc;
-
   /// No description provided for @textStudio_refreshSuggestions.
   ///
   /// In en, this message translates to:
   /// **'Refresh suggestions from current scene'**
   String get textStudio_refreshSuggestions;
-
-  /// No description provided for @textStudio_newPresetBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'New Preset'**
-  String get textStudio_newPresetBtn;
-
-  /// No description provided for @textStudio_newPresetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'New Sampling Preset'**
-  String get textStudio_newPresetTitle;
-
-  /// No description provided for @textStudio_editPresetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit Sampling Preset'**
-  String get textStudio_editPresetTitle;
-
-  /// No description provided for @textStudio_saveAsPreset.
-  ///
-  /// In en, this message translates to:
-  /// **'Save Preset'**
-  String get textStudio_saveAsPreset;
 
   /// No description provided for @textStudio_presetNameLabel.
   ///
@@ -45246,29 +45738,11 @@ abstract class AppLocalizations {
   /// **'Notes on style or best use case (optional)'**
   String get textStudio_presetDescHint;
 
-  /// No description provided for @textStudio_presetCustomFallbackDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom preset — apply to matching engine stories.'**
-  String get textStudio_presetCustomFallbackDesc;
-
   /// No description provided for @textStudio_customBadge.
   ///
   /// In en, this message translates to:
   /// **'Custom'**
   String get textStudio_customBadge;
-
-  /// No description provided for @textStudio_newScenarioBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'New Scenario'**
-  String get textStudio_newScenarioBtn;
-
-  /// No description provided for @textStudio_newScenarioTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'New Scenario Template'**
-  String get textStudio_newScenarioTitle;
 
   /// No description provided for @textStudio_editScenarioTitle.
   ///
@@ -45443,18 +45917,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Default'**
   String get textStudio_presetDefault;
-
-  /// No description provided for @textStudio_presetDefaultDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Omits sampling overrides so the model provider uses its default configuration.'**
-  String get textStudio_presetDefaultDesc;
-
-  /// No description provided for @textStudio_presetDefaultStats.
-  ///
-  /// In en, this message translates to:
-  /// **'Provider default'**
-  String get textStudio_presetDefaultStats;
 
   /// No description provided for @textStudio_suggestionsEmpty.
   ///
@@ -45834,36 +46296,6 @@ abstract class AppLocalizations {
   /// **'Drag to resize, double-click to reset'**
   String get textStudio_sidebarResizeTooltip;
 
-  /// No description provided for @textStudio_presetsTabEnginePresets.
-  ///
-  /// In en, this message translates to:
-  /// **'Engine Presets'**
-  String get textStudio_presetsTabEnginePresets;
-
-  /// No description provided for @textStudio_scenarioFilterAll.
-  ///
-  /// In en, this message translates to:
-  /// **'All'**
-  String get textStudio_scenarioFilterAll;
-
-  /// No description provided for @textStudio_scenarioSearchHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Search scenarios or genre…'**
-  String get textStudio_scenarioSearchHint;
-
-  /// No description provided for @textStudio_scenarioNoMatches.
-  ///
-  /// In en, this message translates to:
-  /// **'No matching scenarios'**
-  String get textStudio_scenarioNoMatches;
-
-  /// No description provided for @textStudio_scenariosEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No scenarios yet'**
-  String get textStudio_scenariosEmpty;
-
   /// No description provided for @textStudio_restoreDefaultScenarios.
   ///
   /// In en, this message translates to:
@@ -45881,18 +46313,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start with NAI'**
   String get textStudio_scenarioLaunchNai;
-
-  /// No description provided for @textStudio_scenarioPreviewTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Preview scenario'**
-  String get textStudio_scenarioPreviewTooltip;
-
-  /// No description provided for @textStudio_scenarioEnginesLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Supported Engines'**
-  String get textStudio_scenarioEnginesLabel;
 
   /// No description provided for @textStudio_scenarioEngineBoth.
   ///
@@ -45912,113 +46332,17 @@ abstract class AppLocalizations {
   /// **'Describe cards the Pi GM should set up on start, e.g. character sheet, vital meters, clue list…'**
   String get textStudio_scenarioBoardBlueprintHint;
 
-  /// No description provided for @textStudio_scenarioBoardBlueprintTag.
-  ///
-  /// In en, this message translates to:
-  /// **'Board blueprint'**
-  String get textStudio_scenarioBoardBlueprintTag;
-
-  /// No description provided for @textStudio_presetBuiltInBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Built-in'**
-  String get textStudio_presetBuiltInBadge;
-
-  /// No description provided for @textStudio_presetPiSectionDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Controls system prefix, thinking history, auto-compaction, and default reasoning effort for third-party Pi stories'**
-  String get textStudio_presetPiSectionDesc;
-
-  /// No description provided for @textStudio_presetNaiSectionDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Controls temperature, top-p, and max output tokens for official NovelAI models'**
-  String get textStudio_presetNaiSectionDesc;
-
-  /// No description provided for @textStudio_presetCrossEngineGuard.
-  ///
-  /// In en, this message translates to:
-  /// **'Different engine — browse & edit only'**
-  String get textStudio_presetCrossEngineGuard;
-
-  /// No description provided for @textStudio_presetApplyBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'Apply'**
-  String get textStudio_presetApplyBtn;
-
-  /// No description provided for @textStudio_presetAppliedBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'Active'**
-  String get textStudio_presetAppliedBtn;
-
   /// No description provided for @textStudio_presetPiBalancedTitle.
   ///
   /// In en, this message translates to:
   /// **'Balanced GM'**
   String get textStudio_presetPiBalancedTitle;
 
-  /// No description provided for @textStudio_presetPiBalancedDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Drops old thinking blocks and auto-compacts at 80% for steady long-run prose and cache hits.'**
-  String get textStudio_presetPiBalancedDesc;
-
   /// No description provided for @textStudio_presetPiDeepRpTitle.
   ///
   /// In en, this message translates to:
   /// **'Deep Reasoning GM'**
   String get textStudio_presetPiDeepRpTitle;
-
-  /// No description provided for @textStudio_presetPiDeepRpDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Keeps thinking history with High reasoning effort for intricate mysteries and tactical RPGs.'**
-  String get textStudio_presetPiDeepRpDesc;
-
-  /// No description provided for @textStudio_presetSystemPrefixLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Static System Prefix (Cache Anchor)'**
-  String get textStudio_presetSystemPrefixLabel;
-
-  /// No description provided for @textStudio_presetSystemPrefixHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Long-lived style rules placed at the start of the session; leave blank for default GM rules'**
-  String get textStudio_presetSystemPrefixHint;
-
-  /// No description provided for @textStudio_presetHasPrefixTag.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom prefix'**
-  String get textStudio_presetHasPrefixTag;
-
-  /// No description provided for @textStudio_presetPiThinkingOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Thinking On'**
-  String get textStudio_presetPiThinkingOn;
-
-  /// No description provided for @textStudio_presetPiThinkingOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Thinking Off'**
-  String get textStudio_presetPiThinkingOff;
-
-  /// No description provided for @textStudio_presetPiCompactOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Compact {percent}%'**
-  String textStudio_presetPiCompactOn(int percent);
-
-  /// No description provided for @textStudio_presetPiCompactOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-compact Off'**
-  String get textStudio_presetPiCompactOff;
 
   /// No description provided for @textStudio_proactiveTitle.
   ///

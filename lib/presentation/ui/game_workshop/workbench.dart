@@ -1,11 +1,6 @@
 part of 'game_workshop_view.dart';
 
 extension _WorkshopBench on _GameWorkshopViewState {
-  Widget _railDivider() => Padding(
-    padding: const EdgeInsets.fromLTRB(10, 18, 10, 14),
-    child: ColoredBox(color: context.ui.line, child: const SizedBox(height: 1)),
-  );
-
   void _newProject() {
     if (_flush()) _refresh(() => creating = true);
   }
@@ -61,15 +56,17 @@ extension _WorkshopBench on _GameWorkshopViewState {
           : rules
           ? l.gwRules
           : notes
-          ? l.gwNotes
-          : document?.path ??
+          ? l.gwMemo
+          : (document == null ? null : path.basename(document!.path)) ??
                 (graphOpen
                     ? l.gwPlot
                     : scene?.name ??
                           (authoring
-                              ? p.program!.editors
-                                    .firstWhere((e) => e.id == editorId)
-                                    .title
+                              ? _pageName(
+                                  p.program!.editors.firstWhere(
+                                    (e) => e.id == editorId,
+                                  ),
+                                )
                               : l.gwIntro));
       final saved = conflict
           ? l.gwConflict
@@ -82,6 +79,7 @@ extension _WorkshopBench on _GameWorkshopViewState {
           WindowHeader(
             enabled: !designerOpen,
             dragBackground: true,
+            dragBelowCaptions: true,
             minimumInlineWidth: 680,
             inlineDragWidth: 20,
             decoration: BoxDecoration(
@@ -90,7 +88,7 @@ extension _WorkshopBench on _GameWorkshopViewState {
             ),
             child: LayoutBuilder(
               builder: (context, h) {
-                final tiny = h.maxWidth < 555;
+                final tiny = h.maxWidth < (authoring ? 670 : 555);
                 final showProject =
                     tiny && hasOwnHeading && !blind && p.title.isNotEmpty;
                 return Container(
@@ -110,33 +108,62 @@ extension _WorkshopBench on _GameWorkshopViewState {
                           }
                         }),
                       ),
+                      if (tiny && authoring)
+                        UiIconBox(
+                          glyph: UiGlyphs.arrowLeft,
+                          tooltip: l.gwIntro,
+                          onTap: () => _show(null),
+                        ),
                       if (!tiny)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: h.maxWidth * .19,
-                          ),
-                          child: Text(
-                            p.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: UiText.sans(13, color: c.muted),
+                        UiPressable(
+                          onTap: overview ? null : () => _show(null),
+                          builder: (_, hover) => ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: h.maxWidth * .19,
+                            ),
+                            child: Text(
+                              p.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                13,
+                                color: hover ? c.ink : c.muted,
+                              ),
+                            ),
                           ),
                         ),
                       if (!tiny)
                         Text('/', style: UiText.sans(12, color: c.faint)),
                       Expanded(
-                        child: Text(
-                          showProject ? p.title : page,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: UiText.sans(
-                            13,
-                            color: c.ink,
-                            weight: FontWeight.w600,
+                        child: IgnorePointer(
+                          child: Text(
+                            showProject ? p.title : page,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.sans(
+                              13,
+                              color: c.ink,
+                              weight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
-                      if (h.maxWidth > 670) ...[
+                      if (authoring) ...[
+                        if (p.program!.settings.isNotEmpty)
+                          UiIconBox(
+                            glyph: UiGlyphs.list,
+                            tooltip: l.gwBasic,
+                            onTap: () => _fields(p),
+                          ),
+                        if (undoSettings != null)
+                          UiIconBox(
+                            glyph: UiGlyphs.undo,
+                            tooltip: l.gwPageUndo,
+                            onTap: () =>
+                                _settings(p, undoSettings!, undo: true),
+                          ),
+                      ],
+                      if (h.maxWidth > (authoring ? 780 : 670)) ...[
                         UiGlyph(
                           conflict ? UiGlyphs.alert : UiGlyphs.check,
                           color: conflict ? c.error : c.faint,
@@ -151,7 +178,13 @@ extension _WorkshopBench on _GameWorkshopViewState {
                         ),
                         const SizedBox(width: 6),
                       ],
-                      if (back == null)
+                      if (conflict && h.maxWidth <= (authoring ? 780 : 670))
+                        UiIconBox(
+                          glyph: UiGlyphs.alert,
+                          tooltip: l.gwConflict,
+                          color: c.error,
+                        ),
+                      if (back == null && !(authoring && h.maxWidth < 420))
                         UiIconBox(
                           key: const ValueKey('game-share'),
                           glyph: UiGlyphs.external,
@@ -174,7 +207,7 @@ extension _WorkshopBench on _GameWorkshopViewState {
                       else if (tiny)
                         UiIconBox(
                           glyph: UiGlyphs.upload,
-                          tooltip: l.gwPublish,
+                          tooltip: _publishLabel(p),
                           onTap: () => _launch(true),
                         )
                       else
@@ -184,7 +217,7 @@ extension _WorkshopBench on _GameWorkshopViewState {
                           onTap: () => _launch(true),
                           children: [
                             const UiGlyph(UiGlyphs.upload),
-                            Text(l.gwPublish),
+                            Text(_publishLabel(p)),
                           ],
                         ),
                       _trialLaunch(p),
@@ -253,12 +286,14 @@ extension _WorkshopBench on _GameWorkshopViewState {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        l.gwWorkshop,
-                        style: UiText.sans(
-                          14,
-                          color: c.ink,
-                          weight: FontWeight.w600,
+                      child: IgnorePointer(
+                        child: Text(
+                          l.gwWorkshop,
+                          style: UiText.sans(
+                            14,
+                            color: c.ink,
+                            weight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -277,102 +312,94 @@ extension _WorkshopBench on _GameWorkshopViewState {
               ),
             ),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(9, 13, 9, 12),
-              children: [
-                UiPressable(
-                  onTap: () => _chooseProject(p),
-                  builder: (_, over) => Container(
-                    padding: const EdgeInsets.fromLTRB(8, 10, 10, 10),
-                    decoration: BoxDecoration(
-                      color: over ? c.hover : c.panel,
-                      border: Border.all(color: c.line),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      spacing: 11,
-                      children: [
-                        _mini(p, size: 40),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 3,
-                            children: [
-                              Text(
-                                p.title.isEmpty ? l.gwTitle : p.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: UiText.sans(
-                                  14,
-                                  color: c.ink,
-                                  weight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                [l.gwBuild, '${p.revision}'].join('  ·  '),
-                                style: UiText.sans(11.5, color: c.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        UiGlyph(UiGlyphs.chevronDown, size: 13, color: c.muted),
-                      ],
-                    ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(9, 13, 9, 8),
+            child: _ProjectChooser(
+              button: (open, expanded) => UiPressable(
+                key: const Key("game-project-button"),
+                onTap: open,
+                builder: (_, over) => Container(
+                  padding: const EdgeInsets.fromLTRB(8, 10, 10, 10),
+                  decoration: BoxDecoration(
+                    color: over || expanded ? c.hover : c.panel,
+                    border: Border.all(color: c.line),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                ),
-                const SizedBox(height: 11),
-                ..._pages(p),
-              ],
-            ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: c.line)),
-            ),
-            padding: const EdgeInsets.all(9),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (widget.art != null)
-                  UiBtn(
-                    key: const Key('art-open'),
-                    tone: artOpen ? UiBtnTone.normal : UiBtnTone.ghost,
-                    onTap: () => _show(null, art: true),
+                  child: Row(
+                    spacing: 11,
                     children: [
-                      const UiGlyph(UiGlyphs.palette),
-                      Expanded(child: Text(l.gwArt)),
-                      if (!blind && jobs.isNotEmpty)
-                        Text(
-                          '${jobs.where((e) => e.delivered != null).length} / ${jobs.length}',
-                          style: UiText.mono(11, color: c.muted),
+                      _mini(p, size: 40),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 3,
+                          children: [
+                            Text(
+                              p.title.isEmpty ? l.gwTitle : p.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                14,
+                                color: c.ink,
+                                weight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              [l.gwBuild, '${p.revision}'].join('  ·  '),
+                              style: UiText.sans(11.5, color: c.muted),
+                            ),
+                          ],
                         ),
+                      ),
+                      UiGlyph(
+                        expanded ? UiGlyphs.chevronUp : UiGlyphs.chevronDown,
+                        size: 13,
+                        color: c.muted,
+                      ),
                     ],
                   ),
-                if (widget.copyTakeover case final copy?)
+                ),
+              ),
+              rows: (close) => [
+                for (final g in projects)
+                  _projectRow(p, g, close, () {
+                    close();
+                    if (p.id != g.id) _select(g);
+                  }),
+                if (recycled.isNotEmpty)
                   UiBtn(
-                    key: const Key('game-copy-takeover'),
                     tone: UiBtnTone.ghost,
-                    tooltip: l.bridge_agent,
+                    expand: true,
                     onTap: () {
-                      if (_flush()) copy(p);
+                      close();
+                      _recovery();
                     },
                     children: [
-                      const UiGlyph(UiGlyphs.link),
-                      Expanded(child: Text(l.bridge_copyGuide)),
+                      const UiGlyph(UiGlyphs.trash),
+                      Expanded(child: Text(l.gwTrashBin)),
                     ],
                   ),
-                UiBtn(
-                  tone: settingsOpen ? UiBtnTone.normal : UiBtnTone.ghost,
-                  onTap: () => _show(null, settings: true),
-                  children: [
-                    const UiGlyph(UiGlyphs.wrench),
-                    Expanded(child: Text(l.gwDeskTools)),
-                  ],
-                ),
+                if (widget.openTemplates != null) ...[
+                  Divider(height: 9, color: c.line),
+                  UiBtn(
+                    tone: UiBtnTone.ghost,
+                    expand: true,
+                    onTap: () {
+                      close();
+                      widget.openTemplates!();
+                    },
+                    children: [
+                      const UiGlyph(UiGlyphs.book),
+                      Expanded(child: Text(l.rpOpenings)),
+                      const UiGlyph(UiGlyphs.chevronRight),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
+          Expanded(child: _railPanes(p)),
+          _footer(p, jobs.isNotEmpty),
         ],
       ),
     );
@@ -406,38 +433,10 @@ extension _WorkshopBench on _GameWorkshopViewState {
                 if (matches.isEmpty)
                   Text(l.wlNoMatch, style: UiText.sans(13, color: c.muted)),
                 for (final g in matches)
-                  UiPressable(
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _select(g);
-                    },
-                    builder: (_, over) => Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: over
-                            ? c.hover
-                            : p == g
-                            ? c.control
-                            : null,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        spacing: 12,
-                        children: [
-                          _mini(g),
-                          Expanded(
-                            child: Text(
-                              g.title,
-                              style: UiText.sans(14, color: c.ink),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (g == p) UiGlyph(UiGlyphs.check, color: c.accent),
-                        ],
-                      ),
-                    ),
-                  ),
+                  _projectRow(p, g, () => Navigator.pop(ctx), () {
+                    Navigator.pop(ctx);
+                    _select(g);
+                  }),
               ],
             ),
             actions: [
@@ -466,4 +465,56 @@ extension _WorkshopBench on _GameWorkshopViewState {
       ),
     );
   }
+}
+
+class _ProjectChooser extends StatefulWidget {
+  const _ProjectChooser({required this.button, required this.rows});
+  final Widget Function(VoidCallback, bool) button;
+  final List<Widget> Function(VoidCallback) rows;
+  @override
+  State<_ProjectChooser> createState() => _ProjectChooserState();
+}
+
+class _ProjectChooserState extends State<_ProjectChooser> {
+  UiPopoverAnchor? anchor;
+  void close() => setState(() => anchor = null);
+  void open() {
+    final box = context.findRenderObject()! as RenderBox;
+    setState(
+      () => anchor = UiPopoverAnchor(
+        box.localToGlobal(Offset(0, box.size.height + 6)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, b) => UiPopover(
+      anchor: anchor,
+      onDismiss: close,
+      builder: (ctx) => UiPopoverSurface(
+        key: const Key('game-project-menu'),
+        width: b.maxWidth,
+        padding: const EdgeInsets.all(5),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: math.min(
+              400.0,
+              math.max(
+                60.0,
+                MediaQuery.sizeOf(ctx).height - anchor!.point.dy - 24,
+              ),
+            ),
+          ),
+          child: ListView(
+            primary: false,
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            children: widget.rows(close),
+          ),
+        ),
+      ),
+      child: widget.button(open, anchor != null),
+    ),
+  );
 }

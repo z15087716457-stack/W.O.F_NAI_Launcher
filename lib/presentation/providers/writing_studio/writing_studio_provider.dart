@@ -42,6 +42,7 @@ class WritingStudioState {
     this.projects = const [],
     this.activeProjectId,
     this.snapshot,
+    this.browsingBook,
     this.stageMode = WritingStageMode.writer,
     this.activeDocPath,
     this.activeDocLines = const [],
@@ -77,6 +78,10 @@ class WritingStudioState {
   final List<WritingProjectEntry> projects;
   final String? activeProjectId;
   final WritingWorkspaceSnapshot? snapshot;
+
+  // 仅在主笔面向整个工作区时，左栏可独立浏览一本书。不会进入会话或工具上下文。
+  final WritingWorkspaceSnapshot? browsingBook;
+  WritingWorkspaceSnapshot? get sidebar => browsingBook ?? snapshot;
   final WritingStageMode stageMode;
   final String? activeDocPath;
   final List<String> activeDocLines;
@@ -145,6 +150,7 @@ class WritingStudioState {
     bool clearActiveProjectId = false,
     WritingWorkspaceSnapshot? snapshot,
     bool clearSnapshot = false,
+    WritingWorkspaceSnapshot? browsingBook,
     WritingStageMode? stageMode,
     String? activeDocPath,
     bool clearActiveDoc = false,
@@ -187,6 +193,15 @@ class WritingStudioState {
         ? null
         : (activeProjectId ?? this.activeProjectId),
     snapshot: clearSnapshot ? null : (snapshot ?? this.snapshot),
+    browsingBook: clearSnapshot
+        ? null
+        : snapshot == null
+        ? browsingBook ?? this.browsingBook
+        : snapshot.workspaceWide &&
+              snapshot.project.id == sidebar?.project.id &&
+              snapshot.worlds.contains(sidebar?.activeWorld)
+        ? browsingBook ?? sidebar
+        : null,
     stageMode: stageMode ?? this.stageMode,
     activeDocPath: clearActiveDoc
         ? null
@@ -415,6 +430,14 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
       );
     }
     if (!_isActive(project, world)) return;
+    final browsing = state.browsingBook;
+    final refreshed =
+        browsing != null &&
+            loaded == null &&
+            snap.worlds.contains(browsing.activeWorld)
+        ? await _storage.inspectWorkspace(project, world: browsing.activeWorld)
+        : null;
+    if (!_isActive(project, world)) return;
     final originalPath = state.activeDocPath;
     // 只在首次打开时回退到上次文档、末章或草稿纸。
     final Iterable<String> candidates = originalPath != null
@@ -453,6 +476,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     final sameDoc = state.activeDocPath == originalPath;
     state = state.copyWith(
       snapshot: snap,
+      browsingBook: state.browsingBook == browsing ? refreshed : null,
       clearActiveDoc: sameDoc && docPath == null,
       activeDocPath: sameDoc ? docPath : null,
       activeDocLines: sameDoc && source != null
@@ -565,6 +589,20 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
   Future<void> selectProject(String projectId) async {
     if (state.activeProjectId == projectId) return;
     await _activateWorkspace(state.projects, projectId);
+  }
+
+  String? _requestedBook;
+  Future<void> browseBook(String name) async {
+    final project = state.activeProject;
+    if (project == null || state.activeWorld.isNotEmpty) return;
+    _requestedBook = name;
+    if (name == state.browsingBook?.activeWorld) return;
+    final book = await _storage.inspectWorkspace(project, world: name);
+    if (_isActive(project, '') &&
+        name == _requestedBook &&
+        book.activeWorld == name) {
+      state = state.copyWith(browsingBook: book);
+    }
   }
 
   Future<void> selectWorld(String worldName) async {
@@ -772,7 +810,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     if (project == null) return null;
     final rel = await _storage.createNextChapter(
       project,
-      world: state.activeWorld,
+      world: state.sidebar?.activeWorld ?? state.activeWorld,
       title: title,
     );
     await refreshWorkspace();
@@ -1299,7 +1337,10 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
   Future<WritingExportResult?> runExport() async {
     final project = state.activeProject;
     if (project == null) return null;
-    final res = await _storage.exportBook(project, world: state.activeWorld);
+    final res = await _storage.exportBook(
+      project,
+      world: state.sidebar?.activeWorld ?? state.activeWorld,
+    );
     state = state.copyWith(
       lastNotice:
           '导出完成：${p.basename(res.epubPath)} 与 ${p.basename(res.txtPath)}',

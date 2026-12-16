@@ -1,4 +1,13 @@
 import 'dart:async';
+import 'dart:io';
+import '../text_studio/text_studio_markdown.dart';
+import '../../../core/utils/nai_resolution_adapter.dart';
+import 'package:path/path.dart' as path;
+import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
+import '../../../core/utils/project_files.dart';
+import '../viewer/viewer_contract.dart' show ViewerItem;
+import '../viewer/viewer_filmstrip.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -11,6 +20,7 @@ import '../../../data/models/orbit_style.dart';
 import '../../../data/models/work_library.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_context_usage.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_glyph.dart';
 import '../kit/ui_inputs.dart';
@@ -40,6 +50,9 @@ import 'panel_mark.dart';
 import 'program_surface.dart';
 
 part 'program_editor.dart';
+part 'workshop_navigation.dart';
+part 'workshop_files.dart';
+part 'editor_templates.dart';
 part 'design_studio.dart';
 part 'team_settings.dart';
 part 'story_direction.dart';
@@ -61,6 +74,7 @@ class GameWorkshopView extends StatefulWidget {
   const GameWorkshopView({
     super.key,
     required this.projects,
+    required this.storage,
     required this.unreadable,
     required this.trials,
     required this.designer,
@@ -70,9 +84,12 @@ class GameWorkshopView extends StatefulWidget {
     required this.initial,
     required this.select,
     required this.save,
+    required this.isGameListed,
     required this.publish,
     required this.share,
     this.copyTakeover,
+    this.openTemplates,
+    this.editingOpening = false,
     this.orbit,
     this.shelf,
     this.storyLink,
@@ -92,13 +109,17 @@ class GameWorkshopView extends StatefulWidget {
   final Future<GameProject?> Function() importFile;
   final ValueChanged<GameProject> exportFile;
   final List<GameProject> projects;
+  final WorkshopStorage storage;
   final List<String> unreadable;
   final String? initial;
   final ValueChanged<String> select;
   final bool Function(GameProject) save;
+  final bool Function(String) isGameListed;
   final LibraryWork? Function(GameProject) publish;
   final Future<bool> Function(GameProject) share;
   final ValueChanged<GameProject>? copyTakeover;
+  final VoidCallback? openTemplates;
+  final bool editingOpening;
   final Future<String?> Function() attach;
   final ImageProvider Function(String) artwork;
   @override
@@ -106,6 +127,7 @@ class GameWorkshopView extends StatefulWidget {
 }
 
 class _GameWorkshopViewState extends State<GameWorkshopView> {
+  final _start = GlobalKey<_DesignStartState>();
   late final projects = [...widget.projects];
   late GameProject? project =
       projects.where((p) => p.id == widget.initial).firstOrNull ??
@@ -134,10 +156,28 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
       !graphOpen;
   bool get blind => project?.spoilerFree == true && !revealed;
   double designerWidth = 422;
-  GameDocument? document;
+  late final recycled = widget.storage.recycled();
+  late double split = widget.storage.split;
+  double dividerOffset = 0;
+  final recentlyUsed = <String>[];
+  File? document;
+  Directory? fileRoot;
+  late ProjectFileOrder fileOrder;
+  List<String> pageOrder = [];
+  ({Directory parent, bool folder, String suggestion})? pendingFile;
+  final newFileKey = GlobalKey();
+  StreamSubscription<FileSystemEvent>? fileChanges;
+  Timer? reloadFiles;
+  final expandedFolders = <String>{};
+  bool filesOpen = true;
+  final textFile = GlobalKey<_WorkshopTextState>();
+  bool _saveFile() => textFile.currentState?.save() ?? true;
+  int diskRevision = 0;
   @override
   void initState() {
     super.initState();
+    if (project != null) recentlyUsed.add(project!.id);
+    _watchProject();
     if (widget.unreadable.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -178,7 +218,7 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
           ? 'art/${artFocus ?? ''}'
           : editorId ??
                 scene?.id ??
-                document?.id ??
+                document?.path ??
                 (notes
                     ? 'notes'
                     : worldOpen
@@ -187,6 +227,18 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
                     ? 'rules'
                     : 'project'),
       replace: _receive,
+      navigate: (next) {
+        if (widget.editingOpening ||
+            preview != null ||
+            _start.currentState?.hasInput == true ||
+            !_flush()) {
+          return false;
+        }
+        if (next == null || (project?.id == next.id && !creating)) return true;
+        _receive(next);
+        _select(next);
+        return true;
+      },
     ));
   }
 
@@ -200,8 +252,15 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
         projects[index] = next;
       }
       if (project?.id != next.id) return;
+      final previous = project!;
+      final wasBlind = blind;
       project = next;
-      document = next.documents.where((d) => d.id == document?.id).firstOrNull;
+      if (wasBlind != blind) {
+        _watchProject();
+        if (blind) document = null;
+      } else if (!blind) {
+        widget.storage.files(next);
+      }
       scene = next.pages
           .where((s) => s.id == scene?.id && !s.hidden)
           .firstOrNull;
@@ -213,7 +272,10 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
       if (next.program != null) rules = false;
       if (next.scenes.isEmpty) graphOpen = false;
       undoSettings = null;
-      fileRevision++;
+      if (jsonEncode(previous.program?.settings) !=
+          jsonEncode(next.program?.settings)) {
+        fileRevision++;
+      }
       feedback = '';
       confirm = false;
     });
@@ -241,6 +303,7 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
   }
 
   bool _flush() {
+    if (!_saveFile()) return false;
     if (pending == null) return !conflict;
     pending!.cancel();
     pending = null;
@@ -251,6 +314,8 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
   @override
   void dispose() {
     _flush();
+    fileChanges?.cancel();
+    reloadFiles?.cancel();
     _trials.cancel();
     widget.designer.attach(null);
     super.dispose();
@@ -260,6 +325,9 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
     if (!_flush()) return;
     widget.select(next.id);
     setState(() {
+      recentlyUsed
+        ..remove(next.id)
+        ..insert(0, next.id);
       project = next;
       checking = artOpen = false;
       artFocus = null;
@@ -271,6 +339,7 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
       scene = null;
       feedback = '';
       rules = worldOpen = notes = confirm = false;
+      _watchProject();
     });
   }
 
@@ -292,14 +361,14 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
     GameScene? target, {
     bool private = false,
     String? editor,
-    GameDocument? doc,
+    File? doc,
     bool mechanics = false,
     bool world = false,
     bool settings = false,
     bool graph = false,
     bool art = false,
   }) {
-    if (art && !_flush()) return;
+    if (!_saveFile() || (art && !_flush())) return;
     setState(() {
       graphOpen = graph;
       checking = false;
@@ -336,6 +405,11 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
     if (mounted && done && project == p) {
       setState(() => feedback = l.gwShareDone);
     }
+  }
+
+  String _publishLabel(GameProject p) {
+    final l = context.l10n;
+    return widget.isGameListed(p.id) ? l.gwPublish : l.gwPublishNew;
   }
 
   void _launch(bool release, {bool restart = false, String? startAt}) {
@@ -384,7 +458,9 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
     final p = project;
     if (p == null || creating) {
       return _DesignStart(
+        key: _start,
         port: widget.designer,
+        recover: recycled.isEmpty ? null : _recovery,
         artwork: widget.artwork,
         back: p == null ? null : () => setState(() => creating = false),
         blank: _new,
@@ -456,6 +532,7 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
           label: l.gwWorld,
           onTap: () => _addWorld(p),
         ),
+      if (p.program != null) ..._templateItems(p),
       if (p.program == null) ...[
         UiMenuItem(
           glyph: UiGlyphs.branch,
@@ -485,7 +562,8 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
 
   List<Widget> _pages(GameProject p) {
     final c = context.ui, l = context.l10n;
-    final pages = p.scenes.where((s) => !s.hidden);
+    final additions = _newPageItems(p);
+    final hidden = _hiddenItems(p);
     final canOrder =
         p.pages.isNotEmpty || p.program?.editors.isNotEmpty == true;
 
@@ -495,17 +573,11 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
       bool selected,
       VoidCallback tap, {
       Widget? action,
-      bool minor = false,
     }) {
       final main = UiPressable(
         onTap: tap,
         builder: (_, hover) => Container(
-          padding: EdgeInsets.only(
-            left: minor ? 24 : 10,
-            top: 8,
-            bottom: 8,
-            right: 8,
-          ),
+          padding: const EdgeInsets.only(left: 10, top: 8, bottom: 8, right: 8),
           decoration: BoxDecoration(
             color: selected
                 ? c.control
@@ -517,19 +589,15 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
           child: Row(
             spacing: 10,
             children: [
-              UiGlyph(
-                glyph,
-                size: minor ? 13 : 15,
-                color: selected ? c.ink : c.muted,
-              ),
+              UiGlyph(glyph, size: 15, color: selected ? c.ink : c.muted),
               Expanded(
                 child: Text(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: UiText.sans(
-                    minor ? 12.5 : 13,
-                    color: (minor || glyph == UiGlyphs.plus) && !selected
+                    13,
+                    color: glyph == UiGlyphs.plus && !selected
                         ? c.muted
                         : c.ink,
                     weight: selected ? FontWeight.w600 : FontWeight.w400,
@@ -549,49 +617,30 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
       );
     }
 
-    return [
-      if (canOrder ||
-          !overview ||
-          p.program != null ||
-          p.direction != null ||
-          p.world != null)
-        page(UiGlyphs.grid, l.gwIntro, overview, () => _show(null)),
-      if (p.spoilerFree)
-        page(
-          blind ? UiGlyphs.eye : UiGlyphs.eyeOff,
-          blind ? l.gwReveal : l.gwConceal,
-          false,
-          () {
-            revealed = !revealed;
-            _show(null);
-          },
-        ),
-      if (!blind) ...[
+    final scenes = {
+      for (final scene in p.scenes)
+        if (!scene.hidden) 'scene:${scene.id}': scene,
+    };
+    final items = <String, Widget>{
+      if (!blind) ...{
         if (p.world != null)
-          page(
+          'world': page(
             UiGlyphs.globe,
             l.gwWorld,
             worldOpen,
             () => _show(null, world: true),
           ),
-        if (p.program case final program?) ...[
-          for (final e in program.editors.where((e) => !e.hidden))
-            page(
-              UiGlyphs.wrench,
-              e.title.isEmpty ? l.gwPageEditor : e.title,
-              editorId == e.id,
-              () => _show(null, editor: e.id),
-            ),
-          if (canOrder && p.world != null)
-            page(UiGlyphs.more, l.gwManagePages, false, () => _manage(p)),
-        ] else ...[
-          if (p.scenes.isNotEmpty) ...[
-            page(
+        if (p.program case final program?) ...{
+          for (final item in program.editors)
+            if (!item.hidden) 'editor:${item.id}': _pageRow(p, item),
+        } else ...{
+          if (p.scenes.isNotEmpty)
+            'plot': page(
               UiGlyphs.branch,
               l.gwPlot,
               graphOpen,
               () => _show(null, graph: true),
-              action: pages.isEmpty
+              action: scenes.isEmpty
                   ? null
                   : Semantics(
                       expanded: showScenes,
@@ -605,69 +654,68 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
                       ),
                     ),
             ),
-            if (showScenes)
-              for (final s in pages)
-                page(
-                  s.id == p.entry ? UiGlyphs.play : UiGlyphs.file,
-                  s.name.isEmpty ? l.gwScene : s.name,
-                  !graphOpen && scene == s,
-                  () => _show(s),
-                  minor: true,
-                ),
-          ],
           if (_hasRules(p))
-            page(
+            'rules': page(
               UiGlyphs.wrench,
               l.gwRules,
               rules,
               () => _show(null, mechanics: true),
             ),
-          for (final panel in p.panels.where((panel) => !panel.hidden))
-            page(
-              panel.mark.glyph,
-              panel.name.isEmpty ? l.gwPanel : panel.name,
-              scene == panel,
-              () => _show(panel),
-            ),
-        ],
-        if ((p.program == null || p.world == null) &&
-            !(overview && _firstPage(p)))
-          UiAnchoredMenu(
-            trigger: (open) => page(
-              UiGlyphs.plus,
-              l.gwBlankPage,
-              false,
-              open,
-              action: canOrder
-                  ? UiIconBox(
-                      glyph: UiGlyphs.more,
-                      tooltip: l.gwManagePages,
-                      onTap: () => _manage(p),
-                    )
-                  : null,
-            ),
-            items: _newPageItems(p),
-          ),
-        if (!overview || !_emptyProject(p) || p.spoilerFree) _railDivider(),
+          for (final panel in p.panels)
+            if (!panel.hidden) 'panel:${panel.id}': _pageRow(p, panel),
+        },
+      },
+    };
+    return [
+      if (canOrder ||
+          !overview ||
+          p.program != null ||
+          p.direction != null ||
+          p.world != null)
+        page(UiGlyphs.grid, l.gwIntro, overview, () => _show(null)),
+      if (p.spoilerFree)
         page(
-          UiGlyphs.folder,
-          l.gwNotes,
-          notes,
-          () => _show(null, private: true),
-          action: UiIconBox(
-            glyph: UiGlyphs.plus,
-            tooltip: l.gwAddDoc,
-            onTap: () => _addDocument(p),
-          ),
+          blind ? UiGlyphs.eye : UiGlyphs.eyeOff,
+          blind ? l.gwReveal : l.gwConceal,
+          false,
+          () {
+            if (!_saveFile()) return;
+            revealed = !revealed;
+            _show(null);
+            _watchProject();
+          },
         ),
-        for (final d in p.documents)
-          page(
-            d.art == null ? UiGlyphs.file : UiGlyphs.image,
-            d.path,
-            document == d,
-            () => _show(null, doc: d),
-            minor: true,
+      if (!blind) ...[
+        ..._orderedPages(
+          p,
+          items,
+          children: showScenes
+              ? _orderedPages(p, {
+                  for (final entry in scenes.entries)
+                    entry.key: _pageRow(p, entry.value, minor: true),
+                }, minor: true)
+              : const [],
+        ),
+        if (hidden.isNotEmpty)
+          UiAnchoredMenu(
+            trigger: (open) =>
+                page(UiGlyphs.eyeOff, l.gwHiddenPages, false, open),
+            items: hidden,
           ),
+        if (additions.isNotEmpty && !(overview && _firstPage(p)))
+          if (additions.length == 1)
+            page(
+              UiGlyphs.plus,
+              additions.single.label,
+              false,
+              additions.single.onTap,
+            )
+          else
+            UiAnchoredMenu(
+              trigger: (open) =>
+                  page(UiGlyphs.plus, l.gwBlankPage, false, open),
+              items: additions,
+            ),
       ],
     ];
   }
@@ -723,6 +771,7 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
       );
     }
     if (authoring && !blind) return _authorPage(p);
+    if (!blind && document != null) return _openFile(p, document!);
     if (overview && !blind && _emptyProject(p)) return _blankIntro(p);
     final compact = MediaQuery.sizeOf(context).width < 700;
     return Align(
@@ -736,7 +785,7 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
             p.id,
             graphOpen ? null : s?.id,
             notes,
-            document?.id,
+            document?.path,
             rules,
             worldOpen,
             graphOpen,
@@ -780,14 +829,11 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
               )
             else if (rules)
               ..._ruleList(p)
-            else if (document != null)
-              ..._document(p, document!)
             else if (notes) ...[
-              ..._references(p),
-              _label(l.gwPrivate),
+              _label(l.gwMemo),
               _paragraph(
                 value: p.notes,
-                hint: l.gwNotes,
+                hint: l.gwMemo,
                 write: (text) => _edit(() => p.notes = text),
               ),
             ] else if (s != null)

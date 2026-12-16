@@ -5,7 +5,8 @@ extension ArtLibrary on WorkLibraryService {
 
   List<GameArtBrief> artBriefs([String? project]) => [
     for (final row in _db.select(
-      'SELECT content FROM art_brief ${project == null ? '' : 'WHERE project=?'} ORDER BY rowid DESC',
+      'SELECT content FROM art_brief WHERE project NOT IN (SELECT id FROM game_trash) '
+      '${project == null ? '' : 'AND project=? '}ORDER BY rowid DESC',
       [if (project != null) project],
     ))
       GameArtBrief.fromJson(jsonDecode(row['content'])),
@@ -58,7 +59,7 @@ extension ArtLibrary on WorkLibraryService {
         title: artBriefs(id).first.name.split(' · ').first,
       );
     }
-    if (!id.startsWith('shelf:')) return _findDraft(id);
+    if (!id.startsWith('shelf:')) return findDraft(id);
     final work = id.substring(6);
     final entry = _db.select('SELECT title FROM work WHERE id=?', [
       work,

@@ -270,8 +270,9 @@ class _ResourceGalleryTimelineState extends State<ResourceGalleryTimeline> {
               child: GalleryTimelineScrubber(
                 layout: layout,
                 entries: entries,
-                groupMode: controller.galleryGroupMode,
+                groupMode: mode,
                 scrollController: widget.scroll,
+                thumbnail: (index) => controller.galleryItem(index).thumb,
               ),
             ),
           ],

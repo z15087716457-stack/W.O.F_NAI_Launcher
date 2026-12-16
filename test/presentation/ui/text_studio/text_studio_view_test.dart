@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
+import 'package:nai_launcher/presentation/ui/game_workshop/opening_editor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -51,21 +52,6 @@ void main() {
       TextStoryEngine engine,
     })?
     onSaveCustomPreset,
-    void Function({
-      String? id,
-      required TextStoryMode mode,
-      required String title,
-      required String description,
-      String genre,
-      String tags,
-      String memory,
-      String authorsNote,
-      String opening,
-      TextAdventureNotes adventureNotes,
-      List<TextStoryEngine> supportedEngines,
-      String boardBlueprint,
-    })?
-    onSaveCustomScenario,
     ValueChanged<TextReadingPrefs>? onUpdateReadingPrefs,
     VoidCallback? onRefreshSuggestions,
     ValueChanged<TextComposerMode?>? onRefreshSuggestionsForMode,
@@ -76,7 +62,7 @@ void main() {
     ValueChanged<List<String>>? onReorderBoardCards,
     ValueChanged<String>? onRollbackBoardScene,
     VoidCallback? onToggleAgent,
-    VoidCallback? onImportSillyTavernCard,
+    Future<TextScenarioTemplate?> Function()? onImportSillyTavernCard,
     VoidCallback? onImportSillyTavernPreset,
     void Function(String storyId, String? personaId)? onBindStoryPersona,
     void Function(String blockId, {String? title})? onForkStoryFromBlock,
@@ -104,8 +90,6 @@ void main() {
     void Function(String storyId, String groupId)? onToggleStoryLoreGroup,
     void Function(String blockId, String text)? onEditBlock,
     void Function(String blockId, String text)? onEditAndResendBlock,
-    ValueChanged<String>? onDeleteCustomScenario,
-    VoidCallback? onRestoreDefaultScenarios,
     ValueChanged<String>? onUpdateSubtitle,
     VoidCallback? onSwitchToWritingPi,
   }) => TextStudioActions(
@@ -132,9 +116,6 @@ void main() {
     onUpdateParams: onUpdateParams ?? (_) {},
     onApplyPresetForEngine: onApplyPresetForEngine,
     onSaveCustomPreset: onSaveCustomPreset,
-    onSaveCustomScenario: onSaveCustomScenario,
-    onDeleteCustomScenario: onDeleteCustomScenario,
-    onRestoreDefaultScenarios: onRestoreDefaultScenarios,
     onUpdateReadingPrefs: onUpdateReadingPrefs ?? (_) {},
     onSetComposerMode: onSetComposer ?? (_) {},
     onCycleComposerMode: () {},
@@ -390,6 +371,34 @@ void main() {
       final cast = find.byKey(const Key('rp-open-cast'));
       final lore = find.byKey(const Key('rp-open-lore'));
       final addFile = find.byKey(const Key('rp-attach'));
+      BoxDecoration attachmentStyle() =>
+          tester
+                  .widget<Container>(
+                    find
+                        .descendant(
+                          of: addFile,
+                          matching: find.byType(Container),
+                        )
+                        .first,
+                  )
+                  .decoration!
+              as BoxDecoration;
+      final buttonRect = tester.getRect(addFile);
+      final castRect = tester.getRect(cast);
+      expect(buttonRect.size, const Size.square(30));
+      expect(attachmentStyle().border, isNull);
+      expect(attachmentStyle().color, isNull);
+      await shot('rp-attach-idle');
+      final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await pointer.addPointer(location: buttonRect.center);
+      await tester.pumpAndSettle();
+      expect(attachmentStyle().color, isNotNull);
+      expect(tester.getRect(cast), castRect);
+      await shot('rp-attach-hover');
+      await pointer.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(attachmentStyle().color, isNull);
+      await pointer.removePointer();
       await tap(addFile);
       await tap(find.text('车票.txt'));
       expect(find.text('车票.txt'), findsNothing);
@@ -1666,9 +1675,7 @@ void main() {
       // 切换到通用素材库 → 通用词条标签（已移除旧版「未归类 / 全部归入故事」横条）
       await tester.tap(find.byKey(const Key('codex-return')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('codex-group-unassigned')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('codex-subtab-lore')));
+      await tester.tap(find.byKey(const Key('codex-general-lore')));
       await tester.pumpAndSettle();
       expect(find.text('旧遗留词条'), findsOneWidget);
       expect(
@@ -2273,7 +2280,13 @@ void main() {
         find.byKey(const Key('text-studio-third-party-context-popover')),
         findsOneWidget,
       );
-      expect(find.textContaining('/ 1M tokens'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('text-studio-third-party-context-popover')),
+          matching: find.text('4.2k / 1M'),
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining('text.novelai.net'), findsNothing);
     },
   );
@@ -2479,13 +2492,7 @@ void main() {
       );
       expect(find.text('雨声停了，雨还在下。'), findsWidgets);
 
-      // 3. Presets & Scenarios page defaults to Scenarios tab (Scheme A), so presets section is only rendered on Tab 2
-      await tester.pumpWidget(wrap(subPage: NavTextPage.presets));
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('text-studio-presets-sampling-section')),
-        findsNothing,
-      );
+      expect(find.byKey(const Key('rp-open-openings')), findsNothing);
     },
   );
 
@@ -2886,7 +2893,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 3.1 独立设定库左侧为独立世界与设定包（无提供商图标），标题右侧展示通用双框架徽标（NAI + Pi）
+      // 资源库不堆放引擎徽标，角色库保留通用双框架徽标。
       final packRow = find.byKey(const Key('codex-group-shared-grp_b6'));
       expect(packRow, findsOneWidget);
       expect(
@@ -2897,6 +2904,9 @@ void main() {
         findsNothing,
       );
 
+      expect(find.byType(TextStoryEngineBadge), findsNothing);
+      await tester.tap(find.byKey(const Key('codex-group-personas')));
+      await tester.pumpAndSettle();
       final piHeaderBadge = find.byKey(
         const Key('codex-header-engine-thirdParty'),
       );
@@ -2916,7 +2926,7 @@ void main() {
   );
 
   testWidgets(
-    'B7·11.1 & 11.2: composer border uses foregroundDecoration, Scheme A dual tabs with dual-engine presets & monochrome icons',
+    'B7·11.1 & 11.2: composer border uses foregroundDecoration, RP opening and session presets & monochrome icons',
     (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
@@ -3037,24 +3047,6 @@ void main() {
                     required params,
                     engine = TextStoryEngine.officialNai,
                   }) {},
-              onSaveCustomScenario:
-                  ({
-                    id,
-                    required mode,
-                    required title,
-                    required description,
-                    genre = '',
-                    tags = '',
-                    memory = '',
-                    authorsNote = '',
-                    opening = '',
-                    adventureNotes = const TextAdventureNotes(),
-                    supportedEngines = const [
-                      TextStoryEngine.officialNai,
-                      TextStoryEngine.thirdParty,
-                    ],
-                    boardBlueprint = '',
-                  }) {},
             ),
           ),
         ),
@@ -3085,118 +3077,36 @@ void main() {
       );
       expect(badgeSvg.colorFilter, isNotNull);
 
-      // 2. B7·11.1: Scheme A top dual tabs on Presets & Scenarios page
-      await tester.pumpWidget(wrap(NavTextPage.presets));
+      await tester.tap(find.byKey(const Key('rp-open-openings')));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('text-studio-presets-tab-scenarios')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('text-studio-presets-tab-presets')),
-        findsOneWidget,
-      );
-
-      // A dual-engine template uses the active engine until a filter or explicit launch overrides it.
-      final search = find.byKey(const Key('scenario-search-input'));
-      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
-      await tester.pump();
-      expect(
-        tester
-            .widget<EditableText>(
-              find.descendant(of: search, matching: find.byType(EditableText)),
-            )
-            .focusNode
-            .hasFocus,
-        isTrue,
-      );
-      await tester.enterText(search, '深渊');
+      final template = find.byKey(const Key('scenario-preview-sc_pi_only'));
+      await tester.ensureVisible(template);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('scenario-card-tpl_cyber_clinic')),
-        findsNothing,
-      );
-      await tester.enterText(search, '');
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('scenario-launch-tpl_cyber_clinic-thirdParty')),
-        findsOneWidget,
-      );
-      await tester.tap(
-        find.byKey(const Key('scenario-engines-tpl_cyber_clinic')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(
-          const Key('scenario-alternate-tpl_cyber_clinic-officialNai'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(launched?.engine, TextStoryEngine.officialNai);
-      expect(launched?.tpl.id, 'tpl_cyber_clinic');
-      // Filter by NAI hides Pi-only scenario; All brings it back
-      await tester.tap(find.byKey(const Key('scenario-filter-officialNai')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('scenario-card-sc_pi_only')), findsNothing);
-      await tester.tap(find.byKey(const Key('scenario-filter-all')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('scenario-card-sc_pi_only')), findsOneWidget);
-
-      // Preview modal opens and displays opening + board blueprint
-      await tester.tap(find.byKey(const Key('scenario-preview-sc_pi_only')));
+      await tester.tap(template);
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('scenario-preview-dialog-sc_pi_only')),
         findsOneWidget,
       );
-      expect(find.textContaining('3800 米'), findsOneWidget);
-      expect(find.textContaining('氧气与舱压仪表条'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close));
+      expect(find.text('以 NAI 开局'), findsNothing);
+      await tester.tap(find.text('以 Pi 开局'));
       await tester.pumpAndSettle();
-
-      // Direct Pi launch button on Pi-only scenario works (and no NAI button on Pi-only card)
-      expect(
-        find.byKey(const Key('scenario-launch-sc_pi_only-officialNai')),
-        findsNothing,
-      );
-      await tester.tap(
-        find.byKey(const Key('scenario-launch-sc_pi_only-thirdParty')),
-      );
-      await tester.pump();
-      expect(launched?.tpl.id, 'sc_pi_only');
       expect(launched?.engine, TextStoryEngine.thirdParty);
-
-      // 3. Switch to Tab 2 (Engine Presets): NEVER hidden for thirdParty story!
-      await tester.tap(
-        find.byKey(const Key('text-studio-presets-tab-presets')),
-      );
+      expect(launched?.tpl.id, 'sc_pi_only');
+      await tester.tap(find.text('参数'));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('text-studio-presets-sampling-section')),
-        findsOneWidget,
-      );
-      // Defaults to thirdParty Pi presets when active story is thirdParty
+      await tester.tap(find.byKey(const Key('session-presets')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('preset-card-pi_balanced')), findsOneWidget);
-      expect(find.byKey(const Key('preset-card-pi_deep_rp')), findsOneWidget);
       expect(find.byKey(const Key('preset-card-pre_pi_noir')), findsOneWidget);
-
-      // Applying pi_deep_rp calls onApplyPresetForEngine with thirdParty
-      await tester.tap(find.byKey(const Key('preset-apply-pi_deep_rp')));
-      await tester.pump();
-      expect(appliedPreset?.engine, TextStoryEngine.thirdParty);
-      expect(appliedPreset?.params.presetId, 'pi_deep_rp');
-      expect(appliedPreset?.params.keepThinkingHistory, isTrue);
-
-      // Switching preset engine sub-tab to NovelAI shows NAI presets in read-only guard mode (never vanished!)
-      await tester.tap(find.text('NovelAI 官方'));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('preset-card-pre_nai_prose')), findsNothing);
       expect(find.byKey(const Key('preset-card-default')), findsOneWidget);
-      expect(
-        find.byKey(const Key('preset-card-pre_nai_prose')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('preset-guard-default')), findsOneWidget);
-      expect(find.byKey(const Key('preset-apply-default')), findsNothing);
+      expect(find.byKey(const Key('preset-card-creative')), findsNothing);
+      expect(find.byKey(const Key('preset-card-strict_gm')), findsNothing);
+      await tester.tap(find.byKey(const Key('preset-card-pi_deep_rp')));
+      await tester.pumpAndSettle();
+      expect(appliedPreset?.engine, TextStoryEngine.thirdParty);
+      expect(appliedPreset?.params.keepThinkingHistory, isTrue);
     },
   );
 
@@ -3300,6 +3210,7 @@ void main() {
 
       Widget wrap({
         required NavTextPage subPage,
+        bool empty = false,
         TextComposerMode composerMode = TextComposerMode.doAction,
       }) {
         return MaterialApp(
@@ -3316,7 +3227,7 @@ void main() {
               data: TextStudioViewData(
                 subPage: subPage,
                 stories: [story],
-                activeStory: story,
+                activeStory: empty ? story.copyWith(blocks: const []) : story,
                 lorebooks: const [loreConst, loreKw],
                 personas: [persona],
                 activePersona: persona,
@@ -3330,7 +3241,7 @@ void main() {
                 scenarios: const [stScenario],
               ),
               actions: noopActions(
-                onImportSillyTavernCard: () {},
+                onImportSillyTavernCard: () async => stScenario,
                 onImportSillyTavernPreset: () {},
               ),
             ),
@@ -3379,15 +3290,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('苍羽澪'), findsWidgets);
 
-      // 4. Scenarios page: ST import button & multi-opening pager with live {{user}} preview
-      await tester.pumpWidget(wrap(subPage: NavTextPage.presets));
+      await tester.pumpWidget(wrap(subPage: NavTextPage.stories, empty: true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('rp-open-openings')));
       await tester.pumpAndSettle();
       expect(find.text('导入酒馆卡'), findsOneWidget);
       await tester.tap(find.byKey(const Key('scenario-preview-sc_st_v2')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('scenario-opening-pager')), findsOneWidget);
       expect(find.textContaining('苍羽澪推开了门'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+      await tester.tap(find.byKey(const Key('opening-next')));
       await tester.pumpAndSettle();
       expect(find.textContaining('苍羽澪躲进屋檐下'), findsOneWidget);
     },
@@ -4424,7 +4336,7 @@ void main() {
       );
       expect(popover, findsOneWidget);
       expect(
-        find.descendant(of: popover, matching: find.text('窗口总水位')),
+        find.descendant(of: popover, matching: find.text('上下文构成')),
         findsOneWidget,
       );
       expect(
@@ -4439,7 +4351,7 @@ void main() {
         tester,
         find.byKey(boundaryKey),
         'b10-context-dialog',
-        const Rect.fromLTWH(395, 95, 650, 710),
+        tester.getRect(popover).inflate(12),
       );
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
@@ -4852,102 +4764,41 @@ void main() {
   );
 
   testWidgets(
-    'starter scenarios expose edit & delete buttons and empty scenarios state offers restore action',
+    'opening templates support removing a starter and restoring missing examples',
     (tester) async {
-      tester.view.physicalSize = const Size(1440, 900);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-
-      String? deletedId;
+      String? removed;
       var restored = false;
-      const fallbackModel = TextModelOption(
-        modelId: TextModels.xialongV1,
-        displayName: 'Xialong v1',
-        badge: 'Opus',
-        subtitle: 'NovelAI',
-        isOfficialNai: true,
-      );
-      var scenarios = List<TextScenarioTemplate>.of(
-        TextStudioStorageService.builtInScenarios,
-      );
-
-      Future<void> pumpPresets() async {
-        await tester.pumpWidget(
-          MaterialApp(
-            locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(disableAnimations: true),
-              child: child!,
-            ),
-            home: Scaffold(
-              body: TextStudioView(
-                data: TextStudioViewData(
-                  subPage: NavTextPage.presets,
-                  stories: const [],
-                  activeStory: null,
-                  lorebooks: const [],
-                  availableModels: const [fallbackModel],
-                  activeModel: fallbackModel,
-                  contextAssembly: null,
-                  readingPrefs: const TextReadingPrefs(),
-                  composerMode: TextComposerMode.doAction,
-                  scenarios: scenarios,
-                ),
-                actions: noopActions(
-                  onSaveCustomScenario:
-                      ({
-                        String? id,
-                        required TextStoryMode mode,
-                        required String title,
-                        String description = '',
-                        String genre = '',
-                        String tags = '',
-                        String memory = '',
-                        String authorsNote = '',
-                        String opening = '',
-                        TextAdventureNotes adventureNotes =
-                            const TextAdventureNotes(),
-                        List<TextStoryEngine> supportedEngines = const [
-                          TextStoryEngine.officialNai,
-                          TextStoryEngine.thirdParty,
-                        ],
-                        String boardBlueprint = '',
-                      }) {},
-                  onDeleteCustomScenario: (id) => deletedId = id,
-                  onRestoreDefaultScenarios: () => restored = true,
-                ),
-              ),
+      final tpl = TextStudioStorageService.builtInScenarios.first;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: WorkshopOpeningEditor(
+              templates: [tpl],
+              initialId: tpl.id,
+              stories: const [],
+              save: (v) => v,
+              play: (_, _) {},
+              remove: (id) => removed = id,
+              restore: () => restored = true,
+              close: () {},
             ),
           ),
-        );
-        await tester.pumpAndSettle();
-      }
-
-      await pumpPresets();
-      // Every starter scenario shows both edit and delete icons
-      for (final tpl in TextStudioStorageService.builtInScenarios) {
-        expect(find.byKey(Key('scenario-edit-${tpl.id}')), findsOneWidget);
-        expect(find.byKey(Key('scenario-delete-${tpl.id}')), findsOneWidget);
-      }
-
-      await tester.tap(
-        find.byKey(const Key('scenario-delete-tpl_cyber_clinic')),
+        ),
       );
       await tester.pumpAndSettle();
-      expect(deletedId, 'tpl_cyber_clinic');
-
-      // When all scenarios are deleted, show empty message + restore starter button
-      scenarios = const [];
-      await pumpPresets();
-      expect(find.text('暂无开局剧本'), findsOneWidget);
-      final restoreBtn = find.byKey(
-        const Key('text-studio-restore-default-scenarios-btn'),
-      );
-      expect(restoreBtn, findsOneWidget);
-      await tester.tap(restoreBtn);
+      await tester.tap(find.byTooltip('删除').first);
+      await tester.pumpAndSettle();
+      expect(removed, isNull);
+      await tester.tap(find.text('删除').last);
+      await tester.pumpAndSettle();
+      expect(removed, tpl.id);
+      await tester.tap(find.byKey(const Key('opening-switch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('恢复默认示例'));
       await tester.pumpAndSettle();
       expect(restored, isTrue);
     },

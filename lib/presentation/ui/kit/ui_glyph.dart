@@ -171,6 +171,8 @@ abstract final class UiGlyphs {
       'M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5';
   static const pause = 'M9 5v14M15 5v14';
   static const stop = 'M6 6h12v12H6z';
+  static const clapperboard =
+      'M3 10h18v9q0 2-2 2H5q-2 0-2-2zM3 10l-1-4 17-4 1 4zM7 5l3 3M13 3.5l3 3M9 15.5h6';
   static const play = 'M8 5l11 7-11 7z';
   static const enter = 'M20 4v7a4 4 0 01-4 4H5M9 11l-4 4 4 4';
   static const branch =

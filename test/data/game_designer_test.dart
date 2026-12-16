@@ -336,6 +336,7 @@ void main() {
         },
         focus: (id) => id == active.id ? 'cargo' : null,
         replace: (next) => delivered = next,
+        navigate: (_) => fail('Background edits must not open the workshop'),
       );
       final overview = await run('game_read');
       expect(overview['focus'], 'cargo');

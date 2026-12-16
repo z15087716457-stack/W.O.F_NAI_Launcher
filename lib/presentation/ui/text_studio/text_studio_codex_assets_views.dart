@@ -114,9 +114,8 @@ class CodexHelpTip extends StatelessWidget {
 Future<({GameProject game, GameScene scene})?> _destination(
   BuildContext context,
   WorldShelf shelf,
-  String subtitle, {
-  GameTrack? track,
-}) {
+  String subtitle,
+) {
   final c = context.ui, l = context.l10n;
   final targets = shelf
       .projects()
@@ -127,7 +126,7 @@ Future<({GameProject game, GameScene scene})?> _destination(
     builder: (ctx) => StudioDialogFrame(
       title: l.gwSoundAdd,
       subtitle: subtitle,
-      glyph: track == null ? UiGlyphs.image : soundWaveGlyph,
+      glyph: UiGlyphs.image,
       body: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -166,14 +165,10 @@ Future<({GameProject game, GameScene scene})?> _destination(
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (track == null
-                            ? scene.art != null
-                            : scene.sounds.containsKey(track))
+                        if (scene.art != null)
                           Flexible(
                             child: Text(
-                              track == null
-                                  ? l.gwWorldEditImage
-                                  : l.gwSoundReplace,
+                              l.gwWorldEditImage,
                               style: UiText.sans(11, color: c.goldInk),
                             ),
                           ),
@@ -888,6 +883,29 @@ class _CompactAudioItem {
   final bool isBaseCustom;
   final bool isPlaying;
   final String source;
+  void audition({
+    required VoidCallback? stop,
+    required ValueChanged<String>? builtin,
+    required ValueChanged<TextCustomAudioEntry>? custom,
+  }) {
+    if (isPlaying) {
+      stop?.call();
+    } else if (isBuiltin) {
+      builtin?.call(displayId);
+    } else {
+      custom?.call(customEntry!.copyWith(fileName: source));
+    }
+  }
+
+  bool matches(String query) =>
+      query.isEmpty ||
+      [
+        name,
+        displayId,
+        note,
+        builtinSpec?.labelEn ?? '',
+      ].any((value) => value.toLowerCase().contains(query));
+  bool get bundled => isBuiltin && !isReplaced;
   bool get isBuiltin => builtinSpec != null;
   bool get isReplaced => builtinOverride?.hasReplacedFile ?? false;
   bool get modified =>
@@ -907,24 +925,6 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
   String? _selectedTileKey;
 
   final _inspector = GlobalKey();
-  Map<String, _Envelope> _traces = const {};
-  final _samples = <String, Future<List<int>>>{};
-  bool _allLoops = false;
-  String _notice = '';
-  void _refresh(VoidCallback update) => setState(update);
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isGeneralPool) {
-      _builtInWaves.then((traces) {
-        if (mounted) {
-          setState(() => _traces = traces);
-        }
-      });
-    }
-  }
-
   void _select(_CompactAudioItem item) {
     setState(() {
       _syncedInspKey = null;
@@ -967,70 +967,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
       _categoryFilter = null;
       _kindFilter = null;
       _searchQuery = '';
-      _allLoops = false;
     }
-  }
-
-  _CompactAudioItem _custom(TextCustomAudioEntry entry, {required bool base}) {
-    final id = entry.customRef;
-    return _CompactAudioItem(
-      tileKey: '${base ? 'base_custom' : 'custom'}:${entry.id}',
-      displayId: id,
-      name: entry.name,
-      track: entry.isBgm
-          ? GameTrack.music
-          : entry.isSfx
-          ? GameTrack.effect
-          : GameTrack.atmosphere,
-      categoryLabel: base ? context.l10n.gwAudioUser : widget.scopeLabel,
-      note: entry.note,
-      gainDb: entry.gainDb,
-      autoNormalize: entry.autoNormalize,
-      tagSnippet: entry.isBgm
-          ? '<bgm id="$id" vol="0.65" fade="1200"/>'
-          : entry.isSfx
-          ? '<sfx id="$id"/>'
-          : '<amb id="$id" vol="0.6"/>',
-      isBaseCustom: base,
-      isPlaying: widget.soundscape.previewingId == id,
-      source: base ? entry.fileName : widget.source(entry.fileName),
-      customEntry: entry,
-    );
-  }
-
-  List<_CompactAudioItem> _buildBaseSoundItems() {
-    final overrides = widget.generalAssets.builtinSoundOverrides;
-    final items = [
-      for (final e in widget.generalAssets.baseAudioEntries)
-        _custom(e, base: true),
-    ];
-    for (final spec in [...kTextBuiltinAmbSounds, ...kTextBuiltinSfxSounds]) {
-      final ov = overrides[spec.id];
-      if (ov?.hidden ?? false) continue;
-      items.add(
-        _CompactAudioItem(
-          tileKey: 'builtin:${spec.id}',
-          displayId: spec.id,
-          name: studioSoundName(context, spec.id, builtinOverrides: overrides),
-          track: spec.isAmbience ? GameTrack.atmosphere : GameTrack.effect,
-          categoryLabel: soundGroupName(context, spec.category),
-          note: ov?.customNote?.trim() ?? '',
-          gainDb: ov?.gainDb ?? 0,
-          autoNormalize: ov?.autoNormalize ?? true,
-          tagSnippet: spec.isAmbience
-              ? '<amb id="${spec.id}" vol="0.6"/>'
-              : '<sfx id="${spec.id}"/>',
-          isBaseCustom: false,
-          isPlaying: widget.soundscape.previewingId == spec.id,
-          source: (ov?.hasReplacedFile ?? false)
-              ? ov!.customFileName!
-              : spec.assetPath,
-          builtinSpec: spec,
-          builtinOverride: ov,
-        ),
-      );
-    }
-    return items;
   }
 
   void _syncInspectorFields(_CompactAudioItem? item) {
@@ -1046,17 +983,11 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
     }
   }
 
-  void _auditionItem(_CompactAudioItem item) {
-    if (item.isPlaying) {
-      widget.actions.onStopSoundscapePreview?.call();
-    } else if (item.isBuiltin) {
-      widget.actions.onAuditionBuiltinSound?.call(item.displayId);
-    } else {
-      widget.actions.onAuditionCustomAudio?.call(
-        item.customEntry!.copyWith(fileName: item.source),
-      );
-    }
-  }
+  void _auditionItem(_CompactAudioItem item) => item.audition(
+    stop: widget.actions.onStopSoundscapePreview,
+    builtin: widget.actions.onAuditionBuiltinSound,
+    custom: widget.actions.onAuditionCustomAudio,
+  );
 
   void _updateCustom(_CompactAudioItem item, TextCustomAudioEntry value) {
     final save = item.isBaseCustom
@@ -1111,10 +1042,19 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
     final soundscape = widget.soundscape;
     final showingBase =
         widget.isGeneralPool && _scopeTab == _AudioScopeTab.base;
+    final catalog = _SoundCatalog(
+      context,
+      widget.generalAssets,
+      soundscape,
+      widget.scopeLabel,
+      widget.source,
+    );
     final baseItems = widget.isGeneralPool
-        ? _buildBaseSoundItems()
+        ? catalog.baseItems()
         : const <_CompactAudioItem>[];
-    final customItems = [for (final e in widget.items) _custom(e, base: false)];
+    final customItems = [
+      for (final e in widget.items) catalog.custom(e, base: false),
+    ];
     final activeSource = showingBase ? baseItems : customItems;
     final l = context.l10n;
     final categories = <String?, String>{
@@ -1135,13 +1075,7 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
               it.categoryId != _categoryFilter) {
             return false;
           }
-          return q.isEmpty ||
-              [
-                it.name,
-                it.displayId,
-                it.note,
-                it.builtinSpec?.labelEn ?? '',
-              ].any((text) => text.toLowerCase().contains(q));
+          return it.matches(q);
         })
         .toList(growable: false);
 
@@ -1154,30 +1088,19 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
 
     final hiddenBuiltinCount = widget.generalAssets.hiddenBuiltinIds.length;
 
-    final loops = [
-      for (final item in filtered)
-        if (item.track != GameTrack.effect) item,
-    ];
-    final hits = [
-      for (final item in filtered)
-        if (item.track == GameTrack.effect) item,
-    ];
-    final canCollapse =
-        loops.length > 4 &&
-        _searchQuery.isEmpty &&
-        _categoryFilter == null &&
-        _kindFilter == null;
-
-    void tab(_AudioScopeTab value) => setState(() {
-      _scopeTab = value;
-      _categoryFilter = null;
-      _kindFilter = null;
-      _selectedTileKey = null;
-      _notice = '';
-      _searchQuery = '';
-      _allLoops = false;
-    });
     final a = widget.actions;
+    void tab(_AudioScopeTab value) {
+      if (value == _scopeTab) return;
+      a.onStopSoundscapePreview?.call();
+      setState(() {
+        _scopeTab = value;
+        _categoryFilter = null;
+        _kindFilter = null;
+        _selectedTileKey = null;
+        _searchQuery = '';
+      });
+    }
+
     final tabs = Wrap(
       spacing: 7,
       runSpacing: 7,
@@ -1241,13 +1164,16 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (soundscape.previewingId != null)
-          UiIconBox(
+        Visibility(
+          visible: soundscape.previewingId != null,
+          replacement: const SizedBox.square(dimension: 30),
+          child: UiIconBox(
             key: const Key('codex-mixer-stop-preview-btn'),
             tooltip: l.gwSoundStop,
             glyph: UiGlyphs.stop,
             onTap: a.onStopSoundscapePreview,
           ),
+        ),
         UiIconBox(
           key: const Key('codex-mixer-mute-btn'),
           tooltip: soundscape.muted ? l.gwSoundOn : l.gwSoundOff,
@@ -1426,8 +1352,6 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
             },
           ),
         ],
-        if (_notice.isNotEmpty)
-          Text(_notice, style: UiText.sans(12, color: c.muted)),
         if (filtered.isEmpty)
           _EmptyAssetHint(
             text: activeSource.isEmpty ? l.gwSoundEmpty : l.gwAssetNoMatch,
@@ -1437,98 +1361,15 @@ class _CodexAudioLibraryViewState extends State<CodexAudioLibraryView> {
             key: _inspector,
             child: _buildAudioInspector(context, selectedItem),
           ),
-        if (loops.isNotEmpty) ...[
-          Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: Text(
-                  _kindFilter == GameTrack.music
-                      ? l.gwSoundLoop
-                      : loops.any((e) => e.track == GameTrack.music)
-                      ? '${l.gwAudioMusic} · ${l.gwAudioAmb}'
-                      : l.gwSoundAmbient,
-                  style: UiText.sans(14, color: c.ink, weight: FontWeight.w600),
-                ),
-              ),
-              if (canCollapse)
-                UiBtn(
-                  size: UiBtnSize.small,
-                  tone: UiBtnTone.ghost,
-                  key: const Key('sound-more-loops'),
-                  onTap: () => setState(() => _allLoops = !_allLoops),
-                  children: [
-                    Text(
-                      _allLoops
-                          ? l.gwSoundLess
-                          : '${l.gwSoundAll} ${loops.length}',
-                    ),
-                    UiGlyph(
-                      _allLoops ? UiGlyphs.chevronUp : UiGlyphs.chevronDown,
-                      size: 11,
-                    ),
-                  ],
-                ),
-            ],
+        if (filtered.isNotEmpty)
+          _SoundGrid(
+            items: filtered,
+            live: soundscape,
+            selected: _selectedTileKey,
+            listen: _auditionItem,
+            inspect: _select,
+            peaks: a.onSoundPeaks,
           ),
-          LayoutBuilder(
-            builder: (ctx, box) {
-              final width = box.maxWidth < 656
-                  ? box.maxWidth
-                  : (box.maxWidth - 14) / 2;
-              return Wrap(
-                spacing: 14,
-                runSpacing: 14,
-                children: [
-                  for (final item
-                      in canCollapse && !_allLoops ? loops.take(4) : loops)
-                    SizedBox(width: width, child: _musicTile(item, loop: true)),
-                ],
-              );
-            },
-          ),
-        ],
-        if (hits.isNotEmpty) ...[
-          Row(
-            spacing: 8,
-            children: [
-              Text(
-                l.gwSoundShort,
-                style: UiText.sans(14, color: c.ink, weight: FontWeight.w600),
-              ),
-              Text('${hits.length}', style: UiText.mono(11, color: c.muted)),
-              Expanded(
-                child: Text(
-                  l.gwSoundReady,
-                  style: UiText.sans(11.5, color: c.muted),
-                  textAlign: TextAlign.right,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(
-              color: c.card,
-              border: Border.all(color: c.line),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: [
-                for (final item in hits) ...[
-                  if (item != hits.first)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 9),
-                      child: Divider(height: 1, color: c.line),
-                    ),
-                  _musicTile(item, loop: false),
-                ],
-              ],
-            ),
-          ),
-        ],
       ],
     );
   }

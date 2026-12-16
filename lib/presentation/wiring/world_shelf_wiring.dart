@@ -1,16 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
 
 import '../../core/utils/file_name_sanitizer.dart';
-import '../../data/services/text_studio_soundscape_engine.dart';
 import '../../data/models/game_project.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
 import '../../data/services/sillytavern_interop_service.dart';
@@ -135,23 +132,6 @@ WorldShelf worldShelf(
       final name = book?.fileName ?? TextWorldAssetRef.parseGeneralRef(source)!;
       final file = File(path.join(dir.path, path.basename(name)));
       scene.art = await library.storeArtwork(await file.readAsBytes());
-      return library.saveDraft(project);
-    },
-    assignSound: (project, scene, clip) async {
-      final source = clip.source;
-      final bytes = clip.asset
-          ? Uint8List.sublistView(await rootBundle.load(source))
-          : await File(
-              (await ref
-                  .read(textSoundscapeControllerProvider.notifier)
-                  .resolveAudioPath(source))!,
-            ).readAsBytes();
-      final key = await library.storeAudio(
-        bytes,
-        path.extension(source).substring(1),
-      );
-      scene.sounds[clip.track] = key;
-      scene.clipNames[key] = clip.name;
       return library.saveDraft(project);
     },
     link: (id, group) {

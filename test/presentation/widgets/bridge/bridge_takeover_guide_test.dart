@@ -97,6 +97,19 @@ void main() {
         final guide = bridgeTakeoverGuide(l, 'tools/studio-bridge.exe');
         expect(guide, contains('--base'));
         expect(guide, contains('--call studio_context'));
+        expect(guide, isNot(contains('--target studio')));
+        final studio = bridgeTakeoverGuide(
+          l,
+          'tools with spaces/studio-bridge.exe',
+          workspaceId: 'image-id',
+          project: studioTarget,
+        );
+        expect(studio, contains('--target studio'));
+        expect(studio, contains('AGENTS.md'));
+        expect(studio, contains('--guide'));
+        expect(studio, isNot(contains('--workspace')));
+        expect(studio, isNot(contains('project_id')));
+        expect(studio, isNot(contains('--base')));
         for (final scope in ['game', 'writing']) {
           final project = (
             scope: scope,

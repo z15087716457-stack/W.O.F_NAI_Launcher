@@ -10,7 +10,7 @@ import '../../../../data/services/gallery/unified_gallery_service.dart'
 
 const double galleryTimelineGap = 4;
 const double galleryTimelineLeftPadding = 16;
-const double galleryTimelineRightPadding = 48;
+const double galleryTimelineRightPadding = 56;
 const double galleryTimelineHeaderHeight = 44;
 
 /// Shared buffered visible-window policy for the main and resource galleries.
@@ -63,6 +63,7 @@ class GalleryTimelineLayout {
   GalleryTimelineLayout._({
     required this.tiles,
     required this.sections,
+    required this.width,
     required this.extent,
     required this.headerHeight,
     required Int32List byTop,
@@ -73,6 +74,7 @@ class GalleryTimelineLayout {
   static final empty = GalleryTimelineLayout._(
     tiles: const [],
     sections: const [],
+    width: 0,
     extent: 0,
     headerHeight: 0,
     byTop: Int32List(0),
@@ -81,6 +83,7 @@ class GalleryTimelineLayout {
 
   final List<Rect> tiles;
   final List<GalleryTimelineSection> sections;
+  final double width;
   final double extent;
   final double headerHeight;
   final Int32List _byTop;
@@ -321,6 +324,7 @@ GalleryTimelineLayout computeGalleryTimelineLayout({
   return GalleryTimelineLayout._(
     tiles: tiles,
     sections: sections,
+    width: width,
     extent: y - sectionSpacing + bottomPadding,
     headerHeight: grouped ? headerHeight : 0,
     byTop: byTop,

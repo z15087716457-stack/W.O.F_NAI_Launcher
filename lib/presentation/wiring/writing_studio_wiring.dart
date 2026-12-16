@@ -475,6 +475,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       projects: s.projects,
       activeProject: project,
       snapshot: s.snapshot,
+      browsingBook: s.browsingBook,
       stageMode: s.stageMode,
       activeDocPath: s.activeDocPath,
       activeDocLines: s.activeDocLines,
@@ -579,6 +580,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       onSelectProject: (id) => unawaited(ctrl.selectProject(id)),
       onUnlinkProject: (id) => unawaited(ctrl.unlinkProject(id)),
       onSelectWorld: (w) => unawaited(ctrl.selectWorld(w)),
+      onBrowseBook: (w) => unawaited(ctrl.browseBook(w)),
       onCreateWorld: () => unawaited(_createWorldDialog()),
       onCreateChapter: () => unawaited(_createChapterDialog()),
       onSetStageMode: ctrl.setStageMode,
@@ -624,7 +626,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
         }
       },
       onRunExport: () => unawaited(_runExportDialog()),
-      onPublishBook: s.snapshot == null || s.snapshot!.chapters.isEmpty
+      onPublishBook: s.sidebar == null || s.sidebar!.chapters.isEmpty
           ? null
           : () async {
               final l = context.l10n;
@@ -634,7 +636,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
                     .read(workLibraryProvider)
                     .publishBook(
                       ref.read(writingStudioServiceProvider),
-                      s.snapshot!,
+                      s.sidebar!,
                     );
                 journal.published(game: false);
                 _showSnack('${l.wlPublished} · ${work.title}');

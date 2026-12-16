@@ -11,6 +11,7 @@ import 'world_shelf_wiring.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/localization_extension.dart';
+import '../../core/utils/file_explorer_utils.dart';
 import '../../data/models/game_project.dart';
 import '../../data/services/game_designer.dart';
 import '../../core/nai_agent/agent_tool.dart';
@@ -37,7 +38,15 @@ import 'game_sounds_wiring.dart';
 import 'orbit_style_wiring.dart';
 
 class GameWorkshopWiring extends ConsumerStatefulWidget {
-  const GameWorkshopWiring({super.key, this.openGeneration, this.openBook});
+  const GameWorkshopWiring({
+    super.key,
+    this.openGeneration,
+    this.openBook,
+    this.openTemplates,
+    this.editingOpening = false,
+  });
+  final VoidCallback? openTemplates;
+  final bool editingOpening;
   final ValueChanged<String>? openBook;
   final VoidCallback? openGeneration;
   @override
@@ -79,7 +88,33 @@ class _GameWorkshopWiringState extends ConsumerState<GameWorkshopWiring> {
     final library = ref.watch(workLibraryProvider);
     final buffer = ref.read(workshopBufferProvider);
     return GameWorkshopView(
+      openTemplates: widget.openTemplates,
+      editingOpening: widget.editingOpening,
       projects: drafts,
+      storage: WorkshopStorage(
+        files: library.projectFiles,
+        pageOrder: library.pageOrder,
+        setPageOrder: library.setPageOrder,
+        recycle: library.recycleDraft,
+        restore: library.restoreDraft,
+        recycled: library.recycledDrafts,
+        split: (library.preference('workshop.split') ?? 42) / 100,
+        setSplit: (v) =>
+            library.setPreference('workshop.split', (v * 100).round()),
+        reveal: (file) => file is Directory
+            ? FileExplorerUtils.openDirectory(file.path)
+            : FileExplorerUtils.revealFile(file.path),
+        pick: () async {
+          final picked = await FilePicker.platform.pickFiles(
+            allowMultiple: true,
+          );
+          return [
+            for (final path
+                in picked?.paths.whereType<String>() ?? const <String>[])
+              File(path),
+          ];
+        },
+      ),
       unreadable: unreadable,
       shelf: worldShelf(context, ref, openBook: widget.openBook),
       trials: TrialDesk(
@@ -199,6 +234,7 @@ class _GameWorkshopWiringState extends ConsumerState<GameWorkshopWiring> {
         }
       },
       share: (p) => shareGame(context, ref, p),
+      isGameListed: library.isGameListed,
       publish: (p) {
         try {
           final work = library.publishGame(p);

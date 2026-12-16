@@ -1,3 +1,4 @@
+import '../../../core/utils/localization_extension.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -1271,3 +1272,44 @@ Widget studioSegmented<T>({
   height: height,
   bordered: true,
 );
+
+Future<bool> confirmStudioRemoval(BuildContext context, String name) =>
+    confirmStudioAction(
+      context,
+      title: context.l10n.common_delete,
+      message: context.l10n.common_deleteItemConfirm(name),
+      glyph: UiGlyphs.trash,
+      confirmLabel: context.l10n.common_delete,
+    );
+
+Future<bool> confirmStudioAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String glyph,
+  required String confirmLabel,
+}) async {
+  final l = context.l10n;
+  return await showStudioDialog<bool>(
+        context: context,
+        builder: (ctx) => StudioDialogFrame(
+          title: title,
+          glyph: glyph,
+          danger: true,
+          closeTooltip: l.common_close,
+          body: Text(message, style: UiText.sans(13, color: ctx.ui.ink)),
+          actions: [
+            StudioDialogBtn(
+              label: l.common_cancel,
+              onPressed: () => Navigator.pop(ctx, false),
+            ),
+            StudioDialogBtn(
+              label: confirmLabel,
+              tone: StudioDialogBtnTone.dangerSolid,
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
