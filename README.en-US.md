@@ -27,7 +27,11 @@ Online generation requires your own NovelAI account or a compatible service. Che
 
 <a id="mixes"></a>
 
-**Change outfits and scenery.** Save the hairstyle, eyes and accessories as a [prompt block](docs/guide/en/blocks.md) you can insert with one click. Cycle through outfits and let the weather vary at random. Your favorite postcard from her trip might be the day it snowed at the beach.
+**[Prompt blocks](docs/guide/en/blocks.md)** let you save a character, an outfit, a pose, a setting or even a whole style separately. Keep the parts you love, cycle through the rest or leave a few things to chance.
+
+- **One character, many outfits. Or one outfit, many characters.** A varsity jacket, an evening dress and an oversized raincoat give one girl a wardrobe sheet. Dress your whole cast in matching aprons and their portraits look like the staff photos on a café wall.
+- **A surprise guest in your travel pictures.** The itinerary is set. A flower market in the morning, the beach in the afternoon, a train home at night. The weather varies at random, and a ginger cat occasionally wanders into the picture. What if it follows her onto the last train?
+- **Draw a story starter out of a hat.** A random job, place and action might give you a knight picking out a midnight snack at a convenience store. Now picture him trying to work the tongs in a pair of iron gauntlets.
 
 <table>
   <tr>
@@ -38,11 +42,13 @@ Online generation requires your own NovelAI account or a compatible service. Che
 
 <a id="styles"></a>
 
-## Find a style and keep it for later
+## Style Exploration · Pick by eye
 
-Like one artist’s lines and another’s colors? Browse examples in [Codex Atlas](docs/guide/en/codex.md), combine the two artist tags and adjust how much influence each has on the same character.
+Like one artist’s lines and another’s colors? Browse samples in [Codex Atlas](docs/guide/en/codex.md), mix both artists’ tags and adjust how much each one comes through. You don’t need to remember the names. Pick a few favorites in [Style Exploration](docs/guide/en/style-explore.md) and Studio will mix the artist tags behind those pictures into new combinations.
 
-You can also choose by eye. Pick a few favorite results in [Style Exploration](docs/guide/en/style-explore.md) and Studio will suggest new combinations of the artist tags they used. Save a mix with preview images and choose by thumbnail next time.
+- **One seaside scene, three different moods.** A girl sitting on the beach in pale watercolor could be a page from a travel journal. Bold outlines and bright colors turn it into a summer soda ad. Deep blue and violet brushstrokes give it the feel of an album cover.
+- **Still thinking about that first picture?** You loved the light catching the tips of her hair, but several rounds later you fell for a sunset. Both pictures can go back into the mix. You can also keep one favorite artist in every round and see what happens with different partners.
+- **Build your own style album.** “Makes everything look like an old movie.” “Perfect for fluffy animals.” Save a combination as a block with its preview images. When a new character comes along, you can flip through the pictures and see what suits them.
 
 <table>
   <tr>
