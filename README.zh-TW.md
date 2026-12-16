@@ -4,11 +4,11 @@
 
 <h1 align="center">NovelAI 生圖啟動器</h1>
 
-<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>下載 3.0</b></a>　·　<a href="docs/guide/zh-TW/README.md"><b>教學目錄</b></a>　·　<a href="docs/lab/zh-TW/README.md"><b>創意玩法實驗室 · 35</b></a>　·　<a href="docs/guide/zh-TW/quick-start.md"><b>第一次生圖</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>回報問題</b></a></p>
+<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>下載 3.0</b></a>　·　<a href="docs/guide/zh-TW/README.md"><b>教學目錄</b></a>　·　<a href="docs/guide/zh-TW/quick-start.md"><b>第一次生圖</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>回報問題</b></a></p>
 
-**W.O.F NAI Studio** 是 Windows 和 macOS 上的非官方 NovelAI 生圖用戶端。寫提示詞、調畫師權重、用參考圖控制角色、局部重繪和整理原圖，都可以在同一個視窗完成。
+**W.O.F NAI Studio** 是一款適用於 Windows 和 macOS 的非官方 NovelAI 生圖啟動器。你可以從一個簡單的想法開始畫，也可以開啟以前的作品，沿用喜歡的畫風，給同一個角色換衣服、換場景，接著畫下一張。
 
-**使用前**　線上生圖需要自己的 NovelAI 帳號或相容服務。遊客可以先逛圖庫、查標籤、整理積木。
+線上生圖需要自己的 NovelAI 帳號或相容服務。暫時不登入，也可以先整理電腦裡的圖片、查標籤、儲存常用提示詞。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/zh/hero-dark.webp">
@@ -17,76 +17,27 @@
 
 <p align="center"><sub>左側設定模型、提示詞和角色，中間對比出圖，右側檢視生成歷史。</sub></p>
 
-## 生圖功能一覽
-
-| 功能 | 可以做什麼 |
-| --- | --- |
-| **[文生圖與多角色](docs/guide/zh-TW/generation.md)** | 選擇 V5 或 V4.5，分開寫背景和每個角色的外貌、動作與位置。生成前檢視預計消耗。 |
-| **[提示詞與積木](docs/guide/zh-TW/blocks.md)** | 自動補全、查詞、翻譯和調權重。把角色、衣服、場景分開儲存，固定、順序或隨機組合。 |
-| **[畫師串與畫風探索](docs/guide/zh-TW/style-explore.md)** | 看畫師樣圖，組合多位畫師的標籤。選喜歡的成圖，鎖定或排除某位畫師，繼續試下一輪。 |
-| **[參考圖與後期](docs/guide/zh-TW/references.md)** | 用圖生圖保留大致構圖，用 V4 / V4.5 的 Vibe 借鑑色調，用精準參考指定人物或服裝。畫完還能局部重繪、提線、去背景和放大。 |
-| **[畫布與本地圖庫](docs/guide/zh-TW/gallery.md)** | 並排比較多批結果，按日期、提示詞或相似圖找回原圖。圖片帶有生成資訊時，一鍵讀回參數。 |
-| **[NAI Agent](docs/guide/zh-TW/nai-agent.md)** | 讓助手查標籤、拆解長提示詞、設計多組分鏡。可逐項檢視修改內容和雲端操作的費用。 |
-
-[畫師串選育](#styles) · [角色換裝](#mixes) · [參考與修圖](#editing) · [舊圖與畫布](#archive) · [助手對話範例](#assistant) · [插畫做遊戲](#stories) · [完整教學目錄](#guide)
-
-<a id="lab"></a>
-
-## 從一張圖開始，接下來能做什麼？
-
-海已經乾了，站在海底的測繪員為什麼還穿著沉重的潛水服？試著讓鹽塵往天空落，讓她把一隻銅靴遞給郵差。一條古怪的重力規則就能決定你的構圖、服裝和故事裡的第一個選擇。
-
-**跟著乾海專案做一遍**　[06 世界觀抽籤](docs/lab/zh-TW/06-world-draw.md) → [11 OC 設定](docs/lab/zh-TW/11-oc.md) → [29 分鏡設計師](docs/lab/zh-TW/29-storyboard.md) → [35 世界觀工程](docs/lab/zh-TW/35-world.md)
-
-### [創意玩法實驗室 · 35](docs/lab/zh-TW/README.md)
-
-挑一個想做的成品，點進專題就能看到準備材料、操作、判斷標準和跑偏後的改法。第一次來可以先用三幅現成作品練習讀圖。
-
-| 想嘗試的方向 | 點標題進入獨立教程 |
-| --- | --- |
-| **[畫風研究](docs/lab/zh-TW/README.md#g1)** | [01 畫風選育](docs/lab/zh-TW/01-breed.md) · [02 畫師消融](docs/lab/zh-TW/02-ablation.md) · [03 權重](docs/lab/zh-TW/03-weights.md) · [04 八題泛化](docs/lab/zh-TW/04-transfer.md) · [05 反常識混搭](docs/lab/zh-TW/05-collisions.md) |
-| **[提示詞創作](docs/lab/zh-TW/README.md#g2)** | [06 世界觀抽籤](docs/lab/zh-TW/06-world-draw.md) · [07 低機率事件](docs/lab/zh-TW/07-chance.md) · [08 鏡頭語言](docs/lab/zh-TW/08-camera.md) · [09 時間流逝](docs/lab/zh-TW/09-time.md) · [10 色彩實驗](docs/lab/zh-TW/10-palette.md) |
-| **[角色設計](docs/lab/zh-TW/README.md#g3)** | [11 OC 設定](docs/lab/zh-TW/11-oc.md) · [12 換裝圖鑑](docs/lab/zh-TW/12-wardrobe.md) · [13 表情差分](docs/lab/zh-TW/13-expressions.md) · [14 多人關係](docs/lab/zh-TW/14-distance.md) · [15 跨場景一致性](docs/lab/zh-TW/15-continuity.md) |
-| **[影像實驗](docs/lab/zh-TW/README.md#g4)** | [16 Vibe 配方](docs/lab/zh-TW/16-vibe.md) · [17 材質遷移](docs/lab/zh-TW/17-material.md) · [18 草稿精修](docs/lab/zh-TW/18-sketch.md) · [19 透明素材](docs/lab/zh-TW/19-alpha.md) · [20 像素資產](docs/lab/zh-TW/20-pixel.md) |
-| **[圖庫與審美](docs/lab/zh-TW/README.md#g5)** | [21 審美檔案](docs/lab/zh-TW/21-taste.md) · [22 廢稿回收](docs/lab/zh-TW/22-salvage.md) · [23 創作習慣](docs/lab/zh-TW/23-habits.md) · [24 舊圖復興](docs/lab/zh-TW/24-revival.md) · [25 以圖策展](docs/lab/zh-TW/25-exhibition.md) |
-| **[Agent 案例](docs/lab/zh-TW/README.md#g6)** | [26 美術指導](docs/lab/zh-TW/26-direction.md) · [27 畫風研究員](docs/lab/zh-TW/27-researcher.md) · [28 素材管理員](docs/lab/zh-TW/28-curator.md) · [29 分鏡設計師](docs/lab/zh-TW/29-storyboard.md) · [30 連續性檢查](docs/lab/zh-TW/30-script-check.md) |
-| **[跨工作區創作](docs/lab/zh-TW/README.md#g7)** | [31 插畫小說](docs/lab/zh-TW/31-illustrated.md) · [32 視覺小說](docs/lab/zh-TW/32-visual-novel.md) · [33 互動繪本](docs/lab/zh-TW/33-picture-book.md) · [34 RP 插畫](docs/lab/zh-TW/34-rp.md) · [35 世界觀工程](docs/lab/zh-TW/35-world.md) |
-
-[35 個專題與實驗記錄表](docs/lab/zh-TW/README.md#sheet)
-
-### 你會把哪一張的畫法借給下一張圖？
-
-<table>
-  <tr>
-    <td width="33%" valign="top"><a href="assets/images/explore-example-c01.jpg"><img src="assets/images/explore-example-c01.jpg" alt="薄荷綠色遺蹟中的小小身影" width="100%"></a><br><sub>A · 薄荷綠色遺蹟中的小小身影</sub></td>
-    <td width="33%" valign="top"><a href="assets/images/explore-example-c04.jpg"><img src="assets/images/explore-example-c04.jpg" alt="深藍水邊的白裙" width="100%"></a><br><sub>B · 深藍水邊的白裙</sub></td>
-    <td width="33%" valign="top"><a href="assets/images/explore-example-c12.jpg"><img src="assets/images/explore-example-c12.jpg" alt="粉色背景的近大遠小" width="100%"></a><br><sub>C · 粉色背景的近大遠小</sub></td>
-  </tr>
-</table>
-
-先看 A 的遺蹟怎樣圍住人物，再看 B 的藍光怎樣落在白布上，最後看 C 的手套怎樣伸到鏡頭前。現在把主角都換成同一個郵差。你會想保留 A 的空間、B 的光，還是 C 那種彷彿下一秒就會衝出畫面的動作？把喜歡的地方拆開，就能決定下一輪該動鏡頭、顏色還是畫師串。
-
-三幅圖來自倉庫的畫風探索樣例。它們的題材和構圖不同，適合練習觀察。僅憑這些圖無法判斷某個標籤或參考強度的效果。　**[開啟三幅作品的讀圖實驗 →](docs/lab/zh-TW/21-taste.md)**
-
 <a id="ideas"></a>
 
-## 先看三個值得試的玩法
+## 用 Studio 可以畫些什麼？
 
-你有沒有遇到過這種情況？抽到一張特別喜歡的圖，翻開提示詞，裡面混了七八位畫師。你喜歡的是那層透光的髮梢，還是幾乎看不見輪廓線的臉？究竟是哪兩位畫師湊在一起才有這個效果？
-
-在 Studio 裡，你可以把喜歡的圖釘在畫布上，拆開這串提示詞，先去掉一半，再把最有意思的組合放回去。也可以反過來，故意讓幾個平時不會放在一起的元素碰一碰，等其中一張給你一個新方向。
-
-- **手裡只有一張舊圖**　從[找回原圖](#archive)開始。把它與另外幾張收藏並排，找出自己一直在重複選擇的光線、顏色和鏡頭。
-
-- **有一個畫了很久的 OC**　試試[把角色和畫風分開抽](#mixes)。用同一個角色做一頁服裝設定，再拿同一套衣服反過來測畫風。
-
-- **已經有一堆好看的圖，卻不知道接下來畫什麼**　讓助手把它們排成[一組分鏡，找出中間缺的那一幕](#assistant)。你可能只需要補一張空鏡，就能把兩幅毫無關係的畫接成一個故事。
+| 想做的事 | 例如 |
+| --- | --- |
+| **[把腦海裡的畫面畫出來](#images)** | 畫兩個人在雨夜等車。一個穿紅外套，另一個撐藍傘，分別寫他們的動作和站位。 |
+| **[找到自己喜歡的畫風](#styles)** | 同一張人物設定，看看畫成輕快的漫畫、柔和的水彩或濃重的厚塗分別是什麼感覺。 |
+| **[給角色畫一整套圖](#mixes)** | 把人物外貌儲存下來，輪流換上日常服、禮服和雨衣，做一頁換裝圖鑑。 |
+| **[修細節、擴圖、去背景](#editing)** | 修一隻畫壞的手，把豎圖兩側補成桌面桌布，或者去掉背景做透明立繪。 |
+| **[翻出舊圖接著畫](#archive)** | 只記得「夜裡亮著燈的便利店」也能按畫面找圖。原件還帶生成資訊，就能讀回當時的設定。 |
+| **[讓助手幫忙想下一張](#assistant)** | 發給助手兩張圖，請它想想中間發生了什麼，寫出幾個可以直接拿去畫的方案。 |
+| **[用插畫講故事](#stories)** | 給原創角色寫小說，或把現成的背景和立繪放進遊戲，讓朋友自己選結局。 |
 
 <a id="images"></a>
 
-## 文生圖、多角色與提示詞翻譯
+## 把腦海裡的畫面畫出來
 
-**畫一張兩個人在雨夜等車的圖。** 主提示詞只寫車站、雨夜、人數和鏡頭。給左邊的人單獨寫紅外套，給右邊的人寫藍傘，在位置面板拖出兩人的站位。遇到不確定的英文標籤，可以直接看釋義、常用搭配和例圖，也可以給整段提示詞加上對照譯文。
+你可以直接寫下想畫的場景。想讓雨後的路面映出燈光，輸入「倒影」就能查相關的英文標籤、釋義和例圖。整段提示詞也能對照翻譯，以後想把夜晚換成清晨，能很快找到該改的那幾個詞。
+
+兩個人同框時，可以把車站、天氣寫在一起，再給每個人單獨寫長相、衣服和動作。把穿紅外套的人放在左邊，撐藍傘的人放在右邊。想畫兩人重逢的一刻，就讓其中一個回頭。
 
 <table>
   <tr>
@@ -94,6 +45,9 @@
     <td width="50%" valign="top"><a href="docs/images/readme/zh/translation.webp"><img src="docs/images/readme/zh/translation.webp" alt="提示詞翻譯" width="100%"></a><br><sub>提示詞翻譯</sub></td>
   </tr>
 </table>
+
+<details>
+<summary>提示詞翻譯、標籤用法和兩個人物串色時的處理</summary>
 
 ### 把「空氣很潮溼」換成畫面裡看得見的東西
 
@@ -115,13 +69,73 @@ water droplets, out of focus, bokeh
 
 長提示詞可以在英文下方逐項顯示譯文，改動幾個詞只補譯那幾處。遇到 V5 的長句或分割槽提示詞，保留原文對照。想整體換一種說法時切到翻譯塊，先看反譯出來的英文，再決定要不要採用。
 
+</details>
+
 [生圖參數與多角色構圖](docs/guide/zh-TW/generation.md) · [自動補全與標籤百科](docs/guide/zh-TW/tags-wiki.md) · [提示詞翻譯](docs/guide/zh-TW/translation.md)
+
+<a id="styles"></a>
+
+## 找到自己喜歡的畫風
+
+看到喜歡的畫風，可以先在「法典圖鑑」裡翻畫師例圖。喜歡這位畫師的線條，又喜歡另一位的用色？把兩個名字放進同一組提示詞，就能試試他們的風格碰在一起會畫出什麼。
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c01.jpg"><img src="assets/images/explore-example-c01.jpg" alt="薄荷綠色遺蹟中的小小身影" width="100%"></a></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c04.jpg"><img src="assets/images/explore-example-c04.jpg" alt="深藍水邊的白裙" width="100%"></a></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c12.jpg"><img src="assets/images/explore-example-c12.jpg" alt="粉色背景與誇張的透視" width="100%"></a></td>
+  </tr>
+</table>
+
+<sub>上面三幅是倉庫自帶的畫風示例。點開可以看大圖。</sub>
+
+不熟悉畫師名字也沒關係。開啟「畫風探索」，從生成的幾張圖裡挑出喜歡的，Studio 會用這些圖裡的畫師組合繼續搭配。碰到特別喜歡的一張，可以連同畫師、提示詞和參數一起儲存。以後畫新的角色，直接翻著預覽圖選畫風。
+
+<details>
+<summary>怎麼查畫師、混合畫風和儲存喜歡的組合</summary>
+
+**20 位畫師，每次選 3 位，光是不計順序的組合就有 1,140 種。** 還沒算誰在前面，誰的權重高一點，要不要加年份、媒介和光影詞。你大概也不會真想把一千多種全部抽完。Studio 提供了幾種縮小範圍的辦法，讓你可以順著一張意外喜歡的圖往下找。
+
+### 從法典的一張例圖，找到沒想過會放在一起的畫師
+
+如果已經有明確的目標，比如「鉛筆一樣松的線條，配一塊一塊很乾淨的平塗」，先分別找線條和顏色。線上畫廊裡切換到法典圖鑑，翻單畫師法典、畫風串合集、光影和構圖相關書目，檢視同一位畫師在 V4.5 和 V5 下的樣圖。常用權重中位數能給出起點，V5 還原評價能幫你挑先試哪幾位。
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/readme/zh/online-codex.webp"><img src="docs/images/readme/zh/online-codex.webp" alt="法典圖鑑與 Tag 中轉站" width="100%"></a><br><sub>法典圖鑑與 Tag 中轉站</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/zh/online.webp"><img src="docs/images/readme/zh/online.webp" alt="線上圖庫的來源和結果" width="100%"></a><br><sub>線上圖庫的來源和結果</sub></td>
+  </tr>
+</table>
+
+再點開一個人，沿著相似畫師找近鄰，或者反查哪些現成的畫師串常跟他搭配。前者適合找替代項，後者適合找互補項。把兩組送進 Tag 中轉站，分開排正面和負面詞，去重、調順序、微調權重。可以留幾套方案切換，也能用 NAI、SD 或純詞格式複製出去。
+
+### 讓不同畫師串交叉，你來決定留下什麼
+
+比如你最喜歡畫師 A 畫的頭髮，想看看搭配不同的背景和上色風格會怎樣。可以讓每一組都保留 A，其他畫師交給 Studio 隨機搭配。選中幾張喜歡的圖，就能用它們的畫師組合繼續往下畫。
+
+<a href="docs/images/readme/zh/explore-evolution.webp"><img src="docs/images/readme/zh/explore-evolution.webp" alt="候選圖、進化線與畫師權重" width="100%"></a>
+
+- **發散**　用來找路。交叉、引入新畫師和權重變化都更積極。先看縮圖的色塊和輪廓，別急著因為一隻手沒畫好就淘汰一整組畫風。
+
+- **均衡**　用來查清誰在起作用。檢視入選作品裡反覆出現的畫師，鎖住 A，試著排除另一位。要是去掉後背景突然空了，你就找到了一條值得複查的線索。
+
+- **收口**　用來定稿。保留現有畫師組合，不再增刪畫師，專門微調權重。把最喜歡的兩張並排放大，看眼睛裡的高光、頭髮邊緣、陰影交界處的處理。
+
+**最有意思的經常是回頭選。** 第四代人物畫得很漂亮，第二代的天空卻更有呼吸感。展開第二代，把那張天空和第四代的人物一起選回來。保留舊分支，另開一條試試。模型只接收你組合後的提示詞，父本之間的優點能否同時出現，要看實際結果。
+
+最後故意換種子、換人物，把夜景改成烈日下的街道。只在一張圖裡好看的，連同原圖和種子收進收藏。換了題材還認得出那股味道的，才放進常用畫風庫。整個探索過程中都能繼續改詞、換權重，不需要為每一個猜想單獨準備資料集或訓練 LoRA。
+
+</details>
+
+[法典圖鑑與線上畫廊](docs/guide/zh-TW/codex.md) · [畫風探索與選育](docs/guide/zh-TW/style-explore.md)
 
 <a id="mixes"></a>
 
-## 提示詞積木與批次試裝
+## 給角色畫一整套圖
 
-**給同一個角色試三套衣服。** 把外貌存成固定積木，另建一個順序積木，依次放入雨衣、毛衣和制服。每次發起生成只換一套。想比較畫風時，鎖住服裝，把畫師換成隨機積木。
+總是畫同一個角色，每次都要重新打一遍髮色、眼睛、髮飾和衣服，很容易漏掉一兩樣。Studio 可以把常用的幾句話存成一個「積木」，以後點一下就能整段放回去。
+
+比如給旅行中的角色畫四張明信片。保留她的短髮和紅圍巾，背景依次換成清晨的碼頭、午後的花市、傍晚的山路和夜裡的小旅館。換個玩法，讓天氣隨機變化，沒準原本平常的花市遇上一場雪，反而成了整組裡最喜歡的一張。
 
 <table>
   <tr>
@@ -129,6 +143,11 @@ water droplets, out of focus, bokeh
     <td width="50%" valign="top"><a href="docs/images/readme/zh/blocks-dock.webp"><img src="docs/images/readme/zh/blocks-dock.webp" alt="生圖頁塊側欄" width="100%"></a><br><sub>生圖頁塊側欄</sub></td>
   </tr>
 </table>
+
+<details>
+<summary>怎麼輪換服裝、隨機搭配天氣和儲存常用畫風</summary>
+
+**給同一個角色試三套衣服。** 把外貌存成固定積木，另建一個順序積木，依次放入雨衣、毛衣和制服。每次發起生成只換一套。想比較畫風時，鎖住服裝，把畫師換成隨機積木。
 
 ### 一個角色、六套衣服、四種天氣，可以畫 24 張，也可以只試 6 次
 
@@ -157,50 +176,17 @@ water droplets, out of focus, bokeh
 
 插入積木後，想沿用尺寸、步數等設定時再選「應用附帶參數」。只想借一句光影描述就插入純文本。需要臨時改寫就先變成臨時塊，試完能和原塊對比，喜歡再另存。
 
+</details>
+
 [提示詞積木](docs/guide/zh-TW/blocks.md)
-
-<a id="styles"></a>
-
-## 法典圖鑑、畫師串和畫風選育
-
-**20 位畫師，每次選 3 位，光是不計順序的組合就有 1,140 種。** 還沒算誰在前面，誰的權重高一點，要不要加年份、媒介和光影詞。你大概也不會真想把一千多種全部抽完。Studio 提供了幾種縮小範圍的辦法，讓你可以順著一張意外喜歡的圖往下找。
-
-### 從法典的一張例圖，找到沒想過會放在一起的畫師
-
-如果已經有明確的目標，比如「鉛筆一樣松的線條，配一塊一塊很乾淨的平塗」，先分別找線條和顏色。線上畫廊裡切換到法典圖鑑，翻單畫師法典、畫風串合集、光影和構圖相關書目，檢視同一位畫師在 V4.5 和 V5 下的樣圖。常用權重中位數能給出起點，V5 還原評價能幫你挑先試哪幾位。
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/readme/zh/online-codex.webp"><img src="docs/images/readme/zh/online-codex.webp" alt="法典圖鑑與 Tag 中轉站" width="100%"></a><br><sub>法典圖鑑與 Tag 中轉站</sub></td>
-    <td width="50%" valign="top"><a href="docs/images/readme/zh/online.webp"><img src="docs/images/readme/zh/online.webp" alt="線上圖庫的來源和結果" width="100%"></a><br><sub>線上圖庫的來源和結果</sub></td>
-  </tr>
-</table>
-
-再點開一個人，沿著相似畫師找近鄰，或者反查哪些現成的畫師串常跟他搭配。前者適合找替代項，後者適合找互補項。把兩組送進 Tag 中轉站，分開排正面和負面詞，去重、調順序、微調權重。可以留幾套方案切換，也能用 NAI、SD 或純詞格式複製出去。
-
-### 讓不同畫師串交叉，你來決定留下什麼
-
-試一個小實驗。找一位線條特別喜歡的畫師 A，再挑幾位配色、材質、背景各有特點的畫師。把 A 設成自訂父本或保留在入選組合裡，把其他人放進隨機畫師池。開啟參與遺傳，逐張抽候選，挑出你願意繼續看的幾張。
-
-<a href="docs/images/readme/zh/explore-evolution.webp"><img src="docs/images/readme/zh/explore-evolution.webp" alt="候選圖、進化線與畫師權重" width="100%"></a>
-
-- **發散**　用來找路。交叉、引入新畫師和權重變化都更積極。先看縮圖的色塊和輪廓，別急著因為一隻手沒畫好就淘汰一整組畫風。
-
-- **均衡**　用來查清誰在起作用。檢視入選作品裡反覆出現的畫師，鎖住 A，試著排除另一位。要是去掉後背景突然空了，你就找到了一條值得複查的線索。
-
-- **收口**　用來定稿。保留現有畫師組合，不再增刪畫師，專門微調權重。把最喜歡的兩張並排放大，看眼睛裡的高光、頭髮邊緣、陰影交界處的處理。
-
-**最有意思的經常是回頭選。** 第四代人物畫得很漂亮，第二代的天空卻更有呼吸感。展開第二代，把那張天空和第四代的人物一起選回來。保留舊分支，另開一條試試。模型只接收你組合後的提示詞，父本之間的優點能否同時出現，要看實際結果。
-
-最後故意換種子、換人物，把夜景改成烈日下的街道。只在一張圖裡好看的，連同原圖和種子收進收藏。換了題材還認得出那股味道的，才放進常用畫風庫。整個探索過程中都能繼續改詞、換權重，不需要為每一個猜想單獨準備資料集或訓練 LoRA。
-
-[法典圖鑑與線上畫廊](docs/guide/zh-TW/codex.md) · [畫風探索與選育](docs/guide/zh-TW/style-explore.md)
 
 <a id="editing"></a>
 
-## 參考圖、局部重繪與放大
+## 修細節、擴圖、去背景
 
-**保留角色，換一件外套。** 在 V5 裡把設定圖設為角色參考，再單獨放一張服裝參考圖。只想修袖口時，可以在成圖上畫一小塊遮罩，重繪後按住空格對照原圖。定稿後再選本機或雲端放大。
+喜歡一張圖的表情，偏偏手指畫錯了？把需要改的地方塗出來，就可以只重畫那一塊。想把同一張豎圖做成電腦桌布，可以向兩側擴圖，把沒畫完的窗戶、街道和天空接出去。
+
+手頭有草稿或參考圖也能用上。草稿可以幫你定構圖，人物設定圖可以幫你保持角色外貌。在 V5 裡還能單獨放一張衣服的參考圖，看看喜歡的外套穿在自己角色身上是什麼樣子。
 
 <table>
   <tr>
@@ -208,6 +194,9 @@ water droplets, out of focus, bokeh
     <td width="50%" valign="top"><a href="docs/images/readme/zh/tools-inpaint.webp"><img src="docs/images/readme/zh/tools-inpaint.webp" alt="局部重繪編輯器" width="100%"></a><br><sub>局部重繪編輯器</sub></td>
   </tr>
 </table>
+
+<details>
+<summary>參考圖怎麼選，怎樣擴圖、去背景和放大</summary>
 
 ### 給草圖、角色設定和服裝照片各分一項任務
 
@@ -234,13 +223,22 @@ V4.5 的 Vibe 與精準參考不能同時生效。V5 支援角色、風格、角
 
 放大之前挑一個小區域，看織物紋理、睫毛和文字邊緣。內建 Real-ESRGAN 適合先試，相容的 Windows 顯示卡還能用 RTX Video、SeedVR2。需要額外模型的方案先看磁碟和視訊記憶體需求。要保留原筆觸就拿原圖並排檢查，銳化得更明顯也可能讓鉛筆線變成硬邊。
 
+</details>
+
 [圖生圖、Vibe 與精準參考](docs/guide/zh-TW/references.md) · [局部重繪、導演工具與放大](docs/guide/zh-TW/image-tools.md) · [無限畫布與歷史記錄](docs/guide/zh-TW/canvas.md)
 
 <a id="archive"></a>
 
-## 本地畫廊、以圖搜圖與無限畫布
+## 翻出舊圖接著畫
+
+想找幾個月前畫過的一張圖，可以按日期翻，也可以搜檔名、人物或當時用過的提示詞。開啟原圖，點「複用參數」，就能把圖片裡儲存的設定帶回生圖頁。想沿用畫風又不想畫同一個人，只取出畫師那幾行就好。
+
+連檔名都忘了？給本地圖庫建好索引後，可以用一句話描述記得的畫面，也可以拿聊天裡剩下的縮圖找相似圖。找到幾個版本後，把它們放到同一張畫布上，放大看眼神，縮小看整張圖的配色。
 
 <a href="docs/images/readme/zh/gallery.webp"><img src="docs/images/readme/zh/gallery.webp" alt="本地畫廊與參數複用" width="100%"></a>
+
+<details>
+<summary>按畫面搜尋、並排選圖和多屏使用</summary>
 
 ### 一張找不到提示詞的老圖，也能幫你找回自己的偏好
 
@@ -272,15 +270,26 @@ V4.5 的 Vibe 與精準參考不能同時生效。V5 支援角色、風格、角
 
 畫布背景有 14 景即時場景和 5 景字元主題。試試把同一張暖色立繪分別放在「海上鐵道」和「核冬荒原」前，感受周圍明度對人物的影響。定稿時關掉動態背景，再用中性底色看一眼。視覺通道只改變你看畫的環境，不會寫進生成檔案。
 
+</details>
+
 [本地畫廊與參數複用](docs/guide/zh-TW/gallery.md) · [本機語義檢索與以圖搜圖](docs/guide/zh-TW/rag.md) · [無限畫布與歷史記錄](docs/guide/zh-TW/canvas.md)
 
 <a id="assistant"></a>
 
-## NAI Agent 的四個用法，附可以直接試的對話
+## 讓助手幫忙想下一張
 
-內建的 Pi 1.9.0 可以在生圖頁和畫風探索頁呼叫 Studio 工具。接上支援工具呼叫的模型，從「只讀」開始。下面這些話可以直接改成你手裡的題材。
+在生圖頁開啟 NAI Agent，接上支援工具呼叫的模型，就能請它查標籤、整理提示詞，或者想幾個不同的構圖。比如已經畫好開頭和結尾，卻不知道中間該畫什麼，可以這樣問。
+
+> 女孩剛跑進車站，下一張她已經坐上了末班車。中間補一張沒有人物的圖，怎麼讓人看出她差一點就沒趕上？先給我三個想法。
+
+檢票口的半張車票、快要合上的車門、長椅上一把還在滴水的傘，都可以接上這段故事。選中最後一個想法，還能順勢往下畫。第二天早上，誰撿走了那把傘？
 
 <a href="docs/images/readme/zh/gen-agent.webp"><img src="docs/images/readme/zh/gen-agent.webp" alt="畫布旁的影像助手" width="100%"></a>
+
+讓助手看圖需要支援圖片的模型。你引用的內容會發給所選服務，費用單獨計算。可以先看文字建議，選好後再匯入提示詞。
+
+<details>
+<summary>更多可以直接發給助手的請求</summary>
 
 ### 01　接手一段長到不敢改的提示詞
 
@@ -301,11 +310,9 @@ V4.5 的 Vibe 與精準參考不能同時生效。V5 支援角色、風格、角
   </tr>
 </table>
 
-### 03　只補兩張圖之間缺的那一幕
+### 03　拿同一個構圖，試一整套鏡頭語言
 
-> 第一張是女孩走進車站，最後一張是她坐在末班車裡。給中間那一幕做三個提示詞方案，都不要出現人物。只通過物件交代她差點沒趕上車。做成組卡，先不生成。
-
-檢票口歪掉的車票、關門燈亮起的車廂、長椅上一把滴水的傘，都有可能成立。最有意思的是第三種，角色趕上了車，傘卻留了下來。下一組圖可以從第二天早上有人撿到傘開始。只改這一幕，其他兩幕留作備選。
+> 人物、動作、天氣和畫師都不變。給我平視、從積水倒影看人、隔著車窗看人、站臺上方俯視四個版本。把每一版改動的地方標出來。
 
 <table>
   <tr>
@@ -314,25 +321,26 @@ V4.5 的 Vibe 與精準參考不能同時生效。V5 支援角色、風格、角
   </tr>
 </table>
 
-### 04　拿同一個構圖，試一整套鏡頭語言
-
-> 人物、動作、天氣和畫師都不變。給我平視、從積水倒影看人、隔著車窗看人、站臺上方俯視四個版本。把每一版改動的地方標出來。
-
 組卡可以逐幕改提示詞、角色位置和參數，滿意的順序還能存回積木。想先調整就點匯入，直接點某幕的「生成」會發起那一張。助手自己發起雲端影像操作時，即使估算為零也會請你確認價格卡。
+
+</details>
 
 [NAI Agent 影像助手](docs/guide/zh-TW/nai-agent.md)
 
 <a id="stories"></a>
 
-## 3.0 擴展玩法　給畫裡的人寫故事，再把選擇交給玩家
+## 用插畫講故事
 
-### 用兩張立繪、一個背景，做出第一個能玩的晚上
+畫好了人物和背景，就可以把它們放進遊戲工坊，配上對白、選項和聲音。想寫成長篇，也可以在故事工坊裡整理人物設定、分章寫作，放到私人書架上閱讀，或匯出 TXT 和 EPUB。
 
 《十三樓怪談》的開頭只有一個值班室。凌晨零點十二分，對講機響了。桌上有一本沒合上的值班簿。你先接聽，還是先看上一班的人寫了什麼？
 
 <a href="docs/images/studio/workshop-play.png"><img src="docs/images/studio/workshop-play.png" alt="十三樓怪談試玩" width="100%"></a>
 
 這個開場可以接著這樣寫。翻日誌的人提前認出了來電者的聲音，卻錯過了接聽的時間。直接接聽的人得到一把鑰匙，卻不知道門後是什麼。兩條路都通向同一條走廊。玩家看見同一盞燈，知道的事情卻不一樣。你甚至可以讓兩條路共用背景，只替換一句對白、一處音效或角色的表情。
+
+<details>
+<summary>從兩張人物立繪開始做遊戲，或把故事寫成一本書</summary>
 
 - **從插畫開始**　到遊戲工坊拉出場景和選項，設定拿到線索的條件和時間代價。美術頁列出缺的圖，直接從畫布或圖庫交稿。拿已有立繪做局部表情差分，不必每條路都重畫背景。
 
@@ -362,19 +370,24 @@ V4.5 的 Vibe 與精準參考不能同時生效。V5 支援角色、風格、角
   </tr>
 </table>
 
+</details>
+
 [故事工坊與私人書架](docs/guide/zh-TW/writing.md) · [遊戲庫與遊戲工坊](docs/guide/zh-TW/games.md)
 
 <a id="desktop"></a>
 
 ## 日常使用裡容易錯過的功能
 
-- **創作統計**　按創作日曆回到某一天，看當時的作品、模型、常用畫師與消耗趨勢。想知道自己最近換了畫風，還是隻換了愛畫的題材，把兩個月的收藏並排看往往更直觀。
-
 - **圖庫整理**　時間尺從年月一路放大到具體時刻。長圖和橫圖混在一起時用等高行，找整套立繪時切網格，瀏覽大量豎幅插畫可以用瀑布流。用收藏集分組，原圖仍可留在不同硬碟。
 
-- **外部工具**　用 Krita 修線，或讓外部 Agent 通過 MCP、隨附的 `studio-bridge` 和內建技能查素材、準備草稿。可以只接入手頭的專案，也能從「橋接與整合」複製全域接管說明，跨工作區找書稿和遊戲素材。生圖由你在 Studio 內發起。
-
 - **桌面設定**　淺色、深色主題，五種介面語言，80%–150% 介面縮放。按 F1 檢視快速鍵。Windows 可設開機駐留系統匣。換裝置前記得單獨備份圖庫和工作區。
+
+<details>
+<summary>創作統計、線上畫廊和外部工具</summary>
+
+- **創作統計**　按創作日曆回到某一天，看當時的作品、模型、常用畫師與消耗趨勢。想知道自己最近換了畫風，還是隻換了愛畫的題材，把兩個月的收藏並排看往往更直觀。
+
+- **外部工具**　用 Krita 修線，或讓外部 Agent 通過 MCP、隨附的 `studio-bridge` 和內建技能查素材、準備草稿。可以只接入手頭的專案，也能從「橋接與整合」複製全域接管說明，跨工作區找書稿和遊戲素材。生圖由你在 Studio 內發起。
 
 <table>
   <tr>
@@ -384,6 +397,8 @@ V4.5 的 Vibe 與精準參考不能同時生效。V5 支援角色、風格、角
 </table>
 
 **還有幾個方便的入口。** 開啟線上畫廊，切換到 AI TAG、Danbooru、Safebooru 和 Gelbooru 查用例。想看閱讀和遊戲的實際介面，可以開啟[閱讀器](docs/images/studio/reading-toc.png)和[世界線檢視](docs/images/studio/game-branches.png)。外部 Agent 的連線步驟見[接管說明](docs/external-agent-session-2026-11-13.md)。
+
+</details>
 
 ### 哪些在本機完成，哪些會聯網？
 

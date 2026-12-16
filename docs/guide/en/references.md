@@ -37,12 +37,6 @@ Precise Reference takes priority over Vibe. V5 inpainting pauses precise referen
 
 Compare no reference, character only, clothing only and both with the same model, prompt and seed. Record face, hair, collar and cuffs separately. If only the combined case drifts, check clothing on the character reference and adjust one strength. Try a neutral pose on a clean background if the pose carries over too strongly.
 
-## Try a short exercise
-
-Log the desired trait, unwanted carryover and active type for each reference in order. To borrow cool light, use a wall and spoon to catch unwanted neon signs. After switching models recheck active states before comparing strength.
-
-[Creative Lab](../../lab/en/README.md) · [12 Wardrobe](../../lab/en/12-wardrobe.md) · [16 Vibe recipes](../../lab/en/16-vibe.md)
-
 **Next**　[Inpainting, Director Tools and upscaling](image-tools.md) · [Generation settings and characters](generation.md) · [Local Gallery and parameter reuse](gallery.md)
 
 ---

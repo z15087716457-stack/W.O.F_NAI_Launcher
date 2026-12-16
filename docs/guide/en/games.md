@@ -42,12 +42,6 @@ Before sharing, check public fields, asset permissions and the export list. Pers
 
 Return both paths to the guard room. A reader of the log knows to stay quiet when someone knocks. The caller knows a key opens the door. Reuse the backdrop, changing a condition, a knock and a line. Save before the split and ask a fresh player what changed.
 
-## Try a short exercise
-
-Check a fork three ways. Go right from a fresh start, reload before the fork and go left, then mute at the convergence. Log choices, held items and arrival sounds. Look for props or lines inherited from the wrong path.
-
-[Creative Lab](../../lab/en/README.md) · [32 Visual novel](../../lab/en/32-visual-novel.md) · [34 RP scenes](../../lab/en/34-rp.md)
-
 **Next**　[Writing and private bookshelf](writing.md) · [Local Gallery and parameter reuse](gallery.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

@@ -28,12 +28,6 @@ Examples and online suggestions need a connection. Manage snapshots, suggestions
 
 Try `backlighting`, `rim light` and `silhouette` as separate sequential entries with the same character. Note how much facial detail remains. Save the previews to pick a term by eye next time.
 
-## Try a short exercise
-
-Look up reflection, refraction and glare. Give each an object and a near miss. Try a roof mirrored in water, a chopstick bent through glass and an unreadably bright window. If a phrase has no entry, split object from light and inspect examples for the intended relation.
-
-[Creative Lab](../../lab/en/README.md) · [10 Color](../../lab/en/10-palette.md) · [17 Materials](../../lab/en/17-material.md)
-
 **Next**　[Prompt translation](translation.md) · [Prompt blocks](blocks.md) · [Local semantic and image search](rag.md)
 
 ---

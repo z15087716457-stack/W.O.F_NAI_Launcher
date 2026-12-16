@@ -54,12 +54,6 @@ Try a minimum of 0.6, typical 0.9 and maximum 1.3. Compare four previews for a t
 
 Lock the artists and reroll the background. Then reverse the experiment. Save two favorites with notes on what was fixed and what varied.
 
-## Try a short exercise
-
-Put day and midnight in a time block. Bundle lit streetlights and a dark sign as one candidate. Inspect several previews for conflicts. Keep inseparable terms in one phrase and save the actual resolved text of lucky draws.
-
-[Creative Lab](../../lab/en/README.md) · [06 World draw](../../lab/en/06-world-draw.md) · [07 Rare events](../../lab/en/07-chance.md)
-
 **Next**　[Style exploration and selection](style-explore.md) · [Prompt translation](translation.md) · [NAI Agent for images](nai-agent.md)
 
 ---

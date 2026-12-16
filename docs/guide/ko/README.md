@@ -6,19 +6,7 @@
 
 처음이면 ‘설치와 첫 생성’, 이전 이미지는 ‘로컬 갤러리’, 작가 조합은 ‘법전 도감’에서 시작하세요.
 
-**[응용 사례 보기](../../../README.ko.md#ideas)**
-
-
-## [창작 실험실 · 35](../../lab/ko/README.md)
-
-조작은 아래 기능별 안내에서 찾으세요. 한 작품을 완성하려면 앞의 결과를 다음에 쓸 수 있는 경로를 고릅니다.
-
-- **좋아하는 그림에서 화풍까지**　[21 취향](../../lab/ko/21-taste.md) → [02 제거 실험](../../lab/ko/02-ablation.md) → [03 가중치](../../lab/ko/03-weights.md) → [04 여덟 소재](../../lab/ko/04-transfer.md)
-- **쓸 수 있는 캐릭터 일러스트**　[11 설정집](../../lab/ko/11-oc.md) → [12 의상](../../lab/ko/12-wardrobe.md) → [13 표정](../../lab/ko/13-expressions.md) → [19 투명 소재](../../lab/ko/19-alpha.md)
-- **기존 그림만으로 완성하기**　[22 재활용](../../lab/ko/22-salvage.md) → [24 복원](../../lab/ko/24-revival.md) → [25 전시](../../lab/ko/25-exhibition.md)
-- **삽화에서 플레이 가능한 이야기로**　[06 세계 추첨](../../lab/ko/06-world-draw.md) → [29 콘티](../../lab/ko/29-storyboard.md) → [32 비주얼 노벨](../../lab/ko/32-visual-novel.md) → [35 세계관](../../lab/ko/35-world.md)
-
-[실험 기록표](../../lab/ko/README.md#sheet)
+**[Studio 활용 예시](../../../README.ko.md#ideas)**
 
 ## 첫 이미지 만들기
 

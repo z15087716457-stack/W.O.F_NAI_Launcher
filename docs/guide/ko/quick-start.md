@@ -47,12 +47,6 @@ train station, night, rain, empty platform, streetlight, reflection, wide shot
 
 게스트로 작은 폴더를 추가해 날짜 필터와 두 장 비교를 시험합니다. 백과에서 `train station`을 찾고 승강장, 반사, 벤치를 블록에 담습니다. 삽입 후 고정과 무작위를 바꿔 봅니다. 생성 버튼을 누를 필요가 없습니다.
 
-## 짧은 실습
-
-첫 그림은 빈 정류장과 노란 외투로 하고 모델, 크기와 한 장 비용을 적습니다. 오늘 날짜로 원본을 찾아 오른쪽 시드를 확인하고 생성 화면으로 돌아갑니다. 문구를 잊어도 다시 찾을 수 있습니다.
-
-[창작 실험실](../../lab/ko/README.md) · [08 촬영](../../lab/ko/08-camera.md) · [10 배색](../../lab/ko/10-palette.md)
-
 **다음으로**　[생성 설정과 다인 구도](generation.md) · [로컬 갤러리와 설정 재사용](gallery.md) · [비용, 백업과 문제 해결](faq.md)
 
 ---

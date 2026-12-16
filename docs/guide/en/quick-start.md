@@ -47,12 +47,6 @@ train station, night, rain, empty platform, streetlight, reflection, wide shot
 
 In guest mode, add a small image folder and try date filters and side-by-side comparison. Look up `train station` in the wiki and collect platform, reflection and bench tags in a block. Insert it and switch between Fixed and Random. Leave Generate untouched for this exercise.
 
-## Try a short exercise
-
-Make the first image retrievable. Try a yellow coat at an empty stop. Note model, dimensions and single-image estimate beforehand. Find the original in today’s gallery, verify the seed in the side panel and return to generation. This gives you a way back even if you forget the prompt.
-
-[Creative Lab](../../lab/en/README.md) · [08 Camera](../../lab/en/08-camera.md) · [10 Color](../../lab/en/10-palette.md)
-
 **Next**　[Generation settings and characters](generation.md) · [Local Gallery and parameter reuse](gallery.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

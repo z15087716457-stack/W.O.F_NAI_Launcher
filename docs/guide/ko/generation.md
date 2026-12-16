@@ -39,12 +39,6 @@ girl, long brown hair, holding blue umbrella, white jacket
 
 공통 칸에는 위에서 본 나무 탁자와 창문 빛을 적습니다. 기타 유형으로 왼쪽 아래 `open book`, 오른쪽 위 `cup of coffee`를 놓습니다. 자리를 바꾸고 그림자를 비교합니다. 위치는 지침이므로 정확한 간격은 스케치를 밑그림으로 씁니다.
 
-## 짧은 실습
-
-빨간 옷과 파란 우산 초안을 저장하고 위치점만 바꿉니다. 색이 인물을 따라가는지 원래 자리에 남는지 봅니다. 둘 다 우산을 들면 인물 칸보다 공통 동작부터 확인합니다.
-
-[창작 실험실](../../lab/ko/README.md) · [14 관계](../../lab/ko/14-distance.md) · [15 일관성](../../lab/ko/15-continuity.md)
-
 **다음으로**　[자동 완성과 태그 백과](tags-wiki.md) · [이미지 기반 생성, Vibe와 정밀 참조](references.md) · [무한 캔버스와 기록](canvas.md)
 
 ---

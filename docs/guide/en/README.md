@@ -6,19 +6,7 @@
 
 Start with installation for your first image, Local Gallery to revisit an original, or Codex Atlas to mix artist tags.
 
-**[Explore creative examples](../../../README.en-US.md#ideas)**
-
-
-## [Creative Lab · 35](../../lab/en/README.md)
-
-Use the function guides below to find controls. For a complete project follow a route. Each stop leaves something to use in the next.
-
-- **From a favorite to a style recipe**　[21 Taste journal](../../lab/en/21-taste.md) → [02 Ablation](../../lab/en/02-ablation.md) → [03 Weights](../../lab/en/03-weights.md) → [04 Eight subjects](../../lab/en/04-transfer.md)
-- **Playable character sprites**　[11 OC dossier](../../lab/en/11-oc.md) → [12 Wardrobe](../../lab/en/12-wardrobe.md) → [13 Expressions](../../lab/en/13-expressions.md) → [19 Alpha](../../lab/en/19-alpha.md)
-- **Projects using existing art**　[22 Salvage](../../lab/en/22-salvage.md) → [24 Revival](../../lab/en/24-revival.md) → [25 Exhibition](../../lab/en/25-exhibition.md)
-- **From illustration to a playable story**　[06 World draw](../../lab/en/06-world-draw.md) → [29 Storyboard](../../lab/en/29-storyboard.md) → [32 Visual novel](../../lab/en/32-visual-novel.md) → [35 Worldbuilding](../../lab/en/35-world.md)
-
-[Lab sheet](../../lab/en/README.md#sheet)
+**[See what Studio can do](../../../README.en-US.md#ideas)**
 
 ## Your first image
 

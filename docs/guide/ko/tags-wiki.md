@@ -28,12 +28,6 @@
 
 같은 인물로 `backlighting`, `rim light`, `silhouette`를 순서대로 시험합니다. 얼굴의 세부가 얼마나 남는지 보고 예시로 저장하면 다음에는 그림으로 단어를 고를 수 있습니다.
 
-## 짧은 실습
-
-reflection, refraction, glare를 찾아 물에 비친 지붕, 굽어 보이는 젓가락, 눈부신 창과 연결합니다. 구절이 없으면 물체와 빛으로 나누고 예시에서 관계를 봅니다.
-
-[창작 실험실](../../lab/ko/README.md) · [10 배색](../../lab/ko/10-palette.md) · [17 질감](../../lab/ko/17-material.md)
-
 **다음으로**　[프롬프트 번역](translation.md) · [프롬프트 블록](blocks.md) · [로컬 의미 검색과 유사 이미지 찾기](rag.md)
 
 ---

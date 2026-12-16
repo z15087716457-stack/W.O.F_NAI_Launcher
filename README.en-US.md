@@ -4,11 +4,11 @@
 
 <h1 align="center">NovelAI desktop image generator</h1>
 
-<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>Download 3.0</b></a>　·　<a href="docs/guide/en/README.md"><b>All guides</b></a>　·　<a href="docs/lab/en/README.md"><b>Creative Lab · 35</b></a>　·　<a href="docs/guide/en/quick-start.md"><b>First image</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>What’s new</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
+<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>Download 3.0</b></a>　·　<a href="docs/guide/en/README.md"><b>All guides</b></a>　·　<a href="docs/guide/en/quick-start.md"><b>First image</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>What’s new</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
 
-**W.O.F NAI Studio** is an unofficial NovelAI image client for Windows and macOS. Write prompts, blend artist tags, guide characters with references, repaint details and organize the originals in one window.
+**W.O.F NAI Studio** is an unofficial desktop app for making images with NovelAI on Windows and macOS. Start with a sentence or open an older piece. Reuse a style you like, give your character a new outfit and take them to a different place.
 
-**Getting started** · To generate online, connect your own NovelAI account or a compatible service. Guest mode lets you browse images, look up tags and organize prompts.
+Online generation requires your own NovelAI account or a compatible service. You can organize local images, look up tags and save favorite prompts before signing in.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/en/hero-dark.webp">
@@ -17,76 +17,27 @@
 
 <p align="center"><sub>Set the model, prompt and characters on the left. Compare images in the center and revisit batches on the right.</sub></p>
 
-## What you can do
-
-| Feature | What it does |
-| --- | --- |
-| **[Prompts and characters](docs/guide/en/generation.md)** | Use V5 or V4.5, separate the scene from each character’s appearance, pose and position, and check the estimate before sending. |
-| **[Reusable prompts](docs/guide/en/blocks.md)** | Complete, translate and weight tags. Save characters, clothes and settings separately, then keep, cycle or sample them. |
-| **[Artist mixes and styles](docs/guide/en/style-explore.md)** | Browse artist samples and combine tags. Pick the results you like, lock or exclude artists and make another round. |
-| **[Reference and editing](docs/guide/en/references.md)** | Start from an existing composition, borrow a palette with Vibe on V4 or V4.5 or use a character or outfit reference. Inpaint, extract lines, remove backgrounds or upscale. |
-| **[Canvas and gallery](docs/guide/en/gallery.md)** | Compare batches side by side, search by date, prompt or visual similarity and restore settings from embedded generation data. |
-| **[NAI Agent](docs/guide/en/nai-agent.md)** | Ask for tag research, prompt edits or a set of storyboard shots. Inspect changes and review cloud costs. |
-
-[Style experiments](#styles) · [Outfits](#mixes) · [Editing](#editing) · [Archives](#archive) · [Agent requests](#assistant) · [Games](#stories) · [Guides](#guide)
-
-<a id="lab"></a>
-
-## What can one image become?
-
-The sea is dry. Why is a surveyor on the seabed still wearing a heavy diving suit? Let salt fall upward. Have her offer one brass boot to a courier. One strange law of gravity now shapes the composition, costume and first decision of a story.
-
-**Build the dry sea project**　[06 World draw](docs/lab/en/06-world-draw.md) → [11 OC dossier](docs/lab/en/11-oc.md) → [29 Storyboard](docs/lab/en/29-storyboard.md) → [35 Worldbuilding](docs/lab/en/35-world.md)
-
-### [Creative Lab · 35](docs/lab/en/README.md)
-
-Pick a project for materials, steps, checks and fixes. Start with three existing illustrations to practice reading a picture.
-
-| Area | Open a project |
-| --- | --- |
-| **[Style research](docs/lab/en/README.md#g1)** | [01 Breeding](docs/lab/en/01-breed.md) · [02 Ablation](docs/lab/en/02-ablation.md) · [03 Weights](docs/lab/en/03-weights.md) · [04 Eight subjects](docs/lab/en/04-transfer.md) · [05 Unlikely mixes](docs/lab/en/05-collisions.md) |
-| **[Prompt design](docs/lab/en/README.md#g2)** | [06 World draw](docs/lab/en/06-world-draw.md) · [07 Rare events](docs/lab/en/07-chance.md) · [08 Camera](docs/lab/en/08-camera.md) · [09 Time](docs/lab/en/09-time.md) · [10 Color](docs/lab/en/10-palette.md) |
-| **[Character design](docs/lab/en/README.md#g3)** | [11 OC dossier](docs/lab/en/11-oc.md) · [12 Wardrobe](docs/lab/en/12-wardrobe.md) · [13 Expressions](docs/lab/en/13-expressions.md) · [14 Relationships](docs/lab/en/14-distance.md) · [15 Consistency](docs/lab/en/15-continuity.md) |
-| **[Image experiments](docs/lab/en/README.md#g4)** | [16 Vibe recipes](docs/lab/en/16-vibe.md) · [17 Materials](docs/lab/en/17-material.md) · [18 Sketches](docs/lab/en/18-sketch.md) · [19 Alpha](docs/lab/en/19-alpha.md) · [20 Pixel art](docs/lab/en/20-pixel.md) |
-| **[Gallery and taste](docs/lab/en/README.md#g5)** | [21 Taste journal](docs/lab/en/21-taste.md) · [22 Salvage](docs/lab/en/22-salvage.md) · [23 Habits](docs/lab/en/23-habits.md) · [24 Revival](docs/lab/en/24-revival.md) · [25 Exhibition](docs/lab/en/25-exhibition.md) |
-| **[Working with Agent](docs/lab/en/README.md#g6)** | [26 Art director](docs/lab/en/26-direction.md) · [27 Researcher](docs/lab/en/27-researcher.md) · [28 Curator](docs/lab/en/28-curator.md) · [29 Storyboard](docs/lab/en/29-storyboard.md) · [30 Continuity](docs/lab/en/30-script-check.md) |
-| **[Projects across workspaces](docs/lab/en/README.md#g7)** | [31 Illustrated fiction](docs/lab/en/31-illustrated.md) · [32 Visual novel](docs/lab/en/32-visual-novel.md) · [33 Picture book](docs/lab/en/33-picture-book.md) · [34 RP scenes](docs/lab/en/34-rp.md) · [35 Worldbuilding](docs/lab/en/35-world.md) |
-
-[35 projects and a lab sheet](docs/lab/en/README.md#sheet)
-
-### Which detail would you borrow for your next picture?
-
-<table>
-  <tr>
-    <td width="33%" valign="top"><a href="assets/images/explore-example-c01.jpg"><img src="assets/images/explore-example-c01.jpg" alt="Small figure in mint ruins" width="100%"></a><br><sub>A · Small figure in mint ruins</sub></td>
-    <td width="33%" valign="top"><a href="assets/images/explore-example-c04.jpg"><img src="assets/images/explore-example-c04.jpg" alt="White dress by dark blue water" width="100%"></a><br><sub>B · White dress by dark blue water</sub></td>
-    <td width="33%" valign="top"><a href="assets/images/explore-example-c12.jpg"><img src="assets/images/explore-example-c12.jpg" alt="Foreshortening against pink" width="100%"></a><br><sub>C · Foreshortening against pink</sub></td>
-  </tr>
-</table>
-
-Look at the ruins framing the figure in A, blue light on white fabric in B and the glove reaching toward the lens in C. Now imagine the same courier in all three. Would you keep A’s sense of scale, B’s light or C’s forward rush? Naming the feature helps you decide whether to change the camera, palette or artist mix first.
-
-These are existing style exploration samples from the repository. They differ in subject and framing. Use them for observation. They cannot establish the effect of a tag or reference strength.　**[Try the three-picture exercise →](docs/lab/en/21-taste.md)**
-
 <a id="ideas"></a>
 
-## Three experiments to start with
+## What can you make with Studio?
 
-You get a result you love. The prompt lists eight artists. Was it the light passing through the ends of the hair, or the face drawn with barely a contour? Which two tags worked together to make that happen?
-
-Pin that image, split the prompt, remove half the mix and bring back the parts you miss. Or go the other way. Let choices you rarely make together appear in the same scene and see which result gives you an idea.
-
-- **Only have an old image?** [Find its neighbors](#archive) and compare your favorites for the lighting, colors and framing you keep choosing.
-
-- **Have a recurring character?** [Vary style and character separately](#mixes). Build a wardrobe sheet, then keep an outfit fixed to compare styles.
-
-- **Have a pile of good images but no next idea?** Ask the assistant to make [a storyboard with a missing shot](#assistant). A single empty scene might connect two unrelated pictures.
+| I want to… | For example |
+| --- | --- |
+| **[Draw a scene I have in mind](#images)** | Draw two people waiting for a bus in the rain. Give one a red coat and the other a blue umbrella, then place them separately. |
+| **[Find a style I like](#styles)** | See how the same character might look in crisp comic lines, soft watercolor or thick brushstrokes. |
+| **[Make a character series](#mixes)** | Save the character description and rotate everyday clothes, formal wear and a raincoat for a wardrobe sheet. |
+| **[Finish a favorite image](#editing)** | Fix a hand, extend a portrait into desktop wallpaper or remove the background for a game sprite. |
+| **[Pick up an old drawing](#archive)** | Search for “a convenience store lit up at night.” If the original still contains its settings, load them and carry on. |
+| **[Plan the next image with AI](#assistant)** | Show the assistant two pictures and ask what happened in between. Get a few prompts for the missing scene. |
+| **[Tell a story with my art](#stories)** | Write a story about your character or use backgrounds and sprites in a game where friends choose the ending. |
 
 <a id="images"></a>
 
-## Text to image, characters and translation
+## Draw a scene I have in mind
 
-**Draw two people waiting for a train in the rain.** Put the station, weather, headcount and framing in the base prompt. Give the person on the left a red coat and the one on the right a blue umbrella. Drag the characters into position. Look up unfamiliar tags, related terms and sample images, or read the prompt with an inline translation.
+Describe the scene you want. To get streetlights reflected on wet pavement, look up “reflection” and browse tag suggestions, meanings and examples. Translations alongside a long prompt make it easier to find the few words to change for a morning version.
+
+For a shared scene, describe the station and weather once. Give each person their own appearance, outfit, action and position. Put the red coat on the left and the blue umbrella on the right. Have one person turn around and the scene can become a reunion.
 
 <table>
   <tr>
@@ -94,6 +45,9 @@ Pin that image, split the prompt, remove half the mix and bring back the parts y
     <td width="50%" valign="top"><a href="docs/images/readme/en/translation.webp"><img src="docs/images/readme/en/translation.webp" alt="Prompt translation" width="100%"></a><br><sub>Prompt translation</sub></td>
   </tr>
 </table>
+
+<details>
+<summary>Tag suggestions, translation and keeping two characters’ colors separate</summary>
 
 ### From “damp” to visible details
 
@@ -115,13 +69,73 @@ Disable the person on the right. Does the left character still get the blue umbr
 
 Inline translation sits beneath the English. Refresh changed phrases only. For long V5 passages or sections, keep the source visible. Switch to translation blocks to try a rewrite and check its English before applying.
 
+</details>
+
 [Generation settings and characters](docs/guide/en/generation.md) · [Autocomplete and Tag Wiki](docs/guide/en/tags-wiki.md) · [Prompt translation](docs/guide/en/translation.md)
+
+<a id="styles"></a>
+
+## Find a style I like
+
+Browse artist samples in Codex Atlas. Like the linework of one artist and the colors of another? Put both artist tags in the same prompt and see what comes through in the picture.
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c01.jpg"><img src="assets/images/explore-example-c01.jpg" alt="Small figure in mint ruins" width="100%"></a></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c04.jpg"><img src="assets/images/explore-example-c04.jpg" alt="White dress by dark blue water" width="100%"></a></td>
+    <td width="33%" valign="top"><a href="assets/images/explore-example-c12.jpg"><img src="assets/images/explore-example-c12.jpg" alt="Foreshortening against pink" width="100%"></a></td>
+  </tr>
+</table>
+
+<sub>These three style samples ship with the project. Open any image for a larger view.</sub>
+
+You can also choose by eye in Style Exploration. Pick your favorite results and Studio suggests new combinations of the artist tags behind them. Save a look with previews, prompts and settings. Next time, choose a style for a new character by browsing your own pictures.
+
+<details>
+<summary>Find artists, blend styles and keep a favorite mix</summary>
+
+**Pick three artists out of twenty and there are already 1,140 unordered combinations.** Then come order, weights, year, medium and lighting tags. You probably don’t want to render all 1,140. Studio gives you ways to follow a promising surprise and narrow the field.
+
+### Start with one sample and discover an unlikely artist pairing
+
+If you want loose pencil lines with clean blocks of flat color, search for the linework and palette independently. In Codex Atlas, browse individual artists, existing mixes, lighting and composition collections. Compare available V4.5 and V5 samples for the same artist. Median weights give you a starting point and the V5 assessment helps shortlist candidates.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/online-codex.webp"><img src="docs/images/readme/en/online-codex.webp" alt="Codex Atlas and Tag Relay Dock" width="100%"></a><br><sub>Codex Atlas and Tag Relay Dock</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/online.webp"><img src="docs/images/readme/en/online.webp" alt="Online sources and results" width="100%"></a><br><sub>Online sources and results</sub></td>
+  </tr>
+</table>
+
+Open an entry and follow similar artists for alternatives. Look up mixes containing that artist for complementary choices. Send both groups to the Tag Relay Dock. Separate positive and negative tags, remove duplicates, reorder and adjust weights. Keep variants to switch between, or copy in NAI, SD or plain-tag syntax.
+
+### Cross the mixes and choose what survives
+
+Suppose you like how artist A draws hair. Keep A in every mix and let Studio vary the other artists to explore backgrounds and colors. Select the pictures you like to build the next round of combinations.
+
+<a href="docs/images/readme/en/explore-evolution.webp"><img src="docs/images/readme/en/explore-evolution.webp" alt="Candidates, lineage and artist weights" width="100%"></a>
+
+- **Explore** · Try wider weight changes, more crossover and fresh artists. Judge color masses and silhouettes at thumbnail size. One awkward hand needn’t disqualify an interesting style.
+
+- **Balanced** · Check tags common to favorites. Lock A and exclude one other artist. If backgrounds suddenly empty out, you have a lead to test again.
+
+- **Refine** · Keep the current lineup and adjust weights without adding or removing artists. Enlarge two favorites and inspect eye highlights, hair edges and shadow transitions.
+
+**Revisit an earlier generation.** Suppose generation four has your favorite portrait and generation two has the most spacious sky. Reopen the second, select it alongside the newer portrait and try a separate lineage. The model receives a remixed prompt. Inspect the result to see which qualities actually carried through.
+
+Finally change the seed, subject and time of day. Save a lucky shot with its seed. Put a mix in your regular library if its character survives a change of subject. Throughout the experiment you can adjust tags and weights without collecting a dataset or training a LoRA for each idea.
+
+</details>
+
+[Codex Atlas and online galleries](docs/guide/en/codex.md) · [Style exploration and selection](docs/guide/en/style-explore.md)
 
 <a id="mixes"></a>
 
-## Prompt blocks and outfit variations
+## Make a character series
 
-**Try three outfits on one character.** Keep appearance in a fixed block. Put a raincoat, sweater and uniform in a sequential block, one outfit per request. To test styles instead, lock the outfit and randomize the artist block.
+If you draw the same character often, it’s easy to forget a hair clip or an eye color when retyping the description. Save those details together as a prompt block, then insert them all in one click.
+
+Make four travel postcards. Keep short hair and a red scarf, then cycle through a dawn pier, an afternoon flower market, a mountain road at dusk and a small inn at night. Let the weather change at random. An unexpected snowfall at the flower market might turn out to be your favorite.
 
 <table>
   <tr>
@@ -129,6 +143,11 @@ Inline translation sits beneath the English. Refresh changed phrases only. For l
     <td width="50%" valign="top"><a href="docs/images/readme/en/blocks-dock.webp"><img src="docs/images/readme/en/blocks-dock.webp" alt="Block sidebar" width="100%"></a><br><sub>Block sidebar</sub></td>
   </tr>
 </table>
+
+<details>
+<summary>Rotate outfits, vary the weather and save favorite styles</summary>
+
+**Try three outfits on one character.** Keep appearance in a fixed block. Put a raincoat, sweater and uniform in a sequential block, one outfit per request. To test styles instead, lock the outfit and randomize the artist block.
 
 ### One character, six outfits, four kinds of weather
 
@@ -157,50 +176,17 @@ A style block can keep prompts, negatives, settings and several previews. Give e
 
 After insertion, apply attached parameters when you want the saved size and steps. Insert plain text for a single lighting phrase, or experiment in a temporary block and compare with the original before saving a variant.
 
+</details>
+
 [Prompt blocks](docs/guide/en/blocks.md)
-
-<a id="styles"></a>
-
-## Codex Atlas and style evolution
-
-**Pick three artists out of twenty and there are already 1,140 unordered combinations.** Then come order, weights, year, medium and lighting tags. You probably don’t want to render all 1,140. Studio gives you ways to follow a promising surprise and narrow the field.
-
-### Start with one sample and discover an unlikely artist pairing
-
-If you want loose pencil lines with clean blocks of flat color, search for the linework and palette independently. In Codex Atlas, browse individual artists, existing mixes, lighting and composition collections. Compare available V4.5 and V5 samples for the same artist. Median weights give you a starting point and the V5 assessment helps shortlist candidates.
-
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="docs/images/readme/en/online-codex.webp"><img src="docs/images/readme/en/online-codex.webp" alt="Codex Atlas and Tag Relay Dock" width="100%"></a><br><sub>Codex Atlas and Tag Relay Dock</sub></td>
-    <td width="50%" valign="top"><a href="docs/images/readme/en/online.webp"><img src="docs/images/readme/en/online.webp" alt="Online sources and results" width="100%"></a><br><sub>Online sources and results</sub></td>
-  </tr>
-</table>
-
-Open an entry and follow similar artists for alternatives. Look up mixes containing that artist for complementary choices. Send both groups to the Tag Relay Dock. Separate positive and negative tags, remove duplicates, reorder and adjust weights. Keep variants to switch between, or copy in NAI, SD or plain-tag syntax.
-
-### Cross the mixes and choose what survives
-
-Pick artist A for linework, then choose others for palette, texture or backgrounds. Add A as a custom parent or include that tag in a selected mix. Put the rest in a random artist block, enable evolution, draw candidates one at a time and choose the results worth pursuing.
-
-<a href="docs/images/readme/en/explore-evolution.webp"><img src="docs/images/readme/en/explore-evolution.webp" alt="Candidates, lineage and artist weights" width="100%"></a>
-
-- **Explore** · Try wider weight changes, more crossover and fresh artists. Judge color masses and silhouettes at thumbnail size. One awkward hand needn’t disqualify an interesting style.
-
-- **Balanced** · Check tags common to favorites. Lock A and exclude one other artist. If backgrounds suddenly empty out, you have a lead to test again.
-
-- **Refine** · Keep the current lineup and adjust weights without adding or removing artists. Enlarge two favorites and inspect eye highlights, hair edges and shadow transitions.
-
-**Revisit an earlier generation.** Suppose generation four has your favorite portrait and generation two has the most spacious sky. Reopen the second, select it alongside the newer portrait and try a separate lineage. The model receives a remixed prompt. Inspect the result to see which qualities actually carried through.
-
-Finally change the seed, subject and time of day. Save a lucky shot with its seed. Put a mix in your regular library if its character survives a change of subject. Throughout the experiment you can adjust tags and weights without collecting a dataset or training a LoRA for each idea.
-
-[Codex Atlas and online galleries](docs/guide/en/codex.md) · [Style exploration and selection](docs/guide/en/style-explore.md)
 
 <a id="editing"></a>
 
-## References, inpainting and upscaling
+## Finish a favorite image
 
-**Change a coat, keep the character.** With V5, assign the character sheet and outfit photo to separate references. If only the cuff needs work, mask it, repaint and hold Space to compare. Upscale locally or online when you’re happy with the result.
+Love the expression but need to fix a few fingers? Brush over the area to redraw just that part. To turn the same portrait into a desktop wallpaper, extend the sides and continue the windows, street and sky beyond the frame.
+
+Bring a rough sketch to guide the composition and a portrait to guide the character’s appearance. With V5 you can also provide a separate clothing reference to see how a jacket might look on your character.
 
 <table>
   <tr>
@@ -208,6 +194,9 @@ Finally change the seed, subject and time of day. Save a lucky shot with its see
     <td width="50%" valign="top"><a href="docs/images/readme/en/tools-inpaint.webp"><img src="docs/images/readme/en/tools-inpaint.webp" alt="Inpaint editor" width="100%"></a><br><sub>Inpaint editor</sub></td>
   </tr>
 </table>
+
+<details>
+<summary>Choose references, extend a scene, remove backgrounds and upscale</summary>
 
 ### Three jobs for a rough sketch, a character sheet and a coat
 
@@ -234,13 +223,22 @@ V4.5 uses either Vibe or Precise Reference per request. V5 offers character, sty
 
 Pick a patch of fabric, eyelashes or lettering as a test before upscaling. Start with bundled Real-ESRGAN. Supported Windows GPUs can also use RTX Video or SeedVR2. Check storage and VRAM before downloading extra models. Compare pencil lines side by side, since extra sharpness can turn soft marks into hard edges.
 
+</details>
+
 [Image to image, Vibe and Precise Reference](docs/guide/en/references.md) · [Inpainting, Director Tools and upscaling](docs/guide/en/image-tools.md) · [Canvas and history](docs/guide/en/canvas.md)
 
 <a id="archive"></a>
 
-## Local Gallery, image search and the canvas
+## Pick up an old drawing
+
+Look up an older picture by date, filename, character or prompt. Open the original and reuse the settings stored in it. If you want the same style for someone new, take just the artist tags.
+
+Forgot the name? Once the local gallery is indexed, describe what you remember or use a thumbnail from a chat to find similar images. Put a few versions on the same canvas. Zoom in for the eyes and out for the colors.
 
 <a href="docs/images/readme/en/gallery.webp"><img src="docs/images/readme/en/gallery.webp" alt="Local Gallery and parameter reuse" width="100%"></a>
+
+<details>
+<summary>Visual search, side-by-side comparisons and second displays</summary>
 
 ### An old image with no prompt can still lead somewhere
 
@@ -272,15 +270,26 @@ Drag the sidebars to the edges to keep a few controls floating over the canvas. 
 
 There are 14 real-time scenes and five character-art themes. Try a warm portrait against the sea railway and the wintry wasteland. Notice how the surroundings change your reading of its brightness. Switch to a neutral background for the final check. These display choices stay out of the image file.
 
+</details>
+
 [Local Gallery and parameter reuse](docs/guide/en/gallery.md) · [Local semantic and image search](docs/guide/en/rag.md) · [Canvas and history](docs/guide/en/canvas.md)
 
 <a id="assistant"></a>
 
-## Four requests to try with NAI Agent
+## Plan the next image with AI
 
-The built-in Pi 1.9.0 assistant can use Studio tools on the generation and style pages. Connect a model with tool support and begin in read-only mode. Adapt these requests to your subject.
+Connect a model that supports tools to NAI Agent on the generation page. Ask it to look up tags, sort out a long prompt or suggest compositions. If you have the opening and ending but need a scene in between, try this request.
+
+> A girl runs into the station. In the next picture she’s on the last train. Suggest three pictures with no people in them that would show how close she came to missing it.
+
+A torn ticket at the gate, doors sliding shut or an umbrella still dripping on a bench could all bridge the gap. Pick the umbrella and you have a new question for the next picture. Who finds it the following morning?
 
 <a href="docs/images/readme/en/gen-agent.webp"><img src="docs/images/readme/en/gen-agent.webp" alt="Image assistant beside the canvas" width="100%"></a>
+
+Image review needs a model that accepts images. Referenced material goes to your selected service, which bills separately. Read the suggestions first and import the prompt you like.
+
+<details>
+<summary>More requests you can send to the assistant</summary>
 
 ### 01　Untangle a prompt you’re afraid to touch
 
@@ -301,11 +310,9 @@ With the corresponding indexes ready, the assistant can search images, blocks, w
   </tr>
 </table>
 
-### 03　Fill a gap between two pictures
+### 03　Explore the camera without rewriting the scene
 
-> The first image shows a girl entering a station. In the last she’s on the final train. Propose three middle shots with no people. Show through objects alone that she nearly missed it. Make a Prompt Set and wait.
-
-A bent ticket at the gate, a door warning light or a dripping umbrella on the bench could work. In the third version she caught the train but left the umbrella. The next sequence could start with someone finding it tomorrow morning. Revise just that entry and keep the alternatives.
+> Keep the cast, action, weather and artist tags. Try eye level, a reflection in a puddle, a view through a train window and an overhead view. Mark what changes in each version.
 
 <table>
   <tr>
@@ -314,25 +321,26 @@ A bent ticket at the gate, a door warning light or a dripping umbrella on the be
   </tr>
 </table>
 
-### 04　Explore the camera without rewriting the scene
-
-> Keep the cast, action, weather and artist tags. Try eye level, a reflection in a puddle, a view through a train window and an overhead view. Mark what changes in each version.
-
 Edit each entry’s prompt, positions and settings. Save the sequence as a block. Import to edit first. Generate on a scene requests that image. Cloud image actions initiated by the assistant require price confirmation even when the estimate is zero.
+
+</details>
 
 [NAI Agent for images](docs/guide/en/nai-agent.md)
 
 <a id="stories"></a>
 
-## New in 3.0 · Give your pictures a story the player can change
+## Tell a story with my art
 
-### A playable evening with two portraits and one background
+Bring characters and backgrounds into the game workshop and add dialogue, choices and sound. For a longer story, organize character notes and chapters in the writing workspace. Read it on your private shelf or export TXT and EPUB.
 
 The night shift on the thirteenth floor begins in a single room. At 12:12 a.m. the intercom buzzes. An open logbook sits on the desk. Do you answer, or read what the last guard wrote?
 
 <a href="docs/images/studio/workshop-play.png"><img src="docs/images/studio/workshop-play.png" alt="Night shift playtest" width="100%"></a>
 
 Here’s one way to continue. Reading the log reveals who called, but the call ends. Answering gets you a key with no explanation of what’s behind the door. Both paths lead to the same corridor. The player sees the same lamp with different knowledge. Reuse the background and change one line, a sound or the character’s expression.
+
+<details>
+<summary>Make a game with two sprites or turn a story into a book</summary>
 
 - **Start with art.** Connect scenes and choices in the workshop. Set clue conditions and time costs. Fill the art list from your canvas or gallery. Repaint an expression instead of redrawing a background for every route.
 
@@ -362,19 +370,24 @@ Read the cited lines before deciding which chapter to revise. Review chapter dif
   </tr>
 </table>
 
+</details>
+
 [Writing and private bookshelf](docs/guide/en/writing.md) · [Game library and workshop](docs/guide/en/games.md)
 
 <a id="desktop"></a>
 
 ## Small features worth finding
 
-- **Creation history** · Use the calendar to revisit a day and inspect images, models, frequent artists and usage trends. Compare favorites from two months to see whether your style changed or just your subject matter.
-
 - **Browsing** · Zoom from months down to individual timestamps. Use justified rows for mixed orientations, grids for character sets and masonry for tall art. Collections can bring together pictures from different drives.
 
-- **External tools** · Retouch in Krita or use MCP, the bundled `studio-bridge` and skills to let an external agent find assets and prepare drafts. Connect a single project or use the global instructions in bridge settings to work across manuscripts and game assets. Start generation inside Studio.
-
 - **Desktop** · Choose light or dark mode, five languages and 80%–150% interface scale. F1 shows shortcuts. Windows can start in the tray. Back up image folders and workspaces separately when changing devices.
+
+<details>
+<summary>Statistics, online galleries and external tools</summary>
+
+- **Creation history** · Use the calendar to revisit a day and inspect images, models, frequent artists and usage trends. Compare favorites from two months to see whether your style changed or just your subject matter.
+
+- **External tools** · Retouch in Krita or use MCP, the bundled `studio-bridge` and skills to let an external agent find assets and prepare drafts. Connect a single project or use the global instructions in bridge settings to work across manuscripts and game assets. Start generation inside Studio.
 
 <table>
   <tr>
@@ -384,6 +397,8 @@ Read the cited lines before deciding which chapter to revise. Review chapter dif
 </table>
 
 **More to explore.** Browse AI TAG, Danbooru, Safebooru and Gelbooru in Online Gallery. See the [reader](docs/images/studio/reading-toc.png) and [branch view](docs/images/studio/game-branches.png) or read the [external agent setup](docs/external-agent-session-2026-11-13.md).
+
+</details>
 
 ### What stays local and what goes online?
 

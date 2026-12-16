@@ -39,12 +39,6 @@ girl, long brown hair, holding blue umbrella, white jacket
 
 俯瞰の木の机と窓の光を共通欄に書きます。種類を「その他」にして左下に `open book`、右上に `cup of coffee` を置き、入れ替えて影を比べます。位置は目安です。間隔を厳密に決めるならラフを元画像にします。
 
-## 小さな実習
-
-赤い服と青い傘の下書きを保存し、位置だけ交換。色が人物に付いていくか元の場所に残るか確認。両方が傘を持つなら人物欄の前に共通部の動作を調べます。
-
-[創作実験室](../../lab/ja/README.md) · [14 二人の距離](../../lab/ja/14-distance.md) · [15 同一性](../../lab/ja/15-continuity.md)
-
 **次に読む**　[入力補完とタグ百科](tags-wiki.md) · [画像からの生成、Vibe、精密参照](references.md) · [無限キャンバスと履歴](canvas.md)
 
 ---

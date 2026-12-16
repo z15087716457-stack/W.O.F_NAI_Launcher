@@ -28,12 +28,6 @@
 
 同じ人物で `backlighting`、`rim light`、`silhouette` を順に1つずつ試し、顔の見え方を記録します。作例を保存すると次は絵から語を選べます。
 
-## 小さな実習
-
-reflection、refraction、glareを調べ、水面の屋根、曲がって見える箸、眩しい窓を対応付けます。語句がなければ物と光に分け、作例で関係を確認します。
-
-[創作実験室](../../lab/ja/README.md) · [10 配色](../../lab/ja/10-palette.md) · [17 質感](../../lab/ja/17-material.md)
-
 **次に読む**　[プロンプト翻訳](translation.md) · [プロンプトブロック](blocks.md) · [ローカル意味検索と類似画像検索](rag.md)
 
 ---

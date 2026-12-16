@@ -28,12 +28,6 @@ Tags, wiki, blocks and gallery have separate indexes. If results are missing, ch
 
 For “the last days of summer together”, try three visual queries. Look for an empty classroom at sunset, white curtains blowing and a letter on a desk. Use each favorite as a visual query and see if the matches form a wide shot, medium shot and close-up.
 
-## Try a short exercise
-
-Hide the filename of a known target. Search by visible details, recorded prompt fragment and a similar picture. Note which queries put it in the first ten. If image search succeeds alone, check for missing metadata and the active search mode.
-
-[Creative Lab](../../lab/en/README.md) · [24 Revival](../../lab/en/24-revival.md) · [25 Exhibition](../../lab/en/25-exhibition.md)
-
 **Next**　[Local Gallery and parameter reuse](gallery.md) · [Autocomplete and Tag Wiki](tags-wiki.md) · [NAI Agent for images](nai-agent.md)
 
 ---

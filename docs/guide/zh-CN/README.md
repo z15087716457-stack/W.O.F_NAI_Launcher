@@ -6,19 +6,7 @@
 
 第一次用，先跟着「安装与首次生图」画一张图。有旧图想继续改，直接看「本地画廊与参数复用」。想搭画师串，从「法典图鉴」开始。
 
-**[按场景看进阶案例](../../../README.md#ideas)**
-
-
-## [创意玩法实验室 · 35](../../lab/zh-CN/README.md)
-
-需要找按钮时，按下方功能目录查。想把几项功能串起来完成一件作品，可以沿着这些路线跳读，每一步都有一个能留给下一步的结果。
-
-- **从一张喜欢的图到一套画风**　[21 审美档案](../../lab/zh-CN/21-taste.md) → [02 画师消融](../../lab/zh-CN/02-ablation.md) → [03 权重](../../lab/zh-CN/03-weights.md) → [04 八题泛化](../../lab/zh-CN/04-transfer.md)
-- **给自己的角色做可用立绘**　[11 OC 设定](../../lab/zh-CN/11-oc.md) → [12 换装图鉴](../../lab/zh-CN/12-wardrobe.md) → [13 表情差分](../../lab/zh-CN/13-expressions.md) → [19 透明素材](../../lab/zh-CN/19-alpha.md)
-- **只翻旧图也能完成的项目**　[22 废稿回收](../../lab/zh-CN/22-salvage.md) → [24 旧图复兴](../../lab/zh-CN/24-revival.md) → [25 以图策展](../../lab/zh-CN/25-exhibition.md)
-- **把插画变成一段可玩的故事**　[06 世界观抽签](../../lab/zh-CN/06-world-draw.md) → [29 分镜设计师](../../lab/zh-CN/29-storyboard.md) → [32 视觉小说](../../lab/zh-CN/32-visual-novel.md) → [35 世界观工程](../../lab/zh-CN/35-world.md)
-
-[实验记录表](../../lab/zh-CN/README.md#sheet)
+**[看看 Studio 能做什么](../../../README.md#ideas)**
 
 ## 从安装到第一张图
 
