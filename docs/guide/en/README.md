@@ -6,6 +6,8 @@
 
 Start with installation for your first image, Local Gallery to revisit an original, or Codex Atlas to mix artist tags.
 
+**[Explore creative examples](../../../README.en-US.md#ideas)**
+
 ## Your first image
 
 | Guide | What you’ll learn |

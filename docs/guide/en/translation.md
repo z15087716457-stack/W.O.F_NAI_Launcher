@@ -24,6 +24,10 @@ Prompt translation adds a reading layer to the English prompt. Copying and gener
 
 Automatic updates start off. When enabled they check the cache and translate edits after a pause. For a misread artist name, check category, aliases and matched glossary terms. For an empty result, check assignment and provider errors.
 
+## Read a weighted prompt without losing its syntax
+
+Translate `1.2::warm light, window light::`. Compare the number, double colons and group boundaries with the source. Change the second term and refresh. For an artist name that resembles a common word, verify its category in the wiki and keep its spelling.
+
 **Next**　[Autocomplete and Tag Wiki](tags-wiki.md) · [Prompt blocks](blocks.md) · [NAI Agent for images](nai-agent.md)
 
 ---

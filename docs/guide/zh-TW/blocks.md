@@ -46,6 +46,14 @@
 
 <a href="../../../docs/images/readme/zh/blocks-library.webp"><img src="../../../docs/images/readme/zh/blocks-library.webp" alt="帶預覽的積木庫" width="100%"></a>
 
+## 隨機權重怎麼設才有驚喜又不常失控？
+
+給兩個畫師各設一個試驗範圍，比如最小 0.6、最常見 0.9、最大 1.3。先選「集中」看四次預覽，再選「發散」看差異。希望偶爾出現很強的線條，就增加偏高一側的離散。幾位畫師碰巧同時抽到高權重時，試試軟平衡，讓總量別偏得太遠。數值只是練習用的起點。
+
+<a href="../../../docs/images/readme/zh/blocks-rules.webp"><img src="../../../docs/images/readme/zh/blocks-rules.webp" alt="隨機權重分佈與抽取預覽" width="100%"></a>
+
+先鎖住抽到的畫師，再單獨重抽背景。反過來也試一次。把最喜歡的兩版各存一份，寫清哪些是刻意鎖定、哪些靠隨機，隔一週還能接著調。
+
 **接下來**　[畫風探索與選育](style-explore.md) · [提示詞翻譯](translation.md) · [NAI Agent 影像助手](nai-agent.md)
 
 ---

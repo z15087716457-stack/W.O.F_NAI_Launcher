@@ -24,6 +24,10 @@
 
 <a href="../../../docs/images/readme/zh/online.webp"><img src="../../../docs/images/readme/zh/online.webp" alt="線上圖庫的來源和結果" width="100%"></a>
 
+## 相似畫師能用來做替換試驗
+
+保留原方案，把其中一位換成法典推薦的相似畫師。第一輪保持權重不變，第二輪再試新畫師的常用權重。若臉型變化很大，背景卻基本沒動，可以專門把這兩位放進「人物線條」池裡。樣例裡常見的組合也可以拿來做一組對照。
+
 **接下來**　[提示詞積木](blocks.md) · [畫風探索與選育](style-explore.md) · [自動補全與標籤百科](tags-wiki.md)
 
 ---

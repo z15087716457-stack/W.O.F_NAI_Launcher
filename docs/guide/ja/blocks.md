@@ -46,6 +46,14 @@
 
 <a href="../../../docs/images/readme/en/blocks-library.webp"><img src="../../../docs/images/readme/en/blocks-library.webp" alt="作例付きブロック一覧" width="100%"></a>
 
+## 変化の大きさを調節する
+
+例として最小0.6、最頻0.9、最大1.3にします。集中と発散で4回分のプレビューを比較。強い線を時々出すには高い側のばらつきを広げます。高い値が重なる場合はソフトバランスを試します。
+
+<a href="../../../docs/images/readme/en/blocks-rules.webp"><img src="../../../docs/images/readme/en/blocks-rules.webp" alt="重みの分布と抽選例" width="100%"></a>
+
+作家を固定して背景を引き直し、逆も試します。気に入った2案に固定部分と抽選部分をメモして残します。
+
 **次に読む**　[画風探索と選抜](style-explore.md) · [プロンプト翻訳](translation.md) · [画像アシスタント NAI Agent](nai-agent.md)
 
 ---

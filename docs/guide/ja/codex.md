@@ -24,6 +24,10 @@
 
 <a href="../../../docs/images/readme/en/online.webp"><img src="../../../docs/images/readme/en/online.webp" alt="オンラインの検索結果" width="100%"></a>
 
+## 似た作家と入れ替えてみる
+
+元の案を残して作家を1人だけ似た作家に替えます。同じ重みと新しい作家の代表値で比較し、背景より顔が変わるなら人物用の候補として2人を登録します。
+
 **次に読む**　[プロンプトブロック](blocks.md) · [画風探索と選抜](style-explore.md) · [入力補完とタグ百科](tags-wiki.md)
 
 ---

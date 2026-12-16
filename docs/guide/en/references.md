@@ -33,6 +33,10 @@ Drag a file into the generation window. Decide what should carry over. Choose me
 
 Precise Reference takes priority over Vibe. V5 inpainting pauses precise references. An active reference may switch Turbo to Full. Check the selected mode, pause indicators, active inputs and revised estimate.
 
+## Isolate which reference is taking over
+
+Compare no reference, character only, clothing only and both with the same model, prompt and seed. Record face, hair, collar and cuffs separately. If only the combined case drifts, check clothing on the character reference and adjust one strength. Try a neutral pose on a clean background if the pose carries over too strongly.
+
 **Next**　[Inpainting, Director Tools and upscaling](image-tools.md) · [Generation settings and characters](generation.md) · [Local Gallery and parameter reuse](gallery.md)
 
 ---

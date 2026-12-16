@@ -29,6 +29,10 @@ Visual backdrops include 14 real-time scenes and five character-art themes. Pick
   </tr>
 </table>
 
+## Choose covers small and inspect details large
+
+Pin three candidates and shrink them to bookshelf size. Give yourself a second to find each subject and note where a title could fit. Then zoom in for detail. A busy favorite may lose its subject at thumbnail size while a simpler image reads as a cover.
+
 **Next**　[Local Gallery and parameter reuse](gallery.md) · [Inpainting, Director Tools and upscaling](image-tools.md)
 
 ---

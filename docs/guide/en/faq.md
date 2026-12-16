@@ -45,6 +45,10 @@ Check the account, endpoint and network for the affected service. After a timeou
 
 For [GitHub Issues](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues), include version, OS, package type, reproduction steps and a redacted error. Remove tokens, keys, personal paths and private images or manuscripts.
 
+## How to report a reproducible problem
+
+A sample report could read “Windows Portable 3.0. Import a PNG, choose prompts, leave seed unchecked. After import the seed changed.” State how often it occurs and on which model. This is an illustration of a report. A sanitized sample is enough if it reproduces the issue.
+
 **Next**　[Install and generate](quick-start.md) · [Local Gallery and parameter reuse](gallery.md) · [NAI Agent for images](nai-agent.md)
 
 ---

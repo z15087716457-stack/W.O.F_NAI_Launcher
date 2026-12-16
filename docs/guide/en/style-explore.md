@@ -28,6 +28,10 @@ Open an earlier generation to draw again from its parents or mix old favorites w
 
 Save the mix as a style block with negatives, settings and previews. Change the seed and try a wide shot in place of a portrait before making it a favorite.
 
+## Test which parts of a long mix matter
+
+Save the original eight-tag mix and image. Disable the first four, then the last four, holding other settings still. If the luminous shadows vanish in both tests, pair one tag from each half. Test another seed before attributing the effect to any one artist.
+
 **Next**　[Codex Atlas and online galleries](codex.md) · [Prompt blocks](blocks.md) · [Local Gallery and parameter reuse](gallery.md)
 
 ---

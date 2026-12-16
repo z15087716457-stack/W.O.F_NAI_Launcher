@@ -45,6 +45,10 @@ Windows 可能提示发布者未知，macOS 包尚未经过 Apple 公证。请�
 
 仍有问题可到 [GitHub Issues](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues) 提供 Studio 版本、系统、安装方式、复现步骤和脱敏后的错误信息。请遮住 Token、密钥、私人路径和未公开的原图或书稿。
 
+## 如何把一次异常说清楚？
+
+例如「Windows 便携版 3.0，在生图页导入带参数的 PNG，选择读取提示词并取消勾选种子，返回后种子发生变化」。再补充这是每次都出现，还是只发生在某个模型。这个句式只是报告示例。能提供不含私密信息的最小样张，就不必上传整个工作区。
+
 **接下来**　[安装与首次生图](quick-start.md) · [本地画廊与参数复用](gallery.md) · [NAI Agent 图像助手](nai-agent.md)
 
 ---

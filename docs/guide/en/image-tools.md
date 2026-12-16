@@ -35,6 +35,10 @@ For line work, clean stray marks, extract lines and color them. For cutouts, rem
 
 - **Advanced Windows options** · Check GPU support in local upscaling settings. Compatible NVIDIA hardware can use RTX Video or SeedVR2. The latter needs additional models and VRAM. Check disk space and test one image before a batch.
 
+## Build an expression set for dialogue
+
+Start surprise, hesitation and relief from the same neutral image. Repeatedly editing the last expression can shift the face. Arrange them in dialogue order at game size. If hard to distinguish, adjust brows and mouth corners before adding tears or blush.
+
 **Next**　[Image to image, Vibe and Precise Reference](references.md) · [Canvas and history](canvas.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

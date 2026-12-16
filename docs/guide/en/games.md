@@ -38,6 +38,10 @@ Start in the game library to play, or open the workshop to design scenes, choice
 
 Before sharing, check public fields, asset permissions and the export list. Personal saves, designer chats and internal notes stay local. Only run interactive projects from trusted sources.
 
+## Create a second ending with the same art
+
+Return both paths to the guard room. A reader of the log knows to stay quiet when someone knocks. The caller knows a key opens the door. Reuse the backdrop, changing a condition, a knock and a line. Save before the split and ask a fresh player what changed.
+
 **Next**　[Writing and private bookshelf](writing.md) · [Local Gallery and parameter reuse](gallery.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

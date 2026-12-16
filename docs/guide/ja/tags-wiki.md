@@ -24,6 +24,10 @@
 
 <a href="../../../docs/images/readme/en/wiki.webp"><img src="../../../docs/images/readme/en/wiki.webp" alt="タグ百科とブックマーク" width="100%"></a>
 
+## 似たタグの見本を作る
+
+同じ人物で `backlighting`、`rim light`、`silhouette` を順に1つずつ試し、顔の見え方を記録します。作例を保存すると次は絵から語を選べます。
+
 **次に読む**　[プロンプト翻訳](translation.md) · [プロンプトブロック](blocks.md) · [ローカル意味検索と類似画像検索](rag.md)
 
 ---

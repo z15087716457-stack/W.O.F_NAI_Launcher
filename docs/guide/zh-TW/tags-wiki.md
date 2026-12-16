@@ -24,6 +24,10 @@
 
 <a href="../../../docs/images/readme/zh/wiki.webp"><img src="../../../docs/images/readme/zh/wiki.webp" alt="標籤百科與書籤" width="100%"></a>
 
+## 給看不懂的畫面詞做一張對照表
+
+例如 `backlighting`、`rim light`、`silhouette` 都可能讓人物邊緣變亮。把它們存成三個順序項，用同一張人物底稿分別試一次，標記臉部還剩多少細節。把結果做成預覽，下一次需要「只看輪廓」時就能按圖選詞。
+
 **接下來**　[提示詞翻譯](translation.md) · [提示詞積木](blocks.md) · [本機語義檢索與以圖搜圖](rag.md)
 
 ---

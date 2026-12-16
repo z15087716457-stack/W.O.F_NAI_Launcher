@@ -46,6 +46,14 @@
 
 <a href="../../../docs/images/readme/en/blocks-library.webp"><img src="../../../docs/images/readme/en/blocks-library.webp" alt="미리보기가 있는 블록 보관함" width="100%"></a>
 
+## 기본 인상을 유지하며 무작위성 조절하기
+
+예를 들어 최솟값 0.6, 자주 나오는 값 0.9, 최댓값 1.3을 둡니다. 집중과 발산에서 네 번씩 미리 봅니다. 강한 선을 가끔 원하면 높은 쪽 분산을 넓힙니다. 여러 작가가 동시에 높아지면 소프트 균형을 시험합니다.
+
+<a href="../../../docs/images/readme/en/blocks-rules.webp"><img src="../../../docs/images/readme/en/blocks-rules.webp" alt="가중치 분포와 미리보기" width="100%"></a>
+
+작가를 잠그고 배경만 다시 뽑은 뒤 반대로도 시험합니다. 두 결과에 고정한 것과 무작위로 둔 것을 메모해 저장합니다.
+
 **다음으로**　[화풍 탐색과 선발](style-explore.md) · [프롬프트 번역](translation.md) · [이미지 도우미 NAI Agent](nai-agent.md)
 
 ---

@@ -44,6 +44,19 @@ NAI Agent は生成画面の画像アシスタントです。3.0 は Pi 1.9.0 �
 
 / でコマンドとスキルを確認し、長い会話は `/compact` で圧縮します。MCP は設定で追加します。外部エージェントや Krita の利用時は連携範囲を確認します。外部から下書きを用意し、生成は Studio で実行します。
 
+## 比較できる講評を頼む
+
+> この2枚の見える違い、原因の候補、好みの問題を分けて。別々に確かめられる改善案を3つ挙げ、生成不要の方法から始めて。
+
+先にトリミングと背景色の変更を試し、必要な場所だけ描き直します。確認手順は自作 Skill として残せます。
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/agent-card-ask.webp"><img src="../../../docs/images/readme/en/agent-card-ask.webp" alt="確認の質問" width="100%"></a><br><sub>確認の質問</sub></td>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/agent-card-settings.webp"><img src="../../../docs/images/readme/en/agent-card-settings.webp" alt="設定変更の確認" width="100%"></a><br><sub>設定変更の確認</sub></td>
+  </tr>
+</table>
+
 **次に読む**　[プロンプトブロック](blocks.md) · [ローカル意味検索と類似画像検索](rag.md) · [料金・バックアップ・トラブル対処](faq.md)
 
 ---

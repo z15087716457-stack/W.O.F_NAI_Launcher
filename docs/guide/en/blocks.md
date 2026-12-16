@@ -46,6 +46,14 @@ Insert plain text for a one-off edit. Use a temporary block to try changes in a 
 
 <a href="../../../docs/images/readme/en/blocks-library.webp"><img src="../../../docs/images/readme/en/blocks-library.webp" alt="Block library with previews" width="100%"></a>
 
+## Tune randomness without losing the baseline
+
+Try a minimum of 0.6, typical 0.9 and maximum 1.3. Compare four previews for a tight distribution with a wider one. Increase spread on the upper side for occasional strong linework. Try soft balancing if several artists draw high at once. These are starting values for the exercise.
+
+<a href="../../../docs/images/readme/en/blocks-rules.webp"><img src="../../../docs/images/readme/en/blocks-rules.webp" alt="Weight distributions and preview" width="100%"></a>
+
+Lock the artists and reroll the background. Then reverse the experiment. Save two favorites with notes on what was fixed and what varied.
+
 **Next**　[Style exploration and selection](style-explore.md) · [Prompt translation](translation.md) · [NAI Agent for images](nai-agent.md)
 
 ---

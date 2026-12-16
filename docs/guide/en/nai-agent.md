@@ -44,6 +44,19 @@ Auto allows routine workspace changes. Full access also permits file and command
 
 Use / for commands and skills, or `/compact` to shorten long context. Configure MCP tools in settings. Review bridge permissions for external agents or Krita. A bridge can prepare the draft. Start image generation in Studio.
 
+## Ask for a critique you can test
+
+> Compare these two images. Separate visible differences, possible causes and subjective preferences. Give three independent tests, starting with one that requires no new generation.
+
+Try a tighter crop and a neutral backdrop before repainting. Turn your review sequence into a custom Skill for consistent checks.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/agent-card-ask.webp"><img src="../../../docs/images/readme/en/agent-card-ask.webp" alt="Assistant questions" width="100%"></a><br><sub>Assistant questions</sub></td>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/agent-card-settings.webp"><img src="../../../docs/images/readme/en/agent-card-settings.webp" alt="Settings review" width="100%"></a><br><sub>Settings review</sub></td>
+  </tr>
+</table>
+
 **Next**　[Prompt blocks](blocks.md) · [Local semantic and image search](rag.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

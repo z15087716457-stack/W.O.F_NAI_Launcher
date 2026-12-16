@@ -24,6 +24,10 @@
 
 <a href="../../../docs/images/readme/en/wiki.webp"><img src="../../../docs/images/readme/en/wiki.webp" alt="태그 백과와 북마크" width="100%"></a>
 
+## 헷갈리는 태그를 비교하는 표본 만들기
+
+같은 인물로 `backlighting`, `rim light`, `silhouette`를 순서대로 시험합니다. 얼굴의 세부가 얼마나 남는지 보고 예시로 저장하면 다음에는 그림으로 단어를 고를 수 있습니다.
+
 **다음으로**　[프롬프트 번역](translation.md) · [프롬프트 블록](blocks.md) · [로컬 의미 검색과 유사 이미지 찾기](rag.md)
 
 ---

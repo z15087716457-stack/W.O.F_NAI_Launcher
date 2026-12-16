@@ -30,6 +30,10 @@ Read the message near the reuse button. Messaging apps, screenshots and conversi
 
 Try bulk actions on a small selection first. Use collections for grouping and move files only when the disk location should change. Check the deletion pool before restarting to recover accidental removals.
 
+## Keep the useful part of a rejected draft
+
+Keep shots with good perspective in a composition collection even if a face failed. Compare with the final and note camera height, figure size and horizon. Copy the camera terms from the viewer into a temporary block and test them with a different cast and style.
+
 **Next**　[Local semantic and image search](rag.md) · [Image to image, Vibe and Precise Reference](references.md) · [Prompt blocks](blocks.md)
 
 ---

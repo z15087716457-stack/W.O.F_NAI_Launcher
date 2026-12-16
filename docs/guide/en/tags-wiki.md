@@ -24,6 +24,10 @@ Examples and online suggestions need a connection. Manage snapshots, suggestions
 
 <a href="../../../docs/images/readme/en/wiki.webp"><img src="../../../docs/images/readme/en/wiki.webp" alt="Tag Wiki and bookmarks" width="100%"></a>
 
+## Build your own visual glossary
+
+Try `backlighting`, `rim light` and `silhouette` as separate sequential entries with the same character. Note how much facial detail remains. Save the previews to pick a term by eye next time.
+
 **Next**　[Prompt translation](translation.md) · [Prompt blocks](blocks.md) · [Local semantic and image search](rag.md)
 
 ---

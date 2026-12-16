@@ -44,6 +44,19 @@ NAI Agent는 생성 화면의 이미지 도우미입니다. 3.0에는 Pi 1.9.0�
 
 /로 명령과 스킬을 보고 긴 대화는 `/compact`로 줄입니다. 설정에서 MCP 도구를 추가할 수 있습니다. 외부 에이전트나 Krita를 쓰면 브리지 권한을 확인합니다. 외부에서 초안을 준비하고 실제 생성은 Studio에서 시작합니다.
 
+## 검증할 수 있는 피드백 요청
+
+> 두 그림을 비교해 눈에 보이는 차이, 가능한 원인과 취향을 나눠 줘. 재생성 없이 할 수 있는 방법부터 각각 검증 가능한 세 가지를 알려 줘.
+
+먼저 자르기와 중립 배경을 시험한 뒤 필요한 부분만 다시 그립니다. 검토 순서는 개인 Skill로 남길 수 있습니다.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/agent-card-ask.webp"><img src="../../../docs/images/readme/en/agent-card-ask.webp" alt="도우미 질문" width="100%"></a><br><sub>도우미 질문</sub></td>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/agent-card-settings.webp"><img src="../../../docs/images/readme/en/agent-card-settings.webp" alt="설정 변경 검토" width="100%"></a><br><sub>설정 변경 검토</sub></td>
+  </tr>
+</table>
+
 **다음으로**　[프롬프트 블록](blocks.md) · [로컬 의미 검색과 유사 이미지 찾기](rag.md) · [비용, 백업과 문제 해결](faq.md)
 
 ---

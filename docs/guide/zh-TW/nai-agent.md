@@ -44,6 +44,19 @@ NAI Agent 是生圖頁裡的影像助手，3.0 內建 Pi 1.9.0。先讓它只讀
 
 在聊天框用 / 檢視命令和技能，長會話可用 `/compact` 壓縮上下文。設定中的 MCP 擴展可用工具。需要外部 Agent 或 Krita 時，開啟「橋接與整合」核對授權範圍。外部橋接可準備圖片草稿，實際生成在 Studio 內發起。
 
+## 把助手用成審圖搭檔
+
+> 對照這兩張圖，先說你能直接看到的差別，再列可能的原因。把主觀偏好單獨放。只提三個能分開驗證的改法，先從不需要重新生成的辦法開始。
+
+例如先裁掉左邊一截，再把背景換成中性灰確認觀感，最後才去調整需要重繪的部分。想保留這種工作習慣，可以把審圖順序寫成自己的 Skill，讓助手每次按同一張清單核對。
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/zh/agent-card-ask.webp"><img src="../../../docs/images/readme/zh/agent-card-ask.webp" alt="助手主動詢問" width="100%"></a><br><sub>助手主動詢問</sub></td>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/zh/agent-card-settings.webp"><img src="../../../docs/images/readme/zh/agent-card-settings.webp" alt="設定變更預覽" width="100%"></a><br><sub>設定變更預覽</sub></td>
+  </tr>
+</table>
+
 **接下來**　[提示詞積木](blocks.md) · [本機語義檢索與以圖搜圖](rag.md) · [費用、備份與常見問題](faq.md)
 
 ---

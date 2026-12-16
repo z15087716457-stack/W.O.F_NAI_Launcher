@@ -27,6 +27,10 @@ Add the selected book to your private shelf and open it in the reader. Jump betw
 
 <a href="../../../docs/images/studio/reading-toc.png"><img src="../../../docs/images/studio/reading-toc.png" alt="Reader and contents" width="100%"></a>
 
+## Carry a prop across chapters
+
+Pick a recurring object such as a torn blue umbrella. Show the tear in chapter one, mention a repair in chapter three and reveal the owner in seven. Keep clues in project notes. Ask the writer to check for spoilers before shelving only the chapters meant for readers.
+
 **Next**　[Game library and workshop](games.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

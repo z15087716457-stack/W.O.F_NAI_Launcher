@@ -35,6 +35,10 @@ girl, long brown hair, holding blue umbrella, white jacket
 
 - **Size, steps and count** · Start with default steps and one image. Size affects framing and batch limits. Recheck V5 battery and Anlas estimates after changing steps, references or count.
 
+## Place an object with a character slot
+
+Try a still life. Put overhead view, a wooden table and window light in the shared prompt. Choose Other and place `open book` at lower left, then put `cup of coffee` at upper right. Swap them and compare shadows. Anchors guide placement. For precise spacing, sketch the layout and use image to image.
+
 **Next**　[Autocomplete and Tag Wiki](tags-wiki.md) · [Image to image, Vibe and Precise Reference](references.md) · [Canvas and history](canvas.md)
 
 ---

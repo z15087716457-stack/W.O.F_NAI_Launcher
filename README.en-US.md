@@ -28,6 +28,24 @@
 | **[Canvas and gallery](docs/guide/en/gallery.md)** | Compare batches side by side, search by date, prompt or visual similarity and restore settings from embedded generation data. |
 | **[NAI Agent](docs/guide/en/nai-agent.md)** | Ask for tag research, prompt edits or a set of storyboard shots. Inspect changes and review cloud costs. |
 
+[Style experiments](#styles) · [Outfits](#mixes) · [Editing](#editing) · [Archives](#archive) · [Agent requests](#assistant) · [Games](#stories) · [Guides](#guide)
+
+<a id="ideas"></a>
+
+## Three experiments to start with
+
+You get a result you love. The prompt lists eight artists. Was it the light passing through the ends of the hair, or the face drawn with barely a contour? Which two tags worked together to make that happen?
+
+Pin that image, split the prompt, remove half the mix and bring back the parts you miss. Or go the other way. Let choices you rarely make together appear in the same scene and see which result gives you an idea.
+
+- **Only have an old image?** [Find its neighbors](#archive) and compare your favorites for the lighting, colors and framing you keep choosing.
+
+- **Have a recurring character?** [Vary style and character separately](#mixes). Build a wardrobe sheet, then keep an outfit fixed to compare styles.
+
+- **Have a pile of good images but no next idea?** Ask the assistant to make [a storyboard with a missing shot](#assistant). A single empty scene might connect two unrelated pictures.
+
+<a id="images"></a>
+
 ## Text to image, characters and translation
 
 **Draw two people waiting for a train in the rain.** Put the station, weather, headcount and framing in the base prompt. Give the person on the left a red coat and the one on the right a blue umbrella. Drag the characters into position. Look up unfamiliar tags, related terms and sample images, or read the prompt with an inline translation.
@@ -39,24 +57,102 @@
   </tr>
 </table>
 
+### From “damp” to visible details
+
+“After the rain, the station lights reach all the way to her feet” could mean a reflection in wet paving, a halo in the mist, or droplets on a lens turning distant headlights into soft spots. Keep one version for each interpretation and you have a meaningful first comparison.
+
+Ctrl-click a tag (⌘ on Mac) for aliases and definitions, or drag-select a group to see common companions. Read examples and counterexamples to distinguish drops on the lens from wet hair. Shift-click useful related tags into a block. A local index also lets you search by description.
+
+**Try these tags in sunshine.** Drop the rain but keep the reflection. You may get wet sand at low tide or a freshly washed street. Lose the night but keep backlight and haze and the station may look like early morning. That same block could be useful at a summer pool.
+
+### When two characters trade colors
+
+Disable the person on the right. Does the left character still get the blue umbrella? If so, inspect the shared prompt and fixed blocks. If the problem appears only with both enabled, spread the anchors and keep color and object in the same character field. Objects can have positions too. Try a glowing vending machine on the left and a lone passenger on the right.
+
+Inline translation sits beneath the English. Refresh changed phrases only. For long V5 passages or sections, keep the source visible. Switch to translation blocks to try a rewrite and check its English before applying.
+
 [Generation settings and characters](docs/guide/en/generation.md) · [Autocomplete and Tag Wiki](docs/guide/en/tags-wiki.md) · [Prompt translation](docs/guide/en/translation.md)
 
-## Reusable blocks and style exploration
+<a id="mixes"></a>
+
+## Prompt blocks and outfit variations
 
 **Try three outfits on one character.** Keep appearance in a fixed block. Put a raincoat, sweater and uniform in a sequential block, one outfit per request. To test styles instead, lock the outfit and randomize the artist block.
 
 <table>
   <tr>
     <td width="50%" valign="top"><a href="docs/images/readme/en/blocks-library.webp"><img src="docs/images/readme/en/blocks-library.webp" alt="Block library with previews" width="100%"></a><br><sub>Block library with previews</sub></td>
-    <td width="50%" valign="top"><a href="docs/images/readme/en/online-codex.webp"><img src="docs/images/readme/en/online-codex.webp" alt="Codex Atlas and Tag Relay Dock" width="100%"></a><br><sub>Codex Atlas and Tag Relay Dock</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/blocks-dock.webp"><img src="docs/images/readme/en/blocks-dock.webp" alt="Block sidebar" width="100%"></a><br><sub>Block sidebar</sub></td>
   </tr>
 </table>
 
-**Save a mix you like.** Pick samples in Codex Atlas and adjust artist weights in the Tag Relay Dock. Compare candidates with the seed locked, select favorites as parents and save the mix, negative prompt and settings together.
+### One character, six outfits, four kinds of weather
+
+When building a character sheet, each new outfit can bring a new hairstyle, camera angle and lighting. Split the prompt into blocks and decide which ones are allowed to change in this round.
+
+- **Fixed** · Put facial features, hair, eyes and a signature charm in the character field. Keep framing, stance and background color in the base prompt.
+
+- **Sequential** · Give each of six outfits one entry. It advances once per request, so four images in a batch give you four takes on the same outfit.
+
+- **Random** · Draw sun, rain, snow or fog. Add a separate low-probability wind block for a lifted scarf, a moving hem or a passing leaf.
+
+**Use the same blocks in two ways.** Lock the weather and make six requests for the sheet. For an illustration series, let weather vary. If a white dress disappears beautifully into thick fog, lock both values and vary only the framing. Try a shoe emerging from the mist or an umbrella seen from a balcony.
+
+To cover all 24 pairings, lock one weather type at a time and run the six outfits in order. Random draws can repeat. Preview four text draws under the current rules without spending Anlas before you generate.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/blocks-sequential.webp"><img src="docs/images/readme/en/blocks-sequential.webp" alt="Sequence and next entry" width="100%"></a><br><sub>Sequence and next entry</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/blocks-rules.webp"><img src="docs/images/readme/en/blocks-rules.webp" alt="Weight distributions and preview" width="100%"></a><br><sub>Weight distributions and preview</sub></td>
+  </tr>
+</table>
+
+### Build a style book you can draw from
+
+A style block can keep prompts, negatives, settings and several previews. Give every mix a daylight shot, a night scene, a portrait and a wide group shot. Drag the most distinctive one to the cover. For a night illustration, compare how each mix treats black. Which keeps detail in shadow? Which turns distant lights into solid patches of color?
+
+After insertion, apply attached parameters when you want the saved size and steps. Insert plain text for a single lighting phrase, or experiment in a temporary block and compare with the original before saving a variant.
+
+[Prompt blocks](docs/guide/en/blocks.md)
+
+<a id="styles"></a>
+
+## Codex Atlas and style evolution
+
+**Pick three artists out of twenty and there are already 1,140 unordered combinations.** Then come order, weights, year, medium and lighting tags. You probably don’t want to render all 1,140. Studio gives you ways to follow a promising surprise and narrow the field.
+
+### Start with one sample and discover an unlikely artist pairing
+
+If you want loose pencil lines with clean blocks of flat color, search for the linework and palette independently. In Codex Atlas, browse individual artists, existing mixes, lighting and composition collections. Compare available V4.5 and V5 samples for the same artist. Median weights give you a starting point and the V5 assessment helps shortlist candidates.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/online-codex.webp"><img src="docs/images/readme/en/online-codex.webp" alt="Codex Atlas and Tag Relay Dock" width="100%"></a><br><sub>Codex Atlas and Tag Relay Dock</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/online.webp"><img src="docs/images/readme/en/online.webp" alt="Online sources and results" width="100%"></a><br><sub>Online sources and results</sub></td>
+  </tr>
+</table>
+
+Open an entry and follow similar artists for alternatives. Look up mixes containing that artist for complementary choices. Send both groups to the Tag Relay Dock. Separate positive and negative tags, remove duplicates, reorder and adjust weights. Keep variants to switch between, or copy in NAI, SD or plain-tag syntax.
+
+### Cross the mixes and choose what survives
+
+Pick artist A for linework, then choose others for palette, texture or backgrounds. Add A as a custom parent or include that tag in a selected mix. Put the rest in a random artist block, enable evolution, draw candidates one at a time and choose the results worth pursuing.
 
 <a href="docs/images/readme/en/explore-evolution.webp"><img src="docs/images/readme/en/explore-evolution.webp" alt="Candidates, lineage and artist weights" width="100%"></a>
 
-[Prompt blocks](docs/guide/en/blocks.md) · [Codex Atlas and online galleries](docs/guide/en/codex.md) · [Style exploration and selection](docs/guide/en/style-explore.md)
+- **Explore** · Try wider weight changes, more crossover and fresh artists. Judge color masses and silhouettes at thumbnail size. One awkward hand needn’t disqualify an interesting style.
+
+- **Balanced** · Check tags common to favorites. Lock A and exclude one other artist. If backgrounds suddenly empty out, you have a lead to test again.
+
+- **Refine** · Keep the current lineup and adjust weights without adding or removing artists. Enlarge two favorites and inspect eye highlights, hair edges and shadow transitions.
+
+**Revisit an earlier generation.** Suppose generation four has your favorite portrait and generation two has the most spacious sky. Reopen the second, select it alongside the newer portrait and try a separate lineage. The model receives a remixed prompt. Inspect the result to see which qualities actually carried through.
+
+Finally change the seed, subject and time of day. Save a lucky shot with its seed. Put a mix in your regular library if its character survives a change of subject. Throughout the experiment you can adjust tags and weights without collecting a dataset or training a LoRA for each idea.
+
+[Codex Atlas and online galleries](docs/guide/en/codex.md) · [Style exploration and selection](docs/guide/en/style-explore.md)
+
+<a id="editing"></a>
 
 ## References, inpainting and upscaling
 
@@ -69,26 +165,187 @@
   </tr>
 </table>
 
-[Image to image, Vibe and Precise Reference](docs/guide/en/references.md) · [Inpainting, Director Tools and upscaling](docs/guide/en/image-tools.md) · [Canvas and history](docs/guide/en/canvas.md)
+### Three jobs for a rough sketch, a character sheet and a coat
 
-## Find an image and reuse its settings
+Suppose you have a rough overhead sketch, a character sheet and a coat photo. Use the sketch for image-to-image layout, the sheet as a character reference and the coat as a V5 outfit reference. Disable clothing on the character reference so the old shirt competes less. Test angle and scale with a small image first.
 
-**Resume an old image.** Jump to a date or use a local index to find similar shots. Open the original and reuse its generation data. Ask the assistant for three lighting variations, review the differences and try one.
+**Try moving color across subjects.** With Vibe on V4 or V4.5, use a rainy city as a reference for an indoor still life. The edge of a drinking glass might pick up a cool reflection like the light of a street sign. Reduce strength or information extraction if too much of the street comes along.
+
+V4.5 uses either Vibe or Precise Reference per request. V5 offers character, style, combined and outfit references with individual strengths. Active precise references affect Turbo and pause during V5 inpainting. Check the active inputs and model if a reference seems ignored.
+
+### One portrait, a wallpaper, an avatar and a cutout
+
+- **Wallpaper** · Widen the canvas on one side and mask the blank area and seam. Extend the station roof, rails and wires. Leave room for desktop icons. If lines break, join them with the clone stamp before inpainting the texture.
+
+- **Avatar expressions** · Keep the original and try expression changes in Director Tools. If only an eyebrow should move, narrow the mask to the eyes. Compare with the original for unintended changes in bangs or eye color.
+
+- **Cutouts and sprites** · Check hair against a checkerboard after background removal. Inspect the smart wand’s selection, then paint fine edges by hand. Try local Pixel Snap when pixel-art squares turn out uneven at full size.
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="docs/images/readme/en/gallery.webp"><img src="docs/images/readme/en/gallery.webp" alt="Local Gallery and parameter reuse" width="100%"></a><br><sub>Local Gallery and parameter reuse</sub></td>
-    <td width="50%" valign="top"><a href="docs/images/readme/en/gen-agent.webp"><img src="docs/images/readme/en/gen-agent.webp" alt="Image assistant beside the canvas" width="100%"></a><br><sub>Image assistant beside the canvas</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/tools-director.webp"><img src="docs/images/readme/en/tools-director.webp" alt="Director Tools" width="100%"></a><br><sub>Director Tools</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/tools-upscale.webp"><img src="docs/images/readme/en/tools-upscale.webp" alt="Upscaling options" width="100%"></a><br><sub>Upscaling options</sub></td>
   </tr>
 </table>
 
-[Local Gallery and parameter reuse](docs/guide/en/gallery.md) · [Local semantic and image search](docs/guide/en/rag.md) · [NAI Agent for images](docs/guide/en/nai-agent.md)
+Pick a patch of fabric, eyelashes or lettering as a test before upscaling. Start with bundled Real-ESRGAN. Supported Windows GPUs can also use RTX Video or SeedVR2. Check storage and VRAM before downloading extra models. Compare pencil lines side by side, since extra sharpness can turn soft marks into hard edges.
 
-## Optional workspaces
+[Image to image, Vibe and Precise Reference](docs/guide/en/references.md) · [Inpainting, Director Tools and upscaling](docs/guide/en/image-tools.md) · [Canvas and history](docs/guide/en/canvas.md)
 
-Studio 3.0 also supports Markdown editing, a private bookshelf, EPUB export and branching games with your own character art, backgrounds and saves.
+<a id="archive"></a>
+
+## Local Gallery, image search and the canvas
+
+<a href="docs/images/readme/en/gallery.webp"><img src="docs/images/readme/en/gallery.webp" alt="Local Gallery and parameter reuse" width="100%"></a>
+
+### An old image with no prompt can still lead somewhere
+
+You remember a tiny figure, dusk and one very bright window. You never wrote “lonely” in the prompt and forgot the date. Search by that description in visual mode. If all you have is a compressed chat thumbnail, search for similar images. Once you find the original, inspect its model, artist tags, character prompts and seed in the viewer.
+
+**Look at the ten neighboring results too.** There might be an aquarium after hours, a convenience store after rain and a train at a crossing. They all have a small warm patch surrounded by a field of cool color. Save them to a collection called “Someone in the distance”. Now you have a direction for that snowy landscape.
+
+Local semantic search uses EmbeddingGemma 2. Index tags, wiki, blocks and images separately. Search visually for appearance, by parameters for the words you wrote, or combine both. Similarity gives leads when metadata is missing. Exact settings require a file that still carries them.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/viewer.webp"><img src="docs/images/readme/en/viewer.webp" alt="Viewer metadata and reuse button" width="100%"></a><br><sub>Viewer metadata and reuse button</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/settings-rag.webp"><img src="docs/images/readme/en/settings-rag.webp" alt="Semantic search and index status" width="100%"></a><br><sub>Semantic search and index status</sub></td>
+  </tr>
+</table>
+
+### Use the canvas as a contact sheet
+
+Pin the first image. Zoom out with Ctrl and the wheel as batches arrive and see which silhouette stays readable at thumbnail size. Return to 100% for hair, texture and expression. Compare two finalists side by side, or play a slideshow to judge a whole set’s palette and rhythm.
+
+Drag the sidebars to the edges to keep a few controls floating over the canvas. Open the gallery, blocks, Vibe or references in always-on-top windows and drag in alternatives. With two monitors, leave the materials on one and the canvas on the other.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/hero-collapsed.webp"><img src="docs/images/readme/en/hero-collapsed.webp" alt="Canvas with collapsed panels" width="100%"></a><br><sub>Canvas with collapsed panels</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/channel-themes.webp"><img src="docs/images/readme/en/channel-themes.webp" alt="Visual themes" width="100%"></a><br><sub>Visual themes</sub></td>
+  </tr>
+</table>
+
+There are 14 real-time scenes and five character-art themes. Try a warm portrait against the sea railway and the wintry wasteland. Notice how the surroundings change your reading of its brightness. Switch to a neutral background for the final check. These display choices stay out of the image file.
+
+[Local Gallery and parameter reuse](docs/guide/en/gallery.md) · [Local semantic and image search](docs/guide/en/rag.md) · [Canvas and history](docs/guide/en/canvas.md)
+
+<a id="assistant"></a>
+
+## Four requests to try with NAI Agent
+
+The built-in Pi 1.9.0 assistant can use Studio tools on the generation and style pages. Connect a model with tool support and begin in read-only mode. Adapt these requests to your subject.
+
+<a href="docs/images/readme/en/gen-agent.webp"><img src="docs/images/readme/en/gen-agent.webp" alt="Image assistant beside the canvas" width="100%"></a>
+
+### 01　Untangle a prompt you’re afraid to touch
+
+> Split my prompt into temporary blocks for artists, characters, clothing, action, environment and lighting. Preserve text, separators and weights. List possible conflicts separately. Keep every tag for now.
+
+Review the analysis, then switch to Ask for edits. Inspect the diff for deliberate choices. Backlight and fill light can coexist if you want a bright rim and a readable face. Keep both and disable the environment block to isolate its effect.
+
+### 02　Ask about your own image archive
+
+> Find five night scenes close to this image. Show thumbnails. Separate tags read from the originals from descriptions inferred by looking. Find the closest block in my library and leave the library unchanged.
+
+With the corresponding indexes ready, the assistant can search images, blocks, wiki and tags. Review matches before adding a batch to a collection. Image inspection needs a vision model. Check what images and context you share with external providers.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/agent-card-tags.webp"><img src="docs/images/readme/en/agent-card-tags.webp" alt="Tag search results" width="100%"></a><br><sub>Tag search results</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/agent-card-gallery.webp"><img src="docs/images/readme/en/agent-card-gallery.webp" alt="Gallery batch review" width="100%"></a><br><sub>Gallery batch review</sub></td>
+  </tr>
+</table>
+
+### 03　Fill a gap between two pictures
+
+> The first image shows a girl entering a station. In the last she’s on the final train. Propose three middle shots with no people. Show through objects alone that she nearly missed it. Make a Prompt Set and wait.
+
+A bent ticket at the gate, a door warning light or a dripping umbrella on the bench could work. In the third version she caught the train but left the umbrella. The next sequence could start with someone finding it tomorrow morning. Revise just that entry and keep the alternatives.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/agent-card-promptset.webp"><img src="docs/images/readme/en/agent-card-promptset.webp" alt="Prompt Set card" width="100%"></a><br><sub>Prompt Set card</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/agent-card-diff.webp"><img src="docs/images/readme/en/agent-card-diff.webp" alt="Prompt diff" width="100%"></a><br><sub>Prompt diff</sub></td>
+  </tr>
+</table>
+
+### 04　Explore the camera without rewriting the scene
+
+> Keep the cast, action, weather and artist tags. Try eye level, a reflection in a puddle, a view through a train window and an overhead view. Mark what changes in each version.
+
+Edit each entry’s prompt, positions and settings. Save the sequence as a block. Import to edit first. Generate on a scene requests that image. Cloud image actions initiated by the assistant require price confirmation even when the estimate is zero.
+
+[NAI Agent for images](docs/guide/en/nai-agent.md)
+
+<a id="stories"></a>
+
+## New in 3.0 · Give your pictures a story the player can change
+
+### A playable evening with two portraits and one background
+
+The night shift on the thirteenth floor begins in a single room. At 12:12 a.m. the intercom buzzes. An open logbook sits on the desk. Do you answer, or read what the last guard wrote?
+
+<a href="docs/images/studio/workshop-play.png"><img src="docs/images/studio/workshop-play.png" alt="Night shift playtest" width="100%"></a>
+
+Here’s one way to continue. Reading the log reveals who called, but the call ends. Answering gets you a key with no explanation of what’s behind the door. Both paths lead to the same corridor. The player sees the same lamp with different knowledge. Reuse the background and change one line, a sound or the character’s expression.
+
+- **Start with art.** Connect scenes and choices in the workshop. Set clue conditions and time costs. Fill the art list from your canvas or gallery. Repaint an expression instead of redrawing a background for every route.
+
+- **Play first.** Start a roleplay with a character card and lorebook. Choose NovelAI or Pi as host. Save just before a decision, then return and try answering differently.
+
+- **Test and share.** Play through both endings in a preview copy and publish to your local library. Test changes in a new game while older saves retain their version. Authored branches work offline. Review assets and public fields before export.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/studio/workshop-graph.png"><img src="docs/images/studio/workshop-graph.png" alt="Story graph" width="100%"></a><br><sub>Story graph</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/studio/workshop-art.png"><img src="docs/images/studio/workshop-art.png" alt="Art assignments" width="100%"></a><br><sub>Art assignments</sub></td>
+  </tr>
+</table>
+
+### Turn a series of images into a book
+
+The writing studio opens a local Markdown folder. Keep the novel, side stories, character notes and stray ideas in one workspace. Pick a book to continue or select a sentence and ask the researcher to check earlier chapters.
+
+> In chapter seven she says she’s never seen the sea. Does she see it firsthand in the first three chapters? List the lines and chapters. Separate dreams and secondhand accounts. Leave the text alone.
+
+Read the cited lines before deciding which chapter to revise. Review chapter diffs separately. Manuscript saves and shelf updates are independent. Bookmark the first edition as you read, rewrite chapter seven three times and still read the earlier edition on the shelf. Refresh it when ready or export TXT and EPUB.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/studio/workspace.png"><img src="docs/images/studio/workspace.png" alt="Project and manuscript" width="100%"></a><br><sub>Project and manuscript</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/studio/bookshelf.png"><img src="docs/images/studio/bookshelf.png" alt="Private bookshelf" width="100%"></a><br><sub>Private bookshelf</sub></td>
+  </tr>
+</table>
 
 [Writing and private bookshelf](docs/guide/en/writing.md) · [Game library and workshop](docs/guide/en/games.md)
+
+<a id="desktop"></a>
+
+## Small features worth finding
+
+- **Creation history** · Use the calendar to revisit a day and inspect images, models, frequent artists and usage trends. Compare favorites from two months to see whether your style changed or just your subject matter.
+
+- **Browsing** · Zoom from months down to individual timestamps. Use justified rows for mixed orientations, grids for character sets and masonry for tall art. Collections can bring together pictures from different drives.
+
+- **External tools** · Retouch in Krita or use MCP, the bundled `studio-bridge` and skills to let an external agent find assets and prepare drafts. Connect a single project or use the global instructions in bridge settings to work across manuscripts and game assets. Start generation inside Studio.
+
+- **Desktop** · Choose light or dark mode, five languages and 80%–150% interface scale. F1 shows shortcuts. Windows can start in the tray. Back up image folders and workspaces separately when changing devices.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/stats.webp"><img src="docs/images/readme/en/stats.webp" alt="Usage statistics" width="100%"></a><br><sub>Usage statistics</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/settings-agent.webp"><img src="docs/images/readme/en/settings-agent.webp" alt="Assistant and tool settings" width="100%"></a><br><sub>Assistant and tool settings</sub></td>
+  </tr>
+</table>
+
+**More to explore.** Browse AI TAG, Danbooru, Safebooru and Gelbooru in Online Gallery. See the [reader](docs/images/studio/reading-toc.png) and [branch view](docs/images/studio/game-branches.png) or read the [external agent setup](docs/external-agent-session-2026-11-13.md).
+
+### What stays local and what goes online?
+
+Bundled tag definitions, library organization, reading, index computation and local upscaling can run on your device. Component downloads, online galleries, atlas entries and external examples use the network. Generation sends prompts and active images to your chosen service. Translation, image analysis and writing use the models you configure with their own billing.
+
+Before sending, review size, count, steps, reference encoding and V5 battery. You can enable a high Anlas warning. Estimates may differ from third-party billing, so check your provider’s actual usage.
 
 <a id="guide"></a>
 

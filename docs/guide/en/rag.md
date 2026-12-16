@@ -24,6 +24,10 @@ Remember an orange streetlight on a rainy night but not the filename? A gallery 
 
 Tags, wiki, blocks and gallery have separate indexes. If results are missing, check the source and indexed count. Embeddings run locally. Materials shared with a remote assistant go to the selected model.
 
+## Break a vague mood into three searches
+
+For “the last days of summer together”, try three visual queries. Look for an empty classroom at sunset, white curtains blowing and a letter on a desk. Use each favorite as a visual query and see if the matches form a wide shot, medium shot and close-up.
+
 **Next**　[Local Gallery and parameter reuse](gallery.md) · [Autocomplete and Tag Wiki](tags-wiki.md) · [NAI Agent for images](nai-agent.md)
 
 ---

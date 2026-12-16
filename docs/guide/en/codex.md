@@ -24,6 +24,10 @@ Save a block for further exploration. To see a tag in context, switch to Danboor
 
 <a href="../../../docs/images/readme/en/online.webp"><img src="../../../docs/images/readme/en/online.webp" alt="Online sources and results" width="100%"></a>
 
+## Use similar artists as substitutes
+
+Keep the original mix. Swap one tag for a similar artist and try the same weight, then that artist’s usual weight. If faces change but backgrounds stay close, keep the pair as a character-linework pool. Compare against an existing community mix.
+
 **Next**　[Prompt blocks](blocks.md) · [Style exploration and selection](style-explore.md) · [Autocomplete and Tag Wiki](tags-wiki.md)
 
 ---

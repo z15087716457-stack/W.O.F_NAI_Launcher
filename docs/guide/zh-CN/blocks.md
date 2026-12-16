@@ -46,6 +46,14 @@
 
 <a href="../../../docs/images/readme/zh/blocks-library.webp"><img src="../../../docs/images/readme/zh/blocks-library.webp" alt="带预览的积木库" width="100%"></a>
 
+## 随机权重怎么设才有惊喜又不常失控？
+
+给两个画师各设一个试验范围，比如最小 0.6、最常见 0.9、最大 1.3。先选「集中」看四次预览，再选「发散」看差异。希望偶尔出现很强的线条，就增加偏高一侧的离散。几位画师碰巧同时抽到高权重时，试试软平衡，让总量别偏得太远。数值只是练习用的起点。
+
+<a href="../../../docs/images/readme/zh/blocks-rules.webp"><img src="../../../docs/images/readme/zh/blocks-rules.webp" alt="随机权重分布与抽取预览" width="100%"></a>
+
+先锁住抽到的画师，再单独重抽背景。反过来也试一次。把最喜欢的两版各存一份，写清哪些是刻意锁定、哪些靠随机，隔一周还能接着调。
+
 **接下来**　[画风探索与选育](style-explore.md) · [提示词翻译](translation.md) · [NAI Agent 图像助手](nai-agent.md)
 
 ---

@@ -43,6 +43,10 @@ train station, night, rain, empty platform, streetlight, reflection, wide shot
 
 **3.** Check Storage & Gallery for the save folder. Open the original in Local Gallery, reuse the parameters and replace `rain` with `snow`. Check the new estimate before sending. Keep the original file, since a screenshot generally lacks these settings.
 
+## Learn three controls before spending credits
+
+In guest mode, add a small image folder and try date filters and side-by-side comparison. Look up `train station` in the wiki and collect platform, reflection and bench tags in a block. Insert it and switch between Fixed and Random. Leave Generate untouched for this exercise.
+
 **Next**　[Generation settings and characters](generation.md) · [Local Gallery and parameter reuse](gallery.md) · [Costs, backups and troubleshooting](faq.md)
 
 ---

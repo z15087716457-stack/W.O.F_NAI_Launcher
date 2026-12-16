@@ -24,6 +24,10 @@
 
 <a href="../../../docs/images/readme/en/online.webp"><img src="../../../docs/images/readme/en/online.webp" alt="온라인 출처와 결과" width="100%"></a>
 
+## 비슷한 작가로 교체 실험
+
+원안을 두고 한 명만 비슷한 작가로 교체합니다. 같은 가중치와 새 작가의 대표값을 비교합니다. 배경보다 얼굴 변화가 크다면 둘을 인물 선 후보로 모읍니다.
+
 **다음으로**　[프롬프트 블록](blocks.md) · [화풍 탐색과 선발](style-explore.md) · [자동 완성과 태그 백과](tags-wiki.md)
 
 ---
