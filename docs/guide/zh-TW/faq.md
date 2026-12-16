@@ -1,55 +1,52 @@
-> [← 返回首頁](../../../README.zh-TW.md) · [教學目錄](README.md)
+[專案首頁](../../../README.zh-TW.md)　/　[教學目錄](README.md)
 
-# 常見問題
+<p align="center"><a href="../zh-CN/faq.md">简体中文</a> · <strong>繁體中文</strong> · <a href="../en/faq.md">English</a> · <a href="../ja/faq.md">日本語</a> · <a href="../ko/faq.md">한국어</a></p>
 
-### 執行時 Windows / macOS 提示未簽章或無法驗證開發者
+# 費用、備份與常見問題
 
-安裝包和程式暫未進行正式程式碼簽章／Apple 公證。Windows 顯示「Windows 已保護您的電腦」時點選「其他資訊 → 仍要執行」；macOS 首次開啟請對應用程式按右鍵選「打開」，或在「系統設定 → 隱私權與安全性」中允許執行。如果想確認檔案沒有遭到竄改，可比對 Release 頁面附上的 SHA-256 校驗值。
+## 升級前要備份哪些東西？
 
-### 安裝版和可攜版有什麼不同
+**1.** 先儲存當前工作，從系統匣完全退出。Windows 複製程式旁實際存在的下列目錄到另一個位置。macOS 備份使用者 Library 下 Application Support 中的應用資料目錄。
 
-功能完全相同。安裝版安裝到 `%LOCALAPPDATA%\Programs\W.O.F NAI Studio`，附開始功能表和解除安裝入口；可攜版解壓縮到哪裡都能執行。兩者都支援應用程式內更新。
+~~~text
+user-data/
+agent-data/
+text-agent-data/
+writing-studio-data/
+~~~
 
-### 我的資料存在哪裡，如何備份
+**2.** 另存自訂圖庫、外部 Markdown 書稿、工作區和媒體。升級前抽查一張原圖和一章正文，確認副本能開啟。先保留備份，尤其是準備使用舊卸載器時。
 
-- 設定、圖庫資料庫、積木庫：程式目錄下的 `user-data/`
-- NAI Agent：程式目錄下的 `agent-data/`
-- 圖片：你設定的圖庫資料夾
+**3.** 舊作品庫首次開啟會先備份索引再遷移到 v12。舊版可能讀不了新索引。需要回退時同時保留對應版本的資料庫、媒體和原稿。
 
-複製這三處就是完整備份。升級和解除安裝都不會刪除 `user-data/` 和 `agent-data/`。
+## 怎麼選包和更新？
 
-### 從舊版升級或從舊目錄移轉
+**[正式版下載](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest)**
 
-- 從 1.x 升級：直接安裝新版即可，舊版放在 AppData 裡的資料會在首次啟動時完整備份、驗證後移轉到 `user-data/`。
-- **從舊版目錄移轉（Windows）**：在「設定 → 備份與重設」中可選擇舊安裝目錄，一鍵恢復帳號、第三方端點、偏好設定、快速鍵和素材路徑；已搬走的圖庫目錄可在預覽中重新定位。
-- **開機自啟（Windows）**：「設定 → 概覽 → 常用開關」可開啟開機自啟，登入 Windows 時直接駐留系統匣（預設關閉）。
+| 系統 | 檔名結尾 | 怎麼用 |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | `_Setup.exe` | 推薦。安裝到當前使用者目錄，建立快捷方式。 |
+| Windows 10 / 11 x64 | `_Portable.zip` | 解壓到獨立目錄，開啟 `nai_launcher.exe`。 |
+| macOS 13.5+，Apple 晶片和 Intel | `_macOS_3.0.0_Portable.zip` | 解壓後將應用移入「應用程式」。更新時退出並用 Finder 替換。 |
 
-### 一次生成到底花多少 Anlas
+Windows 安裝版和 2.2.4 起的便攜版支援應用內更新。更早的便攜版要手動更新並保留資料目錄。遷移 Windows 舊安裝目錄時，從「設定 → 備份與重設」開啟遷移預覽，核對圖庫路徑。macOS 退出後用 Finder 替換應用。
 
-生成按鈕會即時顯示本次總消耗（張數 × 每張價格，包含參考圖編碼等）。可在設定裡開啟「Anlas 高消耗警告」，超過設定值時先確認。單次生圖張數依總像素動態限幅，主生圖頁已移除循環連發。**NAI Agent 發起的生圖與雲端圖像操作在任何權限及 0 費用下皆須於價格卡上逐次確認**；外部 MCP 和 Krita 橋接只負責讀寫草稿與填參，由你在 Studio 內發起生成。
+Windows 可能提示釋出者未知，macOS 包尚未經過 Apple 公證。請核對倉庫、版本、檔名和釋出頁對應的 SHA-256。校驗不一致就停止安裝。
 
-### 哪些功能會連網
+## 為什麼費用或可選張數變了？
 
-- NovelAI API（生成、帳號、放大、導演工具）
-- 你自己設定的大型語言模型服務（翻譯、反推、NAI Agent）
-- 線上畫廊來源（法典圖鑑、AI TAG、Danbooru、Safebooru、Gelbooru）
-- 檢查更新（本儲存庫的 GitHub Releases）
-- 你主動點選下載的選用元件（語義檢索模型與環境、放大模型、魔術棒模型）
+先檢查模型、解析度、步數、張數和參考圖編碼。單張尺寸變化會影響批次上限。用 V5 時留意電池和切換 Anlas 的確認。相容服務按自己的規則結算。翻譯和助手使用的模型可能另外計費。本機放大和本機檢索不扣 Anlas。
 
-語義檢索、本機放大、圖庫整理都在本機完成。Danbooru 線上關聯標籤只傳送相關標籤，不傳送完整提示詞，可以在「設定 → 詞庫與快取」關閉。
+<a href="../../../docs/images/readme/zh/stats.webp"><img src="../../../docs/images/readme/zh/stats.webp" alt="統計與用量趨勢" width="100%"></a>
 
-### 我的帳號和金鑰安全嗎
+## 登入失敗或請求沒返回怎麼辦？
 
-NovelAI Token、密碼和各家的 API 金鑰都儲存在 Windows 系統安全儲存區，只在本機使用。MCP 設定儲存在加密儲存區。
+先確認當前帳號、端點和網路，區分生圖服務與助手模型。逾時後先查歷史記錄和服務端用量，再決定是否重試。生成請求會上傳提示詞和生效的圖片，線上搜尋會發送查詢，遠端助手會接收相關上下文。
 
-### 需要什麼顯示卡
+仍有問題可到 [GitHub Issues](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues) 提供 Studio 版本、系統、安裝方式、復現步驟和脫敏後的錯誤資訊。請遮住 Token、金鑰、私人路徑和未公開的原圖或書稿。
 
-生成在 NovelAI 雲端完成，對顯示卡沒有要求。只有選用的本機功能需要：本機放大須使用支援 Vulkan 的顯示卡；RTX 放大須使用 NVIDIA RTX 顯示卡；SeedVR2 須使用 NVIDIA 顯示卡；語義檢索使用 NVIDIA 顯示卡較快，沒有也能使用 CPU。
+**接下來**　[安裝與首次生圖](quick-start.md) · [本地畫廊與參數複用](gallery.md) · [NAI Agent 影像助手](nai-agent.md)
 
-### 如何切換介面語言
+---
 
-在「設定 → 外觀」裡可以選擇簡體中文、繁體中文、English、日本語、한국어，以及淺色、深色或跟隨系統。
-
-### 遇到問題如何回報
-
-請到本儲存庫的 [Issues](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues) 提交，附上版本號、操作步驟和截圖。截圖中請勿露出 Token 或金鑰。
+[專案首頁](../../../README.zh-TW.md)　/　[教學目錄](README.md)

@@ -1,71 +1,37 @@
-> [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
+[Home](../../../README.en-US.md)　/　[All guides](README.md)
 
-# Gallery & Native Codex Atlas
+<p align="center"><a href="../zh-CN/gallery.md">简体中文</a> · <a href="../zh-TW/gallery.md">繁體中文</a> · <strong>English</strong> · <a href="../ja/gallery.md">日本語</a> · <a href="../ko/gallery.md">한국어</a></p>
 
-Studio puts managing your own creations and discovering inspiration from online boorus and artist codices side by side: `Ctrl+2` for **Local Gallery** and `Ctrl+3` for **Online Gallery** (including the native **Codex Atlas**). From either view, you can reuse full parameters, extract reference images, or send assets straight to your creative workspace in one click.
+# Local Gallery and parameter reuse
 
-## 1. Local Gallery
+Add a folder of originals. Use a PNG with generation data to practice finding, comparing and reusing images.
 
-<img src="../../images/readme/en/gallery.webp" alt="Local Gallery" width="100%">
+## Separate library folders from the save folder
 
-Open **Local Gallery** from the left sidebar (`Ctrl+2`), or pop it out into a **detached always-on-top resource window** to drag images directly into the Generation page anytime.
+Add existing folders in Storage & Gallery. Sources determine what appears in the gallery. The save location determines where new files go. Removing a source stops listing it. Moving or deleting files is a separate operation.
 
-### Browsing & Comparison
-- **Three-pane layout**: Libraries, collections, and folders on the left; continuous timeline in the center; complete metadata inspector on the right;
-- **Three view modes & date scrubber**: Justified train view (uniform row heights with zero cropping—ideal for mixed portrait/landscape browsing), Grid, and Waterfall; group by day, month, or flat timeline, drag the right-edge date scrubber, or press `Ctrl+G` to jump straight to any date;
-- **Slideshow & side-by-side comparison**: Select multiple renders of the same scene or different seeds to launch **side-by-side comparison** (great for culling rejects and spotting subtle differences) or a continuous **slideshow** (automatically pauses when you flip manually).
+<a href="../../../docs/images/readme/en/gallery.webp"><img src="../../../docs/images/readme/en/gallery.webp" alt="Local Gallery and parameter reuse" width="100%"></a>
 
-### Precise Search & Reverse Image Search
-- Press `/` to focus the search bar (pressing `Enter` saves to search history); searches filenames, full weighted prompts, and character prompts;
-- Multi-dimensional filters: NAI images only, model version (accurately distinguishes V4 / V4.5 / V5 Full vs. Curated), date range, and tags;
-- With [Local Semantic Search (RAG)](rag.md) enabled, switch modes in the RAG menu between **Visual content only**, **Parameters**, and **Combined** to search by natural-language description, or click **Choose an image to find similar** to surface matching color palettes and compositions across tens of thousands of images.
+## Locate an original by date
 
-### Painless Organization & Data Safety
-- **Browse sources separated from save location**: Add or remove gallery folders freely in **Settings → Storage & gallery**—removing a source never deletes files on disk. New generations are automatically saved under `Uncategorized` inside your save directory;
-- **Seamless migration tracking**: Move uncategorized images along with their folder to a new drive or directory and Studio automatically recognizes and preserves their original categories, image IDs, favorites, and tags;
-- **Fast filing**: The Move / Copy dialog searches by folder name and path (showing parent paths for duplicate folder names); use `Ctrl+Click` (`⌘` on macOS) and `Shift+Click` to batch-move, archive, edit metadata, or file into infinitely nested collections;
-- **Recoverable trash pool**: Deleted images go to the trash pool first so you can restore them anytime; actual disk cleanup happens on the next app restart.
+**1.** Choose a source or collection in Local Gallery. Scroll over the right-hand time ruler to zoom from months to individual timestamps. Hover to preview and click to jump, or use Ctrl + G for a date.
 
-On Windows, images, Vibes, and Precise Reference originals default to `user-data/images`, `user-data/vibes`, and `user-data/precise_refs` (any existing custom paths are preserved untouched).
+**2.** Press / to search filenames or base and character prompts. Filter by model and date. Index the gallery for visual queries. Select two results for side-by-side comparison of shapes, light and settings.
 
-### Full-Size Viewer & One-Click Reuse
+**3.** Double-click an original and inspect the sidebar. Save your draft before reusing parameters. Check the model, seed, characters and references in the editor. Save just the artist mix as a block if that’s all you need.
 
-<img src="../../images/readme/en/viewer.webp" alt="Full-size image viewer" width="100%">
+<a href="../../../docs/images/readme/en/viewer.webp"><img src="../../../docs/images/readme/en/viewer.webp" alt="Viewer metadata and reuse button" width="100%"></a>
 
-- Handy shortcuts: double-click / `Space` / `Enter` to open viewer, arrow keys to navigate, `Delete` to remove, `Ctrl+A` to select all, `Esc` to clear selection. Defaults to **Fit** mode (small images scale up to 120% max), with a quick switch to **100%** native pixel view in the zoom menu to inspect fine detail;
-- The details panel supports one-click **Reuse parameters**, partial text selection (`Ctrl+C` copies only the highlighted prompt text), one-click send to Img2Img / Vibe Transfer / Precise Reference / Reference library, or right-click **Place on canvas**. Dragging an image onto the Generation page opens an import checklist so you pick exactly what to apply (Seed is unchecked by default).
+When dropping a file into the editor, select the fields you want in the import dialog. Check the seed option explicitly if you want the same seed. Use 100% zoom for a pixel-level comparison.
+
+## Image found but no settings
+
+Read the message near the reuse button. Messaging apps, screenshots and conversions can drop metadata. Check the original save folder. If the original is gone, you can still use the image as a reference.
+
+Try bulk actions on a small selection first. Use collections for grouping and move files only when the disk location should change. Check the deletion pool before restarting to recover accidental removals.
+
+**Next**　[Local semantic and image search](rag.md) · [Image to image, Vibe and Precise Reference](references.md) · [Prompt blocks](blocks.md)
 
 ---
 
-## 2. Native Codex Atlas (Find Styles, Check V5 Fidelity, Build Artist Mixes)
-
-<img src="../../images/readme/en/online-codex.webp" alt="Online Gallery · Codex Atlas" width="100%">
-
-Switch the source in the top-left of Online Gallery (`Ctrl+3`) to **Codex Atlas** to browse **15 community-curated QuickTagCloud codices** natively inside Studio—including single-artist atlases, artist-mix compilations, lighting & framing volumes, and atmosphere/scene lexicons:
-
-- **Illustrated book shelf & style tree**: A cover-art book picker with version metadata, style-category tree browsing, sorting by popularity or source, an "originals only" filter, unified search across all 15 codices, and built-in tag glosses;
-- **Deep Single-Artist Inspector**:
-  - Inspect style notes, Danbooru post count, and **typical median weight** (know right away whether an artist usually sits around `0.6` or `1.2` before risking overfitting);
-  - **V5 fidelity rating**: Tells you upfront how well NovelAI V5 recognizes that artist (Close match / Similar / Uncertain), saving trial-and-error Anlas;
-  - **Multi-model example comparison**: Flip in place between example renders of the same artist across codices or between V5 and V4.5, toggle full originals, and inspect original generation metadata directly;
-  - **Mix reverse-lookup & up to 20 similar artists**: See which artists others commonly pair with this one, plus up to 20 stylistically close alternatives or partners.
-- **Bottom Tag Relay Dock (Live Artist-Mix Workbench)**:
-  - `Ctrl+Click` (`⌘` on macOS) or `Shift+Click` favorite artists or tags to send them down to the Relay Dock;
-  - Manage multiple presets, separate positive/negative channels, nudge individual weights (`+` / `-`), reorder left/right, deduplicate in one click, and switch output syntax freely between **NAI / SD / Plain tags**;
-  - When ready, **overwrite or append** straight to your Generation page, or **save directly as a block** and send it into [Style Evolution](style-explore.md) for multi-generation breeding.
-
----
-
-## 3. Online Gallery (Four Online Booru Sources)
-
-<img src="../../images/readme/en/online.webp" alt="Online Gallery" width="100%">
-
-Online Gallery supports five sources—**Codex Atlas, AI TAG, Danbooru, Safebooru, and Gelbooru**—automatically sorted by recent use and restored to your last active source on restart:
-
-- **Tag search & rankings**: Reuses Ctrl Tag Expansion search, plus daily/weekly/monthly rankings and popular feeds;
-- **Offline bookmarks & creator following**: Bookmark posts locally without logging into any site account; AI TAG supports favoriting creators and browsing their full paginated portfolio (automatically restoring your previous filter when you return);
-- **Exact per-page metadata on multi-image posts**: When flipping pages inside a multi-image post, the right-hand inspector and full-size viewer sync strictly to the **current page's** prompt, character positions, and generation settings—copying, hover-translating, and sending to Generation all match the active page;
-- **Blocklist & batch download**: Hide unwanted tags in one click and multi-select for batch downloads; hover translations for tags and prompts run strictly on demand without background requests;
-- **NAI Agent integration**: [NAI Agent](nai-agent.md) can also inspect the online post you're viewing or query specific pages' metadata to draft Prompt Set cards or download images into your library.
-
-Danbooru login and Gelbooru API credentials are stored locally on your machine only.
+[Home](../../../README.en-US.md)　/　[All guides](README.md)

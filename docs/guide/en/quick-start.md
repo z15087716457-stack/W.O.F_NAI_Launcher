@@ -1,64 +1,50 @@
-> [← Back to home](../../../README.en-US.md) · [Guide index](README.md)
+[Home](../../../README.en-US.md)　/　[All guides](README.md)
 
-# Quick start
+<p align="center"><a href="../zh-CN/quick-start.md">简体中文</a> · <a href="../zh-TW/quick-start.md">繁體中文</a> · <strong>English</strong> · <a href="../ja/quick-start.md">日本語</a> · <a href="../ko/quick-start.md">한국어</a></p>
 
-## 1. Install
+# Install and generate
 
-Download from [Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest):
+Make two images. The first checks your account and save location. Reuse it for a second version with different weather.
 
-- **Windows Installer** `WOF_NAI_Studio_Windows_<version>_Setup.exe`: Double-click to install. The default location is `%LOCALAPPDATA%\Programs\W.O.F NAI Studio`; administrator rights are not required.
-- **Windows Portable** `WOF_NAI_Studio_Windows_<version>_Portable.zip`: Extract to any folder and run `nai_launcher.exe` inside.
-- **macOS Universal** `WOF_NAI_Studio_macOS_<version>_Portable.zip`: Supports Apple silicon and Intel Macs on macOS 13.5 or later. Extract and drag to Applications.
+## 1　Download and install
 
-System requirements: Windows 10 / 11 (64-bit) or macOS 13.5+.
+**[Download release](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest)**
 
-> Packages are not formally code-signed or notarized yet. On Windows SmartScreen, click “More info → Run anyway.” On macOS, right-click the app and choose “Open” (or allow it under System Settings → Privacy & Security). Every release ships with SHA-256 checksums.
+| Platform | Filename ends in | Installation |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | `_Setup.exe` | Recommended. Installs for the current user and creates shortcuts. |
+| Windows 10 / 11 x64 | `_Portable.zip` | Extract to a dedicated folder and run `nai_launcher.exe`. |
+| macOS 13.5+, Apple silicon and Intel | `_macOS_3.0.0_Portable.zip` | Move the app to Applications. Quit and replace it in Finder to update. |
 
-## 2. Sign in
+Upgrading? Follow the [backup steps](faq.md) first. If the OS warns you on launch, check the download source and checksum.
 
-- **API Token (recommended)**: Create a Persistent Token starting with `pst-` in your account settings on the NovelAI website, then paste it here.
-- **Account and password**: The same as on the website.
-- **Compatible third-party endpoints**: Enter a compatible API / relay URL (auto-detects `/v1` and `/v1/novelai`); manual generation displays official estimated cost.
-- **Guest mode**: Skip sign-in on the login page to try local features such as the gallery, blocks, Tag Wiki and Codex Atlas. Generating images requires signing in.
+## 2　Connect an image service
 
-Tokens and passwords are kept in Windows secure storage and used only on your computer.
+- **NovelAI** · Sign in or create a Persistent Token in your NovelAI account settings and paste it into the sign-in screen. Keep it out of chats and screenshots.
 
-## 3. Your first generation
+- **Compatible service** · Use its endpoint and credentials. The NovelAI estimate may differ from your provider’s bill.
 
-<img src="../../images/readme/en/hero.webp" alt="Generation page" width="100%">
+- **Guest** · Skip sign-in to explore the [wiki](tags-wiki.md) or [gallery](gallery.md). Connect an account before generating online.
 
-1. Choose a model at the top left (V4.5 or V5 is recommended).
-2. Enter English tags in the prompt field, for example:
-   ```
-   1girl, solo, silver hair, starry sky, glowing flowers, night, cinematic lighting, very aesthetic, masterpiece
-   ```
-3. Set the size, image count and steps below. The generate button shows the Anlas cost in real time.
-4. Press `Ctrl+Enter` or click generate. Press `Esc` during generation to cancel.
+## 3　Make a station scene in the rain
 
-Results appear on the canvas in the middle, with history on the right. See [Infinite canvas](canvas.md) for canvas controls.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../../docs/images/readme/en/hero-dark.webp">
+  <img src="../../../docs/images/readme/en/hero.webp" alt="Image generation and infinite canvas" width="100%">
+</picture>
 
-## 4. A few tips you can use right away
+**1.** Open the generation page. Select an available V5 or V4.5 model, a preset size and one image. Paste this into the base prompt and leave character fields empty.
 
-- **Adjust weights**: Select part of a prompt, hold `Alt` and scroll the wheel.
-- **Save blocks**: Select part of a prompt, right-click and choose “Save as block.” Later, click it in the block library to insert it again. See [Blocks](blocks.md).
-- **Drop in an image**: Drag an image into the window to use it for image-to-image, Vibe Transfer or Precise Reference, or just read its prompt and settings.
-- **Shortcuts**: `F1` shows all shortcuts; `Ctrl+1/2/3` switches between generation, Local Gallery and Online Gallery, and `Ctrl+,` opens settings.
-- **Collapse sidebars**: Drag either the left or right divider past the collapse threshold to fold sidebars into frosted floating docks for full-window viewing.
-- **Unified UI scaling**: Scale text, icons and controls uniformly from 80% to 150% under **Settings → Appearance** (synced with resource windows).
-- **Avoid accidental Anlas spending**: Enable “High Anlas cost warning” in settings. Per-request image count is capped dynamically by total pixels (up to 6 at ≤ 640×640, up to 4 at ≤ 1536×1536, 1 for larger sizes).
+~~~text
+train station, night, rain, empty platform, streetlight, reflection, wide shot
+~~~
 
-## 5. Where your data lives
+**2.** Check estimated usage and available credit near Generate. When ready, click Generate. Once the result appears on the canvas, open it from history on the right.
 
-| Location | Contents |
-| --- | --- |
-| `user-data/` in the program directory | Settings, gallery database, caches, block library and more |
-| `agent-data/` in the program directory | NAI Agent workspaces, chat history and skills |
-| Your configured gallery folders | The generated image files themselves |
+**3.** Check Storage & Gallery for the save folder. Open the original in Local Gallery, reuse the parameters and replace `rain` with `snow`. Check the new estimate before sending. Keep the original file, since a screenshot generally lacks these settings.
 
-To back up, copy `user-data/`, `agent-data/` and your gallery folders together. Updates and uninstallation do not delete these two data directories.
+**Next**　[Generation settings and characters](generation.md) · [Local Gallery and parameter reuse](gallery.md) · [Costs, backups and troubleshooting](faq.md)
 
-## Next steps
+---
 
-- Organize common prompts into [blocks](blocks.md)
-- Find artist combinations you like with [style evolution](style-explore.md)
-- Set up a model service and enable [translation blocks](translation.md) and [NAI Agent](nai-agent.md)
+[Home](../../../README.en-US.md)　/　[All guides](README.md)

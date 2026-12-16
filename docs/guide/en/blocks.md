@@ -1,98 +1,53 @@
-> [← Back to Home](../../../README.en-US.md) · [Guides](README.md)
+[Home](../../../README.en-US.md)　/　[All guides](README.md)
 
-# Blocks (Prompt Block System)
+<p align="center"><a href="../zh-CN/blocks.md">简体中文</a> · <a href="../zh-TW/blocks.md">繁體中文</a> · <strong>English</strong> · <a href="../ja/blocks.md">日本語</a> · <a href="../ko/blocks.md">한국어</a></p>
 
-Prompt Blocks (simply called **Blocks** in the UI) are the core system for turning reusable prompting assets into modular building pieces. Far more than a plain snippet clipboard, a single block can bundle **multiple positive entries, paired negative tags, generation settings, and multiple croppable, reorderable preview images**—with Fixed, Sequential, and Random sampling modes, per-slot locking, and tight integration with Style Evolution, Codex Atlas, RAG, and NAI Agent.
+# Prompt blocks
 
-<img src="../../images/readme/en/blocks-library.webp" alt="Prompt Blocks library" width="100%">
+A block is a reusable part of a prompt. Build a rainy commute series with a consistent person, rotating outfits and a random backdrop.
 
-## Where Blocks Live
+## Make three blocks
 
-- **Prompt Blocks page**: Open **Prompt Blocks** in the left sidebar. Supports nested folders (drag between rows along the blue guide line to reorder or nest), collections, in-place collapse/expand for large groups, Grid / List / Waterfall views, and RAG semantic search.
-- **Generation & Style Explore block dock**: Shares the exact same folder order, expands per hierarchy level, and remembers its open state per page—click to insert at the cursor, or drag into the prompt for exact placement.
-- **Floating Block Pad**: A lightweight always-accessible overlay for your highest-frequency blocks that stays open without blocking clicks or drag-and-drop on the page underneath.
-- **Detached Resource Window**: Pop the block library out into an always-on-top mini window so you can browse large previews and drag blocks straight into your main workspace.
+**1.** Select `short hair, green eyes` and use Save as block. Name it Commuter. You can also create it in the block library. Insert it and set the card to Fixed to include all entries.
 
-<img src="../../images/readme/en/blocks-dock.webp" alt="Block library dock" width="70%">
+**2.** Create Outfits. Paste the three lines below. Commas usually split items, so wrap each outfit in `1::…::` to keep it together. Insert into the character prompt and choose Sequential.
 
-## Creating Blocks & Multi-Image Previews
+~~~text
+1::yellow raincoat, rain boots::
+1::white sweater, long skirt::
+1::school uniform, blue ribbon::
+~~~
 
-- **Create**: Press `Ctrl+N` in the Prompt Blocks library, or highlight text in a prompt box and right-click **Save as block**;
-- **Drag images to create & multi-image covers**: Drag a finished artwork directly into the block library to create a new block with a preview; drag additional images into an open block editor to attach multiple previews. Each preview thumbnail along the bottom supports **independent crop framing** and **drag-to-reorder** (the first image automatically serves as the card cover)—hover cards to flip through how the block performs across different scenes;
-- **Multi-entry formatting**: Newlines or commas split automatically into separate entries. To keep a multi-tag phrase with commas together as **one single entry**, wrap it in `1::…::` (for example, `1::sunrise, on a hill, wind::`—weight `1` leaves strength unchanged), put one entry per line, and paste all at once.
+**3.** Save `train station`, `bus stop` and `crosswalk` as separate items in a background block. Put it in the base prompt. Choose Random, count 1 and probability 100%. Check the resolved text.
 
-## Temporary Blocks: Restructure Prompts Without Cluttering Your Library
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/blocks-sequential.webp"><img src="../../../docs/images/readme/en/blocks-sequential.webp" alt="Sequence and next entry" width="100%"></a><br><sub>Sequence and next entry</sub></td>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/blocks-random.webp"><img src="../../../docs/images/readme/en/blocks-random.webp" alt="Random draw options" width="100%"></a><br><sub>Random draw options</sub></td>
+  </tr>
+</table>
 
-Temporary blocks live only inside your current draft, making them ideal for tidying tangled long prompts or customizing a library block on the fly without altering the original:
+## Control the next draw
 
-1. Ask [NAI Agent](nai-agent.md#3-surgical-edits-on-complex-prompts-with-temporary-blocks) to split a long prompt into temporary blocks (Style / Character / Outfit / Scene) with every word and weight preserved verbatim;
-2. Click any temporary block to edit it on its own—even add single or multi-segment translations inside—and hit **Apply changes**;
-3. Happy with your revision? Click **Save as new block** to archive it into your library. Temporary blocks derived from a library block can **Compare with original** or **Restore original** anytime, and clicking **A** at the bottom of the card losslessly flattens it back into plain text.
+- Sequential blocks advance per **request**. Four images in a single batch share an outfit. Use the arrows to go back, lock a favorite and reroll the background. Lower probability to omit it sometimes.
 
-## Three Sampling Modes: Fixed, Sequential, Random
+- Random blocks also have weight ranges. Sampling controls which entries appear. Weight controls their emphasis. Start with a fixed weight so you can judge the choices separately.
 
-Inserted blocks appear as color-coded chips inside your prompt. Click any chip to configure how that instance behaves (the same block inserted in two places can use different settings):
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/blocks-locked.webp"><img src="../../../docs/images/readme/en/blocks-locked.webp" alt="Locked selection" width="100%"></a><br><sub>Locked selection</sub></td>
+    <td width="50%" valign="top"><a href="../../../docs/images/readme/en/blocks-dock.webp"><img src="../../../docs/images/readme/en/blocks-dock.webp" alt="Block sidebar" width="100%"></a><br><sub>Block sidebar</sub></td>
+  </tr>
+</table>
 
-| Mode | Behavior | Typical Use |
-| --- | --- | --- |
-| **Fixed** | Inserts every entry as-is on every generation | Quality tags, negative presets, fixed OC appearance sheets |
-| **Sequential** | Advances one entry per generation request and loops | Stepping through a wardrobe list, multi-beat stories, time-of-day/season progressions |
-| **Random** | Samples entries by count, trigger chance, and weight distribution | Discovering artist mixes, randomizing backdrops, lighting, or camera angles |
+## Keep the source and save a style
 
-### Sequential Mode: Story Progression & Wardrobe Try-Ons
+Insert plain text for a one-off edit. Use a temporary block to try changes in a draft, compare with the source or restore it. Save a new style block with artist tags, negatives and settings. Drop examples into the editor and reorder the cover and previews.
 
-<img src="../../images/readme/en/blocks-sequential.webp" alt="Sequential mode" width="60%">
+<a href="../../../docs/images/readme/en/blocks-library.webp"><img src="../../../docs/images/readme/en/blocks-library.webp" alt="Block library with previews" width="100%"></a>
 
-Advances by one entry each time you start a generation (if a single request produces multiple images, the whole batch shares the current entry and advances on the next request). Use `←` / `→` on the chip card to jump back and redraw any beat, or lock it to pause progression.
+**Next**　[Style exploration and selection](style-explore.md) · [Prompt translation](translation.md) · [NAI Agent for images](nai-agent.md)
 
-```text
-Block name: Rainy Night Home (Sequential)
-1::train station, night, rain, holding umbrella, waiting::
-1::walking, wet street, neon lights, reflection::
-1::convenience store, warm light, buying drink::
-1::apartment door, looking back, smile, rain stopped::
-```
+---
 
-### Random Mode & Advanced Weight Distributions
-
-<img src="../../images/readme/en/blocks-random.webp" alt="Random mode" width="60%">
-
-- **Count**: How many entries to draw each time (supports ranges like `2–3`);
-- **Trigger chance**: Below 100%, the block appears probabilistically—great for occasional flourishes like floating petals, lens flare, or weather accents;
-- **Random weight**: Automatically wraps drawn entries in `0.8::…::` syntax with configurable min / mode / max values;
-- **Instant preview**: Click **Sample 4 times** to inspect how your rules feel without spending a single Anlas.
-
-<img src="../../images/readme/en/blocks-rules.webp" alt="Weight distribution" width="60%">
-
-Expand **Advanced** for finer curve control:
-- **Focused / Balanced / Wide** plus **left / right spread**: Decide whether weights cluster near your target center or boldly explore low/high extremes;
-- **Soft balance**: When drawing multiple artists at once and the random weights happen to roll all-high or all-low, Soft balance gently nudges the group back into a comfortable total range—preserving relative ratios between artists while preventing blown-out overfitting.
-
-### Lock, Reroll & Disable
-
-<img src="../../images/readme/en/blocks-locked.webp" alt="Locking a block" width="60%">
-
-- **Lock**: Hit a magical artist or pose roll? Lock that chip to freeze its current draw while continuing to reroll every other block;
-- **Reroll**: Manually roll a fresh sample while unlocked;
-- **Disable**: Temporarily mute a block without deleting it so you can re-enable it in one click.
-
-## Style Blocks: Bundle Positive, Negative, and Generation Settings Together
-
-Beyond positive entries, any block can store **paired negative tags** and **generation settings** (model, steps, CFG/guidance, rescale, sampler, noise schedule):
-
-- Inserting the block drops positive text at your cursor and automatically routes negative tags to the matching negative box (main prompt → main negative, character prompt → that character's negative);
-- Click **Use current** while editing to capture your current generation page settings in one click;
-- **No accidental overwrites**: Inserting a block never silently overwrites your active parameters—whenever you want its saved settings, click **Apply attached settings** from the chip card or right-click menu.
-
-## Power Combos & Cross-Module Loops
-
-1. **Layered Gacha Matrix**:
-   `{Artist Pool (Random 2–3, Soft balance)} + {OC Appearance (Fixed)} + {Wardrobe List (Sequential)} + {Atmosphere Accents (Random 1, 40% chance)}`
-   The moment you land an incredible artist combo, **lock the Artist Pool** and run through the entire wardrobe and weather lineup effortlessly.
-2. **Visual "Style Palette" Album**:
-   Pack each tuned artist string + negative tags + recommended settings into a Style Block, and drag 4 test renders (night scene, daylight, close-up, wide shot) into its preview strip in order. Choosing a style becomes as intuitive as flipping through an artbook—one click brings the entire setup in.
-3. **Full Cross-Module Loop**:
-   - Assemble an artist mix in the [Codex Atlas](gallery.md#2-native-codex-atlas-find-styles-check-v5-fidelity-build-artist-mixes) Tag Relay Dock → save as a block in one click;
-   - Mark that artist pool block as an evolution target in [Style Evolution](style-explore.md) → harvest the evolved winning mix back into your library;
-   - Browse category trees in [Tag Wiki](tags-wiki.md) → `Shift+Click` favorite tags straight into blocks;
-   - Enable [Local Semantic Search (RAG)](rag.md) → search and call your blocks by visual mood in both the library and [NAI Agent](nai-agent.md).
+[Home](../../../README.en-US.md)　/　[All guides](README.md)

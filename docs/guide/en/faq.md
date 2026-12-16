@@ -1,55 +1,52 @@
-> [← Back to home](../../../README.en-US.md) · [Guide index](README.md)
+[Home](../../../README.en-US.md)　/　[All guides](README.md)
 
-# FAQ
+<p align="center"><a href="../zh-CN/faq.md">简体中文</a> · <a href="../zh-TW/faq.md">繁體中文</a> · <strong>English</strong> · <a href="../ja/faq.md">日本語</a> · <a href="../ko/faq.md">한국어</a></p>
 
-### Windows / macOS warns that the app is unsigned or unverified
+# Costs, backups and troubleshooting
 
-The packages are not formally code-signed or notarized yet. On Windows SmartScreen, click “More info → Run anyway.” On macOS, right-click the app and choose “Open” (or allow it in System Settings → Privacy & Security). Compare the SHA-256 checksum on the Release page to verify file integrity.
+## What should I back up before upgrading?
 
-### What is the difference between installer and portable versions?
+**1.** Save work and quit fully, including the tray. On Windows, copy the folders below if present beside the program. On macOS, back up the app data under Application Support in your user Library.
 
-They have exactly the same features. The installer uses `%LOCALAPPDATA%\Programs\W.O.F NAI Studio` and adds a Start menu entry and uninstaller. The portable version runs wherever you extract it. Both support in-app updates.
+~~~text
+user-data/
+agent-data/
+text-agent-data/
+writing-studio-data/
+~~~
 
-### Where is my data, and how do I back it up?
+**2.** Copy custom image folders, external Markdown, workspaces and media separately. Open a copied original and chapter to verify them. Keep the backup, especially before running an older uninstaller.
 
-- Settings, gallery database and block library: `user-data/` in the program directory
-- NAI Agent: `agent-data/` in the program directory
-- Images: your configured gallery folders
+**3.** Older libraries get an index backup before migration to v12. An older app may not read the upgraded database. Keep matching copies of the database, media and manuscripts for a rollback.
 
-Copy all three locations for a complete backup. Updates and uninstallation do not delete `user-data/` or `agent-data/`.
+## Which package and update path?
 
-### Upgrading from an older version or migrating from a previous folder
+**[Download release](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest)**
 
-- Upgrading from 1.x: Just install the new version; old AppData data is backed up, verified and migrated to `user-data/` automatically on first launch.
-- **Migrate from legacy folder (Windows)**: Under **Settings → Backup & Reset**, point to a previous installation directory to restore accounts, third-party endpoints, preferences, shortcuts and asset paths (moved gallery folders can be relinked in the preview).
-- **Launch at login (Windows)**: Toggle “Launch at login” under **Settings → Overview** to start minimized to the tray (off by default).
+| Platform | Filename ends in | Installation |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | `_Setup.exe` | Recommended. Installs for the current user and creates shortcuts. |
+| Windows 10 / 11 x64 | `_Portable.zip` | Extract to a dedicated folder and run `nai_launcher.exe`. |
+| macOS 13.5+, Apple silicon and Intel | `_macOS_3.0.0_Portable.zip` | Move the app to Applications. Quit and replace it in Finder to update. |
 
-### How much Anlas does a generation actually cost?
+Windows Setup and Portable from 2.2.4 support in-app updates. Update earlier portable copies manually and preserve the data folders. To migrate an old Windows folder, preview paths in backup and reset settings. On macOS, quit and replace the app in Finder.
 
-The generate button shows the total cost live (image count × per-image price, including reference encoding). Enable “High Anlas cost warning” in settings to confirm above your threshold. Per-request image counts follow pixel-based caps and continuous repeat loops have been removed. **Every NAI Agent generation or cloud image tool requires your manual click on a price card, even at 0 cost or Full permission.** External MCP and Krita bridges only read/write drafts and parameters; you trigger generation inside Studio.
+Windows may display an unknown publisher. The Mac build is not Apple-notarized. Check the repository, version, filename and matching SHA-256 on the release page. Stop if the digest differs.
 
-### Which features access the network?
+## Why did the cost or batch limit change?
 
-- NovelAI APIs (generation, account, upscaling, Director Tools)
-- Model services you configure (translation, image-to-prompt, NAI Agent)
-- Online Gallery sources (Codex Atlas, AI TAG, Danbooru, Safebooru, Gelbooru)
-- Update checks (this repository’s GitHub Releases)
-- Optional components you explicitly choose to download (semantic search models and runtime, upscaling models, magic-wand model)
+Check model, resolution, steps, count and reference encoding. Size affects the batch cap. Watch the V5 battery and prompts to switch to Anlas. Compatible providers set their own rates. Translation and assistants may cost extra. Local upscaling and indexing use no Anlas.
 
-Semantic search, local upscaling and gallery organization all run locally. Danbooru’s online related-tag lookup sends only relevant tags, not your full prompt; disable it in “Settings → Dictionaries & cache.”
+<a href="../../../docs/images/readme/en/stats.webp"><img src="../../../docs/images/readme/en/stats.webp" alt="Usage statistics" width="100%"></a>
 
-### Are my account and keys safe?
+## What if sign-in or generation stalls?
 
-NovelAI tokens, passwords and API keys are kept in Windows secure storage and used only on your computer. MCP configuration is kept in encrypted storage.
+Check the account, endpoint and network for the affected service. After a timeout, check history and provider usage before retrying. Generation sends prompts and active images. Online search sends queries. Remote assistants receive the context you share.
 
-### What GPU do I need?
+For [GitHub Issues](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues), include version, OS, package type, reproduction steps and a redacted error. Remove tokens, keys, personal paths and private images or manuscripts.
 
-Generation runs in NovelAI’s cloud and has no GPU requirement. Only optional local features need one: local upscaling requires a Vulkan-capable GPU; RTX upscaling requires NVIDIA RTX; SeedVR2 requires NVIDIA; semantic search is faster with NVIDIA, but can also run on CPU.
+**Next**　[Install and generate](quick-start.md) · [Local Gallery and parameter reuse](gallery.md) · [NAI Agent for images](nai-agent.md)
 
-### How do I change the interface language?
+---
 
-In “Settings → Appearance,” choose Simplified Chinese, Traditional Chinese, English, Japanese or Korean, and a light, dark or system theme.
-
-### How do I report a problem?
-
-Open an [Issue](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues) in this repository with your version, steps to reproduce and screenshots. Keep tokens and keys out of your screenshots.
+[Home](../../../README.en-US.md)　/　[All guides](README.md)
