@@ -95,7 +95,7 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 175012
+    "bytes": 174876
   },
   {
     "name": "blocks-library",
@@ -137,14 +137,14 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 180950
+    "bytes": 181102
   },
   {
     "name": "channel-dark",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 150350
+    "bytes": 150386
   },
   {
     "name": "channel-themes",
@@ -172,21 +172,21 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 175052
+    "bytes": 175942
   },
   {
     "name": "gen-agent",
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 169728
+    "bytes": 169504
   },
   {
     "name": "hero",
     "locale": "en",
     "w": 2400,
     "h": 1500,
-    "bytes": 272038
+    "bytes": 271916
   },
   {
     "name": "hero-collapsed",
@@ -200,7 +200,7 @@
     "locale": "en",
     "w": 2400,
     "h": 1500,
-    "bytes": 298348
+    "bytes": 298232
   },
   {
     "name": "online",
@@ -291,7 +291,7 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 174664
+    "bytes": 174480
   },
   {
     "name": "translation",
@@ -305,7 +305,7 @@
     "locale": "en",
     "w": 1920,
     "h": 1200,
-    "bytes": 102480
+    "bytes": 102510
   },
   {
     "name": "wiki",
@@ -410,7 +410,7 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 170890
+    "bytes": 170960
   },
   {
     "name": "blocks-library",
@@ -452,14 +452,14 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 178038
+    "bytes": 177894
   },
   {
     "name": "channel-dark",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 147204
+    "bytes": 146966
   },
   {
     "name": "channel-themes",
@@ -487,21 +487,21 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 172196
+    "bytes": 170636
   },
   {
     "name": "gen-agent",
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 165048
+    "bytes": 165200
   },
   {
     "name": "hero",
     "locale": "zh",
     "w": 2400,
     "h": 1500,
-    "bytes": 269850
+    "bytes": 269702
   },
   {
     "name": "hero-collapsed",
@@ -515,7 +515,7 @@
     "locale": "zh",
     "w": 2400,
     "h": 1500,
-    "bytes": 296220
+    "bytes": 296556
   },
   {
     "name": "online",
@@ -606,7 +606,7 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 171936
+    "bytes": 171842
   },
   {
     "name": "translation",
@@ -620,7 +620,7 @@
     "locale": "zh",
     "w": 1920,
     "h": 1200,
-    "bytes": 102210
+    "bytes": 102080
   },
   {
     "name": "wiki",

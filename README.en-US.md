@@ -1,276 +1,145 @@
 <p align="center">
-  <img src="assets/images/wof_logo_full.png" alt="W.O.F NAI Studio" width="300">
+  <img src="assets/images/wof_logo_full.png" alt="W.O.F NAI Studio" width="240">
 </p>
+
+<p align="center"><a href="README.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>English</strong> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
+
+<h3 align="center">Keep a look you love. Give your story a second ending.</h3>
+
+<p align="center"><a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><b>Download 3.0</b></a>　·　<a href="docs/guide/en/quick-start.md"><b>Quick start</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>What’s new</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> ·
-  <a href="README.zh-TW.md">繁體中文</a> ·
-  <strong>English</strong> ·
-  <a href="README.ja.md">日本語</a> ·
-  <a href="README.ko.md">한국어</a>
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-2366a8?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/macOS-13.5%2B%20Universal-333333?style=flat-square" alt="macOS Universal">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-397464?style=flat-square" alt="MIT"></a>
 </p>
 
-<h3 align="center">Illustrate a scene, write a book, or build a branching adventure</h3>
+**W.O.F NAI Studio** is an independent NovelAI desktop client for Windows and macOS. Compare artist mixes on a canvas, keep a searchable local gallery, or open a folder of Markdown chapters. When a scene is ready, bring its artwork into the Game workshop and let a reader decide what happens next.
 
-<p align="center">
-  <a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest"><img src="https://img.shields.io/github/v/release/z15087716457-stack/W.O.F_NAI_Launcher?label=Download&color=2f80ed" alt="Download"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?logo=windows11&logoColor=white" alt="Windows">
-  <img src="https://img.shields.io/badge/macOS-13.5%2B%20Universal-000000?logo=apple&logoColor=white" alt="macOS">
-  <img src="https://img.shields.io/badge/Interface%20languages-%E7%AE%80%E4%B8%AD%20%2F%20%E7%B9%81%E4%B8%AD%20%2F%20EN%20%2F%20%E6%97%A5%E6%9C%AC%E8%AA%9E%20%2F%20%ED%95%9C%EA%B5%AD%EC%96%B4-555" alt="Five interface languages">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/en/hero-dark.webp">
+  <img src="docs/images/readme/en/hero.webp" alt="Character studies and lighting variations side by side on the infinite canvas" width="100%">
+</picture>
 
-<p align="center">
-  <img src="docs/images/readme/en/hero.webp" alt="W.O.F NAI Studio generation page" width="100%">
-</p>
+## Pick a starting point
 
-W.O.F NAI Studio is a third-party NovelAI desktop client for Windows and macOS. Save prompts as reusable blocks, explore styles on an infinite canvas, and send artwork to a game project. You can also open a local Markdown folder, revise a manuscript, and add an edition to your bookshelf.
+| If you have… | Open | Try this |
+| --- | --- | --- |
+| An image you keep coming back to | Local Gallery | Open the original with its generation metadata, choose **Reuse parameters** and change just the weather. |
+| A few favorite artists | Style Explore | Compare two mixes with the same subject, framing and seed. |
+| A half-finished manuscript | Story workshop | Open its folder, select a difficult paragraph and ask the writer for a revision. |
+| An opening line | Games → Standard RP | Make a choice, then branch from that moment and try a different answer. |
 
-> This is an unofficial project and is not affiliated with NovelAI. Use your own NovelAI account and follow [NovelAI's Terms of Service](https://novelai.net/terms).
+[Install](#install) · [Images](#images) · [Writing](#books) · [Games](#games) · [Agents](#agents) · [Guides](#guide)
 
-## Download
+<a id="images"></a>
 
-Get the latest package for your system from [Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest):
+## Can you keep the light and change the character?
 
-| File | Who it's for |
-| --- | --- |
-| `WOF_NAI_Studio_Windows_<version>_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
-| `WOF_NAI_Studio_Windows_<version>_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
-| `WOF_NAI_Studio_macOS_<version>_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
-
-Both Windows editions support in-app updates. macOS stores data in Application Support and uses Finder to replace the app after verification. Before upgrading, back up these folders next to the Windows executable and any external manuscripts. `user-data/` · `agent-data/` · `text-agent-data/` · `writing-studio-data/`
-
-> **Unsigned builds:** Windows and macOS packages are not formally code-signed or notarized yet. On Windows SmartScreen, click “More info → Run anyway.” On macOS, right-click the app and choose “Open” (or allow it in System Settings → Privacy & Security). Every release ships with SHA-256 checksums.
->
-> **First upgrade from Windows Portable 2.2.3 or earlier:** Exit the app completely and extract the new release over the existing folder while keeping `user-data/` and `agent-data/` · `text-agent-data/` · `writing-studio-data/`. In-app updates work normally from 2.2.4 onward.
-
-## 3.0 release candidate
-
-This page describes 3.0. The download links above point to the latest stable release. [3.0 release notes](CHANGELOG.md#300-rc1---2026-12-14)
+The hardest part of recreating yesterday’s image is remembering those last few tweaks. Did the glow come from the reference, a prompt change or a different artist weight? Keep the original image, the settings and the prompt pieces you want to try again.
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/images/studio/workspace.png"><img src="docs/images/studio/workspace.png" alt="Writing studio" width="100%"></a></td>
-    <td width="50%"><a href="docs/images/studio/bookshelf.png"><img src="docs/images/studio/bookshelf.png" alt="Private bookshelf" width="100%"></a></td>
-  </tr>
-  <tr>
-    <td valign="top"><b>Writing studio</b><br>Work across a folder or select one book. Ask the writer and archivist to check sources, review changes chapter by chapter, then export TXT or EPUB.</td>
-    <td valign="top"><b>Private bookshelf</b><br>Choose a cover and paper for a saved edition. Each book keeps its own bookmarks and reading position.</td>
-  </tr>
-  <tr>
-    <td width="50%"><a href="docs/images/studio/workshop-graph.png"><img src="docs/images/studio/workshop-graph.png" alt="Game workshop" width="100%"></a></td>
-    <td width="50%"><a href="docs/images/studio/game-play.png"><img src="docs/images/studio/game-play.png" alt="Interactive adventures" width="100%"></a></td>
-  </tr>
-  <tr>
-    <td valign="top"><b>Game workshop</b><br>Start with standard roleplay or design scenes, rules and interfaces. Send art requests to the canvas and fill them from your gallery.</td>
-    <td valign="top"><b>Interactive adventures</b><br>Resume a saved game or branch from an earlier choice. Games with prewritten local branches can run offline.</td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/blocks-library.webp"><img src="docs/images/readme/en/blocks-library.webp" alt="Prompt blocks with saved previews" width="100%"></a><br><sub>Prompt blocks with saved previews</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/explore-evolution.webp"><img src="docs/images/readme/en/explore-evolution.webp" alt="Candidates and artist weights in Style Explore" width="100%"></a><br><sub>Candidates and artist weights in Style Explore</sub></td>
   </tr>
 </table>
 
-<sub>These 3.0 views use real interface components and sample data in Chinese. Some image workspace screenshots show earlier builds.</sub>
-
-Use the built-in Pi 1.9.0 assistants or copy the handoff instructions for an external agent from the image, writing or game workspace. External agent and Krita connections have separate switches.
-
-## Generate an image in three steps
-
-1. **Sign in:** Use a NovelAI API Token (recommended), account credentials, or a compatible third-party endpoint—or enter as a guest to explore all local features first.
-2. **Generate:** Write a prompt on the left and press `Ctrl+Enter`. Results land in batches on the infinite canvas; drag either divider toward the edge to collapse sidebars into frosted docks for full-window viewing.
-3. **Build your library:** Save common artist strings and quality tags as blocks, or mix them in Codex Atlas. Generated images enter Local Gallery automatically, ready to reuse with one click.
-
-See [Quick start](docs/guide/en/quick-start.md) for a walkthrough.
-
-## What you can do
-
-### Infinite canvas, frosted docks & 19 visual backdrops
-
-<img src="docs/images/readme/en/channel-themes.webp" alt="19 Canvas Backdrop Themes" width="100%">
+1. **Split up the prompt.** Save characters, lighting and outfits as separate blocks. Pin a favorite combination, cycle through outfits or draw from a pool of artists. A block can also hold negative prompts, settings and several previews.
+2. **Compare mixes.** Find artists in the community atlas, adjust weights and order in the tag tray, then pick favorite images as parents. Lock or exclude particular artists. Bring an earlier result back into a later round.
+3. **Work on the canvas.** Pan, zoom and collapse the side panels. Refine details with Vibe Transfer, precise references, inpainting or upscaling. Review the V5 battery and estimated cost before generating. The provider determines the final charge.
+4. **Find it again.** Zoom the gallery timeline to a specific day, or build a local semantic index to search by description or similar image. Reuse settings when the original still contains the metadata.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/readme/en/hero-collapsed.webp" alt="Collapsible sidebars and frosted floating docks"></td>
-    <td width="50%"><img src="docs/images/readme/en/channel.webp" alt="Canvas display settings"></td>
-  </tr>
-  <tr>
-    <td>
-      <b>Collapsible frosted docks:</b> Drag either sidebar past the collapse threshold to maximize your canvas. Floating frosted islands appear on both edges—switch models, lock seeds and generate on the left; check counts and open the 4 latest thumbnails on the right.
-    </td>
-    <td>
-      <b>19 animated backdrops:</b> 14 real-time GPU shader worlds and 5 ASCII/glyph art themes with startup shuffle, adjustable sidebar translucency and batch timestamps—continuously animated even while generating.
-    </td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/online-codex.webp"><img src="docs/images/readme/en/online-codex.webp" alt="Artist lookup and the tag tray" width="100%"></a><br><sub>Artist lookup and the tag tray</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/viewer.webp"><img src="docs/images/readme/en/viewer.webp" alt="Original image, prompt and settings in the viewer" width="100%"></a><br><sub>Original image, prompt and settings in the viewer</sub></td>
   </tr>
 </table>
 
-Results arrange in batches across an infinite pan-and-zoom canvas (scroll to pan, `Ctrl+scroll` to zoom, WASD navigation, hold Space to compare before-and-after inpainting). → [Canvas guide](docs/guide/en/canvas.md)
+<a id="books"></a>
 
-### Blocks: write once, reuse often
+## Rewrite chapter seven without changing the reader’s copy
 
-<img src="docs/images/readme/en/blocks-library.webp" alt="Block library" width="100%">
+Open a local Markdown folder in Story workshop. Keep several books alongside your outlines, notes and research. Select one book for the writer to work on, and ask the researcher to check the source material.
 
-Store artist pools, quality tags, negative tags and outfit lists as “blocks” and insert or drag them into any prompt. A block can carry **negative tags, generation parameters and multiple croppable, drag-sortable preview images**—pack an entire favorite style as a “style block” and apply its settings in one click. Drag images straight into the library to create blocks or append previews. Three modes are supported:
-
-- **Fixed:** Inserts content unchanged every time; ideal for quality and negative tags.
-- **Sequential:** Advances one item per generation; great for trying outfits one by one or stepping through multi-scene stories.
-- **Random:** Samples by count, probability and weight distribution; **lock** a winning draw and reroll the rest.
-
-Also supports **temporary blocks** (split long prompts manually or via Agent to edit, compare or save as reusable blocks) and semantic search. → [Blocks guide](docs/guide/en/blocks.md)
-
-### Style evolution: direct breeding & gene control
-
-<img src="docs/images/readme/en/explore-evolution.webp" alt="Style Explore and direct evolution" width="100%">
-
-Not sure which artists blend best? Drop a random artist pool into Style Explore, draw candidates, and evolve your favorites:
-
-- **Direct selection:** Pick favorite offspring, retain parents from the current generation, or add custom text parents to create the next generation—review genes before generating.
-- **Gene panel & 3 strategies:** Inspect artist frequencies, **pin** must-keep artists or **exclude** unwanted ones, and tune crossover, mutation and injection with **Diverge / Balanced / Converge** modes.
-- **Cross-generation control:** Expand any past generation to adjust pins/exclusions, draw extra offspring, or mix historical picks into the next generation. Save winning strings as blocks in one click.
-
-→ [Style evolution guide](docs/guide/en/style-explore.md)
-
-### Native Codex Atlas: explore artists, check V5 fidelity & mix strings
-
-<img src="docs/images/readme/en/online-codex.webp" alt="Online Gallery · Codex Atlas" width="100%">
-
-Built right into Online Gallery, **Codex Atlas** connects 15 community-curated codex books (single-artist codexes, style string collections, lighting/composition volumes and more):
-
-- **Single-artist inspector:** View style notes, post counts, median weights, **V5 fidelity evaluations**, cross-model specimen comparisons, string reverse lookups and up to 20 similar artists.
-- **Tag Relay Dock:** Multi-select artists or tags into the bottom relay dock to adjust weights, reorder, deduplicate and switch between NAI / SD syntax, then **replace or append** to your generation prompt—or save straight as a block.
-
-→ [Gallery & Codex guide](docs/guide/en/gallery.md)
-
-### Lightweight translation, tag expansion & Tag Wiki
+> “In chapter seven she says she’s never seen the sea. Find anything in the first three chapters that contradicts her. Quote the lines and leave the manuscript alone for now.”
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/readme/en/translation.webp" alt="Bilingual prompt translation"></td>
-    <td width="50%"><img src="docs/images/readme/en/tag-expansion.webp" alt="Tag expansion"></td>
-  </tr>
-  <tr>
-    <td>
-      <b>Lightweight translation & blocks:</b> Displays inline translations directly beneath each prompt segment (supporting V5 XML sections, mixed prose and optional auto-follow-up) while keeping the source directly editable; classic middle-click translation blocks remain available. Generation always uses the original prompt, backed by a local tag & Wiki glossary to prevent mistranslations. → <a href="docs/guide/en/translation.md">Guide</a>
-    </td>
-    <td>
-      <b>Smart autocomplete & tag expansion:</b> Autocomplete includes a concise definition sidebar and local typo suggestions. <code>Ctrl+click</code> (<code>⌘</code> on Mac) searches the local catalog, <code>Ctrl+drag</code> inspects co-occurring tags, and the inline mini-Wiki displays illustrated sections. → <a href="docs/guide/en/tags-wiki.md">Guide</a>
-    </td>
+    <td width="50%" valign="top"><a href="docs/images/studio/workspace.png"><img src="docs/images/studio/workspace.png" alt="Books and notes in a writing workspace" width="100%"></a><br><sub>Books and notes in a writing workspace</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/studio/bookshelf.png"><img src="docs/images/studio/bookshelf.png" alt="Individual editions on the Bookshelf" width="100%"></a><br><sub>Individual editions on the Bookshelf</sub></td>
   </tr>
 </table>
 
-<img src="docs/images/readme/en/wiki.webp" alt="Tag Wiki" width="100%">
+Quote a passage, review revisions chapter by chapter and decide which ones to accept. Studio checks for changes on disk before writing. Update the Bookshelf edition when you are ready, or export TXT or EPUB. Each book keeps its own bookmarks and reading position. [See the reader](docs/images/studio/reading-toc.png)
 
-**Tag Wiki** ships with an offline Danbooru Wiki to inspect meanings, co-occurring tags, official categories and on-demand reference images, with one-click addition to blocks and native English / Japanese / Korean summary handling.
+<a id="games"></a>
 
-### Local semantic search (RAG): search by meaning
+## 12:12 a.m. The radio lights up.
 
-<img src="docs/images/readme/en/settings-rag.webp" alt="Semantic search settings" width="100%">
+In the opening scene of *The Thirteenth Floor*, rain runs down the window of the security office. A logbook lies open on the desk. Do you read it, or wait for the voice on the radio?
 
-Optional component featuring **one-click EmbeddingGemma 2 download & install** (with progress, verification and resume). Once enabled, tag recommendations, Tag Wiki, blocks and Local Gallery all support searching by meaning—describe “rainy neon street” to find matching tags, blocks and past images, or search visually similar images by picture. **Once indexed, NAI Agent and external Agents also unlock the `studio_search` tool** to retrieve similar gallery works, blocks and rare tags directly. All indexing and inference run strictly on your device. → [Semantic search guide](docs/guide/en/rag.md)
+<a href="docs/images/studio/workshop-play.png"><img src="docs/images/studio/workshop-play.png" alt="Playtesting The Thirteenth Floor with two choices in the security office" width="100%"></a>
 
-### NAI Agent: delegate routine tasks to an AI assistant
+**To play**, open Standard RP in Games. Start with a blank scene, import a character card or write alternate openings. Pick NovelAI or a Pi-powered host and bring in characters and lore. Add a note to a save and branch from it to explore another outcome.
+
+**To write both paths**, connect scenes in the Game workshop and decide what each choice costs or changes. Request backgrounds and character art, choose candidates from the canvas or gallery, and add rain to the soundtrack. Playtests use a separate copy. A new edition applies to new games while existing saves keep their original version.
 
 <table>
   <tr>
-    <td width="62%"><img src="docs/images/readme/en/gen-agent.webp" alt="NAI Agent inside the generation page"></td>
-    <td width="38%"><img src="docs/images/readme/en/agent-approval.webp" alt="Agent approval card"></td>
+    <td width="50%" valign="top"><a href="docs/images/studio/workshop-graph.png"><img src="docs/images/studio/workshop-graph.png" alt="The scene graph and its endings" width="100%"></a><br><sub>The scene graph and its endings</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/studio/workshop-art.png"><img src="docs/images/studio/workshop-art.png" alt="Selecting artwork for the same project" width="100%"></a><br><sub>Selecting artwork for the same project</sub></td>
   </tr>
 </table>
 
-Powered by **Pi 1.9.0**, NAI Agent docks beside the generation or Style Explore workspace using your own configured LLM provider. Chat naturally to rewrite prompts, split temporary blocks, query tags/Wiki/online galleries, batch-organize blocks and gallery folders, assign references or prepare generations:
+Prewritten branches and local rules can run offline. Share a playable package while keeping author notes, designer conversations and personal saves on your machine. Windows also supports [custom project files](tool/game_workshop/README.md) containing executable scripts. Only run projects you trust. [Explore a timeline](docs/images/studio/game-branches.png) · [See another scene](docs/images/studio/game-play.png)
 
-- **Transparent & undoable:** Every edit renders as a diff card, parameter card, character-position minimap or gallery batch card with single or batch undo.
-- **Strict confirmation boundary:** Four permission levels (Read-only, Ask, Auto, Full); **every Agent-initiated generation or cloud image tool requires your manual click on a price card, even at 0 cost or Full permission**.
-- **Prompt Set cards:** Create multi-scene stories, outfit sets or storyboards in one go—edit prompts, character positions and parameters per scene, and click “Generate” on a card to directly confirm a single image.
-- **Extensible & fast on long threads:** Supports Skills, MCP servers, CodeMode and lazy-loaded long conversation history.
+<a id="agents"></a>
 
-→ [NAI Agent guide](docs/guide/en/nai-agent.md)
+## Decide what to delegate
 
-### Local Gallery & Online Gallery
+- Ask the **image assistant** to look up tags, arrange blocks or suggest prompt changes. Review proposed actions under your permission settings.
+- The **writer, researcher and game designer** work in their respective workspaces. Ask for a source passage, a proposed edit or a playable scene. Studio bundles Pi 1.9.0.
+- To connect an **external agent**, copy the [workspace instructions](docs/external-agent-session-2026-11-13.md) from the bridge settings or use the instructions for a single project. Krita has a separate switch. The external bridge can prepare an image draft. You start generation in Studio.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/readme/en/gallery.webp" alt="Local Gallery"></td>
-    <td width="50%"><img src="docs/images/readme/en/online.webp" alt="Online Gallery"></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/gen-agent.webp"><img src="docs/images/readme/en/gen-agent.webp" alt="Image assistant beside the canvas" width="100%"></a><br><sub>Image assistant beside the canvas</sub></td>
+    <td width="50%" valign="top"><a href="docs/images/readme/en/tools-inpaint.webp"><img src="docs/images/readme/en/tools-inpaint.webp" alt="Selecting an area to repaint" width="100%"></a><br><sub>Selecting an area to repaint</sub></td>
   </tr>
 </table>
 
-- **Local Gallery:** Decoupled browse sources and output directory; automatically tracks moved images and preserves categories/favorites. Offers justified timeline, grid and masonry layouts, date scrubber, full-prompt & semantic search, nested collections, slideshow, side-by-side compare, recycle pool and one-click parameter reuse.
-- **Online Gallery:** Alongside native **Codex Atlas**, browse **AI TAG, Danbooru, Safebooru and Gelbooru** with per-page multi-image metadata, rankings, favorited authors, blacklists and one-click send to generation.
+<a id="install"></a>
 
-→ [Gallery guide](docs/guide/en/gallery.md)
+## Download and update
 
-### Reference images, Director Tools, inpainting & upscaling
+Choose a package on [GitHub Releases](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases/latest). The interface is available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/readme/en/tools-inpaint.webp" alt="Inpainting editor"></td>
-    <td width="50%"><img src="docs/images/readme/en/tools-upscale.webp" alt="Upscaling"></td>
-  </tr>
-</table>
+| Platform | Filename ends in | Installation |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | `_Setup.exe` | Recommended. Installs for the current user and creates shortcuts. |
+| Windows 10 / 11 x64 | `_Portable.zip` | Extract to a dedicated folder and run `nai_launcher.exe`. |
+| macOS 13.5+, Apple silicon and Intel | `_macOS_3.0.0_Portable.zip` | Move the app to Applications. Quit and replace it in Finder to update. |
 
-- **Vibe Transfer & V5 Precise Reference:** Manage Vibes and Precise References in dedicated libraries; full V5 Precise Reference support with **Outfit** type, “Include outfit” toggle, 0–5.0 strength, up to 16 active references and independent V4.5/V5 request caching.
-- **Director Tools:** Remove background, declutter, line art, sketch, colorize, emotion fix and local pixel alignment.
-- **Inpainting editor:** Full-screen editor with brush, smart magic wand, selection, clone stamp and layers—click “Apply & Generate” directly when done.
-- **Cloud & local upscaling:** NovelAI cloud 2× upscaling (with accurate 3 MP limit notices), or local GPU upscaling with **Real-ESRGAN, NVIDIA RTX Video and SeedVR2** at zero Anlas cost.
+**Before upgrading**, quit completely, including the Windows tray. Back up external manuscripts, galleries and any `user-data/`, `agent-data/`, `text-agent-data/` and `writing-studio-data/` folders beside the executable. Windows Setup and Portable 2.2.4 or later support in-app updates. Update older portable copies manually, keeping the data folders. Studio backs up older library indexes before migration. Read the [migration notes](CHANGELOG.md#300---2026-12-16) before downgrading.
 
-→ [Image tools guide](docs/guide/en/image-tools.md)
+macOS stores data in Application Support. The app is not notarized by Apple. If macOS blocks the first launch, verify the source and the release SHA-256, then check System Settings → Privacy & Security. Windows may show an unknown publisher warning.
 
-### More features
+**Accounts and costs**  ·  Studio is independent of NovelAI. Guest mode lets you organize files and read locally. Online generation requires your own account or a compatible service and may incur charges. Requests can send prompts, attachments or excerpts to your chosen provider. Review its data policy and the [NovelAI Terms of Service](https://novelai.net/terms).
 
-- **Full NovelAI model range:** V1 through V4.5 and V5 (Full / Curated), multi-character prompts & positioning, transparent backgrounds, real-time Anlas estimates, high-cost warnings and third-party compatible endpoint detection.
-- **Independent resource windows:** Open and pin Local Gallery, Blocks, Vibes and Precise References in separate windows with one-click recall, automatic yield to main-window import dialogs and drag-to-workspace support.
-- **Statistics:** Activity calendar, model breakdown, artist frequency and Anlas usage—click charts to jump straight to that day's images.
-- **Local bridge & external Agents:** Ships with `studio-bridge`, external MCP and Krita integration to read/write drafts, fill parameters and invoke Studio tools/Skills; generations are triggered inside Studio.
-- **Desktop polish:** Unified 80%–150% UI scaling, Windows launch-at-login and legacy directory migration, customizable `F1` shortcuts, five interface languages and light/dark themes.
+<a id="guide"></a>
 
-## Privacy & network
+## Guides and builds
 
-- Account tokens, passwords and LLM API keys are stored in your OS secure storage and used only locally.
-- Network requests occur only when calling NovelAI (or your configured third-party) APIs, using your configured translation/Agent model services, browsing Online Gallery / Codex Atlas, checking for updates, or downloading optional components you explicitly trigger (RAG runtime/models, local upscalers, smart wand model).
-- Semantic search, local upscaling and gallery organization run entirely on your machine.
-- Auto-translation is off by default; optional Danbooru online related tags send only the relevant tags, never full prompts.
+[Quick start](docs/guide/en/quick-start.md) · [Blocks](docs/guide/en/blocks.md) · [Style Explore](docs/guide/en/style-explore.md) · [Translation](docs/guide/en/translation.md) · [Tag Wiki](docs/guide/en/tags-wiki.md) · [Local search](docs/guide/en/rag.md) · [NAI Agent](docs/guide/en/nai-agent.md) · [Canvas](docs/guide/en/canvas.md) · [Gallery](docs/guide/en/gallery.md) · [Image tools](docs/guide/en/image-tools.md) · [FAQ](docs/guide/en/faq.md)
 
-See [FAQ](docs/guide/en/faq.md) for more details.
+Use Git LFS and Flutter 3.47.7 to build from source. Windows also requires Visual Studio 2022 with Desktop development with C++ and NuGet. See the [build and packaging guide](DEVELOPMENT.md) for both platforms.
 
-## Guides
+<sub>These screenshots use Studio 3.0 Flutter components with isolated demo data. Artist names, prompts, balances and agent activity are examples. Writing and game screenshots show the Chinese interface.</sub>
 
-| Guide | What it covers |
-| --- | --- |
-| [Quick start](docs/guide/en/quick-start.md) | Installation, sign-in, first generation, frosted docks & data paths |
-| [Blocks](docs/guide/en/blocks.md) | Temporary blocks, Fixed / Sequential / Random, locking, style blocks & multi-previews |
-| [Style evolution](docs/guide/en/style-explore.md) | Candidate draws, direct breeding, gene pin/exclude, cross-gen draws & saving blocks |
-| [Prompt translation](docs/guide/en/translation.md) | Lightweight translation, auto-follow-up, translation blocks & local glossary |
-| [Tag expansion & Tag Wiki](docs/guide/en/tags-wiki.md) | Autocomplete, Ctrl tag expansion, illustrated mini-Wiki & offline Wiki |
-| [Local semantic search](docs/guide/en/rag.md) | One-click EmbeddingGemma 2 setup, indexing & search by image |
-| [NAI Agent](docs/guide/en/nai-agent.md) | Model setup, permissions & price confirmation, Prompt Set cards, Skills & MCP |
-| [Infinite canvas & visual backdrops](docs/guide/en/canvas.md) | Infinite canvas, frosted docks, 14 real-time worlds & 5 ASCII themes |
-| [Gallery & Codex Atlas](docs/guide/en/gallery.md) | Local Gallery, native Codex Atlas & Tag Relay Dock, online sources |
-| [Image tools](docs/guide/en/image-tools.md) | Vibe & V5 Precise Reference, Director Tools, inpainting & upscaling |
-| [FAQ](docs/guide/en/faq.md) | Unsigned launch tips, backups & migration, Anlas billing, privacy |
+## Credits and license
 
-<details>
-<summary><b>Build from source</b></summary>
+This independent fork started from [Aaalice233/Aaalice_NAI_Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher) (MIT). Thanks to [Miint-Sunny](https://github.com/Miint-Sunny) for macOS support, gallery and generation improvements, and testing. Please [report issues in this fork](https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues).
 
-Windows requires Windows 10/11 x64, Flutter 3.47.7 (see `tool/flutter-sdk.json`), Visual Studio 2022 “Desktop development with C++”, Git LFS and NuGet CLI. For macOS universal builds, see [DEVELOPMENT.md](DEVELOPMENT.md#macos-通用包).
-
-```bash
-git clone https://github.com/z15087716457-stack/W.O.F_NAI_Launcher.git
-cd W.O.F_NAI_Launcher
-git lfs install && git lfs pull
-flutter pub get
-dart run tool/generate.dart
-flutter gen-l10n
-flutter build windows --release --no-tree-shake-icons
-```
-
-Package Windows Setup and Portable builds with `scripts/package_windows_release.ps1`, or macOS universal builds with `scripts/build_macos.sh --release` and `scripts/package_macos_release.sh`. See [DEVELOPMENT.md](DEVELOPMENT.md) and [CHANGELOG.md](CHANGELOG.md).
-
-</details>
-
-## Credits & license
-
-- Forked from [Aaalice233/Aaalice_NAI_Launcher](https://github.com/Aaalice233/Aaalice_NAI_Launcher) (MIT). Thanks to the original author for their open-source work. This fork is independent of upstream; please report issues in this repository.
-- Thanks to contributor [Miint-Sunny](https://github.com/Miint-Sunny) for macOS support, gallery and generation PRs and testing.
-- Style evolution draws algorithmic inspiration from [monineko/PromptCard-Studio](https://github.com/monineko/PromptCard-Studio) (GPL-3.0) with an independent Dart implementation and no copied source code.
-- Native Codex Atlas uses community-maintained QuickTagCloud codex datasets; thanks to all codex curators.
-- NAI Agent is powered by [Pi](https://github.com/earendil-works/pi) (MIT).
-- Released under the [MIT License](LICENSE). Bundled datasets, fonts and components retain their respective licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-UI screenshots in this README are rendered from production widgets using isolated sample data (plus bundled static backdrop thumbnails); example prompts and artist names are fictional.
+Style evolution is an independent Dart implementation inspired by the algorithm in [PromptCard-Studio](https://github.com/monineko/PromptCard-Studio) (GPL-3.0). Thanks to the QuickTagCloud community for the artist guides. The assistants use [Pi](https://github.com/earendil-works/pi) (MIT). Studio is available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for bundled data, fonts and components.
