@@ -5102,6 +5102,18 @@ void main() {
         await click(tester, find.byTooltip('目录'));
         await click(tester, find.text('书签'));
         final drawer = find.byKey(const Key('reading-contents'));
+        void expectNoTocScrim() {
+          final scrims = tester
+              .widgetList<ColoredBox>(
+                find.descendant(
+                  of: find.byType(ReadingView),
+                  matching: find.byType(ColoredBox),
+                ),
+              )
+              .where((box) => box.color.a > 0 && box.color.a < 1);
+          expect(scrims, isEmpty);
+        }
+
         ColorScheme drawerColors() =>
             Theme.of(tester.element(drawer)).colorScheme;
         expect(drawerColors().brightness, Brightness.light);
@@ -5109,6 +5121,7 @@ void main() {
           drawerColors().onSurface,
           Theme.of(tester.element(caption)).colorScheme.onSurface,
         );
+        expectNoTocScrim();
         await shot(tester, 'reading-toc');
         await checkWidths(tester, 'reading-toc');
         for (final (paper, mode) in [
@@ -5125,6 +5138,7 @@ void main() {
             drawerColors().surface,
             Theme.of(tester.element(caption)).colorScheme.surface,
           );
+          expectNoTocScrim();
           expect(library.openBook(work).position, place);
           if (paper == '暖棕') await shot(tester, 'reading-toc-tea');
         }
@@ -5140,6 +5154,73 @@ void main() {
         await click(tester, find.text('重新加入'));
         expect(library.list(WorkKind.book), hasLength(8));
         expect(library.openBook(work).position, place);
+      },
+    );
+
+    testWidgets(
+      'reading TOC omits middle scrim and leaves reading area scrollable',
+      (tester) async {
+        await mount(
+          tester,
+          child: const IntegratedTitleBarShell(
+            deferToRoute: true,
+            child: WorkLibraryWiring(books: true),
+          ),
+        );
+        await click(tester, find.byKey(ValueKey(work.id)));
+        await click(tester, find.text('开始阅读'));
+        await click(tester, find.byTooltip('下一章'));
+        await click(tester, find.byTooltip('目录'));
+        final drawer = find.byKey(const Key('reading-contents'));
+        final surface = find.byKey(const Key('reading-toc-surface'));
+        expect(drawer, findsOneWidget);
+        expect(surface, findsOneWidget);
+        final viewRect = tester.getRect(find.byType(ReadingView));
+        final drawerRect = tester.getRect(drawer);
+        final surfaceRect = tester.getRect(surface);
+        expect(drawerRect.left, viewRect.left);
+        expect(drawerRect.width, 276);
+        expect(drawerRect.top, greaterThan(viewRect.top));
+        expect(drawerRect.bottom, lessThan(viewRect.bottom));
+        expect(drawerRect.height, greaterThan(200));
+        expect(surfaceRect.left, viewRect.left);
+        expect(surfaceRect.width, 276);
+        expect(surfaceRect.top, viewRect.top);
+        expect(surfaceRect.bottom, viewRect.bottom);
+        final scrims = tester
+            .widgetList<ColoredBox>(
+              find.descendant(
+                of: find.byType(ReadingView),
+                matching: find.byType(ColoredBox),
+              ),
+            )
+            .where((box) => box.color.a > 0 && box.color.a < 1);
+        expect(scrims, isEmpty);
+        final pageScroll = find
+            .descendant(
+              of: find.byType(ReadingView),
+              matching: find.byType(SingleChildScrollView),
+            )
+            .first;
+        final controller = tester
+            .widget<SingleChildScrollView>(pageScroll)
+            .controller!;
+        final initialOffset = controller.offset;
+        await tester.dragFrom(viewRect.center, const Offset(0, -240));
+        await tester.pumpAndSettle();
+        expect(controller.offset, greaterThan(initialOffset));
+        expect(drawer, findsOneWidget);
+        tester.view.physicalSize = const Size(1090, 860);
+        await tester.pumpAndSettle();
+        final compactViewRect = tester.getRect(find.byType(ReadingView));
+        final compactSurfaceRect = tester.getRect(surface);
+        expect(compactSurfaceRect.left, compactViewRect.left);
+        expect(compactSurfaceRect.width, 276);
+        expect(compactSurfaceRect.top, compactViewRect.top);
+        expect(compactSurfaceRect.bottom, compactViewRect.bottom);
+        await click(tester, find.byTooltip('目录'));
+        expect(drawer, findsNothing);
+        expect(surface, findsNothing);
       },
     );
 

@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -150,120 +152,114 @@ class _ReadingViewState extends State<ReadingView> {
               entry.$2.title.toLowerCase().contains(keyword),
         )
         .toList();
-    return DecoratedBox(
+    return Column(
       key: const Key('reading-contents'),
-      decoration: BoxDecoration(
-        color: c.panel.withValues(alpha: .56),
-        border: Border(right: BorderSide(color: c.line)),
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Wrap(
-              spacing: 5,
-              children: [
-                UiBtn(
-                  tone: bookmarks ? UiBtnTone.ghost : UiBtnTone.normal,
-                  onTap: () => setState(() => bookmarks = false),
-                  children: [Text(l.wlToc)],
-                ),
-                UiBtn(
-                  tone: bookmarks ? UiBtnTone.normal : UiBtnTone.ghost,
-                  onTap: () => setState(() => bookmarks = true),
-                  children: [Text(l.wlMarks)],
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: UiSearchField(
-              value: query,
-              hint: l.wlFindChapter,
-              hintColor: c.muted,
-              height: 32,
-              debounce: Duration.zero,
-              onChanged: (value) => setState(() => query = value),
-            ),
-          ),
-          if (edition.needsLocation || chapters.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Text(
-                edition.needsLocation ? l.wlLocate : l.wlNoMatch,
-                style: UiText.sans(12, color: c.muted),
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Wrap(
+            spacing: 5,
+            children: [
+              UiBtn(
+                tone: bookmarks ? UiBtnTone.ghost : UiBtnTone.normal,
+                onTap: () => setState(() => bookmarks = false),
+                children: [Text(l.wlToc)],
               ),
+              UiBtn(
+                tone: bookmarks ? UiBtnTone.normal : UiBtnTone.ghost,
+                onTap: () => setState(() => bookmarks = true),
+                children: [Text(l.wlMarks)],
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: UiSearchField(
+            value: query,
+            hint: l.wlFindChapter,
+            hintColor: c.muted,
+            height: 32,
+            debounce: Duration.zero,
+            onChanged: (value) => setState(() => query = value),
+          ),
+        ),
+        if (edition.needsLocation || chapters.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Text(
+              edition.needsLocation ? l.wlLocate : l.wlNoMatch,
+              style: UiText.sans(12, color: c.muted),
             ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: chapters.length,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              itemBuilder: (context, i) {
-                final (n, ch) = chapters[i];
-                return UiPressable(
-                  onTap: () => _go(n, bookmarks ? ch.bookmark : null),
-                  builder: (context, hover) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 10,
-                      horizontal: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(7),
-                      color: n == index
-                          ? c.accent.withValues(alpha: c.dark ? .15 : .105)
-                          : hover
-                          ? c.hover
-                          : null,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
+          ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: chapters.length,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            itemBuilder: (context, i) {
+              final (n, ch) = chapters[i];
+              return UiPressable(
+                onTap: () => _go(n, bookmarks ? ch.bookmark : null),
+                builder: (context, hover) => Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(7),
+                    color: n == index
+                        ? c.accent.withValues(alpha: c.dark ? .15 : .105)
+                        : hover
+                        ? c.hover
+                        : null,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              ch.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: UiText.sans(
+                                13,
+                                color: n == index ? c.accent : c.ink,
+                                weight: n == index
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                            if (bookmarks)
                               Text(
-                                ch.title,
+                                _excerpt(ch),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: UiText.sans(
-                                  13,
-                                  color: n == index ? c.accent : c.ink,
-                                  weight: n == index
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
+                                  11,
+                                  color: c.muted,
+                                  height: 1.5,
                                 ),
                               ),
-                              if (bookmarks)
-                                Text(
-                                  _excerpt(ch),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: UiText.sans(
-                                    11,
-                                    color: c.muted,
-                                    height: 1.5,
-                                  ),
-                                ),
-                            ],
-                          ),
+                          ],
                         ),
-                        if (ch.bookmark != null)
-                          UiGlyph(
-                            readingRibbon,
-                            filled: true,
-                            size: 13,
-                            color: c.accent,
-                          ),
-                      ],
-                    ),
+                      ),
+                      if (ch.bookmark != null)
+                        UiGlyph(
+                          readingRibbon,
+                          filled: true,
+                          size: 13,
+                          color: c.accent,
+                        ),
+                    ],
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -331,12 +327,18 @@ class _ReadingViewState extends State<ReadingView> {
             child: sheet.surface(
               LayoutBuilder(
                 builder: (context, bounds) {
+                  final surfaceUi = context.ui;
                   final caption = WindowChromeScope.activeOf(context)
                       ? WindowChromeScope.heightOf(context)
                       : 8.0;
                   final through =
                       bounds.maxWidth >= 1340 &&
                       MediaQuery.textScalerOf(context).scale(13) <= 16;
+                  final fullRail = bounds.maxWidth >= 540;
+                  final tocRail = showToc && fullRail;
+                  final sideLimit = through
+                      ? (bounds.maxWidth - 708) / 2 - 82
+                      : double.infinity;
                   final footer = Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: 9,
@@ -354,9 +356,9 @@ class _ReadingViewState extends State<ReadingView> {
                             alignment: Alignment.centerLeft,
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
-                                maxWidth: through
-                                    ? (bounds.maxWidth - 708) / 2 - 82
-                                    : double.infinity,
+                                maxWidth: tocRail
+                                    ? min(sideLimit, 216.0)
+                                    : sideLimit,
                               ),
                               child: GestureDetector(
                                 onTap: _toggleToc,
@@ -437,9 +439,9 @@ class _ReadingViewState extends State<ReadingView> {
                                 alignment: Alignment.centerLeft,
                                 child: ConstrainedBox(
                                   constraints: BoxConstraints(
-                                    maxWidth: through
-                                        ? (bounds.maxWidth - 708) / 2 - 82
-                                        : double.infinity,
+                                    maxWidth: tocRail
+                                        ? min(sideLimit, 208.0)
+                                        : sideLimit,
                                   ),
                                   child: Text(
                                     edition.work.title,
@@ -520,169 +522,143 @@ class _ReadingViewState extends State<ReadingView> {
                       ),
                     ],
                   );
-                  return Column(
+                  return CustomMultiChildLayout(
+                    delegate: _ReadingLayoutDelegate(
+                      through: through,
+                      fullRail: fullRail,
+                      tocWidth: 276,
+                    ),
                     children: [
-                      if (!through) controls,
-                      Expanded(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ColoredBox(
-                              color: Colors.transparent,
-                              child: LayoutBuilder(
-                                builder: (context, area) {
-                                  final next = (
-                                    area.maxWidth,
-                                    size,
-                                    index,
-                                    MediaQuery.textScalerOf(
-                                      context,
-                                    ).scale(size.toDouble()),
-                                  );
-                                  if (layout != next) {
-                                    layout = next;
-                                    _restore();
+                      LayoutId(
+                        id: _ReadingSlot.body,
+                        child: ColoredBox(
+                          color: Colors.transparent,
+                          child: LayoutBuilder(
+                            builder: (context, area) {
+                              final next = (
+                                area.maxWidth,
+                                size,
+                                index,
+                                MediaQuery.textScalerOf(
+                                  context,
+                                ).scale(size.toDouble()),
+                              );
+                              if (layout != next) {
+                                layout = next;
+                                _restore();
+                              }
+                              return NotificationListener<ScrollNotification>(
+                                onNotification: (n) {
+                                  if (!repositioning && n.depth == 0) {
+                                    if (n is ScrollUpdateNotification) {
+                                      offset = top >= 0
+                                          ? 0
+                                          : text
+                                                .getPositionForOffset(
+                                                  Offset(0, 8 - top),
+                                                )
+                                                .offset;
+                                    } else if (n is ScrollEndNotification) {
+                                      _save();
+                                    }
                                   }
-                                  return NotificationListener<
-                                    ScrollNotification
-                                  >(
-                                    onNotification: (n) {
-                                      if (!repositioning && n.depth == 0) {
-                                        if (n is ScrollUpdateNotification) {
-                                          offset = top >= 0
-                                              ? 0
-                                              : text
-                                                    .getPositionForOffset(
-                                                      Offset(0, 8 - top),
-                                                    )
-                                                    .offset;
-                                        } else if (n is ScrollEndNotification) {
-                                          _save();
-                                        }
-                                      }
-                                      return false;
-                                    },
-                                    child: SingleChildScrollView(
-                                      key: viewport,
-                                      controller: scroll,
-                                      primary: false,
-                                      padding: EdgeInsets.fromLTRB(
-                                        28,
-                                        48 + (through ? caption + 48 : 0),
-                                        28,
-                                        48,
-                                      ),
-                                      child: Center(
-                                        child: ConstrainedBox(
-                                          constraints: const BoxConstraints(
-                                            maxWidth: 708,
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              Text(
-                                                '${l.wsChapterNumber(index + 1)}   /   ${l.writing_chapters('${edition.chapters.length}')}',
-                                                style: UiText.sans(
-                                                  12,
-                                                  weight: FontWeight.w600,
-                                                  color: binding,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 14),
-                                              Text(
-                                                chapter.title,
-                                                style: literaryType(29, ink),
-                                              ),
-                                              const SizedBox(height: 30),
-                                              SelectionArea(
-                                                child: Builder(
-                                                  builder: (ctx) => RichText(
-                                                    key: paragraph,
-                                                    selectionRegistrar:
-                                                        SelectionContainer.maybeOf(
-                                                          ctx,
-                                                        ),
-                                                    selectionColor: sheet.accent
-                                                        .withValues(alpha: .28),
-                                                    textScaler:
-                                                        MediaQuery.textScalerOf(
-                                                          ctx,
-                                                        ),
-                                                    text: TextSpan(
-                                                      text: body,
-                                                      style:
-                                                          literaryType(
-                                                            size.toDouble(),
-                                                            ink,
-                                                          ).copyWith(
-                                                            fontWeight:
-                                                                FontWeight.w400,
-                                                            height: 1.94,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(height: 52),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
+                                  return false;
                                 },
-                              ),
-                            ),
-                            if (through)
-                              Positioned(
-                                top: 0,
-                                left: 0,
-                                right: 0,
-                                child: controls,
-                              ),
-                            if (through)
-                              Positioned(
-                                left: 0,
-                                bottom: 0,
-                                right: 0,
-                                child: footer,
-                              ),
-                            if (showToc)
-                              Positioned.fill(
-                                bottom: through ? 48 : 0,
-                                top: through ? caption + 48 : 0,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    Positioned.fill(
-                                      child: GestureDetector(
-                                        onTap: back,
-                                        child: ColoredBox(
-                                          color: sheet.dark
-                                              ? Colors.black26
-                                              : sheet.ink.withValues(
-                                                  alpha: .13,
+                                child: SingleChildScrollView(
+                                  key: viewport,
+                                  controller: scroll,
+                                  primary: false,
+                                  padding: EdgeInsets.fromLTRB(
+                                    28,
+                                    48 + (through ? caption + 48 : 0),
+                                    28,
+                                    48,
+                                  ),
+                                  child: Center(
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 708,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Text(
+                                            '${l.wsChapterNumber(index + 1)}   /   ${l.writing_chapters('${edition.chapters.length}')}',
+                                            style: UiText.sans(
+                                              12,
+                                              weight: FontWeight.w600,
+                                              color: binding,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          Text(
+                                            chapter.title,
+                                            style: literaryType(29, ink),
+                                          ),
+                                          const SizedBox(height: 30),
+                                          SelectionArea(
+                                            child: Builder(
+                                              builder: (ctx) => RichText(
+                                                key: paragraph,
+                                                selectionRegistrar:
+                                                    SelectionContainer.maybeOf(
+                                                      ctx,
+                                                    ),
+                                                selectionColor: sheet.accent
+                                                    .withValues(alpha: .28),
+                                                textScaler:
+                                                    MediaQuery.textScalerOf(
+                                                      ctx,
+                                                    ),
+                                                text: TextSpan(
+                                                  text: body,
+                                                  style:
+                                                      literaryType(
+                                                        size.toDouble(),
+                                                        ink,
+                                                      ).copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w400,
+                                                        height: 1.94,
+                                                      ),
                                                 ),
-                                        ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 52),
+                                        ],
                                       ),
                                     ),
-                                    Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: SizedBox(
-                                        width: 276,
-                                        child: sheet.surface(
-                                          Builder(builder: _contents),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                          ],
+                              );
+                            },
+                          ),
                         ),
                       ),
-                      if (!through) footer,
+                      if (showToc)
+                        LayoutId(
+                          id: _ReadingSlot.tocSurface,
+                          child: sheet.surface(
+                            DecoratedBox(
+                              key: const Key('reading-toc-surface'),
+                              decoration: BoxDecoration(
+                                color: surfaceUi.panel.withValues(alpha: .56),
+                                border: Border(
+                                  right: BorderSide(color: surfaceUi.line),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (showToc)
+                        LayoutId(
+                          id: _ReadingSlot.tocBody,
+                          child: Builder(builder: _contents),
+                        ),
+                      LayoutId(id: _ReadingSlot.header, child: controls),
+                      LayoutId(id: _ReadingSlot.footer, child: footer),
                     ],
                   );
                 },
@@ -693,4 +669,74 @@ class _ReadingViewState extends State<ReadingView> {
       ),
     );
   }
+}
+
+enum _ReadingSlot { body, tocSurface, tocBody, header, footer }
+
+class _ReadingLayoutDelegate extends MultiChildLayoutDelegate {
+  _ReadingLayoutDelegate({
+    required this.through,
+    required this.fullRail,
+    required this.tocWidth,
+  });
+
+  final bool through;
+  final bool fullRail;
+  final double tocWidth;
+
+  @override
+  void performLayout(Size size) {
+    final headerSize = layoutChild(
+      _ReadingSlot.header,
+      BoxConstraints.tightFor(width: size.width),
+    );
+    positionChild(_ReadingSlot.header, Offset.zero);
+
+    final footerSize = layoutChild(
+      _ReadingSlot.footer,
+      BoxConstraints.tightFor(width: size.width),
+    );
+    final footerTop = (size.height - footerSize.height).clamp(0.0, size.height);
+    positionChild(_ReadingSlot.footer, Offset(0, footerTop));
+
+    final middleHeight = (footerTop - headerSize.height).clamp(
+      0.0,
+      size.height,
+    );
+    if (through) {
+      layoutChild(_ReadingSlot.body, BoxConstraints.tight(size));
+      positionChild(_ReadingSlot.body, Offset.zero);
+    } else {
+      layoutChild(
+        _ReadingSlot.body,
+        BoxConstraints.tight(Size(size.width, middleHeight)),
+      );
+      positionChild(_ReadingSlot.body, Offset(0, headerSize.height));
+    }
+
+    if (hasChild(_ReadingSlot.tocSurface)) {
+      final railWidth = tocWidth.clamp(0.0, size.width);
+      final surfaceTop = fullRail ? 0.0 : headerSize.height;
+      final surfaceHeight = fullRail ? size.height : middleHeight;
+      layoutChild(
+        _ReadingSlot.tocSurface,
+        BoxConstraints.tight(Size(railWidth, surfaceHeight)),
+      );
+      positionChild(_ReadingSlot.tocSurface, Offset(0, surfaceTop));
+    }
+    if (hasChild(_ReadingSlot.tocBody)) {
+      final railWidth = tocWidth.clamp(0.0, size.width);
+      layoutChild(
+        _ReadingSlot.tocBody,
+        BoxConstraints.tight(Size(railWidth, middleHeight)),
+      );
+      positionChild(_ReadingSlot.tocBody, Offset(0, headerSize.height));
+    }
+  }
+
+  @override
+  bool shouldRelayout(_ReadingLayoutDelegate oldDelegate) =>
+      through != oldDelegate.through ||
+      fullRail != oldDelegate.fullRail ||
+      tocWidth != oldDelegate.tocWidth;
 }
