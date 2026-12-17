@@ -66,6 +66,7 @@ import 'package:nai_launcher/presentation/providers/writing_studio/writing_studi
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/creation_statistics/creation_view.dart';
 import 'package:nai_launcher/presentation/ui/work_library/reading_view.dart';
+import 'package:nai_launcher/presentation/ui/viewer/viewer_filmstrip.dart';
 import 'package:nai_launcher/presentation/ui/work_library/jacket.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/wiring/game_program_viewport.dart';
@@ -3653,12 +3654,24 @@ void main() {
     expect(file.readAsStringSync(), '外部修改');
     await click(tester, find.text('另存副本'));
     expect(File('${root.path}/故事 (2).md').readAsStringSync(), '桌面修改');
+    // Both strips read file headers independently of the image cache. Finish
+    // each read before dismissing its viewer and deleting the test files.
+    Future<void> waitForStrip() => waitFor(tester, () {
+      final strip = tester
+          .widgetList<ViewerFilmstrip>(find.byType(ViewerFilmstrip))
+          .last;
+      final photos = strip.photos!;
+      return photos.length == 3 &&
+          photos.every((p) => p.width > 0 && p.height > 0);
+    });
     await click(tester, find.text('view1.jpg'));
+    await waitForStrip();
     await shot(tester, 'rc5-photos');
     expect(find.byKey(const Key('viewer-filmstrip')), findsOneWidget);
     await click(tester, find.byKey(const Key('workshop-expand-image')));
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
+    await waitForStrip();
     await shot(tester, 'rc5-zoom');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
