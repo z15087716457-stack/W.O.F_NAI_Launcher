@@ -18018,7 +18018,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelService_retryHelp.
   ///
   /// In en, this message translates to:
-  /// **'Retry when the connection fails or the service is busy'**
+  /// **'Auto allows up to 5 reconnects for sidebar agents and 1 retry for other requests.'**
   String get modelService_retryHelp;
 
   /// No description provided for @modelService_searchModelId.
@@ -40608,6 +40608,18 @@ abstract class AppLocalizations {
   /// **'Show fewer steps'**
   String get ag_stepsCollapse;
 
+  /// No description provided for @ag_reconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting…'**
+  String get ag_reconnecting;
+
+  /// No description provided for @ag_retryNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry now'**
+  String get ag_retryNow;
+
   /// No description provided for @ag_requestRetrying.
   ///
   /// In en, this message translates to:
@@ -40731,8 +40743,14 @@ abstract class AppLocalizations {
   /// No description provided for @mp_retryHelp.
   ///
   /// In en, this message translates to:
-  /// **'Retry on connection errors or when busy'**
+  /// **'Auto allows up to 5 reconnects for sidebar agents and 1 retry for other requests.'**
   String get mp_retryHelp;
+
+  /// No description provided for @mp_retryAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get mp_retryAuto;
 
   /// No description provided for @mp_retryOff.
   ///
@@ -41265,7 +41283,7 @@ abstract class AppLocalizations {
   /// No description provided for @mp_retryRange.
   ///
   /// In en, this message translates to:
-  /// **'Retries must be between 0 and 3.'**
+  /// **'Retries must be between 0 and 5.'**
   String get mp_retryRange;
 
   /// No description provided for @mp_catalogCacheFailed.

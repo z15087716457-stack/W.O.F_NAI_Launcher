@@ -1080,12 +1080,22 @@ class _RequestStrip extends StatelessWidget {
             ProviderField(
               label: l.mp_retry,
               help: l.mp_retryHelp,
-              child: UiSeg<int>(
+              child: UiSeg<int?>(
                 key: const Key('mp-retry'),
-                values: const [0, 1, 2, 3],
+                values: [
+                  null,
+                  for (var i = 0; i <= ProviderSettings.retryMax; i++) i,
+                ],
                 selected: s.retryAttempts,
-                labelOf: (v) => v == 0 ? l.mp_retryOff : '$v',
-                onChanged: (v) => edit((x) => x.copyWith(retryAttempts: v)),
+                labelOf: (v) => switch (v) {
+                  null => l.mp_retryAuto,
+                  0 => l.mp_retryOff,
+                  _ => '$v',
+                },
+                onChanged: (v) => edit(
+                  (x) =>
+                      x.copyWith(retryAttempts: v, automaticRetry: v == null),
+                ),
               ),
             ),
           ],

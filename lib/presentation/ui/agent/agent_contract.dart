@@ -47,7 +47,7 @@ class AgentViewData {
     this.memory,
     this.draft,
     this.status = AgentRunStatus.idle,
-    this.retrying = false,
+    this.retryProgress,
     this.error,
     this.notices = const [],
     this.initError,
@@ -131,7 +131,7 @@ class AgentViewData {
   final AgentDraftSummary? draft;
 
   final AgentRunStatus status;
-  final bool retrying;
+  final ({int attempt, int limit, int? waitId})? retryProgress;
 
   /// 当前聊天的错误句子（控制器已本地化），或「上次任务已中断」；null = 无。
   final String? error;
@@ -1519,6 +1519,7 @@ class AgentActions {
     required this.onComposerChanged,
     required this.onSend,
     required this.onStop,
+    this.onRetryNow,
     required this.onPickImages,
     required this.onAttachCanvas,
     required this.onAttachImage,
@@ -1611,6 +1612,7 @@ class AgentActions {
   /// 发送；运行中 [steer] = 作为引导插入，否则排队。
   final Future<bool> Function({required bool steer}) onSend;
   final Future<bool> Function() onStop;
+  final Future<bool> Function(int waitId)? onRetryNow;
 
   /// 选文件添加图片（转接层开文件选择器）。
   final Future<bool> Function() onPickImages;

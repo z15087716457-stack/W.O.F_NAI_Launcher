@@ -9657,7 +9657,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get modelService_retry => '失敗時の再試行';
 
   @override
-  String get modelService_retryHelp => '接続の失敗時やサービスの混雑時に再試行します';
+  String get modelService_retryHelp =>
+      '自動ではサイドバーのエージェントが接続に失敗した場合は最大5回、その他のリクエストは1回再試行します。';
 
   @override
   String get modelService_searchModelId => 'モデル ID を検索…';
@@ -22251,6 +22252,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ag_stepsCollapse => '手順を折りたたむ';
 
   @override
+  String get ag_reconnecting => '再接続中…';
+
+  @override
+  String get ag_retryNow => '今すぐ再試行';
+
+  @override
   String get ag_requestRetrying => 'リクエストを再試行中…';
 
   @override
@@ -22313,7 +22320,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mp_retry => '再試行';
 
   @override
-  String get mp_retryHelp => '接続失敗や混雑時に再試行';
+  String get mp_retryHelp =>
+      '自動ではサイドバーのエージェントが接続に失敗した場合は最大5回、その他のリクエストは1回再試行します。';
+
+  @override
+  String get mp_retryAuto => '自動';
 
   @override
   String get mp_retryOff => 'オフ';
@@ -22596,7 +22607,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mp_duplicateKey => 'リクエストのフィールド名が重複しています。';
 
   @override
-  String get mp_retryRange => '再試行回数は 0～3 回にしてください。';
+  String get mp_retryRange => '再試行回数は 0～5 回にしてください。';
 
   @override
   String get mp_catalogCacheFailed => 'モデル一覧のキャッシュを保存できませんでした。';

@@ -127,21 +127,39 @@ void main() {
     expect(find.byKey(const Key('mp-dock')), findsNothing);
   });
 
+  testWidgets('重试次数区分自动、手动一次和关闭', (t) async {
+    final rec = await pumpProviders(t);
+    await t.tap(find.byKey(const Key('mp-advanced')));
+    await t.pumpAndSettle();
+    for (final (label, expected) in [('1', 1), ('关', 0), ('自动', null)]) {
+      await t.tap(
+        find.descendant(
+          of: find.byKey(const Key('mp-retry')),
+          matching: find.text(label),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('dock-保存')));
+      await t.pumpAndSettle();
+      expect(rec.lastSaved!.retryAttempts, expected);
+    }
+  });
+
   testWidgets('保存：传 base / edited，成功后草稿清掉', (t) async {
     final rec = await pumpProviders(t);
     await t.tap(find.byKey(const Key('mp-advanced')));
     await t.pumpAndSettle();
     await t.tap(
       find.descendant(
-              of: find.byKey(const Key('mp-retry')),
-              matching: find.text('3'),
-            ),
+        of: find.byKey(const Key('mp-retry')),
+        matching: find.text('5'),
+      ),
     );
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('dock-保存')));
     await t.pumpAndSettle();
     expect(rec.has('save:ds'), isTrue);
-    expect(rec.lastSaved!.retryAttempts, 3);
+    expect(rec.lastSaved!.retryAttempts, 5);
     expect(rec.lastKey, isNull);
     expect(find.byKey(const Key('mp-dock')), findsNothing);
   });

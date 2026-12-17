@@ -21,6 +21,7 @@ AgentViewData _view(
   List<AgentBlock> blocks, {
   AgentTurnSummary? summary,
   bool live = false,
+  ({int attempt, int limit, int? waitId})? retryProgress,
   bool regenerate = true,
 }) {
   final b = AgentFixture.view(AgentScene.compose);
@@ -60,6 +61,7 @@ AgentViewData _view(
     mentions: b.mentions,
     skills: b.skills,
     status: live ? AgentRunStatus.working : AgentRunStatus.idle,
+    retryProgress: retryProgress,
   );
 }
 
@@ -80,6 +82,68 @@ String _plain(List<AgentDiffSegment?> w) => w.map((s) => s?.text ?? '…').join(
 void main() {
   setUpAll(loadStudioCaptureFonts);
   setUp(AgentAppear.reset);
+
+  testWidgets('重连次数只在当前重试期间展示', (t) async {
+    // Retry progress refreshes the thread independently of the composer.
+    final rec = AgentRecorder();
+    final actions = AgentFixture.actions(
+      record: (name, [arg]) => rec.calls.add((name, arg)),
+    );
+    for (final dark in [false, true]) {
+      for (final attempt in [1, 5, 0]) {
+        rec.calls.clear();
+        await pumpAgent(
+          t,
+          actions: actions,
+          width: 320,
+          height: 600,
+          dark: dark,
+          data: _view(
+            const [],
+            live: true,
+            retryProgress: attempt == 0
+                ? null
+                : (
+                    attempt: attempt,
+                    limit: 5,
+                    waitId: attempt == 5 ? 17 : null,
+                  ),
+          ),
+        );
+        await t.pump(const Duration(milliseconds: 350));
+        if (attempt == 0) {
+          expect(find.text('5/5'), findsNothing);
+        } else {
+          expect(find.text('$attempt/5'), findsOneWidget);
+        }
+        final retryNow = find.byKey(const Key('agent-retry-now'));
+        expect(retryNow, attempt == 5 ? findsOneWidget : findsNothing);
+        expect(t.takeException(), isNull);
+        final out = Platform.environment['NAI_RETRY_CAPTURE'];
+        if (out != null && attempt == 5) {
+          await t.runAsync(() async {
+            final boundary = t.renderObject<RenderRepaintBoundary>(
+              find.byKey(const Key('agent-capture')),
+            );
+            final pixels = await boundary.toImage();
+            final png = await pixels.toByteData(format: ui.ImageByteFormat.png);
+            pixels.dispose();
+            await File(
+              '$out/retry-$dark.png',
+            ).writeAsBytes(png!.buffer.asUint8List());
+          });
+        }
+        if (attempt == 5) {
+          await t.tap(retryNow);
+          await t.pump();
+          expect(rec.last('retryNow'), 17);
+          await t.tap(find.byKey(const Key('agent-stop')));
+          await t.pump();
+          expect(rec.names, contains('stop'));
+        }
+      }
+    }
+  });
 
   group('提示词改动窗口', () {
     List<AgentDiffSegment> prompt(int n, Map<int, AgentDiffKind> marks) => [

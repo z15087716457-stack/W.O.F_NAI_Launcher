@@ -9965,7 +9965,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelService_retryHelp =>
-      'Retry when the connection fails or the service is busy';
+      'Auto allows up to 5 reconnects for sidebar agents and 1 retry for other requests.';
 
   @override
   String get modelService_searchModelId => 'Search model IDs…';
@@ -23042,6 +23042,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ag_stepsCollapse => 'Show fewer steps';
 
   @override
+  String get ag_reconnecting => 'Reconnecting…';
+
+  @override
+  String get ag_retryNow => 'Retry now';
+
+  @override
   String get ag_requestRetrying => 'Retrying request…';
 
   @override
@@ -23104,7 +23110,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mp_retry => 'Retries';
 
   @override
-  String get mp_retryHelp => 'Retry on connection errors or when busy';
+  String get mp_retryHelp =>
+      'Auto allows up to 5 reconnects for sidebar agents and 1 retry for other requests.';
+
+  @override
+  String get mp_retryAuto => 'Auto';
 
   @override
   String get mp_retryOff => 'Off';
@@ -23393,7 +23403,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mp_duplicateKey => 'Duplicate request field name.';
 
   @override
-  String get mp_retryRange => 'Retries must be between 0 and 3.';
+  String get mp_retryRange => 'Retries must be between 0 and 5.';
 
   @override
   String get mp_catalogCacheFailed => 'Could not save the model catalog cache.';

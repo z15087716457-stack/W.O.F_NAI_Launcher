@@ -9531,7 +9531,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelService_retry => '失败重试';
 
   @override
-  String get modelService_retryHelp => '连接失败或服务繁忙时重试';
+  String get modelService_retryHelp =>
+      '自动模式下，侧栏 Agent 建连失败最多重连 5 次，其他请求重试 1 次。';
 
   @override
   String get modelService_searchModelId => '搜索模型 ID…';
@@ -22036,6 +22037,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ag_stepsCollapse => '收起早先步骤';
 
   @override
+  String get ag_reconnecting => '正在重新连接…';
+
+  @override
+  String get ag_retryNow => '立即重试';
+
+  @override
   String get ag_requestRetrying => '正在重试请求…';
 
   @override
@@ -22098,7 +22105,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mp_retry => '失败重试';
 
   @override
-  String get mp_retryHelp => '连接失败或服务繁忙时重试';
+  String get mp_retryHelp => '自动模式下，侧栏 Agent 建连失败最多重连 5 次，其他请求重试 1 次。';
+
+  @override
+  String get mp_retryAuto => '自动';
 
   @override
   String get mp_retryOff => '关';
@@ -22381,7 +22391,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mp_duplicateKey => '请求字段名称重复。';
 
   @override
-  String get mp_retryRange => '失败重试次数必须为 0–3 次。';
+  String get mp_retryRange => '失败重试次数必须为 0–5 次。';
 
   @override
   String get mp_catalogCacheFailed => '无法保存模型目录缓存。';
@@ -35123,7 +35133,8 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get modelService_retry => '失敗重試';
 
   @override
-  String get modelService_retryHelp => '連線失敗或服務繁忙時重試';
+  String get modelService_retryHelp =>
+      '自動模式下，側欄 Agent 建連失敗最多重連 5 次，其他請求重試 1 次。';
 
   @override
   String get modelService_searchModelId => '搜尋模型 ID…';
@@ -47628,6 +47639,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get ag_stepsCollapse => '收起早先步驟';
 
   @override
+  String get ag_reconnecting => '正在重新連線…';
+
+  @override
+  String get ag_retryNow => '立即重試';
+
+  @override
   String get ag_requestRetrying => '正在重試請求…';
 
   @override
@@ -47690,7 +47707,10 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get mp_retry => '失敗重試';
 
   @override
-  String get mp_retryHelp => '連線失敗或服務繁忙時重試';
+  String get mp_retryHelp => '自動模式下，側欄 Agent 建連失敗最多重連 5 次，其他請求重試 1 次。';
+
+  @override
+  String get mp_retryAuto => '自動';
 
   @override
   String get mp_retryOff => '關';
@@ -47973,7 +47993,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get mp_duplicateKey => '請求欄位名稱重複。';
 
   @override
-  String get mp_retryRange => '失敗重試次數必須為 0–3 次。';
+  String get mp_retryRange => '失敗重試次數必須為 0–5 次。';
 
   @override
   String get mp_catalogCacheFailed => '無法儲存模型目錄快取。';

@@ -240,8 +240,8 @@ class ServiceRetrySegments extends StatelessWidget {
     this.enabled = true,
   });
 
-  final int value;
-  final ValueChanged<int> onChanged;
+  final int? value;
+  final ValueChanged<int?> onChanged;
   final bool enabled;
 
   @override
@@ -255,7 +255,7 @@ class ServiceRetrySegments extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (var i = 0; i <= 3; i++)
+          for (final i in const <int?>[null, 0, 1, 2, 3, 4, 5])
             Expanded(
               child: Semantics(
                 selected: value == i,
@@ -265,7 +265,7 @@ class ServiceRetrySegments extends StatelessWidget {
                   style: TextButton.styleFrom(
                     minimumSize: const Size(0, 28),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
+                      horizontal: 1,
                       vertical: 6,
                     ),
                     foregroundColor: value == i
@@ -284,11 +284,11 @@ class ServiceRetrySegments extends StatelessWidget {
                     visualDensity: VisualDensity.standard,
                     textStyle: theme.textTheme.bodyMedium,
                   ),
-                  child: Text(
-                    i == 0
-                        ? context.l10n.modelControls_retryOff
-                        : context.l10n.modelControls_retryTimes(i),
-                  ),
+                  child: Text(switch (i) {
+                    null => context.l10n.mp_retryAuto,
+                    0 => context.l10n.modelControls_retryOff,
+                    _ => context.l10n.modelControls_retryTimes(i),
+                  }),
                 ),
               ),
             ),

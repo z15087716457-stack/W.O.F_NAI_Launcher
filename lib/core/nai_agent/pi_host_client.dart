@@ -235,6 +235,11 @@ class PiHostClient {
     if (steer) 'behavior': 'steer',
   });
 
+  /// Releases just this pending delay. Pi still owns the in-flight prompt.
+  Future<void> retryNow(int retryId) async {
+    await _request({'type': 'retry_now', 'retryId': retryId});
+  }
+
   Future<void> abort() async {
     for (final token in _tools.values) {
       token.cancel();

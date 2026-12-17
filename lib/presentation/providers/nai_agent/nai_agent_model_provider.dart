@@ -167,7 +167,13 @@ NaiAgentModelConnection mapNaiAgentModel(
         'max' => nativeProvider != null ? 'max' : 'xhigh',
         _ => 'off',
       },
-      'retryAttempts': effectiveProvider.retryAttempts.clamp(0, 5),
+      'retryAttempts': effectiveProvider.retryAttempts.clamp(
+        0,
+        ProviderConfig.maxRetryAttempts,
+      ),
+      'connectionRetries':
+          (effectiveProvider.retryOverride ?? ProviderConfig.maxRetryAttempts)
+              .clamp(0, ProviderConfig.maxRetryAttempts),
       'maxConcurrentRequests': effectiveProvider.maxConcurrentRequests.clamp(
         1,
         20,

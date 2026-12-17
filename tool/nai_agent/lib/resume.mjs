@@ -1,3 +1,5 @@
+import { retryDelayMs } from '@earendil-works/pi-ai/utils/retry';
+
 /**
  * Breakpoint-exact resume helpers for Pi AgentSession runs.
  *
@@ -149,4 +151,75 @@ export async function continueSessionRun(session) {
     session._flushPendingCustomMessages();
     await session._emitAgentSettled();
   }
+}
+
+// Pi 1.9 reports transport errors on the assistant message. Do not extend
+// retries for an HTTP response, a partial stream, or a generic connection reset.
+export function failedBeforeConnect(message) {
+  if (message?.stopReason !== 'error' || message.content?.length !== 0) return false;
+  const detail = message.errorMessage ?? '';
+  if (!/^(?:Request timed out|Connection error|fetch failed)\b/i.test(detail)) return false;
+  return /\bUND_ERR_CONNECT_TIMEOUT\b|before secure TLS connection was established\b|\bconnect (?:ETIMEDOUT|ECONNREFUSED)\b|\bgetaddrinfo EAI_AGAIN\b/i.test(detail);
+}
+
+// Pi still decides whether to retry, omits failed messages and counts attempts.
+// Its sleep can only be aborted (ending the run). For connection failures only,
+// move that one wait ahead of the request permit so "retry now" can release it.
+export function bindConnectionRecovery(session, { connectionRetries, onWaitEnd } = {}) {
+  const settings = session.settingsManager;
+  const base = settings.getRetrySettings();
+  if (!base.enabled || !base.maxRetries) return;
+  const fallback = base.maxRetries === 1 ? 5 : base.maxRetries;
+  const limit = Math.max(0, Math.min(5, Number.isInteger(connectionRetries) ? connectionRetries : fallback));
+  let consecutive = true, overridden = false, sequence = 0, pending;
+  function override(value) {
+    if (overridden === value) return;
+    overridden = value;
+    settings.applyOverrides({ retry: value
+      ? { maxRetries: limit, baseDelayMs: 0 }
+      : { maxRetries: base.maxRetries, baseDelayMs: base.baseDelayMs } });
+  }
+  function release(id) {
+    if (!pending || id !== pending.id) return false;
+    const wait = pending;
+    pending = undefined;
+    clearTimeout(wait.timer);
+    wait.resolve();
+    onWaitEnd?.(id);
+    return true;
+  }
+  session.subscribe(event => {
+    if (event.type === 'message_end' && event.message.role === 'assistant') {
+      if (event.message.stopReason === 'error') {
+        consecutive = consecutive && failedBeforeConnect(event.message);
+        override(consecutive);
+        return;
+      }
+    } else if (event.type === 'auto_retry_start' && overridden) {
+      override(false);
+      const delayMs = retryDelayMs({ baseDelayMs: 1000, maxAgentDelayMs: 8000 }, event.attempt);
+      const id = ++sequence;
+      const { promise, resolve } = Promise.withResolvers();
+      pending = { id, delayMs, promise, resolve, timer: setTimeout(release, delayMs, id) };
+      return;
+    } else if (event.type !== 'agent_settled' && event.type !== 'auto_retry_end') {
+      return;
+    }
+    if (pending) release(pending.id);
+    override(false);
+    consecutive = true;
+  });
+  return {
+    get wait() { return pending && { retryId: pending.id, delayMs: pending.delayMs }; },
+    retryNow: release,
+    async beforeRequest(signal) {
+      if (!pending) return;
+      const { id, promise } = pending;
+      const cancel = () => release(id);
+      signal?.addEventListener('abort', cancel, { once: true });
+      if (signal?.aborted) cancel();
+      try { await promise; } finally { signal?.removeEventListener('abort', cancel); }
+      signal?.throwIfAborted();
+    },
+  };
 }

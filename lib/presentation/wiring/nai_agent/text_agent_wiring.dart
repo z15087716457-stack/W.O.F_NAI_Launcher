@@ -850,7 +850,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
           : r?.running == true
           ? AgentRunStatus.working
           : AgentRunStatus.idle,
-      retrying: r?.retrying ?? false,
+      retryProgress: r?.retryProgress,
       runLimit: r?.runLimitHit,
       error: r?.runLimitHit != null
           ? null
@@ -1065,6 +1065,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       },
       onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
       onStop: () => _run(c.stop),
+      onRetryNow: r == null ? null : (id) => _run(() => c.retryNow(r, id)),
       onPickImages: _pickTextAgentImages,
       onAttachCanvas: () async => false,
       onAttachImage: (_) async => false,

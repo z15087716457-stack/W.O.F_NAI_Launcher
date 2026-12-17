@@ -207,7 +207,7 @@ class ProviderSettings {
     required this.protocolId,
     this.timeoutSeconds = 120,
     this.maxConcurrency = 5,
-    this.retryAttempts = 1,
+    this.retryAttempts,
     this.headers = const [],
     this.models = const [],
   });
@@ -224,8 +224,8 @@ class ProviderSettings {
   /// 最大并发 1–20（[concurrencyRange]）。
   final int maxConcurrency;
 
-  /// 失败重试 0–3 次；0 = 关闭。
-  final int retryAttempts;
+  /// null 为自动，0 为关闭，手动上限为 1–5 次。
+  final int? retryAttempts;
 
   /// 服务商级自定义请求头（`ProviderConfig.requestHeaders`，存安全存储）。
   final List<ProviderKeyValue> headers;
@@ -235,7 +235,7 @@ class ProviderSettings {
 
   static const timeoutRange = (min: 10, max: 600);
   static const concurrencyRange = (min: 1, max: 20);
-  static const retryMax = 3;
+  static const retryMax = 5;
 
   ProviderModelSettings? model(String id) =>
       models.where((m) => m.id == id).firstOrNull;
@@ -247,6 +247,7 @@ class ProviderSettings {
     int? timeoutSeconds,
     int? maxConcurrency,
     int? retryAttempts,
+    bool automaticRetry = false,
     List<ProviderKeyValue>? headers,
     List<ProviderModelSettings>? models,
   }) => ProviderSettings(
@@ -255,7 +256,7 @@ class ProviderSettings {
     protocolId: protocolId ?? this.protocolId,
     timeoutSeconds: timeoutSeconds ?? this.timeoutSeconds,
     maxConcurrency: maxConcurrency ?? this.maxConcurrency,
-    retryAttempts: retryAttempts ?? this.retryAttempts,
+    retryAttempts: automaticRetry ? null : retryAttempts ?? this.retryAttempts,
     headers: headers ?? this.headers,
     models: models ?? this.models,
   );

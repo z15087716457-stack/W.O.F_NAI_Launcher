@@ -18,7 +18,7 @@ ProviderSettings projectProviderSettings(
   protocolId: provider.protocol.name,
   timeoutSeconds: provider.timeoutSeconds,
   maxConcurrency: provider.maxConcurrentRequests,
-  retryAttempts: provider.retryAttempts,
+  retryAttempts: provider.retryOverride,
   headers: [for (final e in headers.entries) ProviderKeyValue(e.key, e.value)],
   models: [
     for (final m in models)
@@ -101,6 +101,7 @@ ProviderConfig mergeProviderSettings(
   timeoutSeconds: edited.timeoutSeconds,
   maxConcurrentRequests: edited.maxConcurrency,
   retryAttempts: edited.retryAttempts,
+  automaticRetry: edited.retryAttempts == null,
   requestHeaders: providerHeaders(edited.headers),
 );
 
@@ -189,7 +190,7 @@ void validateProviderDraft(ProviderConfig p, List<ModelConfig> models) {
       ? l.modelService_timeoutRange
       : p.maxConcurrentRequests < 1 || p.maxConcurrentRequests > 20
       ? l.modelService_concurrencyRange
-      : p.retryAttempts < 0 || p.retryAttempts > 3
+      : p.retryAttempts < 0 || p.retryAttempts > ProviderConfig.maxRetryAttempts
       ? l.mp_retryRange
       : p.name.isEmpty
       ? l.modelService_nameRequired

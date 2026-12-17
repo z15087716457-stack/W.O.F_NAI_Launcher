@@ -162,13 +162,15 @@ class AgentChatRuntime {
       executingTools.clear();
     }
     if (!value) {
-      retrying = false;
+      retryProgress = null;
       _pendingAssistantError = null;
     }
     _running = value;
   }
 
-  bool starting = false, waitingForSlot = false, retrying = false;
+  bool starting = false, waitingForSlot = false;
+  ({int attempt, int limit, int? waitId})? retryProgress;
+  bool get retrying => retryProgress != null;
   Map<String, dynamic>? _pendingAssistantError;
   AgentStreamPhase streamPhase = AgentStreamPhase.thinking;
   final Map<String, Map<String, dynamic>> executingTools = {};
@@ -2105,6 +2107,20 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     }
   }
 
+  Future<void> retryNow(AgentChatRuntime runtime, int waitId) async {
+    final progress = runtime.retryProgress;
+    if (runtime != selected || !runtime.running || progress?.waitId != waitId) {
+      return;
+    }
+    runtime.retryProgress = (
+      attempt: progress!.attempt,
+      limit: progress.limit,
+      waitId: null,
+    );
+    _notify();
+    await runtime.client?.retryNow(waitId);
+  }
+
   Future<void> stop() => _stopRuntime(selected!);
 
   Future<void> _stopRuntime(AgentChatRuntime runtime) async {
@@ -2405,17 +2421,41 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       final type = event['type'];
       switch (type) {
         case 'auto_retry_start':
-          runtime.retrying = true;
+          final progress = (
+            attempt: event['attempt'] as int? ?? 0,
+            limit: event['maxAttempts'] as int? ?? 0,
+            waitId: event['retryId'] as int?,
+          );
+          runtime.retryProgress = progress;
           runtime._pendingAssistantError = null;
+          AppLogger.w(
+            'Agent retry attempt=${progress.attempt} limit=${progress.limit} '
+                'delayMs=${event['delayMs'] as int?}',
+            'NETWORK',
+          );
+        case 'retry_wait_end':
+          final p = runtime.retryProgress;
+          if (p != null && p.waitId == event['retryId']) {
+            runtime.retryProgress = (
+              attempt: p.attempt,
+              limit: p.limit,
+              waitId: null,
+            );
+          }
         case 'auto_retry_end':
-          runtime.retrying = false;
+          runtime.retryProgress = null;
+          AppLogger.w(
+            'Agent retry finished attempt=${event['attempt'] as int?} '
+                'success=${event['success'] == true}',
+            'NETWORK',
+          );
         case 'agent_settled':
           final error = runtime._pendingAssistantError;
           if (event['aborted'] != true && error != null) {
             _applyAssistantError(runtime, error);
           }
           runtime._pendingAssistantError = null;
-          runtime.retrying = false;
+          runtime.retryProgress = null;
       }
       if (type == 'compaction_start') {
         runtime.compactionReason = event['reason'] as String?;
@@ -2475,6 +2515,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
           'text_delta',
           'toolcall_delta',
         }.contains(delta?['type'])) {
+      runtime.retryProgress = null;
       // Process every event immediately; only the UI publication is coalesced.
       _streamNotification ??= Timer(const Duration(milliseconds: 100), _notify);
     } else {

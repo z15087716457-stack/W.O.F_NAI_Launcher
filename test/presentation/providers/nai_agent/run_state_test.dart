@@ -373,8 +373,21 @@ void main() {
       beforePromptReply = () async {
         emitError(detail);
         expect(r.error, isNull);
-        event('auto_retry_start', {'attempt': 1});
+        when(() => client.retryNow(7)).thenAnswer((_) async {});
+        event('auto_retry_start', {
+          'attempt': 1,
+          'maxAttempts': 5,
+          'retryId': 7,
+        });
         expect(r.retrying, isTrue);
+        expect(r.retryProgress, (attempt: 1, limit: 5, waitId: 7));
+        event('retry_wait_end', {'retryId': 6});
+        expect(r.retryProgress?.waitId, 7);
+        await c.retryNow(r, 6);
+        await c.retryNow(r, 7);
+        await c.retryNow(r, 7);
+        verify(() => client.retryNow(7)).called(1);
+        expect(r.retryProgress?.waitId, isNull);
         expect(r.error, isNull);
         if (result == 'exhausted') emitError(detail);
         if (result == 'success') {

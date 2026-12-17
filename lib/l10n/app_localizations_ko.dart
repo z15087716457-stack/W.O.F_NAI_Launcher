@@ -9682,7 +9682,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get modelService_retry => '실패 시 다시 시도';
 
   @override
-  String get modelService_retryHelp => '연결에 실패하거나 서비스가 바쁠 때 다시 시도합니다';
+  String get modelService_retryHelp =>
+      '자동 모드에서 사이드바 에이전트는 연결 실패 시 최대 5회, 다른 요청은 1회 다시 시도합니다.';
 
   @override
   String get modelService_searchModelId => '모델 ID 검색…';
@@ -22323,6 +22324,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ag_stepsCollapse => '이전 단계 접기';
 
   @override
+  String get ag_reconnecting => '다시 연결 중…';
+
+  @override
+  String get ag_retryNow => '지금 재시도';
+
+  @override
   String get ag_requestRetrying => '요청 재시도 중…';
 
   @override
@@ -22385,7 +22392,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mp_retry => '재시도';
 
   @override
-  String get mp_retryHelp => '연결 실패 또는 혼잡 시 재시도';
+  String get mp_retryHelp =>
+      '자동 모드에서 사이드바 에이전트는 연결 실패 시 최대 5회, 다른 요청은 1회 다시 시도합니다.';
+
+  @override
+  String get mp_retryAuto => '자동';
 
   @override
   String get mp_retryOff => '끔';
@@ -22669,7 +22680,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get mp_duplicateKey => '요청 필드 이름이 중복됩니다.';
 
   @override
-  String get mp_retryRange => '재시도 횟수는 0~3회여야 합니다.';
+  String get mp_retryRange => '재시도 횟수는 0~5회여야 합니다.';
 
   @override
   String get mp_catalogCacheFailed => '모델 목록 캐시를 저장하지 못했습니다.';

@@ -30,6 +30,24 @@ void main() {
   );
 
   test(
+    'sidebar reconnects are separate from ordinary retries in automatic mode',
+    () {
+      for (final n in <int?>[null, 0, 1, 2, 3, 4, 5]) {
+        final saved = ProviderConfig.fromJson(
+          provider.copyWith(retryAttempts: n).toJson(),
+        );
+        final config = mapNaiAgentModel(
+          saved,
+          model,
+          apiKey: 'synthetic',
+        ).toPrivateJson();
+        expect(config['retryAttempts'], n ?? 1);
+        expect(config['connectionRetries'], n ?? 5);
+      }
+    },
+  );
+
+  test(
     'existing headers, parameters and limits map; public descriptions omit credentials',
     () {
       final connection = mapNaiAgentModel(

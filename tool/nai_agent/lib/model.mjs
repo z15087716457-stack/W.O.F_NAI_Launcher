@@ -164,7 +164,7 @@ export async function studioChatGpt(request, emit, signal) {
   }
 }
 
-export async function createStudioModelRuntime(config, { acquireRequest, transformContext } = {}) {
+export async function createStudioModelRuntime(config, { acquireRequest, transformContext, beforeRequest } = {}) {
   const spec = adapters[config.protocol];
   if (!spec || !config.modelId?.trim() || !config.providerId?.trim())
     throw new Error('Missing model or unsupported protocol');
@@ -228,6 +228,8 @@ export async function createStudioModelRuntime(config, { acquireRequest, transfo
     const { studioSuggestion = false, ...providerOptions } = options;
     options = providerOptions;
     options.signal?.throwIfAborted();
+    const foreground = !studioSuggestion && !(options.maxTokens === 1 && options.maxRetries === 0);
+    if (foreground) await beforeRequest?.(options.signal);
     const requestContext = transformContext ? await transformContext(context) : context;
     options.signal?.throwIfAborted();
     // The host shares Studio's provider gate. Waiting for a slot is cancellable
@@ -299,7 +301,7 @@ export async function createStudioModelRuntime(config, { acquireRequest, transfo
               terminal = true;
               // Pi's one-token, no-retry cache warming and optional suggestions
               // deliberately permit an empty answer; interactive requests do not.
-              if (event.type === 'done' && !studioSuggestion && !(options.maxTokens === 1 && options.maxRetries === 0)
+              if (event.type === 'done' && foreground
                 && !event.message.content.some(part => part.type === 'toolCall' || part.type === 'text' && part.text.trim())) {
                 output.push(failure(event.message, 'STUDIO_EMPTY_RESPONSE: The model returned no text or tool calls.'));
               } else output.push(event.type === 'error' ? sanitize(event) : event);

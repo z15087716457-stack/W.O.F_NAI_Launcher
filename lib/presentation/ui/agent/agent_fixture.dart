@@ -646,6 +646,7 @@ abstract final class AgentFixture {
       onComposerChanged: (t) => note('composer', t),
       onSend: ({required steer}) => ok('send', steer),
       onStop: () => ok('stop'),
+      onRetryNow: (waitId) => ok('retryNow', waitId),
       onPickImages: () => ok('pickImages'),
       onAttachCanvas: () => ok('attachCanvas'),
       onAttachImage: (id) => ok('attachImage', id),

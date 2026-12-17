@@ -46,6 +46,9 @@ function send(value) {
 
 const streamDeltas = new Set(['text_delta', 'thinking_delta', 'toolcall_delta']);
 function publishSessionEvent(event) {
+  if (event.type === 'auto_retry_start' && created?.connectionRecovery) {
+    event = { ...event, ...created.connectionRecovery.wait };
+  }
   if (event.type !== 'message_update') {
     send({ type: 'event', event });
     return;
@@ -361,6 +364,7 @@ async function handle(message) {
       : message.sessionKind === 'translation' ? createTranslationSession : createStudioSession;
     created = await create({ ...message, executeTool, acquireRequest, deferBinding: true,
       onSession: value => { session = value; },
+      onRetryWaitEnd: retryId => publishSessionEvent({ type: 'retry_wait_end', retryId }),
       onCacheWarmingChange: () => queueMicrotask(() => {
         if (!closing) send({ type: 'usage', ...usage() });
       }),
@@ -691,6 +695,9 @@ async function handle(message) {
       });
       break;
     }
+    case 'retry_now':
+      send({ type: 'response', id, released: created.connectionRecovery?.retryNow(message.retryId) ?? false });
+      break;
     case 'abort':
       suggestions?.invalidate();
       stopEpoch++;

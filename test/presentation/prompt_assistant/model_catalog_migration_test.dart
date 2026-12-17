@@ -13,10 +13,21 @@ void main() {
     final legacy = fresh.toJson()..remove('retryAttempts');
     expect(fresh.retryAttempts, 1);
     expect(ProviderConfig.fromJson(legacy).retryAttempts, 1);
-    for (final retries in [0, 1, 2, 3]) {
+    expect(ProviderConfig.fromJson(legacy).retryOverride, isNull);
+    expect(
+      ProviderConfig.fromJson({...legacy, 'retryAttempts': 1}).retryOverride,
+      isNull,
+    );
+    for (final retries in [0, 1, 2, 3, 4, 5]) {
       final saved = fresh.copyWith(retryAttempts: retries);
       expect(ProviderConfig.fromJson(saved.toJson()).retryAttempts, retries);
+      expect(ProviderConfig.fromJson(saved.toJson()).retryOverride, retries);
+      expect(saved.copyWith(automaticRetry: true).retryOverride, isNull);
     }
+    expect(
+      ProviderConfig.fromJson({...legacy, 'retryAttempts': 6}).retryAttempts,
+      5,
+    );
     for (final preset in ProviderPreset.values) {
       expect(preset.createConfig().retryAttempts, 1);
     }

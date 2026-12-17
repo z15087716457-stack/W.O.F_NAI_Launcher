@@ -1343,7 +1343,7 @@ class _TaskCard extends StatelessWidget {
         'live',
         _LiveLine(
           status: s.data.status,
-          retrying: s.data.retrying,
+          retryProgress: s.data.retryProgress,
           kind: current == null ? null : _kindOf(current),
           since: since,
         ),
@@ -1492,12 +1492,12 @@ class _TurnSummary extends StatelessWidget {
 class _LiveLine extends StatelessWidget {
   const _LiveLine({
     required this.status,
-    required this.retrying,
+    required this.retryProgress,
     this.kind,
     this.since,
   });
   final AgentRunStatus status;
-  final bool retrying;
+  final ({int attempt, int limit, int? waitId})? retryProgress;
   final AgentActivityKind? kind;
   final DateTime? since;
 
@@ -1506,8 +1506,9 @@ class _LiveLine extends StatelessWidget {
     final c = context.ui;
     final l = context.l10n;
     // 真实状态（开聊天 / 排队 / 等你）照实说；其余时候是工作中提示行。
-    final fixed = retrying
-        ? l.ag_requestRetrying
+    final waitId = retryProgress?.waitId;
+    final fixed = retryProgress != null
+        ? (waitId != null ? l.ag_reconnecting : l.ag_requestRetrying)
         : switch (status) {
             AgentRunStatus.starting => l.ag_starting,
             AgentRunStatus.waitingSlot => l.ag_waitingSlot,
@@ -1522,6 +1523,8 @@ class _LiveLine extends StatelessWidget {
       );
     }
     final waiting = status == AgentRunStatus.waitingUser;
+    final scope = AgentScope.of(context);
+    final retryNow = scope.actions.onRetryNow;
     return Row(
       key: const Key('agent-live'),
       spacing: 8,
@@ -1532,14 +1535,28 @@ class _LiveLine extends StatelessWidget {
               ? AgentActivityState.waiting
               : AgentActivityState.running,
         ),
-        Text(
-          fixed,
-          style: UiText.sans(
-            12.5,
-            color: waiting ? c.warn : c.muted,
-            weight: waiting ? FontWeight.w500 : FontWeight.w400,
+        Flexible(
+          child: Text(
+            fixed,
+            overflow: TextOverflow.ellipsis,
+            style: UiText.sans(
+              12.5,
+              color: waiting ? c.warn : c.muted,
+              weight: waiting ? FontWeight.w500 : FontWeight.w400,
+            ),
           ),
         ),
+        if (retryProgress case (:final attempt, :final limit, waitId: _)?
+            when attempt > 0 && limit >= attempt)
+          Text('$attempt/$limit', style: UiText.sans(12, color: c.muted)),
+        if (waitId != null && retryNow != null)
+          AgentButton(
+            key: const Key('agent-retry-now'),
+            label: l.ag_retryNow,
+            style: AgentButtonStyle.ghost,
+            height: 24,
+            onPressed: () => scope.run(() => retryNow(waitId)),
+          ),
       ],
     );
   }

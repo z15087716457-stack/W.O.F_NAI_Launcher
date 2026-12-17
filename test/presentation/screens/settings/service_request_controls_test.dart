@@ -79,7 +79,7 @@ void main() {
     expect(_text(tester, 'max-concurrency'), '5');
     expect(
       tester.widget<ServiceRetrySegments>(_field('retry-attempts')).value,
-      1,
+      isNull,
     );
     _expectAlignedStepper(tester, 'request-timeout');
     _expectAlignedStepper(tester, 'max-concurrency');
@@ -138,7 +138,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('new service defaults to one retry while saved zero stays off', (
+  testWidgets('new service defaults to automatic while saved zero stays off', (
     tester,
   ) async {
     await harness.pumpManagement(
@@ -162,7 +162,7 @@ void main() {
     await _open(tester);
     expect(
       tester.widget<ServiceRetrySegments>(_field('retry-attempts')).value,
-      1,
+      isNull,
     );
     expect(tester.takeException(), isNull);
   });
@@ -260,7 +260,7 @@ void main() {
       of: _field('retry-attempts'),
       matching: find.byType(TextButton),
     );
-    expect(retries, findsNWidgets(4));
+    expect(retries, findsNWidgets(7));
     for (final button in tester.widgetList<TextButton>(retries)) {
       expect(button.onPressed, isNull);
     }

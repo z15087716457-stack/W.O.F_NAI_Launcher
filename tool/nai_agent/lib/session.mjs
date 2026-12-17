@@ -27,6 +27,7 @@ import { resolveStudioPromptTemplates } from './prompt-templates.mjs';
 import { resolveWorkspaceReadPath } from './workspace-paths.mjs';
 import { resolveStudioPackages } from './packages.mjs';
 import { createAgentManagementExtension } from './extensions/agent-management.mjs';
+import { bindConnectionRecovery } from './resume.mjs';
 
 // Pi caches loader overrides on reload; Studio prompt edits apply on the next turn.
 class StudioResourceLoader extends DefaultResourceLoader {
@@ -38,7 +39,7 @@ class StudioResourceLoader extends DefaultResourceLoader {
 }
 
 export async function createStudioSession({ config, cwd, agentDir, systemPrompt, executeTool,
-  sessionDirectory, sessionFile, sessionName, acquireRequest, extraToolNames = [],
+  sessionDirectory, sessionFile, sessionName, acquireRequest, onRetryWaitEnd, extraToolNames = [],
   extensionPaths = [], mcp = {}, skills = {}, prompts = {}, packages = {}, onSession, onExtensionUi, onExtensionError, onCacheWarmingChange, deferBinding = false }) {
   if (!systemPrompt?.trim()) throw new Error('NAI system prompt is required');
   const data = resolve(agentDir), sessions = resolve(sessionDirectory ?? join(data, 'sessions'));
@@ -83,8 +84,10 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   const transformContext = isStoryGmProfile
     ? async context => stripHistoricalThinking(await imageTransform(context), keepThinkingHistory)
     : imageTransform;
+  let connectionRecovery;
   const { runtime, model } = await createStudioModelRuntime(config, {
     acquireRequest, transformContext,
+    beforeRequest: signal => connectionRecovery?.beforeRequest(signal),
   });
   let prompt = systemPrompt;
   const definitions = isDesigner ? gameDesignerTools(executeTool) : isNovelWriterProfile
@@ -224,6 +227,12 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
         : [{ ...read, execute: async (id, args, ...rest) =>
           read.execute(id, { ...args, path: await resolveWorkspaceReadPath(root, args.path) }, ...rest) }],
   });
+  if (!config.agentProfile || config.agentProfile === 'image' || isTextProfile) {
+    connectionRecovery = bindConnectionRecovery(session, {
+      connectionRetries: config.connectionRetries,
+      onWaitEnd: onRetryWaitEnd,
+    });
+  }
   cacheWarming.attach(session);
   const ui = createStudioExtensionUi(executeTool, onExtensionUi);
   let closed = false, binding;
@@ -245,7 +254,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     try { await bind(); } catch (error) { await close(); throw error; }
   }
   if (sessionName && manager.getSessionName() !== sessionName) session.setSessionName(sessionName);
-  return { session, manager, redact, model, cacheWarming, sessionDirectory: sessions,
+  return { session, manager, redact, model, cacheWarming, connectionRecovery, sessionDirectory: sessions,
     close, bind, cancelExtensionUi: () => ui.cancel(),
     setPermissionMode: permissions.setMode, getPermissionMode: permissions.getMode,
     setKeepThinkingHistory(value) { keepThinkingHistory = value === true; },

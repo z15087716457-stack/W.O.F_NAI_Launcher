@@ -704,6 +704,7 @@ bool providerUsesMark(ProviderConfig provider) =>
 
 class ProviderConfig {
   static const defaultRetryAttempts = 1;
+  static const maxRetryAttempts = 5;
 
   final String id;
   final String name;
@@ -715,7 +716,10 @@ class ProviderConfig {
   final bool allowImageInput;
   final int timeoutSeconds;
   final int maxConcurrentRequests;
-  final int retryAttempts;
+
+  /// Null keeps automatic recovery separate from a manual one-retry limit.
+  final int? retryOverride;
+  int get retryAttempts => retryOverride ?? defaultRetryAttempts;
 
   /// Loaded from secure storage for a request; never serialized with the
   /// ordinary settings JSON because header values may contain credentials.
@@ -732,9 +736,9 @@ class ProviderConfig {
     this.allowImageInput = false,
     this.timeoutSeconds = 120,
     this.maxConcurrentRequests = 5,
-    this.retryAttempts = defaultRetryAttempts,
+    int? retryAttempts,
     this.requestHeaders = const {},
-  });
+  }) : retryOverride = retryAttempts;
 
   ProviderConfig copyWith({
     String? id,
@@ -749,6 +753,7 @@ class ProviderConfig {
     int? timeoutSeconds,
     int? maxConcurrentRequests,
     int? retryAttempts,
+    bool automaticRetry = false,
     Map<String, String>? requestHeaders,
   }) {
     return ProviderConfig(
@@ -763,7 +768,7 @@ class ProviderConfig {
       timeoutSeconds: timeoutSeconds ?? this.timeoutSeconds,
       maxConcurrentRequests:
           maxConcurrentRequests ?? this.maxConcurrentRequests,
-      retryAttempts: retryAttempts ?? this.retryAttempts,
+      retryAttempts: automaticRetry ? null : retryAttempts ?? retryOverride,
       requestHeaders: requestHeaders ?? this.requestHeaders,
     );
   }
@@ -780,6 +785,7 @@ class ProviderConfig {
     'timeoutSeconds': timeoutSeconds,
     'maxConcurrentRequests': maxConcurrentRequests,
     'retryAttempts': retryAttempts,
+    if (retryOverride == defaultRetryAttempts) 'manualRetry': true,
   };
 
   factory ProviderConfig.fromJson(Map<String, dynamic> json) {
@@ -792,6 +798,11 @@ class ProviderConfig {
       json['protocol'] as String?,
       legacyType: type,
       preset: preset,
+    );
+    // Old saves always wrote 1 for the default, even if never edited.
+    final retries = (json['retryAttempts'] as num?)?.toInt().clamp(
+      0,
+      maxRetryAttempts,
     );
     return ProviderConfig(
       id: json['id'] as String,
@@ -811,8 +822,9 @@ class ProviderConfig {
       maxConcurrentRequests:
           ((json['maxConcurrentRequests'] as num?)?.toInt() ?? 5).clamp(1, 20),
       retryAttempts:
-          ((json['retryAttempts'] as num?)?.toInt() ?? defaultRetryAttempts)
-              .clamp(0, 3),
+          retries == defaultRetryAttempts && json['manualRetry'] != true
+          ? null
+          : retries,
     );
   }
 

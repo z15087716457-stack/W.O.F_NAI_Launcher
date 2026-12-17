@@ -1100,7 +1100,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
           : r?.running == true
           ? AgentRunStatus.working
           : AgentRunStatus.idle,
-      retrying: r?.retrying ?? false,
+      retryProgress: r?.retryProgress,
       runLimit: r?.runLimitHit,
       error: r?.runLimitHit != null
           ? null
@@ -1256,6 +1256,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
       },
       onAdjustLimit: () => _settings(anchor: 'agentMaxRequests'),
       onStop: () => _run(c.stop),
+      onRetryNow: r == null ? null : (id) => _run(() => c.retryNow(r, id)),
       onPickImages: _pick,
       onAttachCanvas: _attachCanvas,
       onAttachImage: _attachImage,
