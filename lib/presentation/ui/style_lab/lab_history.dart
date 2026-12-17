@@ -60,7 +60,7 @@ extension _History on _LabState {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              picture(f.image, cache: grid ? 400 : 180),
+              picture(f.image, cache: grid ? 400 : _railWidth),
               if (!grid && isCur)
                 Positioned(
                   top: 5,
@@ -163,7 +163,8 @@ extension _History on _LabState {
 
   Widget film(double height) {
     final feed = favorites ? lib.liked : lib.history;
-    final list = (favorites ? feed : feed.reversed.skip(1)).take(4).toList();
+    final previous = feed.reversed.skipWhile((f) => f != current).skip(1);
+    final list = (favorites ? feed : previous).take(4).toList();
     final h = ((height - 126) / 4).clamp(30.0, height > 630 ? 104.0 : 82.0);
     return Center(
       child: SizedBox(

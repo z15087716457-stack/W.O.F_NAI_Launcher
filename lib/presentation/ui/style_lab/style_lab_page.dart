@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -84,14 +85,69 @@ class _LabState extends State<StyleLabPage>
     with _Controls, SingleTickerProviderStateMixin {
   StyleBook get book => widget.book;
   StyleLibrary get lib => book.active;
-  StyleFrame? get current => lib.current;
+  // The latest result published to the controls. During comparison the
+  // picture can differ, but votes must always refer to the visible result.
+  StyleFrame? current;
   bool folded = false, recipe = false, drawer = false;
   bool narrow = false, phone = false;
   ({bool artists, String? paste})? adding;
   StyleFrame? compare;
+  late StyleLibrary _frameLibrary;
+  StyleFrame? _displayed, _requested;
+
+  @override
+  void initState() {
+    super.initState();
+    _resetFrame();
+  }
+
+  void _resetFrame() {
+    _frameLibrary = lib;
+    compare = null;
+    _displayed = _requested = current = lib.current;
+  }
+
+  @override
+  void didUpdateWidget(StyleLabPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncFrame();
+  }
+
+  // Keep the previous pair on screen until the next picture and its
+  // atmosphere can paint in the same frame. Never carry it across libraries.
+  void _syncFrame() {
+    if (_frameLibrary != lib || lib.current == null) {
+      _resetFrame();
+      return;
+    }
+    final target = compare ?? lib.current!;
+    if (target == _requested) return;
+    _requested = target;
+    if (target != _displayed) unawaited(_prepareFrame(target));
+  }
+
+  Future<void> _prepareFrame(StyleFrame target) async {
+    // Failed previews still go through Image.errorBuilder instead of
+    // indefinitely displaying a different result.
+    Future<void> warm(ImageProvider image) =>
+        precacheImage(image, context, onError: (_, _) {});
+    await Future.wait([
+      warm(_image(target.image)),
+      warm(_backdrop(target.image)),
+      if (compare == null && target != current && !lib.favoritesOnly && !phone)
+        for (final f in lib.history.reversed.skip(1).take(4))
+          warm(ResizeImage(_image(f.image), width: _railWidth)),
+    ]);
+    if (!mounted || target != _requested) return;
+    setState(() {
+      _displayed = target;
+      if (compare == null) current = target;
+    });
+  }
+
+  bool get _comparing => compare != null || _displayed != current;
   StyleFrame? get previous => lib.liked.where((f) => f != current).firstOrNull;
-  bool get ready =>
-      lib.ready && !widget.blocked && !widget.busy && compare == null;
+  bool get ready => lib.ready && !widget.blocked && !widget.busy && !_comparing;
   final keys = FocusNode();
   final scroll = ScrollController();
   final sidebarKey = GlobalKey();
@@ -119,12 +175,15 @@ class _LabState extends State<StyleLabPage>
 
   void change(VoidCallback action) {
     if (widget.busy || !mounted) return;
-    setState(action);
+    setState(() {
+      action();
+      _syncFrame();
+    });
     widget.changed();
   }
 
   void rate(StyleFrame frame, StyleVote vote) {
-    if (compare != null || widget.busy) return;
+    if (_comparing || widget.busy) return;
     change(() => lib.rate(frame, vote));
     if (frame.signal.vote == StyleVote.like && frame == current) {
       if (!(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
@@ -170,7 +229,10 @@ class _LabState extends State<StyleLabPage>
 
   void peek(StyleFrame? frame) {
     if (!mounted || compare == frame) return;
-    setState(() => compare = frame);
+    setState(() {
+      compare = frame;
+      _syncFrame();
+    });
   }
 
   KeyEventResult onKey(FocusNode node, KeyEvent event) {
@@ -215,12 +277,12 @@ class _LabState extends State<StyleLabPage>
     } else if (key == LogicalKeyboardKey.keyL) {
       if (current != null) rate(current!, StyleVote.like);
     } else if (key == LogicalKeyboardKey.keyS) {
-      final target = compare ?? current;
+      final target = _displayed;
       if (target != null && widget.save != null) unawaited(saveFrame(target));
     } else if (key == LogicalKeyboardKey.keyR) {
       toggleRecipe();
-    } else if (key == LogicalKeyboardKey.keyZ && current != null) {
-      zoom(compare ?? current!);
+    } else if (key == LogicalKeyboardKey.keyZ && _displayed != null) {
+      zoom(_displayed!);
     } else {
       return KeyEventResult.ignored;
     }
@@ -280,7 +342,7 @@ class _LabState extends State<StyleLabPage>
     final actionBottom = (foot - actionHeight) / 2;
     final side = folded || narrow ? 0.0 : inset + panel;
     final height = math.max(0.0, h - top - foot);
-    final main = compare ?? current;
+    final main = _displayed;
     final showDrawer = narrow && drawer;
     final floatingTop = reserved > 0
         ? WindowChromeScope.heightOf(context) + 6
@@ -758,7 +820,7 @@ class _LabState extends State<StyleLabPage>
     final small = width < 440;
     final liked = current?.liked ?? false;
     final down = current?.signal.vote == StyleVote.down;
-    final canVote = current != null && !widget.busy && compare == null;
+    final canVote = current != null && !widget.busy && !_comparing;
     final saved = current != null && isSaved(current);
     final last = previous;
     return Row(

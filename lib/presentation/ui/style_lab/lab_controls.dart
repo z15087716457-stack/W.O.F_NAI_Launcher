@@ -25,9 +25,54 @@ abstract final class _Icons {
   static const books = 'M4 4v16M8 4v16M12 5v15m2-15 4-1 3 15-4 1Z';
 }
 
-ImageProvider _image(StyleImage image) => image.bytes != null
-    ? MemoryImage(image.bytes!)
-    : FileImage(File(image.path!));
+// A managed StyleImage keeps its identity when the store moves its bytes
+// to disk. Use that identity for both full-size and ResizeImage cache keys.
+// External previews have no managed ID and are recreated from their paths.
+ImageProvider _image(StyleImage image) =>
+    image.id.isEmpty ? FileImage(File(image.path!)) : _LabImage(image);
+
+class _LabImage extends ImageProvider<StyleImage> {
+  const _LabImage(this.image);
+  final StyleImage image;
+
+  @override
+  Future<StyleImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(image);
+
+  @override
+  ImageStreamCompleter loadImage(StyleImage key, ImageDecoderCallback decode) {
+    final stream = MultiFrameImageStreamCompleter(
+      codec: _decode(key, decode),
+      scale: 1,
+    );
+    // ResizeImage evicts its own failures. Drop failed full-size decodes too.
+    stream.addEphemeralErrorListener((_, _) {
+      scheduleMicrotask(() {
+        if (imageCache.statusForKey(key).pending) imageCache.evict(key);
+      });
+    });
+    return stream;
+  }
+
+  Future<ui.Codec> _decode(StyleImage key, ImageDecoderCallback decode) async {
+    final bytes = key.bytes;
+    final buffer = bytes != null
+        ? await ui.ImmutableBuffer.fromUint8List(bytes)
+        : await ui.ImmutableBuffer.fromFilePath(key.path!);
+    return decode(buffer);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _LabImage && identical(other.image, image);
+
+  @override
+  int get hashCode => identityHashCode(image);
+}
+
+const _railWidth = 180;
+ImageProvider _backdrop(StyleImage image) =>
+    ResizeImage(_image(image), width: 160);
 
 mixin _Controls<T extends StatefulWidget> on State<T> {
   UiColors get c => context.ui;
@@ -1149,7 +1194,7 @@ class _Atmosphere extends StatelessWidget {
                   tileMode: TileMode.clamp,
                 ),
                 child: Image(
-                  image: ResizeImage(_image(image!), width: 160),
+                  image: _backdrop(image!),
                   fit: BoxFit.cover,
                   errorBuilder: (_, e, s) => const SizedBox(),
                 ),
