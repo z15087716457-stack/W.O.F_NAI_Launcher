@@ -14,6 +14,7 @@ import '../../../core/models/image_generation_artifact.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/error_mappers/api_error_mapper.dart';
 import '../../../core/network/generation_failure.dart';
+import '../../../core/network/generation_http_adapter.dart';
 import '../../../core/network/nai_api_endpoint_service.dart';
 import '../../../core/network/request_builders/nai_image_request_builder.dart';
 import '../../../core/utils/app_logger.dart';
@@ -119,6 +120,18 @@ class NAIImageGenerationApiService {
   }) async {
     final url = _endpointService.imageUrl(endpoint);
     final body = _requestBody(result);
+    // The desktop transport retries TCP/TLS before it ever consumes the
+    // request stream. Never multiply its dial budget by replaying a POST.
+    if (_dio.httpClientAdapter is GenerationHttpAdapter) {
+      return _dio.post<T>(
+        url,
+        data: body,
+        options: options,
+        cancelToken: cancelToken,
+        onReceiveProgress: onReceiveProgress,
+      );
+    }
+    // Compatibility for injected adapters without a connection factory.
     var startedSending = false;
     Future<Response<T>> send(Object data) => _dio.post<T>(
       url,

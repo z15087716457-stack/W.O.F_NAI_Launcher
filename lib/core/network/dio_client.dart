@@ -12,6 +12,7 @@ import '../constants/api_constants.dart';
 import '../storage/secure_storage_service.dart';
 import '../utils/app_logger.dart';
 import 'error_mappers/api_error_mapper.dart';
+import 'generation_http_adapter.dart';
 import 'proxy_service.dart';
 
 part 'dio_client.g.dart';
@@ -71,7 +72,7 @@ Dio dioClient(Ref ref) {
 /// （上游在 2.5.2 移除了 client stream termination），
 /// NovelAI 收不到中止信号会继续生成并占用账号并发额度，
 /// 导致取消后的新请求全部立即 429。
-/// 默认适配器通过 HttpClientRequest.abort() 在任意阶段真正中断请求。
+/// 握手期间由专用适配器关闭底层连接。提交后由 HttpClientRequest.abort() 取消。
 @Riverpod(keepAlive: true)
 Dio imageGenerationDioClient(Ref ref) {
   final proxyAddress = ref.watch(currentProxyAddressProvider);
@@ -84,12 +85,12 @@ Dio imageGenerationDioClient(Ref ref) {
     ),
   );
 
-  dio.httpClientAdapter = ProxyService.httpAdapter(proxyAddress);
+  dio.httpClientAdapter = GenerationHttpAdapter(proxyAddress);
   dio.interceptors.add(AuthInterceptor(ref, proxyAddress: proxyAddress));
   dio.interceptors.add(ErrorInterceptor(ref, proxyAddress: proxyAddress));
 
   AppLogger.d(
-    'Image generation Dio using HTTP/1.1 adapter (abortable)',
+    'Image generation Dio using HTTP/1.1 with cancellable connect',
     'NETWORK',
   );
 

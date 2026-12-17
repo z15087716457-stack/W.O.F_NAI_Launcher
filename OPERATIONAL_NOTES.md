@@ -72,6 +72,8 @@
 
 ## 模型与计费
 
+- 主生图和画风探索共用 [GenerationHttpAdapter](lib/core/network/generation_http_adapter.dart)。HTTP/1.1 空闲连接保留 45 秒。首次建连上限 6 秒，遇临时 TCP 故障、握手被关闭或连接超时，关闭旧连接、等待 400 毫秒后最多再连一次。两次合计沿用 30 秒上限。显式代理的 HTTPS 隧道和 TLS 同样可取消。证书校验失败、代理拒绝、上传后断流或等待响应超时均不触发重发。`NETWORK` 日志只记录请求序号、阶段、尝试次数、上传状态、耗时和结果。[本地 HTTPS 回归](test/core/network/generation_http_adapter_test.dart) 用 OpenSSL 临时签发回环证书。
+
 - 模型栏的 Turbo 胶囊与 A／F 紧凑标签仅由 V5 模型族开启，不复用 V4+ 通用的 Anime／Furry 能力作为显示条件。V5 Full 可切换，V5 Curated 显示不可用提示；模式段按实际内容宽度加左右各 6px 留白，高度 26px，不补足旧宽度预算。V4／V4.5 等旧模型保留完整 Anime／Furry 和原留白。这两项修正已随 r25 安装并累计包含于 +58，见 [修正与验证](docs/v5-turbo-capsule-scope-fix-2026-10-17.md)。
 
 - V5 Full 的 Turbo／Medium Effort 使用 `nai-diffusion-5-full-medium`，重绘为 `nai-diffusion-5-full-medium-inpainting`。固定 14 步、Euler Ancestral、Heavy UC，忽略自定义主／角色负面及 CFG Rescale，引导强度可调。固定值仅在请求投影中生效，存储的 Full 步数／采样器／UC 和负面草稿保留，切回 Full 恢复；界面不提供固定参数编辑。黑色胶囊仍显示 Full 家族，独立闪电表示实际模式，Anime／Furry 缩为 A／F，模式段按内容宽度收紧。桥接生效读数和 Agent 报价带 `model_constraints`，原始 `_draft`／`draft_summary` 不能被生效投影覆盖；元数据必须有明确 Medium 标记才认定为 Turbo，不根据 14 步推断。见 [实现与验证](docs/v5-turbo-support-2026-10-17.md)。
