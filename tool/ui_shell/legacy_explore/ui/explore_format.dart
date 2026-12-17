@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/utils/localization_extension.dart';
-import '../../../l10n/app_localizations.dart';
-import '../kit/ui_colors.dart';
+import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
 import 'explore_contract.dart';
 
 /// 画风探索页的取值：原型里主题没有的颜色和格式化。

@@ -2,19 +2,19 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
-import '../../core/constants/api_constants.dart';
-import '../../core/utils/pill_roll_engine.dart';
-import '../../data/models/prompt_block/pill_document.dart';
-import '../../data/models/prompt_block/prompt_block.dart';
-import '../../data/models/style_explore/explore_run.dart' as domain;
-import '../providers/generation/generation_models.dart';
-import '../providers/prompt_block_library_provider.dart';
-import '../providers/style_explore/explore_manual_capture.dart';
-import '../providers/style_explore/explore_run_runner.dart';
-import '../providers/style_explore/explore_run_provider.dart';
-import '../utils/explore_display_data.dart';
-import '../ui/explore/explore_contract.dart' as ui;
-import '../widgets/prompt/blocks/prompt_block_colors.dart';
+import 'package:nai_launcher/core/constants/api_constants.dart';
+import 'package:nai_launcher/core/utils/pill_roll_engine.dart';
+import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
+import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
+import 'package:nai_launcher/data/models/style_explore/explore_run.dart' as domain;
+import 'package:nai_launcher/presentation/providers/generation/generation_models.dart';
+import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_manual_capture.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_run_runner.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_run_provider.dart';
+import 'package:nai_launcher/presentation/utils/explore_display_data.dart';
+import '../ui/explore_contract.dart' as ui;
+import 'package:nai_launcher/presentation/widgets/prompt/blocks/prompt_block_colors.dart';
 
 ImageProvider? styleExploreImage(String? path, {bool thumbnail = false}) {
   if (path == null || path.isEmpty) return null;

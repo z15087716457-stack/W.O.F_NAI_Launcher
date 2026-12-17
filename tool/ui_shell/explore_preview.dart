@@ -6,8 +6,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_fixture.dart';
+import 'legacy_explore/ui/explore_contract.dart';
+import 'legacy_explore/ui/explore_fixture.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_fixture_image.dart';
 
 /// 预设状态（预览顶栏切换）。

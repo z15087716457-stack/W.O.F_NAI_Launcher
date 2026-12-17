@@ -437,7 +437,9 @@ final kritaBridgeNotifierProvider =
           writeParams: ref.read(bridgeDraftWriterProvider),
           send: server.send,
           isUiGenerating: () =>
-              ref.read(imageGenerationNotifierProvider).isGenerating,
+              ref.read(imageGenerationNotifierProvider).isGenerating ||
+              (ref.exists(styleGenerationProvider) &&
+                  ref.read(styleGenerationProvider).isGenerating),
         ),
       );
       final enabled =

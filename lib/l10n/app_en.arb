@@ -1,4 +1,179 @@
 {
+  "styleLabAuto": "Auto",
+  "styleLabExplore": "Explore",
+  "styleLabFocus": "Refine",
+  "styleLabAutoTip": "Follow your likes and occasionally try new combinations. Each click generates one image.",
+  "styleLabExploreTip": "Try more unusual or entirely new combinations.",
+  "styleLabFocusTip": "Fine-tune artists and weights around your likes.",
+  "styleLabLibrary": "Preferences",
+  "styleLabSwitch": "Switch library",
+  "styleLabDefault": "My preferences",
+  "styleLabNew": "New library",
+  "styleLabCopyBlocks": "Copy current blocks",
+  "styleLabTemporary": "Temporary session",
+  "styleLabTry": "Try these blocks temporarily",
+  "styleLabTempTip": "Temporary blocks, likes and history last until the app closes.",
+  "styleLabCover": "Library cover",
+  "styleLabFirst": "First block",
+  "styleLabHidden": "Hide",
+  "styleLabCoverHint": "Use the first block’s preview. Leave blank if it has none.",
+  "styleLabCrop": "Vertical position",
+  "styleLabCurrent": "Use current image",
+  "styleLabArtistBlocks": "Artist blocks",
+  "styleLabWordBlocks": "Other tags",
+  "styleLabArtistCount": "{count} artists",
+  "@styleLabArtistCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "styleLabWordCount": "{count} tags",
+  "@styleLabWordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "styleLabStats": "{blocks} blocks · {likes} likes",
+  "@styleLabStats": {
+    "placeholders": {
+      "blocks": {
+        "type": "int"
+      },
+      "likes": {
+        "type": "int"
+      }
+    }
+  },
+  "styleLabPending": "Required",
+  "styleLabOptional": "Optional",
+  "styleLabDropArtist": "Add or drop artists",
+  "styleLabDropWord": "Add or drop tags",
+  "styleLabAddArtist": "Add artist block",
+  "styleLabAddWord": "Add tag block",
+  "styleLabRare": "Rarely",
+  "styleLabLess": "Less",
+  "styleLabNormal": "Normal",
+  "styleLabMore": "More",
+  "styleLabOften": "Often",
+  "styleLabFirstBlock": "Start with artists you like",
+  "styleLabReady": "Start with the first image",
+  "styleLabLikeHint": "Tap the heart when you find a style you like.",
+  "styleLabDraw": "Generate",
+  "styleLabNext": "Generate next",
+  "styleLabLike": "Like",
+  "styleLabLiked": "Liked",
+  "styleLabDown": "Dislike",
+  "styleLabUndoDown": "Undo dislike",
+  "styleLabDownNote": "Similar combinations will appear less often.",
+  "styleLabCompare": "Hold to compare with your last like",
+  "styleLabRecipe": "Recipe",
+  "styleLabRecipeHint": "Used in a previous like",
+  "styleLabReuse": "Reuse settings",
+  "styleLabOther": "Other tags",
+  "styleLabCopy": "Copy combination",
+  "styleLabNoHistory": "No history yet",
+  "styleLabNoLikes": "No likes yet",
+  "styleLabZoom": "Zoom",
+  "styleLabZen": "Focus view",
+  "styleLabHelp": "Help",
+  "styleLabFold": "Toggle settings",
+  "styleLabShortcuts": "Enter generate · L like · S save image · Hold Space to compare · R recipe · Z zoom · Esc back",
+  "styleLabFreqTitle": "{name} · Frequency",
+  "@styleLabFreqTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "styleLabFreqHint": "Adjusts draw odds only; keeps your likes.",
+  "styleLabFreqLabel": "Frequency",
+  "styleLabOverlapHint": "{count} items overlap with other blocks and use the higher frequency.",
+  "@styleLabOverlapHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "styleLabRemoveHint": "Unique items in this block will no longer be drawn. Existing recipes stay intact.",
+  "styleLabRemoveFromLib": "Remove from library",
+  "styleLabDone": "Done",
+  "styleLabDownHint": "Similar combinations appear less often. Generating next simply skips.",
+  "styleLabArtistsOnly": "Artists only in this image.",
+  "styleLabCompareBadge": "Comparing · Release to return",
+  "styleLabPreparing": "Preparing next image",
+  "styleLabFitCanvas": "Fit",
+  "styleLabSaved": "Saved",
+  "styleLabCoverPickTitle": "Choose or drop an image",
+  "styleLabCoverCustomHint": "Custom backgrounds apply only to this library.",
+  "styleLabCoverNoneHint": "Show the library name only.",
+  "styleLabCoverFirstNamed": "Using the preview from \"{name}\".",
+  "@styleLabCoverFirstNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "styleLabThisFrame": "Current",
+  "styleLabRemembered": "Saved",
+  "styleLabFrameNum": "#{index}",
+  "@styleLabFrameNum": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "styleLabRailPrevHint": "Previous image appears here",
+  "styleLabRailLikeHint": "Liked images appear here",
+  "styleLabRefPreciseHint": "Use a character, style, or outfit as reference.",
+  "styleLabRefVibeHint": "Transfer visual style from reference images.",
+  "styleLabRefSourceHint": "Generate from a base image with strength and noise.",
+  "styleLabRefDropHint": "Drop PNG, JPG, or WebP onto any section.",
+  "styleLabHelpLead": "Generate one image at a time, like what you enjoy, and press S to save to your gallery. Hold any thumbnail on the right to compare, or click to inspect and save.",
+  "styleLabKeySpace": "Space",
+  "styleLabKeyBack": "Back or cancel",
+  "styleLabBlockName": "Block name",
+  "styleLabBlockList": "My blocks",
+  "styleLabPaste": "Paste text",
+  "styleLabPasteHint": "Separate by commas or lines, or drop a TXT file.",
+  "styleLabNoBlocks": "No blocks available. Paste text to make one.",
+  "styleLabScene": "Image settings",
+  "styleLabSceneTip": "Applies from the next image",
+  "styleLabSceneNote": "Shared across libraries, separate from the main canvas.",
+  "styleLabSceneSave": "Save settings",
+  "styleLabSubject": "Subject and scene",
+  "styleLabReset": "Reset sampling",
+  "styleLabSize": "Image size",
+  "styleLabSeed": "Use current seed",
+  "styleLabRandom": "Random each time",
+  "styleLabAi": "Auto position",
+  "styleLabManual": "Manual position",
+  "styleLabRoleName": "Character name",
+  "styleLabEnabled": "{count} active characters",
+  "@styleLabEnabled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "styleLabNegative": "What to avoid…",
+  "styleLabHuman": "Human focus",
+  "styleLabFurry": "Furry focus",
+  "styleLabOutfit": "Prefer same outfit",
+  "styleLabNormalize": "Normalize strengths",
+  "styleLabPaused": "Inactive for this model or reference combination",
+  "styleLabInvalid": "Check the image, dimensions and parameter ranges.",
+  "styleLabError": "No complete image received. Your previous image is safe.",
+  "styleLabSaveError": "Could not save the library. Check free space and retry.",
+  "styleLabLoadError": "Could not load your library. Existing data is unchanged.",
   "gwHiddenPages": "Hidden pages",
   "gwIconPick": "Change icon",
   "gwPageIcon": "Page icon",

@@ -9,6 +9,372 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get styleLabAuto => '自动';
+
+  @override
+  String get styleLabExplore => '探索';
+
+  @override
+  String get styleLabFocus => '收敛';
+
+  @override
+  String get styleLabAutoTip => '跟随你的喜欢，偶尔试试新搭配。只在你点击时生成。';
+
+  @override
+  String get styleLabExploreTip => '下一张多尝试少见或全新的搭配。';
+
+  @override
+  String get styleLabFocusTip => '围绕喜欢的搭配微调画师和权重。';
+
+  @override
+  String get styleLabLibrary => '偏好库';
+
+  @override
+  String get styleLabSwitch => '切换偏好库';
+
+  @override
+  String get styleLabDefault => '我的偏好';
+
+  @override
+  String get styleLabNew => '新建偏好库';
+
+  @override
+  String get styleLabCopyBlocks => '沿用当前积木';
+
+  @override
+  String get styleLabTemporary => '临时探索';
+
+  @override
+  String get styleLabTry => '用这些积木临时探索';
+
+  @override
+  String get styleLabTempTip => '临时库的积木、喜欢和历史仅保留到退出应用。';
+
+  @override
+  String get styleLabCover => '偏好库背景';
+
+  @override
+  String get styleLabFirst => '跟随首块';
+
+  @override
+  String get styleLabHidden => '不显示';
+
+  @override
+  String get styleLabCoverHint => '使用最先加入的积木预览图。首块没有预览图时留空。';
+
+  @override
+  String get styleLabCrop => '上下位置';
+
+  @override
+  String get styleLabCurrent => '使用当前图片';
+
+  @override
+  String get styleLabArtistBlocks => '画师积木';
+
+  @override
+  String get styleLabWordBlocks => '其他词积木';
+
+  @override
+  String styleLabArtistCount(int count) {
+    return '$count 位';
+  }
+
+  @override
+  String styleLabWordCount(int count) {
+    return '$count 个词';
+  }
+
+  @override
+  String styleLabStats(int blocks, int likes) {
+    return '$blocks 积木 · $likes 张喜欢';
+  }
+
+  @override
+  String get styleLabPending => '待添加';
+
+  @override
+  String get styleLabOptional => '可选';
+
+  @override
+  String get styleLabDropArtist => '加入或拖入画师';
+
+  @override
+  String get styleLabDropWord => '加入或拖入其他词';
+
+  @override
+  String get styleLabAddArtist => '添加画师积木';
+
+  @override
+  String get styleLabAddWord => '添加其他词积木';
+
+  @override
+  String get styleLabRare => '很少';
+
+  @override
+  String get styleLabLess => '少用';
+
+  @override
+  String get styleLabNormal => '正常';
+
+  @override
+  String get styleLabMore => '多用';
+
+  @override
+  String get styleLabOften => '常用';
+
+  @override
+  String get styleLabFirstBlock => '先放一块喜欢的画师';
+
+  @override
+  String get styleLabReady => '从第一张开始';
+
+  @override
+  String get styleLabLikeHint => '遇到喜欢的画风，点一下心。';
+
+  @override
+  String get styleLabDraw => '生成一张';
+
+  @override
+  String get styleLabNext => '生成下一张';
+
+  @override
+  String get styleLabLike => '喜欢';
+
+  @override
+  String get styleLabLiked => '已喜欢';
+
+  @override
+  String get styleLabDown => '不喜欢';
+
+  @override
+  String get styleLabUndoDown => '撤回不喜欢';
+
+  @override
+  String get styleLabDownNote => '已记下，会减少类似搭配';
+
+  @override
+  String get styleLabCompare => '按住对比上次喜欢的图';
+
+  @override
+  String get styleLabRecipe => '本张配方';
+
+  @override
+  String get styleLabRecipeHint => '曾出现在喜欢的搭配中';
+
+  @override
+  String get styleLabReuse => '沿用画面设置';
+
+  @override
+  String get styleLabOther => '其他词';
+
+  @override
+  String get styleLabCopy => '复制搭配';
+
+  @override
+  String get styleLabNoHistory => '暂无历史';
+
+  @override
+  String get styleLabNoLikes => '暂无喜欢';
+
+  @override
+  String get styleLabZoom => '放大查看';
+
+  @override
+  String get styleLabZen => '专注模式';
+
+  @override
+  String get styleLabHelp => '使用帮助';
+
+  @override
+  String get styleLabFold => '展开或收起设置';
+
+  @override
+  String get styleLabShortcuts =>
+      'Enter 生成一张　L 喜欢　S 保存图片　空格 按住对比　R 配方　Z 放大　Esc 返回';
+
+  @override
+  String styleLabFreqTitle(String name) {
+    return '$name · 使用频次';
+  }
+
+  @override
+  String get styleLabFreqHint => '只改变抽中机会，保留已有喜欢。';
+
+  @override
+  String get styleLabFreqLabel => '使用频次';
+
+  @override
+  String styleLabOverlapHint(int count) {
+    return '与其他积木共有 $count 项，抽取时合并一次，沿用较高频次。';
+  }
+
+  @override
+  String get styleLabRemoveHint => '移出后不再抽取仅属于这块的成员。本张和以往喜欢的配方都会保留。';
+
+  @override
+  String get styleLabRemoveFromLib => '移出此库';
+
+  @override
+  String get styleLabDone => '完成';
+
+  @override
+  String get styleLabDownHint => '会减少类似搭配。直接看下一张只会略过。';
+
+  @override
+  String get styleLabArtistsOnly => '本张只使用画师。';
+
+  @override
+  String get styleLabCompareBadge => '正在对照 · 松开返回';
+
+  @override
+  String get styleLabPreparing => '准备下一张';
+
+  @override
+  String get styleLabFitCanvas => '适应画布';
+
+  @override
+  String get styleLabSaved => '已保存';
+
+  @override
+  String get styleLabCoverPickTitle => '选择或拖入图片';
+
+  @override
+  String get styleLabCoverCustomHint => '自定义背景仅用于当前偏好库。';
+
+  @override
+  String get styleLabCoverNoneHint => '只显示库名。';
+
+  @override
+  String styleLabCoverFirstNamed(String name) {
+    return '使用第一块积木「$name」的预览图。';
+  }
+
+  @override
+  String get styleLabThisFrame => '本张';
+
+  @override
+  String get styleLabRemembered => '已记住';
+
+  @override
+  String styleLabFrameNum(int index) {
+    return '第 $index 张';
+  }
+
+  @override
+  String get styleLabRailPrevHint => '上一张会留在这里';
+
+  @override
+  String get styleLabRailLikeHint => '点心后留在这里';
+
+  @override
+  String get styleLabRefPreciseHint => '指定角色、风格或服装作为参考。';
+
+  @override
+  String get styleLabRefVibeHint => '提取参考图的画风特征。';
+
+  @override
+  String get styleLabRefSourceHint => '以原图为基础，调整变化强度与噪声。';
+
+  @override
+  String get styleLabRefDropHint => '可将 PNG、JPG 或 WebP 拖到对应区域。';
+
+  @override
+  String get styleLabHelpLead =>
+      '手动生成一张，遇到喜欢的点心，满意的作品按 S 保存到本地画廊。右侧历史按住缩略图可对照，轻点可查看配方或保存。';
+
+  @override
+  String get styleLabKeySpace => '空格';
+
+  @override
+  String get styleLabKeyBack => '返回或取消';
+
+  @override
+  String get styleLabBlockName => '积木名称';
+
+  @override
+  String get styleLabBlockList => '我的积木';
+
+  @override
+  String get styleLabPaste => '粘贴内容';
+
+  @override
+  String get styleLabPasteHint => '用逗号或换行分隔，也可以拖入 TXT 文件。';
+
+  @override
+  String get styleLabNoBlocks => '暂无可用积木，可以直接粘贴内容。';
+
+  @override
+  String get styleLabScene => '画面设置';
+
+  @override
+  String get styleLabSceneTip => '应用到下一张及后续探索';
+
+  @override
+  String get styleLabSceneNote => '画面设置在各偏好库间共用，与主生图页独立。';
+
+  @override
+  String get styleLabSceneSave => '保存设置';
+
+  @override
+  String get styleLabSubject => '主体与场景';
+
+  @override
+  String get styleLabReset => '重置采样';
+
+  @override
+  String get styleLabSize => '画面尺寸';
+
+  @override
+  String get styleLabSeed => '用本张种子';
+
+  @override
+  String get styleLabRandom => '每张随机';
+
+  @override
+  String get styleLabAi => 'AI 定位';
+
+  @override
+  String get styleLabManual => '手动定位';
+
+  @override
+  String get styleLabRoleName => '角色名称';
+
+  @override
+  String styleLabEnabled(int count) {
+    return '已启用 $count 个角色';
+  }
+
+  @override
+  String get styleLabNegative => '不希望出现的内容…';
+
+  @override
+  String get styleLabHuman => '人物聚焦';
+
+  @override
+  String get styleLabFurry => 'Furry 聚焦';
+
+  @override
+  String get styleLabOutfit => '优先相同服装';
+
+  @override
+  String get styleLabNormalize => '归一化参考强度';
+
+  @override
+  String get styleLabPaused => '当前模型或参考组合下已暂停';
+
+  @override
+  String get styleLabInvalid => '请检查图片、尺寸或参数范围。';
+
+  @override
+  String get styleLabError => '未收到完整图片，已保留上一张。';
+
+  @override
+  String get styleLabSaveError => '偏好库保存失败，请检查可用空间后重试。';
+
+  @override
+  String get styleLabLoadError => '偏好库读取失败，原数据已保留。';
+
+  @override
   String get gwHiddenPages => '已隐藏页面';
 
   @override
@@ -25609,6 +25975,372 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
+
+  @override
+  String get styleLabAuto => '自動';
+
+  @override
+  String get styleLabExplore => '探索';
+
+  @override
+  String get styleLabFocus => '收斂';
+
+  @override
+  String get styleLabAutoTip => '跟隨你的喜歡，偶爾試試新搭配。只在你點選時生成。';
+
+  @override
+  String get styleLabExploreTip => '下一張多嘗試少見或全新的搭配。';
+
+  @override
+  String get styleLabFocusTip => '圍繞喜歡的搭配微調畫師和權重。';
+
+  @override
+  String get styleLabLibrary => '偏好庫';
+
+  @override
+  String get styleLabSwitch => '切換偏好庫';
+
+  @override
+  String get styleLabDefault => '我的偏好';
+
+  @override
+  String get styleLabNew => '新增偏好庫';
+
+  @override
+  String get styleLabCopyBlocks => '沿用當前積木';
+
+  @override
+  String get styleLabTemporary => '臨時探索';
+
+  @override
+  String get styleLabTry => '用這些積木臨時探索';
+
+  @override
+  String get styleLabTempTip => '臨時庫的積木、喜歡和歷史僅保留到退出應用。';
+
+  @override
+  String get styleLabCover => '偏好庫背景';
+
+  @override
+  String get styleLabFirst => '跟隨首塊';
+
+  @override
+  String get styleLabHidden => '不顯示';
+
+  @override
+  String get styleLabCoverHint => '使用最先加入的積木預覽圖。首塊沒有預覽圖時留空。';
+
+  @override
+  String get styleLabCrop => '上下位置';
+
+  @override
+  String get styleLabCurrent => '使用當前圖片';
+
+  @override
+  String get styleLabArtistBlocks => '畫師積木';
+
+  @override
+  String get styleLabWordBlocks => '其他詞積木';
+
+  @override
+  String styleLabArtistCount(int count) {
+    return '$count 位';
+  }
+
+  @override
+  String styleLabWordCount(int count) {
+    return '$count 個詞';
+  }
+
+  @override
+  String styleLabStats(int blocks, int likes) {
+    return '$blocks 積木 · $likes 張喜歡';
+  }
+
+  @override
+  String get styleLabPending => '待新增';
+
+  @override
+  String get styleLabOptional => '可選';
+
+  @override
+  String get styleLabDropArtist => '加入或拖入畫師';
+
+  @override
+  String get styleLabDropWord => '加入或拖入其他詞';
+
+  @override
+  String get styleLabAddArtist => '新增畫師積木';
+
+  @override
+  String get styleLabAddWord => '新增其他詞積木';
+
+  @override
+  String get styleLabRare => '很少';
+
+  @override
+  String get styleLabLess => '少用';
+
+  @override
+  String get styleLabNormal => '正常';
+
+  @override
+  String get styleLabMore => '多用';
+
+  @override
+  String get styleLabOften => '常用';
+
+  @override
+  String get styleLabFirstBlock => '先放一塊喜歡的畫師';
+
+  @override
+  String get styleLabReady => '從第一張開始';
+
+  @override
+  String get styleLabLikeHint => '遇到喜歡的畫風，點一下心。';
+
+  @override
+  String get styleLabDraw => '生成一張';
+
+  @override
+  String get styleLabNext => '生成下一張';
+
+  @override
+  String get styleLabLike => '喜歡';
+
+  @override
+  String get styleLabLiked => '已喜歡';
+
+  @override
+  String get styleLabDown => '不喜歡';
+
+  @override
+  String get styleLabUndoDown => '撤回不喜歡';
+
+  @override
+  String get styleLabDownNote => '已記下，會減少類似搭配';
+
+  @override
+  String get styleLabCompare => '按住對比上次喜歡的圖';
+
+  @override
+  String get styleLabRecipe => '本張配方';
+
+  @override
+  String get styleLabRecipeHint => '曾出現在喜歡的搭配中';
+
+  @override
+  String get styleLabReuse => '沿用畫面設定';
+
+  @override
+  String get styleLabOther => '其他詞';
+
+  @override
+  String get styleLabCopy => '複製搭配';
+
+  @override
+  String get styleLabNoHistory => '暫無歷史';
+
+  @override
+  String get styleLabNoLikes => '暫無喜歡';
+
+  @override
+  String get styleLabZoom => '放大檢視';
+
+  @override
+  String get styleLabZen => '專注模式';
+
+  @override
+  String get styleLabHelp => '使用幫助';
+
+  @override
+  String get styleLabFold => '展開或收起設定';
+
+  @override
+  String get styleLabShortcuts =>
+      'Enter 生成一張　L 喜歡　S 儲存圖片　空格 按住對比　R 配方　Z 放大　Esc 返回';
+
+  @override
+  String styleLabFreqTitle(String name) {
+    return '$name · 使用頻次';
+  }
+
+  @override
+  String get styleLabFreqHint => '只改變抽中機會，保留已有喜歡。';
+
+  @override
+  String get styleLabFreqLabel => '使用頻次';
+
+  @override
+  String styleLabOverlapHint(int count) {
+    return '與其他積木共有 $count 項，抽取時合併一次，沿用較高頻次。';
+  }
+
+  @override
+  String get styleLabRemoveHint => '移出後不再抽取僅屬於這塊的成員。本張和以往喜歡的配方都會保留。';
+
+  @override
+  String get styleLabRemoveFromLib => '移出此庫';
+
+  @override
+  String get styleLabDone => '完成';
+
+  @override
+  String get styleLabDownHint => '會減少類似搭配。直接看下一張只會略過。';
+
+  @override
+  String get styleLabArtistsOnly => '本張只使用畫師。';
+
+  @override
+  String get styleLabCompareBadge => '正在對照 · 鬆開返回';
+
+  @override
+  String get styleLabPreparing => '準備下一張';
+
+  @override
+  String get styleLabFitCanvas => '適應畫布';
+
+  @override
+  String get styleLabSaved => '已儲存';
+
+  @override
+  String get styleLabCoverPickTitle => '選擇或拖入圖片';
+
+  @override
+  String get styleLabCoverCustomHint => '自訂背景僅用於當前偏好庫。';
+
+  @override
+  String get styleLabCoverNoneHint => '只顯示庫名。';
+
+  @override
+  String styleLabCoverFirstNamed(String name) {
+    return '使用第一塊積木「$name」的預覽圖。';
+  }
+
+  @override
+  String get styleLabThisFrame => '本張';
+
+  @override
+  String get styleLabRemembered => '已記住';
+
+  @override
+  String styleLabFrameNum(int index) {
+    return '第 $index 張';
+  }
+
+  @override
+  String get styleLabRailPrevHint => '上一張會留在這裡';
+
+  @override
+  String get styleLabRailLikeHint => '點心後留在這裡';
+
+  @override
+  String get styleLabRefPreciseHint => '指定角色、風格或服裝作為參考。';
+
+  @override
+  String get styleLabRefVibeHint => '提取參考圖的畫風特徵。';
+
+  @override
+  String get styleLabRefSourceHint => '以原圖為基礎，調整變化強度與噪聲。';
+
+  @override
+  String get styleLabRefDropHint => '可將 PNG、JPG 或 WebP 拖到對應區域。';
+
+  @override
+  String get styleLabHelpLead =>
+      '手動生成一張，遇到喜歡的點心，滿意的作品按 S 儲存到本地畫廊。右側歷史按住縮圖可對照，輕點可檢視配方或儲存。';
+
+  @override
+  String get styleLabKeySpace => '空格';
+
+  @override
+  String get styleLabKeyBack => '返回或取消';
+
+  @override
+  String get styleLabBlockName => '積木名稱';
+
+  @override
+  String get styleLabBlockList => '我的積木';
+
+  @override
+  String get styleLabPaste => '貼上內容';
+
+  @override
+  String get styleLabPasteHint => '用逗號或換行分隔，也可以拖入 TXT 檔案。';
+
+  @override
+  String get styleLabNoBlocks => '暫無可用積木，可以直接貼上內容。';
+
+  @override
+  String get styleLabScene => '畫面設定';
+
+  @override
+  String get styleLabSceneTip => '應用到下一張及後續探索';
+
+  @override
+  String get styleLabSceneNote => '畫面設定在各偏好庫間共用，與主生圖頁獨立。';
+
+  @override
+  String get styleLabSceneSave => '儲存設定';
+
+  @override
+  String get styleLabSubject => '主體與場景';
+
+  @override
+  String get styleLabReset => '重設取樣';
+
+  @override
+  String get styleLabSize => '畫面尺寸';
+
+  @override
+  String get styleLabSeed => '用本張種子';
+
+  @override
+  String get styleLabRandom => '每張隨機';
+
+  @override
+  String get styleLabAi => 'AI 定位';
+
+  @override
+  String get styleLabManual => '手動定位';
+
+  @override
+  String get styleLabRoleName => '角色名稱';
+
+  @override
+  String styleLabEnabled(int count) {
+    return '已啟用 $count 個角色';
+  }
+
+  @override
+  String get styleLabNegative => '不希望出現的內容…';
+
+  @override
+  String get styleLabHuman => '人物聚焦';
+
+  @override
+  String get styleLabFurry => 'Furry 聚焦';
+
+  @override
+  String get styleLabOutfit => '優先相同服裝';
+
+  @override
+  String get styleLabNormalize => '歸一化參考強度';
+
+  @override
+  String get styleLabPaused => '當前模型或參考組合下已暫停';
+
+  @override
+  String get styleLabInvalid => '請檢查圖片、尺寸或參數範圍。';
+
+  @override
+  String get styleLabError => '未收到完整圖片，已保留上一張。';
+
+  @override
+  String get styleLabSaveError => '偏好庫儲存失敗，請檢查可用空間後重試。';
+
+  @override
+  String get styleLabLoadError => '偏好庫讀取失敗，原資料已保留。';
 
   @override
   String get gwHiddenPages => '已隱藏頁面';

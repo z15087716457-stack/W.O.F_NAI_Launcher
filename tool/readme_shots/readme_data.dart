@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_contract.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_fixture.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
+import '../ui_shell/legacy_explore/ui/explore_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_battery.dart';

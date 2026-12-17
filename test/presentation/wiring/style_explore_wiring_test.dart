@@ -39,11 +39,11 @@ import 'package:nai_launcher/presentation/providers/style_explore/explore_run_pr
 import 'package:nai_launcher/presentation/providers/style_explore/explore_run_runner.dart';
 import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_page.dart';
-import 'package:nai_launcher/presentation/wiring/style_explore_backend.dart';
+import '../../../tool/ui_shell/legacy_explore/ui/explore_contract.dart';
+import '../../../tool/ui_shell/legacy_explore/ui/explore_page.dart';
+import '../../../tool/ui_shell/legacy_explore/wiring/style_explore_backend.dart';
 import 'package:nai_launcher/presentation/wiring/style_explore_platform.dart';
-import 'package:nai_launcher/presentation/wiring/style_explore_wiring.dart';
+import '../../../tool/ui_shell/legacy_explore/wiring/style_explore_wiring.dart';
 import 'package:nai_launcher/presentation/screens/generation/widgets/generation_controls/generation_controls.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/data/services/vibe_library_storage_service.dart';

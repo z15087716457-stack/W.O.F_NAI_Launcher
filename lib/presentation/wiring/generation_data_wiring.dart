@@ -281,42 +281,36 @@ final _generationModelsViewProvider = Provider.autoDispose
       ]);
     });
 
-final _generationQuotaViewProvider = Provider.autoDispose
-    .family<GenQuota, AppLocalizations>((ref, l) {
-      final opusUsageLimit = ref.watch(
-        generationParamsNotifierProvider.select(
-          (p) => ModelSpecs.of(p.model).opusUsageLimit,
-        ),
-      );
-      final sub = ref.watch(
-        subscriptionNotifierProvider.select(
-          (s) => (balance: s.balance, subscription: s.subscription),
-        ),
-      );
-      final subscription = sub.subscription;
-      final style = ref.watch(
-        shareImageSettingsProvider.select((s) => s.opusCapsuleStyle),
-      );
-      return GenQuota(
-        anlas: sub.balance,
-        subscriptionAnlas:
-            subscription?.trainingStepsLeft?.fixedTrainingStepsLeft,
-        purchasedAnlas: subscription?.trainingStepsLeft?.purchasedTrainingSteps,
-        anlasResetsAt: subscriptionRenewsAt(subscription),
-        // 常规优先，备用启用后展示备用余量；数字不裁剪到 100%。
-        battery: uiBatteryOf(subscription),
-        batteryApplies: opusUsageLimit,
-        batteryStyle: switch (style) {
-          OpusCapsuleStyle.cell => GenBatteryStyle.cell,
-          OpusCapsuleStyle.percent => GenBatteryStyle.percent,
-          OpusCapsuleStyle.hidden => GenBatteryStyle.hidden,
-        },
-        updatedAt: ref.watch(subscriptionUpdatedAtProvider),
-        lowNotice: opusUsageLimit
-            ? ref.watch(opusLowBatteryNoticeProvider)
-            : null,
-      );
-    });
+final generationQuotaProvider = Provider.autoDispose.family<GenQuota, bool>((
+  ref,
+  opusUsageLimit,
+) {
+  final sub = ref.watch(
+    subscriptionNotifierProvider.select(
+      (s) => (balance: s.balance, subscription: s.subscription),
+    ),
+  );
+  final subscription = sub.subscription;
+  final style = ref.watch(
+    shareImageSettingsProvider.select((s) => s.opusCapsuleStyle),
+  );
+  return GenQuota(
+    anlas: sub.balance,
+    subscriptionAnlas: subscription?.trainingStepsLeft?.fixedTrainingStepsLeft,
+    purchasedAnlas: subscription?.trainingStepsLeft?.purchasedTrainingSteps,
+    anlasResetsAt: subscriptionRenewsAt(subscription),
+    // 常规优先，备用启用后展示备用余量；数字不裁剪到 100%。
+    battery: uiBatteryOf(subscription),
+    batteryApplies: opusUsageLimit,
+    batteryStyle: switch (style) {
+      OpusCapsuleStyle.cell => GenBatteryStyle.cell,
+      OpusCapsuleStyle.percent => GenBatteryStyle.percent,
+      OpusCapsuleStyle.hidden => GenBatteryStyle.hidden,
+    },
+    updatedAt: ref.watch(subscriptionUpdatedAtProvider),
+    lowNotice: opusUsageLimit ? ref.watch(opusLowBatteryNoticeProvider) : null,
+  );
+});
 
 final _generationProjectedCharactersProvider =
     Provider.autoDispose<List<CharacterPrompt>>((ref) {
@@ -753,7 +747,9 @@ final _generationGenerateViewProvider = Provider.autoDispose
           ),
         ),
       );
-      final busy = ref.watch(_generationBusyProvider);
+      final busy =
+          ref.watch(_generationBusyProvider) ||
+          ref.watch(styleGenerationProvider.select((g) => g.isGenerating));
       final isAuthenticated = ref.watch(
         authNotifierProvider.select((a) => a.isAuthenticated),
       );
@@ -973,7 +969,7 @@ final generationViewDataProvider = Provider.autoDispose
             spec.supportsTurbo && headerSlice.hasEffectivePreciseReferences,
         models: ref.watch(_generationModelsViewProvider(l)),
         furry: spec.v4Prompts ? headerSlice.furryMode : null,
-        quota: ref.watch(_generationQuotaViewProvider(l)),
+        quota: ref.watch(generationQuotaProvider(spec.opusUsageLimit)),
         layout: layout,
         prompt: ref.watch(_generationPromptViewProvider(l)),
         characters: ref.watch(_generationCharactersViewProvider),

@@ -9,6 +9,372 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get styleLabAuto => '自動';
+
+  @override
+  String get styleLabExplore => '探索';
+
+  @override
+  String get styleLabFocus => '絞り込み';
+
+  @override
+  String get styleLabAutoTip => '好みに沿いながら時々新しい組み合わせを試します。生成はクリックごとに1枚です。';
+
+  @override
+  String get styleLabExploreTip => '珍しい組み合わせや新しい方向を試します。';
+
+  @override
+  String get styleLabFocusTip => 'お気に入りを軸に絵師と重みを微調整します。';
+
+  @override
+  String get styleLabLibrary => '好みのライブラリ';
+
+  @override
+  String get styleLabSwitch => 'ライブラリを切り替え';
+
+  @override
+  String get styleLabDefault => '自分の好み';
+
+  @override
+  String get styleLabNew => '新規ライブラリ';
+
+  @override
+  String get styleLabCopyBlocks => '現在のブロックを引き継ぐ';
+
+  @override
+  String get styleLabTemporary => '一時探索';
+
+  @override
+  String get styleLabTry => 'このブロックで一時探索';
+
+  @override
+  String get styleLabTempTip => '一時ライブラリのブロック、好み、履歴はアプリ終了時に消えます。';
+
+  @override
+  String get styleLabCover => 'ライブラリの背景';
+
+  @override
+  String get styleLabFirst => '最初のブロック';
+
+  @override
+  String get styleLabHidden => '表示しない';
+
+  @override
+  String get styleLabCoverHint => '最初に追加したブロックのプレビューを使います。画像がなければ空欄になります。';
+
+  @override
+  String get styleLabCrop => '上下の位置';
+
+  @override
+  String get styleLabCurrent => '現在の画像を使用';
+
+  @override
+  String get styleLabArtistBlocks => '絵師ブロック';
+
+  @override
+  String get styleLabWordBlocks => 'その他のタグ';
+
+  @override
+  String styleLabArtistCount(int count) {
+    return '$count 人';
+  }
+
+  @override
+  String styleLabWordCount(int count) {
+    return '$count 語';
+  }
+
+  @override
+  String styleLabStats(int blocks, int likes) {
+    return '$blocks ブロック · $likes 件の好み';
+  }
+
+  @override
+  String get styleLabPending => '未追加';
+
+  @override
+  String get styleLabOptional => '任意';
+
+  @override
+  String get styleLabDropArtist => '絵師を追加・ドロップ';
+
+  @override
+  String get styleLabDropWord => 'タグを追加・ドロップ';
+
+  @override
+  String get styleLabAddArtist => '絵師ブロックを追加';
+
+  @override
+  String get styleLabAddWord => 'タグブロックを追加';
+
+  @override
+  String get styleLabRare => 'ごくまれに';
+
+  @override
+  String get styleLabLess => '少なめ';
+
+  @override
+  String get styleLabNormal => '標準';
+
+  @override
+  String get styleLabMore => '多め';
+
+  @override
+  String get styleLabOften => '頻繁に';
+
+  @override
+  String get styleLabFirstBlock => '好きな絵師を追加してみましょう';
+
+  @override
+  String get styleLabReady => '最初の1枚から';
+
+  @override
+  String get styleLabLikeHint => '好きな画風に出会ったらハートを押しましょう。';
+
+  @override
+  String get styleLabDraw => '1枚生成';
+
+  @override
+  String get styleLabNext => '次の1枚を生成';
+
+  @override
+  String get styleLabLike => '好き';
+
+  @override
+  String get styleLabLiked => 'お気に入り';
+
+  @override
+  String get styleLabDown => '好みでない';
+
+  @override
+  String get styleLabUndoDown => '好みでないを取り消す';
+
+  @override
+  String get styleLabDownNote => '似た組み合わせを減らします。';
+
+  @override
+  String get styleLabCompare => '長押しで前のお気に入りと比較';
+
+  @override
+  String get styleLabRecipe => '今回の構成';
+
+  @override
+  String get styleLabRecipeHint => '以前のお気に入りで使用';
+
+  @override
+  String get styleLabReuse => '設定を再利用';
+
+  @override
+  String get styleLabOther => 'その他のタグ';
+
+  @override
+  String get styleLabCopy => '組み合わせをコピー';
+
+  @override
+  String get styleLabNoHistory => '履歴なし';
+
+  @override
+  String get styleLabNoLikes => 'お気に入りなし';
+
+  @override
+  String get styleLabZoom => '拡大';
+
+  @override
+  String get styleLabZen => '集中表示';
+
+  @override
+  String get styleLabHelp => 'ヘルプ';
+
+  @override
+  String get styleLabFold => '設定を開閉';
+
+  @override
+  String get styleLabShortcuts =>
+      'Enter 生成　L 好き　S 画像を保存　スペース長押しで比較　R 構成　Z 拡大　Esc 戻る';
+
+  @override
+  String styleLabFreqTitle(String name) {
+    return '$name・出現頻度';
+  }
+
+  @override
+  String get styleLabFreqHint => '選ばれる確率だけを変え、いいねは保持します。';
+
+  @override
+  String get styleLabFreqLabel => '出現頻度';
+
+  @override
+  String styleLabOverlapHint(int count) {
+    return '他のブロックと $count 件重複しています。高い頻度が優先されます。';
+  }
+
+  @override
+  String get styleLabRemoveHint => 'このブロック固有の項目は選ばれなくなります。これまでのレシピは残ります。';
+
+  @override
+  String get styleLabRemoveFromLib => 'このライブラリから外す';
+
+  @override
+  String get styleLabDone => '完了';
+
+  @override
+  String get styleLabDownHint => '似た組み合わせが出にくくなります。次へ進むだけならスキップします。';
+
+  @override
+  String get styleLabArtistsOnly => 'この画像は絵師のみを使用しています。';
+
+  @override
+  String get styleLabCompareBadge => '比較中・離して戻る';
+
+  @override
+  String get styleLabPreparing => '次の画像を準備中';
+
+  @override
+  String get styleLabFitCanvas => '画面に合わせる';
+
+  @override
+  String get styleLabSaved => '保存済み';
+
+  @override
+  String get styleLabCoverPickTitle => '画像を選択またはドロップ';
+
+  @override
+  String get styleLabCoverCustomHint => 'カスタム背景はこのライブラリのみに適用されます。';
+
+  @override
+  String get styleLabCoverNoneHint => 'ライブラリ名のみ表示します。';
+
+  @override
+  String styleLabCoverFirstNamed(String name) {
+    return '最初のブロック「$name」のプレビューを使用します。';
+  }
+
+  @override
+  String get styleLabThisFrame => '今回';
+
+  @override
+  String get styleLabRemembered => '記憶済み';
+
+  @override
+  String styleLabFrameNum(int index) {
+    return '$index枚目';
+  }
+
+  @override
+  String get styleLabRailPrevHint => '前の画像がここに残ります';
+
+  @override
+  String get styleLabRailLikeHint => 'いいねするとここに残ります';
+
+  @override
+  String get styleLabRefPreciseHint => 'キャラクター・画風・衣装を参照します。';
+
+  @override
+  String get styleLabRefVibeHint => '参照画像から画風を取り込みます。';
+
+  @override
+  String get styleLabRefSourceHint => '元画像をベースに強度とノイズを調整します。';
+
+  @override
+  String get styleLabRefDropHint => 'PNG・JPG・WebPを各エリアにドロップできます。';
+
+  @override
+  String get styleLabHelpLead =>
+      '1枚ずつ生成して気に入ったらいいねし、Sキーでギャラリーへ保存できます。右の履歴は長押しで比較、クリックでレシピ確認や保存ができます。';
+
+  @override
+  String get styleLabKeySpace => 'Space';
+
+  @override
+  String get styleLabKeyBack => '戻る・キャンセル';
+
+  @override
+  String get styleLabBlockName => 'ブロック名';
+
+  @override
+  String get styleLabBlockList => 'マイブロック';
+
+  @override
+  String get styleLabPaste => 'テキストを貼り付け';
+
+  @override
+  String get styleLabPasteHint => 'カンマか改行で区切るか、TXT ファイルをドロップ。';
+
+  @override
+  String get styleLabNoBlocks => '使えるブロックがありません。テキストを貼り付けて作成できます。';
+
+  @override
+  String get styleLabScene => '画像設定';
+
+  @override
+  String get styleLabSceneTip => '次の画像から適用';
+
+  @override
+  String get styleLabSceneNote => '各ライブラリで共有し、メインの生成設定とは独立しています。';
+
+  @override
+  String get styleLabSceneSave => '設定を保存';
+
+  @override
+  String get styleLabSubject => '被写体と場面';
+
+  @override
+  String get styleLabReset => 'サンプリング初期化';
+
+  @override
+  String get styleLabSize => '画像サイズ';
+
+  @override
+  String get styleLabSeed => 'このシードを使用';
+
+  @override
+  String get styleLabRandom => '毎回ランダム';
+
+  @override
+  String get styleLabAi => '自動配置';
+
+  @override
+  String get styleLabManual => '手動配置';
+
+  @override
+  String get styleLabRoleName => 'キャラクター名';
+
+  @override
+  String styleLabEnabled(int count) {
+    return '$count 人有効';
+  }
+
+  @override
+  String get styleLabNegative => '避けたい要素…';
+
+  @override
+  String get styleLabHuman => '人物重視';
+
+  @override
+  String get styleLabFurry => 'ケモノ重視';
+
+  @override
+  String get styleLabOutfit => '同じ衣装を優先';
+
+  @override
+  String get styleLabNormalize => '強度を正規化';
+
+  @override
+  String get styleLabPaused => 'このモデルまたは組み合わせでは一時停止中';
+
+  @override
+  String get styleLabInvalid => '画像・寸法・設定値を確認してください。';
+
+  @override
+  String get styleLabError => '画像を受信できなかったため、前の画像を保持しました。';
+
+  @override
+  String get styleLabSaveError => '保存できません。空き容量を確認して再試行してください。';
+
+  @override
+  String get styleLabLoadError => '読み込めません。元のデータは保持されています。';
+
+  @override
   String get gwHiddenPages => '非表示のページ';
 
   @override

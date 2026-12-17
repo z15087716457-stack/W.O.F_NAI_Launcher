@@ -103,6 +103,702 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @styleLabAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get styleLabAuto;
+
+  /// No description provided for @styleLabExplore.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore'**
+  String get styleLabExplore;
+
+  /// No description provided for @styleLabFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Refine'**
+  String get styleLabFocus;
+
+  /// No description provided for @styleLabAutoTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow your likes and occasionally try new combinations. Each click generates one image.'**
+  String get styleLabAutoTip;
+
+  /// No description provided for @styleLabExploreTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Try more unusual or entirely new combinations.'**
+  String get styleLabExploreTip;
+
+  /// No description provided for @styleLabFocusTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Fine-tune artists and weights around your likes.'**
+  String get styleLabFocusTip;
+
+  /// No description provided for @styleLabLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get styleLabLibrary;
+
+  /// No description provided for @styleLabSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch library'**
+  String get styleLabSwitch;
+
+  /// No description provided for @styleLabDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'My preferences'**
+  String get styleLabDefault;
+
+  /// No description provided for @styleLabNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New library'**
+  String get styleLabNew;
+
+  /// No description provided for @styleLabCopyBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy current blocks'**
+  String get styleLabCopyBlocks;
+
+  /// No description provided for @styleLabTemporary.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary session'**
+  String get styleLabTemporary;
+
+  /// No description provided for @styleLabTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try these blocks temporarily'**
+  String get styleLabTry;
+
+  /// No description provided for @styleLabTempTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary blocks, likes and history last until the app closes.'**
+  String get styleLabTempTip;
+
+  /// No description provided for @styleLabCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Library cover'**
+  String get styleLabCover;
+
+  /// No description provided for @styleLabFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'First block'**
+  String get styleLabFirst;
+
+  /// No description provided for @styleLabHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get styleLabHidden;
+
+  /// No description provided for @styleLabCoverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the first block’s preview. Leave blank if it has none.'**
+  String get styleLabCoverHint;
+
+  /// No description provided for @styleLabCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical position'**
+  String get styleLabCrop;
+
+  /// No description provided for @styleLabCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Use current image'**
+  String get styleLabCurrent;
+
+  /// No description provided for @styleLabArtistBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist blocks'**
+  String get styleLabArtistBlocks;
+
+  /// No description provided for @styleLabWordBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Other tags'**
+  String get styleLabWordBlocks;
+
+  /// No description provided for @styleLabArtistCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} artists'**
+  String styleLabArtistCount(int count);
+
+  /// No description provided for @styleLabWordCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tags'**
+  String styleLabWordCount(int count);
+
+  /// No description provided for @styleLabStats.
+  ///
+  /// In en, this message translates to:
+  /// **'{blocks} blocks · {likes} likes'**
+  String styleLabStats(int blocks, int likes);
+
+  /// No description provided for @styleLabPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get styleLabPending;
+
+  /// No description provided for @styleLabOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get styleLabOptional;
+
+  /// No description provided for @styleLabDropArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Add or drop artists'**
+  String get styleLabDropArtist;
+
+  /// No description provided for @styleLabDropWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Add or drop tags'**
+  String get styleLabDropWord;
+
+  /// No description provided for @styleLabAddArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Add artist block'**
+  String get styleLabAddArtist;
+
+  /// No description provided for @styleLabAddWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tag block'**
+  String get styleLabAddWord;
+
+  /// No description provided for @styleLabRare.
+  ///
+  /// In en, this message translates to:
+  /// **'Rarely'**
+  String get styleLabRare;
+
+  /// No description provided for @styleLabLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get styleLabLess;
+
+  /// No description provided for @styleLabNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get styleLabNormal;
+
+  /// No description provided for @styleLabMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get styleLabMore;
+
+  /// No description provided for @styleLabOften.
+  ///
+  /// In en, this message translates to:
+  /// **'Often'**
+  String get styleLabOften;
+
+  /// No description provided for @styleLabFirstBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with artists you like'**
+  String get styleLabFirstBlock;
+
+  /// No description provided for @styleLabReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with the first image'**
+  String get styleLabReady;
+
+  /// No description provided for @styleLabLikeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the heart when you find a style you like.'**
+  String get styleLabLikeHint;
+
+  /// No description provided for @styleLabDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate'**
+  String get styleLabDraw;
+
+  /// No description provided for @styleLabNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate next'**
+  String get styleLabNext;
+
+  /// No description provided for @styleLabLike.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get styleLabLike;
+
+  /// No description provided for @styleLabLiked.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked'**
+  String get styleLabLiked;
+
+  /// No description provided for @styleLabDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Dislike'**
+  String get styleLabDown;
+
+  /// No description provided for @styleLabUndoDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo dislike'**
+  String get styleLabUndoDown;
+
+  /// No description provided for @styleLabDownNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar combinations will appear less often.'**
+  String get styleLabDownNote;
+
+  /// No description provided for @styleLabCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to compare with your last like'**
+  String get styleLabCompare;
+
+  /// No description provided for @styleLabRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipe'**
+  String get styleLabRecipe;
+
+  /// No description provided for @styleLabRecipeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Used in a previous like'**
+  String get styleLabRecipeHint;
+
+  /// No description provided for @styleLabReuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Reuse settings'**
+  String get styleLabReuse;
+
+  /// No description provided for @styleLabOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other tags'**
+  String get styleLabOther;
+
+  /// No description provided for @styleLabCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy combination'**
+  String get styleLabCopy;
+
+  /// No description provided for @styleLabNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No history yet'**
+  String get styleLabNoHistory;
+
+  /// No description provided for @styleLabNoLikes.
+  ///
+  /// In en, this message translates to:
+  /// **'No likes yet'**
+  String get styleLabNoLikes;
+
+  /// No description provided for @styleLabZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get styleLabZoom;
+
+  /// No description provided for @styleLabZen.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus view'**
+  String get styleLabZen;
+
+  /// No description provided for @styleLabHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get styleLabHelp;
+
+  /// No description provided for @styleLabFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle settings'**
+  String get styleLabFold;
+
+  /// No description provided for @styleLabShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter generate · L like · S save image · Hold Space to compare · R recipe · Z zoom · Esc back'**
+  String get styleLabShortcuts;
+
+  /// No description provided for @styleLabFreqTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · Frequency'**
+  String styleLabFreqTitle(String name);
+
+  /// No description provided for @styleLabFreqHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusts draw odds only; keeps your likes.'**
+  String get styleLabFreqHint;
+
+  /// No description provided for @styleLabFreqLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency'**
+  String get styleLabFreqLabel;
+
+  /// No description provided for @styleLabOverlapHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items overlap with other blocks and use the higher frequency.'**
+  String styleLabOverlapHint(int count);
+
+  /// No description provided for @styleLabRemoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unique items in this block will no longer be drawn. Existing recipes stay intact.'**
+  String get styleLabRemoveHint;
+
+  /// No description provided for @styleLabRemoveFromLib.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get styleLabRemoveFromLib;
+
+  /// No description provided for @styleLabDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get styleLabDone;
+
+  /// No description provided for @styleLabDownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar combinations appear less often. Generating next simply skips.'**
+  String get styleLabDownHint;
+
+  /// No description provided for @styleLabArtistsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists only in this image.'**
+  String get styleLabArtistsOnly;
+
+  /// No description provided for @styleLabCompareBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparing · Release to return'**
+  String get styleLabCompareBadge;
+
+  /// No description provided for @styleLabPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing next image'**
+  String get styleLabPreparing;
+
+  /// No description provided for @styleLabFitCanvas.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit'**
+  String get styleLabFitCanvas;
+
+  /// No description provided for @styleLabSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get styleLabSaved;
+
+  /// No description provided for @styleLabCoverPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose or drop an image'**
+  String get styleLabCoverPickTitle;
+
+  /// No description provided for @styleLabCoverCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom backgrounds apply only to this library.'**
+  String get styleLabCoverCustomHint;
+
+  /// No description provided for @styleLabCoverNoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the library name only.'**
+  String get styleLabCoverNoneHint;
+
+  /// No description provided for @styleLabCoverFirstNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Using the preview from \"{name}\".'**
+  String styleLabCoverFirstNamed(String name);
+
+  /// No description provided for @styleLabThisFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get styleLabThisFrame;
+
+  /// No description provided for @styleLabRemembered.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get styleLabRemembered;
+
+  /// No description provided for @styleLabFrameNum.
+  ///
+  /// In en, this message translates to:
+  /// **'#{index}'**
+  String styleLabFrameNum(int index);
+
+  /// No description provided for @styleLabRailPrevHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous image appears here'**
+  String get styleLabRailPrevHint;
+
+  /// No description provided for @styleLabRailLikeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked images appear here'**
+  String get styleLabRailLikeHint;
+
+  /// No description provided for @styleLabRefPreciseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a character, style, or outfit as reference.'**
+  String get styleLabRefPreciseHint;
+
+  /// No description provided for @styleLabRefVibeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer visual style from reference images.'**
+  String get styleLabRefVibeHint;
+
+  /// No description provided for @styleLabRefSourceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate from a base image with strength and noise.'**
+  String get styleLabRefSourceHint;
+
+  /// No description provided for @styleLabRefDropHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop PNG, JPG, or WebP onto any section.'**
+  String get styleLabRefDropHint;
+
+  /// No description provided for @styleLabHelpLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate one image at a time, like what you enjoy, and press S to save to your gallery. Hold any thumbnail on the right to compare, or click to inspect and save.'**
+  String get styleLabHelpLead;
+
+  /// No description provided for @styleLabKeySpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get styleLabKeySpace;
+
+  /// No description provided for @styleLabKeyBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back or cancel'**
+  String get styleLabKeyBack;
+
+  /// No description provided for @styleLabBlockName.
+  ///
+  /// In en, this message translates to:
+  /// **'Block name'**
+  String get styleLabBlockName;
+
+  /// No description provided for @styleLabBlockList.
+  ///
+  /// In en, this message translates to:
+  /// **'My blocks'**
+  String get styleLabBlockList;
+
+  /// No description provided for @styleLabPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste text'**
+  String get styleLabPaste;
+
+  /// No description provided for @styleLabPasteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate by commas or lines, or drop a TXT file.'**
+  String get styleLabPasteHint;
+
+  /// No description provided for @styleLabNoBlocks.
+  ///
+  /// In en, this message translates to:
+  /// **'No blocks available. Paste text to make one.'**
+  String get styleLabNoBlocks;
+
+  /// No description provided for @styleLabScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Image settings'**
+  String get styleLabScene;
+
+  /// No description provided for @styleLabSceneTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies from the next image'**
+  String get styleLabSceneTip;
+
+  /// No description provided for @styleLabSceneNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared across libraries, separate from the main canvas.'**
+  String get styleLabSceneNote;
+
+  /// No description provided for @styleLabSceneSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save settings'**
+  String get styleLabSceneSave;
+
+  /// No description provided for @styleLabSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject and scene'**
+  String get styleLabSubject;
+
+  /// No description provided for @styleLabReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset sampling'**
+  String get styleLabReset;
+
+  /// No description provided for @styleLabSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Image size'**
+  String get styleLabSize;
+
+  /// No description provided for @styleLabSeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Use current seed'**
+  String get styleLabSeed;
+
+  /// No description provided for @styleLabRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random each time'**
+  String get styleLabRandom;
+
+  /// No description provided for @styleLabAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto position'**
+  String get styleLabAi;
+
+  /// No description provided for @styleLabManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual position'**
+  String get styleLabManual;
+
+  /// No description provided for @styleLabRoleName.
+  ///
+  /// In en, this message translates to:
+  /// **'Character name'**
+  String get styleLabRoleName;
+
+  /// No description provided for @styleLabEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active characters'**
+  String styleLabEnabled(int count);
+
+  /// No description provided for @styleLabNegative.
+  ///
+  /// In en, this message translates to:
+  /// **'What to avoid…'**
+  String get styleLabNegative;
+
+  /// No description provided for @styleLabHuman.
+  ///
+  /// In en, this message translates to:
+  /// **'Human focus'**
+  String get styleLabHuman;
+
+  /// No description provided for @styleLabFurry.
+  ///
+  /// In en, this message translates to:
+  /// **'Furry focus'**
+  String get styleLabFurry;
+
+  /// No description provided for @styleLabOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefer same outfit'**
+  String get styleLabOutfit;
+
+  /// No description provided for @styleLabNormalize.
+  ///
+  /// In en, this message translates to:
+  /// **'Normalize strengths'**
+  String get styleLabNormalize;
+
+  /// No description provided for @styleLabPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive for this model or reference combination'**
+  String get styleLabPaused;
+
+  /// No description provided for @styleLabInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the image, dimensions and parameter ranges.'**
+  String get styleLabInvalid;
+
+  /// No description provided for @styleLabError.
+  ///
+  /// In en, this message translates to:
+  /// **'No complete image received. Your previous image is safe.'**
+  String get styleLabError;
+
+  /// No description provided for @styleLabSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the library. Check free space and retry.'**
+  String get styleLabSaveError;
+
+  /// No description provided for @styleLabLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your library. Existing data is unchanged.'**
+  String get styleLabLoadError;
+
   /// No description provided for @gwHiddenPages.
   ///
   /// In en, this message translates to:

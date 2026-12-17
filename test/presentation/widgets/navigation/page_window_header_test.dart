@@ -7,13 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_fixture.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_page.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture_editor.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_page.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
 import 'package:nai_launcher/presentation/ui/statistics/statistics_contract.dart';
 import 'package:nai_launcher/presentation/ui/statistics/statistics_fixture.dart';
 import 'package:nai_launcher/presentation/ui/statistics/statistics_page.dart';
@@ -28,6 +26,7 @@ import 'package:nai_launcher/presentation/widgets/navigation/integrated_title_ba
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
+import '../../../helpers/style_lab_fixture.dart';
 
 Widget _page(String name, {ValueChanged<String>? onAction}) => switch (name) {
   'gen-positioning' => GenerationPage(
@@ -46,13 +45,8 @@ Widget _page(String name, {ValueChanged<String>? onAction}) => switch (name) {
     actions: GenActions.logging(onAction ?? (_) {}),
     slots: const GenSlots(editor: GenFixtureEditor.builder),
   ),
-  'explore' || 'explore-empty' => StyleExplorePage(
-    data: name == 'explore' ? ExploreFixture.view() : ExploreFixture.empty(),
-    actions: ExploreActions.none,
-    // The production editor is covered by generation tests; the static preview
-    // editor has its own minimum width and is not the installed editor.
-    editor: (_, _) => const SizedBox.shrink(),
-  ),
+  'explore' ||
+  'explore-empty' => styleLabFixture(empty: name == 'explore-empty'),
   'viewer-panel' || 'viewer-stage' => ImageViewerPage(
     data: ViewerFixture.gallery(infoOpen: name == 'viewer-panel'),
     actions: ViewerActions.none,
@@ -196,8 +190,13 @@ void main() {
                 await drag(tester, canvas.topLeft + const Offset(6, 6));
                 calls.clear();
                 final done = find.byKey(const Key('gen-position-done'));
-                final controls = find.byKey(const Key('window-caption-controls'));
-                expect(tester.getRect(done).overlaps(tester.getRect(controls)), isFalse);
+                final controls = find.byKey(
+                  const Key('window-caption-controls'),
+                );
+                expect(
+                  tester.getRect(done).overlaps(tester.getRect(controls)),
+                  isFalse,
+                );
                 await tester.tap(done);
                 await tester.pump();
                 expect(actions, contains('onPositioningChanged(false)'));
@@ -271,7 +270,9 @@ void main() {
               await tester.tapAt(Offset(canvas.center.dx, 200));
               await tester.pumpAndSettle();
             } else {
-              final header = find.byType(WindowHeader).first;
+              final header = name.startsWith('explore')
+                  ? find.byType(WindowHeaderDragSurface).first
+                  : find.byType(WindowHeader).first;
               await drag(
                 tester,
                 tester.getTopLeft(header) + const Offset(10, 5),
@@ -322,6 +323,62 @@ void main() {
       }
     }
   }
+
+  testWidgets('explore follows launcher appearance with the help dialog open', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1600, 900);
+    addTearDown(tester.view.reset);
+    final home = IntegratedTitleBarShell(
+      captionHeight: 61,
+      child: Scaffold(body: styleLabFixture()),
+    );
+    Future<void> switchTo(ThemeData theme) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: home,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final colors = UiColors.fromTheme(theme);
+      expect(find.byTooltip('切换明暗'), findsNothing);
+      expect(
+        tester.widget<Text>(find.text('画风探索')).style?.color,
+        colors.labText,
+      );
+      final captions = find.descendant(
+        of: find.byKey(const Key('window-caption-controls')),
+        matching: find.byType(Icon),
+      );
+      expect(captions, findsNWidgets(3));
+      for (final icon in tester.widgetList<Icon>(captions)) {
+        final ink = Color.alphaBlend(icon.color!, colors.labBg);
+        expect(
+          ThemeData.estimateBrightnessForColor(ink),
+          colors.dark ? Brightness.light : Brightness.dark,
+        );
+      }
+    }
+
+    await switchTo(GeistTheme.dark);
+    await tester.tap(find.byTooltip('使用帮助'));
+    await tester.pumpAndSettle();
+    for (final theme in [GeistTheme.light, GeistTheme.dark]) {
+      await switchTo(theme);
+      expect(
+        tester.widget<Text>(find.text('使用帮助')).style?.color,
+        UiColors.fromTheme(theme).labText,
+      );
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('使用帮助'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('captions follow a split header surface', (tester) async {
     tester.view.devicePixelRatio = 1;

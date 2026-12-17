@@ -56,6 +56,10 @@ import 'package:nai_launcher/presentation/ui/kit/ui_image_drop_overlay.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/pills/prompt_pill_editor.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
 import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
+import 'package:nai_launcher/data/models/style_explore/style_book.dart';
+import 'package:nai_launcher/presentation/ui/style_lab/style_lab_page.dart';
+import 'package:nai_launcher/presentation/wiring/style_lab_wiring.dart'
+    show styleLabBlockById;
 
 class MemoryCharacters extends CharacterPromptNotifier {
   @override
@@ -917,6 +921,119 @@ void main() {
     },
   );
 
+  testWidgets(
+    'style picker reads whole bodies across folders without inserting or rolling',
+    (tester) async {
+      late String parentId, childId, poolId;
+      await tester.runAsync(() async {
+        parentId = (await backend.notifier.createFolder(name: 'Artist')).id;
+        childId = (await backend.notifier.createFolder(
+          name: 'Core',
+          parentId: parentId,
+        )).id;
+        poolId = (await backend.save(
+          BlockDraft(
+            title: 'Pool',
+            folderId: childId,
+            atoms: const [
+              'artist:River',
+              '1.2::artist:Night::',
+              'artist:River',
+            ],
+            negativeAtoms: const ['excluded'],
+            params: const BlockParams(steps: 46),
+          ),
+        )).id;
+        await backend.notifier.setFavorite([poolId], true);
+        await container
+            .read(blocksPreferencesProvider.notifier)
+            .recordUse(poolId);
+      });
+      final book = StyleBook.empty('Test');
+      final scene = book.scene;
+      final main = container.read(pillWorkspaceProvider(PillScopes.main));
+      final before = container
+          .read(promptBlockLibraryNotifierProvider)
+          .requireValue;
+      int changes = 0;
+      await mount(
+        tester,
+        StyleLabPage(
+          book: book,
+          quota: ({required openRight}) => const SizedBox.shrink(),
+          blockPicker: (selection) => BlocksDockWiring(selection: selection),
+          readBlock: (id) => styleLabBlockById(
+            container.read(promptBlockLibraryNotifierProvider).valueOrNull,
+            id,
+          ),
+          changed: () => changes++,
+          generate: () => fail('Unexpected generation'),
+          cancel: () {},
+          pick: () async => null,
+        ),
+      );
+      Future<void> tap(String key) async {
+        await tester.tap(find.byKey(Key(key)).first);
+        await tester.pumpAndSettle();
+      }
+
+      BlocksDock dock() => tester.widget<BlocksDock>(find.byType(BlocksDock));
+      await tap('style-start');
+      final pool = find.byKey(Key('dock-pill-$poolId'));
+      expect(pool, findsNWidgets(2));
+      expect(dock().actions.onInsertWithMode, isNull);
+      await tap('dock-pill-$poolId');
+      await tap('dock-group-toggle-$parentId');
+      await tap('dock-group-toggle-$childId');
+      expect(pool, findsNWidgets(3));
+      await tester.tap(pool.last);
+      await tester.pumpAndSettle();
+      expect(dock().selection!.selected, isEmpty);
+      await tap('dock-chip-fav');
+      expect(pool, findsOneWidget);
+      await tap('dock-pill-$poolId');
+      await tap('dock-chip-$parentId');
+      expect(dock().data.groups.single.blocks.single.id, poolId);
+      expect(dock().selection!.selected, {poolId});
+      await tap('dock-chip-all');
+      final search = find.descendant(
+        of: find.byKey(const Key('dock-search')),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(search, 'Style');
+      await tester.pump(const Duration(milliseconds: 350));
+      await flush(tester);
+      expect(dock().data.results.single.id, blockId);
+      await tap('dock-pill-$blockId');
+      expect(dock().selection!.selected, {poolId, blockId});
+      expect(changes, 0);
+      await tap('style-picker-add');
+      expect(changes, 1);
+      expect(book.active.blocks.map((b) => b.title), ['Pool', 'Style']);
+      expect(book.active.blocks.first.names, ['River', 'Night']);
+      expect(book.active.blocks.last.names, ['a', 'b']);
+      expect(book.active.firstId, 'true/$poolId');
+      expect(book.scene, same(scene));
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)),
+        same(main),
+      );
+      expect(
+        container.read(promptBlockLibraryNotifierProvider).requireValue,
+        same(before),
+      );
+      expect(container.read(blocksPreferencesProvider).requireValue.recentIds, [
+        poolId,
+      ]);
+      await mount(
+        tester,
+        const SizedBox(width: 300, child: BlocksDockWiring()),
+      );
+      expect(find.byKey(Key('dock-group-toggle-$childId')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('dock remembers expansion across pages and resets on restart', (
     tester,
   ) async {
@@ -1216,7 +1333,10 @@ void main() {
       expect(backend.library.blocks, hasLength(2));
       expect(controller.text, 'left selected right');
       expect(
-        container.read(pillWorkspaceProvider(PillScopes.main)).document.instances,
+        container
+            .read(pillWorkspaceProvider(PillScopes.main))
+            .document
+            .instances,
         isEmpty,
       );
       await tester.pump(const Duration(milliseconds: 300));
@@ -1526,28 +1646,31 @@ void main() {
     },
   );
 
-  test('formatPromptTextInsertion handles commas, spaces, and mid-text insertion cleanly', () {
-    final r1 = formatPromptTextInsertion('', 0, 'silver hair');
-    expect(''.replaceRange(r1.start, r1.end, r1.text), 'silver hair');
+  test(
+    'formatPromptTextInsertion handles commas, spaces, and mid-text insertion cleanly',
+    () {
+      final r1 = formatPromptTextInsertion('', 0, 'silver hair');
+      expect(''.replaceRange(r1.start, r1.end, r1.text), 'silver hair');
 
-    final r2 = formatPromptTextInsertion('masterpiece', 11, 'silver hair');
-    expect(
-      'masterpiece'.replaceRange(r2.start, r2.end, r2.text),
-      'masterpiece, silver hair',
-    );
+      final r2 = formatPromptTextInsertion('masterpiece', 11, 'silver hair');
+      expect(
+        'masterpiece'.replaceRange(r2.start, r2.end, r2.text),
+        'masterpiece, silver hair',
+      );
 
-    final r3 = formatPromptTextInsertion('masterpiece, ', 13, 'silver hair');
-    expect(
-      'masterpiece, '.replaceRange(r3.start, r3.end, r3.text),
-      'masterpiece, silver hair',
-    );
+      final r3 = formatPromptTextInsertion('masterpiece, ', 13, 'silver hair');
+      expect(
+        'masterpiece, '.replaceRange(r3.start, r3.end, r3.text),
+        'masterpiece, silver hair',
+      );
 
-    final r4 = formatPromptTextInsertion('left right', 5, 'mid');
-    expect(
-      'left right'.replaceRange(r4.start, r4.end, r4.text),
-      'left, mid, right',
-    );
-  });
+      final r4 = formatPromptTextInsertion('left right', 5, 'mid');
+      expect(
+        'left right'.replaceRange(r4.start, r4.end, r4.text),
+        'left, mid, right',
+      );
+    },
+  );
 
   testWidgets(
     'BlocksDock header toggle switches between block and plain-text insertion (including dual-sided blocks & drag data)',
@@ -1581,7 +1704,10 @@ void main() {
 
       final toggle = find.byKey(const Key('dock-insert-mode-toggle'));
       expect(toggle, findsOneWidget);
-      expect(find.descendant(of: toggle, matching: find.text('块')), findsOneWidget);
+      expect(
+        find.descendant(of: toggle, matching: find.text('块')),
+        findsOneWidget,
+      );
 
       // Default drag data has insertAsText == false
       Draggable<Object> dragFor(String id) => tester.widget<Draggable<Object>>(
@@ -1590,7 +1716,10 @@ void main() {
           matching: find.byType(Draggable<Object>),
         ),
       );
-      expect((dragFor(dual.id).data as PromptBlockDragData).insertAsText, isFalse);
+      expect(
+        (dragFor(dual.id).data as PromptBlockDragData).insertAsText,
+        isFalse,
+      );
 
       // Right-click in block mode -> temporary plain-text insert does NOT flip toggle
       await tester.tap(
@@ -1606,11 +1735,17 @@ void main() {
         'masterpiece, rain, neon reflection',
       );
       expect(
-        container.read(pillWorkspaceProvider(PillScopes.main)).document.instances,
+        container
+            .read(pillWorkspaceProvider(PillScopes.main))
+            .document
+            .instances,
         isEmpty,
       );
       expect(
-        container.read(pillWorkspaceProvider(PillScopes.negative)).document.text,
+        container
+            .read(pillWorkspaceProvider(PillScopes.negative))
+            .document
+            .text,
         'lowres, flat lighting, washed out',
       );
       expect(
@@ -1633,15 +1768,15 @@ void main() {
         find.descendant(of: toggle, matching: find.text('文本')),
         findsOneWidget,
       );
-      expect(
-        find.text('单击 / 拖拽：直接展开纯文本插入 · 右键更多'),
-        findsOneWidget,
-      );
+      expect(find.text('单击 / 拖拽：直接展开纯文本插入 · 右键更多'), findsOneWidget);
       expect(
         container.read(blocksPreferencesProvider).requireValue.dockInsertMode,
         BlockInsertMode.text,
       );
-      expect((dragFor(dual.id).data as PromptBlockDragData).insertAsText, isTrue);
+      expect(
+        (dragFor(dual.id).data as PromptBlockDragData).insertAsText,
+        isTrue,
+      );
 
       // Clicking the dual-sided block expands BOTH positive & negative as plain text (zero pill instances!)
       await tester.tap(find.byKey(Key('dock-pill-${dual.id}')).first);
@@ -1673,7 +1808,10 @@ void main() {
       await tester.tap(find.text('临时以块插入'));
       await flush(tester);
       expect(
-        container.read(pillWorkspaceProvider(PillScopes.main)).document.instances,
+        container
+            .read(pillWorkspaceProvider(PillScopes.main))
+            .document
+            .instances,
         isNotEmpty,
       );
       expect(

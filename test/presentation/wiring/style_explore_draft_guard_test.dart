@@ -12,8 +12,8 @@ import 'package:nai_launcher/data/providers/auth_provider.dart';
 import 'package:nai_launcher/presentation/providers/style_explore/explore_run_provider.dart';
 import 'package:nai_launcher/presentation/providers/krita/bridge_draft_snapshot.dart';
 import 'package:nai_launcher/presentation/providers/style_explore/explore_run_runner.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
-import 'package:nai_launcher/presentation/wiring/style_explore_backend.dart';
+import '../../../tool/ui_shell/legacy_explore/ui/explore_contract.dart';
+import '../../../tool/ui_shell/legacy_explore/wiring/style_explore_backend.dart';
 import 'package:nai_launcher/presentation/wiring/style_explore_platform.dart';
 
 class _Backup extends StyleExplorePlatform {

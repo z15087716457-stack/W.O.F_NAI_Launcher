@@ -18,6 +18,8 @@ class UiSearchField extends StatefulWidget {
     required this.value,
     required this.hint,
     this.hintColor,
+    this.fillColor,
+    this.borderColor,
     required this.onChanged,
     this.onSubmitted,
     this.debounce = const Duration(milliseconds: 300),
@@ -31,6 +33,8 @@ class UiSearchField extends StatefulWidget {
   final String value;
   final String hint;
   final Color? hintColor;
+  final Color? fillColor;
+  final Color? borderColor;
   final ValueChanged<String> onChanged;
   final ValueChanged<String>? onSubmitted;
   final Duration debounce;
@@ -112,7 +116,10 @@ class _UiSearchFieldState extends State<UiSearchField> {
           height: widget.height,
           padding: EdgeInsets.only(left: small ? 10 : 11, right: 6),
           decoration: BoxDecoration(
-            color: on ? c.raised : c.control,
+            color: widget.fillColor ?? (on ? c.raised : c.control),
+            border: widget.borderColor == null
+                ? null
+                : Border.all(color: widget.borderColor!),
             borderRadius: BorderRadius.circular(small ? 7 : 9),
             boxShadow: on
                 ? [

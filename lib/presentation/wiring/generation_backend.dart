@@ -79,10 +79,11 @@ class GenerationBackend {
       (_, _) {
         _intentRevision++;
         _accountRevision++;
-        if (!ref.read(authNotifierProvider).generationRequestRejected &&
-            ref.read(imageGenerationNotifierProvider).isGenerating) {
+        if (ref.read(authNotifierProvider).generationRequestRejected) return;
+        if (ref.read(imageGenerationNotifierProvider).isGenerating) {
           ref.read(imageGenerationNotifierProvider.notifier).cancel();
         }
+        if (_styleBusy) ref.read(styleGenerationProvider.notifier).cancel();
       },
     );
     ref.listen(
@@ -102,6 +103,10 @@ class GenerationBackend {
   int _accountRevision = 0;
   int _nextPromptTicket = 0;
   final _promptTickets = <String, int>{};
+
+  bool get _styleBusy =>
+      ref.exists(styleGenerationProvider) &&
+      ref.read(styleGenerationProvider).isGenerating;
 
   bool get busy =>
       _disposed ||
@@ -183,6 +188,7 @@ class GenerationBackend {
     void Function()? onStarted,
   }) async {
     if (_launching ||
+        _styleBusy ||
         ref.read(generationEncodingReferencesProvider).isNotEmpty ||
         busy ||
         alive?.call() == false) {
@@ -211,6 +217,7 @@ class GenerationBackend {
           ref.read(generationEncodingReferencesProvider).isEmpty &&
           intent == _intentRevision &&
           !busy &&
+          !_styleBusy &&
           request == ref.read(generationRequestParamsProvider) &&
           version == ref.read(bridgeDraftVersionProvider) &&
           identical(workflow, ref.read(imageWorkflowControllerProvider)) &&
@@ -240,6 +247,7 @@ class GenerationBackend {
     bool Function()? alive,
   }) async {
     if (_launching ||
+        _styleBusy ||
         busy ||
         alive?.call() == false ||
         ref.read(generationEncodingReferencesProvider).isNotEmpty) {
@@ -268,6 +276,7 @@ class GenerationBackend {
     bool validState() =>
         !_disposed &&
         !busy &&
+        !_styleBusy &&
         account == _accountRevision &&
         intent == _intentRevision &&
         encoding == _encodingRevision &&

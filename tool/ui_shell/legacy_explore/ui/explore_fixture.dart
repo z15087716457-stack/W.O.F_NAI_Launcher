@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../kit/ui_fixture_image.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_fixture_image.dart';
 import 'explore_contract.dart';
 
 /// 假数据：照原型 `.devin/mockups/style-explore/mock.html` 的示意数据生成（同一个随机种子，

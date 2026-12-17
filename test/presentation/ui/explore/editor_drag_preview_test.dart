@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_page.dart';
+import '../../../../tool/ui_shell/legacy_explore/ui/explore_contract.dart';
+import '../../../../tool/ui_shell/legacy_explore/ui/explore_page.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
 import '../gen/drag_preview_test_support.dart';

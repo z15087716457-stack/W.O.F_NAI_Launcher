@@ -64,6 +64,7 @@ class CloudUpscaleTask extends Notifier<CloudUpscaleState> {
         cancellation.isCancelled ||
         ref.read(imageWorkflowControllerProvider).isToolRunning ||
         ref.read(imageGenerationNotifierProvider).isGenerating ||
+        ref.read(styleGenerationProvider).isGenerating ||
         ref.read(localUpscaleTaskProvider).running) {
       return null;
     }
@@ -123,6 +124,7 @@ class CloudUpscaleTask extends Notifier<CloudUpscaleState> {
     final generation = ref.read(imageGenerationNotifierProvider);
     if (workflow.isToolRunning ||
         generation.isGenerating ||
+        ref.read(styleGenerationProvider).isGenerating ||
         ref.read(localUpscaleTaskProvider).running ||
         (image != null && !image.canUseAsGenerationInput)) {
       return;

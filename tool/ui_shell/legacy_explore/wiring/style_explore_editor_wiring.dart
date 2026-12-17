@@ -2,14 +2,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../providers/generation/generation_models.dart';
-import '../screens/generation/widgets/generation_controls/generation_controls.dart';
-import '../ui/explore/explore_contract.dart';
-import '../ui/gen/gen_canvas.dart';
-import '../ui/gen/gen_page.dart';
-import '../ui/kit/ui_dialog.dart';
-import '../ui/kit/ui_popover.dart';
-import 'generation_wiring.dart';
+import 'package:nai_launcher/presentation/providers/generation/generation_models.dart';
+import 'package:nai_launcher/presentation/screens/generation/widgets/generation_controls/generation_controls.dart';
+import '../ui/explore_contract.dart';
+import 'package:nai_launcher/presentation/ui/gen/gen_canvas.dart';
+import 'package:nai_launcher/presentation/ui/gen/gen_page.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_dialog.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
+import 'package:nai_launcher/presentation/wiring/generation_wiring.dart';
 
 /// 画风探索编辑列：直接用生图页的编辑列（顶栏胶囊、提示词、角色、参考图、图像、参数条），
 /// 中间插“随机变量”，底部换成探索自己的生成条；数据和回调走生图页同一套接线。

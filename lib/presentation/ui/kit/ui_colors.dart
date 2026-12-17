@@ -255,6 +255,55 @@ extension UiColorsContext on BuildContext {
   UiColors get ui => UiColors.of(this);
 }
 
+/// Translucent surfaces used over the style exploration canvas.
+extension StyleLabColors on UiColors {
+  Color get labBg => dark ? const Color(0xff0b101c) : const Color(0xffeaf0fb);
+  Color get labText => dark ? const Color(0xfff5f7ff) : const Color(0xff152139);
+  Color get labInk => dark ? const Color(0xffe0e6f3) : const Color(0xff28384f);
+  Color get labSub => dark ? const Color(0xffadc0d3) : const Color(0xff465d76);
+  Color get labSoft => dark ? const Color(0xff93a3ba) : const Color(0xff52657d);
+  Color get labLine => dark ? const Color(0x1ad1e5ff) : const Color(0x2235587b);
+  Color get labEdge => dark ? const Color(0x27e0edff) : const Color(0x3538628d);
+  Color get labHover =>
+      dark ? const Color(0x14c2d9ff) : const Color(0x10285a98);
+  Color get labOver2 =>
+      dark ? const Color(0x22c6dbff) : const Color(0x20477cb3);
+  Color get labLow => dark ? const Color(0x0cafcfff) : const Color(0x09144981);
+  Color get labTint => dark ? const Color(0xff7fb4ff) : const Color(0xff065dda);
+  Color get labPick => dark ? const Color(0x275c9dff) : const Color(0x18136fff);
+  Color get labDown => dark ? const Color(0xffffb86c) : const Color(0xffc56213);
+  Color get labDownBg =>
+      dark ? const Color(0x1ceb995c) : const Color(0x22eb995c);
+  Color get labSignalMid =>
+      dark ? const Color(0xff8fa3bd) : const Color(0xff687d97);
+  Color get labTurboBg =>
+      dark ? const Color(0x24f6bb54) : const Color(0x2bf6bb54);
+  Color get labTurboFg =>
+      dark ? const Color(0xffffcc75) : const Color(0xff9a5a00);
+  Color get labTurboEdge =>
+      dark ? const Color(0x44f6bb54) : const Color(0x52d59326);
+  Color get labOk => dark ? const Color(0xff49d9a4) : const Color(0xff0c9b6b);
+  Color get labOkBg => dark ? const Color(0x2038d399) : const Color(0x1c10b981);
+  Color get labHeart =>
+      dark ? const Color(0xffff718b) : const Color(0xffe3395d);
+  Color get labRose => dark ? const Color(0x22ff6b89) : const Color(0x26ef6285);
+  Color get labBox => dark ? const Color(0xc0101928) : const Color(0xc7ffffff);
+  Color get labFloat =>
+      dark ? const Color(0xff192337) : const Color(0xfff8fbff);
+  Color get labMenu => dark ? const Color(0xff1d2739) : const Color(0xfffbfdff);
+  Color get labCompose =>
+      dark ? const Color(0x240b1323) : const Color(0x6ee5edf9);
+  Color get labField => dark ? const Color(0xff141e30) : Colors.white;
+  Color get labChosen => dark ? const Color(0xff2b374c) : Colors.white;
+  Color get labTrack =>
+      dark ? const Color(0xff35465f) : const Color(0xffd4dfef);
+  Color get labRim => dark ? const Color(0x1acfe6ff) : const Color(0xebffffff);
+  Color get labShade => const Color(0xea0e192a);
+  Color get labAqua => dark ? const Color(0xff51decf) : const Color(0xff098c83);
+  LinearGradient get labPrimary =>
+      const LinearGradient(colors: [Color(0xff277fff), Color(0xff0d59ff)]);
+}
+
 /// 可框选文字的行内底色：半透明色叠在 [base] 上与不透明的 [target] 看起来一样。
 /// Flutter 的段落先画选区、再画带 `background` 的文字，不透明底色会盖住选区，
 /// 框选时像“穿过”了这些词（10-24 反馈）；按 [alpha] 透出选区。

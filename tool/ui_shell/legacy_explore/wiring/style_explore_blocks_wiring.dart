@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/utils/localization_extension.dart';
-import '../providers/pill_roll_coordinator.dart';
-import '../providers/pill_workspace_provider.dart';
-import '../providers/prompt_block_library_provider.dart';
-import '../utils/prompt_block_bundle_insertion.dart';
-import '../widgets/common/app_toast.dart';
-import 'blocks_instance_wiring.dart';
-import 'blocks_preferences.dart';
+import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:nai_launcher/presentation/providers/pill_roll_coordinator.dart';
+import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
+import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
+import 'package:nai_launcher/presentation/utils/prompt_block_bundle_insertion.dart';
+import 'package:nai_launcher/presentation/widgets/common/app_toast.dart';
+import 'package:nai_launcher/presentation/wiring/blocks_instance_wiring.dart';
+import 'package:nai_launcher/presentation/wiring/blocks_preferences.dart';
 import 'style_explore_backend.dart';
 import 'style_explore_mapping.dart';
 

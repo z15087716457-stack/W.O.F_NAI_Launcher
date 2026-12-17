@@ -682,15 +682,16 @@ class BlockCover extends StatelessWidget {
 /// 悬停预览卡（原型 `.hvc`）：宽 300；有图时图高 150；药丸（大）+ 分类、项数 / 附带参数 / 含负面、
 /// 最多 5 行内容、底栏操作提示和使用次数。侧栏、积木、管理页三处共用。
 class BlockHoverCard extends StatelessWidget {
-  const BlockHoverCard(this.block, {super.key});
+  const BlockHoverCard(this.block, {super.key, this.positiveOnly = false});
   final BlockData block;
+  final bool positiveOnly;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     final l10n = context.l10n;
     final b = block;
-    final atoms = b.atoms.isEmpty ? b.negativeAtoms : b.atoms;
+    final atoms = !positiveOnly && b.atoms.isEmpty ? b.negativeAtoms : b.atoms;
     return UiPopoverSurface(
       key: const Key('block-hover-card'),
       width: 300,
@@ -727,10 +728,14 @@ class BlockHoverCard extends StatelessWidget {
               spacing: 5,
               runSpacing: 5,
               children: [
-                BlockBadge(l10n.blocks_items(b.itemCount)),
-                if (b.hasParams) BlockBadge(l10n.blocks_hasParams),
-                if (b.hasNegative)
-                  BlockBadge(l10n.blocks_hasNegative, color: c.error),
+                if (positiveOnly)
+                  BlockBadge(l10n.blocks_positiveN(atoms.length))
+                else ...[
+                  BlockBadge(l10n.blocks_items(b.itemCount)),
+                  if (b.hasParams) BlockBadge(l10n.blocks_hasParams),
+                  if (b.hasNegative)
+                    BlockBadge(l10n.blocks_hasNegative, color: c.error),
+                ],
               ],
             ),
           ),
@@ -738,33 +743,34 @@ class BlockHoverCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
             child: BlockAtoms(atoms, maxRows: 5),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: c.panel,
-              border: Border(top: BorderSide(color: c.line)),
-            ),
-            child: DefaultTextStyle.merge(
-              style: UiText.sans(11, color: c.faint),
-              child: Row(
-                spacing: 10,
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 10,
-                      runSpacing: 4,
-                      children: [
-                        Text(l10n.blocks_hintClick),
-                        Text(l10n.blocks_hintDrag),
-                        Text(l10n.blocks_hintRightClick),
-                      ],
+          if (!positiveOnly)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: c.panel,
+                border: Border(top: BorderSide(color: c.line)),
+              ),
+              child: DefaultTextStyle.merge(
+                style: UiText.sans(11, color: c.faint),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        children: [
+                          Text(l10n.blocks_hintClick),
+                          Text(l10n.blocks_hintDrag),
+                          Text(l10n.blocks_hintRightClick),
+                        ],
+                      ),
                     ),
-                  ),
-                  Text(l10n.blocks_usedTimes(b.useCount)),
-                ],
+                    Text(l10n.blocks_usedTimes(b.useCount)),
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

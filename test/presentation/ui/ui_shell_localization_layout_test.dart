@@ -4,10 +4,6 @@ import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_fixture.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_page.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_fixture.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_fixture_editor.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_page.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_contract.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_fixture.dart';
 import 'package:nai_launcher/presentation/ui/nav/nav_shell.dart';
@@ -28,6 +24,7 @@ import 'package:nai_launcher/presentation/ui/viewer/viewer_fixture.dart';
 import 'package:nai_launcher/presentation/ui/viewer/viewer_page.dart';
 
 import '../../helpers/studio_capture_fonts.dart';
+import '../../helpers/style_lab_fixture.dart';
 import '../../helpers/uiux_frontend_capture.dart';
 import 'gen/gen_test_harness.dart';
 
@@ -49,11 +46,7 @@ void main() {
       data: BlocksFixture.library(),
       actions: BlocksLibraryActions.none,
     ),
-    'explore': () => StyleExplorePage(
-      data: ExploreFixture.view(),
-      actions: ExploreActions.none,
-      editor: exploreFixtureEditor,
-    ),
+    'explore': () => styleLabFixture(),
     'vibe': () =>
         RefsLibraryPage(data: RefsFixture.vibe(), actions: RefsActions.none),
     'precise': () => RefsLibraryPage(

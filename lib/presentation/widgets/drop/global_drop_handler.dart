@@ -94,7 +94,12 @@ class GlobalDropHandler extends ConsumerStatefulWidget {
   static const excludedRegion = #excludeGlobalImageDrop;
   final Widget child;
 
-  const GlobalDropHandler({super.key, required this.child});
+  const GlobalDropHandler({
+    super.key,
+    required this.child,
+    this.enabled = true,
+  });
+  final bool enabled;
 
   @override
   ConsumerState<GlobalDropHandler> createState() => _GlobalDropHandlerState();
@@ -107,7 +112,7 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
   bool _isReadingClipboard = false;
 
   Future<void> _handlePasteShortcut(VoidCallback? fallbackTextPaste) async {
-    if (_isReadingClipboard || _isProcessing) {
+    if (!widget.enabled || _isReadingClipboard || _isProcessing) {
       fallbackTextPaste?.call();
       return;
     }
@@ -115,7 +120,7 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
     _isReadingClipboard = true;
     try {
       final pastedFile = await _safeReadClipboardFile();
-      if (pastedFile == null) {
+      if (!mounted || !widget.enabled || pastedFile == null) {
         fallbackTextPaste?.call();
         return;
       }
@@ -186,11 +191,13 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
       overlayLocation: OverlayChildLocation.rootOverlay,
       overlayChildBuilder: (_) => UiImageDropOverlay(processing: _isProcessing),
       child: Shortcuts(
-        shortcuts: const <ShortcutActivator, Intent>{
-          PrimaryActivator(LogicalKeyboardKey.keyV): _PasteImageIntent(),
-          SingleActivator(LogicalKeyboardKey.keyV, meta: true):
-              _PasteImageIntent(),
-        },
+        shortcuts: !widget.enabled
+            ? const <ShortcutActivator, Intent>{}
+            : const <ShortcutActivator, Intent>{
+                PrimaryActivator(LogicalKeyboardKey.keyV): _PasteImageIntent(),
+                SingleActivator(LogicalKeyboardKey.keyV, meta: true):
+                    _PasteImageIntent(),
+              },
         child: Actions(
           actions: <Type, Action<Intent>>{
             _PasteImageIntent: CallbackAction<_PasteImageIntent>(
@@ -207,7 +214,7 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
             formats: Formats.standardFormats,
             hitTestBehavior: HitTestBehavior.opaque,
             onDropOver: (event) {
-              if (_isProcessing || _isReadingClipboard) {
+              if (!widget.enabled || _isProcessing || _isReadingClipboard) {
                 if (_isDragging) _setDragging(false);
                 return DropOperation.none;
               }
@@ -270,7 +277,9 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
   }
 
   Future<void> _handleDrop(PerformDropEvent event) async {
-    if (!mounted || _isProcessing || _isReadingClipboard) return;
+    if (!mounted || !widget.enabled || _isProcessing || _isReadingClipboard) {
+      return;
+    }
     // 显示处理中提示
     _showProcessingIndicator();
 

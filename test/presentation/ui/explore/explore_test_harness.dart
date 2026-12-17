@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_fixture_editor.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_page.dart';
+import '../../../../tool/ui_shell/legacy_explore/ui/explore_contract.dart';
+import '../../../../tool/ui_shell/legacy_explore/ui/explore_fixture_editor.dart';
+import '../../../../tool/ui_shell/legacy_explore/ui/explore_page.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 
 /// 主导航宽度：页面可用宽度 = 窗口宽 − 48。

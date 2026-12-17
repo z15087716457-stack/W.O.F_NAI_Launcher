@@ -53,7 +53,8 @@ class GenHeader extends StatelessWidget {
 
 /// 胶囊外框（原型 `.cap`）：28 高、1px `--capb` 描边、圆角 8、窗口底、12 号字。
 class _Capsule extends StatelessWidget {
-  const _Capsule({super.key, required this.children});
+  const _Capsule({super.key, required this.children, this.fillColor});
+  final Color? fillColor;
   final List<Widget> children;
 
   @override
@@ -62,7 +63,7 @@ class _Capsule extends StatelessWidget {
     return Container(
       height: 28,
       decoration: BoxDecoration(
-        color: c.bg,
+        color: fillColor ?? c.bg,
         border: Border.all(color: GenFormat.capsuleBorder(c)),
         borderRadius: BorderRadius.circular(8),
       ),
@@ -246,16 +247,51 @@ class _TurboButton extends StatelessWidget {
   }
 }
 
-class _QuotaCapsule extends StatefulWidget {
+class _QuotaCapsule extends StatelessWidget {
   const _QuotaCapsule();
 
   @override
-  State<_QuotaCapsule> createState() => _QuotaCapsuleState();
+  Widget build(BuildContext context) {
+    final scope = GenScope.of(context, GenAspect.header);
+    return GenQuotaCapsule(
+      quota: scope.data.quota,
+      cost: GenScope.of(context, GenAspect.generate).data.generate.cost,
+      steps: GenScope.of(context, GenAspect.params).data.params.steps,
+      onRefresh: scope.actions.onOpenQuota,
+      onSettings: scope.actions.onOpenQuotaSettings,
+      onDismissLowNotice: scope.actions.onDismissLowNotice,
+    );
+  }
+}
+
+/// Both canvases display the same account but quote their own next request.
+class GenQuotaCapsule extends StatefulWidget {
+  const GenQuotaCapsule({
+    super.key,
+    required this.quota,
+    required this.cost,
+    required this.steps,
+    required this.onRefresh,
+    this.onSettings,
+    this.onDismissLowNotice,
+    this.openRight = false,
+    this.fillColor,
+  });
+  final GenQuota quota;
+  final int? cost;
+  final int steps;
+  final VoidCallback onRefresh;
+  final VoidCallback? onSettings, onDismissLowNotice;
+  final bool openRight;
+  final Color? fillColor;
+
+  @override
+  State<GenQuotaCapsule> createState() => _QuotaCapsuleState();
 }
 
 /// 额度胶囊：电芯 + 百分比 | Anlas。悬停 300ms 展开额度卡（可移入卡片操作），
 /// 移开 160ms 后收起；常规刚跌破提醒阈值时在胶囊下方轻提示一次。
-class _QuotaCapsuleState extends State<_QuotaCapsule>
+class _QuotaCapsuleState extends State<GenQuotaCapsule>
     with SingleTickerProviderStateMixin {
   var _card = false;
   var _overCapsule = false;
@@ -304,7 +340,7 @@ class _QuotaCapsuleState extends State<_QuotaCapsule>
         _open = Timer(const Duration(milliseconds: 300), () {
           if (!mounted) return;
           setState(() => _card = true);
-          GenScope.read(context).actions.onDismissLowNotice?.call();
+          widget.onDismissLowNotice?.call();
         });
       }
     } else {
@@ -327,7 +363,7 @@ class _QuotaCapsuleState extends State<_QuotaCapsule>
     _wasCritical = critical;
   }
 
-  void _syncNotice(GenQuota q, GenActions actions) {
+  void _syncNotice(GenQuota q) {
     if (q.lowNotice == null) {
       _notice?.cancel();
       _notice = null;
@@ -335,15 +371,14 @@ class _QuotaCapsuleState extends State<_QuotaCapsule>
     }
     _notice ??= Timer(const Duration(seconds: 8), () {
       _notice = null;
-      actions.onDismissLowNotice?.call();
+      widget.onDismissLowNotice?.call();
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final scope = GenScope.of(context, GenAspect.header);
-    final q = scope.data.quota;
+    final q = widget.quota;
     final l = context.l10n;
     final battery = q.battery;
     final showBattery = q.showsBattery;
@@ -356,15 +391,16 @@ class _QuotaCapsuleState extends State<_QuotaCapsule>
         !battery.usingReserve &&
         battery.active < 5;
     _syncCritical(critical);
-    _syncNotice(q, scope.actions);
+    _syncNotice(q);
     final balance = q.anlas == null
         ? l.gen_balanceUnknown
         : GenFormat.thousands(q.anlas!);
     final anlasColor = exhausted && q.batteryApplies ? c.amber : c.ink;
     final capsule = UiPressable(
       key: const Key('gen-quota'),
-      onTap: scope.actions.onOpenQuota,
+      onTap: widget.onRefresh,
       builder: (context, hover) => _Capsule(
+        fillColor: widget.fillColor,
         children: [
           if (showBattery) ...[
             AnimatedBuilder(
@@ -436,13 +472,23 @@ class _QuotaCapsuleState extends State<_QuotaCapsule>
     final UiTip? tip;
     if (_card) {
       tip = UiTip(
-        targetAnchor: Alignment.bottomRight,
-        followerAnchor: Alignment.topRight,
+        targetAnchor: widget.openRight
+            ? Alignment.bottomLeft
+            : Alignment.bottomRight,
+        followerAnchor: widget.openRight
+            ? Alignment.topLeft
+            : Alignment.topRight,
         anchor: const Offset(0, 8),
         bare: true,
         interactive: true,
         onHover: (inside) => _hover(false, inside),
-        child: const GenQuotaCard(),
+        child: GenQuotaCard(
+          quota: q,
+          steps: widget.steps,
+          cost: widget.cost,
+          onRefresh: widget.onRefresh,
+          onSettings: widget.onSettings,
+        ),
       );
     } else if (q.lowNotice != null && showBattery) {
       tip = UiTip(
@@ -514,16 +560,26 @@ class _CapsulePercent extends StatelessWidget {
 /// 悬停额度卡（原型 `.qc`，宽 304）：大号百分比 + 状态、20 格电芯 + 备用电池、
 /// 回充 / 回满 / 可出图、本次生成的扣费、Anlas 订阅与付费分段、额度设置入口。
 class GenQuotaCard extends StatelessWidget {
-  const GenQuotaCard({super.key});
+  const GenQuotaCard({
+    super.key,
+    required this.quota,
+    required this.steps,
+    required this.cost,
+    required this.onRefresh,
+    this.onSettings,
+  });
+  final GenQuota quota;
+  final int steps;
+  final int? cost;
+  final VoidCallback onRefresh;
+  final VoidCallback? onSettings;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
-    final scope = GenScope.of(context, GenAspect.header);
-    final cost = GenScope.of(context, GenAspect.generate).data.generate.cost;
-    final steps = GenScope.of(context, GenAspect.params).data.params.steps;
-    final q = scope.data.quota;
+    final q = quota;
+    final cost = this.cost;
     final b = q.battery;
     final idle = !q.batteryApplies;
     final now = DateTime.now();
@@ -775,7 +831,7 @@ class GenQuotaCard extends StatelessWidget {
                   message: l.battery_refresh,
                   child: UiPressable(
                     key: const Key('gen-quota-refresh'),
-                    onTap: scope.actions.onOpenQuota,
+                    onTap: onRefresh,
                     builder: (context, hover) => Container(
                       width: 24,
                       height: 24,
@@ -996,10 +1052,10 @@ class GenQuotaCard extends StatelessWidget {
                     style: mutedNote,
                   ),
                 ),
-                if (scope.actions.onOpenQuotaSettings != null)
+                if (onSettings != null)
                   UiPressable(
                     key: const Key('gen-quota-settings'),
-                    onTap: scope.actions.onOpenQuotaSettings,
+                    onTap: onSettings,
                     builder: (context, hover) => Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 4,

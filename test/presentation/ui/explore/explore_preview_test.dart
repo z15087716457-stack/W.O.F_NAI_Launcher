@@ -2,8 +2,8 @@
 // 确保预览里的按钮都能点、状态往返不崩。
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_fixture_editor.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_page.dart';
+import '../../../../tool/ui_shell/legacy_explore/ui/explore_fixture_editor.dart';
+import '../../../../tool/ui_shell/legacy_explore/ui/explore_page.dart';
 
 import '../../../../tool/ui_shell/explore_preview.dart';
 import '../../../helpers/studio_capture_fonts.dart';

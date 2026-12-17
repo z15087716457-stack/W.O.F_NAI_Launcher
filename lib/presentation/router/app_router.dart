@@ -12,7 +12,8 @@ import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
 
 import '../../core/utils/localization_extension.dart';
 import '../../core/shortcuts/default_shortcuts.dart';
-import '../../data/providers/auth_provider.dart' show authNotifierProvider, AuthStatus;
+import '../../data/providers/auth_provider.dart'
+    show authNotifierProvider, AuthStatus;
 import '../../data/providers/guest_session_provider.dart';
 import '../providers/update_provider.dart';
 import '../screens/auth/login_screen.dart';
@@ -29,7 +30,7 @@ import '../screens/image_comparison_screen.dart';
 import '../wiring/statistics_wiring.dart';
 import '../../data/models/gallery/local_image_record.dart';
 import 'gallery_navigation_request.dart';
-import '../wiring/style_explore_wiring.dart';
+import '../wiring/style_lab_wiring.dart';
 import '../wiring/refs_library_wiring.dart';
 import '../wiring/blocks_library_wiring.dart';
 
@@ -374,7 +375,7 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: AppRoutes.styleExplore,
                 name: 'styleExplore',
-                builder: (context, state) => const StyleExploreWiring(),
+                builder: (context, state) => const StyleLabWiring(),
               ),
             ],
           ),
@@ -528,7 +529,10 @@ class _MainShellState extends ConsumerState<MainShell> {
         currentIndex != AppBranch.settings.index;
 
     final imageContent = ImageViewerHost(
-      child: GlobalDropHandler(child: contentStack),
+      child: GlobalDropHandler(
+        enabled: currentIndex != AppBranch.styleExplore.index,
+        child: contentStack,
+      ),
     );
 
     final activeWorkspaceContent = Stack(

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/utils/localization_extension.dart';
-import '../../widgets/navigation/window_chrome_layout.dart';
-import '../kit/ui_colors.dart';
-import '../kit/ui_controls.dart';
-import '../kit/ui_glyph.dart';
-import '../kit/ui_keycap.dart';
-import '../kit/ui_lib_controls.dart';
-import '../kit/ui_text.dart';
-import '../viewer/viewer_contract.dart';
-import '../viewer/viewer_page.dart';
+import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_keycap.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
+import 'package:nai_launcher/presentation/ui/viewer/viewer_contract.dart';
+import 'package:nai_launcher/presentation/ui/viewer/viewer_page.dart';
 import 'explore_format.dart';
 import 'explore_page.dart';
 import 'explore_parts.dart';

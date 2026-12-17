@@ -1,12 +1,28 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nai_launcher/core/constants/api_constants.dart';
+import 'package:nai_launcher/data/models/style_explore/style_book.dart';
+import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:nai_launcher/data/providers/auth_provider.dart';
+import 'package:nai_launcher/data/services/style_book_store.dart';
+import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
+import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
+import 'package:nai_launcher/presentation/providers/share_image_settings_provider.dart';
+import 'package:nai_launcher/presentation/ui/gen/gen_header.dart';
+import 'package:nai_launcher/presentation/ui/style_lab/style_lab_page.dart';
+import 'package:nai_launcher/presentation/wiring/style_lab_wiring.dart';
 import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
 import 'package:nai_launcher/presentation/providers/pill_roll_coordinator.dart';
 import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
 
+import '../../../helpers/generation_drop_platform.dart';
 import '../../../helpers/prompt_normalization_fixture.dart';
+import '../krita/agent_bridge_draft_test.dart' show EmptyBlocks;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image/image.dart' as img;
@@ -28,6 +44,18 @@ class MockNAIImageGenerationApiService extends Mock
 
 class _MockPillRollCoordinator extends Mock implements PillRollCoordinator {}
 
+class _Auth extends AuthNotifier {
+  @override
+  AuthState build() =>
+      const AuthState(status: AuthStatus.authenticated, accountId: 'a');
+  void useSecondAccount() => state = state.copyWith(accountId: 'b');
+}
+
+class _QuotaSettings extends ShareImageSettingsNotifier {
+  @override
+  ShareImageSettings build() => const ShareImageSettings();
+}
+
 class TestSubscriptionNotifier extends SubscriptionNotifier {
   int refreshBalanceCallCount = 0;
 
@@ -38,6 +66,7 @@ class TestSubscriptionNotifier extends SubscriptionNotifier {
       UserSubscription(
         tier: 3,
         active: true,
+        usage: OpusUsage(percent: 97),
         trainingStepsLeft: TrainingStepsInfo(fixedTrainingStepsLeft: 10000),
       ),
     );
@@ -85,6 +114,24 @@ void main() {
     var streamUnsupported = false;
     var rollCalls = 0;
     void Function()? onStream;
+    Map<int, String>? returnedEncodings;
+    var storeNumber = 0;
+
+    Future<StyleLabSession> openLab() async {
+      final session = container.read(styleLabProvider);
+      if (session.loading) {
+        final ready = Completer<void>();
+        void check() {
+          if (!session.loading && !ready.isCompleted) ready.complete();
+        }
+
+        session.addListener(check);
+        await ready.future.timeout(const Duration(seconds: 5));
+        session.removeListener(check);
+      }
+      session.book!.active.add(StyleBlock('1', 'Ink', true, ['sample']));
+      return session;
+    }
 
     setUp(() async {
       capturedParams = null;
@@ -94,6 +141,7 @@ void main() {
       streamUnsupported = false;
       rollCalls = 0;
       onStream = null;
+      returnedEncodings = null;
       mockApiService = MockNAIImageGenerationApiService();
       final rollCoordinator = _MockPillRollCoordinator();
       when(rollCoordinator.rollAllLanesAndSync).thenAnswer((_) {
@@ -129,12 +177,23 @@ void main() {
             ImageStreamChunk.complete(
               _validImageBytes(width: 512, height: 768),
               sampleIndex: i,
+              vibeEncodings: returnedEncodings,
             ),
         ]);
       });
 
+      final directory = Directory('${hiveTempDir.path}/style-${++storeNumber}');
       container = ProviderContainer(
         overrides: [
+          authNotifierProvider.overrideWith(_Auth.new),
+          styleBookStoreProvider.overrideWith(
+            (ref) async => StyleBookStore(directory),
+          ),
+          promptBlockLibraryNotifierProvider.overrideWith(EmptyBlocks.new),
+          shareImageSettingsProvider.overrideWith(_QuotaSettings.new),
+          kritaBridgeNotifierProvider.overrideWith(
+            (ref) => KritaBridgeNotifier(persistEnabled: (_) {}),
+          ),
           naiImageGenerationApiServiceProvider.overrideWithValue(
             mockApiService,
           ),
@@ -163,6 +222,293 @@ void main() {
         await Hive.box<String>(PromptBlockStorage.boxName).clear();
       }
     });
+
+    test(
+      'weighted trial survives request preparation, cancellation and reopening',
+      () async {
+        final session = await openLab();
+        final book = session.book!;
+        final lib = StyleLibrary('lab', seed: 32700001);
+        book.libraries.add(lib);
+        book.active = lib;
+        for (final (start, n, artist) in [
+          (0, 12, true),
+          (8, 18, true),
+          (26, 6, false),
+          (32, 6, false),
+          (38, 6, false),
+        ]) {
+          lib.add(
+            StyleBlock('$start', 'group', artist, [
+              for (var i = start; i < start + n; i++) 'item$i',
+            ]),
+          );
+        }
+        StyleProposal next(StyleLibrary library) => StylePlanner.propose(
+          library.blocks,
+          [for (final f in library.history) f.signal],
+          library.mode,
+          library.randomState,
+          librarySeed: library.seed,
+        );
+        final sample = _validImageBytes(width: 8, height: 8);
+        var proposal = next(lib);
+        final group = RegExp(r'(?:1[0-9]|20)\.\d::item\d+, item\d+[^:]*::');
+        while (lib.history.length < 100 &&
+            !group.hasMatch(book.scene.recipe(proposal.signal))) {
+          lib.present(
+            proposal,
+            book.scene,
+            StyleImage.memory(sample),
+            123,
+            book.scene.recipe(proposal.signal),
+          );
+          proposal = next(lib);
+        }
+        final text = group
+            .firstMatch(book.scene.recipe(proposal.signal))
+            ?.group(0);
+        expect(text, isNotNull);
+        // Closing a numeric suffix directly would turn it into a prefix.
+        expect(text, endsWith(' ::'));
+        final count = lib.history.length;
+        final before = container.read(generationParamsNotifierProvider);
+        await session.generate((_, _) async => false);
+        expect(lib.history, hasLength(count));
+        expect(capturedRequests, isEmpty);
+        expect(await session.generate((_, _) async => true), isNull);
+        expect(capturedRequests.single.prompt, contains(text!));
+        expect(capturedRequests.single.nSamples, 1);
+        expect(lib.history, hasLength(count + 1));
+        expect(lib.current!.signal.isTrial, isTrue);
+        expect(
+          lib.current!.signal.tokens(false),
+          proposal.signal.tokens(false),
+        );
+        lib.rate(lib.current!, StyleVote.like);
+        await session.save();
+        final stored = await container.read(styleBookStoreProvider.future);
+        final reopened = (await stored.load('fallback')).active;
+        expect(reopened.current!.signal.toJson(), lib.current!.signal.toJson());
+        expect(next(reopened).signal.toJson(), next(lib).signal.toJson());
+        expect(capturedRequests, hasLength(1));
+        expect(container.read(generationParamsNotifierProvider), same(before));
+      },
+    );
+
+    test(
+      'one manual draw commits once, votes and refused costs never submit',
+      () async {
+        final session = await openLab();
+        final book = session.book!;
+        final lib = book.active;
+        final before = container.read(imageGenerationNotifierProvider);
+        final cursor = lib.randomState;
+        await session.generate((_, _) async => false);
+        expect(capturedRequests, isEmpty);
+        expect(lib.randomState, cursor);
+        final pending = session.generate((cost, model) async {
+          expect(model, book.scene.params.model);
+          expect(cost, greaterThanOrEqualTo(0));
+          return true;
+        });
+        expect(session.busy, isTrue);
+        await session.generate((_, _) async => fail('duplicate confirmation'));
+        expect(await pending, isNull);
+        expect(lib.history, hasLength(1));
+        expect(capturedRequests.single.prompt, contains('artist:sample'));
+        expect(capturedRequests.single.nSamples, 1);
+        expect(lib.current!.seed, capturedRequests.single.seed);
+        lib.rate(lib.current!, StyleVote.like);
+        await session.save();
+        expect(capturedRequests, hasLength(1));
+        expect(container.read(imageGenerationNotifierProvider), same(before));
+        final stored = await container.read(styleBookStoreProvider.future);
+        expect((await stored.load('unused')).active.liked, hasLength(1));
+        expect(rollCalls, 0);
+      },
+    );
+
+    test(
+      'cancel, failure and account switch do not commit a style proposal',
+      () async {
+        final session = await openLab();
+        final library = session.book!.active;
+        final cursor = library.randomState;
+        final before = container.read(imageGenerationNotifierProvider);
+        onStream = session.cancel;
+        await session.generate((_, _) async => true);
+        expect(
+          container.read(styleGenerationProvider).status,
+          GenerationStatus.cancelled,
+        );
+        onStream = null;
+        streamError = true;
+        expect(await session.generate((_, _) async => true), isNotEmpty);
+        streamError = false;
+        onStream = (container.read(authNotifierProvider.notifier) as _Auth)
+            .useSecondAccount;
+        await session.generate((_, _) async => true);
+        expect(
+          container.read(styleGenerationProvider).status,
+          GenerationStatus.cancelled,
+        );
+        expect(capturedRequests, hasLength(3));
+        expect(session.busy, isFalse);
+        expect(library.history, isEmpty);
+        expect(library.randomState, cursor);
+        expect(container.read(imageGenerationNotifierProvider), same(before));
+        expect(await session.generate((_, _) async => true), isNull);
+        expect(library.history, hasLength(1));
+        expect(capturedRequests.map((p) => p.prompt).toSet(), hasLength(1));
+        await session.save();
+      },
+    );
+
+    testWidgets(
+      'live style route uses the scene model and steps for quota only',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(1440, 900);
+        addTearDown(t.view.reset);
+        prepareGenerationDropTestPlatform();
+        final session = (await t.runAsync(openLab))!;
+        final book = session.book!;
+        final draft = container.read(generationParamsNotifierProvider);
+        await t.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              locale: Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(body: StyleLabWiring()),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.byType(StyleLabPage), findsOneWidget);
+        GenQuotaCapsule quota() => t.widget(find.byType(GenQuotaCapsule));
+        expect(quota().quota.showsBattery, isTrue);
+        expect(quota().quota.battery?.active, 97);
+        expect(quota().quota.anlas, 10000);
+        book.scene = book.scene.withParams(
+          book.scene.params.copyWith(
+            model: ImageModels.animeDiffusionV45Full,
+            steps: 38,
+          ),
+        );
+        await t.runAsync(session.save);
+        await t.pumpAndSettle();
+        expect(quota().quota.showsBattery, isFalse);
+        expect(quota().steps, 38);
+        expect(quota().cost, greaterThan(0));
+        expect(container.read(generationParamsNotifierProvider), same(draft));
+        expect(capturedRequests, isEmpty);
+        await t.pumpWidget(const SizedBox());
+        await t.pumpAndSettle();
+      },
+    );
+
+    test(
+      'Vibe encodings in the response only update the style scene',
+      () async {
+        final session = await openLab();
+        final book = session.book!;
+        final main = container.read(generationParamsNotifierProvider);
+        book.scene = const StyleScene(
+          ImageParams(
+            model: ImageModels.animeDiffusionV45Full,
+            vibeReferencesV4: [
+              VibeReference(
+                displayName: 'ink',
+                vibeEncoding: 'old',
+                encodingModel: ImageModels.animeDiffusionV45Full,
+              ),
+            ],
+          ),
+        );
+        returnedEncodings = {0: 'cached'};
+        expect(await session.generate((_, _) async => true), isNull);
+        expect(
+          capturedRequests.single.vibeReferencesV4.single.vibeEncoding,
+          'old',
+        );
+        expect(
+          book.scene.params.vibeReferencesV4.single.vibeEncoding,
+          'cached',
+        );
+        expect(container.read(generationParamsNotifierProvider), same(main));
+        await session.save();
+      },
+    );
+
+    test(
+      'style snapshot owns its result, characters, presets and in-flight gate',
+      () async {
+        final main = container.read(imageGenerationNotifierProvider.notifier);
+        final lab = container.read(styleGenerationProvider.notifier);
+        final original = main.registerSourceImage(
+          _validImageBytes(width: 64, height: 64),
+        );
+        final before = container.read(imageGenerationNotifierProvider);
+        final draft = container.read(generationParamsNotifierProvider);
+        const params = ImageParams(
+          prompt: 'sky, artist:sample',
+          negativePrompt: 'rain',
+          seed: 123,
+          nSamples: 4,
+          qualityToggle: false,
+          ucPreset: 3,
+          characters: [
+            CharacterPrompt(prompt: 'red coat', negativePrompt: 'gloves'),
+          ],
+        );
+        final pending = lab.generateStyleSnapshot(params, onPrepared: (_) {});
+        expect(container.read(styleGenerationProvider).isGenerating, isTrue);
+        expect(await main.generateForExplore(params), isNull);
+        final result = await pending;
+        expect(result?.seed, 123);
+        final request = capturedRequests.single;
+        expect(request.nSamples, 1);
+        expect(request.characters.single.prompt, contains('red coat'));
+        expect(request.negativePrompt, contains('rain'));
+        expect(request.qualityToggle, isFalse);
+        expect(request.ucPreset, 3);
+        expect(container.read(imageGenerationNotifierProvider), same(before));
+        expect(before.currentImages.single, same(original));
+        expect(container.read(generationParamsNotifierProvider), same(draft));
+        expect(rollCalls, 0);
+        expect(subscriptionNotifier.refreshBalanceCallCount, greaterThan(0));
+      },
+    );
+
+    test(
+      'main generation blocks exploration and exploration errors stay local',
+      () async {
+        final main = container.read(imageGenerationNotifierProvider.notifier);
+        final lab = container.read(styleGenerationProvider.notifier);
+        const params = ImageParams(prompt: 'sea', seed: 87);
+        final pending = main.generateForExplore(params);
+        expect(
+          await lab.generateStyleSnapshot(params, onPrepared: (_) {}),
+          isNull,
+        );
+        expect(await pending, isNotNull);
+        expect(capturedRequests, hasLength(1));
+        final before = container.read(imageGenerationNotifierProvider);
+        streamError = true;
+        expect(
+          await lab.generateStyleSnapshot(params, onPrepared: (_) {}),
+          isNull,
+        );
+        expect(container.read(imageGenerationNotifierProvider), same(before));
+        expect(
+          container.read(styleGenerationProvider).errorMessage,
+          isNotEmpty,
+        );
+      },
+    );
 
     for (final autoFormat in [false, true]) {
       for (final sdAutoConvert in [false, true]) {

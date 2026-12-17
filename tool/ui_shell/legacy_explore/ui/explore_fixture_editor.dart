@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../widgets/common/studio_icons.dart';
-import '../kit/ui_block_pill.dart';
-import '../kit/ui_colors.dart';
-import '../kit/ui_glyph.dart';
-import '../kit/ui_svg_icon.dart';
-import '../kit/ui_text.dart';
+import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_block_pill.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_svg_icon.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
 import 'explore_contract.dart';
 import 'explore_editor.dart';
 import 'explore_fixture.dart';

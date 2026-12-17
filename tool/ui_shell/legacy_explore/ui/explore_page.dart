@@ -5,11 +5,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../widgets/common/drag_preview_divider.dart';
-import '../kit/ui_colors.dart';
-import '../kit/ui_dialog.dart';
-import '../kit/ui_menu.dart';
-import '../kit/ui_popover.dart';
+import 'package:nai_launcher/presentation/widgets/common/drag_preview_divider.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_dialog.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
 import 'explore_contract.dart';
 import 'explore_detail.dart';
 import 'explore_dialogs.dart';

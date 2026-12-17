@@ -104,9 +104,30 @@ class _RememberedStreamPreview {
   final InpaintStreamPreviewPlacement? inpaintPreviewPlacement;
 }
 
+/// Separate canvas, progress, cancellation and retry state. Only the account,
+/// billing and transport are shared with the main generation provider.
+final styleGenerationProvider =
+    NotifierProvider<ImageGenerationNotifier, ImageGenerationState>(
+      _StyleGenerationNotifier.new,
+    );
+
+class _StyleGenerationNotifier extends ImageGenerationNotifier {
+  @override
+  bool get _style => true;
+}
+
 /// 图像生成状态 Notifier
 @Riverpod(keepAlive: true)
 class ImageGenerationNotifier extends _$ImageGenerationNotifier {
+  bool get _style => false;
+
+  bool get _otherCanvasBusy {
+    final other = _style
+        ? imageGenerationNotifierProvider
+        : styleGenerationProvider;
+    return ref.exists(other) && ref.read(other).isGenerating;
+  }
+
   @override
   ImageGenerationState build() {
     ref.onDispose(() {
@@ -117,6 +138,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   }
 
   void _retainSharePreparationCacheForCurrentHistory() {
+    if (_style) return;
     final retainedImageIds = <String>{
       for (final image in state.currentImages) image.id,
       for (final image in state.history) image.id,
@@ -620,20 +642,25 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       );
     }
 
-    final presetResolution =
-        (resolvePresets ?? _capturePromptPresets(params.model))(
-          effectiveParams,
-        );
-    effectiveParams = effectiveParams.copyWith(
-      prompt: useParamsQualityPreset
-          ? effectiveParams.prompt
-          : presetResolution.prompt,
-      negativePrompt: useParamsUcPreset
-          ? effectiveParams.negativePrompt
-          : presetResolution.negativePrompt,
-    );
+    final presetResolution = useParamsQualityPreset && useParamsUcPreset
+        ? null
+        : (resolvePresets ?? _capturePromptPresets(params.model))(
+            effectiveParams,
+          );
+    if (presetResolution != null) {
+      effectiveParams = effectiveParams.copyWith(
+        prompt: useParamsQualityPreset
+            ? effectiveParams.prompt
+            : presetResolution.prompt,
+        negativePrompt: useParamsUcPreset
+            ? effectiveParams.negativePrompt
+            : presetResolution.negativePrompt,
+      );
+    }
 
-    final characterConfig = ref.read(characterPromptNotifierProvider);
+    final characterConfig = useParamsCharacters
+        ? null
+        : ref.read(characterPromptNotifierProvider);
     final apiCharacters = useParamsCharacters
         ? [
             for (final character in effectiveParams.characters)
@@ -644,7 +671,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
                 ),
               ),
           ]
-        : _convertCharactersToApiFormat(characterConfig);
+        : _convertCharactersToApiFormat(characterConfig!);
 
     final autoFormat = ref.read(autoFormatPromptSettingsProvider);
     final sdAutoConvert = ref.read(sdSyntaxAutoConvertSettingsProvider);
@@ -661,13 +688,13 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
           negativePrompt: normalize(effectiveParams.negativePrompt),
           qualityToggle: useParamsQualityPreset
               ? effectiveParams.effectiveQualityToggle
-              : presetResolution.qualityToggle,
+              : presetResolution!.qualityToggle,
           qualityTagPreset: useParamsQualityPreset
               ? effectiveParams.effectiveQualityTagPreset
-              : presetResolution.qualityTagPreset,
+              : presetResolution!.qualityTagPreset,
           ucPreset: useParamsUcPreset
               ? effectiveParams.ucPreset
-              : presetResolution.ucPreset,
+              : presetResolution!.ucPreset,
           characters: [
             for (final character in apiCharacters)
               character.copyWith(
@@ -679,7 +706,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
               apiCharacters.isNotEmpty &&
               (useParamsCharacters
                   ? effectiveParams.useCoords
-                  : !characterConfig.globalAiChoice),
+                  : !characterConfig!.globalAiChoice),
         )
         .constrainedForModel;
   }
@@ -757,6 +784,26 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     return _withPostBillingRefresh(() => _generateForExplore(params));
   }
 
+  /// Independent style drafts own their characters, presets and references.
+  /// Return the resolved snapshot so subsequent draws can reuse encoded vibes.
+  Future<ExploreGenerationResult?> generateStyleSnapshot(
+    ImageParams params, {
+    required void Function(ImageParams) onPrepared,
+  }) {
+    if (!_style) {
+      throw StateError('Use styleGenerationProvider for style drafts');
+    }
+    final snapshot = preparePromptParams(
+      params.copyWith(nSamples: 1),
+      useParamsCharacters: true,
+      useParamsQualityPreset: true,
+      useParamsUcPreset: true,
+    );
+    return _withPostBillingRefresh(
+      () => _generateForExplore(snapshot, onPrepared: onPrepared),
+    );
+  }
+
   /// 生成结束后的余额刷新包裹：无论成败都调度一次余额刷新——
   /// 失败/取消的请求服务端也可能已部分计费，刷新让余额尽快回到真实值。
   Future<T> _withPostBillingRefresh<T>(Future<T> Function() body) {
@@ -772,11 +819,13 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   }
 
   Future<ExploreGenerationResult?> _generateForExplore(
-    ImageParams params,
-  ) async {
+    ImageParams params, {
+    void Function(ImageParams)? onPrepared,
+  }) async {
     // 与 _generate 共用同一在途门禁：探索生成同样不得顶替
     // 当前 run 或把冷却计数花在注定被丢弃的调用上。
     if (state.isGenerating ||
+        _otherCanvasBusy ||
         (ref.exists(imageWorkflowControllerProvider) &&
             ref.read(imageWorkflowControllerProvider).isToolRunning) ||
         (ref.exists(localUpscaleTaskProvider) &&
@@ -809,6 +858,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     final preparedParams = await _prepareGenerationParams(
       params.copyWith(nSamples: 1),
       generationRunId,
+      preserveSnapshot: onPrepared != null,
     );
     if (preparedParams == null || _shouldAbortGenerationRun(generationRunId)) {
       return null;
@@ -821,11 +871,13 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       1,
       1,
       generationRunId,
+      onPrepared: onPrepared,
     );
     if (failure != null && failure.stopsRun) throw failure;
     stopwatch.stop();
 
     // 与生成前快照比 id 找新图：currentImages 优先，history 兜底。
+    if (_shouldAbortGenerationRun(generationRunId)) return null;
     final produced =
         _findNewCompletedImage(state.currentImages, idsBefore) ??
         _findNewCompletedImage(state.history, idsBefore);
@@ -868,6 +920,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     // 会顶替当前 run 标识，使在途请求脱离取消/陈旧更新防护；
     // 取消后 isGenerating 已回落，cancel→重新生成不受影响。
     if (state.isGenerating ||
+        _otherCanvasBusy ||
         (ref.exists(imageWorkflowControllerProvider) &&
             ref.read(imageWorkflowControllerProvider).isToolRunning) ||
         (ref.exists(localUpscaleTaskProvider) &&
@@ -1629,13 +1682,14 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     Map<int, String> encodings,
   ) {
     final vibes = [...submitted.vibeReferencesV4];
-    final draft = ref.read(generationParamsNotifierProvider);
+    final draft = _style ? null : ref.read(generationParamsNotifierProvider);
     for (final MapEntry(key: index, value: encoding) in encodings.entries) {
       if (index < 0 || index >= vibes.length || encoding.isEmpty) continue;
       final source = vibes[index];
       if (source.vibeEncoding == encoding) continue;
       vibes[index] = source.withEncodedVibe(encoding, model: submitted.model);
-      if (draft.model == submitted.model &&
+      if (draft != null &&
+          draft.model == submitted.model &&
           index < draft.vibeReferencesV4.length &&
           identical(draft.vibeReferencesV4[index], source)) {
         ref
@@ -1836,8 +1890,9 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     ImageParams params,
     int current,
     int total,
-    int generationRunId,
-  ) async {
+    int generationRunId, {
+    void Function(ImageParams)? onPrepared,
+  }) async {
     if (_shouldAbortGenerationRun(generationRunId)) return null;
     try {
       final (images, _, actualParams) = await _generateBatchWithStream(
@@ -1853,6 +1908,8 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         generationRunId,
       );
       if (_shouldAbortGenerationRun(generationRunId)) return null;
+      // A response may carry new Vibe encodings. Keep them on this canvas.
+      onPrepared?.call(actualParams);
       _lastRequest = null;
       state = state.copyWith(
         status: GenerationStatus.completed,
@@ -1860,7 +1917,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         displayImages: generatedList,
         displayWidth: generatedList.first.width,
         displayHeight: generatedList.first.height,
-        history: _prependCompletedHistory(generatedList),
+        history: _style ? const [] : _prependCompletedHistory(generatedList),
         progress: 1.0,
         currentImage: 0,
         totalImages: 0,
@@ -1889,6 +1946,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
 
   /// 取消当前请求并停止后续生成。
   void cancel() {
+    if (!state.isGenerating && _otherCanvasBusy) return;
     final generationRunId = _activeGenerationRunId;
     final apiService = ref.exists(naiImageGenerationApiServiceProvider)
         ? ref.read(naiImageGenerationApiServiceProvider)

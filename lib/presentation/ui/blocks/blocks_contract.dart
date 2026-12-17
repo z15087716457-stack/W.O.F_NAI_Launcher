@@ -903,6 +903,13 @@ class BlocksDockFilter {
 
 enum BlockInsertMode { block, text }
 
+/// Read-only pickers mark every occurrence of a block by its library ID.
+typedef BlocksDockSelection = ({
+  Set<String> selected,
+  Set<String> added,
+  ValueChanged<String> onToggle,
+});
+
 @immutable
 class BlocksDockViewData {
   const BlocksDockViewData({

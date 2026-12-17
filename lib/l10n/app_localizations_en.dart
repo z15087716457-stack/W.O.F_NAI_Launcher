@@ -9,6 +9,391 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get styleLabAuto => 'Auto';
+
+  @override
+  String get styleLabExplore => 'Explore';
+
+  @override
+  String get styleLabFocus => 'Refine';
+
+  @override
+  String get styleLabAutoTip =>
+      'Follow your likes and occasionally try new combinations. Each click generates one image.';
+
+  @override
+  String get styleLabExploreTip =>
+      'Try more unusual or entirely new combinations.';
+
+  @override
+  String get styleLabFocusTip =>
+      'Fine-tune artists and weights around your likes.';
+
+  @override
+  String get styleLabLibrary => 'Preferences';
+
+  @override
+  String get styleLabSwitch => 'Switch library';
+
+  @override
+  String get styleLabDefault => 'My preferences';
+
+  @override
+  String get styleLabNew => 'New library';
+
+  @override
+  String get styleLabCopyBlocks => 'Copy current blocks';
+
+  @override
+  String get styleLabTemporary => 'Temporary session';
+
+  @override
+  String get styleLabTry => 'Try these blocks temporarily';
+
+  @override
+  String get styleLabTempTip =>
+      'Temporary blocks, likes and history last until the app closes.';
+
+  @override
+  String get styleLabCover => 'Library cover';
+
+  @override
+  String get styleLabFirst => 'First block';
+
+  @override
+  String get styleLabHidden => 'Hide';
+
+  @override
+  String get styleLabCoverHint =>
+      'Use the first block’s preview. Leave blank if it has none.';
+
+  @override
+  String get styleLabCrop => 'Vertical position';
+
+  @override
+  String get styleLabCurrent => 'Use current image';
+
+  @override
+  String get styleLabArtistBlocks => 'Artist blocks';
+
+  @override
+  String get styleLabWordBlocks => 'Other tags';
+
+  @override
+  String styleLabArtistCount(int count) {
+    return '$count artists';
+  }
+
+  @override
+  String styleLabWordCount(int count) {
+    return '$count tags';
+  }
+
+  @override
+  String styleLabStats(int blocks, int likes) {
+    return '$blocks blocks · $likes likes';
+  }
+
+  @override
+  String get styleLabPending => 'Required';
+
+  @override
+  String get styleLabOptional => 'Optional';
+
+  @override
+  String get styleLabDropArtist => 'Add or drop artists';
+
+  @override
+  String get styleLabDropWord => 'Add or drop tags';
+
+  @override
+  String get styleLabAddArtist => 'Add artist block';
+
+  @override
+  String get styleLabAddWord => 'Add tag block';
+
+  @override
+  String get styleLabRare => 'Rarely';
+
+  @override
+  String get styleLabLess => 'Less';
+
+  @override
+  String get styleLabNormal => 'Normal';
+
+  @override
+  String get styleLabMore => 'More';
+
+  @override
+  String get styleLabOften => 'Often';
+
+  @override
+  String get styleLabFirstBlock => 'Start with artists you like';
+
+  @override
+  String get styleLabReady => 'Start with the first image';
+
+  @override
+  String get styleLabLikeHint =>
+      'Tap the heart when you find a style you like.';
+
+  @override
+  String get styleLabDraw => 'Generate';
+
+  @override
+  String get styleLabNext => 'Generate next';
+
+  @override
+  String get styleLabLike => 'Like';
+
+  @override
+  String get styleLabLiked => 'Liked';
+
+  @override
+  String get styleLabDown => 'Dislike';
+
+  @override
+  String get styleLabUndoDown => 'Undo dislike';
+
+  @override
+  String get styleLabDownNote => 'Similar combinations will appear less often.';
+
+  @override
+  String get styleLabCompare => 'Hold to compare with your last like';
+
+  @override
+  String get styleLabRecipe => 'Recipe';
+
+  @override
+  String get styleLabRecipeHint => 'Used in a previous like';
+
+  @override
+  String get styleLabReuse => 'Reuse settings';
+
+  @override
+  String get styleLabOther => 'Other tags';
+
+  @override
+  String get styleLabCopy => 'Copy combination';
+
+  @override
+  String get styleLabNoHistory => 'No history yet';
+
+  @override
+  String get styleLabNoLikes => 'No likes yet';
+
+  @override
+  String get styleLabZoom => 'Zoom';
+
+  @override
+  String get styleLabZen => 'Focus view';
+
+  @override
+  String get styleLabHelp => 'Help';
+
+  @override
+  String get styleLabFold => 'Toggle settings';
+
+  @override
+  String get styleLabShortcuts =>
+      'Enter generate · L like · S save image · Hold Space to compare · R recipe · Z zoom · Esc back';
+
+  @override
+  String styleLabFreqTitle(String name) {
+    return '$name · Frequency';
+  }
+
+  @override
+  String get styleLabFreqHint => 'Adjusts draw odds only; keeps your likes.';
+
+  @override
+  String get styleLabFreqLabel => 'Frequency';
+
+  @override
+  String styleLabOverlapHint(int count) {
+    return '$count items overlap with other blocks and use the higher frequency.';
+  }
+
+  @override
+  String get styleLabRemoveHint =>
+      'Unique items in this block will no longer be drawn. Existing recipes stay intact.';
+
+  @override
+  String get styleLabRemoveFromLib => 'Remove from library';
+
+  @override
+  String get styleLabDone => 'Done';
+
+  @override
+  String get styleLabDownHint =>
+      'Similar combinations appear less often. Generating next simply skips.';
+
+  @override
+  String get styleLabArtistsOnly => 'Artists only in this image.';
+
+  @override
+  String get styleLabCompareBadge => 'Comparing · Release to return';
+
+  @override
+  String get styleLabPreparing => 'Preparing next image';
+
+  @override
+  String get styleLabFitCanvas => 'Fit';
+
+  @override
+  String get styleLabSaved => 'Saved';
+
+  @override
+  String get styleLabCoverPickTitle => 'Choose or drop an image';
+
+  @override
+  String get styleLabCoverCustomHint =>
+      'Custom backgrounds apply only to this library.';
+
+  @override
+  String get styleLabCoverNoneHint => 'Show the library name only.';
+
+  @override
+  String styleLabCoverFirstNamed(String name) {
+    return 'Using the preview from \"$name\".';
+  }
+
+  @override
+  String get styleLabThisFrame => 'Current';
+
+  @override
+  String get styleLabRemembered => 'Saved';
+
+  @override
+  String styleLabFrameNum(int index) {
+    return '#$index';
+  }
+
+  @override
+  String get styleLabRailPrevHint => 'Previous image appears here';
+
+  @override
+  String get styleLabRailLikeHint => 'Liked images appear here';
+
+  @override
+  String get styleLabRefPreciseHint =>
+      'Use a character, style, or outfit as reference.';
+
+  @override
+  String get styleLabRefVibeHint =>
+      'Transfer visual style from reference images.';
+
+  @override
+  String get styleLabRefSourceHint =>
+      'Generate from a base image with strength and noise.';
+
+  @override
+  String get styleLabRefDropHint => 'Drop PNG, JPG, or WebP onto any section.';
+
+  @override
+  String get styleLabHelpLead =>
+      'Generate one image at a time, like what you enjoy, and press S to save to your gallery. Hold any thumbnail on the right to compare, or click to inspect and save.';
+
+  @override
+  String get styleLabKeySpace => 'Space';
+
+  @override
+  String get styleLabKeyBack => 'Back or cancel';
+
+  @override
+  String get styleLabBlockName => 'Block name';
+
+  @override
+  String get styleLabBlockList => 'My blocks';
+
+  @override
+  String get styleLabPaste => 'Paste text';
+
+  @override
+  String get styleLabPasteHint =>
+      'Separate by commas or lines, or drop a TXT file.';
+
+  @override
+  String get styleLabNoBlocks => 'No blocks available. Paste text to make one.';
+
+  @override
+  String get styleLabScene => 'Image settings';
+
+  @override
+  String get styleLabSceneTip => 'Applies from the next image';
+
+  @override
+  String get styleLabSceneNote =>
+      'Shared across libraries, separate from the main canvas.';
+
+  @override
+  String get styleLabSceneSave => 'Save settings';
+
+  @override
+  String get styleLabSubject => 'Subject and scene';
+
+  @override
+  String get styleLabReset => 'Reset sampling';
+
+  @override
+  String get styleLabSize => 'Image size';
+
+  @override
+  String get styleLabSeed => 'Use current seed';
+
+  @override
+  String get styleLabRandom => 'Random each time';
+
+  @override
+  String get styleLabAi => 'Auto position';
+
+  @override
+  String get styleLabManual => 'Manual position';
+
+  @override
+  String get styleLabRoleName => 'Character name';
+
+  @override
+  String styleLabEnabled(int count) {
+    return '$count active characters';
+  }
+
+  @override
+  String get styleLabNegative => 'What to avoid…';
+
+  @override
+  String get styleLabHuman => 'Human focus';
+
+  @override
+  String get styleLabFurry => 'Furry focus';
+
+  @override
+  String get styleLabOutfit => 'Prefer same outfit';
+
+  @override
+  String get styleLabNormalize => 'Normalize strengths';
+
+  @override
+  String get styleLabPaused =>
+      'Inactive for this model or reference combination';
+
+  @override
+  String get styleLabInvalid =>
+      'Check the image, dimensions and parameter ranges.';
+
+  @override
+  String get styleLabError =>
+      'No complete image received. Your previous image is safe.';
+
+  @override
+  String get styleLabSaveError =>
+      'Could not save the library. Check free space and retry.';
+
+  @override
+  String get styleLabLoadError =>
+      'Could not load your library. Existing data is unchanged.';
+
+  @override
   String get gwHiddenPages => 'Hidden pages';
 
   @override

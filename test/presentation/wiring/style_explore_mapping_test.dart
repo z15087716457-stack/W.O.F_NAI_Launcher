@@ -11,9 +11,9 @@ import 'package:nai_launcher/presentation/providers/prompt_block_library_provide
 import 'package:nai_launcher/presentation/providers/style_explore/explore_manual_capture.dart';
 import 'package:nai_launcher/presentation/providers/style_explore/explore_run_runner.dart';
 import 'package:nai_launcher/presentation/providers/style_explore/explore_roll_capture.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart'
+import '../../../tool/ui_shell/legacy_explore/ui/explore_contract.dart'
     as ui;
-import 'package:nai_launcher/presentation/wiring/style_explore_mapping.dart';
+import '../../../tool/ui_shell/legacy_explore/wiring/style_explore_mapping.dart';
 import 'package:nai_launcher/presentation/utils/explore_display_data.dart';
 
 final epoch = DateTime(2026, 10, 12, 12);

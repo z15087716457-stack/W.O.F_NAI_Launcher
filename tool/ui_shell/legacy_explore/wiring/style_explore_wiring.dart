@@ -1,45 +1,47 @@
+// Archived generation-based UI for historical tests and captures only.
+// The live application opens StyleLabWiring.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/utils/app_logger.dart';
-import '../../data/models/style_explore/explore_run.dart'
+import 'package:nai_launcher/core/utils/app_logger.dart';
+import 'package:nai_launcher/data/models/style_explore/explore_run.dart'
     show ExploreRun, ExploreRunStatus, ExploreCandidateGenerationStatus;
-import '../../core/utils/localization_extension.dart';
-import '../providers/cost_estimate_provider.dart';
-import '../providers/generation/image_workflow_controller.dart';
-import '../providers/generation/local_upscale_provider.dart';
-import '../providers/image_generation_provider.dart';
-import '../providers/krita/krita_bridge_notifier.dart';
-import '../providers/layout_state_provider.dart';
-import '../providers/nai_agent/nai_agent_window_controller.dart';
-import '../providers/nai_agent/nai_agent_workspace_provider.dart';
-import '../providers/pill_workspace_provider.dart';
-import '../providers/prompt_block_library_provider.dart';
-import '../providers/style_explore/explore_manual_capture.dart';
-import '../providers/style_explore/explore_run_provider.dart';
-import '../providers/style_explore/explore_run_runner.dart';
-import '../providers/style_explore_provider.dart';
-import '../providers/subscription_provider.dart';
-import '../screens/generation/widgets/generation_controls/generation_controls.dart';
-import '../utils/explore_auto_run_name.dart';
-import '../utils/explore_display_data.dart';
-import '../ui/blocks/blocks_contract.dart';
-import '../ui/explore/explore_contract.dart';
-import '../ui/explore/explore_page.dart';
-import '../utils/asset_protection_guard.dart';
-import '../widgets/common/app_toast.dart';
-import '../widgets/common/themed_confirm_dialog.dart';
-import '../widgets/navigation/integrated_title_bar.dart';
-import 'blocks_dock_wiring.dart';
-import 'nai_agent_generation_host.dart';
+import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:nai_launcher/presentation/providers/cost_estimate_provider.dart';
+import 'package:nai_launcher/presentation/providers/generation/image_workflow_controller.dart';
+import 'package:nai_launcher/presentation/providers/generation/local_upscale_provider.dart';
+import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:nai_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
+import 'package:nai_launcher/presentation/providers/layout_state_provider.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_window_controller.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_provider.dart';
+import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
+import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_manual_capture.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_run_provider.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_run_runner.dart';
+import 'package:nai_launcher/presentation/providers/style_explore_provider.dart';
+import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
+import 'package:nai_launcher/presentation/screens/generation/widgets/generation_controls/generation_controls.dart';
+import 'package:nai_launcher/presentation/utils/explore_auto_run_name.dart';
+import 'package:nai_launcher/presentation/utils/explore_display_data.dart';
+import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
+import '../ui/explore_contract.dart';
+import '../ui/explore_page.dart';
+import 'package:nai_launcher/presentation/utils/asset_protection_guard.dart';
+import 'package:nai_launcher/presentation/widgets/common/app_toast.dart';
+import 'package:nai_launcher/presentation/widgets/common/themed_confirm_dialog.dart';
+import 'package:nai_launcher/presentation/widgets/navigation/integrated_title_bar.dart';
+import 'package:nai_launcher/presentation/wiring/blocks_dock_wiring.dart';
+import 'package:nai_launcher/presentation/wiring/nai_agent_generation_host.dart';
 import 'style_explore_backend.dart';
 import 'style_explore_blocks_wiring.dart';
 import 'style_explore_editor_wiring.dart';
 import 'style_explore_mapping.dart';
-import 'style_explore_platform.dart';
+import 'package:nai_launcher/presentation/wiring/style_explore_platform.dart';
 
 class StyleExploreWiring extends ConsumerStatefulWidget {
   const StyleExploreWiring({super.key, this.editor, this.generationController});

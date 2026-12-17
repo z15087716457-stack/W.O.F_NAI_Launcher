@@ -5,24 +5,24 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/storage/local_storage_service.dart';
-import '../../core/utils/explore_mutation_engine.dart' as engine;
-import '../../core/utils/localization_extension.dart';
-import '../../data/models/style_explore/explore_run.dart' as domain;
-import '../providers/generation/image_workflow_controller.dart';
-import '../providers/generation/local_upscale_provider.dart';
-import '../../data/providers/auth_provider.dart';
-import '../providers/image_generation_provider.dart';
-import '../providers/krita/bridge_draft_snapshot.dart';
-import '../providers/krita/krita_bridge_notifier.dart';
-import '../providers/pill_workspace_provider.dart';
-import '../providers/prompt_block_library_provider.dart';
-import '../providers/style_explore/explore_manual_capture.dart';
-import '../providers/style_explore/explore_roll_capture.dart';
-import '../providers/style_explore/explore_run_provider.dart';
-import '../providers/style_explore/explore_run_runner.dart';
-import '../ui/explore/explore_contract.dart' as ui;
-import 'style_explore_platform.dart';
+import 'package:nai_launcher/core/storage/local_storage_service.dart';
+import 'package:nai_launcher/core/utils/explore_mutation_engine.dart' as engine;
+import 'package:nai_launcher/core/utils/localization_extension.dart';
+import 'package:nai_launcher/data/models/style_explore/explore_run.dart' as domain;
+import 'package:nai_launcher/presentation/providers/generation/image_workflow_controller.dart';
+import 'package:nai_launcher/presentation/providers/generation/local_upscale_provider.dart';
+import 'package:nai_launcher/data/providers/auth_provider.dart';
+import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:nai_launcher/presentation/providers/krita/bridge_draft_snapshot.dart';
+import 'package:nai_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
+import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
+import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_manual_capture.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_roll_capture.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_run_provider.dart';
+import 'package:nai_launcher/presentation/providers/style_explore/explore_run_runner.dart';
+import '../ui/explore_contract.dart' as ui;
+import 'package:nai_launcher/presentation/wiring/style_explore_platform.dart';
 
 final styleExploreBackendProvider = Provider<StyleExploreBackend>(
   (ref) => StyleExploreBackend(ref),

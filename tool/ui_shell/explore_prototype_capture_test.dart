@@ -11,8 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_contract.dart';
-import 'package:nai_launcher/presentation/ui/explore/explore_fixture.dart';
+import 'legacy_explore/ui/explore_contract.dart';
+import 'legacy_explore/ui/explore_fixture.dart';
 
 import '../../test/helpers/studio_capture_fonts.dart';
 import '../../test/presentation/ui/explore/explore_test_harness.dart';
