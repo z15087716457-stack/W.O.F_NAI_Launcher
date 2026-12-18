@@ -837,6 +837,65 @@ void main() {
     },
   );
 
+  testWidgets(
+    'stage tap opens large detail viewer with zoom, paging, inspector toggle and outside dismiss',
+    (t) async {
+      populate();
+      await pump(t);
+
+      // Tapping the main canvas opens the unified large detail viewer.
+      await t.tap(find.byKey(const Key('style-stage-aspect')));
+      await t.pumpAndSettle();
+      final viewer = find.byKey(const Key('style-detail-viewer'));
+      expect(viewer, findsOneWidget);
+      final viewerRect = t.getRect(viewer);
+      expect(viewerRect.width, greaterThan(1200));
+      expect(viewerRect.height, greaterThan(760));
+      expect(viewerRect.left, greaterThan(20));
+      expect(find.byKey(const Key('style-viewer-lens')), findsOneWidget);
+      expect(find.text('100%'), findsOneWidget);
+
+      // Zoom in and reset via lens bar.
+      await tap(t, 'viewer-zoom-in');
+      expect(find.text('125%'), findsOneWidget);
+      await t.tap(find.text('适应画布'));
+      await t.pumpAndSettle();
+      expect(find.text('100%'), findsOneWidget);
+
+      // Navigate to previous frame (#6), like it, then return to #7.
+      await tap(t, 'viewer-prev');
+      expect(find.textContaining('6 / 7'), findsOneWidget);
+      expect(book.active.history[5].liked, isFalse);
+      await tap(t, 'viewer-like');
+      expect(book.active.history[5].liked, isTrue);
+      await key(t, LogicalKeyboardKey.arrowRight);
+      expect(find.textContaining('7 / 7'), findsOneWidget);
+
+      // Collapsing the right inspector widens the stage and keeps save accessible.
+      await tap(t, 'viewer-inspector-toggle');
+      expect(find.byKey(const Key('style-viewer-like')), findsNothing);
+      expect(find.byKey(const Key('style-viewer-save')), findsOneWidget);
+      await shot(t, 'viewer-collapsed');
+      await tap(t, 'viewer-inspector-toggle');
+      expect(find.byKey(const Key('style-viewer-like')), findsOneWidget);
+
+      // Clicking outside the dialog dismisses it cleanly.
+      await t.tapAt(const Offset(12, 12));
+      await t.pumpAndSettle();
+      expect(viewer, findsNothing);
+
+      // Verify light theme detail viewer renders cleanly too.
+      await pump(t, dark: false);
+      await t.tap(find.byKey(const Key('style-stage-aspect')));
+      await t.pumpAndSettle();
+      expect(viewer, findsOneWidget);
+      await shot(t, 'viewer-light');
+      await t.tapAt(const Offset(12, 12));
+      await t.pumpAndSettle();
+      expect(viewer, findsNothing);
+    },
+  );
+
   for (final (lang, size) in [
     ('zh', const Size(390, 844)),
     ('en', const Size(1024, 690)),

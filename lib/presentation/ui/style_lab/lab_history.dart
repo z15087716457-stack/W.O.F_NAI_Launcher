@@ -306,108 +306,39 @@ extension _History on _LabState {
     );
   });
 
-  Future<void> viewRecord(StyleFrame f) => modal<void>((ctx, update) {
-    final index = lib.history.indexOf(f) + 1;
-    final saved = isSaved(f);
-    return popup(
-      ctx,
-      f == current ? l.styleLabRecipe : l.styleLabFrameNum(index),
-      LayoutBuilder(
-        builder: (ctx, box) {
-          final preview = GestureDetector(
-            onTap: () => zoom(f),
-            child: MouseRegion(
-              cursor: SystemMouseCursors.zoomIn,
-              child: picture(f.image, fit: BoxFit.contain),
-            ),
+  Future<void> viewRecord(StyleFrame f, {List<StyleFrame>? pool}) {
+    final frames = (pool != null && pool.contains(f))
+        ? pool
+        : lib.history.contains(f)
+        ? List<StyleFrame>.of(lib.history)
+        : <StyleFrame>[f];
+    final initial = frames.indexOf(f);
+    return showStudioDialog<void>(
+      context: context,
+      builder: (ctx) => _StyleDetailViewer(
+        frames: frames,
+        initialIndex: initial < 0 ? 0 : initial,
+        currentFrame: current,
+        historyOrder: lib.history,
+        busy: widget.busy,
+        isSaved: isSaved,
+        modeLabel: modeLabel,
+        buildRecord: record,
+        onLike: (frame) => rate(frame, StyleVote.like),
+        onSave: widget.save == null ? null : saveFrame,
+        onCopy: (frame) async {
+          await Clipboard.setData(
+            ClipboardData(text: frame.scene.recipe(frame.signal)),
           );
-          final info = SingleChildScrollView(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 16,
-              children: [
-                record(f),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    button(
-                      on: widget.busy
-                          ? null
-                          : () {
-                              rate(f, StyleVote.like);
-                              update(() {});
-                            },
-                      icon: _Icons.heart,
-                      heart: f.liked,
-                      text: f.liked ? l.styleLabLiked : l.styleLabLike,
-                      filled: true,
-                    ),
-                    if (widget.save != null)
-                      button(
-                        key: const Key('style-record-save'),
-                        on: _saving
-                            ? null
-                            : () async {
-                                await saveFrame(f);
-                                if (ctx.mounted) update(() {});
-                              },
-                        icon: saved ? UiGlyphs.check : UiGlyphs.download,
-                        text: saved ? l.styleLabSaved : l.gen_saveImage,
-                        color: saved ? c.labOk : null,
-                        bg: saved ? c.labOkBg : null,
-                        filled: true,
-                      ),
-                    copyButton(f),
-                    button(
-                      on: widget.busy ? null : () => settings(f),
-                      icon: _Icons.tune,
-                      text: l.styleLabReuse,
-                      primary: true,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-          if (box.maxWidth < 600) {
-            return Column(
-              children: [
-                Expanded(child: preview),
-                Expanded(child: info),
-              ],
-            );
-          }
-          return Row(
-            children: [
-              Expanded(
-                child: Container(
-                  color: c.labCompose,
-                  padding: const EdgeInsets.all(16),
-                  child: preview,
-                ),
-              ),
-              Container(width: 1, color: c.labLine),
-              SizedBox(width: 318, child: info),
-            ],
-          );
+          if (mounted) showStudioNotice(context, l.common_copied);
         },
+        onReuse: (frame) => settings(frame),
+        onClose: () => Navigator.pop(ctx),
       ),
-      subtitle: '${modeLabel(f.signal.mode)} · ${f.scene.summary}',
-      height: 700,
-      width: 920,
     );
-  });
+  }
 
-  Future<void> zoom(StyleFrame f) => modal<void>(
-    (ctx, update) => _StyleZoomViewer(
-      frame: f,
-      isSaved: () => isSaved(f),
-      onSave: widget.save == null ? null : () => saveFrame(f),
-      onClose: () => Navigator.pop(ctx),
-    ),
-  );
+  Future<void> zoom(StyleFrame f) => viewRecord(f);
 
   Widget inspector(StyleFrame f) => glass(
     Column(
@@ -849,27 +780,56 @@ class _HoverScaleState extends State<_HoverScale> {
   }
 }
 
-class _StyleZoomViewer extends StatefulWidget {
-  const _StyleZoomViewer({
-    required this.frame,
+class _StyleDetailViewer extends StatefulWidget {
+  const _StyleDetailViewer({
+    required this.frames,
+    required this.initialIndex,
+    required this.currentFrame,
+    required this.historyOrder,
+    required this.busy,
     required this.isSaved,
+    required this.modeLabel,
+    required this.buildRecord,
+    required this.onLike,
     required this.onSave,
+    required this.onCopy,
+    required this.onReuse,
     required this.onClose,
   });
 
-  final StyleFrame frame;
-  final bool Function() isSaved;
-  final Future<bool> Function()? onSave;
+  final List<StyleFrame> frames;
+  final int initialIndex;
+  final StyleFrame? currentFrame;
+  final List<StyleFrame> historyOrder;
+  final bool busy;
+  final bool Function(StyleFrame frame) isSaved;
+  final String Function(StyleMode mode) modeLabel;
+  final Widget Function(StyleFrame frame) buildRecord;
+  final ValueChanged<StyleFrame> onLike;
+  final Future<bool> Function(StyleFrame frame)? onSave;
+  final Future<void> Function(StyleFrame frame) onCopy;
+  final ValueChanged<StyleFrame> onReuse;
   final VoidCallback onClose;
 
   @override
-  State<_StyleZoomViewer> createState() => _StyleZoomViewerState();
+  State<_StyleDetailViewer> createState() => _StyleDetailViewerState();
 }
 
-class _StyleZoomViewerState extends State<_StyleZoomViewer> with _Controls {
+class _StyleDetailViewerState extends State<_StyleDetailViewer> with _Controls {
   final _ctrl = TransformationController();
+  final _focus = FocusNode();
+  late int _index = widget.initialIndex.clamp(
+    0,
+    math.max(0, widget.frames.length - 1),
+  );
+  Size _stageSize = Size.zero;
   double _scale = 1.0;
+  bool _showInfo = true;
   bool _saving = false;
+
+  StyleFrame get _frame => widget.frames[_index];
+  bool get _canPrev => _index > 0;
+  bool get _canNext => _index < widget.frames.length - 1;
 
   @override
   void initState() {
@@ -888,147 +848,450 @@ class _StyleZoomViewerState extends State<_StyleZoomViewer> with _Controls {
   void dispose() {
     _ctrl.removeListener(_syncScale);
     _ctrl.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
   void _setScale(double next) {
     final clamped = next.clamp(0.5, 6.0);
-    _ctrl.value = Matrix4.diagonal3Values(clamped, clamped, 1.0);
+    if ((clamped - 1.0).abs() < 0.01) {
+      _ctrl.value = Matrix4.identity();
+      return;
+    }
+    if (_stageSize.width <= 0 || _stageSize.height <= 0) {
+      _ctrl.value = Matrix4.diagonal3Values(clamped, clamped, 1.0);
+      return;
+    }
+    final cx = _stageSize.width / 2;
+    final cy = _stageSize.height / 2;
+    final current = _ctrl.value.getMaxScaleOnAxis();
+    final ratio = clamped / (current <= 0 ? 1.0 : current);
+    final centered = Matrix4.translationValues(cx, cy, 0)
+      ..multiply(Matrix4.diagonal3Values(ratio, ratio, 1.0))
+      ..multiply(Matrix4.translationValues(-cx, -cy, 0));
+    _ctrl.value = centered..multiply(_ctrl.value);
   }
+
+  void _step(int delta) {
+    final next = _index + delta;
+    if (next < 0 || next >= widget.frames.length || next == _index) return;
+    _ctrl.value = Matrix4.identity();
+    setState(() {
+      _index = next;
+      _scale = 1.0;
+    });
+  }
+
+  Future<void> _handleSave() async {
+    final handler = widget.onSave;
+    if (handler == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      await handler(_frame);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      widget.onClose();
+      return KeyEventResult.handled;
+    }
+    if (HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        HardwareKeyboard.instance.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft && _canPrev) {
+      _step(-1);
+    } else if (key == LogicalKeyboardKey.arrowRight && _canNext) {
+      _step(1);
+    } else if (key == LogicalKeyboardKey.keyL && !widget.busy) {
+      widget.onLike(_frame);
+      setState(() {});
+    } else if (key == LogicalKeyboardKey.keyS && widget.onSave != null) {
+      unawaited(_handleSave());
+    } else if (key == LogicalKeyboardKey.keyR) {
+      setState(() => _showInfo = !_showInfo);
+    } else if (key == LogicalKeyboardKey.equal ||
+        key == LogicalKeyboardKey.numpadAdd) {
+      _setScale(_scale * 1.25);
+    } else if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      _setScale(_scale * 0.8);
+    } else if (key == LogicalKeyboardKey.digit0 ||
+        key == LogicalKeyboardKey.numpad0) {
+      _setScale(1.0);
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  Widget _navButton({
+    required Key key,
+    required String icon,
+    required VoidCallback onTap,
+  }) => UiPressable(
+    key: key,
+    onTap: onTap,
+    builder: (_, over) => AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      width: 38,
+      height: 52,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Color(over ? 0xe8141e30 : 0xaa0e1624),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: over ? Colors.white38 : Colors.white24),
+        boxShadow: shadow(),
+      ),
+      child: glyph(
+        icon,
+        size: 18,
+        color: over ? Colors.white : Colors.white70,
+        strokeWidth: 2,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final saved = widget.isSaved();
-    return ColoredBox(
-      color: const Color(0xee060a12),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          GestureDetector(
-            onDoubleTap: () => _setScale(_scale > 1.05 ? 1.0 : 1.6),
-            child: InteractiveViewer(
-              transformationController: _ctrl,
-              minScale: 0.5,
-              maxScale: 6.0,
-              child: Center(
-                child: picture(widget.frame.image, fit: BoxFit.contain),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 16,
-            right: 18,
-            child: button(
-              key: const Key('style-viewer-close'),
-              icon: UiGlyphs.close,
-              on: widget.onClose,
-              width: 38,
-              height: 38,
-              radius: 11,
-              color: Colors.white,
-              bg: const Color(0xe8101826),
-              borderColor: Colors.white24,
-            ),
-          ),
-          Positioned(
-            bottom: 22,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(13),
-                child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: Container(
-                    key: const Key('style-viewer-lens'),
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xec101826),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: Colors.white24),
-                      boxShadow: shadow(heavy: true),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 2,
+    final f = _frame;
+    final screen = MediaQuery.sizeOf(context);
+    final availW = math.max(280.0, screen.width - 48);
+    final availH = math.max(280.0, screen.height - 48);
+    final dialogW = math.min(
+      availW,
+      (screen.width * 0.88).clamp(960.0, 2200.0),
+    );
+    final dialogH = math.min(
+      availH,
+      (screen.height * 0.88).clamp(700.0, 1300.0),
+    );
+    final historyIdx = widget.historyOrder.indexOf(f) + 1;
+    final frameNumber = historyIdx > 0 ? historyIdx : _index + 1;
+    final saved = widget.isSaved(f);
+    final title = f == widget.currentFrame
+        ? l.styleLabRecipe
+        : l.styleLabFrameNum(frameNumber);
+    final countPrefix = widget.frames.length > 1
+        ? '${_index + 1} / ${widget.frames.length} · '
+        : '';
+    final subtitle =
+        '$countPrefix${widget.modeLabel(f.signal.mode)} · ${f.scene.summary}';
+
+    return Focus(
+      focusNode: _focus,
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: SizedBox(
+        key: const Key('style-detail-viewer'),
+        width: dialogW,
+        height: dialogH,
+        child: glass(
+          LayoutBuilder(
+            builder: (ctx, box) {
+              final wide = box.maxWidth >= 720;
+              final infoVisible = !wide || _showInfo;
+
+              final stagePane = Container(
+                color: c.labCompose,
+                child: LayoutBuilder(
+                  builder: (_, stageBox) {
+                    _stageSize = stageBox.biggest;
+                    return Stack(
+                      fit: StackFit.expand,
                       children: [
-                        button(
-                          icon: UiGlyphs.minus,
-                          on: () => _setScale(_scale * 0.8),
-                          height: 32,
-                          width: 34,
-                          radius: 8,
-                          color: Colors.white,
-                        ),
-                        button(
-                          text: '${(_scale * 100).round()}%',
-                          on: () => _setScale(1.0),
-                          height: 32,
-                          width: 60,
-                          radius: 8,
-                          font: 12.5,
-                          color: Colors.white,
-                        ),
-                        button(
-                          icon: UiGlyphs.plus,
-                          on: () => _setScale(_scale * 1.25),
-                          height: 32,
-                          width: 34,
-                          radius: 8,
-                          color: Colors.white,
-                        ),
-                        Container(
-                          width: 1,
-                          height: 16,
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          color: Colors.white24,
-                        ),
-                        button(
-                          text: l.styleLabFitCanvas,
-                          on: () => _setScale(1.0),
-                          height: 32,
-                          radius: 8,
-                          font: 12.5,
-                          color: Colors.white,
-                        ),
-                        if (widget.onSave != null) ...[
-                          Container(
-                            width: 1,
-                            height: 16,
-                            margin: const EdgeInsets.symmetric(horizontal: 4),
-                            color: Colors.white24,
+                        GestureDetector(
+                          onDoubleTap: () =>
+                              _setScale(_scale > 1.05 ? 1.0 : 1.75),
+                          child: InteractiveViewer(
+                            transformationController: _ctrl,
+                            minScale: 0.5,
+                            maxScale: 6.0,
+                            boundaryMargin: const EdgeInsets.all(240),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                18,
+                                18,
+                                18,
+                                62,
+                              ),
+                              child: Center(
+                                child: picture(f.image, fit: BoxFit.contain),
+                              ),
+                            ),
                           ),
-                          button(
-                            key: const Key('style-viewer-save'),
-                            icon: saved ? UiGlyphs.check : UiGlyphs.download,
-                            text: saved ? l.styleLabSaved : l.gen_saveImage,
-                            on: _saving
-                                ? null
-                                : () async {
-                                    setState(() => _saving = true);
-                                    try {
-                                      await widget.onSave!();
-                                    } finally {
-                                      if (mounted) {
-                                        setState(() => _saving = false);
-                                      }
-                                    }
-                                  },
-                            height: 32,
-                            radius: 8,
-                            font: 12.5,
-                            color: saved ? c.labOk : Colors.white,
-                            bg: saved ? c.labOkBg : null,
+                        ),
+                        if (_canPrev)
+                          Positioned(
+                            left: 14,
+                            top: 0,
+                            bottom: 44,
+                            child: Center(
+                              child: _navButton(
+                                key: const Key('style-viewer-prev'),
+                                icon: UiGlyphs.chevronLeft,
+                                onTap: () => _step(-1),
+                              ),
+                            ),
                           ),
-                        ],
+                        if (_canNext)
+                          Positioned(
+                            right: 14,
+                            top: 0,
+                            bottom: 44,
+                            child: Center(
+                              child: _navButton(
+                                key: const Key('style-viewer-next'),
+                                icon: UiGlyphs.chevronRight,
+                                onTap: () => _step(1),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          bottom: 14,
+                          left: 12,
+                          right: 12,
+                          child: Center(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(13),
+                              child: BackdropFilter(
+                                filter: ui.ImageFilter.blur(
+                                  sigmaX: 18,
+                                  sigmaY: 18,
+                                ),
+                                child: Container(
+                                  key: const Key('style-viewer-lens'),
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xe8101826),
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(color: Colors.white24),
+                                    boxShadow: shadow(heavy: true),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 2,
+                                    children: [
+                                      button(
+                                        icon: UiGlyphs.minus,
+                                        on: () => _setScale(_scale * 0.8),
+                                        height: 30,
+                                        width: 32,
+                                        radius: 8,
+                                        color: Colors.white,
+                                      ),
+                                      button(
+                                        text: '${(_scale * 100).round()}%',
+                                        on: () => _setScale(1.0),
+                                        height: 30,
+                                        width: 56,
+                                        radius: 8,
+                                        font: 12,
+                                        color: Colors.white,
+                                      ),
+                                      button(
+                                        key: const Key('style-viewer-zoom-in'),
+                                        icon: UiGlyphs.plus,
+                                        on: () => _setScale(_scale * 1.25),
+                                        height: 30,
+                                        width: 32,
+                                        radius: 8,
+                                        color: Colors.white,
+                                      ),
+                                      Container(
+                                        width: 1,
+                                        height: 15,
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                        ),
+                                        color: Colors.white24,
+                                      ),
+                                      button(
+                                        text: l.styleLabFitCanvas,
+                                        on: () => _setScale(1.0),
+                                        height: 30,
+                                        radius: 8,
+                                        font: 12,
+                                        color: Colors.white,
+                                      ),
+                                      if (!infoVisible &&
+                                          widget.onSave != null) ...[
+                                        Container(
+                                          width: 1,
+                                          height: 15,
+                                          margin: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                          ),
+                                          color: Colors.white24,
+                                        ),
+                                        button(
+                                          key: const Key('style-viewer-save'),
+                                          icon: saved
+                                              ? UiGlyphs.check
+                                              : UiGlyphs.download,
+                                          text: saved
+                                              ? l.styleLabSaved
+                                              : l.gen_saveImage,
+                                          on: _saving
+                                              ? null
+                                              : () => unawaited(_handleSave()),
+                                          height: 30,
+                                          radius: 8,
+                                          font: 12,
+                                          color: saved ? c.labOk : Colors.white,
+                                          bg: saved ? c.labOkBg : null,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              );
+
+              final likeBtn = button(
+                key: const Key('style-viewer-like'),
+                on: widget.busy
+                    ? null
+                    : () {
+                        widget.onLike(f);
+                        setState(() {});
+                      },
+                icon: _Icons.heart,
+                heart: f.liked,
+                text: f.liked ? l.styleLabLiked : l.styleLabLike,
+                filled: true,
+                width: double.infinity,
+              );
+              final saveBtn = widget.onSave == null
+                  ? null
+                  : button(
+                      key: const Key('style-viewer-save'),
+                      on: _saving ? null : () => unawaited(_handleSave()),
+                      icon: saved ? UiGlyphs.check : UiGlyphs.download,
+                      text: saved ? l.styleLabSaved : l.gen_saveImage,
+                      color: saved ? c.labOk : null,
+                      bg: saved ? c.labOkBg : null,
+                      filled: true,
+                      width: double.infinity,
+                    );
+              final copyBtn = button(
+                on: () => unawaited(widget.onCopy(f)),
+                text: l.styleLabCopy,
+                icon: UiGlyphs.copy,
+                filled: true,
+                width: double.infinity,
+              );
+              final reuseBtn = button(
+                on: widget.busy ? null : () => widget.onReuse(f),
+                icon: _Icons.tune,
+                text: l.styleLabReuse,
+                primary: true,
+                width: double.infinity,
+              );
+
+              final infoPane = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                      child: widget.buildRecord(f),
+                    ),
+                  ),
+                  line(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 8,
+                      children: [
+                        Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(child: likeBtn),
+                            if (saveBtn != null) Expanded(child: saveBtn),
+                          ],
+                        ),
+                        Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(child: copyBtn),
+                            Expanded(child: reuseBtn),
+                          ],
+                        ),
                       ],
                     ),
                   ),
-                ),
-              ),
-            ),
+                ],
+              );
+
+              final infoWidth = (box.maxWidth * 0.30).clamp(310.0, 360.0);
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        txt(title, 17, bold: true),
+                        Expanded(child: txt(subtitle, 12, color: c.labSoft)),
+                        if (wide)
+                          button(
+                            key: const Key('style-viewer-inspector-toggle'),
+                            on: () => setState(() => _showInfo = !_showInfo),
+                            icon: _Icons.sidebar,
+                            selected: _showInfo,
+                            tip: '${l.styleLabRecipe}  R',
+                          ),
+                        button(
+                          key: const Key('style-viewer-close'),
+                          on: widget.onClose,
+                          icon: UiGlyphs.close,
+                          tip: '${l.wlClose}  Esc',
+                        ),
+                      ],
+                    ),
+                  ),
+                  line(),
+                  Expanded(
+                    child: wide
+                        ? Row(
+                            children: [
+                              Expanded(child: stagePane),
+                              if (_showInfo) ...[
+                                Container(width: 1, color: c.labLine),
+                                SizedBox(width: infoWidth, child: infoPane),
+                              ],
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              Expanded(flex: 6, child: stagePane),
+                              line(),
+                              Expanded(flex: 4, child: infoPane),
+                            ],
+                          ),
+                  ),
+                ],
+              );
+            },
           ),
-        ],
+        ),
       ),
     );
   }
