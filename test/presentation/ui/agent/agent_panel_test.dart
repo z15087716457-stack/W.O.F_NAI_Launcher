@@ -358,25 +358,139 @@ void main() {
       expect(find.byKey(const Key('agent-mention-panel')), findsNothing);
     });
 
-    testWidgets('@ 按钮再点一次撤掉刚插入的空 @，不叠加', (tester) async {
+    testWidgets('「+」菜单内再次选择引用撤掉空 @，不叠加', (tester) async {
       final rec = await pumpAgent(tester, scene: AgentScene.welcome);
       final input = find.byKey(const Key('agent-input'));
+      final plus = find.byKey(const Key('agent-attach'));
+      final mention = find.byKey(const Key('agent-mention'));
+      final file = find.byKey(const Key('agent-attach-file'));
+      expect(
+        tester
+            .widget<AgentIcon>(
+              find.descendant(of: plus, matching: find.byType(AgentIcon)),
+            )
+            .path,
+        AgentGlyphs.plus,
+      );
+
+      Future<void> chooseReference() async {
+        expect(mention, findsNothing);
+        await tester.tap(plus, kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(mention).dy,
+          lessThan(tester.getTopLeft(file).dy),
+        );
+        await tester.tap(mention, kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        expect(mention, findsNothing);
+        expect(file, findsNothing);
+        expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+      }
+
       await tester.enterText(input, '参考');
       await tester.pump();
-      await tester.tap(find.byKey(const Key('agent-mention')));
-      await tester.pump();
+      await chooseReference();
       expect(rec.last('composer'), '参考 @');
       expect(find.byKey(const Key('agent-mention-panel')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('agent-mention')));
-      await tester.pump();
+      await chooseReference();
       expect(rec.last('composer'), '参考');
       expect(find.byKey(const Key('agent-mention-panel')), findsNothing);
       // 已经输入了查询词的 @ 不动，按钮照常再插一个。
       await tester.enterText(input, '@角');
       await tester.pump();
-      await tester.tap(find.byKey(const Key('agent-mention')));
-      await tester.pump();
+      await chooseReference();
       expect(rec.last('composer'), '@角 @');
+      // 弹层临时接管焦点后，仍在原光标处插入，保留后面的正文。
+      await tester.enterText(input, '参考后文');
+      tester.widget<TextField>(input).controller!.selection =
+          const TextSelection.collapsed(offset: 2);
+      await tester.pump();
+      await chooseReference();
+      expect(rec.last('composer'), '参考 @后文');
+      await tester.tap(find.byKey(const Key('agent-mention-m-c1')));
+      await tester.pump();
+      expect(rec.last('composer'), '参考 @角色 1 后文');
+    });
+
+    testWidgets('「+」菜单保留图片操作，按工作区显示画布入口', (tester) async {
+      final base = AgentFixture.view(AgentScene.welcome);
+      final rec = await pumpAgent(tester, data: base, width: 320, locale: 'ja');
+      final plus = find.byKey(const Key('agent-attach'));
+      final canvas = find.byKey(const Key('agent-attach-canvas'));
+      for (final (item, action) in [
+        ('file', 'pickImages'),
+        ('canvas', 'attachCanvas'),
+        ('paste', 'paste'),
+      ]) {
+        await tester.tap(plus);
+        await tester.pumpAndSettle();
+        final row = find.byKey(Key('agent-attach-$item'));
+        final label = tester.renderObject<RenderParagraph>(
+          find.descendant(of: row, matching: find.byType(RichText)),
+        );
+        expect(label.didExceedMaxLines, isFalse, reason: item);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(rec.names.last, action);
+        expect(canvas, findsNothing);
+      }
+      await pumpAgent(
+        tester,
+        data: _copy(
+          base,
+          composer: const AgentComposerData(text: '', showAttachCanvas: false),
+        ),
+      );
+      await tester.tap(plus);
+      await tester.pumpAndSettle();
+      expect(canvas, findsNothing);
+      expect(find.byKey(const Key('agent-mention')), findsOneWidget);
+    });
+
+    testWidgets('权限仅留文字和箭头，模型名用足空位且不挤掉思考档位', (tester) async {
+      const label = 'DeepSeek V3.2';
+      final data = _copy(
+        AgentFixture.view(AgentScene.welcome),
+        permission: AgentPermissionMode.bypass,
+        models: const [
+          AgentModelOption(
+            providerId: 'deepseek',
+            modelId: 'deepseek-chat',
+            label: label,
+            provider: 'DeepSeek',
+            selected: true,
+          ),
+        ],
+        thinking: const AgentThinkingData(
+          options: [('max', 'Max')],
+          selected: 'max',
+          followsModel: false,
+        ),
+      );
+      for (final width in [320.0, 380.0]) {
+        await pumpAgent(tester, data: data, width: width, dark: true);
+        final permission = find.byKey(const Key('agent-permission'));
+        final model = find.byKey(const Key('agent-model'));
+        final icon = tester.widget<AgentIcon>(
+          find.descendant(of: permission, matching: find.byType(AgentIcon)),
+        );
+        expect(icon.path, AgentGlyphs.chevron);
+        for (final text in [label, 'Max']) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: model, matching: find.text(text)),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+        }
+        expect(
+          tester.getRect(permission).right,
+          lessThan(tester.getRect(model).left),
+        );
+        expect(
+          tester.getRect(model).right,
+          lessThan(tester.getRect(find.byKey(const Key('agent-send'))).left),
+        );
+      }
     });
 
     testWidgets('积木分类有搜索框：筛选后回车插入', (tester) async {
@@ -683,6 +797,84 @@ void main() {
       await tester.tap(find.byKey(const Key('agent-skill-nai-prompt')));
       await tester.pump();
       expect(rec.last('composer'), '/skill:nai-prompt ');
+    });
+
+    testWidgets('圆形发送按钮只画上箭头，禁用时不发送', (tester) async {
+      final send = find.byKey(const Key('agent-send'));
+      final base = AgentFixture.view(AgentScene.welcome);
+      for (final enabled in [false, true]) {
+        final rec = await pumpAgent(
+          tester,
+          width: 320,
+          data: _copy(
+            base,
+            composer: AgentComposerData(
+              text: enabled ? '下一条' : '',
+              canSend: enabled,
+              enterSends: false,
+            ),
+          ),
+        );
+        expect(
+          find.descendant(of: send, matching: find.byType(Text)),
+          findsNothing,
+        );
+        final icon = tester.widget<AgentIcon>(
+          find.descendant(of: send, matching: find.byType(AgentIcon)),
+        );
+        expect(icon.path, AgentGlyphs.send);
+        final circle = find.descendant(
+          of: send,
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                (w.decoration as BoxDecoration).shape == BoxShape.circle,
+          ),
+        );
+        final size = tester.getSize(circle);
+        expect(size.width, size.height);
+        await tester.tap(send);
+        await tester.pump();
+        expect(
+          rec.calls.where((c) => c.$1 == 'send'),
+          enabled ? [('send', false)] : isEmpty,
+        );
+      }
+    });
+
+    testWidgets('运行中上箭头默认排队，旁边的菜单可选引导且不误发', (tester) async {
+      final rec = await pumpAgent(
+        tester,
+        data: _copy(
+          AgentFixture.view(AgentScene.run),
+          composer: const AgentComposerData(text: '补充', canSend: true),
+        ),
+        width: 320,
+        locale: 'ja',
+      );
+      final send = find.byKey(const Key('agent-send'));
+      final more = find.byKey(const Key('agent-send-more'));
+      expect(
+        find.descendant(of: send, matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(tester.getRect(more).right, lessThan(tester.getRect(send).left));
+      await tester.tap(send);
+      await tester.pump();
+      expect(rec.last('send'), false);
+      for (final item in ['steer', 'queue']) {
+        final count = rec.calls.length;
+        await tester.tap(more);
+        await tester.pump();
+        expect(rec.calls, hasLength(count));
+        final row = find.byKey(Key('agent-send-$item'));
+        await tester.tap(row);
+        await tester.pump();
+        expect(row, findsNothing);
+        expect(rec.calls, hasLength(count + 1));
+        expect(rec.last('send'), item == 'steer');
+      }
     });
 
     testWidgets('运行中：停止、排队行转引导 / 撤回', (tester) async {
@@ -1517,6 +1709,8 @@ AgentViewData _copy(
   AgentViewData b, {
   AgentWorkspaceInfo? workspace,
   AgentPermissionMode? permission,
+  List<AgentModelOption>? models,
+  AgentThinkingData? thinking,
   bool? warned,
   String? error,
   int? anlas,
@@ -1546,8 +1740,8 @@ AgentViewData _copy(
           toolCalls: b.usage.toolCalls,
           anlas: anlas,
         ),
-  models: b.models,
-  thinking: b.thinking,
+  models: models ?? b.models,
+  thinking: thinking ?? b.thinking,
   permission: permission ?? b.permission,
   mentions: b.mentions,
   skills: b.skills,

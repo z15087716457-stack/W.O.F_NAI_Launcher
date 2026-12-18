@@ -10,7 +10,7 @@ import '../../widgets/common/continuous_text_selection.dart';
 import '../../widgets/prompt/blocks/prompt_block_drag_data.dart';
 import '../blocks/blocks_page.dart' show BlocksCardDrag;
 import '../kit/ui_colors.dart';
-import '../kit/ui_controls.dart' show UiSpinner;
+import '../kit/ui_controls.dart' show UiPressable, UiSpinner;
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_popover.dart';
 import '../kit/ui_text.dart';
@@ -129,8 +129,20 @@ class AgentComposerState extends State<AgentComposer> {
     }
   }
 
-  /// @ 按钮再点一次：光标前正是刚插入、还没输入内容的 @，就删掉它（连同
-  /// 按钮补的前导空格）并收起面板，而不是再叠一个。
+  void _toggleMention() {
+    if (_toggleBareMention()) return;
+    final v = _text.value;
+    final before = v.selection.isValid
+        ? v.text.substring(0, v.selection.start)
+        : v.text;
+    insert(
+      before.isEmpty || before.endsWith(' ') || before.endsWith('\n')
+          ? '@'
+          : ' @',
+    );
+  }
+
+  /// 再选一次引用时，撤掉光标前的空 @ 和补上的空格。
   bool _toggleBareMention() {
     final t = _trigger;
     final v = _text.value;
@@ -513,7 +525,7 @@ class AgentComposerState extends State<AgentComposer> {
     if (text != null && mounted) insert(text);
   }
 
-  UiPopoverAnchor _above(BuildContext context, {bool right = false}) {
+  static UiPopoverAnchor _above(BuildContext context, {bool right = false}) {
     final box = context.findRenderObject()! as RenderBox;
     final corner = right
         ? box.size.topRight(const Offset(0, -6))
@@ -761,11 +773,11 @@ class AgentComposerState extends State<AgentComposer> {
               ?.$2;
     return LayoutBuilder(
       builder: (context, box) {
-        final narrow = box.maxWidth < 400;
+        final narrow = box.maxWidth < 340;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+          padding: const EdgeInsets.fromLTRB(4, 6, 6, 6),
           child: Row(
-            spacing: 4,
+            spacing: narrow ? 2 : 4,
             children: [
               UiPopover(
                 anchor: _attach,
@@ -774,36 +786,13 @@ class AgentComposerState extends State<AgentComposer> {
                 child: Builder(
                   builder: (context) => AgentIconButton(
                     key: const Key('agent-attach'),
-                    small: true,
-                    glyph: AgentGlyphs.clip,
-                    tooltip: l.ag_attach,
+                    glyph: AgentGlyphs.plus,
+                    tooltip: '@ ${l.ag_mention} · ${l.ag_attach}',
                     active: _attach != null,
                     onPressed: () => setState(() => _attach = _above(context)),
                   ),
                 ),
               ),
-              AgentIconButton(
-                key: const Key('agent-mention'),
-                small: true,
-                glyph: AgentGlyphs.at,
-                tooltip: l.ag_mention,
-                onPressed: () {
-                  if (_toggleBareMention()) return;
-                  final v = _text.value;
-                  final before = v.selection.isValid
-                      ? v.text.substring(0, v.selection.start)
-                      : v.text;
-                  insert(
-                    before.isEmpty ||
-                            before.endsWith(' ') ||
-                            before.endsWith('\n')
-                        ? '@'
-                        : ' @',
-                  );
-                  _detect();
-                },
-              ),
-              const SizedBox(width: 2),
               if (!d.projectBound)
                 UiPopover(
                   anchor: _permission,
@@ -812,33 +801,17 @@ class AgentComposerState extends State<AgentComposer> {
                     onClose: () => setState(() => _permission = null),
                   ),
                   child: Builder(
-                    builder: (context) => _Pill(
+                    builder: (context) => _ComposerPicker(
                       key: const Key('agent-permission'),
                       open: _permission != null,
-                      warn: d.permission == AgentPermissionMode.bypass,
+                      compact: narrow,
+                      label: agentPermissionLabel(context, d.permission),
+                      color: d.permission == AgentPermissionMode.bypass
+                          ? c.error
+                          : null,
                       tooltip: agentPermissionHint(context, d.permission),
                       onTap: () =>
                           setState(() => _permission = _above(context)),
-                      children: [
-                        AgentIcon(
-                          agentPermissionGlyph(d.permission),
-                          size: 12,
-                          color: d.permission == AgentPermissionMode.bypass
-                              ? c.error
-                              : c.ink,
-                        ),
-                        Text(
-                          agentPermissionLabel(context, d.permission),
-                          style: UiText.sans(
-                            11.5,
-                            weight: FontWeight.w500,
-                            color: d.permission == AgentPermissionMode.bypass
-                                ? c.error
-                                : c.ink,
-                            height: 1.2,
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ),
@@ -846,67 +819,27 @@ class AgentComposerState extends State<AgentComposer> {
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: UiPopover(
+                    key: _modelKey,
                     anchor: _model,
                     onDismiss: () => setState(() => _model = null),
                     builder: (_) => AgentModelPopover(
                       onClose: () => setState(() => _model = null),
                     ),
-                    child: Builder(
-                      key: _modelKey,
-                      builder: (context) => _Pill(
-                        key: const Key('agent-model'),
-                        open: _model != null,
-                        tooltip: model?.chatGptUsageUrl == null
-                            ? l.ag_modelPicker
-                            : l.naiAgent_chatGptUsingPlan,
-                        onTap: () => setState(
-                          () => _model = _above(context, right: true),
-                        ),
-                        children: [
-                          Flexible(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: narrow ? 64 : 120,
-                              ),
-                              child: Text(
-                                model?.label ?? l.ag_modelNone,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: UiText.sans(
-                                  11.5,
-                                  weight: FontWeight.w500,
-                                  color: model == null ? c.warn : c.ink,
-                                  height: 1.2,
-                                ),
-                              ),
-                            ),
-                          ),
-                          // 档位名是英文（Medium、XHigh…），窄宽时和模型名一起让位。
-                          if (thinking != null)
-                            Flexible(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: narrow ? 40 : 72,
-                                ),
-                                child: Text(
-                                  thinking,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: UiText.sans(
-                                    11.5,
-                                    color: c.faint,
-                                    height: 1.2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                    child: _ComposerPicker(
+                      key: const Key('agent-model'),
+                      open: _model != null,
+                      compact: narrow,
+                      label: model?.label ?? l.ag_modelNone,
+                      detail: thinking,
+                      color: model == null ? c.warn : null,
+                      tooltip: model?.chatGptUsageUrl == null
+                          ? l.ag_modelPicker
+                          : l.naiAgent_chatGptUsingPlan,
+                      onTap: openModelPicker,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 2),
               if (compacting)
                 Container(
                   height: 28,
@@ -966,22 +899,10 @@ class AgentComposerState extends State<AgentComposer> {
                   },
                 )
               else
-                AgentButton(
+                _SendButton(
                   key: const Key('agent-send'),
-                  label: l.ag_send,
-                  style: AgentButtonStyle.primary,
-                  height: 28,
+                  tooltip: '${l.ag_send}  ${comp.enterSends ? '↵' : 'Ctrl ↵'}',
                   onPressed: comp.canSend ? () => _send(steer: false) : null,
-                  trailing: Text(
-                    comp.enterSends ? '↵' : 'Ctrl ↵',
-                    style: UiText.mono(
-                      11,
-                      color: (comp.canSend ? c.bg : c.faint).withValues(
-                        alpha: .6,
-                      ),
-                      height: 1,
-                    ),
-                  ),
                 ),
             ],
           ),
@@ -1012,20 +933,28 @@ class AgentComposerState extends State<AgentComposer> {
         spacing: 9,
         children: [
           AgentIcon(glyph, size: 14, color: onTap == null ? c.faint : c.muted),
-          Text(
-            label,
-            style: UiText.sans(12.5, color: onTap == null ? c.faint : c.ink),
+          Flexible(
+            child: AgentOverflowText(
+              label,
+              style: UiText.sans(12.5, color: onTap == null ? c.faint : c.ink),
+            ),
           ),
         ],
       ),
     );
     return UiPopoverSurface(
-      width: 220,
+      width: 248,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            row(
+              const Key('agent-mention'),
+              AgentGlyphs.at,
+              l.ag_mention,
+              _toggleMention,
+            ),
             row(
               const Key('agent-attach-file'),
               AgentGlyphs.folder,
@@ -1054,69 +983,129 @@ class AgentComposerState extends State<AgentComposer> {
   }
 }
 
-class _Pill extends StatefulWidget {
-  const _Pill({
+/// 底栏文字选择器。模型名占用剩余宽度，思考档位按实际字宽排在右侧。
+class _ComposerPicker extends StatelessWidget {
+  const _ComposerPicker({
     super.key,
-    required this.children,
+    required this.label,
+    required this.tooltip,
     required this.onTap,
-    this.open = false,
-    this.warn = false,
-    this.tooltip,
+    required this.open,
+    required this.compact,
+    this.color,
+    this.detail,
   });
-  final List<Widget> children;
+
+  final String label;
+  final String tooltip;
   final VoidCallback onTap;
   final bool open;
-
-  /// 警示色（完全权限）。
-  final bool warn;
-  final String? tooltip;
-
-  @override
-  State<_Pill> createState() => _PillState();
-}
-
-class _PillState extends State<_Pill> {
-  var _hover = false;
+  final bool compact;
+  final Color? color;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    Widget pill = MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: Container(
-          height: 26,
-          padding: const EdgeInsets.only(left: 8, right: 6),
-          decoration: BoxDecoration(
-            color: widget.warn
-                ? c.error.withValues(alpha: widget.open || _hover ? .16 : .1)
-                : widget.open || _hover
-                ? c.hover
-                : c.control,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 4,
-            children: [
-              ...widget.children,
-              AgentIcon(AgentGlyphs.chevron, size: 12, color: c.faint),
-            ],
+    final gap = compact ? 2.0 : 4.0;
+    return Tooltip(
+      message: '${[label, ?detail].join(' · ')}\n$tooltip',
+      waitDuration: const Duration(milliseconds: 500),
+      child: UiPressable(
+        onTap: onTap,
+        builder: (context, hover) {
+          final active = open || hover;
+          return Container(
+            height: 28,
+            padding: EdgeInsets.symmetric(horizontal: gap),
+            child: LayoutBuilder(
+              builder: (context, box) => Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: gap,
+                children: [
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(
+                        11.5,
+                        weight: FontWeight.w500,
+                        color: color ?? (active ? c.accent : c.ink),
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+                  // 停止和排队并排时优先留出模型名，悬停仍能看到完整档位。
+                  if (detail != null && box.maxWidth >= 88)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                      child: Text(
+                        detail!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: UiText.sans(11.5, color: c.faint, height: 1.2),
+                      ),
+                    ),
+                  AgentIcon(
+                    AgentGlyphs.chevron,
+                    size: compact ? 10 : 12,
+                    color: active ? color ?? c.accent : c.faint,
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SendButton extends StatelessWidget {
+  const _SendButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final enabled = onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Tooltip(
+        message: tooltip,
+        waitDuration: const Duration(milliseconds: 500),
+        child: UiPressable(
+          onTap: onPressed,
+          builder: (context, hover) => Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: !enabled
+                  ? c.border
+                  : hover
+                  ? Color.lerp(c.ink, c.bg, .14)
+                  : c.ink,
+            ),
+            child: AgentIcon(
+              AgentGlyphs.send,
+              size: 18,
+              stroke: 2.4,
+              color: enabled ? c.bg : c.faint,
+            ),
           ),
         ),
       ),
     );
-    if (widget.tooltip != null) {
-      pill = Tooltip(
-        message: widget.tooltip!,
-        waitDuration: const Duration(milliseconds: 500),
-        child: pill,
-      );
-    }
-    return pill;
   }
 }
 
@@ -1140,7 +1129,7 @@ class _QueueSendState extends State<_QueueSend> {
     Widget row(Key key, String glyph, String title, String hint, bool steer) =>
         AgentPopRow(
           key: key,
-          height: 46,
+          height: 50,
           onTap: () {
             setState(() => _menu = null);
             widget.onSend(steer);
@@ -1162,7 +1151,12 @@ class _QueueSendState extends State<_QueueSend> {
                         color: c.ink,
                       ),
                     ),
-                    Text(hint, style: UiText.sans(11, color: c.faint)),
+                    Text(
+                      hint,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(11, color: c.faint, height: 1.3),
+                    ),
                   ],
                 ),
               ),
@@ -1173,7 +1167,7 @@ class _QueueSendState extends State<_QueueSend> {
       anchor: _menu,
       onDismiss: () => setState(() => _menu = null),
       builder: (_) => UiPopoverSurface(
-        width: 240,
+        width: 268,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(
@@ -1198,37 +1192,31 @@ class _QueueSendState extends State<_QueueSend> {
         ),
       ),
       child: Builder(
-        builder: (context) => AgentButton(
-          key: const Key('agent-send'),
-          label: l.ag_sendQueue,
-          style: AgentButtonStyle.primary,
-          height: 28,
-          onPressed: widget.enabled ? () => widget.onSend(false) : null,
-          trailing: GestureDetector(
-            key: const Key('agent-send-more'),
-            onTap: widget.enabled
-                ? () {
-                    final box = context.findRenderObject()! as RenderBox;
-                    setState(
-                      () => _menu = UiPopoverAnchor(
-                        box.localToGlobal(
-                          box.size.topRight(const Offset(0, -6)),
-                        ),
-                        alignBottom: true,
-                        alignRight: true,
+        builder: (context) => Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 2,
+          children: [
+            AgentIconButton(
+              key: const Key('agent-send-more'),
+              glyph: AgentGlyphs.chevron,
+              small: true,
+              active: _menu != null,
+              tooltip: '${l.ag_sendQueue} · ${l.ag_sendSteer}',
+              onPressed: widget.enabled
+                  ? () => setState(
+                      () => _menu = AgentComposerState._above(
+                        context,
+                        right: true,
                       ),
-                    );
-                  }
-                : null,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 2),
-              child: AgentIcon(
-                AgentGlyphs.chevron,
-                size: 12,
-                color: widget.enabled ? c.bg : c.faint,
-              ),
+                    )
+                  : null,
             ),
-          ),
+            _SendButton(
+              key: const Key('agent-send'),
+              tooltip: l.ag_sendQueue,
+              onPressed: widget.enabled ? () => widget.onSend(false) : null,
+            ),
+          ],
         ),
       ),
     );
