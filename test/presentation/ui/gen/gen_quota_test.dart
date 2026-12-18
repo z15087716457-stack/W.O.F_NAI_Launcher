@@ -6,6 +6,8 @@ import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_fixture.dart';
+import 'package:nai_launcher/presentation/ui/gen/gen_fixture_editor.dart';
+import 'package:nai_launcher/presentation/ui/gen/gen_page.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_battery.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
 import 'package:nai_launcher/presentation/wiring/opus_battery_mapping.dart';
@@ -407,4 +409,77 @@ void main() {
       await _leave(t, mouse);
     }
   });
+
+  testWidgets(
+    'wrapped quota capsule flips right on narrow sidebar without clipping',
+    (t) async {
+      // 1. Wide sidebar (420): capsules stay on one row and card opens left.
+      await pumpGen(
+        t,
+        window: 1100,
+        height: 760,
+        dark: true,
+        data: GenFixture.view(layout: const GenLayout(leftWidth: 420)),
+      );
+      final wideQuota = find.byKey(const Key('gen-quota'));
+      final wideModel = find.byKey(const Key('gen-model-capsule'));
+      expect(t.getRect(wideQuota).top, closeTo(t.getRect(wideModel).top, 2));
+      final wideMouse = await _hover(t, wideQuota);
+      final wideCard = find.byKey(const Key('gen-quota-card'));
+      expect(t.getRect(wideCard).right, closeTo(t.getRect(wideQuota).right, 1));
+      expect(t.getRect(wideCard).left, greaterThanOrEqualTo(8));
+      await _leave(t, wideMouse);
+
+      // 2. Narrow sidebar (352) next to the 48px nav rail: quota wraps to row 2
+      //    on the left edge and its card must open right without clipping or
+      //    overlapping the nav rail.
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1100, 760);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      final narrowData = GenFixture.view(
+        layout: const GenLayout(leftWidth: 352),
+      );
+      await t.pumpWidget(
+        genApp(
+          Row(
+            children: [
+              const SizedBox(width: genRail),
+              Expanded(
+                child: GenerationPage(
+                  data: narrowData,
+                  actions: GenActions.logging((_) {}),
+                  slots: const GenSlots(editor: GenFixtureEditor.builder),
+                ),
+              ),
+            ],
+          ),
+          dark: true,
+        ),
+      );
+      await t.pumpAndSettle();
+
+      final modelRect = t.getRect(find.byKey(const Key('gen-model-capsule')));
+      final quota = find.byKey(const Key('gen-quota'));
+      final quotaRect = t.getRect(quota);
+      expect(quotaRect.top, greaterThanOrEqualTo(modelRect.bottom));
+
+      final narrowMouse = await _hover(t, quota);
+      final card = find.byKey(const Key('gen-quota-card'));
+      expect(card, findsOneWidget);
+      final cardRect = t.getRect(card);
+      expect(cardRect.width, 304);
+      expect(cardRect.left, closeTo(quotaRect.left, 1));
+      expect(cardRect.left, greaterThanOrEqualTo(genRail + 8));
+      expect(cardRect.right, lessThanOrEqualTo(1100 - 8));
+      await captureUiuxRegion(
+        t,
+        find.byKey(const Key('gen-capture')),
+        'quota-wrapped-narrow-dark',
+        Rect.fromLTRB(0, 0, 520, cardRect.bottom + 16),
+      );
+      await _leave(t, narrowMouse);
+      expect(t.takeException(), isNull);
+    },
+  );
 }

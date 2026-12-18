@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -240,6 +241,53 @@ void main() {
       await t.pump();
       expect(find.byKey(const Key('style-compare-pill')), findsNothing);
       expect(stage(t), (320, 240));
+    },
+  );
+
+  testWidgets(
+    'browsing an older frame survives compare hold and jumps to a new result',
+    (t) async {
+      book.active.rate(add(480), StyleVote.like);
+      add(400);
+      add(320);
+      await open(t);
+      await waitFor(t, () => stage(t) == (320, 240));
+
+      final stageFinder = find.byKey(const Key('style-stage-feed'));
+      t.binding.handlePointerEvent(
+        PointerScrollEvent(
+          position: t.getCenter(stageFinder),
+          scrollDelta: const Offset(0, 120),
+        ),
+      );
+      await t.pumpAndSettle();
+      await waitFor(t, () => stage(t) == (400, 192));
+      expect(find.text('2 / 3'), findsOneWidget);
+
+      // Hold Space to peek at the liked frame (480), then release back to 400.
+      await t.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      await waitFor(t, () => stage(t) == (480, 160));
+      expect(find.byKey(const Key('style-compare-pill')), findsOneWidget);
+
+      await t.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      await waitFor(t, () => stage(t) == (400, 192));
+      expect(find.byKey(const Key('style-compare-pill')), findsNothing);
+      expect(find.text('2 / 3'), findsOneWidget);
+
+      // Generating a new landscape frame jumps cleanly back to latest and fits
+      // the frame shadow to the decoded image ratio (640x480) rather than portrait scene params.
+      update(() => add(640));
+      await t.pump();
+      await waitFor(t, () => stage(t) == (640, 120));
+      expect(find.byKey(const Key('style-feed-pill')), findsNothing);
+      expect(
+        t
+            .widget<AspectRatio>(find.byKey(const Key('style-stage-aspect')))
+            .aspectRatio,
+        closeTo(640 / 480, 0.01),
+      );
     },
   );
 }

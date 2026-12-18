@@ -36,10 +36,23 @@ extension _History on _LabState {
       if (mounted) update?.call(() {});
     }
 
+    void handleTap() {
+      if (grid || isCur) {
+        unawaited(openRecord());
+        return;
+      }
+      if (!_selectFrame(f)) {
+        unawaited(openRecord());
+      }
+    }
+
+    final showBadge = !grid && isCur && (favorites || _freshLike);
+    final badgeText = _freshLike ? l.styleLabRemembered : l.styleLabThisFrame;
+
     final imageBox = _HoverScale(
       enabled: !grid,
       child: GestureDetector(
-        onTap: openRecord,
+        onTap: handleTap,
         onLongPressStart: grid ? null : (_) => peek(f),
         onLongPressEnd: grid ? null : (_) => peek(null),
         onLongPressCancel: grid ? null : () => peek(null),
@@ -51,9 +64,9 @@ extension _History on _LabState {
               color: peeking
                   ? c.labTint
                   : isCur
-                  ? c.labTint.withValues(alpha: .72)
+                  ? c.labTint.withValues(alpha: .88)
                   : c.labRim,
-              width: peeking ? 2 : 1,
+              width: peeking || (!grid && isCur) ? 2 : 1,
             ),
             boxShadow: grid ? null : shadow(),
           ),
@@ -61,7 +74,7 @@ extension _History on _LabState {
             fit: StackFit.expand,
             children: [
               picture(f.image, cache: grid ? 400 : _railWidth),
-              if (!grid && isCur)
+              if (showBadge)
                 Positioned(
                   top: 5,
                   left: 5,
@@ -76,12 +89,23 @@ extension _History on _LabState {
                           : const Color(0xcc11192e),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: txt(
-                      _freshLike ? l.styleLabRemembered : l.styleLabThisFrame,
-                      10,
-                      bold: true,
-                      color: Colors.white,
+                    child: txt(badgeText, 10, bold: true, color: Colors.white),
+                  ),
+                )
+              else if (!grid && isCur)
+                Positioned(
+                  top: 5,
+                  left: 5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
                     ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xcc11192e),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: txt('#$i', 10, bold: true, color: Colors.white),
                   ),
                 ),
             ],
@@ -162,16 +186,30 @@ extension _History on _LabState {
   }
 
   Widget film(double height) {
-    final feed = favorites ? lib.liked : lib.history;
-    final previous = feed.reversed.skipWhile((f) => f != current).skip(1);
-    final list = (favorites ? feed : previous).take(4).toList();
-    final h = ((height - 126) / 4).clamp(30.0, height > 630 ? 104.0 : 82.0);
+    final totalFeed = favorites ? lib.liked : lib.history;
+    final published = _published;
+    final list = favorites
+        ? lib.liked
+        : published.length <= 1
+        ? const <StyleFrame>[]
+        : published;
+    final gap = height > 630 ? 12.0 : 9.0;
+    final tileW = height > 630 ? 82.0 : 74.0;
+    final tileH = ((height - 126) / 4).clamp(30.0, height > 630 ? 104.0 : 82.0);
+    const vPad = 6.0;
+    final availableH = math.max(0.0, height - 92.0);
+    final preferredMaxH = tileH * 4.45 + gap * 4 + vPad * 2;
+    final contentH = list.isEmpty
+        ? 0.0
+        : list.length * tileH + math.max(0, list.length - 1) * gap + vPad * 2;
+    final viewportH = math.min(contentH, math.min(availableH, preferredMaxH));
+    final activeIndex = current == null ? -1 : list.indexOf(current!);
     return Center(
       child: SizedBox(
         width: 120,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          spacing: height > 630 ? 12 : 9,
+          spacing: gap,
           children: [
             FittedBox(fit: BoxFit.scaleDown, child: feedTabs()),
             if (list.isEmpty)
@@ -183,7 +221,7 @@ extension _History on _LabState {
                     child: txt(
                       favorites
                           ? l.styleLabRailLikeHint
-                          : feed.isEmpty
+                          : totalFeed.isEmpty
                           ? l.styleLabNoHistory
                           : l.styleLabRailPrevHint,
                       12,
@@ -195,14 +233,17 @@ extension _History on _LabState {
                 ),
               )
             else
-              for (final f in list)
-                Flexible(
-                  child: SizedBox(
-                    width: height > 630 ? 82 : 74,
-                    height: h,
-                    child: tile(f),
-                  ),
-                ),
+              _StyleFilmStrip(
+                resetKey: '${lib.id}:$favorites',
+                itemCount: list.length,
+                activeIndex: activeIndex,
+                tileWidth: tileW,
+                tileHeight: tileH,
+                gap: gap,
+                verticalPadding: vPad,
+                viewportHeight: viewportH,
+                itemBuilder: (i) => tile(list[i]),
+              ),
             button(
               key: const Key('style-all'),
               on: () => history(),
@@ -210,7 +251,7 @@ extension _History on _LabState {
               heart: favorites,
               bg: Colors.transparent,
               trailingIcon: UiGlyphs.chevronRight,
-              text: '${l.wlAll} ${feed.length}',
+              text: '${l.wlAll} ${totalFeed.length}',
               height: 29,
               font: 12,
               color: favorites ? c.labHeart : c.labSub,
@@ -602,6 +643,180 @@ extension _History on _LabState {
           primary: true,
           height: 38,
         ),
+      ),
+    );
+  }
+}
+
+class _StyleFilmStrip extends StatefulWidget {
+  const _StyleFilmStrip({
+    required this.resetKey,
+    required this.itemCount,
+    required this.activeIndex,
+    required this.tileWidth,
+    required this.tileHeight,
+    required this.gap,
+    required this.verticalPadding,
+    required this.viewportHeight,
+    required this.itemBuilder,
+  });
+
+  final String resetKey;
+  final int itemCount;
+  final int activeIndex;
+  final double tileWidth;
+  final double tileHeight;
+  final double gap;
+  final double verticalPadding;
+  final double viewportHeight;
+  final Widget Function(int index) itemBuilder;
+
+  @override
+  State<_StyleFilmStrip> createState() => _StyleFilmStripState();
+}
+
+class _StyleFilmStripState extends State<_StyleFilmStrip> {
+  static const _fadeDistance = 36.0;
+  final _ctrl = ScrollController();
+  double _topFade = 0;
+  double _bottomFade = 0;
+
+  double get _contentHeight =>
+      widget.itemCount * widget.tileHeight +
+      math.max(0, widget.itemCount - 1) * widget.gap +
+      widget.verticalPadding * 2;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_syncFade);
+    _bottomFade = _contentHeight > widget.viewportHeight + 0.5 ? 1 : 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncFade());
+  }
+
+  @override
+  void didUpdateWidget(covariant _StyleFilmStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.resetKey != widget.resetKey) {
+      if (_ctrl.hasClients && _ctrl.offset != 0) _ctrl.jumpTo(0);
+      _topFade = 0;
+      _bottomFade = _contentHeight > widget.viewportHeight + 0.5 ? 1 : 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncFade());
+      return;
+    }
+    if (oldWidget.itemCount != widget.itemCount ||
+        oldWidget.viewportHeight != widget.viewportHeight ||
+        oldWidget.tileHeight != widget.tileHeight) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncFade());
+    }
+    if (widget.activeIndex >= 0 &&
+        widget.activeIndex != oldWidget.activeIndex) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scrollActiveIntoView(widget.activeIndex),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.removeListener(_syncFade);
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _syncFade() {
+    if (!mounted) return;
+    double top = 0;
+    double bottom = 0;
+    if (_ctrl.hasClients && _ctrl.position.hasContentDimensions) {
+      final pos = _ctrl.position;
+      top = (pos.pixels / _fadeDistance).clamp(0.0, 1.0);
+      bottom = ((pos.maxScrollExtent - pos.pixels) / _fadeDistance).clamp(
+        0.0,
+        1.0,
+      );
+    } else {
+      bottom = _contentHeight > widget.viewportHeight + 0.5 ? 1.0 : 0.0;
+    }
+    if ((top - _topFade).abs() > 0.015 ||
+        (bottom - _bottomFade).abs() > 0.015) {
+      setState(() {
+        _topFade = top;
+        _bottomFade = bottom;
+      });
+    }
+  }
+
+  void _scrollActiveIntoView(int index) {
+    if (!mounted || !_ctrl.hasClients || !_ctrl.position.hasContentDimensions) {
+      return;
+    }
+    final pos = _ctrl.position;
+    if (pos.maxScrollExtent <= 0.5) return;
+    final stride = widget.tileHeight + widget.gap;
+    final itemTop = widget.verticalPadding + index * stride;
+    final itemBottom = itemTop + widget.tileHeight;
+    final margin = math.min(44.0, widget.viewportHeight * 0.24);
+    final viewTop = pos.pixels + (pos.pixels > 0.5 ? margin : 0);
+    final viewBottom =
+        pos.pixels +
+        pos.viewportDimension -
+        (pos.maxScrollExtent - pos.pixels > 0.5 ? margin : 0);
+    if (itemTop >= viewTop && itemBottom <= viewBottom) return;
+    final target = (itemTop - (pos.viewportDimension - widget.tileHeight) / 2)
+        .clamp(0.0, pos.maxScrollExtent);
+    if ((target - pos.pixels).abs() < 1) return;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduce) {
+      _ctrl.jumpTo(target);
+    } else {
+      unawaited(
+        _ctrl.animateTo(
+          target,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = widget.viewportHeight;
+    if (h <= 0) return const SizedBox.shrink();
+    final list = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _syncFade();
+        return false;
+      },
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: ListView.separated(
+          key: const Key('style-rail-list'),
+          controller: _ctrl,
+          physics: const ClampingScrollPhysics(),
+          padding: EdgeInsets.symmetric(vertical: widget.verticalPadding),
+          itemCount: widget.itemCount,
+          separatorBuilder: (_, _) => SizedBox(height: widget.gap),
+          itemBuilder: (_, i) => Center(
+            child: SizedBox(
+              width: widget.tileWidth,
+              height: widget.tileHeight,
+              child: widget.itemBuilder(i),
+            ),
+          ),
+        ),
+      ),
+    );
+    return SizedBox(
+      width: 120,
+      height: h,
+      child: _VerticalEdgeFade(
+        key: const Key('style-rail-fade'),
+        topFade: _topFade,
+        bottomFade: _bottomFade,
+        fadeExtent: 44.0,
+        child: list,
       ),
     );
   }

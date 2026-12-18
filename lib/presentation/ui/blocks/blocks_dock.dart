@@ -250,6 +250,7 @@ class _BlocksDockState extends State<BlocksDock> {
     Key? key,
   }) {
     final c = context.ui;
+    final lab = widget.selection != null;
     return Padding(
       key: key,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
@@ -270,12 +271,15 @@ class _BlocksDockState extends State<BlocksDock> {
                     style: UiText.sans(
                       11.5,
                       weight: FontWeight.w600,
-                      color: c.muted,
+                      color: lab ? c.labSub : c.muted,
                     ),
                   ),
                 ),
                 if (count != null)
-                  Text('$count', style: UiText.mono(11, color: c.faint)),
+                  Text(
+                    '$count',
+                    style: UiText.mono(11, color: lab ? c.labSoft : c.faint),
+                  ),
               ],
             ),
           ),
@@ -293,6 +297,11 @@ class _BlocksDockState extends State<BlocksDock> {
   ) {
     final c = context.ui;
     final l10n = context.l10n;
+    final lab = widget.selection != null;
+    final muted = lab ? c.labSub : c.muted;
+    final faint = lab ? c.labSoft : c.faint;
+    final ink = lab ? c.labInk : c.ink;
+    final hover = lab ? c.labHover : null;
     final focused = d.filter.folderId == group.id;
     final canExpand = !focused && (group.hasChildren || group.count > 0);
     final indent = math.min(group.depth * 13.0, maxIndent);
@@ -317,11 +326,7 @@ class _BlocksDockState extends State<BlocksDock> {
                       key: const Key('dock-folder-back'),
                       padding: EdgeInsets.zero,
                       tooltip: l10n.blocks_back,
-                      icon: UiGlyph(
-                        UiGlyphs.arrowLeft,
-                        size: 15,
-                        color: c.muted,
-                      ),
+                      icon: UiGlyph(UiGlyphs.arrowLeft, size: 15, color: muted),
                       onPressed: () =>
                           a.onFilterChanged(const BlocksDockFilter.all()),
                     ),
@@ -332,6 +337,7 @@ class _BlocksDockState extends State<BlocksDock> {
                     child: InkWell(
                       key: Key('dock-group-toggle-${group.id}'),
                       borderRadius: border,
+                      hoverColor: hover,
                       onTap: canExpand
                           ? () => a.onToggleGroup(group.id, !group.expanded)
                           : null,
@@ -341,13 +347,13 @@ class _BlocksDockState extends State<BlocksDock> {
                           spacing: 5,
                           children: [
                             if (!focused)
-                              UiGlyph(glyph, size: 13, color: c.muted),
+                              UiGlyph(glyph, size: 13, color: muted),
                             UiGlyph(
                               group.id.isEmpty
                                   ? UiGlyphs.inbox
                                   : UiGlyphs.folder,
                               size: 14,
-                              color: c.muted,
+                              color: muted,
                             ),
                             Expanded(
                               child: Tooltip(
@@ -356,7 +362,7 @@ class _BlocksDockState extends State<BlocksDock> {
                                   group.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: UiText.sans(12, color: c.ink),
+                                  style: UiText.sans(12, color: ink),
                                 ),
                               ),
                             ),
@@ -370,6 +376,7 @@ class _BlocksDockState extends State<BlocksDock> {
                   InkWell(
                     key: Key('dock-group-all-${group.id}'),
                     borderRadius: border,
+                    hoverColor: hover,
                     onTap: () => a.onFilterChanged(
                       group.id.isEmpty
                           ? const BlocksDockFilter.uncategorized()
@@ -382,7 +389,7 @@ class _BlocksDockState extends State<BlocksDock> {
                         child: Center(
                           child: Text(
                             l10n.blocks_allN(group.count),
-                            style: UiText.sans(11.5, color: c.muted),
+                            style: UiText.sans(11.5, color: muted),
                           ),
                         ),
                       ),
@@ -393,7 +400,7 @@ class _BlocksDockState extends State<BlocksDock> {
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
                       '${group.count}',
-                      style: UiText.mono(11, color: c.faint),
+                      style: UiText.mono(11, color: faint),
                     ),
                   ),
               ],
@@ -480,7 +487,11 @@ class _BlocksDockState extends State<BlocksDock> {
         if (d.recent.isNotEmpty)
           _section(
             key: const Key('dock-recent'),
-            icon: UiGlyph(UiGlyphs.clock, size: 13, color: c.muted),
+            icon: UiGlyph(
+              UiGlyphs.clock,
+              size: 13,
+              color: widget.selection == null ? c.muted : c.labSub,
+            ),
             title: l10n.blocks_recent,
             blocks: d.recent,
           ),
@@ -489,7 +500,7 @@ class _BlocksDockState extends State<BlocksDock> {
           Container(
             height: 1,
             margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-            color: c.line,
+            color: widget.selection == null ? c.line : c.labLine,
           ),
         if (d.groups.isNotEmpty)
           Column(
@@ -680,16 +691,25 @@ class _BlocksDockState extends State<BlocksDock> {
               key: const Key('dock-search'),
               value: d.query,
               height: widget.selection == null ? 32 : 36,
-              hintColor: widget.selection == null ? null : c.labSub,
-              fillColor: widget.selection == null ? null : c.labField,
-              borderColor: widget.selection == null ? null : c.labEdge,
+              hintColor: widget.selection == null ? null : c.labSoft,
+              fillColor: widget.selection == null
+                  ? null
+                  : (c.dark ? c.labCompose : c.labField),
+              borderColor: widget.selection == null ? null : c.labLine,
               hint: l10n.blocks_searchHint,
               onChanged: a.onQueryChanged,
               trailing: d.rag.enabled ? BlocksRagBadge(data: d.rag) : null,
             ),
           ),
-          _Chips(data: d, onChanged: a.onFilterChanged),
-          Container(height: 1, color: c.line),
+          _Chips(
+            data: d,
+            onChanged: a.onFilterChanged,
+            labTone: widget.selection != null,
+          ),
+          Container(
+            height: 1,
+            color: widget.selection == null ? c.line : c.labLine,
+          ),
           Expanded(
             child: NotificationListener<ScrollNotification>(
               onNotification: (notification) {
@@ -1344,9 +1364,14 @@ class _Count extends StatelessWidget {
 /// 一行分类筛选（原型 `.fchip`）：26 高、圆角 13、12 号；选中是正文色实心 + 窗口底色字。
 /// “全部”固定；其余标签由滚轮左右滑动，两端按剩余内容渐隐。
 class _Chips extends StatefulWidget {
-  const _Chips({required this.data, required this.onChanged});
+  const _Chips({
+    required this.data,
+    required this.onChanged,
+    this.labTone = false,
+  });
   final BlocksDockViewData data;
   final ValueChanged<BlocksDockFilter> onChanged;
+  final bool labTone;
 
   @override
   State<_Chips> createState() => _ChipsState();
@@ -1426,46 +1451,60 @@ class _ChipsState extends State<_Chips> {
     final l10n = context.l10n;
     Widget chip(BlocksDockFilter f, String label, {int? count, String? glyph}) {
       final on = data.filter == f;
+      final lab = widget.labTone;
       return UiPressable(
         key: Key('dock-chip-${f.favorites ? 'fav' : f.folderId ?? 'all'}'),
         onTap: () => onChanged(f),
-        builder: (context, hover) => Container(
-          height: 26,
-          padding: const EdgeInsets.symmetric(horizontal: 9),
-          decoration: BoxDecoration(
-            color: on ? c.ink : (hover ? c.hover : null),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 5,
-            children: [
-              if (glyph != null)
-                UiGlyph(glyph, size: 12, color: on ? c.bg : c.muted),
-              Text(
-                label,
-                style: UiText.sans(
-                  12,
-                  weight: on ? FontWeight.w600 : FontWeight.w400,
-                  color: on ? c.bg : c.muted,
-                  height: 1.2,
-                ),
-              ),
-              if (count != null)
-                Opacity(
-                  opacity: .7,
-                  child: Text(
-                    '$count',
-                    style: UiText.mono(
-                      10.5,
-                      color: on ? c.bg : c.muted,
-                      height: 1.2,
-                    ),
+        builder: (context, hover) {
+          final fg = lab
+              ? (on
+                    ? c.labTint
+                    : hover
+                    ? c.labInk
+                    : c.labSub)
+              : (on ? c.bg : c.muted);
+          return Container(
+            height: 26,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            decoration: BoxDecoration(
+              color: lab
+                  ? (on
+                        ? c.labPick
+                        : hover
+                        ? c.labHover
+                        : null)
+                  : (on ? c.ink : (hover ? c.hover : null)),
+              border: lab && on
+                  ? Border.all(color: c.labTint.withValues(alpha: .35))
+                  : null,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 5,
+              children: [
+                if (glyph != null) UiGlyph(glyph, size: 12, color: fg),
+                Text(
+                  label,
+                  style: UiText.sans(
+                    12,
+                    weight: on ? FontWeight.w600 : FontWeight.w400,
+                    color: fg,
+                    height: 1.2,
                   ),
                 ),
-            ],
-          ),
-        ),
+                if (count != null)
+                  Opacity(
+                    opacity: .7,
+                    child: Text(
+                      '$count',
+                      style: UiText.mono(10.5, color: fg, height: 1.2),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       );
     }
 

@@ -11,31 +11,6 @@ extension _LibraryPanel on _LabState {
   String count(bool artists, int n) =>
       artists ? l.styleLabArtistCount(n) : l.styleLabWordCount(n);
 
-  Widget glass(Widget child) => ClipRRect(
-    borderRadius: BorderRadius.circular(20),
-    child: BackdropFilter(
-      filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: c.labBox,
-          border: Border.all(color: c.labRim),
-          gradient: c.dark
-              ? const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0x109bbdff), Colors.transparent],
-                  stops: [0, .68],
-                )
-              : null,
-          boxShadow: shadow(),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
-    ),
-  );
-
   StyleImage? coverOf(
     StyleLibrary library,
     StyleCover mode,

@@ -127,7 +127,7 @@ class _LabBlockPickerState extends State<_LabBlockPicker> with _Controls {
           child: segments([l.styleLabBlockList, l.styleLabPaste], tab, (i) {
             FocusScope.of(context).unfocus();
             setState(() => tab = i);
-          }),
+          }, trackColor: c.labLow),
         ),
         Expanded(
           child: IndexedStack(
@@ -232,16 +232,7 @@ class _LabBlockPickerState extends State<_LabBlockPicker> with _Controls {
     return Material(
       key: const Key('style-block-picker'),
       type: MaterialType.transparency,
-      child: Container(
-        decoration: surface(
-          color: c.labFloat,
-          radius: 20,
-          border: c.labEdge,
-          shadowed: true,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: widget.drop?.call(body, text: consume) ?? body,
-      ),
+      child: glass(widget.drop?.call(body, text: consume) ?? body),
     );
   }
 }

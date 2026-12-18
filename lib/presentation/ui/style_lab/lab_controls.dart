@@ -145,6 +145,31 @@ mixin _Controls<T extends StatefulWidget> on State<T> {
     boxShadow: shadowed ? shadow() : null,
   );
 
+  Widget glass(Widget child) => ClipRRect(
+    borderRadius: BorderRadius.circular(20),
+    child: BackdropFilter(
+      filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          color: c.labBox,
+          border: Border.all(color: c.labRim),
+          gradient: c.dark
+              ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0x109bbdff), Colors.transparent],
+                  stops: [0, .68],
+                )
+              : null,
+          boxShadow: shadow(),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
+    ),
+  );
+
   Widget keycap(String text, {bool primary = false}) => Container(
     height: 20,
     constraints: const BoxConstraints(minWidth: 20),
@@ -1254,4 +1279,139 @@ class _Dots extends CustomPainter {
 
   @override
   bool shouldRepaint(_Dots old) => color != old.color;
+}
+
+/// Applies an eased vertical alpha fade at the top/bottom edges without
+/// changing widget-tree structure (preserving child scroll & page animations
+/// and avoiding offscreen layers when both fades are inactive).
+class _VerticalEdgeFade extends SingleChildRenderObjectWidget {
+  const _VerticalEdgeFade({
+    super.key,
+    required this.topFade,
+    required this.bottomFade,
+    required this.fadeExtent,
+    this.maxStop = 0.28,
+    super.child,
+  });
+
+  final double topFade;
+  final double bottomFade;
+  final double fadeExtent;
+  final double maxStop;
+
+  @override
+  _RenderVerticalEdgeFade createRenderObject(BuildContext context) =>
+      _RenderVerticalEdgeFade(
+        topFade: topFade,
+        bottomFade: bottomFade,
+        fadeExtent: fadeExtent,
+        maxStop: maxStop,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderVerticalEdgeFade renderObject,
+  ) {
+    renderObject
+      ..topFade = topFade
+      ..bottomFade = bottomFade
+      ..fadeExtent = fadeExtent
+      ..maxStop = maxStop;
+  }
+}
+
+class _RenderVerticalEdgeFade extends RenderProxyBox {
+  _RenderVerticalEdgeFade({
+    required double topFade,
+    required double bottomFade,
+    required double fadeExtent,
+    required double maxStop,
+  }) : _topFade = topFade,
+       _bottomFade = bottomFade,
+       _fadeExtent = fadeExtent,
+       _maxStop = maxStop;
+
+  double _topFade;
+  double _bottomFade;
+  double _fadeExtent;
+  double _maxStop;
+
+  bool get _active => _topFade > 0.01 || _bottomFade > 0.01;
+
+  set topFade(double value) {
+    if (_topFade == value) return;
+    final wasActive = _active;
+    _topFade = value;
+    if (wasActive != _active) markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  set bottomFade(double value) {
+    if (_bottomFade == value) return;
+    final wasActive = _active;
+    _bottomFade = value;
+    if (wasActive != _active) markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  set fadeExtent(double value) {
+    if (_fadeExtent == value) return;
+    _fadeExtent = value;
+    if (_active) markNeedsPaint();
+  }
+
+  set maxStop(double value) {
+    if (_maxStop == value) return;
+    _maxStop = value;
+    if (_active) markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => child != null && _active;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child == null) return;
+    if (!_active || size.height <= 0) {
+      layer = null;
+      super.paint(context, offset);
+      return;
+    }
+    final h = size.height;
+    final band = math.min(_fadeExtent, h * 0.24);
+    final stop = (band / h).clamp(0.0, _maxStop);
+    Color alpha(double a) => Color.fromRGBO(255, 255, 255, a.clamp(0.0, 1.0));
+    double ease(double t, double fade) => 1.0 - fade * (1.0 - t);
+    final shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        alpha(ease(0.0, _topFade)),
+        alpha(ease(0.45, _topFade)),
+        alpha(ease(0.85, _topFade)),
+        Colors.white,
+        Colors.white,
+        alpha(ease(0.85, _bottomFade)),
+        alpha(ease(0.45, _bottomFade)),
+        alpha(ease(0.0, _bottomFade)),
+      ],
+      stops: [
+        0.0,
+        stop * 0.35,
+        stop * 0.72,
+        stop,
+        1.0 - stop,
+        1.0 - stop * 0.72,
+        1.0 - stop * 0.35,
+        1.0,
+      ],
+    ).createShader(Offset.zero & size);
+    layer ??= ShaderMaskLayer();
+    (layer! as ShaderMaskLayer)
+      ..shader = shader
+      ..maskRect = offset & size
+      ..blendMode = BlendMode.dstIn;
+    context.pushLayer(layer!, super.paint, offset);
+  }
 }

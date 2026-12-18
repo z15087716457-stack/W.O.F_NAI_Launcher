@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:uuid/uuid.dart';
@@ -93,7 +95,10 @@ class _LabState extends State<StyleLabPage>
   ({bool artists, String? paste})? adding;
   StyleFrame? compare;
   late StyleLibrary _frameLibrary;
+  StyleFrame? _latestKnown, _selected;
   StyleFrame? _displayed, _requested;
+  List<StyleFrame> _published = const [];
+  bool _stageAnimateNext = false;
 
   @override
   void initState() {
@@ -103,8 +108,42 @@ class _LabState extends State<StyleLabPage>
 
   void _resetFrame() {
     _frameLibrary = lib;
+    _latestKnown = lib.current;
+    _selected = null;
     compare = null;
     _displayed = _requested = current = lib.current;
+    _published = lib.history.reversed.toList();
+    _stageAnimateNext = false;
+    _hideFeedPill();
+  }
+
+  void _hideFeedPill() {
+    _feedPillTimer?.cancel();
+    _feedPillTimer = null;
+    _feedPillVisible = false;
+    _feedPillHover = false;
+  }
+
+  void _scheduleFeedPillHide([
+    Duration delay = const Duration(milliseconds: 1800),
+  ]) {
+    _feedPillTimer?.cancel();
+    if (_feedPillHover) return;
+    _feedPillTimer = Timer(delay, () {
+      _feedPillTimer = null;
+      if (mounted && !_feedPillHover && _feedPillVisible) {
+        setState(() => _feedPillVisible = false);
+      }
+    });
+  }
+
+  void _flashFeedPill() {
+    if (_published.length <= 1 || _currentFeedIndex <= 0) {
+      _hideFeedPill();
+      return;
+    }
+    _feedPillVisible = true;
+    _scheduleFeedPillHide();
   }
 
   @override
@@ -120,8 +159,22 @@ class _LabState extends State<StyleLabPage>
       _resetFrame();
       return;
     }
-    final target = compare ?? lib.current!;
-    if (target == _requested) return;
+    if (lib.current != _latestKnown) {
+      _latestKnown = lib.current;
+      _selected = null;
+    }
+    final active = (_selected != null && lib.history.contains(_selected))
+        ? _selected!
+        : lib.current!;
+    final target = compare ?? active;
+    if (target == _requested) {
+      if (compare == null &&
+          target == _displayed &&
+          _published.length != lib.history.length) {
+        _published = lib.history.reversed.toList();
+      }
+      return;
+    }
     _requested = target;
     if (target != _displayed) unawaited(_prepareFrame(target));
   }
@@ -134,15 +187,102 @@ class _LabState extends State<StyleLabPage>
     await Future.wait([
       warm(_image(target.image)),
       warm(_backdrop(target.image)),
-      if (compare == null && target != current && !lib.favoritesOnly && !phone)
-        for (final f in lib.history.reversed.skip(1).take(4))
+      if (compare == null && target != current && !phone)
+        for (final f
+            in (lib.favoritesOnly ? lib.liked : lib.history.reversed).take(6))
           warm(ResizeImage(_image(f.image), width: _railWidth)),
     ]);
     if (!mounted || target != _requested) return;
     setState(() {
       _displayed = target;
-      if (compare == null) current = target;
+      if (compare == null) {
+        current = target;
+        _published = lib.history.reversed.toList();
+        _stageAnimateNext = false;
+        if (_currentFeedIndex == 0) _hideFeedPill();
+      }
     });
+  }
+
+  int get _currentFeedIndex {
+    if (_published.isEmpty) return 0;
+    final idx = current == null ? -1 : _published.indexOf(current!);
+    return idx >= 0 ? idx : 0;
+  }
+
+  void _warmNeighbors(int index) {
+    if (!mounted) return;
+    Future<void> warm(StyleFrame frame) => Future.wait([
+      precacheImage(_image(frame.image), context, onError: (_, _) {}),
+      precacheImage(_backdrop(frame.image), context, onError: (_, _) {}),
+    ]);
+    for (final offset in const [-1, 1]) {
+      final neighbor = index + offset;
+      if (neighbor >= 0 && neighbor < _published.length) {
+        unawaited(warm(_published[neighbor]));
+      }
+    }
+  }
+
+  bool _selectFeedIndex(int index, {bool animate = true}) {
+    if (!mounted || _published.isEmpty || compare != null) return false;
+    final clamped = index.clamp(0, _published.length - 1);
+    final target = _published[clamped];
+    if (target == current && _displayed == target) {
+      if (clamped > 0) {
+        setState(_flashFeedPill);
+      }
+      return false;
+    }
+    setState(() {
+      _selected = clamped == 0 ? null : target;
+      current = target;
+      _displayed = target;
+      _requested = target;
+      _stageAnimateNext = animate;
+      if (clamped > 0) {
+        _flashFeedPill();
+      } else {
+        _hideFeedPill();
+      }
+    });
+    _warmNeighbors(clamped);
+    return true;
+  }
+
+  bool _selectFrame(StyleFrame frame) {
+    final idx = _published.indexOf(frame);
+    if (idx < 0) return false;
+    return _selectFeedIndex(idx, animate: true);
+  }
+
+  bool _stepFeed(int delta) {
+    if (_published.length <= 1 || compare != null) return false;
+    return _selectFeedIndex(_currentFeedIndex + delta, animate: true);
+  }
+
+  void _onStagePageChanged(int index) {
+    if (!mounted ||
+        index < 0 ||
+        index >= _published.length ||
+        compare != null) {
+      return;
+    }
+    final target = _published[index];
+    if (target == current && _displayed == target) return;
+    setState(() {
+      _selected = index == 0 ? null : target;
+      current = target;
+      _displayed = target;
+      _requested = target;
+      _stageAnimateNext = false;
+      if (index > 0) {
+        _flashFeedPill();
+      } else {
+        _hideFeedPill();
+      }
+    });
+    _warmNeighbors(index);
   }
 
   bool get _comparing => compare != null || _displayed != current;
@@ -155,6 +295,9 @@ class _LabState extends State<StyleLabPage>
   bool _saving = false;
   bool _freshLike = false;
   Timer? _freshTimer;
+  bool _feedPillVisible = false;
+  bool _feedPillHover = false;
+  Timer? _feedPillTimer;
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 360),
@@ -167,6 +310,7 @@ class _LabState extends State<StyleLabPage>
   @override
   void dispose() {
     _freshTimer?.cancel();
+    _feedPillTimer?.cancel();
     _pulse.dispose();
     keys.dispose();
     scroll.dispose();
@@ -283,6 +427,10 @@ class _LabState extends State<StyleLabPage>
       toggleRecipe();
     } else if (key == LogicalKeyboardKey.keyZ && _displayed != null) {
       zoom(_displayed!);
+    } else if (key == LogicalKeyboardKey.arrowDown && !drawer) {
+      if (!_stepFeed(1)) return KeyEventResult.ignored;
+    } else if (key == LogicalKeyboardKey.arrowUp && !drawer) {
+      if (!_stepFeed(-1)) return KeyEventResult.ignored;
     } else {
       return KeyEventResult.ignored;
     }
@@ -540,36 +688,41 @@ class _LabState extends State<StyleLabPage>
             height: height,
             child: film(height),
           ),
-        Positioned(
-          top: top,
-          bottom: foot,
-          left: canvasLeft + inset,
-          right: rail + inset,
-          child: main == null
-              ? empty(height)
-              : Center(
-                  child: GestureDetector(
-                    onTap: () => zoom(main),
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.zoomIn,
-                      child: AspectRatio(
-                        aspectRatio:
-                            main.scene.params.width / main.scene.params.height,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow: shadow(heavy: true),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: picture(main.image, fit: BoxFit.contain),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-        ),
+        if (main == null)
+          Positioned(
+            top: top,
+            bottom: foot,
+            left: canvasLeft + inset,
+            right: rail + inset,
+            child: empty(height),
+          )
+        else if (compare != null && _displayed == compare)
+          Positioned(
+            top: top,
+            bottom: foot,
+            left: canvasLeft + inset,
+            right: rail + inset,
+            child: _stagePicture(main),
+          )
+        else
+          Positioned(
+            top: top - math.min(16.0, top),
+            bottom: foot - math.min(16.0, foot),
+            left: canvasLeft + inset,
+            right: rail + inset,
+            child: _StyleStageFeed(
+              key: ValueKey(_frameLibrary.id),
+              frames: _published.isEmpty ? [main] : _published,
+              currentIndex: _currentFeedIndex,
+              animateNext: _stageAnimateNext,
+              topPadding: math.min(16.0, top),
+              bottomPadding: math.min(16.0, foot),
+              canNavigate: !drawer && adding == null && compare == null,
+              onStep: _stepFeed,
+              onPageChanged: _onStagePageChanged,
+              itemBuilder: _stagePicture,
+            ),
+          ),
         if (widget.busy)
           Positioned(
             top: top + 14,
@@ -583,6 +736,17 @@ class _LabState extends State<StyleLabPage>
             left: canvasLeft,
             right: rail,
             child: Center(child: _comparePill(compare!)),
+          ),
+        if (!widget.busy &&
+            compare == null &&
+            _published.length > 1 &&
+            _currentFeedIndex > 0 &&
+            current != null)
+          Positioned(
+            top: top + 14,
+            left: canvasLeft,
+            right: rail,
+            child: Center(child: _feedPill(current!)),
           ),
         if (!besideCanvas || actionWidth >= 328)
           Positioned(
@@ -666,6 +830,103 @@ class _LabState extends State<StyleLabPage>
           ),
         ],
       ],
+    );
+  }
+
+  Widget _stagePicture(StyleFrame frame) => _StageFramePicture(
+    frame: frame,
+    boxShadow: shadow(heavy: true),
+    onTap: () => zoom(frame),
+    imageWidget: picture(frame.image, fit: BoxFit.contain),
+  );
+
+  Widget _feedPill(StyleFrame frame) {
+    final index = lib.history.indexOf(frame) + 1;
+    final total = lib.history.length;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return IgnorePointer(
+      ignoring: !_feedPillVisible,
+      child: AnimatedOpacity(
+        key: const Key('style-feed-pill-opacity'),
+        opacity: _feedPillVisible ? 1 : 0,
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        child: MouseRegion(
+          onEnter: (_) {
+            _feedPillHover = true;
+            _feedPillTimer?.cancel();
+            if (!_feedPillVisible && mounted) {
+              setState(() => _feedPillVisible = true);
+            }
+          },
+          onExit: (_) {
+            _feedPillHover = false;
+            if (_feedPillVisible) {
+              _scheduleFeedPillHide(const Duration(milliseconds: 900));
+            }
+          },
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: Container(
+                key: const Key('style-feed-pill'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xeb101725),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0x28e2eeff)),
+                  boxShadow: shadow(),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 9,
+                  children: [
+                    Text(
+                      '$index / $total',
+                      style: UiText.mono(
+                        12,
+                        weight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                    Container(width: 1, height: 13, color: Colors.white24),
+                    UiPressable(
+                      key: const Key('style-feed-latest'),
+                      onTap: () => _selectFeedIndex(0, animate: true),
+                      builder: (_, over) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          glyph(
+                            UiGlyphs.arrowUp,
+                            size: 13,
+                            color: over
+                                ? Colors.white
+                                : const Color(0xff9acaff),
+                            strokeWidth: 2,
+                          ),
+                          txt(
+                            '#$total',
+                            12,
+                            bold: true,
+                            color: over
+                                ? Colors.white
+                                : const Color(0xff9acaff),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -940,4 +1201,308 @@ class _LabState extends State<StyleLabPage>
       ],
     );
   }
+}
+
+/// Vertical wheel-snapping stage feed (short-video style).
+///
+/// A translucent [Listener] sits above [PageView] in a [Stack] so it always
+/// claims [PointerSignalResolver] ahead of [PageView]'s inner [Scrollable],
+/// even while a page animation is active (when [Scrollable] wraps its viewport
+/// in [IgnorePointer]). Each wheel notch becomes a single smooth page snap.
+class _StyleStageFeed extends StatefulWidget {
+  const _StyleStageFeed({
+    super.key,
+    required this.frames,
+    required this.currentIndex,
+    required this.animateNext,
+    required this.topPadding,
+    required this.bottomPadding,
+    required this.canNavigate,
+    required this.onStep,
+    required this.onPageChanged,
+    required this.itemBuilder,
+  });
+
+  final List<StyleFrame> frames;
+  final int currentIndex;
+  final bool animateNext;
+  final double topPadding;
+  final double bottomPadding;
+  final bool canNavigate;
+  final ValueChanged<int> onStep;
+  final ValueChanged<int> onPageChanged;
+  final Widget Function(StyleFrame frame) itemBuilder;
+
+  @override
+  State<_StyleStageFeed> createState() => _StyleStageFeedState();
+}
+
+class _StyleStageFeedState extends State<_StyleStageFeed> {
+  static const _wheelThreshold = 24.0;
+  static const _wheelCooldown = Duration(milliseconds: 210);
+  static const _wheelResetWindow = Duration(milliseconds: 220);
+
+  late final PageController _ctrl = PageController(
+    initialPage: widget.currentIndex,
+  );
+  int? _animatingTarget;
+  bool _inMotion = false;
+  double _wheelAccum = 0;
+  bool _wheelLocked = false;
+  Timer? _wheelResetTimer;
+  Timer? _wheelCooldownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl.addListener(_syncMotion);
+  }
+
+  @override
+  void didUpdateWidget(covariant _StyleStageFeed oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = widget.currentIndex
+        .clamp(0, math.max(0, widget.frames.length - 1))
+        .toInt();
+    if (!_ctrl.hasClients) return;
+    final currentPage = _ctrl.page?.round() ?? _ctrl.initialPage;
+    if (currentPage == target && _animatingTarget == null) return;
+    if (widget.animateNext &&
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      if (_animatingTarget != target) {
+        _animateTo(target);
+      }
+    } else if (currentPage != target || _animatingTarget != null) {
+      _animatingTarget = null;
+      _ctrl.jumpToPage(target);
+    }
+  }
+
+  @override
+  void dispose() {
+    _wheelResetTimer?.cancel();
+    _wheelCooldownTimer?.cancel();
+    _ctrl.removeListener(_syncMotion);
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _syncMotion() {
+    if (!mounted || !_ctrl.hasClients || !_ctrl.position.hasContentDimensions) {
+      return;
+    }
+    final page = _ctrl.page ?? 0.0;
+    final moving = (page - page.round()).abs() > 0.002;
+    if (moving != _inMotion) {
+      setState(() => _inMotion = moving);
+    }
+  }
+
+  void _animateTo(int target) {
+    _animatingTarget = target;
+    unawaited(
+      _ctrl
+          .animateToPage(
+            target,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (mounted && _animatingTarget == target) {
+              _animatingTarget = null;
+            }
+          }),
+    );
+  }
+
+  void _handlePointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (!widget.canNavigate || widget.frames.length <= 1) return;
+    final dy = event.scrollDelta.dy;
+    if (dy.abs() < 0.5) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
+      if (!mounted || !widget.canNavigate || widget.frames.length <= 1) return;
+      final scroll = resolved as PointerScrollEvent;
+      final delta = scroll.scrollDelta.dy;
+      _wheelResetTimer?.cancel();
+      _wheelResetTimer = Timer(_wheelResetWindow, () => _wheelAccum = 0);
+      if (_wheelAccum != 0 && (_wheelAccum > 0) != (delta > 0)) {
+        _wheelAccum = 0;
+      }
+      if (_wheelLocked) return;
+      _wheelAccum += delta;
+      if (_wheelAccum.abs() < _wheelThreshold) return;
+      final step = _wheelAccum > 0 ? 1 : -1;
+      _wheelAccum = 0;
+      _wheelLocked = true;
+      _wheelCooldownTimer?.cancel();
+      _wheelCooldownTimer = Timer(_wheelCooldown, () => _wheelLocked = false);
+      widget.onStep(step);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pageView = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: PageView.builder(
+        key: const Key('style-stage-feed'),
+        controller: _ctrl,
+        scrollDirection: Axis.vertical,
+        physics: widget.canNavigate && widget.frames.length > 1
+            ? const PageScrollPhysics()
+            : const NeverScrollableScrollPhysics(),
+        itemCount: widget.frames.length,
+        onPageChanged: (index) {
+          if (_animatingTarget != null) return;
+          if (index != widget.currentIndex) {
+            widget.onPageChanged(index);
+          }
+        },
+        itemBuilder: (_, index) {
+          final frame = widget.frames[index];
+          return Padding(
+            padding: EdgeInsets.only(
+              top: widget.topPadding,
+              bottom: widget.bottomPadding,
+            ),
+            child: widget.itemBuilder(frame),
+          );
+        },
+      ),
+    );
+    final edge = _inMotion ? 1.0 : 0.0;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _VerticalEdgeFade(
+          topFade: edge,
+          bottomFade: edge,
+          fadeExtent: 28.0,
+          maxStop: 0.12,
+          child: pageView,
+        ),
+        Positioned.fill(
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerSignal: _handlePointerSignal,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Sizes the rounded frame and shadow to the image's actual decoded aspect
+/// ratio (falling back to `frame.scene.params` until decoded), so landscape,
+/// portrait, and img2img outputs never leave empty shadow letterboxes.
+class _StageFramePicture extends StatefulWidget {
+  const _StageFramePicture({
+    required this.frame,
+    required this.boxShadow,
+    required this.onTap,
+    required this.imageWidget,
+  });
+
+  final StyleFrame frame;
+  final List<BoxShadow> boxShadow;
+  final VoidCallback onTap;
+  final Widget imageWidget;
+
+  @override
+  State<_StageFramePicture> createState() => _StageFramePictureState();
+}
+
+class _StageFramePictureState extends State<_StageFramePicture> {
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+  double? _decodedRatio;
+  bool _resolving = false;
+
+  double get _fallbackRatio {
+    final p = widget.frame.scene.params;
+    return p.height > 0 ? p.width / p.height : 1.0;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_stream == null) _resolveImage();
+  }
+
+  @override
+  void didUpdateWidget(covariant _StageFramePicture oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.frame.image, widget.frame.image)) {
+      _decodedRatio = null;
+      _resolveImage();
+    }
+  }
+
+  void _resolveImage() {
+    _unlisten();
+    final provider = _image(widget.frame.image);
+    final stream = provider.resolve(createLocalImageConfiguration(context));
+    final listener = ImageStreamListener((info, synchronousCall) {
+      final w = info.image.width;
+      final h = info.image.height;
+      info.dispose();
+      if (w <= 0 || h <= 0) return;
+      final ratio = w / h;
+      if (_decodedRatio != null && (_decodedRatio! - ratio).abs() < 0.001) {
+        return;
+      }
+      if (_resolving || synchronousCall) {
+        _decodedRatio = ratio;
+      } else if (mounted) {
+        setState(() => _decodedRatio = ratio);
+      }
+    }, onError: (_, _) {});
+    _stream = stream;
+    _listener = listener;
+    _resolving = true;
+    try {
+      stream.addListener(listener);
+    } finally {
+      _resolving = false;
+    }
+  }
+
+  void _unlisten() {
+    if (_stream != null && _listener != null) {
+      _stream!.removeListener(_listener!);
+    }
+    _stream = null;
+    _listener = null;
+  }
+
+  @override
+  void dispose() {
+    _unlisten();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: GestureDetector(
+      onTap: widget.onTap,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.zoomIn,
+        child: AspectRatio(
+          key: const Key('style-stage-aspect'),
+          aspectRatio: _decodedRatio ?? _fallbackRatio,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: widget.boxShadow,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: widget.imageWidget,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

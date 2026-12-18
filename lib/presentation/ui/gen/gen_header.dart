@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -20,8 +21,15 @@ import 'gen_parts.dart';
 /// 左栏顶栏（原型 `.lh`）：最小 37 高、对称内边距 8 / 4、下边线。
 /// 左：模型胶囊（点模型名弹菜单，点 Anime / Furry 切模式）；右：额度胶囊。
 /// 左栏折叠改由右边缘向左拖过阈值触发，顶栏留出完整空间给双胶囊并排。
-class GenHeader extends StatelessWidget {
+class GenHeader extends StatefulWidget {
   const GenHeader({super.key});
+
+  @override
+  State<GenHeader> createState() => _GenHeaderState();
+}
+
+class _GenHeaderState extends State<GenHeader> {
+  final _headerKey = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
@@ -32,17 +40,23 @@ class GenHeader extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: c.line)),
       ),
-      child: const WindowHeaderDragSurface(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              runSpacing: 4,
-              spacing: 6,
-              children: [_ModelCapsule(), _QuotaCapsule()],
+      child: KeyedSubtree(
+        key: _headerKey,
+        child: WindowHeaderDragSurface(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 4,
+                spacing: 6,
+                children: [
+                  const _ModelCapsule(),
+                  _QuotaCapsule(leftBoundaryKey: _headerKey),
+                ],
+              ),
             ),
           ),
         ),
@@ -248,7 +262,8 @@ class _TurboButton extends StatelessWidget {
 }
 
 class _QuotaCapsule extends StatelessWidget {
-  const _QuotaCapsule();
+  const _QuotaCapsule({this.leftBoundaryKey});
+  final GlobalKey? leftBoundaryKey;
 
   @override
   Widget build(BuildContext context) {
@@ -260,6 +275,7 @@ class _QuotaCapsule extends StatelessWidget {
       onRefresh: scope.actions.onOpenQuota,
       onSettings: scope.actions.onOpenQuotaSettings,
       onDismissLowNotice: scope.actions.onDismissLowNotice,
+      minLeftBoundaryKey: leftBoundaryKey,
     );
   }
 }
@@ -276,6 +292,7 @@ class GenQuotaCapsule extends StatefulWidget {
     this.onDismissLowNotice,
     this.openRight = false,
     this.fillColor,
+    this.minLeftBoundaryKey,
   });
   final GenQuota quota;
   final int? cost;
@@ -284,6 +301,7 @@ class GenQuotaCapsule extends StatefulWidget {
   final VoidCallback? onSettings, onDismissLowNotice;
   final bool openRight;
   final Color? fillColor;
+  final GlobalKey? minLeftBoundaryKey;
 
   @override
   State<GenQuotaCapsule> createState() => _QuotaCapsuleState();
@@ -373,6 +391,59 @@ class _QuotaCapsuleState extends State<GenQuotaCapsule>
       _notice = null;
       widget.onDismissLowNotice?.call();
     });
+  }
+
+  static const _cardWidth = 304.0;
+  static const _edgeMargin = 8.0;
+
+  ({Alignment target, Alignment follower, double dx}) _resolvePlacement({
+    required bool preferRight,
+    required double popoverWidth,
+  }) {
+    final box = context.findRenderObject();
+    final overlayObj = Overlay.maybeOf(context)?.context.findRenderObject();
+    var openRight = preferRight;
+    var dx = 0.0;
+    if (box is RenderBox &&
+        box.hasSize &&
+        overlayObj is RenderBox &&
+        overlayObj.hasSize) {
+      final capsuleLeft = overlayObj
+          .globalToLocal(box.localToGlobal(Offset.zero))
+          .dx;
+      final capsuleRight = overlayObj
+          .globalToLocal(box.localToGlobal(box.size.bottomRight(Offset.zero)))
+          .dx;
+      final viewportW = overlayObj.size.width;
+      var minLeft = _edgeMargin;
+      final boundaryObj = widget.minLeftBoundaryKey?.currentContext
+          ?.findRenderObject();
+      if (boundaryObj is RenderBox && boundaryObj.hasSize) {
+        final headerLeft = overlayObj
+            .globalToLocal(boundaryObj.localToGlobal(Offset.zero))
+            .dx;
+        minLeft = math.max(minLeft, headerLeft + _edgeMargin);
+      }
+      final maxRight = viewportW - _edgeMargin;
+      final fitsRight = capsuleLeft + popoverWidth <= maxRight;
+      final fitsLeft = capsuleRight - popoverWidth >= minLeft;
+      if (openRight) {
+        if (!fitsRight && fitsLeft) openRight = false;
+      } else {
+        if (!fitsLeft && fitsRight) openRight = true;
+      }
+      final rawLeft = openRight ? capsuleLeft : capsuleRight - popoverWidth;
+      final clampedLeft = rawLeft.clamp(
+        _edgeMargin,
+        math.max(_edgeMargin, maxRight - popoverWidth),
+      );
+      dx = clampedLeft - rawLeft;
+    }
+    return (
+      target: openRight ? Alignment.bottomLeft : Alignment.bottomRight,
+      follower: openRight ? Alignment.topLeft : Alignment.topRight,
+      dx: dx,
+    );
   }
 
   @override
@@ -471,14 +542,14 @@ class _QuotaCapsuleState extends State<GenQuotaCapsule>
     );
     final UiTip? tip;
     if (_card) {
+      final placement = _resolvePlacement(
+        preferRight: widget.openRight,
+        popoverWidth: _cardWidth,
+      );
       tip = UiTip(
-        targetAnchor: widget.openRight
-            ? Alignment.bottomLeft
-            : Alignment.bottomRight,
-        followerAnchor: widget.openRight
-            ? Alignment.topLeft
-            : Alignment.topRight,
-        anchor: const Offset(0, 8),
+        targetAnchor: placement.target,
+        followerAnchor: placement.follower,
+        anchor: Offset(placement.dx, 8),
         bare: true,
         interactive: true,
         onHover: (inside) => _hover(false, inside),
@@ -491,10 +562,11 @@ class _QuotaCapsuleState extends State<GenQuotaCapsule>
         ),
       );
     } else if (q.lowNotice != null && showBattery) {
+      final placement = _resolvePlacement(preferRight: true, popoverWidth: 220);
       tip = UiTip(
-        targetAnchor: Alignment.bottomLeft,
-        followerAnchor: Alignment.topLeft,
-        anchor: const Offset(0, 8),
+        targetAnchor: placement.target,
+        followerAnchor: placement.follower,
+        anchor: Offset(placement.dx, 8),
         child: Row(
           key: const Key('gen-quota-low-notice'),
           mainAxisSize: MainAxisSize.min,

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -693,6 +694,148 @@ void main() {
     expect(t.widget<AnimatedOpacity>(fade).opacity, 0);
     await mouse.removePointer();
   });
+
+  testWidgets(
+    'right rail scrolls with mouse wheel without scrollbars and fades edges',
+    (t) async {
+      populate();
+      await pump(t);
+      final railList = find.byKey(const Key('style-rail-list'));
+      expect(railList, findsOneWidget);
+      expect(find.byKey(const Key('style-rail-fade')), findsOneWidget);
+      expect(
+        find.descendant(of: railList, matching: find.byType(RawScrollbar)),
+        findsNothing,
+      );
+      final scroll = t.widget<ListView>(railList).controller!;
+      expect(scroll.offset, 0);
+      expect(scroll.position.maxScrollExtent, greaterThan(0));
+
+      final center = t.getCenter(railList);
+      final mouse = await t.createGesture(kind: ui.PointerDeviceKind.mouse);
+      await mouse.addPointer(location: center);
+      await t.pump();
+      // Scroll downward via wheel until the earliest frame enters the viewport.
+      for (var i = 0; i < 6; i++) {
+        t.binding.handlePointerEvent(
+          PointerScrollEvent(
+            position: center,
+            scrollDelta: const Offset(0, 120),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+      expect(scroll.offset, greaterThan(0));
+      await shot(t, 'rail-scrolled');
+      expect(find.byKey(const Key('style-heart-1')), findsOneWidget);
+
+      // Switching tabs resets the rail scroll offset back to top.
+      await t.tap(find.text('已喜欢').first);
+      await t.pumpAndSettle();
+      expect(scroll.offset, 0);
+      await mouse.removePointer();
+    },
+  );
+
+  testWidgets(
+    'stage feed switches history via wheel, keyboard, rail tap and latest pill',
+    (t) async {
+      populate();
+      // Ensure frame #6 (history[5]) starts unliked so L toggle is observable.
+      expect(book.active.history[5].liked, isFalse);
+      await pump(t);
+      expect(find.byKey(const Key('style-feed-pill')), findsNothing);
+
+      final stage = find.byKey(const Key('style-stage-feed'));
+      expect(stage, findsOneWidget);
+      final center = t.getCenter(stage);
+
+      Future<void> wheel(double dy) async {
+        t.binding.handlePointerEvent(
+          PointerScrollEvent(position: center, scrollDelta: Offset(0, dy)),
+        );
+        await t.pump();
+      }
+
+      // One wheel notch down moves from latest (#7) to previous (#6).
+      await wheel(120);
+      // Immediate bursts inside the cooldown window must not skip multiple frames.
+      await wheel(120);
+      await wheel(120);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('style-feed-pill')), findsOneWidget);
+      expect(find.text('6 / 7'), findsOneWidget);
+      expect(t.widget<PageView>(stage).controller!.page, closeTo(1.0, 0.01));
+      double pillOpacity() => t
+          .widget<AnimatedOpacity>(
+            find.byKey(const Key('style-feed-pill-opacity')),
+          )
+          .opacity;
+      expect(pillOpacity(), 1.0);
+      await shot(t, 'stage-feed-history');
+
+      // History pill auto-fades after staying idle so it does not block the art.
+      await t.pump(const Duration(milliseconds: 1900));
+      await t.pumpAndSettle();
+      expect(pillOpacity(), 0.0);
+
+      // L and S target the frame currently shown in the stage feed (#6).
+      await key(t, LogicalKeyboardKey.keyL);
+      expect(book.active.history[5].liked, isTrue);
+      expect(book.active.history[6].liked, isFalse);
+      await key(t, LogicalKeyboardKey.keyS);
+      expect(saves, 1);
+
+      // Wait past cooldown, scroll down to #5 (re-showing the pill), and verify
+      // hovering keeps it visible until the pointer leaves.
+      await t.pump(const Duration(milliseconds: 250));
+      await wheel(120);
+      await t.pumpAndSettle();
+      expect(find.text('5 / 7'), findsOneWidget);
+      expect(t.widget<PageView>(stage).controller!.page, closeTo(2.0, 0.01));
+      expect(pillOpacity(), 1.0);
+
+      final hover = await t.createGesture(kind: ui.PointerDeviceKind.mouse);
+      await hover.addPointer(location: Offset.zero);
+      await hover.moveTo(t.getCenter(find.byKey(const Key('style-feed-pill'))));
+      await t.pump(const Duration(milliseconds: 2200));
+      expect(pillOpacity(), 1.0);
+      await hover.moveTo(Offset.zero);
+      await t.pump(const Duration(milliseconds: 1000));
+      await t.pumpAndSettle();
+      expect(pillOpacity(), 0.0);
+      await hover.removePointer();
+
+      await t.pump(const Duration(milliseconds: 250));
+      await wheel(-120);
+      await t.pumpAndSettle();
+      expect(find.text('6 / 7'), findsOneWidget);
+      expect(t.widget<PageView>(stage).controller!.page, closeTo(1.0, 0.01));
+      expect(pillOpacity(), 1.0);
+
+      // Keyboard arrows also step through the vertical feed.
+      await key(t, LogicalKeyboardKey.arrowDown);
+      expect(find.text('5 / 7'), findsOneWidget);
+      expect(t.widget<PageView>(stage).controller!.page, closeTo(2.0, 0.01));
+      await key(t, LogicalKeyboardKey.arrowUp);
+      expect(find.text('6 / 7'), findsOneWidget);
+      expect(t.widget<PageView>(stage).controller!.page, closeTo(1.0, 0.01));
+
+      // Tapping an earlier thumbnail in the right rail jumps straight to it.
+      final heart4 = find.byKey(const Key('style-heart-4'));
+      expect(heart4, findsOneWidget);
+      final heart4Rect = t.getRect(heart4);
+      await t.tapAt(Offset(heart4Rect.left - 24, heart4Rect.top - 24));
+      await t.pumpAndSettle();
+      expect(find.text('4 / 7'), findsOneWidget);
+      expect(t.widget<PageView>(stage).controller!.page, closeTo(3.0, 0.01));
+
+      // Tapping the latest button returns to #7 and hides the history pill.
+      await tap(t, 'feed-latest');
+      expect(find.byKey(const Key('style-feed-pill')), findsNothing);
+      expect(t.widget<PageView>(stage).controller!.page, closeTo(0.0, 0.01));
+    },
+  );
 
   for (final (lang, size) in [
     ('zh', const Size(390, 844)),
