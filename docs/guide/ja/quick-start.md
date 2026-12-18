@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | Windows 10 / 11 x64 | `_Setup.exe` | 推奨。現在のユーザー用にインストールします。 |
 | Windows 10 / 11 x64 | `_Portable.zip` | 専用フォルダーに展開し、`nai_launcher.exe` を起動します。 |
-| macOS 13.5 以降、Apple シリコン・Intel | `_macOS_3.0.0_Portable.zip` | アプリケーションへ移動。更新時は終了して Finder で置き換えます。 |
+| macOS 13.5 以降、Apple シリコン・Intel | `_macOS_3.1.0_Portable.zip` | アプリケーションへ移動。更新時は終了して Finder で置き換えます。 |
 
 更新前に[バックアップ手順](faq.md)を確認してください。初回の起動時に警告が出たら配布元とチェックサムを確認します。
 

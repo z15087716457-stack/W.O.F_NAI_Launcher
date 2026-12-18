@@ -27,7 +27,7 @@ writing-studio-data/
 | --- | --- | --- |
 | Windows 10 / 11 x64 | `_Setup.exe` | 推奨。現在のユーザー用にインストールします。 |
 | Windows 10 / 11 x64 | `_Portable.zip` | 専用フォルダーに展開し、`nai_launcher.exe` を起動します。 |
-| macOS 13.5 以降、Apple シリコン・Intel | `_macOS_3.0.0_Portable.zip` | アプリケーションへ移動。更新時は終了して Finder で置き換えます。 |
+| macOS 13.5 以降、Apple シリコン・Intel | `_macOS_3.1.0_Portable.zip` | アプリケーションへ移動。更新時は終了して Finder で置き換えます。 |
 
 Windows インストール版と 2.2.4 以降のポータブル版はアプリ内更新に対応します。古いポータブル版はデータを残して手動で更新します。旧フォルダーの移行はバックアップ設定でパスを確認します。Mac は終了後に Finder で入れ替えます。
 

@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>下載 3.0</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
+<p align="center"><a href="#install"><b>下載 3.1</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#310---2026-12-18"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
 
 **W.O.F NAI Studio** 是 Windows 與 macOS 上的第三方 NovelAI 生圖啟動器。左邊寫提示詞、選模型和參考圖，中間在無限畫布上對比新圖，右邊翻看歷史記錄。常用的角色和畫風可以存成積木，下次直接取用。
 
@@ -41,9 +41,9 @@
 
 | 檔案 | 適合誰 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.0.0_Setup.exe` | **大多數 Windows 使用者選這個。** 安裝到目前使用者目錄，不需要系統管理員權限，附開始功能表與桌面捷徑。 |
-| `WOF_NAI_Studio_Windows_3.0.0_Portable.zip` | 想放在指定資料夾、隨身碟或多台電腦間隨身攜帶，解壓縮後執行 `nai_launcher.exe`。 |
-| `WOF_NAI_Studio_macOS_3.0.0_Portable.zip` | macOS 13.5 及以上的 Apple 晶片與 Intel Mac 通用包。 |
+| `WOF_NAI_Studio_Windows_3.1.0_Setup.exe` | **大多數 Windows 使用者選這個。** 安裝到目前使用者目錄，不需要系統管理員權限，附開始功能表與桌面捷徑。 |
+| `WOF_NAI_Studio_Windows_3.1.0_Portable.zip` | 想放在指定資料夾、隨身碟或多台電腦間隨身攜帶，解壓縮後執行 `nai_launcher.exe`。 |
+| `WOF_NAI_Studio_macOS_3.1.0_Portable.zip` | macOS 13.5 及以上的 Apple 晶片與 Intel Mac 通用包。 |
 
 兩種 Windows 版本都支援應用內更新。Mac 版解壓後移入「應用程式」，更新時退出並用 Finder 替換。升級前請備份應用資料、自訂圖庫與外部書稿，詳見[備份與遷移](docs/guide/zh-TW/faq.md)。
 
@@ -51,9 +51,9 @@
 
 <a id="new"></a>
 
-## 3.0 新增了什麼
+## 3.1 新增了什麼
 
-**生圖和圖庫**　生成前能看 V5 電池和預計消耗。積木可以整塊插入，也可以只取文字。畫風探索能單獨再抽一張。本機畫廊新增了可以縮放的時間尺，找回原圖就能複用當時的參數。
+**[畫風探索](docs/guide/zh-TW/style-explore.md)**　每次生成一張圖，點選「喜歡」或「不喜歡」，讓下一張的畫師組合和權重逐漸貼近你的偏好。 從 Agent 輸入框左下角的「+」加入圖片或引用。遇到暫時的連線問題時，可以在側欄重試或停止。
 
 <a id="stories"></a>
 
@@ -80,7 +80,7 @@
 
 **試玩和分享**　試玩用的是副本，試著把商店買空也不會影響正式存檔。預先寫好的分支可以離線玩。遊戲包交給玩家，專案檔案留著繼續製作。Windows 版可匯入和匯出 [wof-game/1 專案](tool/game_workshop/README.md)，請只打開來源可信的專案。
 
-[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#300---2026-12-16)
+[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#310---2026-12-18)
 
 <a id="start"></a>
 
@@ -153,23 +153,18 @@
 
 <a id="styles"></a>
 
-### 畫風探索與選育
-
-<img src="docs/images/readme/zh/explore-evolution.webp" alt="畫風探索與直接選育" width="100%">
+### 畫風探索
 
 找到喜歡的畫風后，用同一套畫師組合畫一整個系列。也可以固定同一個角色，看看他在不同畫風裡是什麼樣。
 
-只知道喜歡哪幾張圖，也能慢慢挑出自己的畫風。Studio 從畫師池裡抽取不同搭配，展示每張用到了哪些畫師、各佔多少權重。3.0 支援單張補抽，之前的收藏和分組都還在。
-
-- **選圖搭配**　挑出喜歡的幾張圖。下一輪會重新搭配這些圖用過的畫師標籤。也可以直接帶上一串自己常用的畫師。
-- **鎖定或排除畫師**　看看哪些畫師在入選的圖裡反覆出現。想保留的鎖住，暫時不想要的排除，其他人繼續自由搭配。
-- **發散、均衡、收口**　想碰到意外的組合用「發散」。喜歡現在的方向，還想換一兩位搭檔，用「均衡」。畫師都選定了，用「收口」只調整各自的比重。
+- 選一個偏好庫，加入畫師積木，視需要補充畫風詞。在「畫面設定」中固定場景。不同偏好庫可以共用同一個場景。
+- 從「自動」開始。想多看幾種組合，切到「探索」。想沿著喜歡的方向微調，切到「收斂」。
+- 確認預計消耗後，按 Enter 生成一張。喜歡就按 L，不合意就點「不喜歡」。不確定可以略過，略過不計為負面回饋。
+- 按住空白鍵對照上次喜歡的圖，按 R 查看配方，按 S 儲存到本機圖庫。
 
 **換個玩法**
 
 - **同一個場景，能畫出幾種味道？** 都是女孩坐在海邊，淡淡的水彩像旅行手帳，鮮明的色塊配上粗線條像夏日汽水廣告，換成濃郁的藍紫色厚塗，又像一張專輯封面。
-- **隔了好幾輪，還是惦記第一張。** 第一張的髮梢透著光，後來那張的晚霞又特別漂亮。兩張都可以選回來，讓它們用過的畫師標籤重新搭配。特別喜歡哪位畫師，也可以一直留著，只換其他搭檔。
-- **收藏自己的畫風圖鑑。** 「畫什麼都像老電影」「最適合畫毛茸茸的小動物」……喜歡的組合能連同預覽圖一起存成積木。下次輪到新角色登場，翻翻圖就知道想用哪一套。
 
 <table>
   <tr>
@@ -325,7 +320,7 @@
 | [提示詞翻譯](docs/guide/zh-TW/translation.md) | 設定翻譯模型，對照原文，只更新改動過的詞 |
 | [提示詞積木](docs/guide/zh-TW/blocks.md) | 固定角色、按順序換裝、隨機抽取背景，儲存整套畫風 |
 | [法典圖鑑與線上畫廊](docs/guide/zh-TW/codex.md) | 看畫師樣圖，在 Tag 中轉站拼串、調權重、送回生圖頁 |
-| [畫風探索與選育](docs/guide/zh-TW/style-explore.md) | 用同一組參數比較畫師組合，鎖定、排除、跨代補抽 |
+| [畫風探索](docs/guide/zh-TW/style-explore.md) | 用偏好庫比較畫風、調整方向和儲存圖片 |
 | [圖生圖、Vibe 與精準參考](docs/guide/zh-TW/references.md) | 按需求選底圖、畫風、角色或服裝參考，檢查哪些輸入會生效 |
 | [局部重繪、導演工具與放大](docs/guide/zh-TW/image-tools.md) | 畫遮罩、擴圖、提取線稿，選擇本機或雲端放大 |
 | [本機畫廊與參數複用](docs/guide/zh-TW/gallery.md) | 新增圖片目錄，按日期和提示詞找圖，讀回生成資訊 |

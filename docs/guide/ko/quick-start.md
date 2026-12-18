@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | Windows 10 / 11 x64 | `_Setup.exe` | 권장. 현재 사용자 계정에 설치하고 바로 가기를 만듭니다. |
 | Windows 10 / 11 x64 | `_Portable.zip` | 별도 폴더에 압축을 풀고 `nai_launcher.exe`를 실행합니다. |
-| macOS 13.5 이상, Apple Silicon 및 Intel | `_macOS_3.0.0_Portable.zip` | 응용 프로그램으로 옮기고, 업데이트할 때는 종료 후 Finder에서 교체합니다. |
+| macOS 13.5 이상, Apple Silicon 및 Intel | `_macOS_3.1.0_Portable.zip` | 응용 프로그램으로 옮기고, 업데이트할 때는 종료 후 Finder에서 교체합니다. |
 
 기존 버전이 있다면 [백업 안내](faq.md)를 먼저 확인하세요. 첫 실행 경고가 나타나면 다운로드 출처와 체크섬을 확인합니다.
 

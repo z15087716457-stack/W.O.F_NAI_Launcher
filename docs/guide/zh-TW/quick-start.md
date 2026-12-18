@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | Windows 10 / 11 x64 | `_Setup.exe` | 推薦。安裝到當前使用者目錄，建立快捷方式。 |
 | Windows 10 / 11 x64 | `_Portable.zip` | 解壓到獨立目錄，開啟 `nai_launcher.exe`。 |
-| macOS 13.5+，Apple 晶片和 Intel | `_macOS_3.0.0_Portable.zip` | 解壓後將應用移入「應用程式」。更新時退出並用 Finder 替換。 |
+| macOS 13.5+，Apple 晶片和 Intel | `_macOS_3.1.0_Portable.zip` | 解壓後將應用移入「應用程式」。更新時退出並用 Finder 替換。 |
 
 已經有舊版本？先按[備份說明](faq.md)儲存資料。首次啟動若出現系統警告，先核對下載來源和校驗值。
 

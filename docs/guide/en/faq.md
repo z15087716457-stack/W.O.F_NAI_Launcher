@@ -27,7 +27,7 @@ writing-studio-data/
 | --- | --- | --- |
 | Windows 10 / 11 x64 | `_Setup.exe` | Recommended. Installs for the current user and creates shortcuts. |
 | Windows 10 / 11 x64 | `_Portable.zip` | Extract to a dedicated folder and run `nai_launcher.exe`. |
-| macOS 13.5+, Apple silicon and Intel | `_macOS_3.0.0_Portable.zip` | Move the app to Applications. Quit and replace it in Finder to update. |
+| macOS 13.5+, Apple silicon and Intel | `_macOS_3.1.0_Portable.zip` | Move the app to Applications. Quit and replace it in Finder to update. |
 
 Windows Setup and Portable from 2.2.4 support in-app updates. Update earlier portable copies manually and preserve the data folders. To migrate an old Windows folder, preview paths in backup and reset settings. On macOS, quit and replace the app in Finder.
 

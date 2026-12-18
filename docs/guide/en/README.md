@@ -24,7 +24,7 @@ Start with installation for your first image, Local Gallery to revisit an origin
 | [Prompt translation](translation.md) | Assign a model, compare the original and refresh edits |
 | [Prompt blocks](blocks.md) | Keep a character, cycle outfits, sample backgrounds and save presets |
 | [Codex Atlas and online galleries](codex.md) | Compare artist samples, mix weighted tags and send them to the editor |
-| [Style exploration and selection](style-explore.md) | Compare combinations, lock or exclude artists and revisit a generation |
+| [Style exploration](style-explore.md) | Compare styles, guide the next image and save your favorites |
 
 ## Reference, edit and organize
 

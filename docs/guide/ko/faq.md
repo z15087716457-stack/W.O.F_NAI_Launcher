@@ -27,7 +27,7 @@ writing-studio-data/
 | --- | --- | --- |
 | Windows 10 / 11 x64 | `_Setup.exe` | 권장. 현재 사용자 계정에 설치하고 바로 가기를 만듭니다. |
 | Windows 10 / 11 x64 | `_Portable.zip` | 별도 폴더에 압축을 풀고 `nai_launcher.exe`를 실행합니다. |
-| macOS 13.5 이상, Apple Silicon 및 Intel | `_macOS_3.0.0_Portable.zip` | 응용 프로그램으로 옮기고, 업데이트할 때는 종료 후 Finder에서 교체합니다. |
+| macOS 13.5 이상, Apple Silicon 및 Intel | `_macOS_3.1.0_Portable.zip` | 응용 프로그램으로 옮기고, 업데이트할 때는 종료 후 Finder에서 교체합니다. |
 
 Windows 설치형과 2.2.4 이후 포터블은 앱 내 업데이트를 지원합니다. 더 오래된 포터블은 데이터 폴더를 유지해 수동으로 업데이트합니다. 이전 설치 경로는 백업 및 초기화 설정에서 확인합니다. Mac은 종료 후 Finder에서 교체합니다.
 

@@ -27,7 +27,7 @@ writing-studio-data/
 | --- | --- | --- |
 | Windows 10 / 11 x64 | `_Setup.exe` | 推薦。安裝到當前使用者目錄，建立快捷方式。 |
 | Windows 10 / 11 x64 | `_Portable.zip` | 解壓到獨立目錄，開啟 `nai_launcher.exe`。 |
-| macOS 13.5+，Apple 晶片和 Intel | `_macOS_3.0.0_Portable.zip` | 解壓後將應用移入「應用程式」。更新時退出並用 Finder 替換。 |
+| macOS 13.5+，Apple 晶片和 Intel | `_macOS_3.1.0_Portable.zip` | 解壓後將應用移入「應用程式」。更新時退出並用 Finder 替換。 |
 
 Windows 安裝版和 2.2.4 起的便攜版支援應用內更新。更早的便攜版要手動更新並保留資料目錄。遷移 Windows 舊安裝目錄時，從「設定 → 備份與重設」開啟遷移預覽，核對圖庫路徑。macOS 退出後用 Finder 替換應用。
 

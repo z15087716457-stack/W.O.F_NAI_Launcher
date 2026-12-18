@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>Download 3.0</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#300---2026-12-16"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
+<p align="center"><a href="#install"><b>Download 3.1</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#310---2026-12-18"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
 
 **W.O.F NAI Studio** is a third-party NovelAI image generator for Windows and macOS. Write prompts and choose models and references on the left, compare results on the infinite canvas in the middle and revisit your history on the right. Save characters and styles as reusable blocks.
 
@@ -41,9 +41,9 @@ Choose the package for your computer on the [Releases page](https://github.com/z
 
 | File | Who it's for |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.0.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
-| `WOF_NAI_Studio_Windows_3.0.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
-| `WOF_NAI_Studio_macOS_3.0.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
+| `WOF_NAI_Studio_Windows_3.1.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
+| `WOF_NAI_Studio_Windows_3.1.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
+| `WOF_NAI_Studio_macOS_3.1.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
 
 Both Windows editions support in-app updates. On Mac, move the extracted app to Applications. Quit and replace it in Finder to update. [Back up app data, external galleries and manuscripts](docs/guide/en/faq.md) before upgrading.
 
@@ -51,9 +51,9 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 <a id="new"></a>
 
-## What’s new in 3.0
+## What’s new in 3.1
 
-**Images and gallery**　Check V5 battery and estimated cost before generating. Insert a block or just its text, add a single result in Style Exploration, or zoom through the gallery timeline to find an original and reuse its settings.
+**[Style exploration](docs/guide/en/style-explore.md)**　Generate one image at a time. Choose Like or Dislike to guide the mix of artists and weights in the next image. Use + in the Agent sidebar to attach images or add references. If a connection fails, you can retry or stop from the sidebar.
 
 <a id="stories"></a>
 
@@ -80,7 +80,7 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 **Test and share**　Playtesting uses a separate copy, so buying out a shop leaves the inventory in your save untouched. Prewritten branches work offline. Share a game package with players and keep the editable project for yourself. Windows supports importing and exporting [wof-game/1 projects](tool/game_workshop/README.md). Only open projects you trust.
 
-[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#300---2026-12-16)
+[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#310---2026-12-18)
 
 <a id="start"></a>
 
@@ -153,23 +153,18 @@ Store artist tags, outfits, character descriptions and recurring phrases separat
 
 <a id="styles"></a>
 
-### Style exploration and selection
-
-<img src="docs/images/readme/en/explore-evolution.webp" alt="Style Explore and direct evolution" width="100%">
+### Style exploration
 
 Keep a favorite artist mix for a whole series, or see how the same character looks in different styles.
 
-You can pick a style by eye. Studio draws combinations from your artist pool and shows the tags and weights behind each result. In 3.0 you can add one candidate at a time while keeping existing groups and favorites.
-
-- **Pick favorites.** Select several pictures and let their artist tags mix in the next round. You can include your own favorite artist list too.
-- **Lock or exclude artists.** See who recurs in your picks. Lock a favorite, exclude anyone you want to set aside and keep mixing the rest.
-- **Explore, Balanced and Refine.** Explore introduces fresh combinations. Balanced varies a few partners while keeping the general direction. Refine keeps the artists and adjusts their weights.
+- Choose a library in Preferences. Add artist blocks and any extra style tags. Set up a scene in Image settings. You can use the same scene across libraries.
+- Start with Auto. Switch to Explore to try more combinations or Refine to make smaller adjustments to a style you like.
+- Check the estimated cost and press Enter to generate one image. Press L to like it or choose Dislike. If you are unsure, skip it. Skipping does not count as a dislike.
+- Hold Space to compare with the last image you liked. Press R to see the recipe or S to save the image to the local gallery.
 
 **A few ideas to try**
 
 - **One seaside scene, three different moods.** A girl sitting on the beach in pale watercolor could be a page from a travel journal. Bold outlines and bright colors turn it into a summer soda ad. Deep blue and violet brushstrokes give it the feel of an album cover.
-- **Still thinking about that first picture?** You loved the light catching the tips of her hair, but several rounds later you fell for a sunset. Both pictures can go back into the mix. You can also keep one favorite artist in every round and see what happens with different partners.
-- **Build your own style album.** “Makes everything look like an old movie.” “Perfect for fluffy animals.” Save a combination as a block with its preview images. When a new character comes along, you can flip through the pictures and see what suits them.
 
 <table>
   <tr>
@@ -325,7 +320,7 @@ See [FAQ](docs/guide/en/faq.md) for more details.
 | [Prompt translation](docs/guide/en/translation.md) | Assign a model, compare the original and refresh edits |
 | [Prompt blocks](docs/guide/en/blocks.md) | Keep a character, cycle outfits, sample backgrounds and save presets |
 | [Codex Atlas and online galleries](docs/guide/en/codex.md) | Compare artist samples, mix weighted tags and send them to the editor |
-| [Style exploration and selection](docs/guide/en/style-explore.md) | Compare combinations, lock or exclude artists and revisit a generation |
+| [Style exploration](docs/guide/en/style-explore.md) | Compare styles, guide the next image and save your favorites |
 | [Image to image, Vibe and Precise Reference](docs/guide/en/references.md) | Choose a starting image, style, character or outfit and check active inputs |
 | [Inpainting, Director Tools and upscaling](docs/guide/en/image-tools.md) | Mask a region, extend a scene, extract lines and choose an upscaler |
 | [Local Gallery and parameter reuse](docs/guide/en/gallery.md) | Add folders, filter by date or prompt and restore generation settings |

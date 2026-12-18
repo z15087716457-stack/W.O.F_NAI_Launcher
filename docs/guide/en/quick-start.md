@@ -14,7 +14,7 @@ Make two images. The first checks your account and save location. Reuse it for a
 | --- | --- | --- |
 | Windows 10 / 11 x64 | `_Setup.exe` | Recommended. Installs for the current user and creates shortcuts. |
 | Windows 10 / 11 x64 | `_Portable.zip` | Extract to a dedicated folder and run `nai_launcher.exe`. |
-| macOS 13.5+, Apple silicon and Intel | `_macOS_3.0.0_Portable.zip` | Move the app to Applications. Quit and replace it in Finder to update. |
+| macOS 13.5+, Apple silicon and Intel | `_macOS_3.1.0_Portable.zip` | Move the app to Applications. Quit and replace it in Finder to update. |
 
 Upgrading? Follow the [backup steps](faq.md) first. If the OS warns you on launch, check the download source and checksum.
 
