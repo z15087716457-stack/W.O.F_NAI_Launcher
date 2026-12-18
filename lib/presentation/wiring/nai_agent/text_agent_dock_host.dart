@@ -8,6 +8,7 @@ import '../../../core/nai_agent/panel_layout.dart';
 import '../../providers/nai_agent/nai_text_agent_provider.dart';
 import '../../providers/nai_agent/text_scene_forge_session_provider.dart';
 import '../../screens/generation/widgets/resize_handle.dart';
+import '../../ui/kit/ui_scale.dart';
 import '../../widgets/common/drag_preview_divider.dart';
 import '../../widgets/navigation/window_chrome_layout.dart';
 import 'text_agent_wiring.dart';
@@ -99,6 +100,8 @@ class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost>
         .panelWidth;
     final chrome = context
         .dependOnInheritedWidgetOfExactType<WindowChromeScope>();
+    final rawScale = UiScale.factorOf(context);
+    final uiScale = rawScale.isFinite && rawScale > 0 ? rawScale : 1.0;
     final viewport = MediaQuery.sizeOf(context).width;
     final reduced = MediaQuery.disableAnimationsOf(context);
 
@@ -115,8 +118,10 @@ class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost>
       _opened |= expanded;
       final open = _openDock;
       _openDock = null;
-      final shrink = window.closingShrink;
-      _closingDock = !expanded && open != null && shrink != null
+      final shrink = window.closingShrink == null
+          ? null
+          : window.closingShrink! / uiScale;
+      _closingDock = !expanded && open != null && shrink != null && shrink > 0
           ? (target: open.viewport - shrink, shrink: shrink, width: open.width)
           : null;
       if (_closingDock != null) {
@@ -165,12 +170,13 @@ class _TextAgentDockHostState extends ConsumerState<TextAgentDockHost>
             constraints.maxWidth,
             _dragWidth ?? storedWidth,
           );
+          final openingGrowth = window.openingGrowth / uiScale;
           final waitingForSurface =
               _wasNative &&
               expanded &&
-              window.openingGrowth > 0 &&
+              openingGrowth > 0 &&
               _closedWidth > 0 &&
-              constraints.maxWidth < _closedWidth + window.openingGrowth - 2;
+              constraints.maxWidth < _closedWidth + openingGrowth - 2;
           _waitingNativeSurface = waitingForSurface;
           if (expanded && !waitingForSurface) {
             _openDock = (viewport: viewport, width: effectiveWidth);

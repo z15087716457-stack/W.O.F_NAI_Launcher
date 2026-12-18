@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_window_controller.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_text_agent_provider.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_scale.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent/text_agent_dock_host.dart';
 
 class _FakeWindowHost extends NaiAgentWindowHost {
@@ -184,4 +185,78 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'TextAgentDockHost shrinks cleanly under UiScale without sticking',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1200, 800);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final host = _FakeWindowHost(
+        currentBounds: const Rect.fromLTWH(100, 100, 1200, 800),
+        screenWorkArea: const Rect.fromLTWH(0, 0, 2560, 1440),
+      );
+      late NaiAgentWindowController windowController;
+      final container = ProviderContainer(
+        overrides: [
+          naiAgentWindowHostProvider.overrideWithValue(host),
+          textAgentWindowControllerProvider.overrideWith((ref) {
+            windowController = NaiAgentWindowController(
+              host: host,
+              readSettings: () async => AgentSettings(
+                panelExpanded: ref.read(textAgentDockExpandedProvider),
+                panelWidth: 520,
+              ),
+              saveExpanded: (expanded) async {
+                ref.read(textAgentDockExpandedProvider.notifier).state =
+                    expanded;
+              },
+              readUiScale: () => 1.25,
+            );
+            return windowController;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: UiScale(
+              scale: 1.25,
+              child: Scaffold(
+                body: TextAgentDockHost(
+                  child: SizedBox.expand(key: Key('scaled-text-page')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(() => windowController.open());
+      expect(host.currentBounds.width, closeTo(1200 + 528 * 1.25, 0.01));
+      tester.view.physicalSize = host.currentBounds.size;
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byKey(const Key('text-agent-reveal'))).width,
+        closeTo(528, 0.01),
+      );
+
+      // Move window while expanded; closing must keep new position and restore width.
+      host.currentBounds = host.currentBounds.shift(const Offset(-40, 20));
+      final movedTopLeft = host.currentBounds.topLeft;
+      await tester.runAsync(() => windowController.close());
+      expect(host.currentBounds.topLeft, movedTopLeft);
+      expect(host.currentBounds.width, 1200);
+      tester.view.physicalSize = host.currentBounds.size;
+      await tester.pump();
+      expect(
+        tester.getSize(find.byKey(const Key('text-agent-reveal'))).width,
+        0,
+      );
+    },
+  );
 }

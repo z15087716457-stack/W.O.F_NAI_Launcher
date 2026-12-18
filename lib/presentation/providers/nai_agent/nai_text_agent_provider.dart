@@ -12,6 +12,7 @@ import '../../../data/services/nai_agent/agent_workspace_store.dart';
 import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../text_studio/text_scene_forge_service.dart';
 import '../text_studio/text_studio_provider.dart';
+import '../ui_scale_provider.dart';
 import 'nai_agent_questions.dart';
 import 'nai_agent_session_provider.dart';
 import 'nai_agent_window_controller.dart';
@@ -66,6 +67,7 @@ final textAgentWindowControllerProvider =
         saveExpanded: (expanded) async {
           ref.read(textAgentDockExpandedProvider.notifier).state = expanded;
         },
+        readUiScale: () => ref.read(uiScaleProvider),
       ),
     );
 

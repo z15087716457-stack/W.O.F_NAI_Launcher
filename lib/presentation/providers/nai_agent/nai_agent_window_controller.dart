@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
+import '../ui_scale_provider.dart';
 import 'nai_agent_workspace_provider.dart';
 
 abstract class NaiAgentWindowHost {
@@ -20,6 +21,7 @@ abstract class NaiAgentWindowHost {
 
   Future<void> cancelReveal() async {}
   void watch(VoidCallback onChanged) {}
+  void unwatch(VoidCallback onChanged) => stopWatching();
   void stopWatching() {}
 }
 
@@ -27,7 +29,7 @@ class NaiAgentDesktopWindowHost extends NaiAgentWindowHost with WindowListener {
   NaiAgentDesktopWindowHost({double Function()? readPixelRatio})
     : _readPixelRatio = readPixelRatio ?? windowManager.getDevicePixelRatio;
   final double Function() _readPixelRatio;
-  VoidCallback? _onChanged;
+  final Set<VoidCallback> _listeners = <VoidCallback>{};
   @override
   Future<Rect> bounds() => windowManager.getBounds();
   @override
@@ -97,26 +99,40 @@ class NaiAgentDesktopWindowHost extends NaiAgentWindowHost with WindowListener {
 
   @override
   void watch(VoidCallback onChanged) {
-    _onChanged = onChanged;
-    windowManager.addListener(this);
+    final wasEmpty = _listeners.isEmpty;
+    _listeners.add(onChanged);
+    if (wasEmpty) windowManager.addListener(this);
+  }
+
+  @override
+  void unwatch(VoidCallback onChanged) {
+    if (!_listeners.remove(onChanged)) return;
+    if (_listeners.isEmpty) windowManager.removeListener(this);
   }
 
   @override
   void stopWatching() {
+    if (_listeners.isEmpty) return;
+    _listeners.clear();
     windowManager.removeListener(this);
-    _onChanged = null;
+  }
+
+  void _notifyChanged() {
+    for (final listener in List<VoidCallback>.of(_listeners)) {
+      listener();
+    }
   }
 
   @override
-  void onWindowResize() => _onChanged?.call();
+  void onWindowResize() => _notifyChanged();
   @override
-  void onWindowMove() => _onChanged?.call();
+  void onWindowMove() => _notifyChanged();
   @override
-  void onWindowMaximize() => _onChanged?.call();
+  void onWindowMaximize() => _notifyChanged();
   @override
-  void onWindowEnterFullScreen() => _onChanged?.call();
+  void onWindowEnterFullScreen() => _notifyChanged();
   @override
-  void onWindowDocked() => _onChanged?.call();
+  void onWindowDocked() => _notifyChanged();
 }
 
 class NaiAgentWindowController extends ChangeNotifier {
@@ -124,30 +140,38 @@ class NaiAgentWindowController extends ChangeNotifier {
     required this.host,
     required this.readSettings,
     required this.saveExpanded,
+    this.readUiScale,
   }) {
     host?.watch(_windowChanged);
   }
   final NaiAgentWindowHost? host;
   final Future<AgentSettings> Function() readSettings;
   final Future<void> Function(bool expanded) saveExpanded;
+  final double Function()? readUiScale;
   Future<void> _pending = Future.value();
-  Rect? _original, _expected;
+  Size? _originalSize, _expectedSize;
   bool _docked = false, _applying = false, _disposed = false;
   bool _nativeReveal = false;
   bool? _presentationExpanded;
   double _openingGrowth = 0;
   double? _closingShrink;
   // Layout remains docked after manual movement, resizing and maximization.
-  // Ownership below controls automatic restoration only.
+  // Size ownership below controls automatic width restoration while preserving
+  // any manual window repositioning.
   bool get docked => _docked;
   bool get nativeReveal => _nativeReveal;
   bool? get presentationExpanded => _presentationExpanded;
   double get openingGrowth => _openingGrowth;
   // The Flutter view can receive its new metrics after setBounds replies.
   double? get closingShrink => _closingShrink;
-  double get addedWidth => _original == null || _expected == null
+  double get addedWidth => _originalSize == null || _expectedSize == null
       ? 0
-      : _expected!.width - _original!.width;
+      : _expectedSize!.width - _originalSize!.width;
+
+  double _uiScale() {
+    final scale = readUiScale?.call() ?? 1.0;
+    return scale.isFinite && scale > 0 ? scale : 1.0;
+  }
 
   Future<void> _serial(Future<void> Function() action) {
     final task = _pending.then((_) async {
@@ -177,15 +201,23 @@ class NaiAgentWindowController extends ChangeNotifier {
       (a.top - b.top).abs() <= 1 &&
       (a.width - b.width).abs() <= 1 &&
       (a.height - b.height).abs() <= 1;
+  bool _sameSize(Rect rect, Size size) =>
+      (rect.width - size.width).abs() <= 1 &&
+      (rect.height - size.height).abs() <= 1;
   bool _valid(Rect rect) =>
       [rect.left, rect.top, rect.width, rect.height].every((v) => v.isFinite) &&
       rect.width > 0 &&
       rect.height > 0;
-  Future<bool> _ownsBounds() async =>
-      _expected != null &&
-      host != null &&
-      !await host!.locked() &&
-      _near(await host!.bounds(), _expected!);
+  Future<Rect?> _ownedBounds() async {
+    final expected = _expectedSize;
+    if (expected == null || host == null) return null;
+    if (await host!.locked()) return null;
+    final current = await host!.bounds();
+    if (!_valid(current) || !_sameSize(current, expected)) return null;
+    return current;
+  }
+
+  Future<bool> _ownsSize() async => await _ownedBounds() != null;
 
   Future<({Rect original, Rect target})?> _growth(double width) async {
     if (host == null || _disposed || !width.isFinite) return null;
@@ -205,10 +237,8 @@ class NaiAgentWindowController extends ChangeNotifier {
         return overlap(b).compareTo(overlap(a));
       });
       if (areas.isEmpty || !areas.first.contains(current.center)) return null;
-      final extra = (areas.first.right - 8 - current.right).clamp(
-        0.0,
-        width.clamp(320.0, 1280.0) + 8,
-      );
+      final desired = (width.clamp(320.0, 1280.0) + 8) * _uiScale();
+      final extra = (areas.first.right - 8 - current.right).clamp(0.0, desired);
       if (extra < 80 ||
           _disposed ||
           !(_near(await host!.bounds(), current)) ||
@@ -235,7 +265,7 @@ class NaiAgentWindowController extends ChangeNotifier {
     if (_disposed) return;
     final plan = expanded ? await _growth(width) : null;
     if (_disposed) return;
-    final restore = !expanded && await _ownsBounds();
+    final restore = !expanded && await _ownsSize();
     _nativeReveal = plan != null || restore;
     _openingGrowth = plan == null ? 0 : plan.target.width - plan.original.width;
     _closingShrink = restore ? addedWidth : null;
@@ -255,18 +285,32 @@ class NaiAgentWindowController extends ChangeNotifier {
         _applying = true;
         final completed = await host!.reveal(plan.original, plan.target);
         final actual = await host!.bounds();
-        if (!_disposed && completed && _near(actual, plan.target)) {
-          _original = plan.original;
-          _expected = actual;
+        final grown =
+            !_disposed &&
+            completed &&
+            _valid(actual) &&
+            !await host!.locked() &&
+            (actual.height - plan.original.height).abs() <= 1 &&
+            actual.width > plan.original.width + 1 &&
+            actual.width <= plan.target.width + 2;
+        if (grown) {
+          _originalSize = plan.original.size;
+          _expectedSize = actual.size;
         } else {
           _forgetOwnership();
         }
       } else if (restore) {
-        if (await _ownsBounds() && !_disposed) {
-          final original = _original!;
+        final current = await _ownedBounds();
+        if (current != null && !_disposed && _originalSize != null) {
+          final restored = Rect.fromLTWH(
+            current.left,
+            current.top,
+            _originalSize!.width,
+            _originalSize!.height,
+          );
           _applying = true;
-          await host!.setBounds(original);
-          if (!_near(await host!.bounds(), original)) _closingShrink = null;
+          await host!.setBounds(restored);
+          if (!_near(await host!.bounds(), restored)) _closingShrink = null;
           _forgetOwnership();
         } else {
           _closingShrink = null;
@@ -293,14 +337,14 @@ class NaiAgentWindowController extends ChangeNotifier {
   }
 
   void _forgetOwnership() {
-    _original = _expected = null;
+    _originalSize = _expectedSize = null;
   }
 
   void _windowChanged() {
-    if (_applying || _expected == null || _disposed) return;
+    if (_applying || _expectedSize == null || _disposed) return;
     unawaited(
       _serial(() async {
-        if (_expected != null && !await _ownsBounds()) _forgetOwnership();
+        if (_expectedSize != null && !await _ownsSize()) _forgetOwnership();
       }).catchError((Object _) => _forgetOwnership()),
     );
   }
@@ -308,7 +352,7 @@ class NaiAgentWindowController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    host?.stopWatching();
+    host?.unwatch(_windowChanged);
     unawaited(host?.cancelReveal().catchError((Object _) {}) ?? Future.value());
     super.dispose();
   }
@@ -330,5 +374,6 @@ final naiAgentWindowControllerProvider =
         saveExpanded: (expanded) => ref
             .read(naiAgentControllerProvider)
             .updateSettings({'panelExpanded': expanded}),
+        readUiScale: () => ref.read(uiScaleProvider),
       ),
     );

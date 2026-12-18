@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_window_controller.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_provider.dart';
+import 'package:nai_launcher/presentation/providers/ui_scale_provider.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_scale.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent_generation_host.dart';
 
 import 'nai_agent/agent_wiring_harness.dart';
@@ -48,23 +50,34 @@ void main() {
   late _NativeWindow native;
   late NaiAgentWindowController controller;
 
-  Future<void> open(WidgetTester tester, {double workAreaRight = 1920}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    double workAreaRight = 1920,
+    double uiScale = 1.0,
+  }) async {
     addTearDown(tester.view.reset);
     native = _NativeWindow(workAreaRight);
     harness = AgentWiringHarness();
     await tester.runAsync(
       () => harness.init(
-        overrides: [naiAgentWindowHostProvider.overrideWithValue(native)],
+        overrides: [
+          naiAgentWindowHostProvider.overrideWithValue(native),
+          if (uiScale != 1.0)
+            uiScaleProvider.overrideWith(() => _FixedUiScale(uiScale)),
+        ],
       ),
     );
     controller = harness.container.read(naiAgentWindowControllerProvider);
+    const hostChild = NaiAgentIntegrationScope(
+      child: NaiAgentGenerationHost(child: SizedBox.expand(key: _page)),
+    );
     await harness.pump(
       tester,
       width: 1000,
       height: 700,
-      child: const NaiAgentIntegrationScope(
-        child: NaiAgentGenerationHost(child: SizedBox.expand(key: _page)),
-      ),
+      child: uiScale == 1.0
+          ? hostChild
+          : UiScale(scale: uiScale, child: hostChild),
     );
     await tester.runAsync(controller.toggle);
     harness.container
@@ -72,8 +85,11 @@ void main() {
         .replace(harness.c.settings);
     tester.view.physicalSize = Size(native.rect.width, 700);
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byKey(_page)).width, native.rect.width - 528);
-    expect(tester.getSize(find.byKey(_dock)).width, 528);
+    expect(
+      tester.getSize(find.byKey(_page)).width,
+      closeTo(native.rect.width / uiScale - 528, 0.01),
+    );
+    expect(tester.getSize(find.byKey(_dock)).width, closeTo(528, 0.01));
   }
 
   // Publish the preference while leaving the native resize reply pending.
@@ -159,4 +175,30 @@ void main() {
     expect(tester.getSize(find.byKey(_page)).width, 1528);
     expect(tester.getSize(find.byKey(_dock)).width, 0);
   });
+
+  testWidgets(
+    'native close under UiScale clears dock cleanly without sticking',
+    (tester) async {
+      await open(tester, workAreaRight: 2200, uiScale: 1.25);
+      final page = find.byKey(_page);
+      final dock = find.byKey(_dock);
+      expect(native.rect.width, 1660);
+      expect(tester.getSize(page).width, closeTo(800, 0.01));
+      expect(tester.getSize(dock).width, closeTo(528, 0.01));
+
+      final finish = await startClosing(tester);
+      await finish();
+      tester.view.physicalSize = const Size(1000, 700);
+      await tester.pump();
+      expect(tester.getSize(page).width, closeTo(800, 0.01));
+      expect(tester.getSize(dock).width, 0);
+    },
+  );
+}
+
+class _FixedUiScale extends UiScaleController {
+  _FixedUiScale(this.fixed);
+  final double fixed;
+  @override
+  double build() => fixed;
 }

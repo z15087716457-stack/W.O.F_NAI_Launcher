@@ -10,6 +10,7 @@ class _Window extends NaiAgentWindowHost {
   bool isLocked = false, failSet = false;
   VoidCallback? onChanged;
   Completer<Rect>? delayedBounds;
+  Future<bool> Function(Rect original, Rect target)? onReveal;
   final writes = <Rect>[];
   @override
   Future<Rect> bounds() async =>
@@ -25,6 +26,10 @@ class _Window extends NaiAgentWindowHost {
     rect = value;
     onChanged?.call();
   }
+
+  @override
+  Future<bool> reveal(Rect original, Rect target) =>
+      onReveal?.call(original, target) ?? super.reveal(original, target);
 
   @override
   void watch(VoidCallback onChanged) => this.onChanged = onChanged;
@@ -136,14 +141,27 @@ void main() {
     expect(controller.docked, isFalse);
   });
 
-  test('manual movement is not overwritten by restoring old bounds', () async {
-    await controller.toggle();
-    window.rect = window.rect.shift(const Offset(35, 20));
-    final moved = window.rect;
-    await controller.close();
-    expect(window.rect, moved);
-    expect(window.writes, hasLength(1));
-  });
+  test(
+    'manual movement keeps the new position while restoring original width',
+    () async {
+      final original = window.rect;
+      await controller.toggle();
+      window.rect = window.rect.shift(const Offset(35, 20));
+      final moved = window.rect;
+      await controller.close();
+      expect(window.rect.topLeft, moved.topLeft);
+      expect(window.rect.size, original.size);
+      expect(window.writes, hasLength(2));
+
+      // Reopening after moving and closing must not stack window width.
+      await controller.toggle();
+      expect(window.rect.topLeft, moved.topLeft);
+      expect(window.rect.width, original.width + 528);
+      await controller.close();
+      expect(window.rect.topLeft, moved.topLeft);
+      expect(window.rect.size, original.size);
+    },
+  );
 
   test('maximizing while expanded discards the automatic restore', () async {
     await controller.toggle();
@@ -179,18 +197,21 @@ void main() {
   );
 
   test(
-    'manual movement drops restoration ownership and preserves docking',
+    'manual movement retains width restoration ownership and preserves docking',
     () async {
+      final original = window.rect;
       await controller.toggle();
       window.rect = window.rect.shift(const Offset(25, 0));
       window.onChanged?.call();
       await pumpEventQueue();
-      expect(controller.addedWidth, 0);
+      expect(controller.addedWidth, 528);
       expect(controller.docked, isTrue);
       expect(settings.panelExpanded, isTrue);
       final manual = window.rect;
       await controller.close();
-      expect(window.rect, manual);
+      expect(window.rect.topLeft, manual.topLeft);
+      expect(window.rect.size, original.size);
+      expect(controller.addedWidth, 0);
     },
   );
 
@@ -385,4 +406,88 @@ void main() {
       expect(window.writes, hasLength(2));
     },
   );
+
+  test(
+    'completed reveal with slight width variance still restores original width',
+    () async {
+      final original = window.rect;
+      window.onReveal = (_, target) async {
+        window.rect = Rect.fromLTWH(
+          target.left,
+          target.top,
+          target.width - 3,
+          target.height,
+        );
+        return true;
+      };
+      await controller.open();
+      expect(controller.addedWidth, 525);
+      await controller.close();
+      expect(window.rect, original);
+    },
+  );
+
+  test('cancelled reveal drops automatic restoration ownership', () async {
+    window.onReveal = (_, target) async {
+      window.rect = Rect.fromLTWH(
+        target.left,
+        target.top,
+        target.width - 100,
+        target.height,
+      );
+      return false;
+    };
+    await controller.open();
+    expect(controller.addedWidth, 0);
+    final partial = window.rect;
+    await controller.close();
+    expect(window.rect, partial);
+  });
+
+  test(
+    'uiScale scales native growth and restores original width cleanly',
+    () async {
+      controller.dispose();
+      controller = NaiAgentWindowController(
+        host: window,
+        readSettings: () async => settings,
+        saveExpanded: (expanded) async {
+          settings = AgentSettings.fromJson({
+            ...settings.toJson(),
+            'panelExpanded': expanded,
+          });
+        },
+        readUiScale: () => 1.25,
+      );
+      final original = window.rect;
+      await controller.open();
+      expect(controller.addedWidth, 660);
+      expect(window.rect.width, original.width + 660);
+      await controller.close();
+      expect(window.rect, original);
+    },
+  );
+
+  test('shared desktop host supports multiple independent watchers', () {
+    final adapter = NaiAgentDesktopWindowHost(readPixelRatio: () => 1.0);
+    var first = 0;
+    var second = 0;
+    void onFirst() => first++;
+    void onSecond() => second++;
+    adapter.watch(onFirst);
+    adapter.watch(onSecond);
+    adapter.onWindowResize();
+    expect(first, 1);
+    expect(second, 1);
+
+    adapter.unwatch(onSecond);
+    adapter.onWindowMove();
+    expect(first, 2);
+    expect(second, 1);
+
+    adapter.unwatch(onFirst);
+    adapter.onWindowMaximize();
+    expect(first, 2);
+    expect(second, 1);
+  });
 }
