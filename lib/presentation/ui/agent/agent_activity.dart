@@ -51,13 +51,20 @@ AgentActivityKind agentActivityKind(String tool) => switch (tool) {
   'codemode' ||
   'code_mode' ||
   'agent_manage' => AgentActivityKind.run,
-  'image_read' || 'image_tool' => AgentActivityKind.image,
+  'image_read' ||
+  'image_tool' ||
+  'image_local' ||
+  'image_cloud' => AgentActivityKind.image,
   'prompt_set' ||
   'prompt_update' ||
   'block_manage' ||
+  'block_library' ||
+  'block_organize' ||
   'settings_update' ||
   'explore_manage' ||
   'gallery_manage' ||
+  'gallery_files' ||
+  'gallery_collections' ||
   'reference_manage' ||
   'novel_index_write' ||
   'novel_index_patch' ||

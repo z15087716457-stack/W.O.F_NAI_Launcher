@@ -45,7 +45,12 @@ AgentToggleBadge agentRuntimeBadge(AgentChatRuntime runtime) {
       );
       final args = tool['args'] as Map?;
       return name == 'generation_run' ||
-          (name == 'image_generate' && args?['action'] == 'run');
+          (const {
+                'image_generate',
+                'image_cloud',
+                'image_tool',
+              }.contains(name) &&
+              args?['action'] == 'run');
     });
     return generating ? AgentToggleBadge.generating : AgentToggleBadge.tool;
   }

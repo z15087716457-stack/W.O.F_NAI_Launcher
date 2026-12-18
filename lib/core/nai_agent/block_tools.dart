@@ -3,6 +3,8 @@ import '../constants/api_constants.dart';
 import '../utils/prompt_block_thumbnails.dart';
 import 'package:crypto/crypto.dart';
 import '../../data/models/prompt_block/prompt_block.dart';
+import '../../data/models/prompt_block/prompt_block_folder.dart';
+import '../../data/models/prompt_block/prompt_block_collection.dart';
 import '../../data/repositories/prompt_block_repository.dart';
 import '../krita/bridge_draft_guard.dart';
 import 'agent_tool.dart';
@@ -285,6 +287,7 @@ Map<String, dynamic> validateNaiAgentBlockChanges(
 Map<String, dynamic> naiAgentBlockResult(
   PromptBlock block, {
   bool full = false,
+  bool includeText = false,
 }) => {
   if (full)
     ...block.toJson()
@@ -296,10 +299,14 @@ Map<String, dynamic> naiAgentBlockResult(
     'isArchived': block.isArchived,
     'color': block.color,
     'appearance': block.appearance,
-    'content_preview': block.content.substring(
-      0,
-      block.content.length.clamp(0, 180),
-    ),
+    if (includeText) ...{
+      'content': block.content,
+      'negativeContent': block.negativeContent,
+    } else
+      'content_preview': block.content.substring(
+        0,
+        block.content.length.clamp(0, 180),
+      ),
     'content_length': block.content.length,
     'has_negative': block.negativeContent.isNotEmpty,
     'tags': block.tags.map((tag) => tag.toJson()).toList(),
@@ -308,6 +315,7 @@ Map<String, dynamic> naiAgentBlockResult(
 };
 
 const naiAgentBlockInstanceActions = {
+  'text_replace',
   'insert',
   'instance_update',
   'instance_create',
@@ -367,9 +375,102 @@ class NaiAgentBlockTools {
     cancellation.check();
     final library = await readLibrary();
     cancellation.check();
+    final include = params['include'] ?? const [];
+    if (include is! List ||
+        include.any((key) => key != 'text') ||
+        params['kind'] == 'tree' && include.isNotEmpty) {
+      throw const NaiAgentToolError(
+        'invalid_query',
+        'Only include ["text"] on block lists or items',
+      );
+    }
+    final action = params['for_action'];
+    if (action != null &&
+        (params['kind'] != 'tree' ||
+            action is! String ||
+            !(action.contains('.')
+                ? action.startsWith('block_organize.') &&
+                      action.split('.').length == 2
+                : true) ||
+            !naiAgentBlockOrganizationActions.contains(
+              action.split('.').last,
+            ))) {
+      throw const NaiAgentToolError(
+        'invalid_action',
+        'Use kind=tree and a block_organize action',
+      );
+    }
     if (params['kind'] == 'tree') {
+      final version = naiAgentBlockLibraryVersion(library);
+      final selected = (action as String?)?.split('.').last;
+      if (selected != null && selected.endsWith('_reorder')) {
+        final isCollection = selected == 'collection_reorder';
+        final parent = isCollection
+            ? params['collection_id']
+            : params['folder_id'];
+        if ((isCollection
+                ? params.containsKey('folder_id')
+                : params.containsKey('collection_id')) ||
+            parent != null &&
+                (parent is! String ||
+                    (isCollection
+                        ? library.getCollection(parent)?.isFolder != true
+                        : library.getFolder(parent) == null))) {
+          throw const NaiAgentToolError(
+            'invalid_parent',
+            'Supply a valid parent folder_id or collection_id for this order',
+          );
+        }
+        final (key, siblings) = switch (selected) {
+          'folder_reorder' => (
+            'folders',
+            [
+              for (final f in library.folders.childrenOf(parent as String?))
+                {'id': f.id, 'name': f.name},
+            ],
+          ),
+          'collection_reorder' => (
+            'collections',
+            [
+              for (final f in library.collections.childrenOf(parent as String?))
+                {'id': f.id, 'name': f.name},
+            ],
+          ),
+          _ => (
+            'blocks',
+            [
+              for (final f in library.blocks.childrenOf(parent as String?))
+                {'id': f.id, 'title': f.title},
+            ],
+          ),
+        };
+        return naiAgentTextResult({
+          'library_version': version,
+          key: siblings,
+          'usage': {
+            'action': selected,
+            'parent_id': parent,
+            'ordered_ids': [for (final f in siblings) f['id']],
+            'expected_library_version': version,
+            'hint':
+                'Current order. Submit every sibling exactly once, in the desired order.',
+          },
+        });
+      }
       return naiAgentTextResult({
-        'library_version': naiAgentBlockLibraryVersion(library),
+        'library_version': version,
+        if (selected != null)
+          'usage': {
+            'action': selected,
+            'expected_library_version': version,
+            'required': switch (selected) {
+              'collection_add' || 'collection_remove' => ['id', 'block_id'],
+              'folder_create' || 'collection_create' => ['changes.name'],
+              'folder_update' || 'collection_update' => ['id', 'changes'],
+              'folder_move' || 'collection_move' => ['id', 'parent_id'],
+              _ => ['id'],
+            },
+          },
         'folders': library.folders.map((e) => e.toJson()).toList(),
         'collections': library.collections.map((e) => e.toJson()).toList(),
       });
@@ -464,7 +565,10 @@ class NaiAgentBlockTools {
       'blocks': blocks
           .skip(offset)
           .take(limit)
-          .map((b) => naiAgentBlockResult(b))
+          .map(
+            (b) =>
+                naiAgentBlockResult(b, includeText: include.contains('text')),
+          )
           .toList(),
       'total': blocks.length,
       'next_offset': offset + limit < blocks.length ? offset + limit : null,

@@ -1830,8 +1830,7 @@ List<_Seg> _segments(List<AgentBlock> blocks) {
             } else {
               out.add(_OutSeg(_ReadGroup(st)));
             }
-          } else if (st.tool == 'gallery_manage' ||
-              st.tool == 'gallery_query' ||
+          } else if (st.tool.startsWith('gallery_') ||
               st.tool.startsWith('novel_')) {
             final items = proc().items;
             final group = items.lastOrNull;
@@ -2954,7 +2953,9 @@ String agentToolLabel(AppLocalizations l, String tool) => switch (tool) {
   'wiki_query' => l.ag_tool_wiki_query,
   'tag_query' => l.ag_tool_tag_query,
   'block_query' => l.ag_tool_block_query,
-  'block_manage' => l.ag_tool_block_manage,
+  'block_manage' ||
+  'block_library' ||
+  'block_organize' => l.ag_tool_block_manage,
   'settings_read' => l.ag_tool_settings_read,
   'settings_update' => l.ag_tool_settings_update,
   'explore_manage' => l.ag_tool_explore_manage,
@@ -2963,10 +2964,12 @@ String agentToolLabel(AppLocalizations l, String tool) => switch (tool) {
   'generation_cancel' => l.ag_tool_generation_cancel,
   'gallery_query' => l.ag_tool_gallery_query,
   'online_gallery' => l.navShell_page_onlineGallery,
-  'gallery_manage' => l.ag_tool_gallery_manage,
+  'gallery_manage' ||
+  'gallery_files' ||
+  'gallery_collections' => l.ag_tool_gallery_manage,
   'reference_manage' => l.ag_tool_reference_manage,
   'reference_library' => l.ag_tool_reference_library,
-  'image_tool' => l.ag_tool_image_tool,
+  'image_tool' || 'image_local' || 'image_cloud' => l.ag_tool_image_tool,
   'image_generate' => l.ag_tool_image_generate,
   'studio_search' => l.ag_tool_studio_search,
   'ask_user' => l.ag_tool_ask_user,

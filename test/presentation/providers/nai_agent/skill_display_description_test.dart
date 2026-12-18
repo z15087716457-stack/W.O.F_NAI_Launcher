@@ -34,11 +34,11 @@ void main() {
     expect(skill('unknown', 'builtin').displayDescription(zh), 'SKILL.md text');
   });
 
-  test('English summaries mirror the shipped SKILL.md descriptions', () {
-    final en = lookupAppLocalizations(const Locale('en'));
+  test('Chinese summaries mirror the shipped SKILL.md descriptions', () {
+    final zh = lookupAppLocalizations(const Locale('zh'));
     for (final (name, text) in [
-      ('nai-prompt', en.set_agSkillDescNaiPrompt),
-      ('nai-studio', en.set_agSkillDescNaiStudio),
+      ('nai-prompt', zh.set_agSkillDescNaiPrompt),
+      ('nai-studio', zh.set_agSkillDescNaiStudio),
     ]) {
       final file = 'tool/nai_agent/skills/$name/SKILL.md';
       final line = RegExp(
@@ -48,4 +48,28 @@ void main() {
       expect(text, line, reason: file);
     }
   });
+
+  test(
+    'all supported bridge guides use active keys and current capabilities',
+    () {
+      for (final locale in [
+        const Locale('en'),
+        const Locale('zh'),
+        const Locale('zh', 'TW'),
+        const Locale('ja'),
+        const Locale('ko'),
+      ]) {
+        final text = lookupAppLocalizations(locale);
+        final guide = text.bridge_guide('launch-client');
+        expect(guide, contains('studio_skills'));
+        expect(guide, contains('launch-client'));
+        expect(guide, isNot(contains('builtin/')));
+        expect(
+          text.set_agSkillDescNaiStudio,
+          isNot(matches(RegExp('画风探索|畫風探索|style exploration'))),
+        );
+        expect(text.set_agSkillDescNaiPrompt, contains('NovelAI'));
+      }
+    },
+  );
 }

@@ -857,6 +857,7 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
 
   Future<PromptBlock?> saveTempAsNewBlock(
     String marker, {
+    int? occurrence,
     String? title,
     String? folderId,
     String? color,
@@ -884,6 +885,15 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
         .read(promptBlockLibraryNotifierProvider)
         .valueOrNull
         ?.blockById(local!.blockId);
+    final originalTexts = {
+      if (occurrence != null)
+        for (final member in bundle.members)
+          member.scope:
+              (member.scope == arg
+                      ? state.document
+                      : ref.read(pillWorkspaceProvider(member.scope)).document)
+                  .text,
+    };
     final created = await ref
         .read(promptBlockLibraryNotifierProvider.notifier)
         .createBlock(
@@ -914,14 +924,31 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
               .instances[member.marker] ==
           member.instance,
     );
-    if (unchanged) {
-      for (final member in bundle.members) {
+    if (unchanged &&
+        originalTexts.entries.every(
+          (entry) =>
+              (entry.key == arg
+                      ? state.document
+                      : ref.read(pillWorkspaceProvider(entry.key)).document)
+                  .text ==
+              entry.value,
+        )) {
+      // Split only after admission. A failed write must leave both lanes intact.
+      final selected = occurrence == null
+          ? bundle
+          : readPromptBlockInstanceBundleWithReader(
+              ref.read,
+              arg,
+              isolateMarkerOccurrence(marker, occurrence: occurrence),
+              localDocument: state.document,
+            );
+      for (final member in selected.members) {
         final notifier = member.scope == arg
             ? this
             : ref.read(pillWorkspaceProvider(member.scope).notifier);
         notifier._replaceTemp(member.marker, blockId: created.id);
       }
-      _syncBundle(bundle);
+      _syncBundle(selected);
     }
     return created;
   }

@@ -194,6 +194,10 @@ NaiAgentBlockTools bindNaiAgentBlocks(
   ) {
     final scope = _scope(params, draft);
     final doc = _document(draft, scope);
+    if (params['action'] == 'text_replace') {
+      _replaceText(params, doc);
+      return;
+    }
     if (params['action'] == 'instance_create' ||
         params['action'] == 'instance_convert') {
       _inlinePlan(params, doc);
@@ -212,10 +216,36 @@ NaiAgentBlockTools bindNaiAgentBlocks(
       );
     }
     _validateExisting(params, instance);
+    final count = doc.text.split(marker).length - 1;
+    if (count > 1 && params['occurrence'] == null) {
+      throw NaiAgentToolError(
+        'occurrence_required',
+        'Specify the zero-based occurrence for a repeated marker',
+        {'matches': count},
+      );
+    }
+    // A missing peer would cause native bundle editing to clamp the position.
+    if (instance.bundleId != null) {
+      for (final peer in _affectedScopes(
+        params,
+        draft,
+        scope,
+      ).where((s) => s != scope)) {
+        final other = _document(draft, peer);
+        for (final entry in other.instances.entries.where(
+          (e) => e.value.bundleId == instance.bundleId,
+        )) {
+          if (other.text.split(entry.key).length - 1 != count) {
+            throw const NaiAgentToolError(
+              'ambiguous_bundle',
+              'Paired positions do not align. Check both lanes before editing.',
+            );
+          }
+        }
+      }
+    }
     final occurrence = params['occurrence'] ?? 0;
-    if (occurrence is! int ||
-        occurrence < 0 ||
-        occurrence >= doc.text.split(marker).length - 1) {
+    if (occurrence is! int || occurrence < 0 || occurrence >= count) {
       throw const NaiAgentToolError(
         'invalid_instance',
         'occurrence is a zero-based occurrence of marker',
@@ -305,6 +335,7 @@ NaiAgentBlockTools bindNaiAgentBlocks(
           .read(pillWorkspaceProvider(scope).notifier)
           .saveTempAsNewBlock(
             params['marker'] as String,
+            occurrence: params['occurrence'] as int? ?? 0,
             title: changes['title'] as String?,
             folderId: changes['folderId'] as String?,
             color: changes['color'] as String?,
@@ -356,7 +387,12 @@ NaiAgentBlockTools bindNaiAgentBlocks(
       String? createdMarker;
       List<String>? convertedMarkers;
       void edit() {
-        if (params['action'] == 'instance_create' ||
+        if (params['action'] == 'text_replace') {
+          final provider = pillWorkspaceProvider(scope);
+          ref
+              .read(provider.notifier)
+              .setText(_replaceText(params, ref.read(provider).document));
+        } else if (params['action'] == 'instance_create' ||
             params['action'] == 'instance_convert') {
           final markers = _applyInline(
             ref,
@@ -401,7 +437,11 @@ NaiAgentBlockTools bindNaiAgentBlocks(
           );
         } else {
           final lane = ref.read(pillWorkspaceProvider(scope).notifier);
-          var marker = params['marker'] as String;
+          var marker = lane.isolateMarkerOccurrence(
+            params['marker'] as String,
+            occurrence: params['occurrence'] as int? ?? 0,
+          );
+          createdMarker = marker;
           final changes = _instanceChanges(
             params['instance'],
             optional: params['translation'] != null,
@@ -434,7 +474,6 @@ NaiAgentBlockTools bindNaiAgentBlocks(
               marker,
               changes['content'] as String? ?? positiveContent,
               changes['negative_content'] as String?,
-              occurrence: params['occurrence'] as int? ?? 0,
               editedBy: 'agent',
               title: changes['title'] as String?,
               color: changes['color'] as String?,
@@ -445,10 +484,6 @@ NaiAgentBlockTools bindNaiAgentBlocks(
             );
           }
           if (params['translation'] != null) {
-            marker = lane.isolateMarkerOccurrence(
-              marker,
-              occurrence: params['occurrence'] as int? ?? 0,
-            );
             final original = ref
                 .read(pillWorkspaceProvider(scope))
                 .document

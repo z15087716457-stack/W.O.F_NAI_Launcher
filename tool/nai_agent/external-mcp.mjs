@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { createInterface } from 'node:readline';
 import { readFile, writeFile } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { studioTools } from './lib/studio-tools.mjs';
-import { domainTools } from './lib/domain-tools.mjs';
+import { domainTools, enabledStudioTool } from './lib/domain-tools.mjs';
 import { gameDesignerTools } from './lib/game-tools.mjs';
 import { novelWriterToolDefinitions } from './lib/writing-schemas.mjs';
 import { readStudioGuide, studioGuides, studioEntrypoints } from './lib/studio-guide.mjs';
@@ -84,7 +84,7 @@ function externalTools(scope) {
       parameters.properties.action.enum = actions.filter(a => a !== 'run');
       delete parameters.properties.quote_id;
       return { ...t, parameters, description: t.description
-        .replace(/ (?:run uses|Cloud actions require|Review price and balance before run)[^.]+\./, ' Start generation manually in Studio.') };
+        .replace(/ Review price and balance before run[^.]+\./, ' Start generation manually in Studio.') };
     });
 }
 const definitions = externalTools(project?.scope);
@@ -92,11 +92,18 @@ const tools = [
   { name: 'studio_session', description: 'Start a logical Studio task (open), resume by session_id, inspect status, or end. Use summary for the user request, not hidden reasoning. The external host owns model inference. Start a new task after manually closing its panel if auto-reveal is wanted again.',
     inputSchema: { type: 'object', properties: { action: { type: 'string', enum: ['open','resume','status','end'] },
       session_id: { type: 'string' }, workspace_id: { type: 'string' }, summary: { type: 'string' } }, required: ['action'] } },
-  ...(imageAccess ? [{ name: 'studio_skills', description: 'List enabled Studio skills with auto/manual mode, or read SKILL.md / a skill-relative reference. The host decides when to adopt each skill. Read the relevant skill before using the image workspace.',
+  ...(imageAccess ? [{ name: 'studio_skills', description: 'List enabled Studio skills with auto/manual mode, or read SKILL.md / a skill-relative reference. Use the returned keys for relevant auto skills and explicitly requested manual skills.',
     inputSchema: { type: 'object', properties: { key: { type: 'string' }, path: { type: 'string' } } } }] : []),
   ...definitions.map(t => ({ name: t.name, description: t.description, inputSchema: t.parameters })),
 ];
 const active = new Map();
+// JSON-RPC ids are unique within a host session. Scope them to this stdio
+// connection so a transport retry keeps its identity while a fresh client
+// starting over at id=1 cannot inherit another client's operation.
+const rpcSession = randomUUID();
+function externalCallId(id) {
+  return createHash('sha256').update(JSON.stringify([rpcSession, id])).digest('hex');
+}
 const textResult = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
 const mcpTools = globalStudio ? studioEntrypoints(tools) : tools;
 const baseInstructions = project
@@ -134,7 +141,10 @@ async function call(name, args, id, signal) {
     return textResult(await bridge.open(args));
   }
   if (imageAccess && name === 'studio_skills') return textResult(await bridge.operation(args.key ? 'skill_read' : 'skills', args));
-  if (!definitions.some(t => t.name === name)) throw new Error('Unknown Studio tool');
+  name = enabledStudioTool(name, args.action, key => definitions.some(t => t.name === key));
+  if (!name) throw new Error('Unknown Studio tool');
+  if (['image_generate','image_cloud'].includes(name) && args.action === 'run')
+    throw new Error('Start generation manually in Studio.');
   return bridge.operation('call', { name, arguments: args }, id, signal);
 }
 function callMcp(name, args, id, signal) {
@@ -174,7 +184,11 @@ async function dispatch(message) {
       case 'ping': respond({}); return;
       case 'tools/list': respond({ tools: mcpTools }); return;
       case 'tools/call': {
-        const callId = randomUUID(), controller = new AbortController();
+        if (active.has(id)) {
+          respond({ ...textResult({ outcome:'blocked', code:'busy', message:'This request is already running.' }), isError:true });
+          return;
+        }
+        const callId = externalCallId(id), controller = new AbortController();
         active.set(id, { id: callId, controller });
         try { respond(await callMcp(params.name, params.arguments ?? {}, callId, controller.signal)); }
         catch (error) { respond({ ...textResult({ error: error.message }), isError: true }); }
@@ -220,7 +234,7 @@ const usage = `W.O.F NAI Studio external tools (image studio, writing, game work
   node external-mcp.mjs --schema TOOL                print one tool's input schema (offline)
   node external-mcp.mjs --client NAME --session-file FILE [--summary TEXT] --call TOOL [--args FILE|JSON]
 Options: --target studio (all workbenches, start with --guide), --target TOKEN (from writing or Game Workshop), --workspace ID, --discovery FILE. --args takes a JSON file path or inline JSON starting with "{" (on Windows PowerShell, prefer a JSON file).
-For writing start with --call novel_status. For games start with --call game_read. For images start with --call studio_skills --args '{"key":"builtin/nai-studio"}' and read that skill before business calls.
+For writing start with --call novel_status. For games start with --call game_read. For images start with --call studio_skills and read relevant auto skills by their returned keys. Read manual skills only when requested.
 CLI output is ASCII-escaped JSON. Start generation manually in Studio.
 `;
 // ASCII-only JSON survives shells that decode stdout with a legacy code page.
@@ -245,11 +259,14 @@ if (argv.includes('--help') || argv.includes('-h')) {
     const toolName = option('--call');
     const sessionFile = option('--session-file');
     if (!sessionFile) throw new Error('--session-file is required for CLI calls');
-    if (!tools.some(t => t.name === toolName)) throw new Error('Unknown Studio tool');
     const args = await readArgs(option('--args'));
     if (args === null || typeof args !== 'object' || Array.isArray(args)) {
       throw new Error('--args must be a JSON object');
     }
+    const targetTool = enabledStudioTool(toolName, args.action, key => tools.some(t => t.name === key));
+    if (!targetTool) throw new Error('Unknown Studio tool');
+    if (['image_generate','image_cloud'].includes(targetTool) && args.action === 'run')
+      throw new Error('Start generation manually in Studio.');
     let session;
     try { session = JSON.parse(await readFile(sessionFile, 'utf8')); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }

@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_gallery_binding.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -99,6 +101,21 @@ class _Media extends OnlineGalleryDownloadService {
   }
 }
 
+class _Index extends Fake implements GalleryDataSource {
+  bool fail = false;
+  @override
+  Future<Map<String, int?>> getImageIdsByPaths(
+    List<String> paths, {
+    bool includeDeleted = false,
+  }) async {
+    if (fail) throw StateError('test: index lookup unavailable');
+    return {
+      for (final path in paths)
+        if (path.contains('p02')) path: 17,
+    };
+  }
+}
+
 class _Library extends LocalGalleryNotifier {
   final indexed = <String>[];
   @override
@@ -117,6 +134,7 @@ void main() {
   late _Source source;
   late _Media media;
   late _Library index;
+  late _Index ids;
   late NaiAgentStudioTools studio;
   const selected = GalleryItem(
     id: 1,
@@ -139,6 +157,7 @@ void main() {
           () async => library,
         ),
         localGalleryNotifierProvider.overrideWith(() => index),
+        naiAgentGalleryDataSourceProvider.overrideWithValue(ids = _Index()),
       ],
     );
     studio = container.read(naiAgentStudioFactoryProvider)(root, root, true);
@@ -189,6 +208,7 @@ void main() {
       expect(media.urls, isEmpty);
       final picture = await studio.execute('image_read', {
         'image_id': current['image_id'],
+        'mode': 'both',
       }, NaiAgentCancellation());
       expect(picture['content'].last['type'], 'image');
       expect(picture['details']['width'], 4);
@@ -272,6 +292,16 @@ void main() {
       });
       expect(batch['ok'], false);
       expect(batch['files'].map((e) => e['page']), [1, 2]);
+      expect(batch['outcome'], 'partial');
+      expect((batch['items'] as List).map((r) => r['file']), [
+        'saved',
+        'saved',
+        'failed',
+      ]);
+      expect(batch['items'][0]['index'], 'pending');
+      expect(batch['items'][0]['local_image_id'], isNull);
+      expect(batch['items'][1]['local_image_id'], 'gallery:17');
+      expect(batch['items'][1]['file_path'], index.indexed.last);
       expect(batch['failures'].single['code'], 'original_unavailable');
       expect(await existing.readAsBytes(), [9]);
       expect(index.indexed.map(p.basename), [
@@ -314,16 +344,31 @@ void main() {
       await media.secondPageStarted.future;
       token.cancel();
       media.pending!.complete(media.original);
-      await expectLater(
-        result,
-        throwsA(
-          isA<NaiAgentToolError>().having((e) => e.code, 'code', 'cancelled'),
-        ),
-      );
+      final details = (await result)['details'];
+      expect(details['outcome'], 'partial');
+      expect((details['items'] as List).map((r) => r['file']), [
+        'saved',
+        'cancelled',
+        'not_started',
+      ]);
       expect(index.indexed.map(p.basename), ['ai_tag_1_p01.png']);
       expect(library.listSync().length, 1);
     },
   );
+
+  test('index failure does not hide the saved single page', () async {
+    ids.fail = true;
+    final result = await call('download', {
+      'image_id': 'online:ai_tag:1:2',
+      'destination': 'library',
+    });
+    final row = (result['items'] as List).single;
+    expect(row['page'], 2);
+    expect(row['index'], 'failed');
+    expect(await File(row['file_path'] as String).exists(), true);
+    expect(row['local_image_id'], isNull);
+    expect(media.urls, ['original2']);
+  });
 
   test('cancelling during the transfer leaves no exported file', () async {
     media.pending = Completer();

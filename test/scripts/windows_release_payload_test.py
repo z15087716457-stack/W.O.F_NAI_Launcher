@@ -53,8 +53,18 @@ class AgentPayloadTest(unittest.TestCase):
             self.write(release / name, 'local build')
         for name in ('README.md', 'README.en-US.md', 'CHANGELOG.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE'):
             (self.root / name).touch()
-        with patch.object(payload.subprocess, 'check_output', side_effect=['v24.18.0\n', b'']):
+        skill = self.source / 'skills/nai-studio'
+        (skill / 'references').mkdir(parents=True)
+        (skill / 'SKILL.md').write_text('[Gallery](references/gallery.md)', encoding='utf-8')
+        tracked = b'tool/nai_agent/skills/nai-studio/SKILL.md\0tool/nai_agent/skills/nai-studio/references/explore.md\0tool/nai_agent/skills/nai-studio/references/gallery.md\0'
+        with patch.object(payload.subprocess, 'check_output', side_effect=['v24.18.0\n', tracked]):
+            with self.assertRaises(FileNotFoundError):
+                payload.stage(self.root, release, destination, self.runtime)
+        (skill / 'references/gallery.md').write_text('Gallery', encoding='utf-8')
+        with patch.object(payload.subprocess, 'check_output', side_effect=['v24.18.0\n', tracked]):
             payload.stage(self.root, release, destination, self.runtime)
+        copied = destination / 'tools/nai-agent/skills/nai-studio/references'
+        self.assertEqual([p.name for p in copied.iterdir()], ['gallery.md'])
         self.assertEqual((destination / manifest).read_bytes(), (release / manifest).read_bytes())
         for name in outputs:
             self.assertFalse((destination / name).exists())

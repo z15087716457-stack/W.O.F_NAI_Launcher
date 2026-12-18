@@ -1,11 +1,16 @@
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'agent_tool.dart';
+import 'tool_catalog.dart';
 
 enum ExternalToolAccess { read, edit, confirmation, danger }
 
 /// Same business-tool policy as the internal Pi permissions extension.
-ExternalToolAccess externalToolAccess(String name, Map<String, dynamic> args) {
+ExternalToolAccess externalToolAccess(
+  String requested,
+  Map<String, dynamic> args,
+) {
+  final name = canonicalStudioTool(requested, args['action']);
   if (name == 'studio_workbench') {
     return (args['action'] ?? 'list') == 'list'
         ? ExternalToolAccess.read
@@ -43,23 +48,22 @@ ExternalToolAccess externalToolAccess(String name, Map<String, dynamic> args) {
     'reference_manage': {'list'},
     'reference_library': {'query', 'read', 'categories'},
     'online_gallery': {'current', 'search', 'detail'},
-    'gallery_manage': {
-      'read',
-      'trash',
-      'collections',
-      'collection_members',
-      'folders',
-    },
-    'image_tool': {'list', 'status', 'cancel', 'prepare'},
+    'gallery_manage': {'read', 'trash'},
+    'image_tool': {'status', 'cancel'},
     'image_generate': {'prepare', 'status', 'cancel'},
-    'explore_manage': {'list', 'read', 'status', 'prepare', 'pause', 'cancel'},
+    'gallery_collections': {'collections', 'collection_members'},
+    'gallery_files': {'folders'},
+    'image_local': {'list', 'status', 'cancel'},
+    'image_cloud': {'prepare', 'status', 'cancel'},
   };
-  final action = args['action'];
+  final action =
+      args['action'] ??
+      const {'reference_manage': 'list', 'reference_library': 'query'}[name];
   if (reads.contains(name) || (actions[name]?.contains(action) ?? false)) {
     return ExternalToolAccess.read;
   }
   if (name == 'generation_run' ||
-      const {'image_generate', 'image_tool', 'explore_manage'}.contains(name) &&
+      const {'image_generate', 'image_tool', 'image_cloud'}.contains(name) &&
           action == 'run') {
     return ExternalToolAccess.confirmation;
   }

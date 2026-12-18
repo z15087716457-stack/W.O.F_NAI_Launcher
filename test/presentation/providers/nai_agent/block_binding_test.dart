@@ -280,6 +280,144 @@ void main() {
       workspace.listSync(recursive: true).whereType<File>().length;
 
   test(
+    'replace only hand-written text by anchor, without changing instances',
+    () async {
+      final marker =
+          (await instance('instance_create', {
+                'kind': 'temporary',
+                'instance': {'title': 'one', 'content': 'words'},
+              }))['marker']
+              as String;
+      editor().setText('白伞$marker白伞');
+      final before = lane().document;
+      final backups = backupCount();
+      for (final (anchor, code) in [
+        ('白伞', 'anchor_ambiguous'),
+        ('伞白', 'anchor_crosses_marker'),
+      ]) {
+        await expectLater(
+          instance('text_replace', {
+            'scope': 'main',
+            'anchor': {'text': anchor, 'mode': 'replace'},
+            'text': 'bad',
+          }),
+          throwsA(toolError(code)),
+        );
+      }
+      expect(backupCount(), backups);
+      await instance('text_replace', {
+        'scope': 'main',
+        'anchor': {'text': '白伞', 'occurrence': 1, 'mode': 'replace'},
+        'text': '红伞😀',
+      });
+      expect(lane().document.text, '白伞$marker红伞😀');
+      expect(lane().projection, '白伞words红伞😀');
+      expect(lane().document.instances, before.instances);
+      editor().undo();
+      expect(lane().document, before);
+    },
+  );
+  test(
+    'text replacement guards all other lanes and stale draft versions',
+    () async {
+      final id = container
+          .read(characterPromptNotifierProvider)
+          .characters
+          .single
+          .id;
+      for (final scope in ['negative', 'char:$id:pos', 'char:$id:neg']) {
+        editor(scope).setText('sky');
+        final result = await instance('instance_create', {
+          'scope': scope,
+          'kind': 'temporary',
+          'instance': {'title': 'cloud', 'content': 'cloud'},
+        });
+        final marker = result['marker'] as String;
+        final before = lane(scope).document;
+        final params = {
+          'scope': scope,
+          'anchor': {'text': 'sky', 'mode': 'replace'},
+          'text': 'rain',
+        };
+        await expectLater(
+          instance('text_replace', {
+            ...params,
+            'expected_draft_version': 'stale',
+          }),
+          throwsA(toolError('draft_conflict')),
+        );
+        expect(lane(scope).document, before);
+        await instance('text_replace', params);
+        expect(
+          lane(scope).document.text,
+          before.text.replaceFirst('sky', 'rain'),
+        );
+        expect(
+          lane(scope).document.instances[marker],
+          before.instances[marker],
+        );
+      }
+    },
+  );
+
+  test(
+    'only one shared occurrence changes enabled state, promotion and ordering return matching IDs',
+    () async {
+      final marker =
+          (await instance('instance_create', {
+                'kind': 'temporary',
+                'instance': {'title': 'one', 'content': 'words'},
+              }))['marker']
+              as String;
+      editor().setText('$marker/$marker');
+      final original = lane().document;
+      await expectLater(
+        instance('instance_update', {
+          'marker': marker,
+          'instance': {'enabled': false},
+        }),
+        throwsA(toolError('occurrence_required')),
+      );
+      final updated = await instance('instance_update', {
+        'marker': marker,
+        'occurrence': 1,
+        'instance': {'enabled': false},
+      });
+      expect(updated['marker'], isNot(marker));
+      expect(lane().projection, 'words/');
+      expect(lane().document.instances[marker], original.instances[marker]);
+      editor().undo();
+      expect(lane().document, original);
+      final tree = await run('block_query', {
+        'kind': 'tree',
+        'for_action': 'folder_reorder',
+        'folder_id': null,
+      });
+      expect(tree['usage']['ordered_ids'], [
+        for (final f in tree['folders'] as List) f['id'],
+      ]);
+      final result = await instance('instance_promote', {
+        'marker': marker,
+        'occurrence': 1,
+        'expected_library_version': tree['library_version'],
+      });
+      expect(lane().document.instances[marker], original.instances[marker]);
+      expect(
+        lane().document.instances[lane().document.text[2]]?.blockId,
+        result['id'],
+      );
+      final list = await run('block_query', {
+        'query': 'words',
+        'include': ['text'],
+      });
+      final found = (list['blocks'] as List).firstWhere(
+        (e) => e['id'] == result['id'],
+      );
+      expect(found['content'], 'words');
+      expect(found.containsKey('content_preview'), false);
+    },
+  );
+  test(
     'temporary readings roundtrip, preserve source, unwrap/delete undo and promote',
     () async {
       await Hive.openBox<String>(PillWorkspaceStorage.boxName);
@@ -891,7 +1029,7 @@ void main() {
   );
 
   test(
-    'delete one occurrence versus all; library bundle peers follow native semantics',
+    'delete rejects ambiguous occurrences; library bundle peers follow native semantics',
     () async {
       final result = await instance('instance_create', {
         'kind': 'temporary',
@@ -904,6 +1042,12 @@ void main() {
       expect(lane().document.text, '$marker/');
       editor().undo();
       expect(lane().document, before);
+      await expectLater(
+        instance('instance_delete', {'marker': marker}),
+        throwsA(toolError('occurrence_required')),
+      );
+      expect(lane().document, before);
+      await instance('instance_delete', {'marker': marker, 'occurrence': 1});
       await instance('instance_delete', {'marker': marker});
       expect(lane().document.text, '/');
       expect(lane().document.instances, isEmpty);
@@ -1197,6 +1341,7 @@ void main() {
       editor('negative').setText('$marker/$marker');
       await instance('instance_update', {
         'marker': marker,
+        'occurrence': 0,
         'instance': {'content': 'temporary'},
       });
       final actual = lane().document.text[0];

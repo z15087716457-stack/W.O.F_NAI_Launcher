@@ -75,7 +75,19 @@ void main() {
     await blocks.init();
     characters = MemoryCharacters();
     SyntheticGeneration.pixels = Uint8List.fromList(
-      img.encodePng(img.Image(width: 3, height: 2)),
+      img.encodePng(
+        img.Image(
+          width: 3,
+          height: 2,
+          textData: {
+            'Software': 'NovelAI',
+            'Comment': jsonEncode({
+              'prompt': 'synthetic PNG metadata',
+              'seed': 5,
+            }),
+          },
+        ),
+      ),
     );
     container = ProviderContainer(
       overrides: [
@@ -172,6 +184,8 @@ void main() {
           final text = error is String ? error : jsonEncode(error);
           if (supportsVision) {
             expect(text, isNot(contains('vision_unavailable')));
+            expect(text, isNot(contains('synthetic PNG metadata')));
+            _verifyVisualCopy(requests.last, SyntheticGeneration.pixels);
             expect(
               jsonEncode(requests.last),
               contains('data:image/png;base64,'),
@@ -202,7 +216,7 @@ void main() {
   }
 
   test(
-    'official Pi invokes public settings, block organization and exploration bindings',
+    'official Pi invokes public settings, block organization and folder readback',
     () async {
       final requests = <Map<String, dynamic>>[];
       final server = await bindFetchTestServer();
@@ -226,13 +240,13 @@ void main() {
             'changes': {StorageKeys.uiScale: 1.2},
           }),
           3 => tool('library-tree', 'block_query', {'kind': 'tree'}),
-          4 => tool('create-folder', 'block_manage', {
+          4 => tool('create-folder', 'block_organize', {
             'action': 'folder_create',
             'expected_library_version': previous!['library_version'],
             'changes': {'name': 'SDK folder'},
           }),
-          5 => tool('explorations', 'explore_manage', {'action': 'list'}),
-          _ => {'content': '设置、积木目录与探索读取已完成。'},
+          5 => tool('updated-tree', 'block_query', {'kind': 'tree'}),
+          _ => {'content': '设置和积木目录回读已完成。'},
         };
         request.response.headers.set(
           'content-type',
@@ -287,7 +301,7 @@ void main() {
         );
         final before = container.read(generationParamsNotifierProvider);
         await client
-            .prompt('测试公共设置与积木目录，读取探索列表。')
+            .prompt('测试公共设置并回读积木目录。')
             .timeout(const Duration(seconds: 30));
         expect(requests, hasLength(6));
         expect(
@@ -316,16 +330,20 @@ void main() {
           containsAll([
             'mcp__nai_studio__settings_read',
             'mcp__nai_studio__settings_update',
-            'mcp__nai_studio__explore_manage',
+            'mcp__nai_studio__block_organize',
+            'mcp__nai_studio__gallery_files',
+            'mcp__nai_studio__gallery_collections',
+            'mcp__nai_studio__image_local',
+            'mcp__nai_studio__image_cloud',
           ]),
         );
         final raw = (requests.last['messages'] as List).lastWhere(
           (m) => m['role'] == 'tool',
         )['content'];
-        expect(
-          jsonDecode(raw is String ? raw : raw[0]['text'])['runs'],
-          isEmpty,
-        );
+        expect(schemas, isNot(contains('mcp__nai_studio__explore_manage')));
+        expect(schemas, isNot(contains('mcp__nai_studio__image_tool')));
+        final tree = jsonDecode(raw is String ? raw : raw[0]['text']);
+        expect(tree['folders'].single['name'], 'SDK folder');
       } finally {
         await client?.close();
         await serving.cancel();
@@ -426,6 +444,7 @@ void main() {
           final state = jsonDecode(raw is String ? raw : raw[0]['text']);
           delta = tool('update', 'prompt_update', {
             'changes': {'prompt': 'synthetic agent update'},
+            'include': ['draft'],
             'expected': state['draft']['field_versions'],
           });
         } else if (turn == 3) {
@@ -457,6 +476,7 @@ void main() {
           final result = jsonDecode(raw is String ? raw : raw[0]['text']);
           delta = tool('image', 'image_read', {
             'image_id': result['images'].single['image_id'],
+            'mode': 'both',
           });
         } else {
           delta = {'content': '工具闭环完成。'};
@@ -568,10 +588,11 @@ void main() {
               .rawImageData,
           SyntheticGeneration.pixels,
         );
-        expect(
-          jsonEncode(requests.last),
-          contains(base64Encode(SyntheticGeneration.pixels)),
-        );
+        _verifyVisualCopy(requests.last, SyntheticGeneration.pixels);
+        final imageResponse = (requests.last['messages'] as List).lastWhere(
+          (message) => message['role'] == 'tool',
+        )['content'];
+        expect(jsonEncode(imageResponse), contains('synthetic PNG metadata'));
         final sessions = Directory(
           '${root.path}/agent/sessions',
         ).listSync().whereType<File>();
@@ -784,7 +805,7 @@ void main() {
         if (turn == 2) id = previous!['id'] as String;
         if (turn == 3) blockVersion = previous!['block']['version'] as String;
         final delta = switch (turn) {
-          1 => tool('create-block', 'block_manage', {
+          1 => tool('create-block', 'block_library', {
             'action': 'create',
             'changes': {
               'title': 'Synthetic SDK block',
@@ -880,6 +901,7 @@ void main() {
           containsAll([
             'mcp__nai_studio__block_query',
             'mcp__nai_studio__block_manage',
+            'mcp__nai_studio__block_library',
           ]),
         );
         final backups = Directory(
@@ -1028,7 +1050,7 @@ void main() {
         await pending;
         expect(requests, hasLength(4));
         final data = jsonEncode(requests.last);
-        expect(data, contains(base64Encode(ControlledAgentGeneration.pixels)));
+        _verifyVisualCopy(requests.last, ControlledAgentGeneration.pixels);
         expect(data, isNot(contains('vision_unavailable')));
         expect(data, contains('native-image'));
         expect(data, isNot(contains('synthetic-private-key')));
@@ -1084,3 +1106,19 @@ Map<String, dynamic> tool(
     },
   ],
 };
+
+// Compare the transmitted pixels, not the original PNG container. The clean
+// visual must preserve the picture while dropping embedded prompt chunks.
+void _verifyVisualCopy(Map<String, dynamic> request, Uint8List original) {
+  final sent = RegExp(
+    r'data:image/png;base64,([A-Za-z0-9+/=]+)',
+  ).allMatches(jsonEncode(request['messages'])).last;
+  final pixels = img.decodePng(base64Decode(sent.group(1)!))!;
+  final source = img.decodePng(original)!;
+  expect((pixels.width, pixels.height), (source.width, source.height));
+  expect(
+    pixels.getBytes(order: img.ChannelOrder.rgba),
+    source.getBytes(order: img.ChannelOrder.rgba),
+  );
+  expect(pixels.textData?['Comment'], isNull);
+}

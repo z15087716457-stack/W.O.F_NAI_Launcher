@@ -136,7 +136,12 @@ final naiAgentClientFactoryProvider = Provider<AgentClientFactory>(
         if (name == 'agent_manage') {
           return ref
               .read(naiAgentManagementProvider)
-              .execute(workspace.id, params, cancellation);
+              .executeForModel(
+                workspace.id,
+                params,
+                cancellation,
+                chatId: chat.id,
+              );
         }
         final questions = ref.read(naiAgentQuestionsProvider);
         return name == '_nai_extension_ui'

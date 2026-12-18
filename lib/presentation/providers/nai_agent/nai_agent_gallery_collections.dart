@@ -128,8 +128,20 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
   }) async {
     final action = params['action'] as String;
     final allowed = switch (action) {
-      'collections' => {'query', 'collection_id', 'offset', 'limit'},
-      'collection_members' => {'collection_id', 'offset', 'limit'},
+      'collections' => {
+        'query',
+        'collection_id',
+        'offset',
+        'limit',
+        'for_action',
+        'parent_id',
+      },
+      'collection_members' => {
+        'collection_id',
+        'offset',
+        'limit',
+        'for_action',
+      },
       'collection_create' => {'expected_collection_version', 'changes'},
       'collection_update' => {
         'expected_collection_version',
@@ -142,13 +154,40 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
         'parent_id',
         'ordered_collection_ids',
       },
-      _ => {'expected_collection_version', 'collection_id', 'image_ids'},
+      _ => {
+        'expected_collection_version',
+        'collection_id',
+        'image_ids',
+        'expected_image_versions',
+      },
     }..addAll({'action', 'scope'});
     if (params.keys.any((key) => !allowed.contains(key)) ||
         (params['scope'] ?? 'library') != 'library') {
       throw const NaiAgentToolError(
         'invalid_collection',
         'Unsupported collection field or scope',
+      );
+    }
+    final usage = _galleryUsageAction(
+      params['for_action'],
+      'gallery_collections',
+      _collectionActions.difference({'collections', 'collection_members'}),
+    );
+    final reorder = usage == 'collection_reorder';
+    final parent = params['parent_id'];
+    if ((action == 'collection_members' &&
+            usage != null &&
+            !{'collection_add', 'collection_remove'}.contains(usage)) ||
+        (action == 'collections' &&
+            !reorder &&
+            params.containsKey('parent_id')) ||
+        (reorder &&
+            (parent != null && parent is! String ||
+                params.containsKey('query') ||
+                params.containsKey('collection_id')))) {
+      throw const NaiAgentToolError(
+        'invalid_collection',
+        'Use collections with parent_id only for collection_reorder',
       );
     }
     final id = params['collection_id'];
@@ -171,6 +210,18 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
         'Collection not found',
       );
     }
+    if (reorder) _parent(tree, parent as String?);
+    Map<String, dynamic> usageFields() => {
+      'action': usage,
+      'expected_collection_version': version,
+      if (id != null && usage != 'collection_create') 'collection_id': id,
+      if (usage == 'collection_create' || usage == 'collection_update')
+        'hint':
+            'Use changes for name and parent_id. Only creation accepts is_folder.',
+      if (usage == 'collection_add' || usage == 'collection_remove')
+        'hint': 'Use a leaf collection_id and 1..20 unique library image_ids.',
+      if (usage == 'collection_delete') 'hint': 'Use the target collection_id.',
+    };
     if (action == 'collections') {
       final query = _string(params, 'query').toLowerCase();
       final offset = _number(params, 'offset', 0, 1000000),
@@ -179,6 +230,7 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
           tree
               .where(
                 (row) =>
+                    (!reorder || row['parent_id'] == parent) &&
                     (id == null || row['id'] == id) &&
                     (row['name'] as String).toLowerCase().contains(query),
               )
@@ -204,6 +256,17 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
             : null,
         'collection_version': version,
         'folders': 'logical_native_favorite_folders',
+        if (usage != null)
+          'usage': {
+            ...usageFields(),
+            if (reorder) ...{
+              'parent_id': parent,
+              'complete': offset == 0 && page.length == rows.length,
+              if (offset == 0 && page.isNotEmpty && page.length == rows.length)
+                'ordered_collection_ids': [for (final row in page) row['id']],
+              'hint': 'Include every direct sibling exactly once.',
+            },
+          },
       });
     }
     if (action == 'collection_members') {
@@ -258,6 +321,7 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
             ? offset + page.length
             : null,
         'order': 'native_membership_added_at',
+        if (usage != null) 'usage': usageFields(),
         'collection_id': id,
       });
     }
@@ -352,6 +416,18 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
           'Use a leaf collection and 1..20 distinct gallery IDs',
         );
       }
+      final expected = params['expected_image_versions'];
+      if (params.containsKey('expected_image_versions')) {
+        if (expected is! Map ||
+            expected.length != imageIds.length ||
+            imageIds.any((id) => expected[id] is! String)) {
+          throw const NaiAgentToolError(
+            'invalid_collection',
+            'Provide the read version for every image ID',
+          );
+        }
+        expectedImageVersions = Map<String, dynamic>.from(expected);
+      }
       inputs = await _collectionInputs(
         source,
         imageIds.cast<String>(),
@@ -367,6 +443,16 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
         imageId,
         token,
       )).summary;
+    }
+    if (params.containsKey('expected_image_versions') &&
+        expectedImageVersions != null &&
+        expectedImageVersions.entries.any(
+          (entry) => beforeImages[entry.key]?['image_version'] != entry.value,
+        )) {
+      throw const NaiAgentToolError(
+        'image_conflict',
+        'Read current image versions',
+      );
     }
     final store = files;
     if (store == null) {
@@ -415,7 +501,7 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
             expected.value) {
           throw const NaiAgentToolError(
             'image_conflict',
-            'Image changed during undo backup',
+            'Image changed during collection backup',
           );
         }
       }
@@ -423,6 +509,29 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
     _admit(token);
     final applied = <String>[];
     String? resultId = id as String?;
+    final touched = <String>{};
+    final afterImages = <String, _ManagedGalleryImage>{};
+    List<Map<String, dynamic>> memberResults() => [
+      for (final key in beforeImages.keys)
+        {
+          'image_id': key,
+          if (afterImages[key] case final current?) ...{
+            'member': (current.data['collection_ids'] as List).contains(
+              resultId,
+            ),
+            'favorite': current.data['favorite'],
+            'image_version': current.version,
+            'membership_changed':
+                (current.data['collection_ids'] as List).contains(resultId) !=
+                (beforeImages[key]!['collection_ids'] as List).contains(
+                  resultId,
+                ),
+            'favorite_changed':
+                current.data['favorite'] != beforeImages[key]!['favorite'],
+          } else
+            'status': touched.contains(key) ? 'unknown' : 'not_started',
+        },
+    ];
     try {
       switch (action) {
         case 'collection_create':
@@ -468,6 +577,7 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
         case 'collection_remove':
           for (final input in inputs) {
             final number = input['id'] as int;
+            touched.add('gallery:$number');
             if (action == 'collection_add') {
               await source.addFavorite(number);
               applied.add('favorite:gallery:$number');
@@ -497,6 +607,17 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
         }
       }
       await _refreshManagedLibrary(service);
+      for (final key in beforeImages.keys) {
+        final current = await _managed('library', key, NaiAgentCancellation());
+        afterImages[key] = current;
+        final member = (current.data['collection_ids'] as List).contains(
+          resultId,
+        );
+        if (member != (action == 'collection_add') ||
+            member && current.data['favorite'] != true) {
+          throw StateError('Collection membership changed before verification');
+        }
+      }
       return naiAgentTextResult({
         'ok': true,
         'collection_id': resultId,
@@ -504,13 +625,10 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
         'image_ids': beforeImages.keys.toList(),
         'before': beforeImages,
         'image_versions': {
-          for (final imageId in beforeImages.keys)
-            imageId: (await _managed(
-              'library',
-              imageId,
-              NaiAgentCancellation(),
-            )).version,
+          for (final entry in afterImages.entries)
+            entry.key: entry.value.version,
         },
+        if (beforeImages.isNotEmpty) 'items': memberResults(),
         'applied_fields': applied,
         'backup': backup,
         'files_changed': false,
@@ -528,8 +646,21 @@ extension _GalleryCollections on NaiAgentGalleryBinding {
           // Preserve the original partial-commit result if refresh also fails.
         }
       }
+      for (final key in touched) {
+        try {
+          afterImages[key] = await _managed(
+            'library',
+            key,
+            NaiAgentCancellation(),
+          );
+        } catch (_) {
+          afterImages.remove(key);
+        }
+      }
       return naiAgentTextResult({
         'ok': false,
+        'outcome': applied.isEmpty ? 'unknown' : 'partial',
+        if (beforeImages.isNotEmpty) 'items': memberResults(),
         'collection_id': resultId,
         'applied_fields': applied,
         'backup': backup,

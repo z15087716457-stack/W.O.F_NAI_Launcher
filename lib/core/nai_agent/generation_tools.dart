@@ -74,7 +74,7 @@ class NaiAgentGenerationQuote {
   final NaiAgentGenerationInput input;
   final Map<String, dynamic> params;
   final DateTime expiresAt;
-  bool approved = false, reserved = false;
+  bool reserved = false;
   bool autoApproved = false;
   Map<String, dynamic> toJson({bool automatic = false}) => {
     'quote_id': id,
@@ -165,12 +165,18 @@ class NaiAgentGenerationTools {
       throw const NaiAgentToolError('closed', 'Studio owner closed');
     }
     final requests = params['requests'], size = params['images_per_request'];
+    if (requests is int && requests > 1) {
+      throw const NaiAgentToolError(
+        'single_request_only',
+        'Only one request per Studio confirmation is allowed.',
+      );
+    }
     if ((requests != null &&
-            (requests is! int || requests < 1 || requests > 999)) ||
-        (size != null && (size is! int || size < 1 || size > 4))) {
+            (requests is! int || requests < 1 || requests != 1)) ||
+        (size != null && (size is! int || size < 1 || size > 6))) {
       throw const NaiAgentToolError(
         'invalid_batch',
-        'Use 1 to 999 requests and 1 to 4 images per request',
+        'Use one request and 1 to 6 images within the current size limit',
       );
     }
     return NaiAgentGenerationQuote(
@@ -294,7 +300,7 @@ class NaiAgentGenerationTools {
     try {
       final initialCheck = check();
       if (initialCheck != null) await initialCheck;
-      if (!userButton && !quote.approved) {
+      if (!userButton) {
         quote.autoApproved = autoApprove?.call(quote.input.estimate) == true;
         final accepted =
             quote.autoApproved ||
@@ -311,8 +317,6 @@ class NaiAgentGenerationTools {
         }
         final approvedCheck = check();
         if (approvedCheck != null) await approvedCheck;
-        // A policy grant must follow the current setting on each retry.
-        quote.approved = !quote.autoApproved;
       }
       final path = await backup(quote.input);
       final submissionCheck = check();
@@ -334,7 +338,15 @@ class NaiAgentGenerationTools {
         if (identical(_active, job)) job.cancel();
       });
       try {
-        final result = await job.completion;
+        final completion = job.completion;
+        final progress = token.recordProgress?.call({
+          'run_id': job.id,
+          'quote_id': quote.id,
+          'backup_created': true,
+        });
+        final result = await completion.whenComplete(() async {
+          await progress;
+        });
         return naiAgentTextResult({
           ...result,
           'run_id': job.id,

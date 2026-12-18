@@ -496,7 +496,7 @@ class NaiAgentReferenceLibraryBinding {
       );
     }
     final type = p['type'] == null
-        ? PreciseRefType.characterAndStyle
+        ? PreciseRefType.character
         : PreciseRefType.values.asNameMap()[p['type']];
     if (type == null ||
         kind == 'precise' && p.containsKey('category_id') ||
@@ -807,7 +807,7 @@ class NaiAgentReferenceLibraryBinding {
       final result = await references.applyPrepared(
         vibes: kind == 'vibe' ? selected : null,
         preciseImage: data.image,
-        preciseType: data.precise?.type ?? PreciseRefType.characterAndStyle,
+        preciseType: data.precise?.type ?? PreciseRefType.character,
         preciseStrength: data.precise?.strength ?? 1,
         preciseFidelity: data.precise?.fidelity ?? 1,
         precisePreferSameOutfit: data.precise?.preferSameOutfit,

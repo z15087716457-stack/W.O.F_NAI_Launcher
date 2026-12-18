@@ -1,6 +1,7 @@
 // Session-scoped Studio integration. Business operations stay in their own group.
 const studioResultsMaxBytes = 64 * 1024;
 const chipKeys = ['tags', 'pages', 'items'];
+const chipTools = ['tag_query', 'tag_related', 'wiki_query', 'studio_search'];
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const pick = (value, keys) => Object.fromEntries(keys
   .filter(key => value?.[key] !== undefined).map(key => [key, value[key]]));
@@ -25,13 +26,29 @@ function withoutBinary(value) {
 function studioProjection(event, native) {
   const tool = event.toolName.replace(/^mcp__nai_studio__/, '');
   const identity = { tool: event.toolName, tool_call_id: event.toolCallId };
-  if (tool === 'prompt_set' && event.input?.action === 'read') return undefined;
-  const partialTransfer = tool === 'gallery_manage' && isObject(native.completed) &&
+  const gallery = ['gallery_manage', 'gallery_files', 'gallery_collections'].includes(tool);
+  const partialTransfer = gallery && isObject(native.completed) &&
     typeof native.completed.count === 'number' && typeof native.failed_image_id === 'string';
-  if ((native.ok === false || event.isError) && !partialTransfer) return { ...identity, ok: false };
+  // A failed substep does not erase completed transfers, edits or artifacts.
+  // Keep status facts bounded and separate from any undo snapshot.
+  const partial = native.outcome === 'partial' || native.partial === true || partialTransfer ||
+    (Array.isArray(native.applied_fields) && native.applied_fields.length > 0);
+  const issue = native.ok === false || event.isError || ['blocked','failed','unknown','cancelled'].includes(native.outcome);
+  const facts = {};
+  for (const key of ['outcome','code','status','reason','index_status','job_status']) {
+    const value = short(native[key]);
+    if (value) facts[key] = value;
+  }
+  for (const key of ['partial','cancelled','draft_written','file_written','backup_created','history_registered']) {
+    if (typeof native[key] === 'boolean') facts[key] = native[key];
+  }
+  if (issue && !partial && !native.artifacts?.length)
+    return { ...identity, ok:false, ...facts };
+  const statusOnly = issue || native.outcome === 'partial'
+    ? { ...identity, ...facts, ...(issue ? {ok:false} : {}) } : undefined;
   let projection;
   if (tool === 'prompt_set') {
-    if (event.input?.action === 'read' || !native.set_id || !native.count) return undefined;
+    if (event.input?.action === 'read' || !native.set_id || !native.count) return statusOnly;
     projection = pick(native, ['ok', 'set_id', 'revision', 'changed_items', 'count', 'title']);
   } else if (tool === 'tag_query') projection = { tags: rows(native.tags).map(row => ({
     ...pick(row, ['tag', 'category', 'post_count', 'zh', 'translation']), definition: short(row.definition),
@@ -45,12 +62,14 @@ function studioProjection(event, native) {
     const fields = Array.isArray(native.applied_fields) ? native.applied_fields.filter(key => typeof key === 'string') : [];
     projection = { ...pick(native, ['ok', 'version']), applied_fields: fields,
       before: pick(native.before, fields), values: pick(native.values, fields) };
-  } else if (tool === 'gallery_manage') {
+  } else if (gallery) {
     const action = event.input?.action ?? native.action;
-    if (action === 'read') return undefined;
+    if (['read', 'collections', 'collection_members', 'folders', 'trash'].includes(action)) return statusOnly;
     projection = pick(native, ['ok', 'action', 'scope', 'unchanged', 'image_id', 'image_ids',
       'image_version', 'image_versions', 'collection_id', 'collection_name', 'collection_version',
       'source_path', 'source_paths', 'target_folder', 'file_path', 'file_paths', 'unchanged_ids', 'target', 'count']);
+    if (Array.isArray(native.items)) projection.items = native.items.filter(isObject).slice(0, 50).map(row =>
+      pick(row, ['source_image_id','target_image_id','image_id','file','index','outcome','code','changed']));
     if (partialTransfer) {
       projection.completed = pick(native.completed, ['action', 'scope', 'target_folder',
         'count', 'image_ids', 'source_image_ids', 'source_paths', 'file_paths', 'image_versions', 'unchanged_ids']);
@@ -65,19 +84,23 @@ function studioProjection(event, native) {
         : pick(native.before, beforeFields);
     if (isObject(native.backup)) projection.backup = pick(native.backup, ['path', 'file_missing']);
     if (isObject(native.image_backups)) projection.image_backups = Object.fromEntries(
-      Object.entries(native.image_backups).slice(0, 8)
+      Object.entries(native.image_backups)
         .map(([id, backup]) => [id, pick(backup, ['path', 'file_missing'])]));
   } else if (tool === 'prompt_update') projection = pick(native, ['ok', 'applied', 'backup_path', 'draft']);
   if (Array.isArray(native.artifacts)) projection = { ...projection,
     artifacts: native.artifacts.map(artifact => pick(artifact, ['type', 'path', 'image_id'])),
     ...pick(native, ['image_ids', 'estimated_anlas']) };
-  if (!projection) return undefined;
-  const result = { ...identity, ...projection };
+  if (partial || issue) {
+    projection = { ...projection, ...pick(native, ['run_id','job_id','image_ids','imported_blocks','applied_count']) };
+    if (Array.isArray(native.applied_fields))
+      projection.applied_fields = native.applied_fields.filter(field => typeof field === 'string');
+  }
+  if (!projection) return statusOnly;
+  const result = { ...identity, ...projection, ...facts, ...(issue ? {ok:false} : {}) };
   const sanitized = withoutBinary(result);
   // Removing part of an undo snapshot could restore the wrong state. A change
   // projection containing binary is omitted atomically instead of half-kept.
-  if (!['tag_query', 'tag_related', 'wiki_query', 'studio_search'].includes(tool) &&
-      JSON.stringify(sanitized) !== JSON.stringify(result)) return undefined;
+  if (!chipTools.includes(tool) && JSON.stringify(sanitized) !== JSON.stringify(result)) return statusOnly;
   return sanitized;
 }
 
@@ -86,7 +109,8 @@ function studioProjection(event, native) {
 function boundedStudioResults(results) {
   const size = () => Buffer.byteLength(JSON.stringify({ studio_results: results }), 'utf8');
   while (size() > studioResultsMaxBytes) {
-    const chip = results.findLast(result => chipKeys.some(key => result[key]?.length));
+    const chip = results.findLast(result => chipTools.includes(result.tool.replace(/^mcp__nai_studio__/, '')) &&
+      chipKeys.some(key => result[key]?.length));
     if (chip) {
       chip[chipKeys.find(key => chip[key]?.length)].pop();
     } else results.pop();
@@ -102,11 +126,14 @@ export function createNaiInteractionExtension(definitions) {
       pi.on('agent_start', () => { artifacts.clear(); studioResults.clear(); });
       pi.on('tool_result', event => {
         if (event.toolName.startsWith('mcp__nai_studio__')) {
-          const native = event.structuredContent?.structuredContent;
+          const {studioNative, ...details} = event.details ?? {};
+          const native = studioNative ?? event.structuredContent?.structuredContent;
           if (!native || typeof native !== 'object' || Array.isArray(native)) return;
           if (event.parentToolCallId && Array.isArray(native.artifacts)) {
             const previous = artifacts.get(event.parentToolCallId) ?? [];
-            artifacts.set(event.parentToolCallId, [...previous, ...native.artifacts]);
+            const images = native.artifacts.filter(isObject).map(image =>
+              withoutBinary(pick(image, ['type', 'path', 'image_id','width','height'])));
+            artifacts.set(event.parentToolCallId, [...previous, ...images]);
           }
           // CodeMode does not persist nested results. Keep slim UI projections
           // only in session details, never in content sent back to the model.
@@ -121,7 +148,7 @@ export function createNaiInteractionExtension(definitions) {
           }
           // Official Pi persists details, but not structuredContent. Retain the
           // original Studio result for restored cards and local image previews.
-          return { details: { ...event.details, ...native } };
+          return { details: { ...details, ...native } };
         }
         if (event.toolName === 'codemode') {
           const images = artifacts.get(event.toolCallId);

@@ -34,6 +34,39 @@ void main() {
   );
 
   test(
+    'operation receipts follow the original chat, expire in trash and purge independently of outputs',
+    () async {
+      final workspace = await store.createWorkspace('Project');
+      final chat = await store.createChat(workspace.id, 'Synthetic');
+      final folder = Directory.fromUri(
+        workspace.agentDirectory.uri.resolve('ui/receipts/${chat.id}/'),
+      );
+      await folder.create(recursive: true);
+      final receipt = File.fromUri(folder.uri.resolve('${'a' * 64}.json'));
+      await receipt.writeAsString('{"outcome":"unknown"}');
+      final old = File.fromUri(folder.uri.resolve('${'b' * 64}.json'));
+      await old.writeAsString('{}');
+      await old.setLastModified(
+        DateTime.now().subtract(const Duration(days: 8)),
+      );
+      final artifact = File.fromUri(
+        workspace.agentDirectory.uri.resolve('outputs/sample.txt'),
+      );
+      await artifact.parent.create(recursive: true);
+      await artifact.writeAsString('saved');
+      final entry = await store.trashChat(workspace.id, chat.id);
+      expect(await receipt.exists(), isFalse);
+      await store.listTrash();
+      await store.restoreChat(entry.id);
+      expect(await receipt.exists(), isTrue);
+      expect(await old.exists(), isFalse);
+      final removed = await store.trashChat(workspace.id, chat.id);
+      await store.purgeTrash(AgentTrashKind.chat, removed.id);
+      expect(await receipt.exists(), isFalse);
+      expect(await artifact.readAsString(), 'saved');
+    },
+  );
+  test(
     'chat trash moves all four paths and restore preserves exact bytes',
     () async {
       final workspace = await store.createWorkspace('Project');

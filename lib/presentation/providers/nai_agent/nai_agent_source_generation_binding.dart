@@ -107,36 +107,50 @@ class NaiAgentSourceGenerationBinding {
           ),
           completed: (result, images) async {
             final artifacts = <Map<String, dynamic>>[];
-            for (final image in images) {
-              _checkAlive();
-              final path = await files.export(
-                'image.png',
-                image.bytes,
-                _checkAlive,
-                companions: {
-                  _sourceName(request.source.bytes): request.source.bytes,
-                  'generation-result.json': Uint8List.fromList(
-                    utf8.encode(
-                      jsonEncode({
-                        'source_image_id': request.source.id,
-                        'source_file': _sourceName(request.source.bytes),
-                        'source_operation': request.operation,
-                        'image_id': image.id,
-                        'estimated_anlas': input.estimate,
-                        'native_generation_id': result['native_generation_id'],
-                        'metadata': image.metadata?.toJson(),
-                      }),
+            try {
+              for (final image in images) {
+                _checkAlive();
+                final path = await files.export(
+                  'image.png',
+                  image.bytes,
+                  _checkAlive,
+                  companions: {
+                    _sourceName(request.source.bytes): request.source.bytes,
+                    'generation-result.json': Uint8List.fromList(
+                      utf8.encode(
+                        jsonEncode({
+                          'source_image_id': request.source.id,
+                          'source_file': _sourceName(request.source.bytes),
+                          'source_operation': request.operation,
+                          'image_id': image.id,
+                          'estimated_anlas': input.estimate,
+                          'native_generation_id':
+                              result['native_generation_id'],
+                          'metadata': image.metadata?.toJson(),
+                        }),
+                      ),
                     ),
-                  ),
-                },
-              );
-              artifacts.add({
-                'type': 'image',
-                'path': path,
-                'width': image.width,
-                'height': image.height,
-                'image_id': image.id,
-              });
+                  },
+                );
+                artifacts.add({
+                  'type': 'image',
+                  'path': path,
+                  'width': image.width,
+                  'height': image.height,
+                  'image_id': image.id,
+                });
+              }
+            } catch (_) {
+              return {
+                ...result,
+                'outcome': images.isNotEmpty ? 'partial' : 'unknown',
+                'code': 'artifact_save_failed',
+                'artifacts': artifacts,
+                'saved_count': artifacts.length,
+                'draft_changed': false,
+                'hint':
+                    'The native job was accepted. Check its existing images before saving any missing artifacts.',
+              };
             }
             return {
               ...result,

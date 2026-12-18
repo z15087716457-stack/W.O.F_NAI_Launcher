@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import '../../../core/nai_agent/attachment_manifest.dart';
+import '../../../core/nai_agent/studio_operations.dart';
 import '../../../core/nai_agent/external_session.dart';
 import '../../../core/nai_agent/mcp_config.dart';
 import '../../../core/utils/app_language.dart';
@@ -16,16 +17,18 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 import 'package:collection/collection.dart';
 
-const naiAgentDefaultPromptVersion = '2026-12-14.1';
+const naiAgentDefaultPromptVersion = '2026-12-18.1';
 const _defaultSystemPromptZh = '''
-你是 NAI Agent，W.O.F NAI Studio 的通用助手。用用户的语言回复，可在工作区处理文件和运行命令。需要用户决定时可以用 ask_user 提问。
-用 studio_context 查看草稿和参数，默认通过 codemode 调用 mcp__nai_studio，详见 nai-studio skill。看图用 image_read，写提示词前读 nai-prompt skill。
-所有生成与云端图像操作都须经 Studio 单次报价，由用户逐次手动确认，任何权限模式都不例外。
+你是 NAI Agent，W.O.F NAI Studio 的通用助手。用用户的语言交流，可在工作区处理文件和运行命令。需要用户决定时可以用 ask_user 提问。
+按用户当前的要求和工作区约定进行 NovelAI 创作，按需查阅相关 Skill 和资料。只改动用户授权的内容。
+用 studio_context 查看草稿和参数，默认通过 codemode 调用 mcp__nai_studio，详见 nai-studio skill。看图用 image_read，写或改提示词前读 nai-prompt skill。
+每次生成或执行云端图像操作前，须由 Studio 报价，告知用户单价和余额，并由用户逐次手动确认，任何权限模式都不例外。
 ''';
 const _defaultSystemPromptEn = '''
 You are NAI Agent, a general-purpose assistant in W.O.F NAI Studio. Reply in the user's language. Work with workspace files and commands. Use ask_user for decisions.
-Inspect drafts and parameters with studio_context. By default use codemode with mcp__nai_studio (see the nai-studio skill). View images with image_read. Read the nai-prompt skill before writing prompts.
-Each generation or cloud image action requires a Studio quote and manual user confirmation, regardless of permission mode.
+For NovelAI work, follow the user's current request and workspace conventions. Consult relevant skills and materials as needed. Change only what the user authorizes.
+Inspect drafts and parameters with studio_context. By default use codemode with mcp__nai_studio (see the nai-studio skill). View images with image_read. Read the nai-prompt skill before writing or editing prompts.
+Before each generation or cloud image operation, obtain a Studio quote, tell the user the unit price and balance, and require their manual confirmation each time, regardless of permission mode.
 ''';
 
 /// Built-in base prompt: Chinese for the Chinese interfaces, English otherwise.
@@ -117,7 +120,7 @@ String get storyGmDefaultSystemPrompt =>
 const _externalPromptZh = '''
 你正以外部 Agent 身份接入 W.O.F NAI Studio。对话、推理和文件操作由你所在的宿主承担；Studio 提供业务工具、Skill 和产物记录，不代跑 read/write/edit/bash。
 - 命令行用 --session-file 自动建立和续接会话。MCP 每个任务先调 studio_session(action=open, summary=用户请求)。同一会话逐个调用。
-- 使用生图工作区前读 nai-studio Skill（studio_skills key=builtin/nai-studio）；写或改提示词前读 nai-prompt Skill，并按目标模型选用对应规则。
+- 按 studio_skills 清单的实际 key 读取可自动调用的 Skill。使用生图工作区时查阅 nai-studio，写或改提示词前查阅 nai-prompt 并按目标模型选用规则。仅手动项只在用户点名时读取。
 - 改动生图草稿前，用 studio_context 查看当前字段和版本（看图用 image_read）；只改用户授权的内容。写入沿用 Studio 的备份与版本核对，遇到冲突重新读取，不覆盖用户的新修改。
 - 权限遵循 Studio 当前设置：只读模式拦截写入，询问模式逐项确认；被拒绝的操作不要换方式重试。可查询单价和余额，生成由用户在 Studio 手动发起。
 - 提示词卡（prompt_set）导入时会整体替换草稿的主提示词、负面和角色列表，卡片里留空的字段会清空对应内容。
@@ -126,7 +129,7 @@ const _externalPromptZh = '''
 const _externalPromptEn = '''
 You are connected to W.O.F NAI Studio as an external agent. Your host owns the conversation, reasoning and file operations; Studio provides business tools, skills and artifact records, and does not run read/write/edit/bash for you.
 - CLI opens or resumes tasks via --session-file. For MCP, start each task with studio_session(action=open, summary=<user request>). Make calls one at a time.
-- Read the nai-studio skill (studio_skills key=builtin/nai-studio) before working in the image workspace. Read the nai-prompt skill before writing or editing prompts and follow the rules for the target model.
+- Use the active keys from studio_skills. When available automatically, consult nai-studio for the image workspace and nai-prompt for the target model before writing or editing prompts. Read manual skills only on explicit request.
 - Before changing the image draft, inspect fields and versions with studio_context (view images with image_read). Change only what the user authorized. Writes keep Studio's backup and version checks; on a conflict, read again instead of overwriting the user's newer edits.
 - Permissions follow Studio's current settings: read-only blocks writes and ask mode confirms each change; do not retry a denied operation another way. You may check costs and balance. Only the user can start generation in Studio.
 - Importing a prompt card (prompt_set) replaces the draft's main prompt, negative prompt and character list as a whole; fields left empty on the card clear that content.
@@ -141,14 +144,34 @@ String naiAgentExternalPromptFor(AppLanguage language) =>
 /// global instructions. The internal base prompt and chat prefixes stay with Pi.
 String naiAgentExternalInstructions(
   AgentSettings settings,
-  AgentWorkspace? workspace,
-) {
+  AgentWorkspace? workspace, {
+  Map<String, String>? automaticSkills,
+}) {
   final zh = currentAppLanguage.isChinese;
+  final base = naiAgentExternalPromptFor(currentAppLanguage).trim();
+  final instructions = automaticSkills == null
+      ? base
+      : base.replaceFirst(
+          RegExp(r'^- .*studio_skills.*$', multiLine: true),
+          [
+            if (automaticSkills['nai-studio'] case final String key)
+              zh
+                  ? '- 使用生图工作区时用 studio_skills 读取 $key。'
+                  : '- Read $key with studio_skills for the image workspace.',
+            if (automaticSkills['nai-prompt'] case final String key)
+              zh
+                  ? '- 写或改提示词前用 studio_skills 读取 $key，并按目标模型选用规则。'
+                  : '- Read $key with studio_skills before writing or editing prompts for the target model.',
+            zh
+                ? '- 仅手动 Skill 只在用户点名时读取。'
+                : '- Read manual skills only on explicit request.',
+          ].join('\n'),
+        );
   final prefix =
       workspace?.customSystemPromptPrefix ?? settings.systemPromptPrefix;
   return [
     if (prefix.trim().isNotEmpty) prefix.trim(),
-    naiAgentExternalPromptFor(currentAppLanguage).trim(),
+    instructions,
     if (settings.globalInstructions.trim().isNotEmpty)
       '${zh ? '用户的全局指令：' : 'User global instructions:'}\n'
           '${settings.globalInstructions.trim()}',
@@ -251,10 +274,10 @@ class AgentSettings {
   /// enabled skill catalog.
   final bool externalGuidance;
 
-  /// `<global|workspace>/<name>` keys the user switched off; built-ins stay on.
+  /// Shared source/name keys and workspace/id/name keys switched off.
   final List<String> disabledSkills;
 
-  /// `<source>/<name>` -> `auto` | `manual`; missing keys follow SKILL.md.
+  /// Same scoped keys as [disabledSkills] -> `auto` | `manual`; missing keys follow SKILL.md.
   final Map<String, String> skillModes;
   String get modelSelectionKey => jsonEncode([providerId, modelId]);
   String? get reasoningEffort => reasoningEfforts[modelSelectionKey];
@@ -264,17 +287,28 @@ class AgentSettings {
     for (final extension in extensions)
       if (extension.enabled) extension.path,
   ];
-  String get extensionSignature => jsonEncode({
-    'extensions': enabledExtensionPaths,
-    'packages': packages.map((item) => item.toJson()).toList(),
-    'disabledSkills': disabledSkills,
-    'skillModes': skillModes,
-    'studioMcpEnabled': studioMcpEnabled,
-    'studioMcpExposure': studioMcpExposure,
-    'mcpServers': mcpServers
-        .map((server) => server.toJson(includeDisplayName: false))
-        .toList(),
-  });
+  String get extensionSignature => extensionSignatureFor(null);
+  String extensionSignatureFor(String? workspaceId) {
+    final switches = workspaceId == null ? null : skillSwitches(workspaceId);
+    return jsonEncode({
+      'extensions': enabledExtensionPaths,
+      'packages': [
+        for (final item in packages)
+          if (workspaceId == null ||
+              item.workspaceId == null ||
+              item.workspaceId == workspaceId)
+            item.toJson(),
+      ],
+      'disabledSkills': switches?['disabled'] ?? disabledSkills,
+      'skillModes': switches?['modes'] ?? skillModes,
+      'studioMcpEnabled': studioMcpEnabled,
+      'studioMcpExposure': studioMcpExposure,
+      'mcpServers': mcpServers
+          .map((server) => server.toJson(includeDisplayName: false))
+          .toList(),
+    });
+  }
+
   String get systemPrompt => customSystemPrompt ?? naiAgentDefaultSystemPrompt;
   String effectiveStoryGmPrompt([AppLanguage? language]) =>
       customStoryGmPrompt ??
@@ -379,12 +413,12 @@ class AgentSettings {
     ]),
     disabledSkills: List.unmodifiable({
       for (final key in value['disabledSkills'] as List? ?? [])
-        if (key is String && isSkillKey(key)) key,
+        if (key is String && _isStoredSkillKey(key)) key,
     }),
     skillModes: Map.unmodifiable({
       for (final entry in (value['skillModes'] as Map? ?? {}).entries)
         if (entry.key is String &&
-            isSkillKey(entry.key as String) &&
+            _isStoredSkillKey(entry.key as String) &&
             const {'auto', 'manual'}.contains(entry.value))
           entry.key as String: entry.value as String,
     }),
@@ -399,6 +433,51 @@ class AgentSettings {
         parts[1] != '.' &&
         parts[1] != '..' &&
         !parts[1].contains(RegExp(r'[\\/:*?"<>|]'));
+  }
+
+  static bool _isStoredSkillKey(String key) {
+    if (isSkillKey(key)) return true;
+    final parts = key.split('/');
+    return parts.length == 3 &&
+        parts.first == 'workspace' &&
+        AgentWorkspaceStore._ids.hasMatch(parts[1]) &&
+        isSkillKey('workspace/${parts.last}');
+  }
+
+  // Package keys already contain a hash of the workspace and source.
+  static bool _localSkill(String key) =>
+      key.startsWith('workspace/') &&
+      !RegExp(r'^workspace/pkg_[a-f0-9]{12}$').hasMatch(key);
+
+  static String _storedKey(String key, String? workspaceId) {
+    if (!_localSkill(key)) return key;
+    if (workspaceId == null) {
+      throw const FormatException('Workspace required for a workspace skill');
+    }
+    AgentWorkspaceStore._id(workspaceId);
+    return 'workspace/$workspaceId/${key.split('/').last}';
+  }
+
+  bool isSkillDisabled(String key, String? workspaceId) =>
+      disabledSkills.contains(_storedKey(key, workspaceId));
+
+  // Resolve just this workspace's switches before handing them to Pi.
+  Map<String, dynamic> skillSwitches(String? workspaceId) {
+    String? visible(String key) {
+      if (isSkillKey(key)) return key;
+      if (workspaceId == null || !key.startsWith('workspace/$workspaceId/')) {
+        return null;
+      }
+      return 'workspace/${key.split('/').last}';
+    }
+
+    return {
+      'disabled': disabledSkills.map(visible).whereType<String>().toList(),
+      'modes': {
+        for (final entry in skillModes.entries)
+          if (visible(entry.key) case final String key) key: entry.value,
+      },
+    };
   }
 
   static double _panelWidth(Map<String, dynamic> value) {
@@ -970,10 +1049,47 @@ class AgentWorkspaceStore {
     return Map<String, dynamic>.from(value);
   }
 
-  Future<AgentSettings> readSettings() async => AgentSettings.fromJson({
-    ...await _read(File(p.join(root.path, 'settings.json'))),
-    'panelExpanded': _panelExpanded,
-  });
+  Future<AgentSettings> readSettings() async {
+    final current = AgentSettings.fromJson({
+      ...await _read(File(p.join(root.path, 'settings.json'))),
+      'panelExpanded': _panelExpanded,
+    });
+    // Legacy workspace/name switches applied to every existing workspace.
+    // Expand them in memory, including restorable workspaces. Only a normal
+    // settings write persists the migration, never an inventory read.
+    bool legacy(String key) =>
+        AgentSettings.isSkillKey(key) && AgentSettings._localSkill(key);
+    if (!current.disabledSkills.any(legacy) &&
+        !current.skillModes.keys.any(legacy)) {
+      return current;
+    }
+    final ids = <String>{};
+    for (final archived in [false, true]) {
+      final parent = Directory(
+        p.join(archived ? p.join(root.path, 'trash') : root.path, 'workspaces'),
+      );
+      if (!await parent.exists()) continue;
+      await for (final entry in parent.list(followLinks: false)) {
+        if (entry is! Directory) continue;
+        final name = p.basename(entry.path);
+        final id = archived ? name.replaceFirst(RegExp(r'^\d+-'), '') : name;
+        if (_ids.hasMatch(id)) ids.add(id);
+      }
+    }
+    if (ids.isEmpty) return current;
+    Iterable<String> expand(String key) => legacy(key)
+        ? ids.map((id) => AgentSettings._storedKey(key, id))
+        : [key];
+    return AgentSettings.fromJson({
+      ...current.toJson(),
+      'disabledSkills': current.disabledSkills.expand(expand).toList(),
+      'skillModes': {
+        for (final entry in current.skillModes.entries)
+          for (final key in expand(entry.key)) key: entry.value,
+      },
+    });
+  }
+
   Future<void> saveSettings(AgentSettings settings) => _write(() async {
     await _saveSettings(settings);
   });
@@ -1225,6 +1341,8 @@ class AgentWorkspaceStore {
   Future<String> effectiveSystemPrompt(
     String workspaceId, {
     String chatPrefix = '',
+    bool forHost = false,
+    Set<String>? automaticSkills,
   }) async {
     final workspace = await getWorkspace(workspaceId);
     final settings = await readSettings();
@@ -1235,12 +1353,64 @@ class AgentWorkspaceStore {
     final zh = currentAppLanguage.isChinese;
     final prefix =
         workspace.customSystemPromptPrefix ?? settings.systemPromptPrefix;
+    final custom = workspace.customSystemPrompt ?? settings.customSystemPrompt;
+    var base = custom ?? _defaultSystemPromptBuilder(currentAppLanguage);
+    // Only the built-in image base delegates routing to Pi. Its actual tool
+    // exposure and winning skills are known after package resolution there.
+    if (custom == null &&
+        base == naiAgentDefaultSystemPromptFor(currentAppLanguage)) {
+      final route = base
+          .split('\n')
+          .singleWhere((line) => line.contains('mcp__nai_studio'));
+      if (forHost) {
+        base = base.replaceFirst(
+          route,
+          '<!--wof-studio-route:${zh ? "zh" : "en"}-->',
+        );
+      } else if (automaticSkills != null) {
+        final available =
+            settings.studioMcpEnabled && settings.studioMcpExposure != 'hidden';
+        var preview = route;
+        if (!available) {
+          preview = zh
+              ? '用 studio_context 查看草稿和参数。Studio 业务工具不可用，不要用文件或命令绕过。'
+              : 'Inspect drafts and parameters with studio_context. Studio business tools are unavailable. Do not bypass them with files or commands.';
+        } else {
+          if (!automaticSkills.contains('nai-studio')) {
+            preview = preview.replaceFirst(
+              zh ? '，详见 nai-studio skill' : ' (see the nai-studio skill)',
+              '',
+            );
+          }
+          if (settings.studioMcpExposure != 'codemode') {
+            final direct = settings.studioMcpExposure == 'direct';
+            preview = preview.replaceFirst(
+              zh ? '默认通过 codemode 调用' : 'By default use codemode with',
+              zh
+                  ? (direct ? '直接调用' : '先用 tool_search 查找再调用')
+                  : (direct ? 'Call' : 'Use tool_search to discover'),
+            );
+          }
+        }
+        if (!automaticSkills.contains('nai-prompt')) {
+          preview = preview.replaceFirst(
+            zh
+                ? '，写或改提示词前读 nai-prompt skill'
+                : ' Read the nai-prompt skill before writing or editing prompts.',
+            '',
+          );
+        } else if (!available) {
+          preview += zh
+              ? '写或改提示词前读 nai-prompt skill。'
+              : ' Read the nai-prompt skill before writing or editing prompts.';
+        }
+        base = base.replaceFirst(route, preview);
+      }
+    }
     return [
       if (prefix.trim().isNotEmpty) prefix,
       if (chatPrefix.trim().isNotEmpty) chatPrefix,
-      workspace.customSystemPrompt ??
-          settings.customSystemPrompt ??
-          _defaultSystemPromptBuilder(currentAppLanguage),
+      base,
       if (settings.globalInstructions.trim().isNotEmpty)
         '${zh ? '用户的全局指令：' : 'User global instructions:'}\n'
             '${settings.globalInstructions}',
@@ -1277,8 +1447,7 @@ class AgentWorkspaceStore {
       'builtinDirectory': builtinSkillsDirectory.absolute.path,
       'globalDirectory': globalSkillsDirectory.absolute.path,
       'workspaceDirectory': workspace.skills.absolute.path,
-      'disabled': settings.disabledSkills,
-      'modes': settings.skillModes,
+      ...settings.skillSwitches(workspace.id),
       'cwd': workspace.directory.absolute.path,
       'agentDir': workspace.agentDirectory.absolute.path,
       'packages': packageConfig(workspace, settings),
@@ -1298,6 +1467,7 @@ class AgentWorkspaceStore {
   /// Switch one user skill or change its invocation mode against the latest settings.
   Future<AgentSettings> configureSkill(
     String key, {
+    String? workspaceId,
     bool? enabled,
     String? mode,
   }) => _write(() async {
@@ -1307,16 +1477,17 @@ class AgentWorkspaceStore {
     if (mode != null && !const {'auto', 'manual'}.contains(mode)) {
       throw const FormatException('Invalid skill mode');
     }
+    final storedKey = AgentSettings._storedKey(key, workspaceId);
     final current = await readSettings();
     final result = AgentSettings.fromJson({
       ...current.toJson(),
       if (enabled != null)
         'disabledSkills': [
           for (final value in current.disabledSkills)
-            if (value != key) value,
-          if (!enabled) key,
+            if (value != storedKey) value,
+          if (!enabled) storedKey,
         ],
-      if (mode != null) 'skillModes': {...current.skillModes, key: mode},
+      if (mode != null) 'skillModes': {...current.skillModes, storedKey: mode},
     });
     await _saveSettings(result);
     return result;
@@ -1387,6 +1558,7 @@ class AgentWorkspaceStore {
     if (!AgentSettings.isSkillKey(key) || key.startsWith('builtin/')) {
       throw const FormatException('Only user skills can be removed');
     }
+    final storedKey = AgentSettings._storedKey(key, workspaceId);
     final parts = key.split('/');
     final folder = Directory(
       p.join(
@@ -1410,9 +1582,9 @@ class AgentWorkspaceStore {
       ...current.toJson(),
       'disabledSkills': [
         for (final value in current.disabledSkills)
-          if (value != key) value,
+          if (value != storedKey) value,
       ],
-      'skillModes': {...current.skillModes}..remove(key),
+      'skillModes': {...current.skillModes}..remove(storedKey),
     });
     await _saveSettings(result);
     return result;
@@ -1530,6 +1702,7 @@ class AgentWorkspaceStore {
         for (final path in [
           p.join(workspace.agentDirectory.path, 'attachments', chatId),
           _composer(workspaceId, chatId).path,
+          p.join(workspace.agentDirectory.path, 'ui', 'receipts', chatId),
         ]) {
           await _guardTree(path);
           await _deleteEntity(path);
@@ -1538,6 +1711,9 @@ class AgentWorkspaceStore {
 
   Future<List<AgentChat>> listChats(String workspaceId) async {
     await getWorkspace(workspaceId);
+    final data = _workspaceDataDirectory(workspaceId);
+    await _guard(data.path);
+    await StudioOperations.clean(data);
     final dir = Directory(
       p.join(_workspaceDataDirectory(workspaceId).path, 'ui', 'chats'),
     );
@@ -1881,6 +2057,7 @@ class AgentWorkspaceStore {
       'ui/chats/$chatId.json',
       'ui/$chatId.json',
       'ui/external/$chatId.json',
+      'ui/receipts/$chatId',
       'attachments/$chatId',
     };
     for (final file in files) {
@@ -1936,6 +2113,7 @@ class AgentWorkspaceStore {
           'ui/chats/$chatId.json',
           'ui/$chatId.json',
           'ui/external/$chatId.json',
+          'ui/receipts/$chatId',
           if (chat.sessionFile != null)
             _sessionRelative(chat.sessionFile!).replaceAll('\\', '/'),
           'attachments/$chatId',
@@ -2124,6 +2302,11 @@ class AgentWorkspaceStore {
         if (child is! Directory) continue;
         try {
           final entry = await readTrashEntry(kind, p.basename(child.path));
+          final receiptRoot = kind == 'chats'
+              ? child
+              : agentWorkspaceData(Directory(p.join(child.path, 'workspace')));
+          await _guard(receiptRoot.path);
+          await StudioOperations.clean(receiptRoot);
           String? workspace;
           if (kind == 'chats') {
             try {

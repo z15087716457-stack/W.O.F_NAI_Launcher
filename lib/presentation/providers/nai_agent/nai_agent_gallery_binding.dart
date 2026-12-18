@@ -64,7 +64,27 @@ String _string(Map<String, dynamic> params, String key) {
   return value;
 }
 
-List<String> _strings(Map<String, dynamic> params, String key) {
+Future<String> naiGalleryFilterFolder(
+  GalleryCategoryRepository repo,
+  String id,
+) async {
+  final category = (await repo.loadCategories()).findById(id);
+  final path = category == null
+      ? null
+      : await repo.getCategoryAbsolutePath(category);
+  if (path == null ||
+      path.isEmpty ||
+      !p.isAbsolute(path) ||
+      !await Directory(path).exists()) {
+    throw const NaiAgentToolError(
+      'folder_missing',
+      'Read native folders to select an available folder_id',
+    );
+  }
+  return path;
+}
+
+List<String> naiGalleryFilterStrings(Map<String, dynamic> params, String key) {
   final value = params[key] ?? const <String>[];
   if (value is! List ||
       value.length > 30 ||
@@ -347,6 +367,7 @@ class NaiAgentGalleryBinding {
     const keys = {
       'scope',
       'image_id',
+      'file_path',
       'offset',
       'limit',
       'query',
@@ -375,6 +396,17 @@ class NaiAgentGalleryBinding {
     final query = _string(params, 'query');
     final imageId = params['image_id'];
     final folderId = params['folder_id'];
+    final filePath = params['file_path'];
+    if (params.containsKey('file_path') &&
+        (scope != 'library' ||
+            filePath is! String ||
+            !p.isAbsolute(filePath) ||
+            params.length != 2)) {
+      throw const NaiAgentToolError(
+        'invalid_query',
+        'Use scope=library and a single absolute file_path from a receipt',
+      );
+    }
     if (imageId != null && (imageId is! String || imageId.isEmpty)) {
       throw const NaiAgentToolError('invalid_query', 'Invalid image_id');
     }
@@ -447,7 +479,8 @@ class NaiAgentGalleryBinding {
         'date_start exceeds date_end',
       );
     }
-    final tags = _strings(params, 'tags'), models = _strings(params, 'models');
+    final tags = naiGalleryFilterStrings(params, 'tags'),
+        models = naiGalleryFilterStrings(params, 'models');
     final favorites = params['favorites'] ?? false;
     if (favorites is! bool) {
       throw const NaiAgentToolError('invalid_query', 'Invalid favorites');
@@ -458,8 +491,10 @@ class NaiAgentGalleryBinding {
     List<LocalImageRecord> records;
     int total;
     int? nextOffset;
-    if (imageId != null) {
-      final path = await _resolveId(source, imageId as String);
+    if (imageId != null || filePath != null) {
+      // Only query tracked, undeleted records within active library roots.
+      final path =
+          filePath as String? ?? await _resolveId(source, imageId as String);
       _check(token);
       records = path == null
           ? []
@@ -469,16 +504,10 @@ class NaiAgentGalleryBinding {
     } else {
       String? folderPath;
       if (folderId != null) {
-        final category = (await categoryRepository.loadCategories()).findById(
+        folderPath = await naiGalleryFilterFolder(
+          categoryRepository,
           folderId as String,
         );
-        if (category == null) {
-          throw const NaiAgentToolError(
-            'folder_missing',
-            'Read native folders to select a valid folder_id',
-          );
-        }
-        folderPath = await categoryRepository.getCategoryAbsolutePath(category);
       }
       final page = await service.queryRecords(
         FilterCriteria(
@@ -512,6 +541,10 @@ class NaiAgentGalleryBinding {
       'order': 'modifiedAt:descending',
       'metadata_source': 'current_local_index',
       'total_source': 'tracked_library_snapshot',
+      if (filePath != null)
+        'index': records.any((r) => ids[r.path] != null)
+            ? 'ready'
+            : 'not_found',
       'images': [
         for (final record in records)
           {

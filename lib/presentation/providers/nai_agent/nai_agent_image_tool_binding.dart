@@ -106,6 +106,84 @@ class NaiAgentImageToolBinding {
     return Seedvr2Options.fromJson(value, modelId: model.id);
   }
 
+  String? legacyChannel(Map<String, dynamic> p) {
+    final job = p['job_id'];
+    if (p['action'] == 'status' || p['action'] == 'cancel') {
+      final active = _activeJob ?? _actions.activeId;
+      if (active == null || (job != null && job != active)) return null;
+      return _activeJob != null || _actions.isPixelJob
+          ? 'image_local'
+          : 'image_cloud';
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>> local(
+    Map<String, dynamic> params,
+    NaiAgentCancellation token,
+  ) => _executeChannel(params, token, cloud: false);
+  Future<Map<String, dynamic>> cloud(
+    Map<String, dynamic> params,
+    NaiAgentCancellation token,
+  ) => _executeChannel(params, token, cloud: true);
+
+  Future<Map<String, dynamic>> _executeChannel(
+    Map<String, dynamic> p,
+    NaiAgentCancellation token, {
+    required bool cloud,
+  }) async {
+    _check(token);
+    final action = p['action'];
+    final processing =
+        _actions.activeId != null && _actions.isPixelJob != cloud;
+    final id = processing
+        ? _actions.activeId
+        : cloud
+        ? null
+        : _activeJob;
+    if (action == 'status' || action == 'cancel') {
+      if (p['job_id'] != null && p['job_id'] != id ||
+          action == 'cancel' && id == null) {
+        throw const NaiAgentToolError(
+          'not_owned',
+          'No matching job on this channel.',
+        );
+      }
+      if (action == 'status') {
+        if (p.keys.any((k) => !{'action', 'job_id'}.contains(k))) {
+          throw const NaiAgentToolError(
+            'invalid_image_tool',
+            'Unexpected status field',
+          );
+        }
+        if (processing) {
+          return naiAgentTextResult({
+            ..._actions.status(),
+            'channel': cloud ? 'cloud' : 'local',
+          });
+        }
+        if (cloud || _activeJob == null) {
+          return naiAgentTextResult({
+            'channel': cloud ? 'cloud' : 'local',
+            'owned': false,
+            'job_id': null,
+            'studio_busy': isBusy(),
+          });
+        }
+        return execute({'action': 'status'}, token);
+      }
+    }
+    if (cloud && !{'prepare', 'run', 'cancel'}.contains(action) ||
+        !cloud &&
+            !{'list', 'upscale', 'pixel_snap', 'cancel'}.contains(action)) {
+      throw const NaiAgentToolError(
+        'invalid_image_tool',
+        'Wrong image channel',
+      );
+    }
+    return execute(p, token);
+  }
+
   Future<Map<String, dynamic>> execute(
     Map<String, dynamic> params,
     NaiAgentCancellation token,
@@ -193,8 +271,6 @@ class NaiAgentImageToolBinding {
         'max_native_output_pixels': LocalUpscaleService.maxNativeOutputPixels,
         'downloads': false,
         'anlas': 0,
-        'cloud_tools': NaiAgentImageActions.tools,
-        'cloud_authorization': 'prepare_then_run_with_explicit_user_button',
         'pixel_snap': {
           'paletteMode': ['off', 'auto', 'custom'],
           'colors': {'min': 16, 'max': 256},
@@ -210,7 +286,7 @@ class NaiAgentImageToolBinding {
     if (model == null || !model.installed) {
       throw const NaiAgentToolError(
         'model_missing',
-        'Choose an installed model from image_tool(list)',
+        'Choose an installed model from image_local(list)',
       );
     }
     if (scale is! num || !scale.isFinite || scale < 1 || scale > 4) {
@@ -247,6 +323,8 @@ class NaiAgentImageToolBinding {
       }),
     );
     try {
+      await token.recordProgress?.call({'job_id': job});
+      _check(token);
       final result = await task.processGenerated(
         source.bytes,
         modelId: model.id,
@@ -315,6 +393,11 @@ class NaiAgentImageToolBinding {
           ),
         },
       );
+      await token.recordProgress?.call({
+        'job_id': job,
+        'file_written': true,
+        'saved_count': 1,
+      });
       _check(token);
       final images = isBusy()
           ? <GeneratedImage>[]

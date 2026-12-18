@@ -1,3 +1,4 @@
+import { canonicalStudioTool } from '../domain-tools.mjs';
 import { createHash } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { dirname, resolve, relative, isAbsolute } from 'node:path';
@@ -13,10 +14,13 @@ const readActions = {
   reference_manage: new Set(['list']),
   reference_library: new Set(['query', 'read', 'categories']),
   online_gallery: new Set(['current', 'search', 'detail']),
-  gallery_manage: new Set(['read', 'trash', 'collections', 'collection_members', 'folders']),
-  image_tool: new Set(['list', 'status', 'cancel', 'prepare']),
+  gallery_manage: new Set(['read', 'trash']),
+  image_tool: new Set(['status', 'cancel']),
   image_generate: new Set(['prepare', 'status', 'cancel']),
-  explore_manage: new Set(['list', 'read', 'status', 'prepare', 'pause', 'cancel']),
+  gallery_collections: new Set(['collections', 'collection_members']),
+  gallery_files: new Set(['folders']),
+  image_local: new Set(['list', 'status', 'cancel']),
+  image_cloud: new Set(['prepare', 'status', 'cancel']),
   story_board: new Set(['list', 'get']),
   persona_manage: new Set(['list', 'get']),
   lorebook_manage: new Set(['list', 'get', 'read', 'analyze']),
@@ -30,7 +34,7 @@ const readActions = {
 const edits = new Set([
   'board_set_card', 'board_patch_state', 'board_commit_scene', 'board_reorder', 'board_remove_card',
   'game_edit', 'game_trial', 'game_art', 'game_delegate', 'game_undo',
-  'write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'online_gallery', 'image_tool', 'image_generate', 'explore_manage', 'board_agent', 'story_board', 'persona_manage', 'lorebook_manage', 'lorebook_group_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage', 'schedule_event', 'roll_check', 'deck_manage', 'story_stage']);
+  'write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'block_library', 'block_organize', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'gallery_files', 'gallery_collections', 'online_gallery', 'image_tool', 'image_generate', 'image_local', 'image_cloud', 'board_agent', 'story_board', 'persona_manage', 'lorebook_manage', 'lorebook_group_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage', 'schedule_event', 'roll_check', 'deck_manage', 'story_stage']);
 const destructive = /(?:^|_)(?:delete|delete_empty|move|move_file|remove)(?:$|_)/;
 
 export async function canonical(path) {
@@ -53,12 +57,13 @@ export function createNaiPermissions({ cwd, writing = false, mode = 'auto', labe
   async function classify(event) {
     const studio = event.toolName.startsWith('mcp__nai_studio__');
     const textMcp = event.toolName.startsWith('mcp__nai_text__');
-    const name = studio
+    const requested = studio
       ? event.toolName.slice('mcp__nai_studio__'.length)
       : textMcp
         ? event.toolName.slice('mcp__nai_text__'.length)
         : event.toolName;
-    const action = event.input?.action ?? (name === 'agent_manage' ? 'read' : undefined);
+    const name = canonicalStudioTool(requested, event.input?.action);
+    const action = event.input?.action ?? ({agent_manage:'read', reference_manage:'list', reference_library:'query'})[name];
     if (name.startsWith('mcp__')) return 'unknown';
     if (['read', 'write', 'edit', 'grep', 'find', 'ls'].includes(name)) {
       const path = event.input?.path ?? (['grep', 'find', 'ls'].includes(name) ? '.' : null);
@@ -70,7 +75,7 @@ export function createNaiPermissions({ cwd, writing = false, mode = 'auto', labe
     if (reads.has(name) || readActions[name]?.has(action)) return 'read';
     // Dynamic Story Board, Action Deck, and dice check mutations are routine narrative state updates, not destructive filesystem deletions.
     if (name === 'story_board' || name === 'deck_manage' || name === 'roll_check' || name === 'story_stage') return 'edit';
-    if (name === 'generation_run' || (['image_generate', 'image_tool', 'explore_manage'].includes(name) && action === 'run')) return 'native-confirmation';
+    if (name === 'generation_run' || (['image_generate', 'image_tool', 'image_cloud'].includes(name) && action === 'run')) return 'native-confirmation';
     if (name === 'bash' || name === 'powershell' || destructive.test(action ?? '') ||
         (name === 'agent_manage' && ['install','uninstall','update'].includes(action) && event.input.resource === 'packages')) return 'danger';
     if (name === 'agent_manage') return 'edit';

@@ -14,6 +14,7 @@ import '../../../core/rag/rag_gallery_search.dart';
 import '../../../core/rag/rag_settings.dart';
 import '../../../core/rag/rag_text_search.dart';
 import '../../../core/rag/rag_tag_search.dart';
+import '../../../data/repositories/gallery_category_repository.dart';
 import '../../../data/services/gallery/gallery_filter_service.dart';
 import '../../../data/services/gallery/unified_gallery_service.dart';
 import '../rag_provider.dart';
@@ -21,7 +22,16 @@ import 'nai_agent_gallery_binding.dart';
 
 /// Read-only adapter over existing vectors. Never enables RAG or builds an index.
 class NaiAgentSearchBinding {
-  NaiAgentSearchBinding(this.ref, this.workspace, this.loadImage, this.isAlive);
+  NaiAgentSearchBinding(
+    this.ref,
+    this.workspace,
+    this.loadImage,
+    this.isAlive, {
+    GalleryCategoryRepository? categoryRepository,
+  }) : categoryRepository =
+           categoryRepository ?? GalleryCategoryRepository.instance;
+
+  final GalleryCategoryRepository categoryRepository;
 
   final Ref ref;
   final Directory workspace;
@@ -96,6 +106,32 @@ class NaiAgentSearchBinding {
     final unavailable = _unavailable(request.source);
     if (unavailable != null) return result(unavailable);
     final before = ref.read(ragControllerProvider).forSource(request.source);
+    // Missing detail means an older index did not report channel counts.
+    // A hit in one channel provides no evidence about any other channel.
+    final channels = <String>[
+      if (request.source == RagSource.gallery) ...[
+        if (request.mode != RagGalleryMode.parameters) 'visual',
+        if (request.mode != RagGalleryMode.visual && request.query.isNotEmpty)
+          'parameters',
+      ],
+    ];
+    final missing = {
+      for (final name in channels)
+        if (before.details['${name}_indexed'] == 0) name,
+      if (request.source == RagSource.gallery &&
+          request.mode == RagGalleryMode.mixed &&
+          request.query.isEmpty)
+        'parameters',
+    };
+    if (channels.isNotEmpty && channels.every(missing.contains)) {
+      return result({
+        'status': 'not_indexed',
+        'code': 'channel_unavailable',
+        'unavailable_channels': missing.toList(),
+        'message':
+            'The requested channel has no vectors. Build its index in Semantic Search.',
+      });
+    }
     final controller = ref.read(ragControllerProvider.notifier);
     final cancellation = RagCancellation();
     var finished = false;
@@ -153,13 +189,37 @@ class NaiAgentSearchBinding {
       final changed = _unavailable(request.source);
       if (changed != null) return result(changed);
       final after = ref.read(ragControllerProvider).forSource(request.source);
+      missing.addAll(
+        channels.where((name) => after.details['${name}_indexed'] == 0),
+      );
+      if (channels.isNotEmpty &&
+          channels.every(missing.contains) &&
+          items.isEmpty) {
+        return result({
+          'status': 'not_indexed',
+          'code': 'channel_unavailable',
+          'unavailable_channels': missing.toList(),
+          'message':
+              'The requested channel is no longer available. Check its index.',
+        });
+      }
       return result({
         'status': 'ok',
+        if (channels.isNotEmpty)
+          'channels': channels
+              .where((name) => !missing.contains(name))
+              .toList(),
+        if (missing.isNotEmpty) 'unavailable_channels': missing.toList(),
+        if (request.mode == RagGalleryMode.mixed && request.query.isEmpty)
+          'message':
+              'Only visual search ran. Supply text to search parameters as well.',
         'items': items,
         if (request.source == RagSource.tags && after.degraded.isNotEmpty)
           'degraded': after.degraded,
         if (after.indexError != null) 'index_error': after.indexError,
-        if (before.partial ||
+        if (missing.isNotEmpty ||
+            after.degraded.isNotEmpty ||
+            before.partial ||
             before.busy ||
             after.partial ||
             after.busy ||
@@ -206,8 +266,16 @@ class NaiAgentSearchBinding {
     NaiAgentCancellation token,
   ) async {
     final service = await _service(token);
+    final folder = request.folderId;
+    final folderPath = folder == null
+        ? null
+        : await naiGalleryFilterFolder(categoryRepository, folder);
+    _check(token);
     final scope = await service.getTimelineForFilter(
       FilterCriteria(
+        categoryFolderPath: folderPath,
+        selectedTags: request.tags,
+        filterModels: request.models,
         showFavoritesOnly: request.favorites,
         dateStart: request.start,
         dateEnd: request.end,
@@ -397,6 +465,9 @@ class _SearchRequest {
     this.image,
     this.mode,
     this.favorites,
+    this.folderId,
+    this.tags,
+    this.models,
     this.start,
     this.end,
     this.limit,
@@ -407,6 +478,8 @@ class _SearchRequest {
   final Map<String, dynamic> image;
   final RagGalleryMode mode;
   final bool favorites;
+  final String? folderId;
+  final List<String> tags, models;
   final DateTime? start, end;
   final int limit;
   final RagTagSearchOptions tagOptions;
@@ -421,6 +494,9 @@ class _SearchRequest {
       'path',
       'mode',
       'favorites',
+      'folder_id',
+      'tags',
+      'models',
       'date_start',
       'date_end',
       'limit',
@@ -459,6 +535,9 @@ class _SearchRequest {
             'path',
             'mode',
             'favorites',
+            'folder_id',
+            'tags',
+            'models',
             'date_start',
             'date_end',
           }.contains(k),
@@ -472,6 +551,16 @@ class _SearchRequest {
         .where((m) => m.name == modeName)
         .firstOrNull;
     if (mode == null) invalid('Expected mode mixed, visual or parameters');
+    if (mode == RagGalleryMode.parameters && query.trim().isEmpty) {
+      invalid(
+        'Supply a text query for parameters, or choose visual for image matching',
+      );
+    }
+    final folder = params['folder_id'];
+    if (params.containsKey('folder_id') &&
+        (folder is! String || folder.trim().isEmpty)) {
+      invalid('Expected nonempty folder_id');
+    }
     final favorites = params.containsKey('favorites')
         ? params['favorites']
         : false;
@@ -512,6 +601,9 @@ class _SearchRequest {
       image,
       mode,
       favorites,
+      folder as String?,
+      naiGalleryFilterStrings(params, 'tags'),
+      naiGalleryFilterStrings(params, 'models'),
       start,
       end,
       limit,

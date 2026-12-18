@@ -30,6 +30,8 @@ import '../krita/krita_bridge_notifier.dart';
 /// Same native busy boundary for model calls and idle prompt-set buttons.
 bool naiAgentGenerationBusy(Ref ref) =>
     ref.read(imageGenerationNotifierProvider).isGenerating ||
+    (ref.exists(styleGenerationProvider) &&
+        ref.read(styleGenerationProvider).isGenerating) ||
     (ref.exists(exploreRunRunnerProvider) &&
         ref.read(exploreRunRunnerProvider).isRunning) ||
     (ref.exists(imageWorkflowControllerProvider) &&
@@ -69,6 +71,14 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
       current.width,
       current.height,
     );
+    if (params['images_per_request'] is int &&
+        (params['images_per_request'] as int) > maxSize) {
+      throw NaiAgentToolError(
+        'image_count_limit',
+        'At this size, request at most $maxSize images.',
+        {'max_images_per_request': maxSize},
+      );
+    }
     final size =
         (params['images_per_request'] as int? ??
                 ref.read(imagesPerRequestProvider) ??

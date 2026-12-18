@@ -20988,7 +20988,7 @@ abstract class AppLocalizations {
   /// No description provided for @bridge_guide.
   ///
   /// In en, this message translates to:
-  /// **'Use studio_skills to read builtin/nai-studio and, for prompts, builtin/nai-prompt. Read raw fields and versions with studio_context scope=draft. Use prompt_update or prompt cards. Preserve unrelated characters, references and blocks. Only the user starts generation in Studio.\nDraft-only client \"{clientPath}\" supports get --name Agent --out current.json then set-json changes.json --base current.json --name Agent.'**
+  /// **'Use the active keys in studio_skills. When available automatically, read nai-studio for Studio work and nai-prompt before writing or editing prompts. Read manual skills only on explicit request. Read raw fields and versions with studio_context scope=draft. Use prompt_update or prompt cards. Preserve unrelated characters, references and blocks. Only the user starts generation in Studio.\nDraft-only client \"{clientPath}\" supports get --name Agent --out current.json then set-json changes.json --base current.json --name Agent.'**
   String bridge_guide(Object clientPath);
 
   /// No description provided for @editor_drawMask.
@@ -38979,13 +38979,13 @@ abstract class AppLocalizations {
   /// No description provided for @set_agSkillDescNaiPrompt.
   ///
   /// In en, this message translates to:
-  /// **'Write or revise NovelAI prompts in the Studio draft - main/negative prompts, characters, blocks and weights - following the rules of the current model (V4/V4.5 or V5). Read before changing prompt text.'**
+  /// **'Plan, write or edit NovelAI image prompts in chat or the Studio draft.'**
   String get set_agSkillDescNaiPrompt;
 
   /// No description provided for @set_agSkillDescNaiStudio.
   ///
   /// In en, this message translates to:
-  /// **'Operate NAI Studio drafts, images, generation, semantic search, gallery/history, references, prompt blocks, style exploration, image tools, snapshots and preferences. Read before Studio operations beyond studio_context.'**
+  /// **'Use NAI Studio to adjust parameters, work with blocks and prompt cards, find materials, manage references and galleries, generate or process images, and configure workspaces and the assistant. See nai-prompt for writing and editing prompts.'**
   String get set_agSkillDescNaiStudio;
 
   /// No description provided for @set_agSkillView.

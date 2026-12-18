@@ -18,6 +18,10 @@ let extensionsReady = Promise.resolve(), stopEpoch = 0;
 let created, requestCount = 0, requestLimit = 32, permitSequence = 0;
 let writer = false, pagedHistory = false, lastSnapshotTurn;
 const pending = new Map();
+let resumingRequest;
+function requestEntry() {
+  return created?.manager?.getBranch?.().findLast(entry => entry.type === 'message' && entry.message?.role === 'user');
+}
 const permits = new Map();
 let queued = [], activePromptId;
 function publishQueue(consumedQueueIds = []) {
@@ -328,7 +332,7 @@ function requireIdle() {
   if (session.isStreaming || !session.isIdle) throw new Error('Wait for the current run or stop it first');
 }
 
-async function executeTool(name, toolCallId, params, signal) {
+async function executeTool(name, toolCallId, params, signal, operationKey) {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     const abort = () => {
@@ -338,7 +342,11 @@ async function executeTool(name, toolCallId, params, signal) {
     };
     pending.set(toolCallId, { resolve, reject, signal, abort });
     signal?.addEventListener('abort', abort, { once: true });
-    send({ type: 'tool_request', toolCallId, name, params });
+    const request = requestEntry();
+    const requestKey = request?.id;
+    send({ type: 'tool_request', toolCallId, name, params, requestKey, operationKey,
+      requestTime: request?.timestamp,
+      resuming: !!requestKey && requestKey === resumingRequest });
   });
 }
 
@@ -437,7 +445,8 @@ async function handle(message) {
     if (!call) return; // Late cancelled replies cannot affect another tool call.
     pending.delete(message.toolCallId);
     call.signal?.removeEventListener('abort', call.abort);
-    if (message.error) call.reject(new Error(message.error.code + ': ' + message.error.message));
+    if (message.error) call.reject(Object.assign(new Error(message.error.code + ': ' + message.error.message),
+      {code: message.error.code, studioError: message.error}));
     else if (!Array.isArray(message.result?.content)) call.reject(new Error('Invalid Studio result'));
     else call.resolve(message.result);
     return;
@@ -540,7 +549,9 @@ async function handle(message) {
       requestCount = 0;
       activePromptId = undefined;
       send({ type: 'resume_started', ...state(true) });
-      await continueSessionRun(session);
+      resumingRequest = requestEntry()?.id;
+      try { await continueSessionRun(session); }
+      finally { resumingRequest = undefined; }
       send({ type: 'response', id, resumed: true, ...state(true) });
       break;
     }

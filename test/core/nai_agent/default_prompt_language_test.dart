@@ -83,4 +83,40 @@ void main() {
       expect(custom, isNot(contains('You are NAI Agent')));
     },
   );
+
+  test(
+    'A1 host slot, pending preview and external winners preserve user prompts',
+    () async {
+      final ws = await store.createWorkspace('w');
+      setCurrentL10nLocale(const Locale('zh'));
+      final host = await store.effectiveSystemPrompt(ws.id, forHost: true);
+      expect(host, contains('<!--wof-studio-route:zh-->'));
+      expect(host, contains('只改动用户授权的内容'));
+      expect(host, contains('告知用户单价和余额'));
+      await store.patchSettings({'studioMcpExposure': 'deferred'});
+      final pending = await store.effectiveSystemPrompt(
+        ws.id,
+        automaticSkills: {'nai-prompt'},
+      );
+      expect(pending, contains('tool_search'));
+      expect(pending, isNot(contains('codemode')));
+      expect(pending, isNot(contains('nai-studio')));
+      expect(pending, contains('nai-prompt skill'));
+      final external = naiAgentExternalInstructions(
+        await store.readSettings(),
+        ws,
+        automaticSkills: {'nai-studio': 'workspace/nai-studio'},
+      );
+      expect(external, contains('workspace/nai-studio'));
+      expect(external, isNot(contains('builtin/')));
+      expect(external, isNot(contains('nai-prompt')));
+      setCurrentL10nLocale(const Locale('en'));
+      final custom = naiAgentDefaultSystemPromptFor(AppLanguage.english);
+      await store.patchSettings({'customSystemPrompt': custom});
+      expect(
+        await store.effectiveSystemPrompt(ws.id, forHost: true),
+        startsWith(custom),
+      );
+    },
+  );
 }

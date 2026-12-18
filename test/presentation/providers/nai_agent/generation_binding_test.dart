@@ -221,6 +221,28 @@ void main() {
   Matcher error(String code) =>
       isA<NaiAgentToolError>().having((e) => e.code, 'code', code);
 
+  test(
+    'size limits are checked before any submission, without silently reducing an explicit count',
+    () async {
+      final service = tools();
+      for (final pair in [(512, 6), (1024, 4), (1600, 1)]) {
+        final (size, limit) = pair;
+        container
+            .read(generationParamsNotifierProvider.notifier)
+            .updateSize(size, size, persist: false);
+        final q = await quote(service, {'images_per_request': limit});
+        expect(q['images_per_request'], limit);
+        expect(q['requests'], 1);
+        if (limit < 6) {
+          await expectLater(
+            quote(service, {'images_per_request': limit + 1}),
+            throwsA(error('image_count_limit')),
+          );
+        }
+      }
+      expect(native().requests, isEmpty);
+    },
+  );
   for (final mode in ['bypass', 'auto', 'ask', 'readonly']) {
     for (final skipPaid in [false, true]) {
       for (final paid in [false, true]) {
@@ -566,7 +588,11 @@ void main() {
       await expectLater(
         () => execute(service, q),
         throwsA(
-          isA<NaiAgentToolError>().having((e) => e.code, 'code', 'quote_changed'),
+          isA<NaiAgentToolError>().having(
+            (e) => e.code,
+            'code',
+            'quote_changed',
+          ),
         ),
       );
 

@@ -1,43 +1,30 @@
 ---
 name: nai-studio
-description: Operate NAI Studio drafts, images, generation, semantic search, gallery/history, references, prompt blocks, style exploration, image tools, snapshots and preferences. Read before Studio operations beyond studio_context.
+description: 在 NAI Studio 中调整参数、操作积木和卡组、检索素材、管理参考图与图库、生成或处理图像、配置工作区与助手时使用。普通提示词的撰写和编辑见 nai-prompt。
 ---
 
-# NAI Studio operations
+# NAI Studio
 
-Use codemode namespace `mcp__nai_studio`. Discovery and tool calls are async:
+直接调用 `studio_context` 和 `ask_user`。Studio 业务工具默认通过 `codemode` 调用 `mcp__nai_studio`。
 
-```javascript
-text(await searchTools('upscale', { namespace: 'mcp__nai_studio' }));
-text(await describeTool('mcp__nai_studio__image_tool'));
-```
+用 `prompt_update` 修改普通草稿字段和生图参数，用 `settings_update` 修改应用偏好。只改草稿中的积木时，编辑当前实例，保留库中原件。
 
-Call `await tools.mcp__nai_studio__<name>({...})`. Serialize dependent writes; batch independent reads with `Promise.allSettled`. Ending a script cancels unfinished calls, not completed writes. Avoid short `timeout_ms` for confirmation or native jobs.
+修改草稿前确保有备份。写入时核对最新版本，冲突时重读。区分保存的值和实际生效的值。操作中断或部分成功时，先回读核实，避免重复执行。
 
-## Shared rules
+## 功能索引
 
-- Check `isError`; results carry `content` and `structuredContent`. Display pixels with `image(result.content[i])`.
-- `image_read` accepts an `image_id` (including `selected`) or workspace-relative image path; `metadata_only=true` reads original dimensions/metadata without vision.
-- Writes use versions from the last read (`field_versions`, `expected_version`, `library_version` or `draft_version`); use the returned readback and next version. On conflict, read the affected state before retrying.
-- Quoted generation/cloud actions: prepare -> report price and balance -> `run(quote_id)`. Studio owns confirmation: every generation and cloud image action requires explicit manual user confirmation on the price card regardless of permission mode. Read the quote's `authorization`; model-supplied flags do not grant approval.
-- `ask_user` is a direct tool, outside codemode. Report actual outputs, partial results and unresolved status.
+按需查阅专题。
 
-## Tool index
-
-| Task | Tool | Details |
-|---|---|---|
-| Prompt cards | `prompt_set` | [prompt-sets.md](references/prompt-sets.md) |
-| Edit prompts | `prompt_update` | `nai-prompt` skill |
-| Quote / generate / stop | `generation_prepare`, `generation_run`, `generation_cancel` | [generation.md](references/generation.md) |
-| Variations, enhance, upscale, Pixel Snap, cloud tools | `image_generate`, `image_tool` | [image-tools.md](references/image-tools.md) |
-| Style exploration | `explore_manage` | [explore.md](references/explore.md) |
-| Semantic gallery / blocks / Wiki / tags search | `studio_search` | [search.md](references/search.md) |
-| Pictures, collections, folders and files | `gallery_query`, `gallery_manage`, `online_gallery` | [gallery.md](references/gallery.md) |
-| Source, mask, Vibe and precise references | `reference_manage`, `reference_library` | [references.md](references/references.md) |
-| Prompt blocks and library | `block_query`, `block_manage` | [blocks.md](references/blocks.md) |
-| Tags, related tags, Wiki text and examples | `tag_query`, `tag_related`, `wiki_query` | [lookup.md](references/lookup.md) |
-| Snapshots and preferences | `snapshot`, `settings_read`, `settings_update` | [settings.md](references/settings.md) |
-| Configure Pi itself: Skill, packages, extensions, MCP and Agent settings | Native `agent_manage` (deferred) | [self-management.md](references/self-management.md) |
-| Workspace, notes and external MCP servers | - | [workspace.md](references/workspace.md) |
-
-Read the reference for the current task; use `nai-prompt` for prompt writing.
+| 任务 | 工具与提醒 |
+|---|---|
+| 查看图片 | `image_read`。`selected` 指生图画布当前选中的图片。 |
+| Tag、共现与词义 | `tag_query`、`tag_related`、`wiki_query` |
+| [语义检索](references/search.md) | `studio_search` |
+| [积木](references/blocks.md) | `block_query`、`block_manage`、`block_library`、`block_organize`。插入含正负提示词的积木会同时写入两栏。 |
+| 卡组 | `prompt_set`。导入独立卡会替换主提示词、负面和角色列表，缺失的项会被清空。 |
+| [源图、蒙版与参考图](references/references.md) | `reference_manage`、`reference_library`。启用精确参考可能让 V5 从 Turbo 切回 Full。 |
+| 报价、生成与停止 | `generation_prepare`、`generation_run`、`generation_cancel` |
+| 变体、增强、放大与图像处理 | `image_generate`、`image_local`、`image_cloud` |
+| [图库、收藏与文件](references/gallery.md) | `gallery_query`、`gallery_manage`、`gallery_collections`、`gallery_files`、`online_gallery`。在本地图库取消收藏会将该图移出所有收藏集。 |
+| 快照与偏好 | `snapshot`、`settings_read`、`settings_update`。加载快照会替换当前整套生图配置。 |
+| [工作区与助手管理](references/self-management.md) | 用工作区文件工具管理笔记，用 `tool_search` 查找原生工具 `agent_manage`。共享配置会影响其他工作区。 |

@@ -143,6 +143,7 @@ void main() {
       final id = result['examples'][0]['image_id'];
       final pixels = await studio.execute('image_read', {
         'image_id': id,
+        'mode': 'both',
       }, NaiAgentCancellation());
       expect(pixels['content'][1]['type'], 'image');
       expect(
@@ -168,6 +169,8 @@ void main() {
         'include_examples': true,
       });
       expect(other['examples_error'], 'unavailable');
+      expect(other['outcome'], 'partial');
+      expect(other['code'], 'examples_unavailable');
       expect(other['pages'][0]['body'], 'Local wiki text');
       expect(cache.urls, isEmpty);
     },

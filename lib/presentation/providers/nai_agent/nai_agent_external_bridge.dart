@@ -10,6 +10,7 @@ import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/external_access.dart';
 import '../../../core/nai_agent/external_session.dart';
 import '../../../core/nai_agent/generation_tools.dart';
+import '../../../core/nai_agent/studio_result.dart';
 import '../../../core/nai_agent/tool_catalog.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/services/nai_agent/agent_workspace_store.dart';
@@ -239,6 +240,7 @@ class NaiAgentExternalBridge implements BridgeAgentService {
             'instructions': naiAgentExternalInstructions(
               settings,
               runtime.workspace,
+              automaticSkills: _automaticKeys(skills),
             ),
         };
       }
@@ -279,15 +281,22 @@ class NaiAgentExternalBridge implements BridgeAgentService {
     'source': skill.source,
   };
 
+  Map<String, String> _automaticKeys(List<NaiAgentSkill> skills) => {
+    for (final skill in skills)
+      if (skill.mode == 'auto') skill.name: skill.key,
+  };
+
   Future<Map<String, dynamic>?> _guidance(AgentWorkspace workspace) async {
     final settings = await controller.store.readSettings();
     if (!settings.externalGuidance) return null;
+    final skills = await _activeSkills(workspace.id);
     return {
-      'instructions': naiAgentExternalInstructions(settings, workspace),
-      'skills': [
-        for (final skill in await _activeSkills(workspace.id))
-          _skillJson(skill),
-      ],
+      'instructions': naiAgentExternalInstructions(
+        settings,
+        workspace,
+        automaticSkills: _automaticKeys(skills),
+      ),
+      'skills': [for (final skill in skills) _skillJson(skill)],
     };
   }
 
@@ -357,32 +366,40 @@ class NaiAgentExternalBridge implements BridgeAgentService {
     KritaAgentMessage message,
   ) async {
     final payload = message.payload;
-    final name = _string(payload, 'name');
+    final requested = _string(payload, 'name');
     final project = runtime.external!.project;
     final global = project == studioTarget;
+    final raw = payload['arguments'];
+    if (raw is! Map<String, dynamic>) {
+      throw const FormatException('arguments must be an object');
+    }
+    final name = requested == null
+        ? null
+        : canonicalStudioTool(requested, raw['action']);
+    final enabled = _tools(project);
+    final legacyJob =
+        name == 'image_tool' &&
+        const {'status', 'cancel'}.contains(raw['action']) &&
+        enabled.containsAll({'image_local', 'image_cloud'});
     if ((project == null || global) && name == 'generation_run') {
       throw const NaiAgentToolError(
         'external_generation_disabled',
         'Start generation manually in Studio',
       );
     }
-    if (name == null || !_tools(project).contains(name)) {
+    if (name == null || (!legacyJob && !enabled.contains(name))) {
       throw const NaiAgentToolError(
         'unknown_tool',
         'Only the enabled Studio business tool group is available',
       );
     }
-    final raw = payload['arguments'];
-    if (raw is! Map<String, dynamic>) {
-      throw const FormatException('arguments must be an object');
-    }
+    final imageCall = legacyJob || _imageTools.contains(name);
     if (runtime.externalCalls.isNotEmpty) {
       throw const NaiAgentToolError(
         'busy',
         'Wait for this session tool to finish',
       );
     }
-    final token = NaiAgentCancellation();
     final access = externalToolAccess(name, raw);
     if (access == ExternalToolAccess.confirmation) {
       throw const NaiAgentToolError(
@@ -390,6 +407,25 @@ class NaiAgentExternalBridge implements BridgeAgentService {
         'Direct NAI generation via external bridges is disabled; edit the draft or prompt sets and trigger generation manually in Studio.',
       );
     }
+    final mode = (await controller.store.readSettings()).permissionMode;
+    // No await between this ownership check and registration. The external
+    // session may have been disconnected or started another call meanwhile.
+    _checkClient(client);
+    if (_owned(client, payload) != runtime ||
+        runtime.externalCalls.isNotEmpty) {
+      throw const NaiAgentToolError('busy', 'The session changed or is busy');
+    }
+    final token = NaiAgentCancellation(
+      requestId: 'external:${message.id}',
+      callId: message.id,
+      external: true,
+      accessScope: jsonEncode([
+        runtime.workspace.id,
+        runtime.chat.id,
+        client.name,
+        mode,
+      ]),
+    );
     final call = ExternalAgentCall(
       id: message.id,
       name: name,
@@ -402,7 +438,6 @@ class NaiAgentExternalBridge implements BridgeAgentService {
     runtime.running = true;
     try {
       await controller.saveExternal(runtime);
-      final mode = (await controller.store.readSettings()).permissionMode;
       if (access != ExternalToolAccess.read && mode == 'readonly') {
         throw const NaiAgentToolError(
           'readonly',
@@ -414,7 +449,7 @@ class NaiAgentExternalBridge implements BridgeAgentService {
           (mode == 'ask' ||
               mode == 'auto' && access == ExternalToolAccess.danger);
       if (approval ||
-          _imageTools.contains(name) &&
+          imageCall &&
               (access != ExternalToolAccess.read || name == 'ask_user')) {
         await _reveal(runtime);
       }
@@ -471,7 +506,7 @@ class NaiAgentExternalBridge implements BridgeAgentService {
         call.result = naiAgentTextResult(
           await externalWorkbench(ref, raw, token),
         );
-      } else if (global && !_imageTools.contains(name)) {
+      } else if (global && !imageCall) {
         final args = Map.of(raw);
         final target = workbenchTarget(name, args);
         call.result = await executeExternalProject(
@@ -513,14 +548,23 @@ class NaiAgentExternalBridge implements BridgeAgentService {
         }
       }
     } on NaiAgentToolError catch (error) {
-      call.result = {...naiAgentTextResult(error.toJson()), 'isError': true};
-    } catch (_) {
+      final failure = imageCall ? studioError(error) : error.toJson();
       call.result = {
-        ...naiAgentTextResult({
-          'code': 'tool_failed',
-          'message':
-              'Studio tool failed; inspect its inputs and local configuration',
-        }),
+        ...naiAgentTextResult(failure),
+        if (imageCall) 'structuredContent': failure,
+        'isError': true,
+      };
+    } catch (_) {
+      final failure = {
+        if (imageCall)
+          'outcome': access == ExternalToolAccess.read ? 'failed' : 'unknown',
+        'code': 'tool_failed',
+        'message':
+            'Studio tool failed. Check the target before any new attempt.',
+      };
+      call.result = {
+        ...naiAgentTextResult(failure),
+        if (imageCall) 'structuredContent': failure,
         'isError': true,
       };
     } finally {
@@ -533,7 +577,13 @@ class NaiAgentExternalBridge implements BridgeAgentService {
       }
       await controller.saveExternal(runtime);
     }
-    return call.result!;
+    // The local call owns rollback and UI details. Only expose the public MCP result.
+    final result = call.result!;
+    if (!imageCall) return result;
+    return {
+      for (final key in ['content', 'structuredContent', 'isError'])
+        if (result.containsKey(key)) key: result[key],
+    };
   }
 
   void _cancel(AgentChatRuntime runtime) {

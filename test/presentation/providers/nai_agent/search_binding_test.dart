@@ -341,6 +341,53 @@ void main() {
     },
   );
 
+  test(
+    'unavailable channels do not masquerade as empty semantic results',
+    () async {
+      container.read(ragControllerProvider);
+      rag.status(
+        const RagStatus(
+          sources: {
+            RagSource.gallery: RagStatus(
+              indexed: 10,
+              phase: 'ready',
+              complete: true,
+              details: {'visual_indexed': 0, 'parameters_indexed': 10},
+            ),
+          },
+        ),
+      );
+      final blocked = await search({
+        'source': 'gallery',
+        'image_id': 'selected',
+      });
+      expect(blocked['status'], 'not_indexed');
+      expect(blocked['unavailable_channels'], ['visual']);
+      expect(blocked, isNot(contains('items')));
+      expect(imageLoads, 0);
+      expect(rag.calls, 0);
+      rag.gallery = [
+        RagGalleryHit(id: '1', path: records.first.path, channel: 'parameters'),
+      ];
+      final partial = await search({'source': 'gallery', 'query': 'rain'});
+      expect(partial['partial'], true);
+      expect(partial['channels'], ['parameters']);
+      expect(partial['items'], hasLength(1));
+      rag.gallery = [];
+      final partialEmpty = await search({'source': 'gallery', 'query': 'rain'});
+      expect(partialEmpty['partial'], true);
+      expect(partialEmpty['items'], isEmpty);
+      final empty = await search({
+        'source': 'gallery',
+        'query': 'rain',
+        'mode': 'parameters',
+      });
+      expect(empty['items'], isEmpty);
+      expect(empty['partial'], isNull);
+      expect(empty['status'], 'ok');
+    },
+  );
+
   test('gallery ID uses original disk path without a temporary copy', () async {
     await search({'source': 'gallery', 'image_id': 'gallery:1'});
     expect(rag.image, await File(records[0].path).resolveSymbolicLinks());
@@ -388,6 +435,7 @@ void main() {
       'source': 'gallery',
       'path': 'attachment.png',
       'mode': 'parameters',
+      'query': 'rain',
     });
     expect(rag.image, await file.resolveSymbolicLinks());
     expect(rag.mode, RagGalleryMode.parameters);
@@ -743,6 +791,25 @@ void main() {
     },
     {'source': 'gallery'},
     {'source': 'gallery', 'query': '   '},
+    {'source': 'gallery', 'image_id': 'selected', 'mode': 'parameters'},
+    {
+      'source': 'gallery',
+      'path': 'attachment.png',
+      'mode': 'parameters',
+      'query': '  ',
+    },
+    {'source': 'gallery', 'query': 'rain', 'folder_id': ''},
+    {
+      'source': 'gallery',
+      'query': 'rain',
+      'tags': [1],
+    },
+    {'source': 'gallery', 'query': 'rain', 'models': 'model'},
+    {
+      'source': 'blocks',
+      'query': 'rain',
+      'tags': ['blue'],
+    },
     {'source': 'blocks', 'image_id': 'selected'},
     {'source': 'wiki', 'query': 'rain', 'path': 'attachment.png'},
     {'source': 'tags', 'query': 'rain', 'mode': 'mixed'},

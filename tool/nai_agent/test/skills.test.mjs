@@ -7,6 +7,8 @@ import { resolve, join } from 'node:path';
 import { createStudioSession } from '../lib/session.mjs';
 import { resolveStudioSkills, builtinSkillsDirectory } from '../lib/skills.mjs';
 import { domainTools } from '../lib/domain-tools.mjs';
+import { studioTools } from '../lib/studio-tools.mjs';
+import { createAgentManagementExtension } from '../lib/extensions/agent-management.mjs';
 
 async function root() {
   await mkdir('.runs', { recursive: true });
@@ -22,12 +24,24 @@ test('built-in skills are valid, cover every business tool and link only existin
   assert.deepEqual(report.map(item => [item.key, item.state]),
     [['builtin/nai-prompt', 'active'], ['builtin/nai-studio', 'active']]);
   const studio = await readFile(join(builtinSkillsDirectory, 'nai-studio', 'SKILL.md'), 'utf8');
-  for (const tool of domainTools) assert.ok(studio.includes('`' + tool.name + '`'), tool.name + ' missing from nai-studio');
+  const tools = studioTools(() => assert.fail('inventory only'), ['ask_user', ...domainTools.map(t => t.name)]);
+  const business = tools.filter(t => !['studio_context', 'ask_user'].includes(t.name));
+  assert.equal(new Set(business.map(t => t.name)).size, 27);
+  for (const tool of tools) assert.ok(studio.includes('`' + tool.name + '`'), tool.name + ' missing from nai-studio');
+  const expected = {
+    'nai-studio': ['blocks.md', 'gallery.md', 'references.md', 'search.md', 'self-management.md'],
+    'nai-prompt': ['models-v4.md', 'models-v5.md'],
+  };
   for (const name of ['nai-studio', 'nai-prompt']) {
     const dir = join(builtinSkillsDirectory, name);
     const text = await readFile(join(dir, 'SKILL.md'), 'utf8');
     const links = [...text.matchAll(/\]\((references\/[^)]+)\)/g)].map(match => match[1]);
     const files = (await readdir(join(dir, 'references'))).map(file => 'references/' + file);
+    assert.deepEqual(files.toSorted(), expected[name].map(file => 'references/' + file));
+    for (const file of ['SKILL.md', ...files]) {
+      const body = await readFile(join(dir, file), 'utf8');
+      assert.doesNotMatch(body, /(?:explore_(?:manage|query)|style_explore|builtin\/nai-|references\/(?:explore|generation|image-tools|lookup|prompt-sets|settings|workspace)\.md)/);
+    }
     assert.deepEqual(links.toSorted(), [...new Set(links)].toSorted(), 'duplicate link in ' + name);
     assert.deepEqual([...new Set(links)].toSorted(), files.toSorted(), name + ' links and files differ');
   }
@@ -116,4 +130,80 @@ test('list-skills reports the same resolution settings show, without a session',
   assert.deepEqual(value.skills.map(item => [item.key, item.state, item.mode]),
     [['global/listed', 'active', 'manual'], ['builtin/nai-prompt', 'active', 'auto'], ['builtin/nai-studio', 'active', 'auto']]);
   assert.ok(value.catalogChars > 0);
+});
+
+
+test('prompt and studio skills separate independent writing from edits and model-specific guidance', async () => {
+  const body = (skill, file) => readFile(join(builtinSkillsDirectory, skill, file), 'utf8');
+  const prompt = await body('nai-prompt', 'SKILL.md');
+  assert.match(prompt, /独立撰写无需读取草稿/);
+  assert.match(prompt, /studio_context\(scope=draft\)/);
+  assert.match(prompt, /field_versions/);
+  assert.match(await body('nai-prompt', 'references/models-v4.md'), /以英文 Tag 为主/);
+  assert.match(await body('nai-prompt', 'references/models-v5.md'), /自行选择 Tag、自然语言或两者混用/);
+  const management = await body('nai-studio', 'references/self-management.md');
+  assert.match(management, /agent_manage/);
+  assert.match(management, /next_turn/);
+  assert.doesNotMatch(management, /\bnull\b/);
+});
+
+test('management declaration explains external MCP merge semantics before a call', () => {
+  let tool;
+  createAgentManagementExtension(() => assert.fail('declaration only')).factory({
+    registerTool(value) { tool = value; },
+  });
+  assert.equal(tool.name, 'agent_manage');
+  assert.equal(tool.exposure, 'deferred');
+  assert.match(tool.description, /omit unchanged fields/);
+  assert.match(tool.description, /null deletes a field/);
+  assert.match(tool.description, /headers, env and oauth merge by key/);
+  assert.doesNotMatch(tool.description, /references|SKILL\.md/);
+});
+
+test('Pi assembles the image route from actual exposure and winning automatic copies', async () => {
+  const dir = await root();
+  const workspaceDirectory = join(dir, 'overrides');
+  await skill(workspaceDirectory, 'nai-studio');
+  for (const exposure of ['codemode', 'deferred', 'direct', 'hidden', 'disabled']) {
+    const manual = exposure === 'deferred';
+    const disabled = exposure === 'direct';
+    const created = await createStudioSession({
+      cwd: join(dir, 'ws-' + exposure), agentDir: join(dir, 'data-' + exposure),
+      systemPrompt: 'prefix\n<!--wof-studio-route:zh-->\nsuffix',
+      config: { providerId: 'skills', modelId: 'test', protocol: 'openaiChatCompletions',
+        tools: true, baseUrl: 'http://127.0.0.1:1' },
+      executeTool: async () => assert.fail('no model or tool execution expected'),
+      extraToolNames: ['ask_user', ...domainTools.map(t => t.name)],
+      skills: { workspaceDirectory,
+        disabled: disabled ? ['workspace/nai-studio', 'builtin/nai-prompt'] : [],
+        modes: manual ? { 'workspace/nai-studio': 'manual', 'builtin/nai-prompt': 'manual' } : {} },
+      mcp: exposure === 'disabled' ? { builtinEnabled: false } : { builtinExposure: exposure },
+    });
+    try {
+      const zh = created.session.systemPrompt;
+      assert.doesNotMatch(zh, /wof-studio-route/);
+      assert.match(zh, /prefix[^]*studio_context[^]*suffix/);
+      if (manual) {
+        assert.match(zh, /tool_search/);
+        assert.doesNotMatch(zh, /nai-studio skill|nai-prompt skill|通过 codemode/);
+        assert.equal(created.skills.find(s => s.key === 'builtin/nai-studio').state, 'shadowed');
+      } else if (disabled) {
+        assert.match(zh, /直接调用 mcp__nai_studio，详见 nai-studio skill/);
+        assert.doesNotMatch(zh, /nai-prompt skill|通过 codemode/);
+        assert.equal(created.skills.find(s => s.key === 'builtin/nai-studio').state, 'active');
+      } else if (exposure === 'codemode') {
+        assert.match(zh, /默认通过 codemode 调用 mcp__nai_studio，详见 nai-studio skill。看图用 image_read，写或改提示词前读 nai-prompt skill。/);
+        assert.equal(created.skills.find(s => s.key === 'workspace/nai-studio').state, 'active');
+      } else {
+        assert.match(zh, /业务工具不可用/);
+        assert.doesNotMatch(zh, /看图用 image_read|通过 codemode/);
+      }
+      created.setSystemPrompt('<!--wof-studio-route:en-->');
+      assert.match(created.session.systemPrompt, /Inspect drafts and parameters with studio_context/);
+      assert.doesNotMatch(created.session.systemPrompt, /wof-studio-route/);
+      created.setSystemPrompt('User custom base. Preserve this literal.');
+      assert.match(created.session.systemPrompt, /User custom base\. Preserve this literal\./);
+      assert.doesNotMatch(created.session.systemPrompt, /See nai-studio\.|Inspect drafts and parameters/);
+    } finally { await created.close(); }
+  }
 });

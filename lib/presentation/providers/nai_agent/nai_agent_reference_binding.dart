@@ -124,7 +124,7 @@ class NaiAgentReferenceBinding {
   Future<Map<String, dynamic>> applyPrepared({
     List<VibeReference>? vibes,
     Uint8List? preciseImage,
-    PreciseRefType preciseType = PreciseRefType.characterAndStyle,
+    PreciseRefType preciseType = PreciseRefType.character,
     double preciseStrength = 1,
     double preciseFidelity = 1,
     bool? precisePreferSameOutfit,

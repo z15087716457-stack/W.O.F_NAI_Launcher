@@ -294,13 +294,18 @@ void main() {
   test('invalid batches cannot prepare a quote', () async {
     for (final p in [
       {'requests': 0},
-      {'requests': 1000},
       {'requests': 1.5},
-      {'images_per_request': 5},
+      {'images_per_request': 7},
     ]) {
       await expectLater(prepare(p), throwsA(error('invalid_batch')));
     }
-    await prepare({'requests': 999, 'images_per_request': 4});
+    for (final count in [2, 999, 1000]) {
+      await expectLater(
+        prepare({'requests': count}),
+        throwsA(error('single_request_only')),
+      );
+    }
+    await prepare({'requests': 1, 'images_per_request': 6});
     expect(starts, 0);
   });
 
@@ -433,7 +438,7 @@ void main() {
   });
 
   test(
-    'a non-admitted native start can retry the unchanged approved quote',
+    'a non-admitted start requires fresh confirmation on another attempt',
     () async {
       final id = await prepare();
       admitted = false;
@@ -441,7 +446,7 @@ void main() {
       admitted = true;
       completion.complete({'status': 'completed'});
       await run(id);
-      expect(approvals, 1);
+      expect(approvals, 2);
       expect(starts, 2);
     },
   );

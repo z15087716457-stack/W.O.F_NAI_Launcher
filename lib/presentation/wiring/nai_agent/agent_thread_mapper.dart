@@ -1074,7 +1074,11 @@ class AgentThreadMapper {
       final id = '${runtime.chat.id}/file/$path';
       if (files.containsKey(id)) return;
       files[id] = path;
-      turnFiles.add((id, path, AgentFile(id: id, name: path, bytes: bytes ?? info.$2)));
+      turnFiles.add((
+        id,
+        path,
+        AgentFile(id: id, name: path, bytes: bytes ?? info.$2),
+      ));
     }
 
     for (var mi = start; mi < end; mi++) {
@@ -1109,7 +1113,9 @@ class AgentThreadMapper {
             ? null
             : entryIds[userTimestampKey];
         final attachmentPaths = _attachmentPaths(message);
-        final blockPrompt = stripAgentAttachmentManifest(agentMessageText(message));
+        final blockPrompt = stripAgentAttachmentManifest(
+          agentMessageText(message),
+        );
         final visible = AgentBlockText.visibleText(blockPrompt);
         var attachmentIndex = 0;
         user = AgentUserMessage(
@@ -1204,7 +1210,12 @@ class AgentThreadMapper {
             final failed =
                 event['isError'] == true ||
                 value['isError'] == true ||
-                details['ok'] == false;
+                details['ok'] == false ||
+                const {
+                  'blocked',
+                  'failed',
+                  'unknown',
+                }.contains(details['outcome']);
             if (!done && !failed) hasLiveStep = true;
             final status = failed
                 ? AgentStepStatus.failed
@@ -1569,11 +1580,17 @@ class AgentThreadMapper {
               ].indexed) {
                 final partial = agentMap(projection['completed']);
                 final galleryPartial =
-                    agentToolName(projection['tool'] as String? ?? '') ==
-                        'gallery_manage' &&
+                    _galleryManagementTools.contains(
+                      agentToolName(projection['tool'] as String? ?? ''),
+                    ) &&
                     (agentInt(partial['count']) ?? 0) > 0;
+                final settingsPartial =
+                    projection['outcome'] == 'partial' &&
+                    projection['applied_fields'] is List &&
+                    (projection['applied_fields'] as List).isNotEmpty;
                 if (((index == 0 && failed) || projection['ok'] == false) &&
-                    !galleryPartial) {
+                    !galleryPartial &&
+                    !settingsPartial) {
                   continue;
                 }
                 final name = agentToolName(projection['tool'] as String? ?? '');
@@ -1611,8 +1628,10 @@ class AgentThreadMapper {
                           : AgentDiffState.locked,
                     ),
                   );
-                } else if (name == 'gallery_manage' &&
-                    (projection['ok'] == true || galleryPartial)) {
+                } else if (_galleryManagementTools.contains(name) &&
+                    (projection['ok'] == true ||
+                        projection['outcome'] == 'ok' ||
+                        galleryPartial)) {
                   final restore = AgentGalleryRestore(
                     '$cardId/gallery',
                     index == 0
@@ -1887,13 +1906,19 @@ String? _subject(Map<String, dynamic> args) {
   return null;
 }
 
+const _galleryManagementTools = {
+  'gallery_manage',
+  'gallery_files',
+  'gallery_collections',
+};
+
 (int, int) _galleryProgress(
   String tool,
   Map<String, dynamic> args,
   Map<String, dynamic> result,
   AgentStepStatus status,
 ) {
-  if (tool != 'gallery_manage' ||
+  if (!_galleryManagementTools.contains(tool) ||
       !{
         'move_file',
         'copy_file',

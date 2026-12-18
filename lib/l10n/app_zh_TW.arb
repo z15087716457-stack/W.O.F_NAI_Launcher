@@ -5723,7 +5723,7 @@
       "title": {}
     }
   },
-  "bridge_guide": "接管當前生圖工作區。用 studio_skills 讀取 builtin/nai-studio，寫提示詞前再讀 builtin/nai-prompt。用 studio_context 的 draft 範圍讀取原始欄位和版本，按需呼叫 prompt_update 或提示詞卡工具。保留未授權修改的角色、參考圖與積木。生成由使用者在 Studio 手動發起。\n僅操作草稿也可用 \"{clientPath}\"，先 get --name Agent --out current.json，再 set-json changes.json --base current.json --name Agent。",
+  "bridge_guide": "接管當前生圖工作區。用 studio_skills 檢視當前生效的 Skill，按清單裡的實際 key 讀取可自動呼叫的 nai-studio，寫或改提示詞前查閱可自動呼叫的 nai-prompt。僅手動項只在使用者點名時讀取。用 studio_context 的 draft 範圍讀取原始欄位和版本，按需呼叫 prompt_update 或提示詞卡工具。保留未授權修改的角色、參考圖與積木。生成由使用者在 Studio 手動發起。\n僅操作草稿也可用 \"{clientPath}\"，先 get --name Agent --out current.json，再 set-json changes.json --base current.json --name Agent。",
   "editor_drawMask": "繪製遮罩",
   "editor_eraseMask": "擦除遮罩",
   "editor_squareBrush": "方形畫筆",
@@ -11052,8 +11052,8 @@
   "set_agSkillManual": "僅手動呼叫",
   "set_agSkillAutoTip": "提示詞裡只放名稱和一句話描述，任務對得上時 Agent 會自己讀取完整說明。",
   "set_agSkillManualTip": "不進提示詞，Agent 不會自己用；在聊天框輸入 /skill:名稱 才會呼叫。",
-  "set_agSkillDescNaiPrompt": "按當前模型（V4／V4.5 或 V5）的規則，撰寫或修改草稿裡的 NovelAI 提示詞：主提示詞、負面、角色、積木與權重。改提示詞前先讀。",
-  "set_agSkillDescNaiStudio": "操作 NAI Studio：草稿、圖片、生成、語義搜尋、圖庫／歷史、參考圖、積木、畫風探索、影像工具、快照與偏好設定。除讀取當前狀態外，其他 Studio 操作前先讀。",
+  "set_agSkillDescNaiPrompt": "構思、撰寫或修改 NovelAI 影像提示詞時使用，適用於聊天和 Studio 草稿編輯。",
+  "set_agSkillDescNaiStudio": "在 NAI Studio 中調整參數、操作積木和卡組、檢索素材、管理參考圖與圖庫、生成或處理影像、配置工作區與助手時使用。普通提示詞的撰寫和編輯見 nai-prompt。",
   "set_agSkillView": "檢視",
   "set_agSkillAdd": "新增 Skill 資料夾",
   "set_agSkillNew": "新增 Skill",

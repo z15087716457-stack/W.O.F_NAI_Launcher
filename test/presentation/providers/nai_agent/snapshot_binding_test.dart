@@ -424,7 +424,18 @@ void main() {
       container
           .read(pillWorkspaceProvider(PillScopes.main).notifier)
           .replaceWithPlainText('user draft');
-      await expectLater(loadWorkflow(saved), throwsA(isA<FormatException>()));
+      await expectLater(
+        loadWorkflow(saved),
+        throwsA(
+          isA<NaiAgentToolError>()
+              .having((e) => e.code, 'code', 'invalid_snapshot')
+              .having(
+                (e) => e.details['draft_written'],
+                'draft written',
+                false,
+              ),
+        ),
+      );
       expect(
         container.read(pillWorkspaceProvider(PillScopes.main)).projection,
         'user draft',
@@ -692,16 +703,149 @@ void main() {
           'expected_version': await version(),
         }),
         throwsA(
-          isA<NaiAgentToolError>().having(
-            (e) => e.code,
-            'code',
-            'draft_conflict',
-          ),
+          isA<NaiAgentToolError>()
+              .having((e) => e.code, 'code', 'draft_conflict')
+              .having((e) => e.details['outcome'], 'outcome', 'partial')
+              .having((e) => e.details['draft_written'], 'draft written', false)
+              .having(
+                (e) => e.details['backup_created'],
+                'backup created',
+                true,
+              )
+              .having(
+                (e) => e.details['imported_blocks'],
+                'imported dependencies',
+                hasLength(1),
+              ),
         ),
       );
       expect(
         container.read(pillWorkspaceProvider(PillScopes.main)).projection,
         'user edited while importing',
+      );
+
+      final archived = repository.blocks.single.id;
+      repository.onImport = null;
+      final loaded = await run({
+        'action': 'load',
+        'id': saved['details']['saved']['id'],
+        'expected_version': await version(),
+      });
+      expect(loaded['details']['draft_written'], true);
+      expect(loaded['details']['imported_blocks'], isNull);
+      expect(repository.blocks.single.id, archived);
+    },
+  );
+  test(
+    'committed dependency survives storage failure and stale provider without duplicate import',
+    () async {
+      final block = PromptBlock.create(title: 'saved', content: 'old');
+      repository.blocks.add(block);
+      await container
+          .read(promptBlockLibraryNotifierProvider.notifier)
+          .refresh();
+      container
+          .read(pillWorkspaceProvider(PillScopes.main).notifier)
+          .insertBlockAt(offset: 0, blockId: block.id);
+      final saved = await run({'action': 'save', 'name': 'after commit'});
+      repository.blocks.clear();
+      await container
+          .read(promptBlockLibraryNotifierProvider.notifier)
+          .refresh();
+      container
+          .read(pillWorkspaceProvider(PillScopes.main).notifier)
+          .replaceWithPlainText('before');
+      repository.onImport = () async =>
+          throw StateError('storage failed after commit');
+      final params = {
+        'action': 'load',
+        'id': saved['details']['saved']['id'],
+        'expected_version': await version(),
+      };
+      await expectLater(
+        run(params),
+        throwsA(
+          isA<NaiAgentToolError>()
+              .having((e) => e.code, 'code', 'snapshot_import_failed')
+              .having((e) => e.details['outcome'], 'outcome', 'partial')
+              .having((e) => e.details['draft_written'], 'draft written', false)
+              .having(
+                (e) => e.details['imported_blocks'],
+                'imported',
+                hasLength(1),
+              ),
+        ),
+      );
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)).projection,
+        'before',
+      );
+      final archived = repository.blocks.single.id;
+      await run(params);
+      expect(repository.blocks.single.id, archived);
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.main))
+            .document
+            .instances
+            .values
+            .single
+            .blockId,
+        archived,
+      );
+    },
+  );
+  test(
+    'two independent simultaneous loads archive each missing dependency only once',
+    () async {
+      final block = PromptBlock.create(title: 'shared', content: 'shared');
+      repository.blocks.add(block);
+      await container
+          .read(promptBlockLibraryNotifierProvider.notifier)
+          .refresh();
+      container
+          .read(pillWorkspaceProvider(PillScopes.main).notifier)
+          .insertBlockAt(offset: 0, blockId: block.id);
+      final saved = await run({'action': 'save', 'name': 'shared import'});
+      repository.blocks.clear();
+      await container
+          .read(promptBlockLibraryNotifierProvider.notifier)
+          .refresh();
+      container
+          .read(pillWorkspaceProvider(PillScopes.main).notifier)
+          .replaceWithPlainText('before');
+      final params = {
+        'action': 'load',
+        'id': saved['details']['saved']['id'],
+        'expected_version': await version(),
+      };
+      var imports = 0;
+      repository.onImport = () async {
+        imports++;
+        await Future<void>.delayed(Duration.zero);
+      };
+      Future<String> attempt() async {
+        try {
+          await run(params);
+          return 'loaded';
+        } on NaiAgentToolError catch (error) {
+          return error.code;
+        }
+      }
+
+      final outcomes = await Future.wait([attempt(), attempt()]);
+      expect(outcomes, unorderedEquals(['loaded', 'draft_conflict']));
+      expect(imports, 1);
+      expect(repository.blocks.single.isArchived, isTrue);
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.main))
+            .document
+            .instances
+            .values
+            .single
+            .blockId,
+        repository.blocks.single.id,
       );
     },
   );

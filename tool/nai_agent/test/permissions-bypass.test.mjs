@@ -91,14 +91,23 @@ test('readonly keeps blocking edits and paid calls, studio_search stays read-onl
   } finally { await p.close(); }
 });
 
-test('readonly treats image_generate status/cancel as reads, like image_tool and explore_manage', async () => {
+test('readonly permits inspection and cancellation across split tools but blocks all edits and runs', async () => {
   const p = await policy('readonly');
   try {
     for (const action of ['prepare', 'status', 'cancel']) {
       assert.equal(await p.call('mcp__nai_studio__image_generate', { action }), undefined, action);
     }
-    const blocked = await p.call('mcp__nai_studio__image_generate', { action: 'run' });
-    assert.equal(blocked?.block, true);
+    for (const [tool, actions] of Object.entries({
+      image_generate:['prepare','status','cancel'], image_cloud:['prepare','status','cancel'],
+      image_tool:['prepare','list','status','cancel'], image_local:['list','status','cancel'],
+      reference_manage:[undefined,'list'], reference_library:[undefined,'query','read','categories'],
+      gallery_collections:['collections','collection_members'], gallery_files:['folders'],
+    })) for (const action of actions) assert.equal(await p.call('mcp__nai_studio__'+tool,{action}), undefined);
+    for (const [tool, action] of Object.entries({
+      image_generate:'run', image_cloud:'run', image_tool:'run', image_local:'upscale',
+      gallery_collections:'collection_add', gallery_files:'move_file', gallery_manage:'copy_file',
+      block_organize:'folder_create',block_library:'create',block_manage:'text_replace',
+    })) assert.equal((await p.call('mcp__nai_studio__'+tool,{action})).block,true);
     assert.equal(p.prompts.length, 0);
   } finally { await p.close(); }
 });

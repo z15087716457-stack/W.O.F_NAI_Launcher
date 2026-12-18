@@ -1,4 +1,11 @@
 import 'dart:io';
+import 'package:nai_launcher/core/rag/rag_client.dart';
+import 'package:nai_launcher/core/rag/rag_gallery_search.dart';
+import 'package:nai_launcher/core/rag/rag_settings.dart';
+import 'package:nai_launcher/data/models/gallery/gallery_category.dart';
+import 'package:nai_launcher/data/repositories/gallery_category_repository.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_search_binding.dart';
+import 'package:nai_launcher/presentation/providers/rag_provider.dart';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +27,51 @@ import 'package:nai_launcher/presentation/providers/image_generation_provider.da
 import 'package:nai_launcher/presentation/providers/generation/preview_selection_provider.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_gallery_binding.dart';
 import '../../../helpers/fake_local_gallery_service.dart';
+
+class _Settings extends RagSettingsController {
+  @override
+  RagSettings build() => const RagSettings(enabled: true);
+}
+
+class _Folders extends Fake implements GalleryCategoryRepository {
+  _Folders(this.path);
+  final String path;
+  @override
+  Future<List<GalleryCategory>> loadCategories() async => [
+    GalleryCategory(
+      id: 'folder',
+      name: 'folder',
+      folderPath: path,
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    ),
+  ];
+  @override
+  Future<String?> getCategoryAbsolutePath(GalleryCategory category) async =>
+      path;
+}
+
+class _Rag extends RagController {
+  List<String>? candidates;
+  List<RagGalleryHit> hits = [];
+  @override
+  RagStatus build() => const RagStatus(
+    sources: {
+      RagSource.gallery: RagStatus(indexed: 3, complete: true, phase: 'ready'),
+    },
+  );
+  @override
+  Future<List<RagGalleryHit>> searchGallery({
+    required String query,
+    required List<String> allowed,
+    required RagCancellation cancellation,
+    String image = '',
+    RagGalleryMode mode = RagGalleryMode.mixed,
+  }) async {
+    candidates = allowed;
+    return hits;
+  }
+}
 
 class _History extends ImageGenerationNotifier {
   @override
@@ -108,6 +160,8 @@ void main() {
           () => FakeGalleryServiceNotifier(service),
         ),
         naiAgentGalleryDataSourceProvider.overrideWithValue(source),
+        ragSettingsProvider.overrideWith(_Settings.new),
+        ragControllerProvider.overrideWith(_Rag.new),
         imageGenerationNotifierProvider.overrideWith(_History.new),
       ],
     );
@@ -122,6 +176,79 @@ void main() {
     await Hive.close();
     await temp.delete(recursive: true);
   });
+
+  test(
+    'native filters constrain candidates before ranking and never widen on missing folder',
+    () async {
+      final repo = _Folders(root.path);
+      final search = container.read(
+        Provider(
+          (ref) => NaiAgentSearchBinding(
+            ref,
+            temp,
+            (_, _) => throw StateError('no image input'),
+            () => alive,
+            categoryRepository: repo,
+          ),
+        ),
+      );
+      final query = container.read(
+        Provider(
+          (ref) => NaiAgentGalleryBinding(
+            ref,
+            () => alive,
+            categoryRepository: repo,
+          ),
+        ),
+      );
+      final rag = container.read(ragControllerProvider.notifier) as _Rag;
+      rag.hits = [
+        for (final n in [1, 0])
+          RagGalleryHit(
+            id: '${ids[n]}',
+            path: files[n].path,
+            channel: 'visual',
+          ),
+      ];
+      final filters = {
+        'folder_id': 'folder',
+        'tags': ['blue_eyes'],
+      };
+      final direct = (await query.query({
+        'scope': 'library',
+        ...filters,
+      }, token()))['details'];
+      final ranked = (await search.search({
+        'source': 'gallery',
+        'query': 'rain',
+        ...filters,
+        'limit': 1,
+      }, token()))['details'];
+      expect(rag.candidates, [files.first.path]);
+      expect(
+        ranked['items'].single['image_id'],
+        direct['images'].single['image_id'],
+      );
+      rag.candidates = null;
+      await expectLater(
+        search.search({
+          'source': 'gallery',
+          'query': 'rain',
+          'folder_id': 'missing',
+        }, token()),
+        code('folder_missing'),
+      );
+      expect(rag.candidates, isNull);
+      final noModel = (await search.search({
+        'source': 'gallery',
+        'query': 'rain',
+        ...filters,
+        'models': ['missing-model'],
+      }, token()))['details'];
+      expect(noModel['items'], isEmpty);
+      expect(rag.candidates, isNull);
+    },
+  );
 
   test(
     'library paging and filters preserve visible criteria/order/timeline',
@@ -141,6 +268,19 @@ void main() {
         'limit': 1,
       }, token()))['details'];
       expect(first['total'], 3);
+      final row = first['images'].single;
+      final found = (await binding.query({
+        'scope': 'library',
+        'file_path': row['file_path'],
+      }, token()))['details'];
+      expect(found['index'], 'ready');
+      expect(found['images'].single['image_id'], row['image_id']);
+      final absent = (await binding.query({
+        'scope': 'library',
+        'file_path': "${row['file_path']}.missing",
+      }, token()))['details'];
+      expect(absent['index'], 'not_found');
+      expect(absent['images'], isEmpty);
       expect(first['images'].single['image_id'], 'gallery:${ids[2]}');
       expect(first['images'].single['width'], 18);
       expect(first['next_offset'], 1);
@@ -353,6 +493,9 @@ void main() {
         {'offset': -1},
         {'scope': 'bad'},
         {'invented_filter': true},
+        {'file_path': 'C:/a.png'},
+        {'scope': 'library', 'file_path': '../a.png'},
+        {'scope': 'library', 'file_path': 'C:/a.png', 'image_id': 'gallery:2'},
         {
           'tags': ['solo'],
         },

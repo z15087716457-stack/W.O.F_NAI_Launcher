@@ -1,9 +1,28 @@
-# Source images and references
+# 源图、蒙版与参考图
 
-## reference_manage (current draft)
+用 `reference_manage` 调整当前草稿，`reference_library` 管理可复用的参考素材。
 
-Manages the current source image, mask, inpaint area, Vibe and precise references. Source image and mask work on every image model. Vibe Transfer works on V4 / V4.5 (not V5). Precise Reference works on V4.5 and V5 (Full / Curated); V5 adds `outfit` type (`costume` in API), optional `prefer_same_outfit` on `character` / `characterAndStyle`, strength up to `5.0`, and removes Fidelity (always 1.0). V5 inpainting does not yet support Precise Reference, and adding/enabling Precise Reference on V5 Turbo switches back to V5 Full. Unsupported actions return `reference_unsupported`. Call `list` first: it returns current indices, `draft_version`, capabilities, and `draft:*` image IDs for `image_read`. Writes need `expected_draft_version`, back up the full configuration and use native workflows. Vibe encoding is deferred until generation.
+## 参考用途
 
-## reference_library (reusable library)
+「参考这张图帮我写提示词」只需看图写词，保留草稿原有设置。
 
-`query` / `read` / `apply` / `import` / `save` / `export` / `update` / `delete`, plus Vibe categories. `update`/`delete` need `expected_entry_version`; category writes need `expected_category_version`. `apply` needs `expected_entry_version` and `expected_draft_version`. Import and export keep original files. Missing files, capacity limits and partial commits are reported in the result.
+要在原图基础上修改画面，将它设为源图。局部重绘时使用与源图像素尺寸一致的蒙版，白色区域表示重绘。换源图会清除旧蒙版，也可能调整生成尺寸。只清除蒙版则保留源图，回到图生图。
+
+- **Vibe** 适合借用整体色调、质感和氛围，也可能带入构图或背景。信息提取量影响保留哪些视觉特征，参考强度控制这些特征对新画面的影响。
+- **精确参考** 可以单独参考角色、画风或服装，也可以同时参考角色与画风。「人物照这张，画风沿用我的」选角色参考。「只借这套衣服」在模型支持时选服装参考。多张角色参考可能混合人物特征，不会按添加顺序分别绑定到各角色栏。
+
+## 当前草稿与参考库
+
+临时使用的参考直接添加到草稿，无需入库。用途明确时直接指定对应类型。
+
+`import` 将外部素材导入参考库，`save` 将草稿中已有的参考存入库。两者都不改变当前草稿。
+
+`apply` 按库中保存的设置追加参考。应用 Vibe 组合时，未指定成员会追加整组。只想暂时不用某张参考时，停用对应实例即可。删除库条目不会移除已应用到草稿的实例。
+
+## 实际生效机制
+
+用 `reference_manage(action=list)` 查看当前模型、模式、可用能力和参考索引。`enabled` 表示开关状态，`participates` 表示按当前配置是否参与生成，未参与时看 `inactive_reason`。
+
+精确参考生效时，已开启的 Vibe 会暂停参与。启用精确参考可能使 V5 从 Turbo 切回 Full。V5 进入局部重绘后会暂停精确参考。切换模型或模式后，先核对参与状态，再决定是否调整强度。
+
+Vibe 原图可在生成时再编码。需要新编码时，遵循生成授权和报价流程，不为补编码自行发起生成。

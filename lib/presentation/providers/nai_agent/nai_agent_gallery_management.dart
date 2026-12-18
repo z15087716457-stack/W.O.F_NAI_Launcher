@@ -32,6 +32,17 @@ class _ManagedGalleryImage {
   }
 }
 
+String? _galleryUsageAction(Object? raw, String tool, Set<String> valid) {
+  if (raw == null) return null;
+  final name = raw is String && raw.startsWith('$tool.')
+      ? raw.substring(tool.length + 1)
+      : raw;
+  if (name is! String || !valid.contains(name)) {
+    throw const NaiAgentToolError('invalid_gallery', 'Unknown for_action');
+  }
+  return name;
+}
+
 extension _GalleryManagement on NaiAgentGalleryBinding {
   void _admit(NaiAgentCancellation token) {
     _check(token);
@@ -223,6 +234,13 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
     NaiAgentCancellation token,
   ) async {
     _check(token);
+    if (params['action'] == 'delete' &&
+        !{'history', 'library'}.contains(params['scope'])) {
+      throw const NaiAgentToolError(
+        'invalid_scope',
+        'Deletion requires explicit scope=history or library',
+      );
+    }
     if (_fileActions.contains(params['action'])) {
       return _manageFiles(params, token);
     }
@@ -427,8 +445,9 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
         }
         await _refreshManagedLibrary(service);
       } else if (action == 'delete') {
-        await GalleryTrashService(restoreIndex: source.batchRestoreDeleted)
-            .delete([path], markDeleted: source.batchMarkAsDeleted);
+        await GalleryTrashService(
+          restoreIndex: source.batchRestoreDeleted,
+        ).delete([path], markDeleted: source.batchMarkAsDeleted);
         applied.addAll(['index_deleted', 'delete_pool_added']);
         service.removeImagesFromMemory([path]);
         if (isAlive() && ref.exists(localGalleryNotifierProvider)) {
@@ -437,8 +456,9 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
               .removeDeletedImagesFromMemory([path]);
         }
       } else {
-        await GalleryTrashService(restoreIndex: source.batchRestoreDeleted)
-            .undoDelete([path]);
+        await GalleryTrashService(
+          restoreIndex: source.batchRestoreDeleted,
+        ).undoDelete([path]);
         applied.addAll(['delete_pool_removed', 'index_restored']);
         if (isAlive() && ref.exists(localGalleryNotifierProvider)) {
           await ref
@@ -464,6 +484,7 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
     } catch (error) {
       return naiAgentTextResult({
         'ok': false,
+        'outcome': applied.isEmpty ? 'unknown' : 'partial',
         'image_id': image.id,
         'scope': scope,
         'applied_fields': applied,
@@ -540,36 +561,70 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
 
     if (!read) {
       final files = paths.values.toList();
-      final trash = GalleryTrashService(restoreIndex: source.batchRestoreDeleted);
-      await GalleryStreamScanner.instance(
-        dataSource: source,
-      ).withFilesystemMutation(() async {
-        for (final id in ids) {
-          if ((await _managed('library', id, token)).version != versions[id]) {
-            throw NaiAgentToolError('image_conflict', 'Image changed: $id');
+      final trash = GalleryTrashService(
+        restoreIndex: source.batchRestoreDeleted,
+      );
+      var submitted = false;
+      var committed = false;
+      try {
+        await GalleryStreamScanner.instance(
+          dataSource: source,
+        ).withFilesystemMutation(() async {
+          for (final id in ids) {
+            if ((await _managed('library', id, token)).version !=
+                versions[id]) {
+              throw NaiAgentToolError('image_conflict', 'Image changed: $id');
+            }
           }
-        }
-        _admit(token);
-        if (deleting) {
-          await trash.delete(files, markDeleted: source.batchMarkAsDeleted);
-        } else {
-          await trash.undoDelete(files);
-        }
-      });
+          _admit(token);
+          submitted = true;
+          if (deleting) {
+            await trash.delete(files, markDeleted: source.batchMarkAsDeleted);
+          } else {
+            await trash.undoDelete(files);
+          }
+          committed = true;
+        });
 
-      final notifier = isAlive() && ref.exists(localGalleryNotifierProvider)
-          ? ref.read(localGalleryNotifierProvider.notifier)
-          : null;
-      if (deleting) {
-        service.removeImagesFromMemory(files);
-        await notifier?.removeDeletedImagesFromMemory(files);
-      } else {
-        await notifier?.clearRecentlyDeleted(files);
-        await _refreshManagedLibrary(service, restore: true);
-      }
-      final completed = NaiAgentCancellation();
-      for (final id in ids) {
-        versions[id] = (await _managed('library', id, completed)).version;
+        final notifier = isAlive() && ref.exists(localGalleryNotifierProvider)
+            ? ref.read(localGalleryNotifierProvider.notifier)
+            : null;
+        if (deleting) {
+          service.removeImagesFromMemory(files);
+          await notifier?.removeDeletedImagesFromMemory(files);
+        } else {
+          await notifier?.clearRecentlyDeleted(files);
+          await _refreshManagedLibrary(service, restore: true);
+        }
+        final completed = NaiAgentCancellation();
+        for (final id in ids) {
+          versions[id] = (await _managed('library', id, completed)).version;
+        }
+      } catch (_) {
+        if (!submitted) rethrow;
+        return naiAgentTextResult({
+          'ok': false,
+          'outcome': committed ? 'partial' : 'unknown',
+          'code': committed
+              ? 'gallery_refresh_failed'
+              : 'gallery_write_unknown',
+          'action': action,
+          'scope': 'library',
+          'image_backups': backups,
+          'items': [
+            for (final id in ids)
+              {
+                'image_id': id,
+                'path': paths[id],
+                'status': !committed
+                    ? 'unknown'
+                    : deleting
+                    ? 'trashed'
+                    : 'restored',
+              },
+          ],
+          'hint': 'Check the library and trash before retrying any item.',
+        });
       }
     }
 
@@ -581,6 +636,19 @@ extension _GalleryManagement on NaiAgentGalleryBinding {
       'image_ids': ids,
       'image_versions': versions,
       'file_paths': paths,
+      'items': [
+        for (final id in ids)
+          {
+            'image_id': id,
+            'path': paths[id],
+            'image_version': versions[id],
+            'status': read
+                ? 'read'
+                : deleting
+                ? 'trashed'
+                : 'restored',
+          },
+      ],
       if (backups.isNotEmpty) 'image_backups': backups,
       if (deleting) 'physical_cleanup': 'next_studio_startup',
     });

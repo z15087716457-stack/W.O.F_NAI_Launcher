@@ -621,7 +621,7 @@ void main() {
   }
 
   test(
-    'resend navigates then prompts; image subset retains original manifest and draft',
+    'resend navigates then prompts; image subset keeps source reference and draft without private metadata',
     () async {
       await loadResend();
       final r = c.selected!;
@@ -676,12 +676,9 @@ void main() {
       final text = sent.single['text'] as String;
       expect(stripAgentAttachmentManifest(text), 'edited');
       expect(agentAttachmentManifestRows(text), [
-        {
-          'name': 'second.png',
-          'path': 'attachments/second.png',
-          'nai_metadata': {'seed': 123},
-        },
+        {'name': 'second.png', 'path': 'attachments/second.png'},
       ]);
+      expect(text, isNot(contains('nai_metadata')));
       final images = sent.single['images'] as List;
       expect(images, hasLength(1));
       expect(images.single['mimeType'], 'image/png');

@@ -224,6 +224,13 @@ bundle_tools() {
   while IFS= read -r -d '' file; do
     rel="${file#tool/nai_agent/}"
     case "$rel" in test/* | node_modules/*) continue ;; esac
+    # Ignore only deleted Studio topics no longer linked by the current Skill.
+    if [[ "$rel" == skills/nai-studio/references/* && ! -e "$file" ]]; then
+      index=tool/nai_agent/skills/nai-studio/SKILL.md
+      if [[ -r "$index" ]] && ! grep -Fq "references/$(basename "$file")" "$index"; then
+        continue
+      fi
+    fi
     mkdir -p "$agent/$(dirname "$rel")"
     cp -p "$file" "$agent/$rel"
   done < <(git ls-files -z -- tool/nai_agent)

@@ -12,12 +12,16 @@ import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/storage/prompt_block_storage.dart';
 import 'package:nai_launcher/core/enums/precise_ref_type.dart';
+import 'package:nai_launcher/data/models/image/image_params.dart'
+    show PreciseReferenceExtension;
 import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
 import 'package:nai_launcher/core/nai_agent/pi_host_client.dart';
 import 'package:nai_launcher/core/utils/nai_api_utils.dart';
 import 'package:nai_launcher/core/utils/novelai_vibe_codec.dart';
 import 'package:nai_launcher/core/utils/vibe_library_path_helper.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
+import 'package:nai_launcher/core/nai_agent/generation_tools.dart';
 import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
 import 'package:nai_launcher/data/repositories/prompt_block_repository.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_snapshot_files.dart';
@@ -40,6 +44,13 @@ import 'studio_host_integration_test.dart' show tool;
 import '../../../helpers/agent_test_node.dart';
 
 class _Vibes extends VibeLibraryStorageService {
+  bool failUsage = false;
+  @override
+  Future<VibeLibraryEntry?> incrementUsedCount(String id) async {
+    if (failUsage) throw const FileSystemException('statistics unavailable');
+    return super.incrementUsedCount(id);
+  }
+
   @override
   Future<void> saveGenerationStateJson(String value) async {}
   @override
@@ -175,6 +186,49 @@ void main() {
       throwsA(isA<NaiAgentToolError>().having((e) => e.code, 'code', code));
 
   test(
+    'a failed usage update does not append twice even after reconnecting',
+    () async {
+      final entry = await importVibe();
+      final full = await run({'action': 'read', 'id': entry['id']});
+      final args = {
+        'action': 'apply',
+        'id': entry['id'],
+        'expected_entry_version': full['entry_version'],
+        'expected_draft_version': await version(),
+      };
+      (storage as _Vibes).failUsage = true;
+      Future<Map> attempt(bool resume) async =>
+          (await container
+                  .read(naiAgentStudioFactoryProvider)(
+                    root,
+                    root,
+                    false,
+                    owner: const NaiAgentConversationOwner('demo', 'demo-chat'),
+                  )
+                  .execute(
+                    'reference_library',
+                    args,
+                    NaiAgentCancellation(
+                      requestId: 'test-turn',
+                      callId: resume ? 'reissued' : 'original',
+                      resuming: resume,
+                    ),
+                  ))['structuredContent']
+              as Map;
+      final first = await attempt(false);
+      expect(first['outcome'], 'partial');
+      expect(first['library_usage_recorded'], false);
+      expect(first['hint'], contains('Do not apply'));
+      final second = await attempt(true);
+      expect(second['outcome'], 'partial');
+      expect(second['executed_again'], isFalse);
+      expect(
+        container.read(generationParamsNotifierProvider).vibeReferencesV4,
+        hasLength(1),
+      );
+    },
+  );
+  test(
     'native Vibe import/read/apply preserves original pixels, encoding model and parameters without draft side effects during import',
     () async {
       final before = container.read(generationParamsNotifierProvider);
@@ -253,6 +307,43 @@ void main() {
             .vibeEncoding,
         'native-encoding-1',
       );
+    },
+  );
+  test(
+    'plain import defaults to character, apply reuses saved type and outfit preference',
+    () async {
+      final entry =
+          (await run({
+                'kind': 'precise',
+                'action': 'import',
+                'path': 'input.png',
+                'name': 'plain',
+              }))['saved']
+              as Map;
+      expect(entry['type'], 'character');
+      final guided = await run({
+        'kind': 'precise',
+        'action': 'read',
+        'id': entry['id'],
+        'for_action': 'apply',
+      });
+      expect(
+        guided['action_help']['expected_entry_version'],
+        guided['entry_version'],
+      );
+      expect(guided['action_help']['expected_draft_version'], await version());
+      expect(guided['action_help']['current_count'], 0);
+      expect(
+        guided['action_help']['inputs'],
+        contains('expected_entry_version'),
+      );
+      await apply(entry, kind: 'precise');
+      final ref = container
+          .read(generationParamsNotifierProvider)
+          .preciseReferences
+          .single;
+      expect(ref.type, PreciseRefType.character);
+      expect(ref.effectivePreferSameOutfit, isFalse);
     },
   );
   test(

@@ -14,6 +14,7 @@ void main() {
   late bool busy, alive, applied;
   late Map<String, dynamic> draft;
   Future<void> Function()? duringPrepare;
+  String? failAt;
   setUp(() async {
     root = await Directory.systemTemp.createTemp('nai-agent-snapshot-');
     files = AgentSnapshotFiles(root);
@@ -36,23 +37,28 @@ void main() {
       'blocks': [],
     };
     duringPrepare = null;
+    failAt = null;
     tool = NaiAgentSnapshotTool(
       files: files,
       capture: () => draft,
       readVersion: () => version,
       isBusy: () => busy,
       isAlive: () => alive,
-      prepare: (saved, check) async {
+      prepare: (saved, check, imported) async {
         await duringPrepare?.call();
         check();
         return saved;
       },
       apply: (saved) {
+        if (failAt == 'apply') throw StateError('interrupted apply');
         applied = true;
         draft = saved as Map<String, dynamic>;
         version = 'restored';
       },
-      readBack: () => draft,
+      readBack: () {
+        if (failAt == 'readback') throw StateError('interrupted readback');
+        return draft;
+      },
     );
   });
   tearDown(() async => root.delete(recursive: true));
@@ -141,6 +147,39 @@ void main() {
         expect(applied, isFalse);
       },
     );
+  }
+  for (final phase in ['apply', 'readback']) {
+    test('an interrupted $phase reports only verified draft effects', () async {
+      final id = await save();
+      failAt = phase;
+      await expectLater(
+        tool.execute({
+          'action': 'load',
+          'id': id,
+          'expected_version': version,
+        }, NaiAgentCancellation()),
+        throwsA(
+          isA<NaiAgentToolError>()
+              .having(
+                (e) => e.details['outcome'],
+                'outcome',
+                phase == 'apply' ? 'unknown' : 'partial',
+              )
+              .having(
+                (e) => e.details['backup_created'],
+                'backup created',
+                true,
+              )
+              .having(
+                (e) => e.details['draft_written'],
+                'known draft effect',
+                phase == 'apply' ? null : true,
+              )
+              .having((e) => e.details['hint'], 'hint', isNotEmpty),
+        ),
+      );
+      expect(applied, phase == 'readback');
+    });
   }
   test(
     'missing or old expected version refuses before making a backup',

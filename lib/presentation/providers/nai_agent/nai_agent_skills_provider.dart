@@ -50,7 +50,7 @@ class NaiAgentSkill {
   final String? packageSource;
   bool get builtin => source == 'builtin';
 
-  /// Settings / composer text. Built-ins ship an English SKILL.md for the
+  /// Settings / composer text. Built-ins ship a Chinese SKILL.md for the
   /// model; the UI shows the localized summary. Other skills show their own.
   String displayDescription(AppLocalizations l) {
     if (!builtin) return description;
@@ -110,14 +110,13 @@ final _textSkillsCacheProvider = Provider((ref) {
   return NaiAgentInventoryCache<NaiAgentSkillInventory>();
 });
 
-Future<NaiAgentSkillInventory> _loadAgentSkillsInventory({
-  required Ref ref,
+Future<NaiAgentSkillInventory> loadAgentSkillsInventory({
+  required NaiAgentRuntimePaths paths,
   required String? workspaceId,
-  required NaiAgentInventoryCache<NaiAgentSkillInventory> cache,
+  NaiAgentInventoryCache<NaiAgentSkillInventory>? cache,
   required AgentWorkspaceStore store,
   required AgentSettings settings,
 }) async {
-  final paths = ref.watch(naiAgentRuntimePathsProvider);
   final script = p.join(p.dirname(paths.host), 'list-skills.mjs');
   final workspace = workspaceId == null
       ? null
@@ -130,8 +129,7 @@ Future<NaiAgentSkillInventory> _loadAgentSkillsInventory({
           .skillSourceDirectory('workspace', workspaceId: workspaceId)
           .absolute
           .path,
-    'disabled': settings.disabledSkills,
-    'modes': settings.skillModes,
+    ...settings.skillSwitches(workspaceId),
     'cwd': (workspace?.directory ?? store.root).absolute.path,
     'agentDir': (workspace?.agentDirectory ?? store.root).absolute.path,
     'packages': store.packageConfig(workspace, settings),
@@ -139,11 +137,9 @@ Future<NaiAgentSkillInventory> _loadAgentSkillsInventory({
   if (!await File(paths.node).exists() || !await File(script).exists()) {
     return NaiAgentSkillInventory(const [], 0, config);
   }
-  return cache.read(
-    workspaceId,
-    config,
-    () => listNaiAgentSkills(node: paths.node, script: script, config: config),
-  );
+  Future<NaiAgentSkillInventory> load() =>
+      listNaiAgentSkills(node: paths.node, script: script, config: config);
+  return cache?.read(workspaceId, config, load) ?? load();
 }
 
 final naiAgentSkillsProvider = FutureProvider.autoDispose
@@ -155,8 +151,8 @@ final naiAgentSkillsProvider = FutureProvider.autoDispose
         includeSkills: true,
       );
       final store = ref.watch(naiAgentWorkspaceStoreProvider);
-      return _loadAgentSkillsInventory(
-        ref: ref,
+      return loadAgentSkillsInventory(
+        paths: ref.watch(naiAgentRuntimePathsProvider),
         workspaceId: workspaceId,
         cache: cache,
         store: store,
@@ -175,8 +171,8 @@ final textAgentSkillsProvider = FutureProvider.autoDispose
         preferencesProvider: textAgentUiPreferencesProvider,
       );
       final store = ref.watch(textAgentWorkspaceStoreProvider);
-      return _loadAgentSkillsInventory(
-        ref: ref,
+      return loadAgentSkillsInventory(
+        paths: ref.watch(naiAgentRuntimePathsProvider),
         workspaceId: workspaceId,
         cache: cache,
         store: store,

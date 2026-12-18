@@ -46,7 +46,15 @@ class _ImageQuote {
     'expires_at': expires.toIso8601String(),
     ...summary,
     ...params,
+    'requests': 1,
+    'per_request_anlas': cost,
     'estimated_anlas': cost,
+    'can_run':
+        summary['balance_anlas'] is int && summary['balance_anlas'] >= cost,
+    if (summary['balance_anlas'] == null)
+      'blocked_reason': 'balance_unavailable',
+    if (summary['balance_anlas'] is int && summary['balance_anlas'] < cost)
+      'blocked_reason': 'insufficient_balance',
     'authorization': automatic
         ? 'full_access_policy'
         : 'explicit_user_button_required',
@@ -74,6 +82,7 @@ class NaiAgentImageActions {
   final NaiAgentConversationOwner? owner;
   final _quotes = <String, _ImageQuote>{};
   String? activeId;
+  bool isPixelJob = false;
   NaiAgentCancellation? _activeToken;
   String? _phase;
   static const tools = [
@@ -270,6 +279,7 @@ class NaiAgentImageActions {
                   sourceBytes: q.source.bytes,
                 );
         if (!accepted) {
+          _quotes.remove(q.id);
           return naiAgentTextResult({
             'ok': false,
             'cancelled': true,
@@ -428,6 +438,7 @@ class NaiAgentImageActions {
     final nativeToken = CancelToken();
     unawaited(token.whenCancelled.then((_) => nativeToken.cancel()));
     activeId = const Uuid().v4();
+    isPixelJob = request['tool'] == 'pixelSnap';
     _activeToken = token;
     _phase = 'processing';
     var admitted = false;
@@ -437,6 +448,8 @@ class NaiAgentImageActions {
     }
 
     try {
+      await token.recordProgress?.call({'job_id': activeId});
+      _check(token);
       final tool = request['tool'] as String;
       final List<Uint8List>? results;
       if (tool == 'cloud_upscale') {
@@ -523,6 +536,11 @@ class NaiAgentImageActions {
         );
         _check(token);
         bytes.add(aligned);
+        await token.recordProgress?.call({
+          'job_id': activeId,
+          'file_written': true,
+          'saved_count': outputs.length + 1,
+        });
         outputs.add({
           'type': 'image',
           'path': path,
@@ -553,10 +571,12 @@ class NaiAgentImageActions {
         'history_registered': images.isNotEmpty,
         'display_changed': false,
         'estimated_anlas': cost,
+        if (backup != null) 'actual_anlas': null,
         if (backup != null) 'request_backup': backup,
       });
     } finally {
       activeId = null;
+      isPixelJob = false;
       _activeToken = null;
       _phase = null;
     }

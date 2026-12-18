@@ -149,14 +149,15 @@ test('CodeMode retains native image artifacts in official Pi history without dum
 test('CodeMode persists prompt diff projections without exposing them in model content', async () => {
   const native = { applied: ['prompt'], backup_path: 'draft-backups/before.json',
     draft: { fields: { prompt: 'new prompt' }, draft_version: 'v1' } };
-  const f = await fixture('await tools.mcp__nai_studio__prompt_update({changes:{},expected:{}}); text("done");', {
-    execute: async () => ({ content:[{type:'text',text:'native-private-prompt'}], details:native }),
+  const f = await fixture('text(await tools.mcp__nai_studio__prompt_update({changes:{},expected:{}}));', {
+    execute: async () => ({ content:[{type:'text',text:'public readback'}], structuredContent:{outcome:'ok'}, details:native }),
   });
   try {
     await f.session.prompt('perform test');
     assert.deepEqual(f.result().details.studio_results[0].draft, native.draft);
     assert.equal(f.result().details.studio_results[0].tool, 'mcp__nai_studio__prompt_update');
-    assert.ok(!JSON.stringify(f.result().content).includes('native-private-prompt'));
+    assert.match(JSON.stringify(f.result().content), /public readback/);
+    assert.doesNotMatch(JSON.stringify(f.requests[1].messages), /new prompt|draft-backups/);
     const entries=(await readFile(f.session.sessionFile,'utf8')).trim().split('\n').map(line=>JSON.parse(line));
     const message=entries.find(entry=>entry.message?.role==='toolResult').message;
     assert.equal(message.details.studio_results[0].backup_path, native.backup_path);
@@ -171,7 +172,7 @@ test('CodeMode persists slim tag/wiki/search/settings/gallery projections with r
     studio_search: {items:Array.from({length:30}, (_,i) => ({name:'tag_'+i,category:'artist',post_count:i,translation:'翻译',body:'private'}))},
     settings_update: {ok:true, applied_fields:['font_scale'], before:{font_scale:1,ignored:'private'},
       values:{font_scale:1.1,ignored:'private'}, version:'v1', ignored:'private'},
-    gallery_manage: {ok:true, action:'collection_add', image_ids:['gallery:1'], image_versions:{'gallery:1':'iv'},
+    gallery_collections: {ok:true, action:'collection_add', image_ids:['gallery:1'], image_versions:{'gallery:1':'iv'},
       collection_id:'c',collection_name:'Collection',collection_version:'cv',
       before:{'gallery:1':{favorite:false,collection_ids:[],metadata:'private'}},
       backup:{path:'backups/image.png',file_missing:false,data:'data:image/png;base64,AAAA'}},
@@ -183,11 +184,11 @@ test('CodeMode persists slim tag/wiki/search/settings/gallery projections with r
     await tools.mcp__nai_studio__wiki_query({tags:['wiki']});
     await tools.mcp__nai_studio__studio_search({source:'tags',query:'tag'});
     await tools.mcp__nai_studio__settings_update({changes:{font_scale:1.1},expected_version:'v0'});
-    await tools.mcp__nai_studio__gallery_manage({action:'collection_add',image_ids:['gallery:1'],collection_id:'c'});
+    await tools.mcp__nai_studio__gallery_collections({action:'collection_add',image_ids:['gallery:1'],collection_id:'c'});
     await tools.mcp__nai_studio__image_read({image_id:'image:1'});
     await tools.mcp__nai_studio__prompt_update({changes:{},expected:{}});
     text('done');
-  `, {session:{extraToolNames:['tag_query','wiki_query','studio_search','settings_update','gallery_manage']},
+  `, {session:{extraToolNames:['tag_query','wiki_query','studio_search','settings_update','gallery_collections']},
     execute:async name => ({content:[{type:'text',text:'private native'}],details:natives[name]})});
   try {
     await f.session.prompt('perform test');
@@ -477,4 +478,46 @@ test('official Streamable HTTP uses private headers and exposes a server only on
     assert.ok(!JSON.stringify(f.requests[0]).includes('http-secret'));
     assert.ok(!(await readFile(f.session.sessionFile,'utf8')).includes('http-secret'));
   } finally {await f.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
+});
+
+test('CodeMode preserves structured Studio errors and their recovery context', async () => {
+  const failure = {outcome:'blocked', code:'draft_conflict', message:'Read current fields again'};
+  const f = await fixture('text(await tools.mcp__nai_studio__prompt_update({changes:{},expected:{}}));', {
+    execute: async () => { throw Object.assign(new Error('transport details'), {studioError:failure}); },
+  });
+  try {
+    await f.session.prompt('perform test');
+    const content = JSON.stringify(f.result().content);
+    assert.match(content,/draft_conflict/);
+    assert.match(content,/Read current fields again/);
+    assert.doesNotMatch(content,/transport details/);
+  } finally { await f.close(); }
+});
+
+test('partial edits, per-file status and cancellations preserve facts without adding private fields', () => {
+  const handlers = new Map();
+  createNaiInteractionExtension([]).factory({on:(name,handler)=>handlers.set(name,handler), registerTool:()=>{}});
+  const emit = (name,native,input={}) => handlers.get('tool_result')({toolName:'mcp__nai_studio__'+name,
+    toolCallId:name,parentToolCallId:'code',isError:true,input,structuredContent:{structuredContent:{ok:false,...native}}});
+  emit('settings_update',{outcome:'partial',code:'failed_readback',applied_fields:['scale'],
+    before:{scale:1,unrelated:'private'},values:{scale:2},version:'v'});
+  emit('gallery_files',{outcome:'partial',items:[{source_image_id:'gallery:1',target_image_id:'gallery:2',
+    file:'saved',index:'pending',metadata:'private'}]}, {action:'copy_file'});
+  emit('generation_run',{outcome:'partial',cancelled:true,artifacts:[{path:'outputs/1.png',data:'private'}]});
+  emit('studio_search',{outcome:'blocked',code:'search_disabled',reason:'disabled',items:[{tag:'private'}]});
+  emit('snapshot',{outcome:'partial',code:'version_conflict',imported_blocks:['archived'],draft_written:false});
+  const details=handlers.get('tool_result')({toolName:'codemode',toolCallId:'code',details:{}}).details;
+  assert.doesNotMatch(JSON.stringify(details),/private/);
+  const receipt=details.studio_results;
+  assert.deepEqual(receipt[0].applied_fields,['scale']);
+  assert.deepEqual(receipt[0].before,{scale:1});
+  assert.deepEqual(receipt[1].items,[{source_image_id:'gallery:1',target_image_id:'gallery:2',file:'saved',index:'pending'}]);
+  assert.equal(receipt[2].cancelled,true);
+  assert.equal(receipt[2].artifacts[0].path,'outputs/1.png');
+  assert.equal(receipt[3].outcome,'blocked');
+  assert.equal(receipt[3].code,'search_disabled');
+  assert.equal(receipt[3].reason,'disabled');
+  assert.deepEqual(receipt[4].imported_blocks,['archived']);
+  assert.equal(receipt[4].draft_written,false);
+  assert.doesNotMatch(JSON.stringify(receipt),/private/);
 });

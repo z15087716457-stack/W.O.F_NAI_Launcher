@@ -1,66 +1,46 @@
-# Prompt blocks
+# 积木
 
-Read documents/markers with `studio_context(scope=draft)`, library entries with `block_query(id)`, folders/collections with `block_query(kind=tree)`.
+用 `studio_context(scope=draft)` 查看草稿文档和实例，`block_query` 查积木库，`block_manage` 修改草稿实例与周围文字，`block_library` 管理原件，`block_organize` 管理目录、收藏集与排序。
 
-Scopes: `main`, `negative`, `char:<ID>:pos|neg`. Versions: `expected_version` from `block_query(id)` for update/delete/insert; `expected_library_version` from `block_query(kind=tree)` for folder/collection writes, block_reorder and instance_promote; `expected_draft_version` from `studio_context(scope=draft)` for insert and instance actions.
+## 积木与实例
 
-## Instances
+库里的积木是可复用的原件。每次用 `insert` 插入，都会在草稿中创建实例。同一原件的不同实例可以各自调整设置和内容。
 
-- `instance_create`: `kind=temporary` with `instance.title/content`, or `kind=translation` with `translation.source/zh`. Place by `anchor` (before/after) or `offset`; default append. `instance_convert` uses 1..64 segments with replace anchors, preserving generation text in one undo.
-- Types: `temporary` (has `temp`), `translation`, otherwise a library reference. Library-free instances have `blockId:""`. Missing `needsReview` means false; missing `languageCode` means `zh`.
-- Temporary fields: `title`, `color`, `icon` (keys below); omitted color/icon use native defaults. Translations carry `source` (sent to generation) and `zh` (reading only), with `language_code` from the schema.
-- Temporary blocks accept `instance.translations:[{source,zh,language_code?}]`, usually one whole-content translation. Sources match complete substrings in content order; empty arrays clear readings. Conversion preserves complete translation blocks, content edits retain matching readings, promotion preserves the combined reading.
-- Create/convert options: `enabled` only. `instance_update` `settings` accepts only the native setting keys returned with an instance's settings (roll `mode`/`order`, `weight*` −3..3, other numbers 0..1, counts 0..9999). Library-free blocks have no negative side: create a separate block in the negative scope.
-- Convert segments need `title` (temporary) or `zh` (translation); selected text fills content/source.
-- `instance_update`: content edits change that occurrence into a temporary block, leaving the library entry intact. Display fields apply to library-free temps; translation and content edits are separate. Source-only changes mark readings for review.
-- `instance_unwrap` expands the generation text; `instance_delete` removes the occurrence. `instance_promote` saves a temporary block to the library, defaulting to its title/color/icon.
+- 「这张把白伞换成红伞」用 `instance_update` 改这一处的正文，形成临时内容，保留库中原件。
+- 「把改好的红伞版另存一份」用 `instance_promote` 将临时积木存为新条目。保存期间实例未变时，它会改为引用新条目。若要保留当前引用，用 `create` 单独新建条目。
+- 「把库里的白伞改成红伞」用 `update` 修改原件，其他直接引用原文的实例也会受影响。
 
-## Merging and splitting
+只在草稿里用的新内容，可以用 `instance_create` 直接创建独立临时积木，无需入库。
 
-No dedicated actions; compose them. Each write returns the next `draft_version`, so chain calls without re-reading.
+## 内容与生效机制
 
-- Merge: update one library-free temp with the combined content/title/icon, then delete the others. If the kept block is a library reference, delete all and create one temp in its place.
-- Split: update the block to its first part and create the rest next to it, or unwrap and convert with segments.
-- Keep the generation text the same unless the user asked to change it.
+固定实例取库中原文，随机或顺序实例取当前抽取结果。有临时内容时优先使用临时内容，即使实例仍保留原来的 `blockId`。
 
-## Positioning
+抽取优先使用积木指定的候选项，未指定时按正文最外层的逗号分项。
 
-`instance_convert` to temporary blocks also matches the source text of existing translation blocks and must include them completely. Otherwise `anchor.text` matches the prompt's handwritten text (markers stripped), not block contents; it may touch but not cross a marker. Several matches need zero-based `occurrence`. `offset` is a raw UTF-16 position (never inside an emoji pair); offset and anchor are exclusive.
+- 随机模式每次从候选项中抽取，单次不重复，可按抽中顺序或候选项原有顺序输出。
+- 顺序模式从上次停下的位置接着取，到末尾后从头继续。只有实际取到内容才会推进位置。
 
-```json
-{"action":"instance_convert","scope":"main","expected_draft_version":"<fresh>","segments":[
-  {"anchor":{"text":"rooftop, after rain","mode":"replace"},"kind":"temporary","instance":{"title":"Setting","icon":"city","translations":[{"source":"rooftop, after rain","zh":"雨后的屋顶"}]}},
-  {"anchor":{"text":"soft lighting","mode":"replace"},"kind":"translation","translation":{"zh":"柔和光照"}}
-]}
-```
+触发概率决定这次是否抽取，数量范围决定抽几项。随机权重在选中后才加到提示词上，不影响选中概率。已有顶层数值权重的项保留原权重。
 
-## Library
+暂时不用就停用。想保留本次结果就锁定，顺序模式下还会锁住当前位置。修改未锁定实例的抽取设置可能立即重抽。只调开关或设置时省略正文。即使写回刚抽到的原词，也会把内容固定下来。
 
-`create(changes.title/content)`, `update(id, changes)`, `delete(id)` and `insert(id)` manage entries and insert them into a prompt. Editable `changes` fields: `title`, `content`, `negativeContent`, `atoms`, `negativeAtoms`, `folderId`, `color`, `appearance`, `iconName`, `tags`, `isFavorite`, `sortOrder`, `generationSettings`, `thumbnail`, `thumbnailOffsetX/Y`, `thumbnailScale`, `appendThumbnails` and the `readingTranslation*` fields returned by `block_query(id)`.
+翻译积木用 `source` 参与生成，`zh` 供阅读。只润色译文时保留原文。只改原文时，旧译文会标为待复核。临时积木也可以附带译文，修改正文后只保留仍能按顺序匹配的完整片段。
 
-`changes.thumbnail: {image_id:"..."}` or `{path:"workspace/relative/image.png"}` replaces the cover, retaining the other previews. `thumbnailOffsetX/Y` (-1..1, left/top to right/bottom) and `thumbnailScale` (1..3) control its framing. New covers default to center/1x. Omit `thumbnail` to adjust its framing independently.
+## 定位与联动
 
-`changes.appendThumbnails` adds previews in input order and retains existing images and framing. Each item takes one `image_id` or workspace-relative `path`, with optional `offsetX`, `offsetY` and `scale` in the same ranges. On an empty block, the first new preview becomes the cover. All new images are copied to managed storage. `thumbnail: null` clears the gallery before adding any `appendThumbnails` in the same call. Read the cover, `additionalThumbnails` and current version with `block_query(id)`.
+用 `scope` 和 `marker` 定位实例，角色栏使用当前角色 ID。同一标记在一栏里出现多次时，用 `occurrence` 指定位置，序号从 0 开始。例如只停用第二处，传 `occurrence=1`，其余位置保持原状。
 
-```json
-{"action":"update","id":"<block id>","expected_version":"<fresh version>","changes":{"appendThumbnails":[
-  {"path":"outputs/preview-b.jpg","offsetY":-0.2,"scale":1.6},
-  {"image_id":"<image id>"}
-]}}
-```
+只改积木旁的手写文字，用文字锚点原位替换，保留手写形式和周围的积木。匹配范围不能跨过积木。要改积木内部的文字，直接编辑对应实例。
 
-`changes.generationSettings`: model, width, height, steps, scale, sampler, noiseSchedule, cfgRescale, qualityPreset (`standard/light/none`), ucPreset (`0/1/2/3/7/8/9`), qualityCustomBlockId/ucCustomBlockId (library IDs replacing native presets). `noiseSchedule` only applies to V4/V4.5 models. Content edits clear obsolete atom pools unless new atoms are given.
+正负配对的积木会同时插入主提示词和负面栏，或同一角色的正负栏。展开、删除也会联动两侧。即使只临时修改负面正文，正面也可能固定在当前抽取结果。独立临时积木需要负面内容时，在负面栏另建一块。
 
-Folders/collections: create/update with `changes.name/parentId/sortOrder` (collection_create also `isFolder`); `parent_id` null = root; reorders take every sibling in `ordered_ids`; folder_delete needs an empty folder; collection_delete keeps the blocks; collection_add/remove take `id` + `block_id`.
+## 转换、拆分与合并
 
-## Errors
+把已有文字整理成积木，优先用 `instance_convert` 原位转换。可一次选取多段互不重叠的文字。转成临时积木时，可以按原文完整纳入已启用的翻译积木并保留译文。
 
-- `anchor_missing` / `anchor_ambiguous` / `anchor_crosses_marker`: pick another anchor or occurrence.
-- `overlapping_segments` / `projection_changed`: conversion must keep the generation text identical.
-- `unsupported_kind` / `unsupported_bundle`: wrong block type, or negative content on a library-free block.
-- `*_conflict`: re-read and retry with the new version. `busy` / `closed`: do not write.
-- `pill_conflict` from prompt_update: the lane contains blocks; edit it here instead.
+去掉积木但留下当前生成文字，用 `instance_unwrap` 展开。停用中的积木展开后可能没有文字。连同内容一起移除才用 `instance_delete`。
 
-## Temporary icon keys
+拆分固定内容时，可以展开后分段转换。合并相邻的独立临时积木时，可以把内容合入其中一块，再移除多余的块。
 
-`palette`, `brush`, `draw`, `color_lens`, `image`, `photo`, `filter`, `person`, `face`, `groups`, `heart`, `star`, `bolt`, `fire`, `sparkle`, `moon`, `sun`, `cloud`, `snow`, `landscape`, `city`, `home`, `park`, `beach`, `forest`, `dress`, `diamond`, `cake`, `food`, `game`, `music`, `pets`, `book`, `science`, `school`, `car`, `flight`, `shield`, `build`, `tag`.
+只做整理时，保持生成文字不变，包括标点和空格。若拆合会丢失独立引用、译文、随机规则或正负配对，先说明影响。多步编辑沿用上一步返回的新版本和标记，通过 `lanes` 核对受影响栏位的生成文字与实例状态。

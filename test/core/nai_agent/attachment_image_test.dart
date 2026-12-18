@@ -96,7 +96,43 @@ void main() {
         root,
       ).readComposer(runtime.workspace.id, runtime.chat.id);
       expect(restored.attachments.single.toJson(), attachment.toJson());
-      expect(await agentAttachmentVisualBytes(bytes, 'image/png'), same(bytes));
+      final clean = await agentAttachmentVisualBytes(bytes, 'image/png');
+      expect(clean, isNot(equals(bytes)));
+      expect(
+        img.decodePng(clean)!.getBytes(),
+        img.decodePng(bytes)!.getBytes(),
+      );
+      expect(readNaiAttachmentMetadata(clean), isNull);
+      expect(img.decodePng(clean)!.textData ?? {}, isEmpty);
+      expect(
+        await controller.store.readAttachment(runtime.workspace.id, attachment),
+        bytes,
+      );
+    },
+  );
+  test(
+    'visual copies remove alpha payload and preserve RGB and source',
+    () async {
+      final frame = img.Image(width: 16, height: 16, numChannels: 4);
+      final bits = utf8.encode(
+        'stealth_pngcomp'
+        'private',
+      );
+      for (var i = 0; i < 256; i++) {
+        final bit = i >= bits.length * 8
+            ? 1
+            : (bits[i ~/ 8] >> (7 - i % 8)) & 1;
+        frame.setPixelRgba(i ~/ 16, i % 16, 33, 55, 77, 254 + bit);
+      }
+      final input = img.encodePng(frame);
+      final copy = img.decodePng(
+        await agentAttachmentVisualBytes(input, 'image/png'),
+      )!;
+      expect(img.decodePng(input)!.any((p) => p.a == 254), isTrue);
+      expect(
+        copy.every((p) => p.a == 255 && p.r == 33 && p.g == 55 && p.b == 77),
+        isTrue,
+      );
     },
   );
 

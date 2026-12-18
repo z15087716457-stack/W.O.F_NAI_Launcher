@@ -11343,7 +11343,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String bridge_guide(Object clientPath) {
-    return '画像制作では studio_skills で builtin/nai-studio、プロンプト編集前に builtin/nai-prompt を読む。studio_context scope=draft で原文とバージョンを確認し、必要な項目のみ prompt_update で変更。生成はユーザーが手動で開始する。\n下書き専用の \"$clientPath\" では get --name Agent --out current.json の後に set-json changes.json --base current.json --name Agent を使う。';
+    return 'studio_skills の一覧で有効な key を確認し、自動呼び出しが可能な場合は画像制作時に nai-studio、プロンプトの作成・編集前に nai-prompt を読む。手動の項目はユーザーの指定時のみ読む。studio_context scope=draft で原文とバージョンを確認し、必要な項目のみ prompt_update で変更。生成はユーザーが手動で開始する。\n下書き専用の \"$clientPath\" では get --name Agent --out current.json の後に set-json changes.json --base current.json --name Agent を使う。';
   }
 
   @override
@@ -21301,11 +21301,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get set_agSkillDescNaiPrompt =>
-      'Write or revise NovelAI prompts in the Studio draft - main/negative prompts, characters, blocks and weights - following the rules of the current model (V4/V4.5 or V5). Read before changing prompt text.';
+      'チャットや Studio の下書きで NovelAI 画像プロンプトを構想、作成、編集するときに使用します。';
 
   @override
   String get set_agSkillDescNaiStudio =>
-      'Operate NAI Studio drafts, images, generation, semantic search, gallery/history, references, prompt blocks, style exploration, image tools, snapshots and preferences. Read before Studio operations beyond studio_context.';
+      'NAI Studio のパラメーター調整、ブロック・カード操作、素材検索、参照画像・ギャラリーの管理、画像生成・処理、ワークスペース・アシスタントの設定に使用します。プロンプトの作成や編集は nai-prompt を参照してください。';
 
   @override
   String get set_agSkillView => '表示';

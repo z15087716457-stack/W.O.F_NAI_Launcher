@@ -237,6 +237,15 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
       return naiAgentTextResult({
         'ok': true,
         'unchanged': true,
+        'items': [
+          {
+            'source_image_id': image.id,
+            'target_image_id': image.id,
+            'file': 'unchanged',
+            'file_path': sourcePath,
+            'index': 'ready',
+          },
+        ],
         'file_path': sourcePath,
         'image_id': image.id,
       });
@@ -290,6 +299,17 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
         beforeTransfer: checkFresh,
         afterTransfer: (actual) async {
           destination = actual;
+          await token.recordProgress?.call({
+            'file_written': true,
+            'saved_count': 1,
+            'items': [
+              {
+                'source_image_id': image.id,
+                'file': copy ? 'copied' : 'moved',
+                'index': 'pending',
+              },
+            ],
+          });
           applied.add(copy ? 'file_copied' : 'file_moved');
           if (!copy) {
             // Finish durable bookkeeping after admission even if Stop arrives.
@@ -353,6 +373,16 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
               )).version,
         'source_retained': copy,
         'indexing': targetId == null,
+        if (targetId == null) 'partial': true,
+        'items': [
+          {
+            'source_image_id': image.id,
+            'file': copy ? 'copied' : 'moved',
+            'file_path': destination,
+            'index': targetId == null ? 'pending' : 'ready',
+            if (targetId != null) 'target_image_id': 'gallery:$targetId',
+          },
+        ],
         'backup': backup,
         'applied_fields': applied,
         'copy_preserves_custom_index_tags_and_favorite': false,
@@ -361,6 +391,24 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
       if (destination == null && error is NaiAgentToolError) rethrow;
       return naiAgentTextResult({
         'ok': false,
+        'outcome': destination == null ? 'unknown' : 'partial',
+        'items': [
+          {
+            'source_image_id': image.id,
+            'file': destination == null
+                ? 'unknown'
+                : copy
+                ? 'copied'
+                : 'moved',
+            if (destination != null) 'file_path': destination,
+            'index': destination == null
+                ? 'unknown'
+                : applied.contains('index_updated')
+                ? 'ready'
+                : 'failed',
+            if (applied.contains('index_updated')) 'target_image_id': image.id,
+          },
+        ],
         'source_image_id': image.id,
         'file_path': destination,
         'backup': backup,
@@ -406,7 +454,7 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
     final copy = params['action'] == 'copy_file';
     final target = await _folderPath(params['target_folder'] as String);
     final inputs = <_GalleryTransferInput>[];
-    final unchanged = <String>[];
+    final unchanged = <String, String>{};
     var sourceExternal = false;
     for (final id in ids) {
       final image = await _managed('library', id, token);
@@ -425,7 +473,7 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
       }
       final input = _GalleryTransferInput(image);
       if (!copy && galleryFilePathsEqual(p.dirname(input.path), target)) {
-        unchanged.add(id);
+        unchanged[id] = input.path;
       } else {
         inputs.add(input);
         sourceExternal = await _externalFilePath(input.path) || sourceExternal;
@@ -454,12 +502,16 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
     final data = ref.read(naiAgentGalleryDataSourceProvider);
     final backups = <Map<String, dynamic>>[];
     final destinations = <String, String>{};
+    final indexedMoves = <String>{};
+    var indexFailed = false;
     final applied = <String>{};
     final imageVersions = <String, String>{};
     Object? failure;
     String? failedId;
     var next = 0;
+    var admitted = false;
     for (; next < inputs.length; next++) {
+      admitted = false;
       final input = inputs[next];
       try {
         // Re-read just this item. Never retain all original bytes in memory.
@@ -491,10 +543,25 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
               target,
               copy: copy,
               updateIndex: false,
-              beforeTransfer: checkFresh,
+              beforeTransfer: () async {
+                await checkFresh();
+                admitted = true;
+              },
               afterTransfer: (actual) async {
                 // Record physical application before any fallible index bookkeeping.
                 destinations[input.id] = actual;
+                await token.recordProgress?.call({
+                  'file_written': true,
+                  'saved_count': destinations.length,
+                  'items': [
+                    for (final id in destinations.keys)
+                      {
+                        'source_image_id': id,
+                        'file': copy ? 'copied' : 'moved',
+                        'index': 'pending',
+                      },
+                  ],
+                });
                 applied.add(copy ? 'file_copied' : 'file_moved');
                 if (!copy) {
                   await data.updateFilePath(
@@ -510,6 +577,7 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
                       'Moved path was not persisted',
                     );
                   }
+                  indexedMoves.add(input.id);
                   applied.add('index_updated');
                 }
               },
@@ -546,7 +614,9 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
           )).version;
         }
       } catch (error) {
-        if (destinations.isEmpty) rethrow;
+        if (destinations.isEmpty && !admitted && error is NaiAgentToolError) {
+          rethrow;
+        }
         failure = error;
         failedId = input.id;
         break;
@@ -559,15 +629,18 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
           scan: copy,
         );
       } catch (error) {
+        indexFailed = true;
         failure ??= error;
         failedId ??= destinations.keys.last;
       }
     }
+
     var copiedIds = <String, int?>{};
     if (copy && destinations.isNotEmpty) {
       try {
         copiedIds = await data.getImageIdsByPaths(destinations.values.toList());
       } catch (error) {
+        indexFailed = true;
         failure ??= error;
         failedId ??= destinations.keys.last;
       }
@@ -575,6 +648,38 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
     final done = inputs
         .where((input) => destinations.containsKey(input.id))
         .toList();
+    final items = [
+      for (final id in ids)
+        {
+          'source_image_id': id,
+          if (unchanged.containsKey(id)) ...{
+            'file': 'unchanged',
+            'file_path': unchanged[id],
+            'index': 'ready',
+            'target_image_id': id,
+          } else if (destinations.containsKey(id)) ...{
+            'file': copy ? 'copied' : 'moved',
+            'file_path': destinations[id],
+            if (copy && copiedIds[destinations[id]] != null) ...{
+              'index': 'ready',
+              'target_image_id': 'gallery:${copiedIds[destinations[id]]}',
+            } else if (indexedMoves.contains(id)) ...{
+              'index': 'ready',
+              'target_image_id': id,
+            } else
+              'index': copy && !indexFailed ? 'pending' : 'failed',
+          } else if (id == failedId) ...{
+            'file': admitted ? 'unknown' : 'not_started',
+            'index': admitted ? 'unknown' : 'not_started',
+            'reason': failure is NaiAgentToolError
+                ? failure.code
+                : 'transfer_interrupted',
+          } else ...{
+            'file': 'not_started',
+            'index': 'not_started',
+          },
+        },
+    ];
     final completed = <String, dynamic>{
       'action': params['action'],
       'scope': 'library',
@@ -591,9 +696,9 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
       'source_paths': {for (final input in done) input.id: input.path},
       'file_paths': destinations,
       if (!copy) 'image_versions': imageVersions,
-      'unchanged_ids': unchanged,
+      'unchanged_ids': unchanged.keys.toList(),
       'indexing_ids': [
-        if (copy)
+        if (copy && !indexFailed)
           for (final input in done)
             if (copiedIds[destinations[input.id]] == null) input.id,
       ],
@@ -604,9 +709,22 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
     };
     return naiAgentTextResult(
       failure == null
-          ? {'ok': true, ...completed, if (inputs.isEmpty) 'unchanged': true}
+          ? {
+              'ok': true,
+              ...completed,
+              'items': items,
+              if (items.any((row) => row['index'] == 'pending'))
+                'partial': true,
+              if (inputs.isEmpty) 'unchanged': true,
+            }
           : {
               'ok': false,
+              'items': items,
+              'outcome': destinations.isNotEmpty
+                  ? 'partial'
+                  : admitted
+                  ? 'unknown'
+                  : 'failed',
               'error': failure is NaiAgentToolError
                   ? failure.code
                   : 'native_gallery_failed',
@@ -974,6 +1092,7 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
             }
           : {
               'ok': false,
+              'outcome': deleted.isEmpty ? 'unknown' : 'partial',
               'error': failure is NaiAgentToolError
                   ? failure.code
                   : 'native_gallery_failed',
@@ -996,7 +1115,7 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
   ) async {
     final action = params['action'];
     final allowed = switch (action) {
-      'folders' => {'action', 'scope', 'offset', 'limit'},
+      'folders' => {'action', 'scope', 'offset', 'limit', 'for_action'},
       'folder_sync' => {'action', 'scope', 'expected_folder_version'},
       'folder_create' => {
         'action',
@@ -1035,6 +1154,11 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
         'Invalid physical folder action fields',
       );
     }
+    final usage = _galleryUsageAction(
+      params['for_action'],
+      'gallery_files',
+      _fileActions.difference({'folders'}),
+    );
     final (categories, root, version) = await _folderCatalog(token);
     final repo = categoryRepository;
     if (action == 'folders') {
@@ -1071,6 +1195,24 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
       return naiAgentTextResult({
         'root_path': root,
         'root_folder_id': null,
+        if (usage != null)
+          'usage': {
+            'action': usage,
+            if (usage.endsWith('_file'))
+              'hint':
+                  'Use file_path as target_folder. Supply image_id and expected_image_version or image_ids and expected_image_versions.'
+            else ...{
+              'expected_folder_version': version,
+              'hint': switch (usage) {
+                'folder_create' => 'Use parent_id and changes.name.',
+                'folder_move' => 'Use folder_id and parent_id.',
+                'folder_rename' => 'Use folder_id and changes.name.',
+                'folder_delete_empty' =>
+                  'Use folder_id or folder_ids for empty folders only.',
+                _ => 'Synchronize the native folder catalog.',
+              },
+            },
+          },
         'folders': folders,
         'folder_version': version,
         'next_offset': offset + page.length < categories.length
@@ -1365,6 +1507,7 @@ extension _GalleryFiles on NaiAgentGalleryBinding {
     } catch (error) {
       return naiAgentTextResult({
         'ok': false,
+        'outcome': applied.isEmpty ? 'unknown' : 'partial',
         'folder_id': folderId,
         'planned_path': planned,
         'backup': backup,

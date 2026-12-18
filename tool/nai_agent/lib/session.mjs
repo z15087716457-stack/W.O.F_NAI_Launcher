@@ -38,6 +38,28 @@ class StudioResourceLoader extends DefaultResourceLoader {
   getSystemPrompt() { return this.currentPrompt(); }
 }
 
+// Only the generated image prompt has this slot. User prompts and workspace
+// rules remain literal, even when they quote an earlier built-in base.
+function imageRoute(language, exposure, automatic) {
+  const zh = language === 'zh';
+  const hidden = exposure === 'hidden';
+  const prompt = automatic.has('nai-prompt');
+  const studio = automatic.has('nai-studio');
+  if (zh) {
+    const tools = hidden ? '。Studio 业务工具不可用，不要用文件或命令绕过。'
+      : '，' + (exposure === 'direct' ? '直接调用' : exposure === 'deferred'
+        ? '先用 tool_search 查找再调用' : '默认通过 codemode 调用') + ' mcp__nai_studio'
+        + (studio ? '，详见 nai-studio skill' : '') + '。看图用 image_read' + (prompt ? '，' : '。');
+    return '用 studio_context 查看草稿和参数' + tools + (prompt ? '写或改提示词前读 nai-prompt skill。' : '');
+  }
+  const tools = hidden ? 'Studio business tools are unavailable. Do not bypass them with files or commands.'
+    : (exposure === 'direct' ? 'Call' : exposure === 'deferred' ? 'Use tool_search to discover'
+      : 'By default use codemode with') + ' mcp__nai_studio'
+      + (studio ? ' (see the nai-studio skill)' : '') + '. View images with image_read.';
+  return 'Inspect drafts and parameters with studio_context. ' + tools
+    + (prompt ? ' Read the nai-prompt skill before writing or editing prompts.' : '');
+}
+
 export async function createStudioSession({ config, cwd, agentDir, systemPrompt, executeTool,
   sessionDirectory, sessionFile, sessionName, acquireRequest, onRetryWaitEnd, extraToolNames = [],
   extensionPaths = [], mcp = {}, skills = {}, prompts = {}, packages = {}, onSession, onExtensionUi, onExtensionError, onCacheWarmingChange, deferBinding = false }) {
@@ -120,6 +142,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   const skillSet = resolveStudioSkills({ builtinDirectory: resolvedBuiltinSkillsDir,
     globalDirectory: skills.globalDirectory, workspaceDirectory: skills.workspaceDirectory,
     disabled: skills.disabled, modes: skills.modes, packageSkills: packageSet.packageSkills });
+  const automatic = new Set(skillSet.active.filter(s => !s.disableModelInvocation).map(s => s.name));
   if (!Array.isArray(extensionPaths) || extensionPaths.length > 64
     || extensionPaths.some(path => typeof path !== 'string' || !isAbsolute(path)))
     throw new Error('Extensions must be explicitly selected local absolute paths');
@@ -166,7 +189,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   } else if (!usesLocalTools) {
     extensionFactories.push(
       createSessionHistoryExtension(redact),
-      createAgentManagementExtension(executeTool, resolvedBuiltinSkillsDir),
+      createAgentManagementExtension(executeTool),
       { name: 'nai-tool-search', factory: createToolSearchExtension() },
       { name: 'nai-mcp', factory: createStudioMcp({ mcp, definitions: businessTools,
         execute: executeTool, agentDir: data, redact, restoredMcpTools,
@@ -176,7 +199,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
           : 'NAI Studio: prompts, blocks, wiki, images, history, references, generation and preferences.',
         instructions: isTextProfile
           ? 'Use text_context directly. Check each action schema for version requirements. See nai-text-studio.'
-          : 'Check current versions and require Studio confirmation. See nai-studio.' }) },
+          : 'Check current versions and require Studio confirmation.' }) },
     );
   }
   extensionFactories.push(permissions.extension);
@@ -184,6 +207,10 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   const currentPrompt = () => {
     if (usesLocalTools) return prompt;
     const namespace = `mcp__${mcpServerName}`;
+    if (!isTextProfile && /<!--wof-studio-route:(zh|en)-->/.test(prompt)) {
+      return prompt.replace(/<!--wof-studio-route:(zh|en)-->/, (_, language) =>
+        imageRoute(language, builtinEnabled ? builtinExposure : 'hidden', automatic));
+    }
     let route;
     if (!builtinEnabled || builtinExposure === 'hidden') {
       route = `${namespace} is unavailable. Do not bypass it with files or commands.`;
@@ -192,7 +219,7 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     } else if (builtinExposure === 'deferred') {
       route = `Discover ${namespace} tools with tool_search before calling them.`;
     } else if (!prompt.includes(namespace)) {
-      route = `Use ${contextToolName} directly and codemode for ${namespace}. See ${isTextProfile ? 'nai-text-studio' : 'nai-studio'}.`;
+      route = `Use ${contextToolName} directly and codemode for ${namespace}.`;
     }
     return route ? prompt + '\n\n' + route : prompt;
   };

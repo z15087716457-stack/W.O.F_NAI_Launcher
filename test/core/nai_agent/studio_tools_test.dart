@@ -44,7 +44,13 @@ void main() {
         return 'test-backup';
       },
       writeDraft: (patch) {
-        draft = BridgeDraftSnapshot(fields: {...draft.fields, ...patch});
+        draft = BridgeDraftSnapshot(
+          fields: {...draft.fields, ...patch},
+          documents: {
+            for (final entry in draft.documents.entries)
+              if (!patch.containsKey(entry.key)) entry.key: entry.value,
+          },
+        );
         return patch.keys.toList();
       },
       readImage: (_) => null,
@@ -55,6 +61,71 @@ void main() {
     isA<NaiAgentToolError>().having((e) => e.code, 'code', 'draft_conflict'),
   );
 
+  test(
+    'selected originals include model dependencies, aliases and only related documents',
+    () async {
+      draft = BridgeDraftSnapshot(
+        fields: {
+          ...draft.fields,
+          'model': 'example',
+          'sampler': 'current',
+          'seed': 17,
+          'characters': [],
+        },
+        documents: {
+          'prompt': {'text': 'original'},
+          'negative_prompt': {'text': 'other'},
+        },
+      );
+      final read = await tools.execute('studio_context', {
+        'scope': 'draft',
+        'fields': ['prompt', 'model', 'seed_lock', 'clear_characters'],
+      }, NaiAgentCancellation());
+      final selected = read['structuredContent']['draft'];
+      expect(
+        selected['fields'].keys,
+        unorderedEquals(['prompt', 'model', 'sampler', 'seed', 'characters']),
+      );
+      expect(
+        selected['field_versions'].keys,
+        unorderedEquals(selected['fields'].keys),
+      );
+      expect(selected['documents'].keys, ['prompt']);
+      await expectLater(
+        tools.execute('studio_context', {
+          'scope': 'draft',
+          'fields': ['not_a_field'],
+        }, NaiAgentCancellation()),
+        throwsA(isA<NaiAgentToolError>()),
+      );
+      final write = await tools.execute('prompt_update', {
+        'changes': {'prompt': 'new'},
+        'expected': selected['field_versions'],
+      }, NaiAgentCancellation());
+      expect(write['structuredContent']['outcome'], 'ok');
+      expect(write['structuredContent']['fields']['prompt'], 'new');
+      expect(
+        write['structuredContent']['field_versions']['prompt'],
+        draft.fieldVersions['prompt'],
+      );
+      expect(write['structuredContent'], isNot(contains('draft')));
+      expect(jsonEncode(write['content']), isNot(contains('raw negative')));
+      expect(
+        write['details']['draft']['fields']['negative_prompt'],
+        'raw negative',
+      );
+      final same = await tools.execute('prompt_update', {
+        'changes': {'prompt': 'new'},
+        'expected': draft.fieldVersions,
+        'include': ['draft'],
+      }, NaiAgentCancellation());
+      expect(same['structuredContent']['changed_fields'], isEmpty);
+      expect(
+        same['structuredContent']['draft']['fields']['negative_prompt'],
+        'raw negative',
+      );
+    },
+  );
   test(
     'summary stays small; full raw draft and document versions are on demand',
     () async {
@@ -289,7 +360,31 @@ void main() {
       expect(base64Decode(result['content'][1]['data']), bytes);
       expect(result['details']['image_id'], 'frozen-image');
       expect(result['details']['width'], 3);
-      expect(result['details']['metadata']['prompt'], 'original image');
+      expect(result['details'], isNot(contains('metadata')));
+      expect(jsonEncode(result), isNot(contains('original image')));
+      for (final option in [
+        {'mode': 'both'},
+        {'mode': 'metadata'},
+        {'metadata_only': true},
+      ]) {
+        final explicit = await tools.execute('image_read', {
+          'image_id': 'selected',
+          ...option,
+        }, NaiAgentCancellation());
+        expect(explicit['details']['metadata']['prompt'], 'original image');
+        expect(
+          explicit['content'],
+          hasLength(option['mode'] == 'both' ? 2 : 1),
+        );
+      }
+      await expectLater(
+        tools.execute('image_read', {
+          'image_id': 'selected',
+          'mode': 'both',
+          'metadata_only': true,
+        }, NaiAgentCancellation()),
+        throwsA(isA<NaiAgentToolError>()),
+      );
       expect(draft.fields['prompt'], 'raw draft');
     },
   );

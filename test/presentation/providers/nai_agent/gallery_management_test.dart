@@ -385,6 +385,27 @@ void main() {
       final ids = await batchImages(3);
       final read = await run({'action': 'read', 'image_ids': ids});
       final expected = read['image_versions'] as Map;
+      await expectLater(
+        run({
+          'action': 'delete',
+          'image_ids': ids,
+          'expected_image_versions': expected,
+        }),
+        error('invalid_scope'),
+      );
+      await expectLater(
+        run({
+          'action': 'delete',
+          'image_id': ids.first,
+          'expected_image_version': expected[ids.first],
+        }),
+        error('invalid_scope'),
+      );
+      final list = await run({
+        'action': 'folders',
+        'for_action': 'gallery_files.folder_move',
+      });
+      expect(list['usage']['expected_folder_version'], list['folder_version']);
       expect(expected.keys, unorderedEquals(ids));
       final request = {
         'action': 'delete',
@@ -634,6 +655,11 @@ void main() {
       expect(result['failed_image_id'], ids[1]);
       expect(result['remaining_image_ids'], [ids[2]]);
       final completed = result['completed'] as Map;
+      expect((result['items'] as List).map((item) => item['file']), [
+        'moved',
+        'not_started',
+        'not_started',
+      ]);
       expect(completed['count'], 1);
       expect(completed['image_ids'], [ids[0]]);
       expect(completed['backups'], hasLength(1));
@@ -667,6 +693,13 @@ void main() {
       expect((result['completed'] as Map)['count'], 2);
       expect((result['completed'] as Map)['file_paths'], hasLength(2));
       expect((result['completed'] as Map)['image_versions'], hasLength(1));
+      final rows = result['items'] as List;
+      expect(rows.map((r) => r['source_image_id']), ids);
+      expect(rows.map((r) => r['file']), ['moved', 'moved', 'not_started']);
+      expect(rows.map((r) => r['index']), ['ready', 'failed', 'not_started']);
+      expect(rows[0]['target_image_id'], ids.first);
+      expect(rows[1]['target_image_id'], isNull);
+      expect(await File(rows[1]['file_path'] as String).exists(), true);
       expect(await target.list().length, 2);
       expect((await read(imageId: ids[2]))['file_missing'], false);
     },
@@ -685,6 +718,10 @@ void main() {
       expect(unchanged['count'], 0);
       expect(unchanged['image_ids'], isEmpty);
       expect(unchanged['unchanged_ids'], ids);
+      expect(
+        (unchanged['items'] as List).map((r) => r['file']),
+        everyElement('unchanged'),
+      );
       expect(await backups(), 0);
       noQuestions();
       await container
@@ -730,6 +767,16 @@ void main() {
     expect(result['count'], 2);
     expect(result['source_image_ids'], ids);
     expect(result['image_versions'], isNull);
+    final rows = result['items'] as List;
+    expect(rows.map((r) => r['source_image_id']), ids);
+    for (final row in rows) {
+      expect(row['file'], 'copied');
+      expect(row['file_path'], result['file_paths'][row['source_image_id']]);
+      expect(
+        row['index'],
+        row['target_image_id'] == null ? 'pending' : 'ready',
+      );
+    }
     expect(
       (result['image_ids'] as List).length +
           (result['indexing_ids'] as List).length,
@@ -2515,12 +2562,40 @@ void main() {
               }))['collection_id']
               as String;
       final other = await source.createCollection('Green', parentId: folder);
+      final args = {
+        'action': 'collections',
+        'for_action': 'collection_reorder',
+        'parent_id': folder,
+      };
+      final incomplete = await run({...args, 'limit': 1});
+      expect(incomplete['usage']['complete'], false);
+      expect(incomplete['usage']['ordered_collection_ids'], isNull);
+      final complete = await run(args);
+      expect(complete['usage']['ordered_collection_ids'], [leaf, other]);
+      expect(
+        complete['usage']['expected_collection_version'],
+        complete['collection_version'],
+      );
+      await expectLater(
+        organize('collection_add', {
+          'collection_id': leaf,
+          'image_ids': ['gallery:$id'],
+          'expected_image_versions': {'gallery:$id': 'stale'},
+        }),
+        error('image_conflict'),
+      );
       final add = {
         'collection_id': leaf,
         'image_ids': ['gallery:$id'],
       };
-      expect((await organize('collection_add', add))['ok'], true);
-      expect((await organize('collection_add', add))['ok'], true);
+      final added = await organize('collection_add', add);
+      expect(added['ok'], true);
+      expect(added['items'].single['membership_changed'], true);
+      expect(added['items'].single['member'], true);
+      expect(added['items'].single['favorite'], true);
+      final repeated = await organize('collection_add', add);
+      expect(repeated['ok'], true);
+      expect(repeated['items'].single['membership_changed'], false);
       await organize('collection_add', {...add, 'collection_id': other});
       final tree = await collections();
       final rows = (tree['collections'] as List).cast<Map>();
@@ -2855,6 +2930,7 @@ void main() {
         'changes': {'name': 'Renamed', 'parent_id': folder},
       });
       expect(result['ok'], false);
+      expect(result['outcome'], 'partial');
       expect(result['applied_fields'], ['name']);
       final rows =
           (await source.readCollectionManagementState())['collections'] as List;
@@ -2960,7 +3036,7 @@ void main() {
                     'id': 'call-$turn',
                     'type': 'function',
                     'function': {
-                      'name': 'mcp__nai_studio__gallery_manage',
+                      'name': 'mcp__nai_studio__gallery_collections',
                       'arguments': jsonEncode(arguments),
                     },
                   },
@@ -3011,7 +3087,7 @@ void main() {
             'vision': true,
             'maxConcurrentRequests': 1,
           },
-          extraToolNames: ['gallery_manage'],
+          extraToolNames: ['gallery_collections'],
           executeTool: (name, params, token) async {
             if (name == '_nai_extension_ui' &&
                 params['kind'] == 'tool_approval') {

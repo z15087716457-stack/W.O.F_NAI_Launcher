@@ -1,36 +1,40 @@
-# Gallery and history
+# 图库
 
-Use `online_gallery(action=current)` for the online work the user is viewing, including its current 1-based page. Use `search` with a source and query to find other works without navigating the UI. AI TAG also accepts a prompt query. Keep the same search parameters and pass the returned `next_cursor` as `cursor` to continue, including after a filtered empty page. Results include source links.
-Use `detail(image_id, page?)` for that page's tags and available generation parameters; missing fields are unknown. Pass the returned `image_id` to `image_read` to see pixels when vision is enabled. For a requested download use `download(image_id, destination=workspace|library)`. The default is the workspace. Read the actual path from each entry in `files`; check `failures` before reporting success. Use `all_pages=true` only for a requested whole work.
+用 `gallery_query` 查画布历史和本地图库，`gallery_manage` 管理图片，`gallery_collections` 管理收藏集，`gallery_files` 管理磁盘文件和目录，`online_gallery` 查找和下载在线作品。查看画面用 `image_read`，找相似图用 `studio_search`。
 
-AI TAG page detail and online `image_read` expose `use_coords`, `positions` and `generation` in [prompt card format](prompt-sets.md). `positions[i]` belongs to `character_prompts[i]`. A null or missing mode is unrecorded. For cards with recorded presets, use `editable_prompt` and `editable_negative_prompt` when available to avoid applying preset text twice.
+## 图片来源与身份
 
-`gallery_query(scope=history|library)` finds real pictures (default `limit=30`). Library queries accept `folder_id` from `gallery_manage(action=folders)` together with the local filters, and return `gallery:<ID>`. Use `next_offset` to collect matching IDs before editing. Unindexed items may have a null `image_id`.
+`selected` 指生图画布选中的图片。用 `online_gallery(action=current)` 获取在线图库当前浏览的作品和页码。本地图库用 `gallery:<ID>` 标识图片。只看指定图片时，直接读取该图，无需遍历图库。
 
-## Images and collections
+在线作品按页查看。只取提示词和参数时读取该页详情，未记录的参数视为未知。用户要求下载时保存指定页或当前页，明确要求整部作品才下载全部页面。
 
-- `gallery_manage(action=read)` returns `image_version`; image writes/export need `expected_image_version`. Library `update` sets desired `changes.favorite`/replacement `changes.tags`; unfavorite removes all memberships. History `delete` removes pin/preview/history but keeps saved files. Library `delete` schedules startup cleanup; `trash`/`restore` use the native pool, and restore needs existing pixels.
-- For library organization, call `read` with 1..50 unique `image_ids` to get `image_versions` for the whole batch. Pass the returned map as `expected_image_versions` with the same IDs to batch `delete`, `restore`, `move_file` or `copy_file`. Keep separate batches for different destinations.
-- Collections default to `scope=library`. `collections` pages the tree and returns `collection_version`; `collection_members` pages leaf/folder descendant image IDs. Writes need `expected_collection_version`.
-- `collection_create` uses `changes.name/parent_id/is_folder`; `collection_update` uses `changes.name/parent_id`. `collection_delete` accepts a leaf or empty folder. `collection_reorder` needs `parent_id` and every sibling once in `ordered_collection_ids`. Collection type is fixed; folders are logical favorite groups.
-- `collection_add`/`collection_remove` take a leaf `collection_id` and 1..20 `image_ids`. Adding sets favorite; removing/deleting membership keeps favorite and originals.
+下载默认保存到工作区。用户要求下载并加入本地收藏集时，直接保存到图库，用该页返回的本地 ID 加入收藏集。若文件已保存但仍在等待索引，按返回的实际路径回查，无需重复下载。
 
-## Physical folders and files
+## 收藏、标签与目录
 
-- `folders` pages the native catalog, returning `root_path`, `folder_version` and each folder's `file_path`. Writes use `scope=library` and `expected_folder_version`. `folder_sync` synchronizes the catalog with disk; re-read `folders` afterward.
-- `folder_create`: `changes.name` and `parent_id`; `folder_rename`: `folder_id/changes.name`; `folder_move`: `folder_id/parent_id` (null=root). Relocation preserves index IDs, favorites, tags, memberships and pending deletion paths. Root/external category trees are read-only.
-- `folder_delete_empty` takes one `folder_id` or 1..50 unique `folder_ids`, plus `expected_folder_version`. It accepts empty directories or selected parent/child trees containing only selected directories, processed deepest-first.
-- `move_file`/`copy_file` take exactly one form: legacy `image_id` + `expected_image_version`, or 1..50 unique library `image_ids` + `expected_image_versions` mapping EVERY ID to its version from `read`. Both need existing absolute `target_folder` (from `folders.file_path`); never mix forms. Moves preserve ID/tags/favorite/memberships. Copies retain sources but create new files/index IDs without custom tags/favorite. Name collisions use native safe renaming.
-- Each call asks at most ONE Studio confirmation: external moves always ask; protection also gates internal moves, copies and empty-folder deletion. Items already at the target return in `unchanged_ids`; a wholly unchanged batch needs no confirmation.
+一张图可以属于多个收藏集。收藏集文件夹用来组织收藏集，调整归属不会移动磁盘文件。「移到夜景」可能指收藏集或磁盘目录，上下文无法区分时再询问。
 
-### Recommended reorganization workflow
+- 「也收进夜景」加入夜景收藏集，同时设为收藏，保留其他归属。
+- 「从雨景收藏集移到夜景收藏集」先加入夜景，核实后再从雨景移除。
+- 「从雨景里拿掉」只移出该收藏集，保留收藏状态。取消收藏会将图片移出所有收藏集。
 
-Read folders, query matching IDs by `folder_id`, and group by destination. Use batch `read` followed by one batch `move_file` per target folder, splitting groups larger than 50. To recycle or recover images, use batch `read` then `delete` or `restore`. Re-read folders before deleting emptied directories in a single `folder_delete_empty(folder_ids=[...], expected_folder_version=...)` call.
+本地自定义标签与生成提示词分开管理。写入标签会替换整组，追加时先与已有标签合并。
 
-## Backups and partial results
+## 文件操作、删除与恢复
 
-Transfers back up originals and return source/destination paths, image IDs, updated versions and `backups`. `indexing_ids` identifies source images whose copies still await indexing.
+移动文件保留本地 ID、自定义标签、收藏和收藏集归属。复制保留原件，副本单独建索引，不自动继承自定义标签和收藏。重名时以返回的实际路径为准。
 
-Transfers stop at the first failure. If nothing applied, the tool throws; otherwise `ok:false` includes `completed`, `failed_image_id`, `remaining_image_ids` and `backups`. Completed items can include physical transfers whose indexing failed. Read actual source/destination state before retrying. Moves support UI undo; copies do not.
+单张和批量删除图片都要显式指定 `scope`。
 
-Collection backups contain the tree/members; `folder_sync` backs up the catalog. Folder deletion returns `folder_ids`, `count`, `backup` and `applied_fields`; partial results use `deleted_folder_ids`, `failed_folder_id` and `remaining_folder_ids`. Read the current disk/catalog before continuing. Backups stay in `.W.O.F/outputs/`.
+- `scope=history` 移除画布历史项及相关置顶、选中状态，保留已保存的文件。
+- `scope=library` 将本地图片放入删除池。Studio 下次启动时会尝试清理原文件。用 `trash` 查看待删除项，原文件仍在时可用 `restore` 恢复。
+
+删除收藏集会保留图片文件。清理磁盘空目录时，以目录实际内容为准，即使图库中看不到图片，目录里也可能还有其他文件。
+
+## 批量整理与异常恢复
+
+操作会改变查询结果时，先分页收齐目标 ID，避免边改边查漏掉图片。移动或复制按目标目录分组，读取每批图片的最新版本后再操作。
+
+按源图 ID 核对每张图的实际目标路径、目标 ID、文件操作和索引状态。多页下载按页核对。
+
+中断或部分成功时，先核实实际状态，只继续未完成的部分。

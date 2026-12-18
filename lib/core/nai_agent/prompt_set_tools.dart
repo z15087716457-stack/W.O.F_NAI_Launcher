@@ -433,7 +433,7 @@ class NaiAgentPromptSets {
             params['expected_revision'] != old!['revision'])) {
       throw const NaiAgentToolError(
         'revision_conflict',
-        'Read the set and retry with its current expected_revision',
+        'Read the set, review its current cards, and supply expected_revision',
       );
     }
     var input = params;

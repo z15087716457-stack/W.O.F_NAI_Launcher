@@ -10,6 +10,7 @@ class NaiAgentSnapshotTool {
     required this.isAlive,
     required this.prepare,
     required this.apply,
+    this.validateDependencies,
     required this.readBack,
     this.readWriteContext,
   });
@@ -20,7 +21,13 @@ class NaiAgentSnapshotTool {
   final Object Function()? readWriteContext;
   // Parsing, validation and (only when necessary) additive block imports happen
   // here. The final draft comparison and synchronous application stay adjacent.
-  final Future<Object> Function(Map<String, dynamic>, void Function()) prepare;
+  final Future<Object> Function(
+    Map<String, dynamic>,
+    void Function(),
+    void Function(String),
+  )
+  prepare;
+  final void Function(Object)? validateDependencies;
   final void Function(Object) apply;
 
   Future<Map<String, dynamic>> execute(
@@ -107,9 +114,12 @@ class NaiAgentSnapshotTool {
             );
           }
           if (expected is! String || expected != readVersion()) {
-            throw const NaiAgentToolError(
+            throw NaiAgentToolError(
               'draft_conflict',
               'Read studio_context(scope=draft) again and supply its draft_version',
+              {
+                if (expected == null) 'missing_fields': ['expected_version'],
+              },
             );
           }
           final context = readWriteContext?.call();
@@ -129,16 +139,55 @@ class NaiAgentSnapshotTool {
           before,
           backup: true,
         );
-        check();
-        final prepared = await prepare(generation, check);
-        check();
-        apply(prepared);
-        return naiAgentTextResult({
-          'loaded': id,
-          'backup_path': backup['path'],
-          'draft': readBack(),
-          'draft_version': readVersion(),
-        });
+        final imported = <String>[];
+        // A failing apply may already have changed part of the draft. A
+        // failed readback after a completed apply must not trigger a reload.
+        bool? draftWritten = false;
+        try {
+          check();
+          final prepared = await prepare(generation, check, imported.add);
+          check();
+          validateDependencies?.call(prepared);
+          draftWritten = null;
+          apply(prepared);
+          draftWritten = true;
+          return naiAgentTextResult({
+            'loaded': id,
+            'backup_path': backup['path'],
+            'draft_written': true,
+            if (imported.isNotEmpty) 'imported_blocks': imported,
+            'draft': readBack(),
+            'draft_version': readVersion(),
+          });
+        } catch (error) {
+          final cause = error is NaiAgentToolError ? error : null;
+          final invalid = error is FormatException && draftWritten == false;
+          final impact = imported.isNotEmpty || draftWritten == true;
+          throw NaiAgentToolError(
+            cause?.code ??
+                (invalid ? 'invalid_snapshot' : 'snapshot_load_failed'),
+            cause?.message ??
+                (invalid
+                    ? 'The saved configuration is invalid.'
+                    : 'Snapshot loading did not finish.'),
+            {
+              ...?cause?.details,
+              if (impact)
+                'outcome': 'partial'
+              else if (draftWritten == null)
+                'outcome': 'unknown',
+              'backup_created': true,
+              if (draftWritten != null) 'draft_written': draftWritten,
+              if (imported.isNotEmpty) 'imported_blocks': imported,
+              if (draftWritten != false)
+                'hint':
+                    'Check the current draft and backup before any new load.'
+              else if (imported.isNotEmpty)
+                'hint':
+                    'Archived dependencies were added. Recheck the draft before loading again. Matching dependencies will be reused.',
+            },
+          );
+        }
       default:
         throw const NaiAgentToolError(
           'invalid_action',

@@ -28,9 +28,10 @@ void main() {
     'external business permissions match the actual internal Pi hook',
     () async {
       final rows = [
-        for (final name in naiAgentToolNames.where(
-          (n) => !{'read', 'write', 'edit', 'bash'}.contains(n),
-        ))
+        for (final name in [
+          ...naiAgentToolNames,
+          'image_tool',
+        ].where((n) => !{'read', 'write', 'edit', 'bash'}.contains(n)))
           for (final action in [
             null,
             'read',
@@ -41,6 +42,15 @@ void main() {
             'delete',
             'remove',
             'move_file',
+            'folders',
+            'collections',
+            'collection_members',
+            'collection_add',
+            'collection_remove',
+            'folder_delete_empty',
+            'status',
+            'text_replace',
+            'upscale',
             'update',
             'cancel',
           ])

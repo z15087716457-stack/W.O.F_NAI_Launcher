@@ -1,3 +1,5 @@
+import { enabledStudioTool } from './domain-tools.mjs';
+import { AsyncLocalStorage } from 'node:async_hooks';
 // Pi owns discovery, MCP connections and CodeMode. This adapter only serves
 // Studio's existing executors over Pi's official in-process MCP transport.
 import { randomUUID } from 'node:crypto';
@@ -105,7 +107,11 @@ export function mcpRedactor(config, mcp = {}) {
   return redact;
 }
 
-function studioTransport(definitions, execute, redact, instructions) {
+// In-process only. Keep undo snapshots off the MCP wire (including CodeMode)
+// and isolate overlapping calls from the same session.
+const studioCall = new AsyncLocalStorage();
+const studioOutcomes = ['ok', 'partial', 'blocked', 'cancelled', 'failed', 'unknown'];
+function studioTransport(definitions, execute, redact, instructions, imageStudio) {
   const { client, server } = createInMemoryTransportPair();
   const calls = new Map(), prefix = randomUUID();
   const tools = new Map(definitions.map(tool => [tool.name, tool]));
@@ -129,19 +135,29 @@ function studioTransport(definitions, execute, redact, instructions) {
         case 'tools/list':
           result = { tools: definitions.map(tool => ({ name: tool.name,
             description: tool.description, inputSchema: tool.parameters,
-            outputSchema: { type: 'object', additionalProperties: true } })) };
+            outputSchema: { type: 'object', additionalProperties: true,
+              ...(imageStudio ? {properties:{outcome:{type:'string',enum:studioOutcomes}}} : {}) } })) };
           break;
         case 'tools/call': {
-          const name = message.params?.name;
-          if (!tools.has(name)) throw new Error('Unknown NAI Studio tool');
+          const requested = message.params?.name;
+          const name = imageStudio
+            ? enabledStudioTool(requested, message.params.arguments?.action, key => tools.has(key))
+            : tools.has(requested) ? requested : undefined;
+          if (!name) throw new Error('Unknown NAI Studio tool');
           try {
-            const reply = await execute(name, prefix + '/' + message.id, message.params.arguments ?? {}, abort.signal);
+            const slot = studioCall.getStore();
+            const reply = await execute(name, prefix + '/' + message.id, message.params.arguments ?? {}, abort.signal, slot?.operationKey);
+            if (slot && reply.structuredContent && reply.details) slot.details = redact(reply.details);
             const structuredContent = reply.structuredContent ?? reply.details ?? {};
+            const failed = structuredContent.outcome
+              ? ['blocked','failed','unknown'].includes(structuredContent.outcome)
+              : structuredContent.ok === false;
             result = { content: reply.content, structuredContent,
-              ...(reply.isError || structuredContent.ok === false ? { isError: true } : {}) };
+              ...(reply.isError || failed ? { isError: true } : {}) };
           } catch (error) {
-            result = { content: [{ type: 'text', text: String(error) }],
-              structuredContent: { error: String(error) }, isError: true };
+            const failure = error.studioError;
+            result = { content: [{ type: 'text', text: failure ? JSON.stringify(failure) : String(error) }],
+              structuredContent: failure ?? { error: String(error) }, isError: true };
           }
           break;
         }
@@ -182,7 +198,7 @@ export function createStudioMcp({
     credentials: new McpOAuthCredentialStore(new FileAuthStorageBackend(join(agentDir, 'mcp-auth.json')), agentDir),
     logPath: join(agentDir, 'mcp.log'),
     createTransport(entry, cwd, auth) {
-      if (entry.name === serverName) return studioTransport(definitions, execute, redact, instructions);
+      if (entry.name === serverName) return studioTransport(definitions, execute, redact, instructions, serverName === 'nai_studio');
       const authProvider = auth ? {
         token: async () => { const token = await auth.token(); redact.addSecrets(token); return token; },
         onUnauthorized: auth.onUnauthorized?.bind(auth),
@@ -223,7 +239,17 @@ export function createStudioMcp({
   return pi => {
     const remaining = new Set(restoredMcpTools);
     return factory({ ...pi, registerTool(definition) {
-      pi.registerTool(definition);
+      if (serverName === 'nai_studio' && definition.name.startsWith('mcp__nai_studio__')) {
+        pi.registerTool({ ...definition, execute(...args) {
+          const slot = {operationKey: typeof args[0] === 'string' ? args[0] : undefined};
+          return studioCall.run(slot, async () => {
+            const result = await definition.execute(...args);
+            return slot.details
+              ? { ...result, details: { ...result.details, studioNative: slot.details } }
+              : result;
+          });
+        } });
+      } else pi.registerTool(definition);
       if (remaining.delete(definition.name) && ['codemode', 'deferred'].includes(definition.exposure))
         pi.setActiveTools([...pi.getActiveTools(), definition.name]);
     } });

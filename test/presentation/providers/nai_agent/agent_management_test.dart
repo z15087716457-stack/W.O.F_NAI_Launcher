@@ -417,4 +417,155 @@ void main() {
       );
     },
   );
+
+  Future<Map<String, dynamic>> model(Map<String, dynamic> args) async {
+    final result = await management.executeForModel(
+      workspace,
+      args,
+      NaiAgentCancellation(),
+    );
+    final payload = jsonDecode(
+      (result['content'] as List).single['text'] as String,
+    );
+    expect(result['details'], payload);
+    return Map<String, dynamic>.from(payload as Map);
+  }
+
+  test(
+    'shared management rejects workspace-only writes before changing anything',
+    () async {
+      final previous = (await c.store.readSettings()).toJson();
+      for (final resource in ['settings', 'extensions', 'mcp']) {
+        final read = await model({'resource': resource, 'scope': 'workspace'});
+        expect(read['scope'], 'global');
+        expect(read['outcome'], 'ok');
+        expect(read['actions'], contains('read'));
+        expect(read['activation'], 'not_loaded');
+        final write = await model({
+          'resource': resource,
+          'scope': 'workspace',
+          'action': resource == 'settings' ? 'update' : 'disable',
+          'expected_version': read['version'],
+          'id': 'nai_studio',
+          'changes': {'nextSuggestion': false},
+        });
+        expect(write['outcome'], 'blocked');
+        expect(write['code'], 'unsupported_scope');
+      }
+      expect((await c.store.readSettings()).toJson(), previous);
+      expect(secrets.values, isEmpty);
+      final read = await model({'resource': 'settings'});
+      expect(read['writable_fields'], isNot(contains('permissionMode')));
+      expect(read['read_only_fields'], contains('permissionMode'));
+      final args = {
+        'resource': 'settings',
+        'scope': 'global',
+        'action': 'update',
+        'changes': {'nextSuggestion': false},
+      };
+      expect((await model(args))['code'], 'missing_expected_version');
+      expect(
+        (await model({...args, 'expected_version': 'old'}))['code'],
+        'version_conflict',
+      );
+      final update = await model({
+        ...args,
+        'expected_version': read['version'],
+      });
+      expect(update['outcome'], 'ok');
+      expect(update['changed_fields'], ['nextSuggestion']);
+      expect(update['fields'], {'nextSuggestion': false});
+      final unchanged = await model({
+        ...args,
+        'expected_version': update['version'],
+      });
+      expect(unchanged['changed_fields'], isEmpty);
+    },
+  );
+
+  test(
+    'skill inventory diagnoses coverage, scope, fallback and loading errors',
+    () async {
+      final ws = await c.store.getWorkspace(workspace);
+      await c.store.createSkill('same', source: 'global');
+      await c.store.createSkill(
+        'same',
+        source: 'workspace',
+        workspaceId: workspace,
+      );
+      await Directory(p.join(ws.skills.path, 'broken')).create();
+      final list = await model({'resource': 'skills'});
+      final rows = list['skills'] as List;
+      expect(
+        rows.singleWhere((s) => s['id'] == 'global/same')['shadowed_by'],
+        'workspace/same',
+      );
+      expect(
+        rows.singleWhere((s) => s['id'] == 'workspace/broken')['error'],
+        'missing',
+      );
+      for (final entry in ['global/same', 'workspace/same']) {
+        final mismatch = await model({
+          'resource': 'skills',
+          'action': 'disable',
+          'id': entry,
+          'scope': entry == 'global/same' ? 'workspace' : 'global',
+        });
+        expect(mismatch['code'], 'unsupported_scope');
+      }
+      expect((await c.store.readSettings()).disabledSkills, isEmpty);
+      final change = await model({
+        'resource': 'skills',
+        'action': 'disable',
+        'id': 'workspace/same',
+      });
+      expect(change['scope'], 'workspace');
+      expect(change['applies'], 'next_turn');
+      expect(
+        (change['copies'] as List).singleWhere(
+          (s) => s['id'] == 'global/same',
+        )['state'],
+        'active',
+      );
+    },
+  );
+
+  test(
+    'MCP inventory never echoes credentials in URL, args or OAuth values',
+    () async {
+      final saved = await model({
+        'resource': 'mcp',
+        'action': 'add',
+        'name': 'local',
+        'changes': {
+          'command': 'test',
+          'args': ['--token', 'fixture-secret'],
+          'env': {'KEY': 'fixture-secret'},
+        },
+      });
+      expect(saved['outcome'], 'ok');
+      final web = await model({
+        'resource': 'mcp',
+        'action': 'add',
+        'name': 'web',
+        'changes': {
+          'url': 'https://example.invalid/fixture-secret?key=fixture-secret',
+          'oauth': {'key': 'fixture-secret', 'other': 'x'},
+        },
+      });
+      final read = await model({'resource': 'mcp'});
+      expect(jsonEncode(read), isNot(contains('fixture-secret')));
+      final updated = await model({
+        'resource': 'mcp',
+        'action': 'update',
+        'id': web['id'],
+        'changes': {
+          'oauth': {'key': null},
+        },
+      });
+      expect(updated['id'], isNot(web['id']));
+      final server = c.settings.mcpServers.singleWhere((s) => s.name == 'web');
+      expect((await management.mcpConfig(server))['oauth'], {'other': 'x'});
+    },
+  );
 }

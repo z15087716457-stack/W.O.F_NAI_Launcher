@@ -20,6 +20,7 @@ import 'package:nai_launcher/data/models/upscale/local_upscale_models.dart';
 import 'package:nai_launcher/data/services/local_upscale_model_manager.dart';
 import 'package:nai_launcher/data/services/local_upscale_service.dart';
 import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:nai_launcher/core/nai_agent/generation_tools.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_files.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/generation/local_upscale_provider.dart';
@@ -651,6 +652,7 @@ void main() {
         workspace,
         workspace,
         false,
+        owner: const NaiAgentConversationOwner('fixture', 'synthetic-chat'),
       );
       final server = await bindFetchTestServer();
       final requests = <Map<String, dynamic>>[],
@@ -689,7 +691,7 @@ void main() {
                     'id': 'call-$turn',
                     'type': 'function',
                     'function': {
-                      'name': 'mcp__nai_studio__image_tool',
+                      'name': 'mcp__nai_studio__image_local',
                       'arguments': jsonEncode(args),
                     },
                   },
@@ -751,6 +753,14 @@ void main() {
             .timeout(const Duration(seconds: 30));
         expect(requests, hasLength(4));
         expect(workers, 1);
+        final receipt = await production.operations!.directory
+            .list()
+            .where((entry) => entry is File)
+            .cast<File>()
+            .single;
+        final receiptText = await receipt.readAsString();
+        expect(jsonDecode(receiptText)['outcome'], 'ok');
+        expect(receiptText, isNot(contains(workspace.path)));
         final ends = events
             .where((event) => event['event']?['type'] == 'tool_execution_end')
             .toList();

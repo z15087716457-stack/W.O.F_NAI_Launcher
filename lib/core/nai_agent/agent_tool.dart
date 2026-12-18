@@ -15,6 +15,19 @@ class NaiAgentToolError implements Exception {
 }
 
 class NaiAgentCancellation {
+  NaiAgentCancellation({
+    this.requestId,
+    this.callId,
+    this.accessScope,
+    this.requestTime,
+    this.external = false,
+    this.resuming = false,
+  });
+  // Host-owned identity. None of these fields are model arguments.
+  final String? requestId, callId, accessScope;
+  final DateTime? requestTime;
+  final bool external, resuming;
+  Future<void> Function(Map<String, dynamic>)? recordProgress;
   bool _cancelled = false;
   final _completion = Completer<void>();
   bool get isCancelled => _cancelled;

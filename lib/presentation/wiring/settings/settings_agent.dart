@@ -49,7 +49,8 @@ class SettingsAgentInventory {
 }
 
 final settingsAgentInventoryProvider = FutureProvider.autoDispose((ref) async {
-  final isText = ref.watch(settingsAgentScopeProvider) == SettingsAgentScope.text;
+  final isText =
+      ref.watch(settingsAgentScopeProvider) == SettingsAgentScope.text;
   final store = ref.watch(
     isText ? textAgentWorkspaceStoreProvider : naiAgentWorkspaceStoreProvider,
   );
@@ -103,7 +104,8 @@ final settingsAgentTrashProvider =
 final settingsMcpStatusProvider = FutureProvider.autoDispose<String>((
   ref,
 ) async {
-  final isText = ref.watch(settingsAgentScopeProvider) == SettingsAgentScope.text;
+  final isText =
+      ref.watch(settingsAgentScopeProvider) == SettingsAgentScope.text;
   final prefsProvider = isText
       ? textAgentUiPreferencesProvider
       : naiAgentUiPreferencesProvider;
@@ -122,7 +124,8 @@ final settingsMcpStatusProvider = FutureProvider.autoDispose<String>((
         value.selected?.client,
         value.selected?.running,
         value.selected?.starting,
-        value.selected?.extensionSignature == value.settings.extensionSignature,
+        value.selected?.extensionSignature ==
+            value.settings.extensionSignatureFor(value.selected?.workspace.id),
       ),
     ),
   );
@@ -468,6 +471,27 @@ class SettingsAgentBackend {
     await controller.mcpCommand('login', name: current.name);
   }
 
+  Future<Set<String>?> _automaticSkills(String workspaceId) async {
+    if (isText) return null;
+    // A cold preview must not depend on the lifecycle of an auto-disposed
+    // inventory view or on UI preferences that are still loading.
+    final provider = naiAgentSkillsProvider(workspaceId);
+    final visible = ref.exists(provider) ? ref.read(provider) : null;
+    final inventory =
+        (visible?.isLoading == false ? visible?.valueOrNull : null) ??
+        await loadAgentSkillsInventory(
+          paths: ref.read(naiAgentRuntimePathsProvider),
+          workspaceId: workspaceId,
+          store: store,
+          settings: await store.readSettings(),
+        );
+    return {
+      for (final skill in inventory.skills)
+        if (skill.enabled && skill.state == 'active' && skill.mode == 'auto')
+          skill.name,
+    };
+  }
+
   Future<String> finalPrompt() async {
     if (ref.exists(_controllerProvider)) {
       final controller = ref.read(_controllerProvider);
@@ -481,6 +505,7 @@ class SettingsAgentBackend {
         return _pending(
           await store.effectiveSystemPrompt(
             workspace.id,
+            automaticSkills: await _automaticSkills(workspace.id),
             chatPrefix: controller.selected?.chat.systemPromptPrefix ?? '',
           ),
         );
@@ -499,6 +524,7 @@ class SettingsAgentBackend {
       return _pending(
         await store.effectiveSystemPrompt(
           workspace.id,
+          automaticSkills: await _automaticSkills(workspace.id),
           chatPrefix: chat?.systemPromptPrefix ?? '',
         ),
       );
@@ -520,14 +546,21 @@ class SettingsAgentBackend {
       '[${currentL10n.set_agFinalPending}]\n\n$studio';
 
   Future<void> skill(String id, {bool? enabled, bool? manual}) async {
+    final workspaceId = _workspaceId;
     final mode = manual == null ? null : (manual ? 'manual' : 'auto');
     if (ref.exists(_controllerProvider)) {
       final controller = ref.read(_controllerProvider);
       await controller.ready;
-      await controller.configureSkill(id, enabled: enabled, mode: mode);
+      await controller.configureSkill(
+        id,
+        workspaceId: workspaceId,
+        enabled: enabled,
+        mode: mode,
+      );
     } else {
       final result = await store.configureSkill(
         id,
+        workspaceId: workspaceId,
         enabled: enabled,
         mode: mode,
       );
@@ -549,31 +582,34 @@ class SettingsAgentBackend {
       final controller = ref.read(_controllerProvider);
       await controller.ready;
       await controller.removeSkill(id, workspaceId: workspaceId);
-      controller.skillFilesChanged();
     } else {
       final result = await store.removeSkill(id, workspaceId: workspaceId);
       ref.read(_prefsProvider).replace(result);
     }
-    skillFilesChanged();
+    skillFilesChanged(
+      workspaceId: id.startsWith("workspace/") ? workspaceId : null,
+    );
   }
 
   Future<String> importSkill(String folder, {required bool workspace}) async {
+    final workspaceId = workspace ? _workspaceId : null;
     final name = await store.importSkill(
       folder,
       source: workspace ? 'workspace' : 'global',
-      workspaceId: workspace ? _workspaceId : null,
+      workspaceId: workspaceId,
     );
-    skillFilesChanged();
+    skillFilesChanged(workspaceId: workspaceId);
     return name;
   }
 
   Future<String> createSkill(String name, {required bool workspace}) async {
+    final workspaceId = workspace ? _workspaceId : null;
     final created = await store.createSkill(
       name,
       source: workspace ? 'workspace' : 'global',
-      workspaceId: workspace ? _workspaceId : null,
+      workspaceId: workspaceId,
     );
-    skillFilesChanged();
+    skillFilesChanged(workspaceId: workspaceId);
     return created;
   }
 
@@ -583,14 +619,14 @@ class SettingsAgentBackend {
   }
 
   /// Files changed on disk: refresh the list and restart idle hosts on next send.
-  void skillFilesChanged() {
+  void skillFilesChanged({String? workspaceId}) {
     if (isText) {
       ref.read(textAgentSkillRevisionProvider.notifier).state++;
     } else {
       ref.read(naiAgentSkillRevisionProvider.notifier).state++;
     }
     if (ref.exists(_controllerProvider)) {
-      ref.read(_controllerProvider).skillFilesChanged();
+      ref.read(_controllerProvider).skillFilesChanged(workspaceId: workspaceId);
     }
   }
 
@@ -971,9 +1007,7 @@ SettingsAgentData settingsAgentData(
   );
   final settings = ref
       .watch(
-        isText
-            ? textAgentUiPreferencesProvider
-            : naiAgentUiPreferencesProvider,
+        isText ? textAgentUiPreferencesProvider : naiAgentUiPreferencesProvider,
       )
       .settings;
   final inventory = ref.watch(settingsAgentInventoryProvider).valueOrNull;
@@ -1105,7 +1139,9 @@ SettingsAgentData settingsAgentData(
           pending:
               controller?.selected?.client != null &&
               controller!.selected!.extensionSignature !=
-                  settings.extensionSignature,
+                  settings.extensionSignatureFor(
+                    controller.selected!.workspace.id,
+                  ),
           canCheck:
               controller?.selected?.running != true &&
               controller?.selected?.starting != true,

@@ -12,9 +12,9 @@
 | 生图技能、画布、读图、快照 | `studio_skills` · `studio_context` · `image_read` · `snapshot` |
 | 草稿局部修改、提示词卡 | `prompt_update` · `prompt_set` |
 | 检索、词条、关联词、百科 | `studio_search` · `tag_query` · `tag_related` · `wiki_query` |
-| 积木、参考图、参考库 | `block_query` · `block_manage` · `reference_manage` · `reference_library` |
-| 图库查询、管理、在线图库 | `gallery_query` · `gallery_manage` · `online_gallery` |
+| 草稿积木、原件、组织、参考图及库 | `block_query` · `block_manage` · `block_library` · `block_organize` · `reference_manage` · `reference_library` |
+| 图库查询、管理、在线图库 | `gallery_query` · `gallery_manage` · `gallery_collections` · `gallery_files` · `online_gallery` |
 | 生图设置 | `settings_read` · `settings_update` |
-| 生成准备、取消、图像处理、画风探索 | `generation_prepare` · `generation_cancel` · `image_generate` · `image_tool` · `explore_manage` |
+| 生成准备、取消、本地及云端图像处理 | `generation_prepare` · `generation_cancel` · `image_generate` · `image_local` · `image_cloud` |
 
 生图相关工具只使用外部接口公开的动作。生成和付费操作交给用户在 Studio 内确认与发起。没有工具时说明边界，不绕过应用读写内部文件。

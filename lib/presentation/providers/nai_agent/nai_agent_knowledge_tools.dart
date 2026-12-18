@@ -39,8 +39,7 @@ Map<String, NaiAgentToolExecutor> naiAgentKnowledgeTools(
     final names = tags.cast<String>().map(TagNormalizer.normalize).toSet();
     if (params['include_examples'] != null &&
             params['include_examples'] is! bool ||
-        params['include_examples'] == true &&
-            (names.length != 1 || images == null)) {
+        params['include_examples'] == true && names.length != 1) {
       throw const NaiAgentToolError(
         'invalid_examples',
         'Request examples for one tag',
@@ -49,7 +48,9 @@ Map<String, NaiAgentToolExecutor> naiAgentKnowledgeTools(
     Map<String, dynamic> examples = {};
     if (params['include_examples'] == true) {
       try {
-        examples = await images!.list(names.single, params, cancellation);
+        examples = images == null
+            ? {'examples': [], 'examples_error': 'unavailable'}
+            : await images.list(names.single, params, cancellation);
       } on NaiAgentToolError {
         rethrow;
       } catch (_) {
@@ -82,6 +83,10 @@ Map<String, NaiAgentToolExecutor> naiAgentKnowledgeTools(
             {'tag': tag, 'found': false},
       ],
       'source': 'local_wiki',
+      if (examples.containsKey('examples_error')) ...{
+        'outcome': 'partial',
+        'code': 'examples_unavailable',
+      },
       'body_limit_per_page': bodyLimit,
       ...examples,
     });

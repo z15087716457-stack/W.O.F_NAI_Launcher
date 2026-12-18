@@ -828,7 +828,10 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
               (s) =>
                   s.enabled &&
                   s.state == 'active' &&
-                  !c.settings.disabledSkills.contains(s.key),
+                  !c.settings.isSkillDisabled(
+                    s.key,
+                    r?.workspace.id ?? c.selectedWorkspace?.id,
+                  ),
             )
             .toList() ??
         [];

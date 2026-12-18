@@ -23,7 +23,7 @@ AgentSettings watchNaiAgentInventorySettings(
         for (final item in settings.packages)
           if (item.workspaceId == null || item.workspaceId == workspaceId)
             item.toJson(),
-        if (includeSkills) ...[settings.disabledSkills, settings.skillModes],
+        if (includeSkills) settings.skillSwitches(workspaceId),
       ]);
     }),
   );

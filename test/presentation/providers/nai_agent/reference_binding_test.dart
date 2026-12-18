@@ -370,6 +370,32 @@ void main() {
   );
 
   test(
+    'new precise defaults to character, subsequent edits preserve explicit type and preference',
+    () async {
+      final guide = await tools().execute('reference_manage', {
+        'for_action': 'reference_manage.add_precise',
+      }, NaiAgentCancellation());
+      expect(
+        guide['structuredContent']['action_help']['inputs'],
+        contains('expected_draft_version'),
+      );
+      final created = await apply('add_precise', {'path': 'input.png'});
+      expect(created['precise'].single['type'], 'character');
+      expect(created['precise'].single['prefer_same_outfit'], false);
+      await apply('update_precise', {
+        'index': 0,
+        'type': 'characterAndStyle',
+        'prefer_same_outfit': true,
+      });
+      final edited = await apply('update_precise', {
+        'index': 0,
+        'strength': 0.25,
+      });
+      expect(edited['precise'].single['type'], 'characterAndStyle');
+      expect(edited['precise'].single['prefer_same_outfit'], true);
+    },
+  );
+  test(
     'V5 exposes precise capabilities, outfit preference and inpaint suspension',
     () async {
       await expectLater(

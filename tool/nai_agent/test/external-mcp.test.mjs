@@ -31,7 +31,7 @@ test('stdio initialization and listing are offline and only advertise supported 
   const list = await send({ jsonrpc:'2.0', id:2, method:'tools/list' });
   const native = studioTools(() => {}, [...domainTools.map(t => t.name), 'ask_user']);
   const business = list.result.tools.filter(t => !['studio_session', 'studio_skills'].includes(t.name));
-  const restricted = ['image_generate','image_tool','explore_manage'];
+  const restricted = ['image_generate','image_cloud'];
   for (const t of business) {
     const internal = native.find(tool => tool.name === t.name);
     if (restricted.includes(t.name)) {
@@ -43,7 +43,13 @@ test('stdio initialization and listing are offline and only advertise supported 
     }
   }
   assert.ok(!business.some(t => t.name === 'generation_run'));
-  assert.equal(business.length, 24);
+  assert.equal(business.length, 28);
+  assert.ok(!business.some(t=>['image_tool','explore_manage'].includes(t.name)));
+  for (const name of [...restricted,'image_tool']) {
+    const blocked = await send({ jsonrpc:'2.0', id:3, method:'tools/call', params:{name, arguments:{action:'run', quote_id:'untrusted'}} });
+    assert.equal(blocked.result.isError,true);
+    assert.match(blocked.result.content[0].text,/manually in Studio/);
+  }
   assert.ok(business.some(tool => tool.name === 'online_gallery'));
   assert.ok(!business.some(t => ['read','write','edit','bash','agent_manage'].includes(t.name)));
 }));
@@ -83,11 +89,11 @@ test('CLI help, list and schema run offline without entering MCP mode', async ()
     child.stdin.end();
   });
   const help = await run(['--help']);
-  assert.equal(help.code, 0); assert.match(help.out, /--call TOOL/); assert.match(help.out, /builtin\/nai-studio/);
+  assert.equal(help.code, 0); assert.match(help.out, /--call TOOL/); assert.match(help.out, /--call studio_skills.*returned keys/); assert.doesNotMatch(help.out, /builtin\//);
   const list = await run(['--list']);
   assert.equal(list.code, 0);
   const names = JSON.parse(list.out).map(t => t.name);
-  assert.equal(names.length, 26); assert.ok(names.includes('prompt_set') && names.includes('studio_session'));
+  assert.equal(names.length, 30); assert.ok(names.includes('prompt_set') && names.includes('studio_session'));
   const target = scope => Buffer.from(JSON.stringify({scope, id:'demo', world:'中文'})).toString('base64url');
   for (const [scope, first, size] of [['writing','novel_status',9], ['game','game_read',7]]) {
     const response = await run(['--target', target(scope), '--list']);
@@ -99,7 +105,7 @@ test('CLI help, list and schema run offline without entering MCP mode', async ()
   }
   assert.ok(!names.includes('studio_workbench'));
   const global = JSON.parse((await run(['--target','studio','--list'])).out).map(t=>t.name);
-  assert.equal(global.length, 41);
+  assert.equal(global.length, 45);
   const home = JSON.parse((await run(['--target','studio','--guide'])).out).text;
   assert.match(home,/routes[.]md/);
   const map = JSON.parse((await run(['--target','studio','--guide','tools'])).out).text;

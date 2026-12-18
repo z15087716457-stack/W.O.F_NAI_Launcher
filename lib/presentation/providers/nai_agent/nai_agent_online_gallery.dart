@@ -20,6 +20,7 @@ import '../local_gallery_provider.dart';
 import '../online_gallery_blacklist_provider.dart';
 import '../online_gallery_media_provider.dart';
 import '../online_gallery_provider.dart';
+import 'nai_agent_gallery_binding.dart' show naiAgentGalleryDataSourceProvider;
 
 final onlineGalleryLibraryDirectoryProvider =
     Provider<Future<Directory> Function()>(
@@ -452,9 +453,15 @@ class NaiAgentOnlineGallery {
               ? await files.export(name, bytes, () => _check(token))
               : await downloads.saveBytes(bytes, directory.path, name);
           saved.add({
+            'file': 'saved',
             'page': page,
             'image_id': 'online:${item.stableKey}:$page',
             'path': path,
+          });
+          await token.recordProgress?.call({
+            'file_written': true,
+            'saved_count': saved.length,
+            'files': saved,
           });
         } on NaiAgentToolError catch (e) {
           _check(token);
@@ -464,17 +471,77 @@ class NaiAgentOnlineGallery {
           failures.add({'page': page, 'code': 'download_failed'});
         }
       }
+    } on NaiAgentToolError catch (error) {
+      if (saved.isEmpty || !{'cancelled', 'closed'}.contains(error.code)) {
+        rethrow;
+      }
+      final interrupted = first + saved.length + failures.length;
+      for (var page = interrupted; page <= last; page++) {
+        failures.add({
+          'page': page,
+          'code': page == interrupted ? error.code : 'not_started',
+        });
+      }
     } finally {
-      if (library && saved.isNotEmpty && alive()) {
-        indexed = await ref
-            .read(localGalleryNotifierProvider.notifier)
-            .addNewlySavedImages([
-              for (final row in saved) row['path'] as String,
-            ]);
+      if (library && saved.isNotEmpty) {
+        final paths = [for (final row in saved) row['path'] as String];
+        var indexFailed = !alive();
+        Map<String, int?> ids = const {};
+        if (alive()) {
+          try {
+            indexed = await ref
+                .read(localGalleryNotifierProvider.notifier)
+                .addNewlySavedImages(paths);
+          } catch (_) {
+            // Saving succeeded. Still try to recover each actual local ID.
+            indexFailed = true;
+          }
+          try {
+            ids = await ref
+                .read(naiAgentGalleryDataSourceProvider)
+                .getImageIdsByPaths(paths);
+          } catch (_) {
+            indexFailed = true;
+          }
+        }
+        for (final row in saved) {
+          final id = ids[row['path']];
+          row['index'] = id != null
+              ? 'ready'
+              : indexFailed
+              ? 'failed'
+              : 'pending';
+          row['file_path'] = row['path'];
+          if (id != null) row['local_image_id'] = 'gallery:$id';
+        }
       }
     }
+    final missingIds =
+        library && saved.any((row) => row['local_image_id'] == null);
+    final items = [
+      ...saved,
+      for (final failure in failures)
+        <String, dynamic>{
+          ...failure,
+          'image_id': 'online:${item.stableKey}:${failure['page']}',
+          'file': switch (failure['code']) {
+            'not_started' => 'not_started',
+            'cancelled' || 'closed' => 'cancelled',
+            _ => 'failed',
+          },
+        },
+    ]..sort((a, b) => (a['page'] as int).compareTo(b['page'] as int));
     return {
       'ok': failures.isEmpty,
+      'outcome': saved.isEmpty
+          ? 'failed'
+          : missingIds || failures.isNotEmpty
+          ? 'partial'
+          : 'ok',
+      'items': items,
+      if (missingIds)
+        'hint':
+            'Look up the actual file_path with gallery_query(scope=library) before downloading again.',
       'source_url': item.postUrl,
       'destination': library ? 'library' : 'workspace',
       'files': saved,

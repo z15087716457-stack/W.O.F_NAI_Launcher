@@ -48,6 +48,7 @@ class NaiAgentSettingsTools {
           group.key.name: group.value,
       },
       'null_means_native_default': true,
+      'version_scope': 'all_public_preferences',
     });
   }
 
@@ -70,6 +71,15 @@ class NaiAgentSettingsTools {
       throw NaiAgentToolError('invalid_settings', error.message);
     }
     final before = service.capture();
+    if (!params.containsKey('expected_version')) {
+      throw const NaiAgentToolError(
+        'missing_expected_version',
+        'Read settings_read for the public preferences version.',
+        {
+          'missing_fields': ['expected_version'],
+        },
+      );
+    }
     if (params['expected_version'] != naiAgentPreferencesVersion(before)) {
       throw const NaiAgentToolError(
         'settings_conflict',
@@ -82,12 +92,23 @@ class NaiAgentSettingsTools {
         expected: before,
         beforeWrite: () => _check(token),
       );
+      final after = service.capture();
+      final changed = after.keys
+          .where((key) => jsonEncode(after[key]) != jsonEncode(before[key]))
+          .toList();
       return naiAgentTextResult({
+        'changed_fields': changed,
+        'fields': {
+          for (final key in {...changes.keys, ...changed}) key: after[key],
+        },
+        'version_scope': 'all_public_preferences',
+        'applies':
+            'Saved now. Live preferences refresh after write. Defaults for new work do not replace the current draft.',
         'applied_fields': changes.keys.toList(),
         'before': before,
         'backup_path': backup.path,
-        'values': service.capture(),
-        'version': naiAgentPreferencesVersion(service.capture()),
+        'values': after,
+        'version': naiAgentPreferencesVersion(after),
       });
     } finally {
       if (isAlive()) refresh();

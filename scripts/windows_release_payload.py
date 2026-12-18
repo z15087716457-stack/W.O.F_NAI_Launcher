@@ -90,6 +90,12 @@ def stage(root, release, destination, runtime):
         relative = Path(name).relative_to('tool/nai_agent')
         if relative.parts[0] in {'test', 'node_modules'}:
             continue
+        # The index still lists removed topics until the deletion is staged.
+        # A missing file linked by the current Skill must still fail the build.
+        if relative.parent.as_posix() == 'skills/nai-studio/references' and not (root / name).exists():
+            index = (root / name).parent.parent / 'SKILL.md'
+            if f'references/{relative.name}' not in index.read_text(encoding='utf-8'):
+                continue
         target = agent / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(root / name, target)

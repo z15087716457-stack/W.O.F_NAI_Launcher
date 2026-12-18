@@ -11199,7 +11199,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String bridge_guide(Object clientPath) {
-    return '接管当前生图工作区。用 studio_skills 读取 builtin/nai-studio，写提示词前再读 builtin/nai-prompt。用 studio_context 的 draft 范围读取原始字段和版本，按需调用 prompt_update 或提示词卡工具。保留未授权修改的角色、参考图与积木。生成由用户在 Studio 手动发起。\n仅操作草稿也可用 \"$clientPath\"，先 get --name Agent --out current.json，再 set-json changes.json --base current.json --name Agent。';
+    return '接管当前生图工作区。用 studio_skills 查看当前生效的 Skill，按清单里的实际 key 读取可自动调用的 nai-studio，写或改提示词前查阅可自动调用的 nai-prompt。仅手动项只在用户点名时读取。用 studio_context 的 draft 范围读取原始字段和版本，按需调用 prompt_update 或提示词卡工具。保留未授权修改的角色、参考图与积木。生成由用户在 Studio 手动发起。\n仅操作草稿也可用 \"$clientPath\"，先 get --name Agent --out current.json，再 set-json changes.json --base current.json --name Agent。';
   }
 
   @override
@@ -21099,11 +21099,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get set_agSkillDescNaiPrompt =>
-      '按当前模型（V4／V4.5 或 V5）的规则，撰写或修改草稿里的 NovelAI 提示词：主提示词、负面、角色、积木与权重。改提示词前先读。';
+      '构思、撰写或修改 NovelAI 图像提示词时使用，适用于聊天和 Studio 草稿编辑。';
 
   @override
   String get set_agSkillDescNaiStudio =>
-      '操作 NAI Studio：草稿、图片、生成、语义搜索、图库／历史、参考图、积木、画风探索、图像工具、快照与偏好设置。除读取当前状态外，其他 Studio 操作前先读。';
+      '在 NAI Studio 中调整参数、操作积木和卡组、检索素材、管理参考图与图库、生成或处理图像、配置工作区与助手时使用。普通提示词的撰写和编辑见 nai-prompt。';
 
   @override
   String get set_agSkillView => '查看';
@@ -37167,7 +37167,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String bridge_guide(Object clientPath) {
-    return '接管當前生圖工作區。用 studio_skills 讀取 builtin/nai-studio，寫提示詞前再讀 builtin/nai-prompt。用 studio_context 的 draft 範圍讀取原始欄位和版本，按需呼叫 prompt_update 或提示詞卡工具。保留未授權修改的角色、參考圖與積木。生成由使用者在 Studio 手動發起。\n僅操作草稿也可用 \"$clientPath\"，先 get --name Agent --out current.json，再 set-json changes.json --base current.json --name Agent。';
+    return '接管當前生圖工作區。用 studio_skills 檢視當前生效的 Skill，按清單裡的實際 key 讀取可自動呼叫的 nai-studio，寫或改提示詞前查閱可自動呼叫的 nai-prompt。僅手動項只在使用者點名時讀取。用 studio_context 的 draft 範圍讀取原始欄位和版本，按需呼叫 prompt_update 或提示詞卡工具。保留未授權修改的角色、參考圖與積木。生成由使用者在 Studio 手動發起。\n僅操作草稿也可用 \"$clientPath\"，先 get --name Agent --out current.json，再 set-json changes.json --base current.json --name Agent。';
   }
 
   @override
@@ -47067,11 +47067,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get set_agSkillDescNaiPrompt =>
-      '按當前模型（V4／V4.5 或 V5）的規則，撰寫或修改草稿裡的 NovelAI 提示詞：主提示詞、負面、角色、積木與權重。改提示詞前先讀。';
+      '構思、撰寫或修改 NovelAI 影像提示詞時使用，適用於聊天和 Studio 草稿編輯。';
 
   @override
   String get set_agSkillDescNaiStudio =>
-      '操作 NAI Studio：草稿、圖片、生成、語義搜尋、圖庫／歷史、參考圖、積木、畫風探索、影像工具、快照與偏好設定。除讀取當前狀態外，其他 Studio 操作前先讀。';
+      '在 NAI Studio 中調整參數、操作積木和卡組、檢索素材、管理參考圖與圖庫、生成或處理影像、配置工作區與助手時使用。普通提示詞的撰寫和編輯見 nai-prompt。';
 
   @override
   String get set_agSkillView => '檢視';

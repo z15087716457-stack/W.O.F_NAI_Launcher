@@ -78,29 +78,7 @@ Map<String, dynamic>? readNaiAttachmentMetadata(
       (textFingerprint || encodedFingerprint
           ? null
           : img.decodeImage(bytes, frame: 0));
-  const stealth = 'stealth_pngcomp';
-  var stealthFingerprint =
-      image?.hasAlpha == true &&
-      image!.width * image.height >= stealth.length * 8;
-  if (stealthFingerprint) {
-    for (var i = 0; i < stealth.length; i++) {
-      var value = 0;
-      for (var bit = 0; bit < 8; bit++) {
-        final offset = i * 8 + bit;
-        value =
-            (value << 1) |
-            (image
-                    .getPixel(offset ~/ image.height, offset % image.height)
-                    .a
-                    .toInt() &
-                1);
-      }
-      if (value != stealth.codeUnitAt(i)) {
-        stealthFingerprint = false;
-        break;
-      }
-    }
-  }
+  final stealthFingerprint = image != null && _hasStealthPayload(image);
   if (!textFingerprint && !encodedFingerprint && !stealthFingerprint) {
     return null;
   }
@@ -167,21 +145,70 @@ Future<AgentAttachmentImageInfo> inspectAgentAttachment(Uint8List bytes) async {
   });
 }
 
-/// BMP is retained as BMP. Only the display/upload copy becomes PNG.
-Future<Uint8List> agentAttachmentVisualBytes(
-  Uint8List bytes,
-  String mime,
-) async {
-  if (mime != 'image/bmp') return bytes;
-  return Isolate.run(() {
-    final size = NaiResolutionAdapter.readImageSize(bytes);
-    if (bytes.length > agentAttachmentMaxBytes ||
-        size == null ||
-        size.$1 * size.$2 > agentAttachmentMaxPixels) {
-      throw const AgentImageInputException('oversized');
+/// Produce a fresh display image. Neither the original container nor decoded
+/// metadata is copied. The original attachment stays intact for explicit reads.
+Future<Uint8List> agentAttachmentVisualBytes(Uint8List bytes, String mime) =>
+    Isolate.run(() => _visualCopy(bytes, mime));
+
+Uint8List _visualCopy(Uint8List bytes, String mime) {
+  final size = NaiResolutionAdapter.readImageSize(bytes);
+  if (bytes.length > agentAttachmentMaxBytes ||
+      size == null ||
+      size.$1 * size.$2 > agentAttachmentMaxPixels ||
+      agentImageMime(bytes) != mime) {
+    throw const AgentImageInputException('invalid');
+  }
+  try {
+    final frame = img.decodeImage(bytes, frame: 0);
+    if (frame == null ||
+        frame.width * frame.height > agentAttachmentMaxPixels) {
+      throw const AgentImageInputException('invalid');
     }
-    final image = img.decodeBmp(bytes);
-    if (image == null) throw const AgentImageInputException('invalid');
-    return img.encodePng(image);
-  });
+    // NovelAI can store a compressed payload directly in alpha, column first.
+    // Erase the complete channel payload before orientation changes. Do not
+    // inflate it or inspect its content during a visual-only read.
+    final decoded = frame.convert(
+      format: img.Format.uint8,
+      numChannels: frame.hasAlpha ? 4 : 3,
+    );
+    if (_hasStealthPayload(decoded)) {
+      for (final pixel in decoded) {
+        final alpha = pixel.a.toInt();
+        pixel.a = alpha >= 254 ? 255 : alpha & 0xfe;
+      }
+    }
+    final oriented = img.bakeOrientation(decoded);
+    final channels = oriented.hasAlpha ? 4 : 3;
+    final pixels = img.Image.fromBytes(
+      width: oriented.width,
+      height: oriented.height,
+      bytes: oriented.getBytes().buffer,
+      numChannels: channels,
+    );
+    return img.encodePng(pixels);
+  } catch (_) {
+    throw const AgentImageInputException('invalid');
+  }
+}
+
+bool _hasStealthPayload(img.Image image) {
+  const magic = 'stealth_pngcomp';
+  if (!image.hasAlpha || image.width * image.height < magic.length * 8) {
+    return false;
+  }
+  int index = 0;
+  for (final expected in magic.codeUnits) {
+    var value = 0;
+    for (var i = 0; i < 8; i++, index++) {
+      value =
+          (value << 1) |
+          (image
+                  .getPixel(index ~/ image.height, index % image.height)
+                  .a
+                  .toInt() &
+              1);
+    }
+    if (value != expected) return false;
+  }
+  return true;
 }

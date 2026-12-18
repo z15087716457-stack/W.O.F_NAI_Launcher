@@ -1,6 +1,10 @@
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/nai_agent/studio_tools.dart';
+import '../../../core/nai_agent/studio_operations.dart';
+import '../../../core/nai_agent/studio_result.dart';
+import '../../../core/services/prompt_token_counter_service.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../../../core/nai_agent/vision_access.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/nai_agent/prompt_set_tools.dart';
@@ -24,7 +28,6 @@ import 'nai_agent_reference_binding.dart';
 import 'nai_agent_reference_library_binding.dart';
 import 'nai_agent_settings_binding.dart';
 import 'nai_agent_wiki_images.dart';
-import 'nai_agent_explore_binding.dart';
 import '../prompt_block_library_provider.dart';
 import '../rag_provider.dart';
 
@@ -40,6 +43,7 @@ typedef NaiAgentStudioFactory =
 
 final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
   var alive = true;
+  final externalPages = <(String, String, String?), StudioResultPages>{};
   ref.onDispose(() => alive = false);
   return (
     workspace,
@@ -102,13 +106,6 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
     final settings = bindNaiAgentSettings(ref, workspace, () => alive);
     final online = NaiAgentOnlineGallery(ref, workspace, () => alive);
     final wikiImages = NaiAgentWikiImages(ref, () => alive);
-    final exploration = NaiAgentExploreBinding(
-      ref,
-      workspace,
-      busy,
-      () => alive,
-      owner: owner,
-    );
     final gallery = NaiAgentGalleryBinding(
       ref,
       () => alive,
@@ -158,23 +155,46 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
             busy,
             () => alive,
           );
+    final localPages = StudioResultPages();
     studio = NaiAgentStudioTools(
+      operations: owner == null
+          ? null
+          : StudioOperations(
+              data,
+              owner.workspaceId,
+              owner.chatId,
+              account: () => ref.exists(authNotifierProvider)
+                  ? ref.read(authNotifierProvider).accountId
+                  : null,
+            ),
+      pageStore: (token) {
+        if (!token.external || owner == null) return localPages;
+        final key = (owner.workspaceId, owner.chatId, token.accessScope);
+        if (!externalPages.containsKey(key) && externalPages.length >= 16) {
+          externalPages.remove(externalPages.keys.first);
+        }
+        return externalPages.putIfAbsent(key, StudioResultPages.new);
+      },
       workspaceDirectory: workspace,
       allowsImages: allowsImages,
       visionAccess: visionAccess,
       isAlive: () => alive,
+      legacyImageChannel: imageTools.legacyChannel,
+      referenceState: references.summary,
       domainTools: {
         'prompt_set': NaiAgentPromptSets(data, chatId: owner?.chatId).execute,
         'settings_read': settings.read,
         'settings_update': settings.update,
-        'explore_manage': exploration.execute,
-        'image_tool': imageTools.execute,
+        'image_local': imageTools.local,
+        'image_cloud': imageTools.cloud,
         if (sourceGeneration != null)
           'image_generate': sourceGeneration.execute,
         'gallery_query': gallery.query,
         'online_gallery': online.execute,
         'studio_search': search.search,
         'gallery_manage': gallery.manage,
+        'gallery_collections': gallery.manage,
+        'gallery_files': gallery.manage,
         'reference_manage': references.execute,
         'reference_library': referenceLibrary.execute,
         if (generation != null) ...{
@@ -187,6 +207,8 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
         },
         'block_query': blocks.query,
         'block_manage': blocks.manage,
+        'block_library': blocks.manage,
+        'block_organize': blocks.manage,
         'snapshot': (params, cancellation) async {
           if (params['action'] == 'save' || params['action'] == 'load') {
             await ref.read(promptBlockLibraryNotifierProvider.future);
@@ -307,7 +329,14 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
                 (draft.fields['negative_prompt'] as String).length,
             'character_count': (draft.fields['characters'] as List).length,
           },
-          'model_constraints': imageParams.modelSpec.requestConstraints,
+          'model_constraints': {
+            ...imageParams.modelSpec.requestConstraints,
+            'editor_character_slots': imageParams.modelSpec.maxCharacters,
+            'local_prompt_token_budget':
+                PromptTokenCounterService.tokenLimitForModel(imageParams.model),
+            if (!imageParams.modelSpec.customNegativePrompt)
+              'custom_negative_ignored': true,
+          },
         };
       },
       isGenerating: busy,
@@ -318,8 +347,6 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
           ? online.loadImage(id, token, preview: preview)
           : id.startsWith('wiki:')
           ? wikiImages.load(id, token)
-          : id.startsWith('explore:')
-          ? exploration.loadImage(id, token)
           : id.startsWith('reference:')
           ? referenceLibrary.loadLibraryImage(id, token)
           : gallery.loadImage(id, token),

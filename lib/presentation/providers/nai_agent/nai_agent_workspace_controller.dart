@@ -926,6 +926,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       await client.setSystemPrompt(
         await store.effectiveSystemPrompt(
           runtime.workspace.id,
+          forHost: true,
           chatPrefix: runtime.chat.systemPromptPrefix,
         ),
       );
@@ -1224,6 +1225,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
           await runtime.client!.setSystemPrompt(
             await store.effectiveSystemPrompt(
               runtime.workspace.id,
+              forHost: true,
               chatPrefix: runtime.chat.systemPromptPrefix,
             ),
           );
@@ -1295,7 +1297,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
         if (workspace.id == id) updated else workspace,
     ];
     if (deferRuntime) {
-      skillFilesChanged();
+      skillFilesChanged(workspaceId: id);
       return;
     }
     for (final runtime in _runtimes.values.where((r) => r.workspace.id == id)) {
@@ -1303,6 +1305,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
         await runtime.client!.setSystemPrompt(
           await store.effectiveSystemPrompt(
             id,
+            forHost: true,
             chatPrefix: runtime.chat.systemPromptPrefix,
           ),
         );
@@ -1324,8 +1327,18 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> configureSkill(String key, {bool? enabled, String? mode}) async {
-    settings = await store.configureSkill(key, enabled: enabled, mode: mode);
+  Future<void> configureSkill(
+    String key, {
+    String? workspaceId,
+    bool? enabled,
+    String? mode,
+  }) async {
+    settings = await store.configureSkill(
+      key,
+      workspaceId: workspaceId,
+      enabled: enabled,
+      mode: mode,
+    );
     _notify();
   }
 
@@ -1335,8 +1348,9 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
   }
 
   /// Folder changes are only visible to a fresh host; idle chats restart on next send.
-  void skillFilesChanged() {
+  void skillFilesChanged({String? workspaceId}) {
     for (final runtime in _runtimes.values) {
+      if (workspaceId != null && runtime.workspace.id != workspaceId) continue;
       runtime.extensionSignature = null;
     }
     _notify();
@@ -1531,7 +1545,8 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
         runtime.reasoningEffort != settings.reasoningEffort ||
         runtime.modelRevision != readModelRevision() ||
         runtime.maxRequestsPerRun != settings.maxRequestsPerRun ||
-        runtime.extensionSignature != settings.extensionSignature;
+        runtime.extensionSignature !=
+            settings.extensionSignatureFor(runtime.workspace.id);
     if (client != null && !client.isClosed && (!changed || runtime.running)) {
       await _recordSessionFile(runtime, client);
       return client;
@@ -1560,6 +1575,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
         selection,
         await store.effectiveSystemPrompt(
           runtime.workspace.id,
+          forHost: true,
           chatPrefix: chat.systemPromptPrefix,
         ),
         file != null && await file.exists() ? file : null,
@@ -1591,7 +1607,9 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       runtime.reasoningEffort = selection.reasoningEffort;
       runtime.modelRevision = revision;
       runtime.maxRequestsPerRun = selection.maxRequestsPerRun;
-      runtime.extensionSignature = selection.extensionSignature;
+      runtime.extensionSignature = selection.extensionSignatureFor(
+        runtime.workspace.id,
+      );
       _applyState(runtime, client.initialState);
       await _recordSessionFile(runtime, client);
       final meter = createMeter?.call();
@@ -1836,10 +1854,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       if (!vision) return;
       final visual = await agentAttachmentVisualBytes(bytes, mimeType);
       final image = await optimizePromptAssistantImagePartForUpload(
-        PromptAssistantImagePart(
-          bytes: visual,
-          mimeType: mimeType == 'image/bmp' ? 'image/png' : mimeType,
-        ),
+        PromptAssistantImagePart(bytes: visual, mimeType: 'image/png'),
       );
       if (image.bytes.length > promptAssistantImageUploadMaxBytes) {
         throw const NaiAgentToolError(
@@ -1867,18 +1882,17 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       );
     }
     final rows = [
-      ...manifestRows,
+      for (final row in manifestRows)
+        {
+          for (final key in ['name', 'path', 'width', 'height'])
+            if (row.containsKey(key)) key: row[key],
+        },
       for (final a in attachments)
         {
           'name': a.name,
           'path': a.relativePath,
           if (a.width != null) 'width': a.width,
           if (a.height != null) 'height': a.height,
-          if (a.metadata != null)
-            'nai_metadata': {
-              for (final key in ['seed', 'model', 'steps', 'sampler'])
-                if (a.metadata![key] != null) key: a.metadata![key],
-            },
         },
     ];
     final count = attachments.length + imageParts.length;

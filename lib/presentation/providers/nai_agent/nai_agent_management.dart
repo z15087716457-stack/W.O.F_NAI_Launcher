@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../../core/nai_agent/node_runtime_environment.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
@@ -18,6 +19,11 @@ import 'nai_agent_skills_provider.dart';
 import 'nai_agent_commands_provider.dart';
 
 final naiAgentManagementProvider = Provider(NaiAgentManagement.new);
+
+class _ManagementBlock extends FormatException {
+  const _ManagementBlock(this.code, super.message);
+  final String code;
+}
 
 /// Shared persistence for Settings and Pi's one deferred management entry.
 class NaiAgentManagement {
@@ -47,10 +53,12 @@ class NaiAgentManagement {
     }
   }
 
-  void refresh() {
+  void refresh({String? workspaceId}) {
     ref.read(naiAgentSkillRevisionProvider.notifier).state++;
     if (ref.exists(naiAgentControllerProvider)) {
-      ref.read(naiAgentControllerProvider).skillFilesChanged();
+      ref
+          .read(naiAgentControllerProvider)
+          .skillFilesChanged(workspaceId: workspaceId);
     }
   }
 
@@ -247,22 +255,172 @@ class NaiAgentManagement {
     'agentDir': workspace.agentDirectory.absolute.path,
   }, cancellation: cancellation);
 
+  // Only the requested resource's contract goes into the conversation.
+  static const _actions = {
+    'skills': [
+      'read',
+      'create',
+      'import',
+      'enable',
+      'disable',
+      'update',
+      'remove',
+      'refresh',
+    ],
+    'extensions': ['read', 'add', 'enable', 'disable', 'remove', 'refresh'],
+    'packages': ['read', 'install', 'uninstall', 'update', 'enable', 'disable'],
+    'mcp': [
+      'read',
+      'status',
+      'add',
+      'update',
+      'enable',
+      'disable',
+      'remove',
+      'test',
+      'reconnect',
+      'login',
+      'logout',
+    ],
+    'settings': ['read', 'update', 'refresh'],
+    'instructions': ['read', 'update', 'refresh'],
+    'templates': ['read', 'refresh'],
+  };
+
+  static const _usage = {
+    'skills':
+        'create takes name, import takes source folder. Use id for an existing copy. Only user folders can be removed. For file edits use refresh.',
+    'extensions':
+        'add takes an absolute source path. Use path as id for registered extensions. Removing a registration leaves the file in place.',
+    'packages':
+        'Provide source and scope. Uninstall affects all resources from that package.',
+    'mcp':
+        'add takes name and changes. Use id for existing servers. test checks initialization and tool listing only. Built-in nai_studio can be enabled, disabled or updated, never removed.',
+    'settings':
+        'Pass expected_version and changed values only. Permission mode is user-only.',
+    'instructions':
+        'Pass expected_version and changed values only. A null customSystemPrompt restores inheritance. Edit AGENTS.md with file tools.',
+    'templates': 'Edit content with file tools and refresh.',
+  };
+
+  static Map<String, dynamic> _skillRow(NaiAgentSkill skill) => {
+    'id': skill.key,
+    'name': skill.name,
+    'path': skill.file,
+    'source': skill.source,
+    'scope': skill.source == 'workspace' ? 'workspace' : 'global',
+    'state': skill.state,
+    'enabled': skill.enabled,
+    'mode': skill.mode,
+    if (skill.packageSource != null) 'package': skill.packageSource,
+    if (skill.shadowedBy != null) 'shadowed_by': skill.shadowedBy,
+    if (skill.error != null) 'error': skill.error,
+  };
+
+  /// Only safe validation diagnostics cross the Pi boundary. SDK, secure
+  /// storage and filesystem errors can contain credentials or local data.
+  Future<Map<String, dynamic>> executeForModel(
+    String workspaceId,
+    Map<String, dynamic> input,
+    NaiAgentCancellation cancellation, {
+    String? chatId,
+  }) async {
+    final action = input['action'] ?? 'read';
+    final reading = const {'read', 'list', 'status', 'test'}.contains(action);
+    Map<String, dynamic> problem(
+      String outcome,
+      String code,
+      String message,
+    ) => naiAgentTextResult({
+      'outcome': outcome,
+      'resource': input['resource'],
+      'action': action,
+      'code': code,
+      'message': message,
+      if (outcome == 'unknown')
+        'hint':
+            'Read the resource again before deciding whether to repeat this operation.',
+    });
+    try {
+      return await execute(workspaceId, input, cancellation, chatId: chatId);
+    } on _ManagementBlock catch (e) {
+      return problem('blocked', e.code, e.message);
+    } on AgentSkillExists {
+      return problem(
+        'blocked',
+        'name_conflict',
+        'A skill with this name already exists in this scope.',
+      );
+    } on FormatException catch (e) {
+      return problem(
+        'blocked',
+        'invalid_argument',
+        e.source == null ? e.message : 'Check the resource configuration.',
+      );
+    } on TypeError {
+      return problem(
+        'blocked',
+        'invalid_argument',
+        'Read the resource for required fields and types.',
+      );
+    } on NaiAgentToolError catch (e) {
+      if (e.code == 'cancelled') {
+        return naiAgentTextResult({'outcome': 'cancelled'});
+      }
+      return problem(
+        reading ? 'failed' : 'unknown',
+        'resource_error',
+        'Studio could not confirm the resource operation.',
+      );
+    } catch (_) {
+      return problem(
+        reading ? 'failed' : 'unknown',
+        'resource_error',
+        'Studio could not confirm the resource operation.',
+      );
+    }
+  }
+
   Future<Map<String, dynamic>> execute(
     String workspaceId,
     Map<String, dynamic> input,
-    NaiAgentCancellation cancellation,
-  ) async {
+    NaiAgentCancellation cancellation, {
+    String? chatId,
+  }) async {
     cancellation.check();
     final workspace = await store.getWorkspace(workspaceId);
     final before = await store.readSettings();
     final resource = input['resource'] as String;
     final action = input['action'] as String? ?? 'read';
-    final scope = input['scope'] as String? ?? 'workspace';
-    if (!{'workspace', 'global'}.contains(scope)) {
+    final requested = input['scope'] as String?;
+    final reading = const {'read', 'list', 'status'}.contains(action);
+    final shared = const {'settings', 'extensions', 'mcp'}.contains(resource);
+    if (requested != null && !{'workspace', 'global'}.contains(requested)) {
       throw const FormatException('Invalid scope');
     }
+    if (shared && requested == 'workspace' && !reading && action != 'test') {
+      throw _ManagementBlock(
+        'unsupported_scope',
+        '$resource is shared across workspaces. No workspace-only write is available.',
+      );
+    }
+    var scope = shared ? 'global' : requested ?? 'workspace';
     final changes = Map<String, dynamic>.from(input['changes'] as Map? ?? {});
     final id = input['id'] as String?;
+    final controller = ref.exists(naiAgentControllerProvider)
+        ? ref.read(naiAgentControllerProvider)
+        : null;
+    final runtime = controller?.heldRuntimes
+        .where(
+          (r) =>
+              r.workspace.id == workspaceId &&
+              r.chat.id == (chatId ?? controller.selected?.chat.id),
+        )
+        .firstOrNull;
+    final loaded = runtime?.client != null && !runtime!.client!.isClosed;
+    final pending =
+        loaded &&
+        runtime.extensionSignature != before.extensionSignatureFor(workspaceId);
     Map<String, dynamic> result;
     switch (resource) {
       case 'mcp':
@@ -270,35 +428,42 @@ class NaiAgentManagement {
             .where((s) => s.configId == id || s.name == id)
             .firstOrNull;
         if (action == 'read' || action == 'list' || action == 'status') {
-          final runtime = ref.exists(naiAgentControllerProvider)
-              ? ref.read(naiAgentControllerProvider).selected
-              : null;
           result = {
-            if (runtime?.workspace.id == workspaceId) ...{
-              'cached_status': runtime!.mcpStatus,
-              'pending':
-                  runtime.extensionSignature != before.extensionSignature,
-            },
+            'writable_fields': [
+              'displayName',
+              'enabled',
+              'exposure',
+              'type',
+              'url',
+              'command',
+              'args',
+              'cwd',
+              'description',
+              'headers',
+              'env',
+              'oauth',
+            ],
+            'exposures': naiAgentMcpExposures,
+            if (loaded && runtime.mcpStatus.isNotEmpty)
+              'cached_status': runtime.mcpStatus,
             'servers': [
               {
                 'id': 'nai_studio',
                 'name': 'NAI Studio',
+                'writable_fields': ['enabled', 'exposure'],
                 'enabled': before.studioMcpEnabled,
                 'exposure': before.studioMcpExposure,
               },
               for (final item in before.mcpServers)
                 {
                   ...item.toJson(),
+                  'id': item.configId,
                   'configuration': await mcpConfig(item).then(
                     (c) => {
-                      for (final field in [
-                        'url',
-                        'command',
-                        'args',
-                        'cwd',
-                        'description',
-                      ])
-                        if (c.containsKey(field)) field: c[field],
+                      if (c['url'] is String)
+                        'origin': Uri.tryParse(c['url'] as String)?.host,
+                      if (c['args'] is List)
+                        'arg_count': (c['args'] as List).length,
                       'header_names': (c['headers'] as Map? ?? {}).keys
                           .toList(),
                       'env_names': (c['env'] as Map? ?? {}).keys.toList(),
@@ -333,10 +498,26 @@ class NaiAgentManagement {
             enabled: changes['enabled'] as bool?,
             exposure: changes['exposure'] as String?,
           );
-          result = {'applies': 'next_turn'};
+          final saved = await store.readSettings();
+          result = {
+            'enabled': saved.studioMcpEnabled,
+            'exposure': saved.studioMcpExposure,
+            'applies': 'next_turn',
+          };
         } else if (action == 'add' || action == 'update') {
+          if (action == 'add' && id != null) {
+            throw const FormatException('Use update with an existing MCP id.');
+          }
           if (action == 'update' && server == null) {
             throw const FormatException('MCP server not found');
+          }
+          if (changes['oauth'] != null && changes['oauth'] is! Map) {
+            throw const FormatException('MCP oauth must be an object or null');
+          }
+          if (changes['enabled'] != null && changes['enabled'] is! bool) {
+            throw const FormatException(
+              'MCP enabled must be a boolean or null',
+            );
           }
           final name = input['name'] as String? ?? server?.name;
           if (name == null) throw const FormatException('Provide name');
@@ -373,7 +554,16 @@ class NaiAgentManagement {
             replacing: server?.configId,
             displayName: displayName,
           );
-          result = {'name': name, 'applies': 'next_turn'};
+          final saved = (await store.readSettings()).mcpServers.firstWhere(
+            (s) => s.name == name,
+          );
+          result = {
+            'id': saved.configId,
+            'name': saved.name,
+            'enabled': saved.enabled,
+            'exposure': saved.exposure,
+            'applies': 'next_turn',
+          };
         } else if (['test', 'reconnect', 'login', 'logout'].contains(action)) {
           if (server == null && input['name'] == null) {
             throw const FormatException('Provide id or name');
@@ -403,20 +593,14 @@ class NaiAgentManagement {
         );
         if (action == 'read' || action == 'list') {
           result = {
-            'roots': store.skillConfig(workspace, before),
-            'skills': [
-              for (final skill in inventory.skills)
-                {
-                  'id': skill.key,
-                  'name': skill.name,
-                  'path': skill.file,
-                  'source': skill.source,
-                  'state': skill.state,
-                  'enabled': skill.enabled,
-                  'mode': skill.mode,
-                  'package': skill.packageSource,
-                },
-            ],
+            'roots': {
+              'builtin': store.builtinSkillsDirectory.absolute.path,
+              'global': store.globalSkillsDirectory.absolute.path,
+              'workspace': workspace.skills.absolute.path,
+            },
+            'writable_fields': ['enabled', 'mode'],
+            'modes': ['auto', 'manual'],
+            'skills': inventory.skills.map(_skillRow).toList(),
           };
         } else if (action == 'import' || action == 'create') {
           final name = action == 'create'
@@ -430,18 +614,59 @@ class NaiAgentManagement {
                   source: scope,
                   workspaceId: workspaceId,
                 );
-          refresh();
+          refresh(
+            workspaceId:
+                scope == 'workspace' &&
+                    (action != 'refresh' || requested != null)
+                ? workspaceId
+                : null,
+          );
           result = {
+            'id': '$scope/$name',
             'path': store
                 .skillFolder('$scope/$name', workspaceId: workspaceId)
                 .path,
             'applies': 'next_turn',
           };
         } else if (action == 'refresh') {
-          refresh();
+          refresh(
+            workspaceId:
+                scope == 'workspace' &&
+                    (action != 'refresh' || requested != null)
+                ? workspaceId
+                : null,
+          );
           result = {'applies': 'next_turn'};
         } else {
-          final skill = inventory.skills.firstWhere((s) => s.key == id);
+          final skill = inventory.skills.where((s) => s.key == id).firstOrNull;
+          if (skill == null) {
+            throw const _ManagementBlock(
+              'skill_missing',
+              'Skill not found. Read the inventory for the current id.',
+            );
+          }
+          scope = skill.source == 'workspace' ? 'workspace' : 'global';
+          if (requested != null && requested != scope) {
+            throw _ManagementBlock(
+              'unsupported_scope',
+              'This skill copy has $scope scope. No changes were made.',
+            );
+          }
+          if (action == 'update') {
+            if (changes.isEmpty ||
+                changes.keys.any((key) => !{'enabled', 'mode'}.contains(key)) ||
+                changes.containsKey('enabled') && changes['enabled'] is! bool ||
+                changes.containsKey('mode') &&
+                    !{'auto', 'manual'}.contains(changes['mode'])) {
+              throw const FormatException(
+                'Use enabled (boolean) or mode (auto, manual).',
+              );
+            }
+          } else if (changes.isNotEmpty) {
+            throw const FormatException(
+              'Use update for changes to a skill copy.',
+            );
+          }
           if (action == 'remove') {
             if (skill.packageSource != null) {
               throw const FormatException(
@@ -456,6 +681,7 @@ class NaiAgentManagement {
                 .read(naiAgentControllerProvider)
                 .configureSkill(
                   skill.key,
+                  workspaceId: workspaceId,
                   enabled: action == 'update'
                       ? changes['enabled'] as bool?
                       : action == 'enable',
@@ -464,8 +690,36 @@ class NaiAgentManagement {
           } else {
             throw const FormatException('Unknown skill action');
           }
-          refresh();
-          result = {'applies': 'next_turn'};
+          refresh(
+            workspaceId:
+                scope == 'workspace' &&
+                    (action != 'refresh' || requested != null)
+                ? workspaceId
+                : null,
+          );
+          NaiAgentSkillInventory after;
+          try {
+            after = await ref.read(naiAgentSkillsProvider(workspaceId).future);
+          } catch (_) {
+            return naiAgentTextResult({
+              'outcome': 'partial',
+              'resource': resource,
+              'action': action,
+              'id': skill.key,
+              'scope': scope,
+              'applies': 'next_turn',
+              'code': 'inventory_unavailable',
+              'hint':
+                  'The change was saved. Read the skills inventory again to verify the active copy.',
+            });
+          }
+          result = {
+            'applies': 'next_turn',
+            'copies': [
+              for (final copy in after.skills)
+                if (copy.name == skill.name) _skillRow(copy),
+            ],
+          };
         }
       case 'extensions':
         if (action == 'read' || action == 'list') {
@@ -577,6 +831,12 @@ class NaiAgentManagement {
             resource == 'instructions' && scope == 'workspace';
         final keys = workspacePrompt
             ? const ['customSystemPrompt']
+            : resource == 'instructions'
+            ? const [
+                'customSystemPrompt',
+                'globalInstructions',
+                'systemPromptPrefix',
+              ]
             : const [
                 'providerId',
                 'modelId',
@@ -598,6 +858,17 @@ class NaiAgentManagement {
           final defaults = const AgentSettings().toJson();
           result = {
             'values': values,
+            'writable_fields': keys
+                .where((k) => k != 'permissionMode')
+                .toList(),
+            if (keys.contains('permissionMode'))
+              'read_only_fields': ['permissionMode'],
+            if (resource == 'instructions')
+              'active_base': workspace.customSystemPrompt != null
+                  ? 'workspace'
+                  : before.customSystemPrompt != null
+                  ? 'global'
+                  : 'builtin',
             'defaults': {for (final key in keys) key: defaults[key]},
             'version': naiAgentPreferencesVersion(values),
             'project_rules': p.join(workspace.directory.path, 'AGENTS.md'),
@@ -605,15 +876,25 @@ class NaiAgentManagement {
         } else if (action == 'update') {
           if (changes.containsKey('permissionMode')) {
             // The permission mode is the user's guardrail over this tool.
-            throw const FormatException(
+            throw const _ManagementBlock(
+              'read_only_field',
               'permissionMode is user-only; ask the user to change it in Settings',
             );
           }
           if (changes.isEmpty || changes.keys.any((k) => !keys.contains(k))) {
             throw const FormatException('Use fields returned by read');
           }
+          if (input['expected_version'] == null) {
+            throw const _ManagementBlock(
+              'missing_expected_version',
+              'Pass the version from read at the same scope.',
+            );
+          }
           if (input['expected_version'] != naiAgentPreferencesVersion(values)) {
-            throw const FormatException('Settings changed; read again');
+            throw const _ManagementBlock(
+              'version_conflict',
+              'Settings changed. Read again before editing.',
+            );
           }
           for (final entry in changes.entries) {
             final value = entry.value;
@@ -678,7 +959,18 @@ class NaiAgentManagement {
                 }
               : (await store.readSettings()).toJson();
           result = {
-            'values': {for (final key in keys) key: after[key]},
+            'changed_fields': [
+              for (final key in changes.keys)
+                if (!const DeepCollectionEquality().equals(
+                  values[key],
+                  after[key],
+                ))
+                  key,
+            ],
+            'fields': {for (final key in changes.keys) key: after[key]},
+            'version': naiAgentPreferencesVersion({
+              for (final key in keys) key: after[key],
+            }),
             'backup_path': backup['path'],
             'applies': 'next_turn',
           };
@@ -709,6 +1001,30 @@ class NaiAgentManagement {
         throw const FormatException('Unknown Agent resource');
     }
     cancellation.check();
-    return naiAgentTextResult(result);
+    final mixed = const {'skills', 'templates', 'packages'}.contains(resource);
+    return naiAgentTextResult({
+      'outcome': 'ok',
+      'resource': resource,
+      'action': action,
+      'scope': mixed && (reading || action == 'refresh')
+          ? 'workspace_and_global'
+          : scope,
+      if (id != null && !reading) 'id': id,
+      if (!reading && input['source'] != null && resource != 'skills')
+        'source': input['source'],
+      if (reading) ...{
+        'actions': _actions[resource],
+        'usage': _usage[resource],
+        'activation': !loaded
+            ? 'not_loaded'
+            : pending
+            ? 'pending_next_turn'
+            : 'loaded',
+        'pending': pending,
+        if (mixed) 'default_scope': 'workspace',
+        if (!result.containsKey('writable_fields')) 'writable_fields': const [],
+      },
+      ...result,
+    });
   }
 }

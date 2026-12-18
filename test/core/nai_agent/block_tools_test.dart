@@ -124,7 +124,20 @@ void main() {
         await tools.manage(params, NaiAgentCancellation());
         expect(backups, count + 1);
       }
-      expect(instanceEdits, 6);
+      expect(
+        naiAgentBlockInstanceActions,
+        unorderedEquals([
+          'insert',
+          'text_replace',
+          'instance_create',
+          'instance_update',
+          'instance_convert',
+          'instance_unwrap',
+          'instance_delete',
+          'instance_promote',
+        ]),
+      );
+      expect(instanceEdits, 7);
       await expectLater(
         tools.manage({'action': 'not_an_action'}, NaiAgentCancellation()),
         throwsA(error('invalid_action')),

@@ -1,21 +1,28 @@
-# Configure Pi itself
+# 工作区与助手管理
 
-Discover native `agent_manage` through codemode `searchTools` or `tool_search`. It remains available when Studio's business MCP is disabled. `resource` selects the area; `action` defaults to `read`. Results contain the inventory and paths.
+用 `tool_search` 查找原生工具 `agent_manage`。资源清单列出支持的操作、可写字段、影响范围和生效状态。排查 Skill 时可查看覆盖来源和加载错误。
 
-| Resource | Actions and inputs |
-|---|---|
-| `skills` | `read`; `create(name, scope)`; `import(source, scope)`; `enable/disable/remove(id)`; `update(id, changes={enabled, mode})`; `refresh` |
-| `extensions` | `read`; `add(source=absolute file/directory)`; `enable/disable/remove(id=path)`; `refresh` |
-| `packages` | `read`; `install/update/uninstall/enable/disable(source, scope)`; source is a Pi npm, git or local package specification |
-| `mcp` | `read`; `add(name, changes=config)`; `update(id, changes=patch)`; `enable/disable/remove(id)`; `test/reconnect/login/logout(id)`; an unsaved test accepts `name` and `changes` |
-| `settings` | `read`; `update(changes, expected_version)` using the returned version; `read` also returns defaults. `permissionMode` is read-only here: only the user changes it in Settings |
-| `instructions` | `read/update` manages the workspace base prompt by default (`customSystemPrompt: null` restores inheritance); `scope: global` manages shared settings. Use file tools for workspace/project rule paths, then `refresh` |
-| `templates` | `read` returns paths and commands; edit files, then `refresh` |
+## 工作区与全局配置
 
-Skills, packages and instructions accept `scope: workspace` (default) or `global`. MCP, local extension registrations and Agent settings use the existing shared settings. Use file tools for Skill, extension and template content, then refresh. Package resources stay in their installation and share Pi's parser; disable individual package skills or uninstall the owning package.
+临时要求不自动写成长期规则。留存资料用工作区笔记，项目约定写入工作区根目录的 `AGENTS.md`，跨工作区通用的约定写入全局指令。可复用的流程适合整理成 Skill，按需调用。
 
-MCP `read` omits stored credential fields. Patch only the fields you need; headers, environment and OAuth maps merge with stored fields, and a null value removes that field. `nai_studio` is the built-in tool group; update its `enabled` or `exposure`, or enable/disable it.
+追加约定无需替换基础提示词。基础提示词优先使用工作区自定义版本。工作区恢复继承后，沿用全局自定义版本。若全局也未自定义，则使用内置版本。
 
-Configuration changes share Settings persistence and current permission mode. Resource changes report `applies: next_turn`: they load at the next idle send in this same chat. A connection test only initializes and lists tools; it does not call a model or execute business tools. OAuth login opens the browser.
+切换工作区不会改变生图页，已有任务、附件和产物仍归原工作区。要恢复生图配置，另行加载指定快照。
 
-Pi's own documentation ships in `../../../node_modules/@earendil-works/pi-coding-agent/` relative to this reference: `README.md`, `docs/skills.md`, `docs/extensions.md`, `docs/packages.md`, `docs/mcp.md`, and `examples/extensions/`. Read the relevant native documentation when creating custom resources.
+助手设置、手动注册的扩展和 MCP 配置由各工作区共享。用户限定只改当前工作区时，若该项只支持全局配置，说明限制并保留原设置。
+
+## 同名 Skill 与调用方式
+
+同名 Skill 按工作区、全局、内置的顺序选用第一份可用副本，内容不会合并。工作区副本的开关和调用方式只影响所在工作区。全局和内置副本的设置由各工作区共享。
+
+- 「别自动用，我点名时再用」将当前生效的副本设为仅手动。它仍会覆盖同名的低优先级版本。
+- 「恢复内置版」确认内置版已启用，按需停用覆盖它的副本。停用工作区版后，接替它的可能是全局版。按清单核对最终来源，无需删除文件。
+
+## 生效与权限
+
+编辑 Skill、扩展或模板文件后刷新对应资源。`applies: next_turn` 表示配置已保存。等当前会话空闲后，下次发送消息时加载新配置。
+
+MCP 连接测试只验证初始化和工具列表。清单会省略凭据值，更新时只提交要改的字段。
+
+权限模式只能由用户在设置中修改。工作区不提供系统级隔离，文件工具和本地服务的访问范围可能超出工作区。

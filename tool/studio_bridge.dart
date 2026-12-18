@@ -310,7 +310,7 @@ Map<String, String>? _businessTools() {
     'script': script,
     'help': '"$node" "$script" --help',
     'first_step':
-        'Run --help, then read builtin/nai-studio via --client <name> --session-file task.json --call studio_skills --args args.json ({"key":"builtin/nai-studio"})',
+        'Run --help, then list enabled skills via --client <name> --session-file task.json --call studio_skills. Read relevant auto skills by their returned key with --args args.json ({"key":"<key>"}). Read manual skills only on request.',
   };
 }
 

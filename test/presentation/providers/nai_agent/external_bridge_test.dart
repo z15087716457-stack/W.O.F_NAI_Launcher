@@ -282,11 +282,71 @@ void main() {
         'name': 'studio_context',
         'arguments': {},
       });
-      expect(response['result']['details']['native'], isTrue);
+      expect(response['result']['structuredContent']['native'], isTrue);
+      expect(response['result'], isNot(contains('details')));
       expect(controller.selected, same(previous));
       expect(previous.composer.text, 'User draft');
       expect(opens, 0);
       expect(getRuntime().client, isNull);
+    },
+  );
+  test(
+    'external image calls bind request and session identity and keep rollback data local',
+    () async {
+      await store.patchSettings({'permissionMode': 'bypass'});
+      final scopes = <String?>{};
+      final calls = <String?>{};
+      slow = (args, token) async {
+        expect(token.external, isTrue);
+        expect(token.requestId, 'external:${token.callId}');
+        expect(token.callId, isNotEmpty);
+        expect(token.accessScope, isNotEmpty);
+        scopes.add(token.accessScope);
+        calls.add(token.callId);
+        return naiAgentTextResult({
+          'ok': true,
+          'before': {'private': 'rollback-only'},
+          'applied_fields': ['private'],
+        });
+      };
+      for (var i = 0; i < 2; i++) {
+        final response = await request('call', {
+          'name': 'settings_update',
+          'arguments': {},
+        });
+        expect(response['result']['structuredContent']['outcome'], 'ok');
+        expect(jsonEncode(response), isNot(contains('rollback-only')));
+        expect(
+          getRuntime()
+              .external!
+              .calls
+              .last
+              .result!['details']['before']['private'],
+          'rollback-only',
+        );
+      }
+      expect(calls, hasLength(2));
+      expect(scopes, hasLength(1));
+    },
+  );
+  test(
+    'old actions cannot bypass external paid-tool and read-only gates',
+    () async {
+      await store.patchSettings({'permissionMode': 'readonly'});
+      for (final name in ['image_tool', 'image_cloud', 'image_generate']) {
+        final response = await request('call', {
+          'name': name,
+          'arguments': {'action': 'run', 'quote_id': 'x'},
+        });
+        expect(response['code'], 'external_generation_disabled');
+      }
+      final response = await request('call', {
+        'name': 'gallery_manage',
+        'arguments': {'action': 'move_file'},
+      });
+      expect(response['result']['structuredContent']['code'], 'readonly');
+      expect(getRuntime().external!.calls.last.name, 'gallery_files');
+      expect(executed, 0);
     },
   );
   test(
@@ -368,7 +428,7 @@ void main() {
         'arguments': promptSetInput(),
       });
       expect(write['result']['isError'], isTrue);
-      expect(write['result']['details']['code'], 'readonly');
+      expect(write['result']['structuredContent']['code'], 'readonly');
 
       await store.patchSettings({'permissionMode': 'bypass'});
       final gen = await request('call', {
@@ -418,7 +478,7 @@ void main() {
         'approve': gate.questions.single.options.first,
       });
       expect(
-        (await result)['result']['details']['code'],
+        (await result)['result']['structuredContent']['code'],
         'permissions_changed',
       );
       expect(executed, 0);
@@ -509,7 +569,7 @@ void main() {
       await until(() => executed == 1);
       await controller.stop();
       final response = await result;
-      expect(response['result']['details']['code'], 'cancelled');
+      expect(response['result']['structuredContent']['code'], 'cancelled');
       await request('end');
       expect(getRuntime().external!.connected, isFalse);
       expect(getRuntime().external!.calls.single.result, isNotNull);
@@ -648,7 +708,7 @@ void main() {
     expect(result.exitCode, 0, reason: result.stderr);
     final answer = jsonDecode(result.stdout) as Map;
     expect(answer, isNot(contains('studio_guidance')));
-    return answer['details'] as Map;
+    return (answer['structuredContent'] ?? answer['details']) as Map;
   }
 
   test(
@@ -1198,6 +1258,10 @@ void main() {
           'arguments': {},
         });
         expect(response['result']['isError'], isNot(true));
+        expect(
+          response['result']['structuredContent']['outcome'],
+          details['error'] != null ? 'partial' : 'cancelled',
+        );
         if (details['error'] != null) {
           expect(getRuntime().external!.notice!.isError, isTrue);
         } else {
@@ -1255,7 +1319,7 @@ void main() {
           );
           final list = await rpc(2, 'tools/list');
           final tools = list['result']['tools'] as List;
-          expect(tools, hasLength(global ? 4 : 26));
+          expect(tools, hasLength(global ? 4 : 30));
           if (global) {
             expect(
               init['result']['instructions'],
@@ -1301,7 +1365,7 @@ void main() {
             business('prompt_set', promptSetInput()),
           );
           expect(card['result']['isError'], isNot(true));
-          expect(card['result']['details']['set_id'], isNotEmpty);
+          expect(card['result']['structuredContent']['set_id'], isNotEmpty);
           final external = controller.heldRuntimes.firstWhere(
             (r) => r.chat.externalClient == 'CLI test',
           );
@@ -1344,7 +1408,7 @@ void main() {
                   as Map;
           expect(cancelled['id'], 6);
           expect(cancelled['result']['isError'], isTrue);
-          expect(cancelled['result']['details']['code'], 'cancelled');
+          expect(cancelled['result']['structuredContent']['code'], 'cancelled');
         } finally {
           await process.stdin.close();
           await process.exitCode.timeout(const Duration(seconds: 10));

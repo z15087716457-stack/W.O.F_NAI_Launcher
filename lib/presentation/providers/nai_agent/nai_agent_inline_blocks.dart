@@ -30,9 +30,10 @@ void _validateDisplay(Map<String, dynamic> changes, {bool required = false}) {
   }
   if (changes.containsKey('icon') &&
       !kPromptBlockIconOptions.containsKey(changes['icon'])) {
-    throw const NaiAgentToolError(
+    throw NaiAgentToolError(
       'invalid_arguments',
-      'instance.icon must be a preset key from nai-studio/references/blocks.md',
+      'instance.icon must be an available preset key',
+      {'available_icons': kPromptBlockIconOptions.keys.toList()},
     );
   }
 }
@@ -98,6 +99,30 @@ TranslationPill _translation(
         !raw.containsKey('zh') &&
         (sourceChanged || (original?.needsReview ?? false)),
   );
+}
+
+String _replaceText(Map<String, dynamic> params, PillDocument document) {
+  final text = params['text'];
+  if (text is! String ||
+      text.length > 100000 ||
+      PillDocumentEditor.stripMarkers(text) != text ||
+      params['scope'] == null ||
+      params.keys.any(
+        (key) => !const {
+          'action',
+          'scope',
+          'anchor',
+          'text',
+          'expected_draft_version',
+        }.contains(key),
+      )) {
+    throw const NaiAgentToolError(
+      'invalid_arguments',
+      'Use scope, a replace anchor and marker-free text (up to 100000 units).',
+    );
+  }
+  final range = _anchor(params['anchor'], document, replace: true);
+  return document.text.replaceRange(range.start, range.end, text);
 }
 
 PillAnchorRange _anchor(

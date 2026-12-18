@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'agent_tool.dart';
+import 'studio_result.dart';
 import 'node_runtime_environment.dart';
 import 'model_request_gate.dart';
 import 'vision_access.dart';
@@ -191,8 +192,7 @@ class PiHostClient {
     'type': 'settings',
     if (cacheWarming != null) 'cacheWarming': cacheWarming,
     if (nextSuggestion != null) 'nextSuggestion': nextSuggestion,
-    if (keepThinkingHistory != null)
-      'keepThinkingHistory': keepThinkingHistory,
+    if (keepThinkingHistory != null) 'keepThinkingHistory': keepThinkingHistory,
     if (thinkingLevel != null) 'thinkingLevel': thinkingLevel,
     if (autoCompactionEnabled != null)
       'autoCompactionEnabled': autoCompactionEnabled,
@@ -356,7 +356,14 @@ class PiHostClient {
         _lost();
         return;
       }
-      final token = NaiAgentCancellation();
+      final token = NaiAgentCancellation(
+        callId: message['operationKey'] as String? ?? id,
+        requestId: message['requestKey'] as String?,
+        requestTime: DateTime.tryParse(
+          message['requestTime']?.toString() ?? '',
+        ),
+        resuming: message['resuming'] == true,
+      );
       _tools[id] = token;
       unawaited(_execute(id, message, token));
     } else if (type == 'tool_cancel') {
@@ -460,13 +467,15 @@ class PiHostClient {
       token.check();
       reply = {'result': result};
     } on NaiAgentToolError catch (error) {
-      reply = {'error': error.toJson()};
+      reply = {'error': studioError(error)};
     } catch (_) {
       reply = {
-        'error': const NaiAgentToolError(
-          'studio_tool_failed',
-          'Studio tool failed; no raw diagnostics were sent',
-        ).toJson(),
+        'error': studioError(
+          const NaiAgentToolError(
+            'studio_tool_failed',
+            'Studio tool failed; no raw diagnostics were sent',
+          ),
+        ),
       };
     } finally {
       _tools.remove(id);

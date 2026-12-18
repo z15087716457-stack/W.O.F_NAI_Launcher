@@ -149,7 +149,11 @@ void main() {
         throwsA(isA<AgentSkillExists>()),
       );
 
-      await store.configureSkill('workspace/style-replica', enabled: false);
+      await store.configureSkill(
+        'workspace/style-replica',
+        workspaceId: workspace.id,
+        enabled: false,
+      );
       settings = await store.removeSkill(
         'workspace/style-replica',
         workspaceId: workspace.id,
@@ -197,6 +201,100 @@ void main() {
       expect(prompt, contains('nai-studio skill'));
       expect(prompt, isNot(contains('manuals')));
       expect(prompt, isNot(contains('Tool map')));
+    },
+  );
+
+  test(
+    'workspace switches and runtime signatures follow the owning copy',
+    () async {
+      final a = await store.createWorkspace('a');
+      final b = await store.createWorkspace('b');
+      const key = 'workspace/same';
+      for (final ws in [a, b]) {
+        await store.createSkill(
+          'same',
+          source: 'workspace',
+          workspaceId: ws.id,
+        );
+      }
+      final initial = await store.readSettings();
+      await expectLater(
+        store.configureSkill(key, mode: 'manual'),
+        throwsFormatException,
+      );
+      await Future.wait([
+        store.configureSkill(key, workspaceId: a.id, enabled: false),
+        store.configureSkill(key, workspaceId: a.id, mode: 'manual'),
+      ]);
+      var saved = await store.readSettings();
+      expect(
+        saved.extensionSignatureFor(a.id),
+        isNot(initial.extensionSignatureFor(a.id)),
+      );
+      expect(
+        saved.extensionSignatureFor(b.id),
+        initial.extensionSignatureFor(b.id),
+      );
+      expect(store.skillConfig(a, saved)['disabled'], [key]);
+      expect(store.skillConfig(a, saved)['modes'], {key: 'manual'});
+      expect(store.skillConfig(b, saved)['disabled'], isEmpty);
+      expect(store.skillConfig(b, saved)['modes'], isEmpty);
+      await store.configureSkill(
+        key,
+        workspaceId: b.id,
+        enabled: false,
+        mode: 'auto',
+      );
+      await store.configureSkill('global/same', enabled: false);
+      await store.configureSkill('builtin/nai-prompt', mode: 'manual');
+      saved = await store.removeSkill(key, workspaceId: a.id);
+      expect(store.skillConfig(a, saved)['disabled'], ['global/same']);
+      expect(store.skillConfig(a, saved)['modes'], {
+        'builtin/nai-prompt': 'manual',
+      });
+      expect(store.skillConfig(b, saved)['disabled'], [key, 'global/same']);
+      expect(store.skillConfig(b, saved)['modes'], {
+        key: 'auto',
+        'builtin/nai-prompt': 'manual',
+      });
+      expect(
+        await File(p.join(b.skills.path, 'same', 'SKILL.md')).exists(),
+        true,
+      );
+    },
+  );
+
+  test(
+    'legacy switches survive archive and migration without disabling a future workspace',
+    () async {
+      final a = await store.createWorkspace('a');
+      final b = await store.createWorkspace('b');
+      final archived = await store.trashWorkspace(b.id);
+      const key = 'workspace/same';
+      const package = 'workspace/pkg_abcdef123456';
+      await store.patchSettings({
+        'disabledSkills': [key, package],
+        'skillModes': {key: 'manual', package: 'manual'},
+      });
+      final before = await store.readSettings();
+      expect(store.skillConfig(a, before)['disabled'], [key, package]);
+      await store.configureSkill(
+        key,
+        workspaceId: a.id,
+        enabled: true,
+        mode: 'auto',
+      );
+      await store.restoreWorkspace(archived.id);
+      final c = await store.createWorkspace('c');
+      final after = await store.readSettings();
+      expect(store.skillConfig(a, after)['disabled'], [package]);
+      expect(store.skillConfig(b, after)['disabled'], [key, package]);
+      expect(store.skillConfig(b, after)['modes'], {
+        key: 'manual',
+        package: 'manual',
+      });
+      expect(store.skillConfig(c, after)['modes'], {package: 'manual'});
+      expect(after.disabledSkills, isNot(contains(key)));
     },
   );
 }

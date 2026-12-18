@@ -193,7 +193,12 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
         if (executeDomainTool != null) {
           return executeDomainTool(name, params, cancellation);
         }
-        return studio!.execute(name, params, cancellation);
+        return studio!.execute(
+          name,
+          params,
+          cancellation,
+          enabledDomainTools: effectiveDomainNames,
+        );
       },
       extraToolNames: {...extraNames, ...effectiveDomainNames}.toList(),
       sessionDirectory: sessionDirectory,

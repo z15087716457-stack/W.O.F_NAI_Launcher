@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import 'package:synchronized/synchronized.dart';
 import '../../../core/krita/bridge_draft_guard.dart';
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/generation_snapshot.dart';
@@ -23,6 +24,10 @@ import '../prompt_block_library_provider.dart';
 import '../quality_preset_provider.dart';
 import '../uc_preset_provider.dart';
 import '../krita/bridge_draft_snapshot.dart';
+
+// Distinct chat bindings share one repository. Serialize lookup + creation
+// to avoid two simultaneous loads adding copies of the same dependency.
+final _archiveImports = Expando<Lock>();
 
 class _PreparedSnapshot {
   _PreparedSnapshot(
@@ -122,7 +127,7 @@ NaiAgentSnapshotTool bindNaiAgentSnapshots(
         ref.read(generationParamsNotifierProvider),
       ),
     },
-    prepare: (snapshot, check) async {
+    prepare: (snapshot, check, imported) async {
       if (snapshot['version'] != 1) {
         throw const FormatException('Unknown generation snapshot version');
       }
@@ -219,52 +224,107 @@ NaiAgentSnapshotTool bindNaiAgentSnapshots(
         );
       }
       check();
-      final library = await ref.read(promptBlockLibraryNotifierProvider.future);
-      check();
-      final remap = <String, String>{}, imports = <PromptBlock>[];
-      for (final id in requiredIds) {
-        final saved = byId[id]!;
-        final signature = _blockContent(saved);
-        final current = library.blockById(id);
-        final same = current != null && _blockContent(current) == signature
-            ? current
-            : [...library.blocks, ...library.archivedBlocks]
-                  .where(
-                    (b) =>
-                        (b.lineageId ?? b.id) ==
-                            (saved.lineageId ?? saved.id) &&
-                        _blockContent(b) == signature,
-                  )
-                  .firstOrNull;
-        if (same != null) {
-          remap[id] = same.id;
-          continue;
-        }
-        final copyId = const Uuid().v4();
-        remap[id] = copyId;
-        imports.add(
-          saved.copyWith(
-            id: copyId,
-            lineageId: saved.lineageId ?? saved.id,
-            folderId: null,
-            thumbnail: null,
-            sourcePath: null,
-            sourceHash: null,
-            importedAt: null,
-            isArchived: true,
-            useCount: 0,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-          ),
-        );
-      }
-      if (imports.isNotEmpty) {
-        // Only fresh UUIDs are added. Existing blocks, including newer edits,
-        // are never overwritten when restoring an old configuration.
-        check();
-        await ref.read(promptBlockRepositoryProvider).importBlocks(imports);
-        await ref.read(promptBlockLibraryNotifierProvider.notifier).refresh();
-        check();
+      final remap = <String, String>{};
+      if (requiredIds.isNotEmpty) {
+        final repository = ref.read(promptBlockRepositoryProvider);
+        await (_archiveImports[repository] ??= Lock()).synchronized(() async {
+          check();
+          // The provider can still be stale after a committed import whose
+          // refresh was interrupted. Resolve against the repository itself.
+          final existing = (await repository.load()).blocks;
+          check();
+          final imports = <PromptBlock>[];
+          final lineages = {
+            for (final id in requiredIds) byId[id]!.lineageId ?? id,
+          };
+          final current = {
+            for (final block in existing)
+              if (requiredIds.contains(block.id)) block.id: block,
+          };
+          final byContent = <(String, String), String>{};
+          for (final block in existing) {
+            final lineage = block.lineageId ?? block.id;
+            if (!lineages.contains(lineage)) continue;
+            byContent.putIfAbsent((
+              lineage,
+              _blockContent(block),
+            ), () => block.id);
+          }
+          for (final id in requiredIds) {
+            final saved = byId[id]!;
+            final signature = _blockContent(saved);
+            final key = (saved.lineageId ?? saved.id, signature);
+            final original = current[id];
+            final same =
+                original != null && _blockContent(original) == signature
+                ? id
+                : byContent[key];
+            if (same != null) {
+              remap[id] = same;
+              continue;
+            }
+            final copyId = const Uuid().v4();
+            remap[id] = copyId;
+            byContent[key] = copyId;
+            imports.add(
+              saved.copyWith(
+                id: copyId,
+                lineageId: saved.lineageId ?? saved.id,
+                folderId: null,
+                thumbnail: null,
+                sourcePath: null,
+                sourceHash: null,
+                importedAt: null,
+                isArchived: true,
+                useCount: 0,
+                createdAt: DateTime.now(),
+                updatedAt: DateTime.now(),
+              ),
+            );
+          }
+
+          if (imports.isNotEmpty) {
+            check();
+            try {
+              await repository.importBlocks(imports);
+              for (final block in imports) {
+                imported(block.id);
+              }
+            } catch (_) {
+              // The storage call can fail after committing some or all rows.
+              // Report only verified IDs and leave unresolved writes unknown.
+              var uncertain = false;
+              for (final block in imports) {
+                try {
+                  if (await repository.getBlock(block.id) != null) {
+                    imported(block.id);
+                  }
+                } catch (_) {
+                  uncertain = true;
+                }
+              }
+              throw NaiAgentToolError(
+                'snapshot_import_failed',
+                'Could not finish archiving snapshot dependencies.',
+                {
+                  if (uncertain) 'outcome': 'unknown',
+                  'hint':
+                      'Check archived dependencies before repeating this load.',
+                },
+              );
+            }
+          }
+          final cached = ref
+              .read(promptBlockLibraryNotifierProvider)
+              .valueOrNull;
+          if (imports.isNotEmpty ||
+              remap.values.any((id) => cached?.blockById(id) == null)) {
+            await ref
+                .read(promptBlockLibraryNotifierProvider.notifier)
+                .refresh();
+          }
+          check();
+        });
       }
       return _PreparedSnapshot(
         image,
@@ -290,7 +350,7 @@ NaiAgentSnapshotTool bindNaiAgentSnapshots(
         {for (final id in requiredIds) remap[id]!: _blockContent(byId[id]!)},
       );
     },
-    apply: (value) {
+    validateDependencies: (value) {
       final saved = value as _PreparedSnapshot;
       final library = ref.read(promptBlockLibraryNotifierProvider).valueOrNull;
       for (final entry in saved.dependencies.entries) {
@@ -302,6 +362,9 @@ NaiAgentSnapshotTool bindNaiAgentSnapshots(
           );
         }
       }
+    },
+    apply: (value) {
+      final saved = value as _PreparedSnapshot;
       ref
           .read(characterPromptNotifierProvider.notifier)
           .restoreAgentSnapshot(saved.config);

@@ -90,6 +90,7 @@ void main() {
             'role': 'toolResult',
             'toolCallId': 's',
             'details': {
+              if (persistedCodeMode) ...{'outcome': 'partial', 'ok': false},
               'applied_fields': ['ui_scale'],
               'before': {'ui_scale': 1.0},
               'values': {'ui_scale': 1.1},
@@ -233,7 +234,7 @@ void main() {
               {
                 'type': 'toolCall',
                 'id': persisted ? 'code' : 'batch',
-                'name': persisted ? 'codemode' : 'gallery_manage',
+                'name': persisted ? 'codemode' : 'gallery_files',
                 'arguments': persisted ? <String, dynamic>{} : args,
               },
             ],
@@ -245,7 +246,7 @@ void main() {
                 ? {
                     'studio_results': [
                       {
-                        'tool': 'mcp__nai_studio__gallery_manage',
+                        'tool': 'mcp__nai_studio__gallery_files',
                         'tool_call_id': 'batch',
                         'arguments': args,
                         ...details,

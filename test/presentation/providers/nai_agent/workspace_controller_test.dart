@@ -732,58 +732,63 @@ createInterface({input:process.stdin}).on('line', line=>{
     },
   );
 
-  test('nonvision sends only compact NAI summary and original paths', () async {
-    final c = controller();
-    await c.initialize();
-    final runtime = c.selected!;
-    final png = img.encodePng(
-      img.Image(
-        width: 2,
-        height: 2,
-        textData: {
-          'Software': 'NovelAI',
-          'Description': 'large private prompt',
-          'Comment': jsonEncode({
-            'prompt': 'large private prompt',
-            'seed': 6789,
-            'steps': 28,
-          }),
-        },
-      ),
-    );
-    final ordinary = img.encodePng(
-      img.Image(
-        width: 2,
-        height: 2,
-        textData: {'Software': 'Photoshop', 'Description': 'private EXIF'},
-      ),
-    );
-    await c.attach('NAI.png', png, 'image/png');
-    await c.attach('ordinary.png', ordinary, 'image/png');
-    final originals = runtime.composer.attachments;
-    await c.saveComposer('read original metadata when needed');
-    await c.send();
-    expect(runtime.error, isNull);
-    expect(calls, 1);
-    final sent = jsonEncode(requests.single['messages']);
-    expect(sent, contains('6789'));
-    expect(sent, contains('metadata_only=true'));
-    expect(sent, contains('ordinary.png'));
-    expect(sent, isNot(contains('large private prompt')));
-    expect(sent, isNot(contains('private EXIF')));
-    expect(sent, isNot(contains('image_url')));
-    expect(runtime.visionNotice, contains('2'));
-    expect(runtime.visionNotice, contains('文字仍照常发送'));
-    expect(runtime.visionNotice, contains('模型 → 能力 → 图片输入'));
-    expect(
-      await c.store.readAttachment(runtime.workspace.id, originals.first),
-      png,
-    );
-    expect(
-      await c.store.readAttachment(runtime.workspace.id, originals.last),
-      ordinary,
-    );
-  });
+  test(
+    'nonvision sends original attachment paths without implicit metadata',
+    () async {
+      final c = controller();
+      await c.initialize();
+      final runtime = c.selected!;
+      final png = img.encodePng(
+        img.Image(
+          width: 2,
+          height: 2,
+          textData: {
+            'Software': 'NovelAI',
+            'Description': 'large private prompt',
+            'Comment': jsonEncode({
+              'prompt': 'large private prompt',
+              'seed': 6789,
+              'steps': 28,
+            }),
+          },
+        ),
+      );
+      final ordinary = img.encodePng(
+        img.Image(
+          width: 2,
+          height: 2,
+          textData: {'Software': 'Photoshop', 'Description': 'private EXIF'},
+        ),
+      );
+      await c.attach('NAI.png', png, 'image/png');
+      await c.attach('ordinary.png', ordinary, 'image/png');
+      final originals = runtime.composer.attachments;
+      await c.saveComposer('read original metadata when needed');
+      await c.send();
+      expect(runtime.error, isNull);
+      expect(calls, 1);
+      final sent = jsonEncode(requests.single['messages']);
+      expect(sent, isNot(contains('nai_metadata')));
+      expect(sent, isNot(contains('"seed":6789')));
+      expect(originals.first.metadata?['seed'], 6789);
+      expect(sent, contains('metadata_only=true'));
+      expect(sent, contains('ordinary.png'));
+      expect(sent, isNot(contains('large private prompt')));
+      expect(sent, isNot(contains('private EXIF')));
+      expect(sent, isNot(contains('image_url')));
+      expect(runtime.visionNotice, contains('2'));
+      expect(runtime.visionNotice, contains('文字仍照常发送'));
+      expect(runtime.visionNotice, contains('模型 → 能力 → 图片输入'));
+      expect(
+        await c.store.readAttachment(runtime.workspace.id, originals.first),
+        png,
+      );
+      expect(
+        await c.store.readAttachment(runtime.workspace.id, originals.last),
+        ordinary,
+      );
+    },
+  );
   test(
     'unavailable model attachments warn without pixels and clear on the next successful send',
     () async {
