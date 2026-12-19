@@ -3,8 +3,12 @@ import 'dart:math';
 
 import 'package:uuid/uuid.dart';
 
+import 'game_node_engine.dart';
+import 'game_node_runtime.dart';
 import 'game_world.dart';
 
+export 'game_node_engine.dart';
+export 'game_node_runtime.dart';
 export 'game_world.dart';
 
 part 'game_rules.dart';
@@ -47,6 +51,7 @@ class GameProject {
     this.program,
     this.direction,
     this.world,
+    this.nodeEngine,
     this.layout = PanelLayout.inline,
   }) : jacket = jacket ?? {},
        documents = documents ?? [],
@@ -77,6 +82,7 @@ class GameProject {
   GameProgram? program;
   GameDirection? direction;
   GameWorld? world;
+  GameNodeEngine? nodeEngine;
   PanelLayout layout;
   final List<GameEvent> events;
   Iterable<String> get artworkIds sync* {
@@ -89,6 +95,9 @@ class GameProject {
     if (program case final custom?) {
       yield* GameProgram.pictures(custom.settings);
       yield* GameProgram.pictures(custom.initial);
+    }
+    if (nodeEngine case final ne?) {
+      yield* ne.referencedArtworks;
     }
     for (final scene in pages) {
       if (scene.art case final art?) yield art;
@@ -107,6 +116,7 @@ class GameProject {
           (panels.isNotEmpty ||
               program != null ||
               direction != null ||
+              nodeEngine != null ||
               worldOnly)
       ? GameScene(id: '', name: title, body: description)
       : scenes.where((s) => s.id == key).firstOrNull;
@@ -148,6 +158,9 @@ class GameProject {
           (direction!.requireModel || (program == null && pages.isEmpty)));
 
   bool get playable {
+    if (nodeEngine case final ne?) {
+      return title.trim().isNotEmpty && ne.graph.nodes.isNotEmpty;
+    }
     final ids = scenes.map((s) => s.id).toSet();
     if (direction case final guide? when guide.cues.isNotEmpty) {
       final fields = stats.map((s) => s.id).toSet();
@@ -201,6 +214,7 @@ class GameProject {
     if (direction != null) 'direction': direction,
     if (world != null && (draft || hasWorld))
       'world': world!.encode(draft: draft),
+    if (nodeEngine != null) 'nodeEngine': nodeEngine!.toJson(),
     if (program != null) 'program': program!._encode(draft),
     if (startMinute != null) 'startMinute': startMinute,
     if (stats.isNotEmpty) 'stats': stats,
@@ -230,6 +244,9 @@ class GameProject {
       spoilerFree: data['spoilerFree'] ?? false,
       revision: revision,
       world: data['world'] == null ? null : GameWorld.decode(data['world']),
+      nodeEngine: data['nodeEngine'] is Map<String, dynamic>
+          ? GameNodeEngine.fromJson(data['nodeEngine'] as Map<String, dynamic>)
+          : null,
       direction: data['direction'] == null
           ? null
           : GameDirection.fromJson(data['direction']),

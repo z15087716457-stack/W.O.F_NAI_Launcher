@@ -48,8 +48,14 @@ import 'game_sounds.dart';
 import 'rule_detail.dart';
 import 'panel_mark.dart';
 import 'program_surface.dart';
+import 'node_asset_views.dart';
+import 'node_creative_desk.dart';
+import 'node_graph_canvas.dart';
+import 'node_stage_runtime.dart';
+import 'node_workshop_pages.dart';
 
 part 'program_editor.dart';
+part 'node_shell_part.dart';
 part 'workshop_navigation.dart';
 part 'workshop_files.dart';
 part 'editor_templates.dart';
@@ -144,6 +150,9 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
   bool settingsOpen = false, collapsed = false, drawerOpen = false;
   bool artOpen = false, checking = false;
   String? artFocus;
+  NodeWorkshopPage nodePage = NodeWorkshopPage.create;
+  String? nodeFocusId;
+  GameNodeSession? _nodeSession;
   bool get overview =>
       !artOpen &&
       !settingsOpen &&
@@ -212,6 +221,8 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
       flush: (id) => id != project?.id || _flush(),
       focus: (id) => id != project?.id
           ? null
+          : project?.nodeEngine != null
+          ? 'node/${nodePage.id}'
           : preview != null
           ? 'trial/${preview!.id}'
           : artOpen
@@ -255,6 +266,11 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
       final previous = project!;
       final wasBlind = blind;
       project = next;
+      if (next.nodeEngine != null) {
+        _nodeSession = GameNodeSession(next);
+      } else {
+        _nodeSession = null;
+      }
       if (wasBlind != blind) {
         _watchProject();
         if (blind) document = null;
@@ -329,6 +345,9 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
         ..remove(next.id)
         ..insert(0, next.id);
       project = next;
+      nodePage = NodeWorkshopPage.create;
+      nodeFocusId = null;
+      _nodeSession = next.nodeEngine != null ? GameNodeSession(next) : null;
       checking = artOpen = false;
       artFocus = null;
       editorId = null;
@@ -345,7 +364,7 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
 
   void _new() {
     if (!_flush()) return;
-    final draft = GameProject.blank(
+    final draft = GameNodeSamples.blankNodeProject(
       '${context.l10n.wlNewAdventure} ${projects.length + 1}',
     );
     _insert(draft);
@@ -414,6 +433,26 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
 
   void _launch(bool release, {bool restart = false, String? startAt}) {
     final p = project!, l = context.l10n;
+    if (!release && p.nodeEngine != null) {
+      final session = _ensureNodeSession(p);
+      if (restart) {
+        switch (p.nodeEngine!.genre) {
+          case GameGenrePreset.gal:
+          case GameGenrePreset.custom:
+            session.galRestart();
+          case GameGenrePreset.slg:
+            session.slgReset();
+          case GameGenrePreset.avg:
+            session.avgReset();
+          case GameGenrePreset.trpg:
+            session.trpgReset();
+        }
+      } else if (startAt != null && startAt.isNotEmpty) {
+        session.galStartAt(startAt);
+      }
+      _openNodePage(NodeWorkshopPage.play);
+      return;
+    }
     if (!release && p.worldOnly && _flush()) {
       showWorldTest(
         context,

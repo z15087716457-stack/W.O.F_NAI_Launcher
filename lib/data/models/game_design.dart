@@ -70,6 +70,23 @@ class GameDocument {
 /// been played, and a cycle or a story with no prescribed ending is valid.
 class GameInspection {
   GameInspection(GameProject game) {
+    if (game.nodeEngine case final ne?) {
+      final report = GameNodeDiagnostics.analyze(game);
+      if (!game.playable) blockers.add('incomplete');
+      if (!report.canPublish) blockers.add('nodeEngine');
+      for (final item in report.items) {
+        if (item.level == GameDiagnosticLevel.error) {
+          broken.add(item.nodeId ?? item.title);
+        }
+      }
+      for (final n in ne.graph.nodes) {
+        reachable.add(n.id);
+      }
+      for (final l in ne.assets.scriptLines) {
+        if (l.isEnding) endings.add(l.id);
+      }
+      return;
+    }
     if (!game.playable) blockers.add('incomplete');
     if (!game.rulesValid) blockers.add('rules');
     final byId = {for (final page in game.scenes) page.id: page};
@@ -180,6 +197,7 @@ extension GameDesign on GameProject {
     'layout',
     'direction',
     'world',
+    'nodeEngine',
     'program',
   };
 

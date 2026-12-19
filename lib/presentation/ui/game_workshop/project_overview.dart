@@ -7,6 +7,54 @@ extension _ProjectHome on _GameWorkshopViewState {
     final assets = {...p.artworkIds, ...p.soundIds};
     final editors = p.program?.editors.where((e) => !e.hidden);
     final widgets = <Widget>[_frontispiece(p)];
+    if (!blind && p.nodeEngine == null) {
+      widgets.add(
+        Container(
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: NodeWorkshopPalette.shellGoldBg(c),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: NodeWorkshopPalette.shellGoldBorder(c),
+            ),
+          ),
+          child: Row(
+            spacing: 12,
+            children: [
+              UiGlyph(UiGlyphs.branch, size: 16, color: c.goldInk),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      '升级到 W.O.F 节点画布引擎 (wof-game/2)',
+                      style: UiText.sans(
+                        13,
+                        color: c.ink,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '无损保留原有场景与数值，启用可视化节点图、5 层舞台、6 类结构化资产与分支世界线。',
+                      style: UiText.sans(12, color: c.muted),
+                    ),
+                  ],
+                ),
+              ),
+              UiBtn(
+                key: const Key('legacy-upgrade-node-engine'),
+                tone: UiBtnTone.solid,
+                size: UiBtnSize.small,
+                onTap: () => _upgradeLegacyToNodeEngine(p),
+                children: const [Text('一键升级')],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     if (blind) return widgets;
     final endings = p.scenes.where(p.isEnding).length;
     final world = p.world;

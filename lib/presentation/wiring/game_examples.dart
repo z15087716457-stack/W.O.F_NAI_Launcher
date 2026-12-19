@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../data/models/game_project.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
@@ -47,6 +48,47 @@ List<WorkshopSample> workshopSamples(WorkLibraryService library) {
   );
 
   return [
+    (
+      name: '樱落站台 · 末班电车',
+      genre: 'Galgame · 节点引擎',
+      preview: 'assets/works/sea.png',
+      open: () async {
+        final game = GameNodeSamples.sakuraPlatform(id: const Uuid().v4());
+        game.jacket['cover'] = await install('sea.png');
+        game.jacket['banner'] = await install('light.png');
+        return game;
+      },
+    ),
+    (
+      name: '霜港防线 · 战术演推',
+      genre: 'SLG 战棋 · 节点引擎',
+      preview: 'assets/works/tower.png',
+      open: () async {
+        final game = GameNodeSamples.frostportTactics(id: const Uuid().v4());
+        game.jacket['cover'] = await install('tower.png');
+        return game;
+      },
+    ),
+    (
+      name: '十三楼值班簿 · 异常频道',
+      genre: '悬疑 AVG · 节点引擎',
+      preview: 'assets/works/hall.png',
+      open: () async {
+        final game = GameNodeSamples.floor13Logbook(id: const Uuid().v4());
+        game.jacket['cover'] = await install('hall.png');
+        return game;
+      },
+    ),
+    (
+      name: '月潮商路 · 骰子与商队',
+      genre: 'TRPG 跑团 · 节点引擎',
+      preview: 'assets/works/print3.jpg',
+      open: () async {
+        final game = GameNodeSamples.moontideCaravan(id: const Uuid().v4());
+        game.jacket['cover'] = await install('print3.jpg');
+        return game;
+      },
+    ),
     (
       name: '十三楼怪谈',
       genre: '规则怪谈',

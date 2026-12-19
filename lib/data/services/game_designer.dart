@@ -70,7 +70,8 @@ game_trial without mode is disposable. Use mode:"start" with goal, steps and pau
 Custom mode: set /program to {settings:{},initial:{},player:string[],editors:[{id,title,code:string[],hidden?:bool,icon?:string,badge?:string}]}. Use a distinct editor icon (file, journal, backpack, mail, map, actor, clock, art, box, table, graph, list, book, dice, star, spark, tag, heart, globe, layers), optional corner badge (star, plus, check, pin, clock, lock). An editor and player are JS function bodies as arrays of lines. Do not combine native scenes, panels or stats with a custom player. Pages share settings. Editor state is draft settings. Player state starts at initial, settings is read-only configuration. State is JSON. Runs are synchronous in disposable offline workers without DOM. action===null means return HTML text. Embed CSS, tables, inline SVG, PNG/JPEG/WebP data images, forms and buttons with data-action. Variables dark, escape(text), state, settings, action. No scripts, external assets, event handlers or file access. Use theme variables --ink, --muted, --line, --gold, --surface.
 Action input is {id,fields} from a button's nearest form, values strings except checkbox booleans. Validate an action, return {label,state} with complete new state, or {error:reason}. Do not depend on globals. Trial steps use the same action ids and fields. Verify alternate branches and rejected inputs. Prefer stable IDs over array position. If this is a branch extension, state.summary is a concise public receipt for the GM. Never include hidden information there.
 Use the projectFiles directory from overview for shared private author files. Leave sessions, configuration and hidden folders alone. Notes and original attachment snapshots in documents (array of {id,path,text}) are private author materials. Use data-action buttons for operations. Returning {view:{...}} only changes transient presentation, such as a filter or a tab, and does not count as a turn. Use the view variable to read it. A state-changing action can also supply view. Store art:<hash> strings in settings and use them as img src. In an editor only, a button with data-picture and data-action will ask the user for a local picture and supply action.picture. Never inline author materials in the player.
-Only edit the author's documents on explicit request. memory is your private project handoff. No secrets in settings, code or visible pages.''';
+Only edit the author's documents on explicit request. memory is your private project handoff. No secrets in settings, code or visible pages.
+Node engine mode (wof-game/2): optional /nodeEngine holds {schema:"wof-game/2",genre:gal|slg|avg|trpg|custom,graph:{nodes:[{id,kind,title,x,y,summary?,code?,hook?,subgraphRef?,internal?}],edges:[{id,from,fromPort,to,toPort,dtype}]},assets:{chars,scenes,scriptLines,tables,audioTracks,cgGallery},stageLab,persistent,worldlines,initialResources,runtimeSeed,subgraphs,rpMountedSubgraphs}. Valid kinds: input, clock, state, branch, rng, mutate, canvas, ui, stage, aigm, script, subgraph. Keep port dtypes (exec|state|value|ai) matched across edges.''';
 
   Future<ProgramState> execute(
     String name,
@@ -238,6 +239,19 @@ Only edit the author's documents on explicit request. memory is your private pro
           ],
           'stats': [for (final s in p.stats) s.name],
           'custom': p.program != null,
+          if (p.nodeEngine case final ne?)
+            'nodeEngine': {
+              'schema': 'wof-game/2',
+              'genre': ne.genre.id,
+              'nodes': ne.graph.nodes.length,
+              'edges': ne.graph.edges.length,
+              'subgraphs': ne.subgraphs.length,
+              'chars': ne.assets.chars.length,
+              'scenes': ne.assets.scenes.length,
+              'scriptLines': ne.assets.scriptLines.length,
+              'tables': ne.assets.tables.length,
+              'worldlines': ne.worldlines.length,
+            },
           'editors': [
             if (p.program != null)
               for (final e in p.program!.editors)
@@ -270,6 +284,11 @@ Only edit the author's documents on explicit request. memory is your private pro
     if (missingSound.isNotEmpty) inspection.blockers.add('audio');
     return {
       ...inspection.toJson(),
+      if (p.nodeEngine != null)
+        'nodeDiagnostics': [
+          for (final item in GameNodeDiagnostics.analyze(p).items)
+            item.toJson(),
+        ],
       'missingArtwork': missing,
       'missingAudio': missingSound,
       'simulationPerformed': false,

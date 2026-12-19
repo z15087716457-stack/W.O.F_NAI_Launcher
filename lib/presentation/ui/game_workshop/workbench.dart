@@ -43,7 +43,9 @@ extension _WorkshopBench on _GameWorkshopViewState {
           settingsOpen ||
           artOpen ||
           checking;
-      final page = checking
+      final page = p.nodeEngine != null
+          ? nodePage.label
+          : checking
           ? l.gwCheck
           : artOpen
           ? l.gwArt
@@ -116,7 +118,13 @@ extension _WorkshopBench on _GameWorkshopViewState {
                         ),
                       if (!tiny)
                         UiPressable(
-                          onTap: overview ? null : () => _show(null),
+                          onTap: p.nodeEngine != null
+                              ? (nodePage == NodeWorkshopPage.overview
+                                    ? null
+                                    : () => _openNodePage(
+                                        NodeWorkshopPage.overview,
+                                      ))
+                              : (overview ? null : () => _show(null)),
                           builder: (_, hover) => ConstrainedBox(
                             constraints: BoxConstraints(
                               maxWidth: h.maxWidth * .19,
@@ -237,7 +245,9 @@ extension _WorkshopBench on _GameWorkshopViewState {
               },
             ),
           ),
-          Expanded(child: _editor(p)),
+          Expanded(
+            child: p.nodeEngine != null ? _nodeEditor(p) : _editor(p),
+          ),
         ],
       );
       return Stack(
@@ -398,8 +408,10 @@ extension _WorkshopBench on _GameWorkshopViewState {
               ],
             ),
           ),
-          Expanded(child: _railPanes(p)),
-          _footer(p, jobs.isNotEmpty),
+          Expanded(
+            child: p.nodeEngine != null ? _nodeRailPanes(p) : _railPanes(p),
+          ),
+          p.nodeEngine != null ? _nodeFooter(p) : _footer(p, jobs.isNotEmpty),
         ],
       ),
     );

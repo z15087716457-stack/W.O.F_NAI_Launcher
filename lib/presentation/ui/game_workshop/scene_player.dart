@@ -29,6 +29,8 @@ import 'visit_tree.dart';
 import 'visit_routes.dart';
 import 'stage_picture.dart';
 import 'game_sounds.dart';
+import 'node_asset_views.dart';
+import 'node_stage_runtime.dart';
 import 'rule_detail.dart';
 import 'panel_mark.dart';
 
@@ -118,6 +120,8 @@ class _ScenePlayerState extends State<ScenePlayer> {
   bool adjustments = false, paused = false;
   int surfaceRevision = 0;
   String? expandedPanel;
+  GameNodeSession? _nodeRun;
+  bool _nodeWorldlineOpen = false;
   final marks = <String, PanelMark>{};
   void _update(VoidCallback change) => setState(change);
   double _read(String option, int fallback) =>
@@ -504,7 +508,9 @@ class _ScenePlayerState extends State<ScenePlayer> {
                       key: _viewport,
                       fit: StackFit.expand,
                       children: [
-                        if (run.project.program case final program?) ...[
+                        if (run.project.nodeEngine != null) ...[
+                          _buildNodePlayerSurface(c),
+                        ] else if (run.project.program case final program?) ...[
                           Offstage(
                             offstage: history,
                             child: ExcludeFocus(
@@ -572,5 +578,26 @@ class _ScenePlayerState extends State<ScenePlayer> {
       ),
     );
     return widget.trial == null ? stage : _frame(stage);
+  }
+
+  Widget _buildNodePlayerSurface(UiColors c) {
+    final session = _nodeRun ??= GameNodeSession(run.project);
+    if (_nodeWorldlineOpen) {
+      return NodeWorldlinesView(
+        session: session,
+        orbit: widget.orbit,
+        onMutate: () => setState(() {}),
+        onReturnToDesk: () => setState(() => _nodeWorldlineOpen = false),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: NodeLiveRuntimeSurface(
+        session: session,
+        artwork: widget.artwork,
+        onChanged: () => setState(() {}),
+        onOpenWorldline: () => setState(() => _nodeWorldlineOpen = true),
+      ),
+    );
   }
 }

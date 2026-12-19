@@ -240,6 +240,11 @@ extension _DesignStudio on _GameWorkshopViewState {
   }
 
   void _check(GameProject p) {
-    if (_flush()) _refresh(() => checking = true);
+    if (!_flush()) return;
+    if (p.nodeEngine != null) {
+      _openNodePage(NodeWorkshopPage.diagnostics);
+      return;
+    }
+    _refresh(() => checking = true);
   }
 }
