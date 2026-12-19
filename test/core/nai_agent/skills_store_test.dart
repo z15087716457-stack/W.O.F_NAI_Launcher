@@ -297,4 +297,130 @@ void main() {
       expect(after.disabledSkills, isNot(contains(key)));
     },
   );
+
+  test(
+    'starter skills seed once into global user skills and stay editable and removable',
+    () async {
+      final starter = Directory(p.join(root.path, 'runtime', 'starter-skills'));
+      await Directory(
+        p.join(starter.path, 'nai-harness'),
+      ).create(recursive: true);
+      await File(
+        p.join(
+          'tool',
+          'nai_agent',
+          'starter-skills',
+          'nai-harness',
+          'SKILL.md',
+        ),
+      ).copy(p.join(starter.path, 'nai-harness', 'SKILL.md'));
+
+      final dataDir = Directory(p.join(root.path, 'starter-agent-data'));
+      final first = AgentWorkspaceStore(
+        dataDir,
+        builtinSkillsDirectory: store.builtinSkillsDirectory,
+        starterSkillsDirectory: starter,
+      );
+      await first.ensureStarterSkills();
+      final installed = File(
+        p.join(first.globalSkillsDirectory.path, 'nai-harness', 'SKILL.md'),
+      );
+      expect(await installed.exists(), isTrue);
+      expect(await installed.readAsString(), contains('name: nai-harness'));
+
+      // User edits persist across restarts.
+      await installed.writeAsString(
+        '---\nname: nai-harness\ndescription: Custom.\n---\nUSER EDIT\n',
+      );
+      final afterEdit = AgentWorkspaceStore(
+        dataDir,
+        builtinSkillsDirectory: store.builtinSkillsDirectory,
+        starterSkillsDirectory: starter,
+      );
+      await afterEdit.ensureStarterSkills();
+      expect(await installed.readAsString(), contains('USER EDIT'));
+
+      // Removing moves it to skill-trash and never resurrects on restart.
+      await afterEdit.removeSkill('global/nai-harness');
+      expect(await installed.exists(), isFalse);
+      final afterDelete = AgentWorkspaceStore(
+        dataDir,
+        builtinSkillsDirectory: store.builtinSkillsDirectory,
+        starterSkillsDirectory: starter,
+      );
+      await afterDelete.ensureStarterSkills();
+      expect(await installed.exists(), isFalse);
+
+      // A newly added starter skill seeds without resurrecting the deleted one.
+      await Directory(
+        p.join(starter.path, 'second-starter'),
+      ).create(recursive: true);
+      await File(
+        p.join(starter.path, 'second-starter', 'SKILL.md'),
+      ).writeAsString(
+        '---\nname: second-starter\ndescription: Second.\n---\nSECOND\n',
+      );
+      final afterUpgrade = AgentWorkspaceStore(
+        dataDir,
+        builtinSkillsDirectory: store.builtinSkillsDirectory,
+        starterSkillsDirectory: starter,
+      );
+      await afterUpgrade.ensureStarterSkills();
+      expect(await installed.exists(), isFalse);
+      expect(
+        await File(
+          p.join(
+            afterUpgrade.globalSkillsDirectory.path,
+            'second-starter',
+            'SKILL.md',
+          ),
+        ).readAsString(),
+        contains('SECOND'),
+      );
+
+      // Restoring from trash brings back the user's edited copy cleanly.
+      final trashed = (await afterUpgrade.listTrash()).singleWhere(
+        (item) =>
+            item.kind == AgentTrashKind.skill && item.title == 'nai-harness',
+      );
+      await afterUpgrade.restoreSkill(trashed.id);
+      expect(await installed.readAsString(), contains('USER EDIT'));
+
+      // Pre-existing global copy is never overwritten on first seed.
+      final existingData = Directory(p.join(root.path, 'existing-agent-data'));
+      final existingFile = File(
+        p.join(existingData.path, 'skills', 'nai-harness', 'SKILL.md'),
+      );
+      await existingFile.parent.create(recursive: true);
+      await existingFile.writeAsString(
+        '---\nname: nai-harness\ndescription: Pre-existing.\n---\nMINE\n',
+      );
+      final existingStore = AgentWorkspaceStore(
+        existingData,
+        builtinSkillsDirectory: store.builtinSkillsDirectory,
+        starterSkillsDirectory: starter,
+      );
+      await existingStore.ensureStarterSkills();
+      expect(await existingFile.readAsString(), contains('MINE'));
+      await existingStore.removeSkill('global/nai-harness');
+      await AgentWorkspaceStore(
+        existingData,
+        builtinSkillsDirectory: store.builtinSkillsDirectory,
+        starterSkillsDirectory: starter,
+      ).ensureStarterSkills();
+      expect(await existingFile.exists(), isFalse);
+
+      // Text-like stores overriding builtinSkillsDirectory do not seed image starters.
+      final textData = Directory(p.join(root.path, 'text-agent-data'));
+      final textStore = AgentWorkspaceStore(
+        textData,
+        builtinSkillsDirectory: Directory(
+          p.join(root.path, 'runtime', 'skills-text'),
+        ),
+      );
+      expect(textStore.starterSkillsDirectory, isNull);
+      await textStore.ensureStarterSkills();
+      expect(await textStore.globalSkillsDirectory.exists(), isFalse);
+    },
+  );
 }

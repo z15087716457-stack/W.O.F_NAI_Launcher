@@ -117,6 +117,7 @@ Future<NaiAgentSkillInventory> loadAgentSkillsInventory({
   required AgentWorkspaceStore store,
   required AgentSettings settings,
 }) async {
+  await store.ensureStarterSkills();
   final script = p.join(p.dirname(paths.host), 'list-skills.mjs');
   final workspace = workspaceId == null
       ? null

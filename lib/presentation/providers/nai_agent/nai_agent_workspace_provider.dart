@@ -26,7 +26,15 @@ class NaiAgentRuntimePaths {
 
 /// Installer preserves this adjacent directory. It is outside Flutter data/.
 final naiAgentWorkspaceStoreProvider = Provider<AgentWorkspaceStore>(
-  (ref) => AgentWorkspaceStore(Directory(AppBundlePaths.agentDataDirectory)),
+  (ref) => AgentWorkspaceStore(
+    Directory(AppBundlePaths.agentDataDirectory),
+    builtinSkillsDirectory: Directory(
+      p.join(AppBundlePaths.toolsDirectory, 'nai-agent', 'skills'),
+    ),
+    starterSkillsDirectory: Directory(
+      p.join(AppBundlePaths.toolsDirectory, 'nai-agent', 'starter-skills'),
+    ),
+  ),
 );
 
 /// Production uses the bundled runtime only; tests explicitly override paths.

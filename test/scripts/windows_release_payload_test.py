@@ -56,7 +56,15 @@ class AgentPayloadTest(unittest.TestCase):
         skill = self.source / 'skills/nai-studio'
         (skill / 'references').mkdir(parents=True)
         (skill / 'SKILL.md').write_text('[Gallery](references/gallery.md)', encoding='utf-8')
-        tracked = b'tool/nai_agent/skills/nai-studio/SKILL.md\0tool/nai_agent/skills/nai-studio/references/explore.md\0tool/nai_agent/skills/nai-studio/references/gallery.md\0'
+        starter = self.source / 'starter-skills/nai-harness'
+        starter.mkdir(parents=True)
+        (starter / 'SKILL.md').write_text('---\nname: nai-harness\ndescription: Starter.\n---\n', encoding='utf-8')
+        tracked = (
+            b'tool/nai_agent/skills/nai-studio/SKILL.md\0'
+            b'tool/nai_agent/skills/nai-studio/references/explore.md\0'
+            b'tool/nai_agent/skills/nai-studio/references/gallery.md\0'
+            b'tool/nai_agent/starter-skills/nai-harness/SKILL.md\0'
+        )
         with patch.object(payload.subprocess, 'check_output', side_effect=['v24.18.0\n', tracked]):
             with self.assertRaises(FileNotFoundError):
                 payload.stage(self.root, release, destination, self.runtime)
@@ -65,6 +73,8 @@ class AgentPayloadTest(unittest.TestCase):
             payload.stage(self.root, release, destination, self.runtime)
         copied = destination / 'tools/nai-agent/skills/nai-studio/references'
         self.assertEqual([p.name for p in copied.iterdir()], ['gallery.md'])
+        self.assertTrue((destination / 'tools/nai-agent/starter-skills/nai-harness/SKILL.md').is_file())
+        self.assertFalse((destination / 'tools/nai-agent/skills/nai-harness').exists())
         self.assertEqual((destination / manifest).read_bytes(), (release / manifest).read_bytes())
         for name in outputs:
             self.assertFalse((destination / name).exists())

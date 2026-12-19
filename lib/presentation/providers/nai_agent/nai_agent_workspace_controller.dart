@@ -660,6 +660,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     bool restoreHistory = true,
     bool connectMcp = true,
   }) async {
+    await store.ensureStarterSkills();
     settings = await store.readSettings();
     workspaces = await store.listWorkspaces();
     if (workspaces.isEmpty) {

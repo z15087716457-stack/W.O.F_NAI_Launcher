@@ -216,4 +216,49 @@ else await import(${jsonEncode(original.toString())});
     await failed;
     expect(await cache.read('workspace', config, () async => 42), 42);
   });
+
+  test(
+    'cold skill inventory seeds starter nai-harness as removable global skill',
+    () async {
+      final seededStore = AgentWorkspaceStore(
+        Directory(p.join(root.path, 'seeded-store')),
+        builtinSkillsDirectory: Directory(p.join(root.path, 'builtin-skills')),
+        starterSkillsDirectory: Directory(
+          p.join('tool', 'nai_agent', 'starter-skills'),
+        ),
+      );
+      final paths = NaiAgentRuntimePaths(
+        node: agentTestNode,
+        host: p.join(root.path, 'host.mjs'),
+      );
+      final initial = await loadAgentSkillsInventory(
+        paths: paths,
+        workspaceId: null,
+        store: seededStore,
+        settings: const AgentSettings(),
+      );
+      final harness = initial.skills.singleWhere(
+        (skill) => skill.name == 'nai-harness',
+      );
+      expect(harness.key, 'global/nai-harness');
+      expect(harness.source, 'global');
+      expect(harness.builtin, isFalse);
+      expect(harness.state, 'active');
+      expect(harness.mode, 'auto');
+
+      await seededStore.removeSkill('global/nai-harness');
+      final reopened = AgentWorkspaceStore(
+        seededStore.root,
+        builtinSkillsDirectory: seededStore.builtinSkillsDirectory,
+        starterSkillsDirectory: seededStore.starterSkillsDirectory,
+      );
+      final afterRemove = await loadAgentSkillsInventory(
+        paths: paths,
+        workspaceId: null,
+        store: reopened,
+        settings: await reopened.readSettings(),
+      );
+      expect(afterRemove.skills.where((s) => s.name == 'nai-harness'), isEmpty);
+    },
+  );
 }

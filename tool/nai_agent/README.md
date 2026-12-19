@@ -4,7 +4,7 @@
 
 此目录是生产业务宿主，使用官方 Pi SDK。版本由 `package-lock.json` 固定，许可证随包保留。
 
-在本目录运行 npm ci --ignore-scripts --no-audit --no-fund 和 npm test。Node 需要 >=24.14.0。发布包将 Node 24.18.0、固定依赖、许可与内置 Skill（图像 `skills/nai-studio`、`skills/nai-prompt` 及文本工作区 `skills-text/nai-text-studio`）放在 Studio 的 tools/nai-agent；调用方只使用包内 Node 和 host.mjs，不依赖用户安装 Node 或 Pi。
+在本目录运行 npm ci --ignore-scripts --no-audit --no-fund 和 npm test。Node 需要 >=24.14.0。发布包将 Node 24.18.0、固定依赖、许可、内置 Skill（图像 `skills/nai-studio`、`skills/nai-prompt` 及文本工作区 `skills-text/nai-text-studio`）以及默认自带的可删除全局起步 Skill（`starter-skills/nai-harness`）放在 Studio 的 tools/nai-agent；调用方只使用包内 Node 和 host.mjs，不依赖用户安装 Node 或 Pi。
 
 Flutter 入口为 lib/presentation/providers/nai_agent/：工作区控制器持久化目录、聊天元数据、输入与原始附件；starter 按需解析既有模型服务/安全存储并创建私有 stdio 子进程。宿主按聊天需要启动；工具栏或收起态小部件先用 `ref.exists` 判断控制器是否存在，避免只为显示状态触发初始化。聊天历史只由官方 Pi 保存；切工作区不自动改生图页。源码与安装包状态分别记录，交付流程见仓库 DEVELOPMENT.md。
 
@@ -28,4 +28,4 @@ CodeMode 使用官方 QuickJS，没有另造执行器。MCP 调用继续走原 S
 
 MCP 重连时从官方会话恢复仍可用的工具，隐藏／禁用与后续卸载保持有效。agent_settled 的 aborted 和工具 durationMs 经原 JSONL 直接传递。宿主沿用现有 JSONL 协议，MCP 配置使用 SDK 完整校验，覆盖暴露模式、旧别名与 OAuth 回调规则。缓存保温沿用 Studio 显式模式，默认 streaming，延时使用官方共享函数；关闭后运行中再开启及未知计费状态的兼容处理仍保留。1.5.0 会话恢复及续聊已验证，见[Pi 1.5.2 历史升级核验](../../docs/pi-1.5.2-upgrade-2026-11-17.md)。工具声明继续直接使用 typebox 生成 JSON Schema，实际参数交给 Pi 的 pi-schema 验证与转换。
 
-Skill（2026-10-18）：宿主启用 Pi 原生 Skill，来源由 Studio 决定——内置 `skills/`（图像工作区）与 `skills-text/`（文本工作区 `nai-text-studio`，只读随版本更新）、全局 `agent-data/skills/`（或 `text-agent-data/skills/`）、当前工作区 `.W.O.F/skills/`，同名时工作区 > 全局 > 内置；不读取工作区内 `.agents/skills` 或 `.pi`。`lib/skills.mjs` 用 Pi 的加载器解析并应用开关／“仅手动”，Pi 负责目录格式与 `/skill:` 展开；`list-skills.mjs` 供设置页列出同一结果。系统提示词只留入口地图，业务工具用法在 `nai-studio` / `nai-text-studio`。
+Skill（2026-10-18）：宿主启用 Pi 原生 Skill，来源由 Studio 决定——内置 `skills/`（图像工作区）与 `skills-text/`（文本工作区 `nai-text-studio`，只读随版本更新）、全局 `agent-data/skills/`（或 `text-agent-data/skills/`）、当前工作区 `.W.O.F/skills/`，同名时工作区 > 全局 > 内置；不读取工作区内 `.agents/skills` 或 `.pi`。图像 Agent 另随包携带 `starter-skills/`（当前包含 `nai-harness`），首次启动按 `agent-data/starter-skills.json` 一次性复制到全局 `agent-data/skills/`，作为普通用户 Skill 可编辑、停用或删除，删改后不随重启和更新回写。`lib/skills.mjs` 用 Pi 的加载器解析并应用开关／“仅手动”，Pi 负责目录格式与 `/skill:` 展开；`list-skills.mjs` 供设置页列出同一结果。系统提示词只留入口地图，业务工具用法在 `nai-studio` / `nai-text-studio`。

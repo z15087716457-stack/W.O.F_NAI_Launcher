@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, writeFile, readFile, readdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { resolve, join } from 'node:path';
 import { createStudioSession } from '../lib/session.mjs';
-import { resolveStudioSkills, builtinSkillsDirectory } from '../lib/skills.mjs';
+import { resolveStudioSkills, builtinSkillsDirectory, starterSkillsDirectory } from '../lib/skills.mjs';
 import { domainTools } from '../lib/domain-tools.mjs';
 import { studioTools } from '../lib/studio-tools.mjs';
 import { createAgentManagementExtension } from '../lib/extensions/agent-management.mjs';
@@ -45,6 +45,28 @@ test('built-in skills are valid, cover every business tool and link only existin
     assert.deepEqual(links.toSorted(), [...new Set(links)].toSorted(), 'duplicate link in ' + name);
     assert.deepEqual([...new Set(links)].toSorted(), files.toSorted(), name + ' links and files differ');
   }
+});
+
+test('starter nai-harness skill ships outside built-ins and loads as a normal user skill', async () => {
+  const { report: builtinsOnly } = resolveStudioSkills({});
+  assert.ok(!builtinsOnly.some(item => item.name === 'nai-harness'));
+  const body = await readFile(join(starterSkillsDirectory, 'nai-harness', 'SKILL.md'), 'utf8');
+  assert.doesNotMatch(body, /所长法典|高价值TAG|references\/baseline|放入待判断/);
+  const { active, report } = resolveStudioSkills({ globalDirectory: starterSkillsDirectory });
+  const entry = report.find(item => item.key === 'global/nai-harness');
+  assert.ok(entry);
+  assert.equal(entry.source, 'global');
+  assert.equal(entry.state, 'active');
+  assert.equal(entry.mode, 'auto');
+  assert.equal(entry.error, undefined);
+  assert.ok(active.some(item => item.name === 'nai-harness' && item.disableModelInvocation === false));
+
+  const dir = await root(), workspace = join(dir, 'workspace');
+  await skill(workspace, 'nai-harness', 'WORKSPACE COPY');
+  const shadowed = resolveStudioSkills({ globalDirectory: starterSkillsDirectory, workspaceDirectory: workspace });
+  assert.equal(shadowed.report.find(item => item.key === 'workspace/nai-harness').state, 'active');
+  assert.equal(shadowed.report.find(item => item.key === 'global/nai-harness').state, 'shadowed');
+  assert.equal(shadowed.report.find(item => item.key === 'global/nai-harness').shadowedBy, 'workspace/nai-harness');
 });
 
 test('workspace beats global beats built-in; switches, modes and errors are reported per copy', async () => {

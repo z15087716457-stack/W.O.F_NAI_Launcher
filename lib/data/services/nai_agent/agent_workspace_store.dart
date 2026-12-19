@@ -734,10 +734,23 @@ class AgentWorkspaceStore {
   AgentWorkspaceStore(
     this.root, {
     Directory? builtinSkillsDirectory,
+    Directory? starterSkillsDirectory,
     String Function(AppLanguage)? defaultSystemPromptBuilder,
   }) : builtinSkillsDirectory =
            builtinSkillsDirectory ??
            Directory(p.join(root.parent.path, 'tools', 'nai-agent', 'skills')),
+       starterSkillsDirectory =
+           starterSkillsDirectory ??
+           (builtinSkillsDirectory == null
+               ? Directory(
+                   p.join(
+                     root.parent.path,
+                     'tools',
+                     'nai-agent',
+                     'starter-skills',
+                   ),
+                 )
+               : null),
        _defaultSystemPromptBuilder =
            defaultSystemPromptBuilder ?? naiAgentDefaultSystemPromptFor;
   final Directory root;
@@ -746,11 +759,16 @@ class AgentWorkspaceStore {
   /// Read-only skills shipped with the runtime; replaced on each update.
   final Directory builtinSkillsDirectory;
 
+  /// Optional starter skills seeded once into [globalSkillsDirectory] as
+  /// editable, removable user skills.
+  final Directory? starterSkillsDirectory;
+
   /// User skills shared by every workspace; kept with agent-data across updates.
   Directory get globalPromptsDirectory =>
       Directory(p.join(root.path, 'prompts'));
   Directory get globalSkillsDirectory => Directory(p.join(root.path, 'skills'));
   Future<void> _tail = Future.value();
+  Future<void>? _starterSkillsEnsured;
   // The workspace store lives for one app session. Always start with a closed dock.
   bool _panelExpanded = false;
   static final _ids = RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$');
@@ -1463,6 +1481,76 @@ class AgentWorkspaceStore {
         ),
         _ => throw FormatException('Invalid skill source: $source'),
       };
+
+  File get _starterSkillsReceipt =>
+      File(p.join(root.path, 'starter-skills.json'));
+
+  /// Seeds bundled starter skills into [globalSkillsDirectory] at most once per
+  /// skill name. User edits and deletions persist across restarts and updates.
+  Future<void> ensureStarterSkills() {
+    final starter = starterSkillsDirectory;
+    if (starter == null) return Future.value();
+    final pending = _starterSkillsEnsured;
+    if (pending != null) return pending;
+    final task = _write(() => _ensureStarterSkills(starter)).catchError((
+      Object error,
+      StackTrace stack,
+    ) {
+      _starterSkillsEnsured = null;
+      Error.throwWithStackTrace(error, stack);
+    });
+    _starterSkillsEnsured = task;
+    return task;
+  }
+
+  Future<void> _ensureStarterSkills(Directory starter) async {
+    if (!await starter.exists()) return;
+    final available = <(String, Directory)>[];
+    await for (final entity in starter.list(followLinks: false)) {
+      if (entity is! Directory) continue;
+      final name = p.basename(entity.path);
+      if (!naiAgentSkillName.hasMatch(name) || name.length > 64) continue;
+      final skillFile = File(p.join(entity.path, 'SKILL.md'));
+      if (await FileSystemEntity.type(skillFile.path, followLinks: false) !=
+          FileSystemEntityType.file) {
+        continue;
+      }
+      available.add((name, entity));
+    }
+    if (available.isEmpty) return;
+    available.sort((a, b) => a.$1.compareTo(b.$1));
+
+    final receipt = _starterSkillsReceipt;
+    await _guard(receipt.path);
+    await _guard(globalSkillsDirectory.path);
+    Map<String, dynamic> stored = const {};
+    try {
+      stored = await _read(receipt);
+    } on FormatException {
+      stored = const {};
+    }
+    final seeded = <String>{
+      for (final item in stored['seeded'] as List? ?? const [])
+        if (item is String && naiAgentSkillName.hasMatch(item)) item,
+    };
+    var changed = false;
+    for (final (name, sourceDir) in available) {
+      if (seeded.contains(name)) continue;
+      final target = Directory(p.join(globalSkillsDirectory.path, name));
+      await _guard(target.path);
+      if (await FileSystemEntity.type(target.path, followLinks: false) ==
+          FileSystemEntityType.notFound) {
+        await globalSkillsDirectory.create(recursive: true);
+        await _copyTree(sourceDir, target);
+      }
+      seeded.add(name);
+      changed = true;
+    }
+    if (changed) {
+      final ordered = seeded.toList()..sort();
+      await _atomic(receipt, {'schema': 1, 'seeded': ordered});
+    }
+  }
 
   /// Switch one user skill or change its invocation mode against the latest settings.
   Future<AgentSettings> configureSkill(
