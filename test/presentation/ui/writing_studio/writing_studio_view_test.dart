@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart'
     show UiSwitch;
 import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_scale.dart';
 import 'package:nai_launcher/presentation/ui/writing_studio/writing_document_stage.dart';
 import 'package:nai_launcher/presentation/ui/writing_studio/writing_studio_contract.dart';
 import 'package:nai_launcher/presentation/ui/writing_studio/writing_studio_icons.dart';
@@ -1577,6 +1580,152 @@ void main() {
     await mouse.up();
     await tester.pumpAndSettle();
     expect(renamed, 'mio_old.md');
+  });
+
+  testWidgets('资料树悬停在常见缩放比下图标与文件名像素同步平移', (tester) async {
+    await tester.runAsync(loadStudioCaptureFonts);
+    addTearDown(tester.view.reset);
+
+    double centroidY(ByteData rgba, int w, int h, int x0, int x1) {
+      var sum = 0.0;
+      var wsum = 0.0;
+      for (var y = 0; y < h; y++) {
+        for (var x = x0; x < x1; x++) {
+          final i = (y * w + x) * 4;
+          final lum =
+              ((rgba.getUint8(i) + rgba.getUint8(i + 1) + rgba.getUint8(i + 2)) /
+                  3.0) -
+              22.0;
+          if (lum > 10) {
+            sum += y * lum;
+            wsum += lum;
+          }
+        }
+      }
+      return sum / wsum;
+    }
+
+    int firstActiveY(ByteData rgba, int w, int h, int x0, int x1) {
+      for (var y = 0; y < h; y++) {
+        for (var x = x0; x < x1; x++) {
+          final i = (y * w + x) * 4;
+          final lum =
+              (rgba.getUint8(i) + rgba.getUint8(i + 1) + rgba.getUint8(i + 2)) /
+              3.0;
+          if (lum > 45) return y;
+        }
+      }
+      return -1;
+    }
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: const Offset(200, 100));
+    addTearDown(mouse.removePointer);
+
+    for (final (dpr, scale) in [
+      (1.0, 1.0),
+      (1.25, 1.0),
+      (1.5, 1.0),
+      (2.0, 1.0),
+      (1.0, 1.15),
+    ]) {
+      tester.view.devicePixelRatio = dpr;
+      tester.view.physicalSize = Size(232 * dpr, 120 * dpr);
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        UiScale(
+          scale: scale,
+          child: MaterialApp(
+            theme: GeistTheme.dark,
+            home: Scaffold(
+              backgroundColor: const Color(0xFF111111),
+              body: RepaintBoundary(
+                key: key,
+                child: SizedBox(
+                  width: 232 / scale,
+                  child: ColoredBox(
+                    color: const Color(0xFF111111),
+                    child: WritingFreeAreaTree(
+                      nodes: const [
+                        WritingFreeNode(
+                          id: 'mio_old.md',
+                          label: 'mio_old.md',
+                          relativePath: 'mio_old.md',
+                          kind: WritingFreeNodeKind.doc,
+                        ),
+                      ],
+                      activeDocPath: null,
+                      docViewVisible: false,
+                      activeWorld: '',
+                      onOpenDocument: (_) {},
+                      onSelectBook: (_) {},
+                      onToggleFolder: null,
+                      onRenameNode: (_) {},
+                      onSetNodeKind: null,
+                      onRemoveNode: null,
+                      onMoveNode: (_, _, _) {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final pr = dpr * scale;
+      Future<(double, double, int, int)> snap() async {
+        final b =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final res = await tester.runAsync(() async {
+          final img = await b.toImage(pixelRatio: pr);
+          final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+          final w = img.width;
+          final h = img.height;
+          img.dispose();
+          return (
+            centroidY(data!, w, h, (6 * pr).round(), (24 * pr).round()),
+            centroidY(data, w, h, (26 * pr).round(), (120 * pr).round()),
+            firstActiveY(data, w, h, (6 * pr).round(), (24 * pr).round()),
+            firstActiveY(data, w, h, (26 * pr).round(), (120 * pr).round()),
+          );
+        });
+        return res!;
+      }
+
+      final base = await snap();
+      await mouse.moveTo(
+        tester.getCenter(find.byKey(const Key('writing-free-node-mio_old.md'))),
+      );
+      for (final ms in [0, 16, 17, 17, 16, 17, 17, 20]) {
+        await tester.pump(Duration(milliseconds: ms));
+        final cur = await snap();
+        final dIcon = cur.$1 - base.$1;
+        final dText = cur.$2 - base.$2;
+        final topI = cur.$3 - base.$3;
+        final topT = cur.$4 - base.$4;
+        expect(
+          dIcon,
+          closeTo(dText, 0.001),
+          reason: 'dpr=$dpr scale=$scale +${ms}ms icon=$dIcon text=$dText',
+        );
+        expect(
+          topI,
+          topT,
+          reason: 'dpr=$dpr scale=$scale +${ms}ms topI=$topI topT=$topT',
+        );
+        expect(
+          dIcon,
+          closeTo(dIcon.roundToDouble(), 0.001),
+          reason: 'dpr=$dpr scale=$scale +${ms}ms non-integer shift $dIcon',
+        );
+      }
+      await mouse.moveTo(const Offset(200, 100));
+      await tester.pumpAndSettle();
+      final back = await snap();
+      expect(back.$1 - base.$1, closeTo(0, 0.001));
+      expect(back.$2 - base.$2, closeTo(0, 0.001));
+    }
   });
 
   testWidgets('资料树两端插入、移入分组、跨层拖出及取消', (tester) async {

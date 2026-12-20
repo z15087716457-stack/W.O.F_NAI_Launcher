@@ -43,7 +43,7 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
       final ChannelLevel level;
 
       if (ver < 3) {
-        // v1 / v2 旧矢量主题平滑迁移到 v4（固定主题映射到最接近的新主题，池子开启全 19 景）
+        // v1 / v2 旧矢量主题平滑迁移到 v4（固定主题映射到最接近的新主题，池子开启全部主题）
         fixed = _migrateLegacyTheme(value['fixed']);
         pool = ChannelSettings.allThemes;
         final storedLevel = value['level'];
@@ -51,7 +51,7 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
             ? ChannelLevel.soft
             : ChannelLevel.strong;
       } else if (ver == 3) {
-        // v3 → v4 平滑升级：保留用户既有固定主题与已选 ASCII 主题，同时将 14 景新实时世界自动纳入随机池
+        // v3 → v4 平滑升级：保留用户既有固定主题与已选 ASCII 主题，同时将实时世界自动纳入随机池
         fixed = _parseTheme(value['fixed']) ?? ChannelTheme.pelagic;
         final parsedAscii = <ChannelTheme>{};
         if (value['pool'] is List) {
@@ -72,13 +72,49 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
           ChannelLevel.strong,
         );
       } else {
-        fixed = _parseTheme(value['fixed']) ?? ChannelTheme.sunkenMegacity;
+        fixed = _parseTheme(value['fixed']) ?? ChannelTheme.tidalAtrium;
         final parsedPool = <ChannelTheme>{};
-        if (value['pool'] is List) {
-          for (final item in value['pool'] as List) {
+        final retired = <String>{};
+        final rawPool = value['pool'];
+        if (rawPool is List) {
+          for (final item in rawPool) {
             final parsed = _parseTheme(item);
-            if (parsed != null) parsedPool.add(parsed);
+            if (parsed != null) {
+              parsedPool.add(parsed);
+            } else if (item is String) {
+              final name = item == 'sunken_megacity' ? 'sunkenMegacity' : item;
+              if (_retiredThemes.contains(name)) retired.add(name);
+            }
           }
+        }
+        // 旧版全选跟随新目录，自选池只在不足两个时补位。
+        if (retired.isNotEmpty && parsedPool.length == 1) {
+          parsedPool.add(
+            parsedPool.contains(ChannelTheme.tidalAtrium)
+                ? ChannelTheme.oneillColony
+                : ChannelTheme.tidalAtrium,
+          );
+        } else if (retired.length == _retiredThemes.length &&
+            ChannelSettings.allThemes.every(
+              (t) =>
+                  t == ChannelTheme.tidalAtrium ||
+                  t == ChannelTheme.hangingCity ||
+                  t == ChannelTheme.districtZero ||
+                  t == ChannelTheme.whiteFoundry ||
+                  t == ChannelTheme.tideBells ||
+                  parsedPool.contains(t),
+            )) {
+          parsedPool.addAll(ChannelSettings.allThemes);
+        } else if (ver < 8 &&
+            ChannelSettings.allThemes.every(
+              (t) =>
+                  t == ChannelTheme.tideBells ||
+                  (ver < 7 && t == ChannelTheme.whiteFoundry) ||
+                  (ver < 6 && t == ChannelTheme.districtZero) ||
+                  parsedPool.contains(t),
+            )) {
+          // v6 新增零号街区，v7 新增白色工业海，v8 新增千瀑水都。只扩充当时的全选池。
+          parsedPool.addAll(ChannelSettings.allThemes);
         }
         pool = Set.unmodifiable(
           parsedPool.length >= 2 ? parsedPool : ChannelSettings.allThemes,
@@ -95,7 +131,7 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
           ? (rawSide.toDouble().clamp(0.0, 1.0) * 100).round() / 100.0
           : ChannelSettings.defaultSideTransparency;
 
-      // Activate random once on upgrade. Later choices use the v5 settings.
+      // Activate random once on upgrade. Keep the saved mode from v5 onwards.
       final mode = ver < _randomDefaultVersion
           ? ChannelMode.random
           : _named(ChannelMode.values, value['mode'], ChannelMode.random);
@@ -122,6 +158,7 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
         sideTransparency: sideTransparency,
         ruler: value['ruler'] is bool ? value['ruler'] as bool : true,
         motion: value['motion'] is bool ? value['motion'] as bool : true,
+        highDefinition: value['highDefinition'] != false,
         altView: value['altView'] is bool ? value['altView'] as bool : false,
         seed: effectiveSeed,
       );
@@ -180,6 +217,7 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
       'sideTransparency': next.sideTransparency,
       'ruler': next.ruler,
       'motion': next.motion,
+      'highDefinition': next.highDefinition,
       'altView': next.altView,
       if (lastRandomTheme != null) 'lastRandomTheme': lastRandomTheme.name,
     });
@@ -199,25 +237,33 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
   }
 }
 
+const _retiredThemes = {
+  'fogbound',
+  'conservatory',
+  'analog0333',
+  'eldritchgaze',
+  'moonmeadow',
+  'sunkenMegacity',
+};
+
 const _randomDefaultVersion = 5;
-const _version = _randomDefaultVersion;
+const _version = 8;
 
 ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'level0' => ChannelTheme.level0,
-  'fogbound' => ChannelTheme.fogbound,
-  'conservatory' => ChannelTheme.conservatory,
-  'analog0333' => ChannelTheme.analog0333,
-  'eldritchgaze' => ChannelTheme.eldritchgaze,
   'leviathanWall' || 'leviathan_wall' => ChannelTheme.leviathanWall,
   'searail' => ChannelTheme.searail,
   'lanterndrift' => ChannelTheme.lanterndrift,
-  'moonmeadow' => ChannelTheme.moonmeadow,
   'nuclearWinter' || 'nuclear_winter' => ChannelTheme.nuclearWinter,
   'subterraneanCistern' ||
   'subterranean_cistern' => ChannelTheme.subterraneanCistern,
   'brutalistDam' || 'brutalist_dam' => ChannelTheme.brutalistDam,
   'oneillColony' || 'oneill_colony' => ChannelTheme.oneillColony,
-  'sunkenMegacity' || 'sunken_megacity' => ChannelTheme.sunkenMegacity,
+  'tidalAtrium' || 'tidal_atrium' => ChannelTheme.tidalAtrium,
+  'hangingCity' || 'hanging_city' => ChannelTheme.hangingCity,
+  'districtZero' || 'district_zero' => ChannelTheme.districtZero,
+  'tideBells' || 'tide_bells' => ChannelTheme.tideBells,
+  'whiteFoundry' || 'white_foundry' => ChannelTheme.whiteFoundry,
   'pelagic' => ChannelTheme.pelagic,
   'nimbus' => ChannelTheme.nimbus,
   'cumulus' => ChannelTheme.cumulus,
@@ -236,7 +282,7 @@ ChannelTheme _migrateLegacyTheme(Object? raw) => switch (raw) {
   'metro' => ChannelTheme.cumulus,
   'aurora' || 'singularity' || 'stars' || 'luna' => ChannelTheme.aurora,
   'strata' => ChannelTheme.strata,
-  _ => ChannelTheme.sunkenMegacity,
+  _ => ChannelTheme.tidalAtrium,
 };
 
 T _named<T extends Enum>(List<T> values, Object? name, T fallback) =>

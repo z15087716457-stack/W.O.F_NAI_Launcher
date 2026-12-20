@@ -1,12 +1,15 @@
-// 画布视觉通道 v3 字符艺术基准截图（中文浅色 / 深色）：固定种子 + 假历史，锁定 5 套字符艺术主题与 3 列弹层。
+// 画布视觉通道基准截图（中文浅色 / 深色）：固定种子与测试历史，锁定主题和三列弹层。
 // 基准在 Windows + 内置真实字体下生成，其他系统跳过。
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_contract.dart';
+import 'package:nai_launcher/presentation/ui/channel/channel_geometry.dart';
+import 'package:nai_launcher/presentation/ui/channel/channel_shader_worlds.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
+import '../gen/gen_test_harness.dart' show precacheGen;
 import 'channel_test_harness.dart';
 
 typedef _Pump = Future<void> Function(WidgetTester t, bool dark);
@@ -23,6 +26,16 @@ void main() {
     double? focusScale,
     bool popover = false,
   }) => (t, dark) async {
+    // The seeded shuffle changes with the catalog. A random golden must
+    // also work on its own, before any fixed-theme test warms up the GPU.
+    if (s != null && s.mode != ChannelMode.off) {
+      final active = ChannelEnv.of(s).activeTheme;
+      if (active.isShaderWorld) {
+        final engine = ChannelShaderEngine.instance;
+        await t.runAsync(() => engine.ensureLoaded(active));
+        expect(engine.isReady(active), isTrue);
+      }
+    }
     await pumpChannel(
       t,
       settings: s,
@@ -33,6 +46,11 @@ void main() {
       focusScale: focusScale,
     );
     if (popover) {
+      // Wait for the actual WebP cards even on the first, cold-cache render.
+      await precacheGen(t, [
+        for (final theme in ChannelSettings.shaderWorlds)
+          AssetImage(ChannelShaderWorldSpec.thumbnailAsset(theme)),
+      ]);
       await tapKey(t, 'gen-display');
       await tapKey(t, 'gen-channel-details');
     }

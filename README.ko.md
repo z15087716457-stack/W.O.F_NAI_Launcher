@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>3.1 다운로드</b></a>　·　<a href="#start"><b>첫 이미지</b></a>　·　<a href="#ideas"><b>주요 기능</b></a>　·　<a href="#guide"><b>튜토리얼 목차</b></a>　·　<a href="CHANGELOG.md#310---2026-12-18"><b>변경 기록</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>문제 신고</b></a></p>
+<p align="center"><a href="#install"><b>3.2 다운로드</b></a>　·　<a href="#start"><b>첫 이미지</b></a>　·　<a href="#ideas"><b>주요 기능</b></a>　·　<a href="#guide"><b>튜토리얼 목차</b></a>　·　<a href="CHANGELOG.md#320---2026-12-20"><b>변경 기록</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>문제 신고</b></a></p>
 
 **W.O.F NAI Studio**는 Windows와 macOS용 비공식 NovelAI 이미지 생성 앱입니다. 왼쪽에서 프롬프트와 모델, 참조 이미지를 정하고 가운데 무한 캔버스에서 결과를 비교하며 오른쪽에서 기록을 봅니다. 자주 쓰는 캐릭터와 화풍은 블록으로 저장해 다시 꺼내 쓸 수 있습니다.
 
@@ -41,9 +41,9 @@
 
 | 파일 | 추천 대상 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.1.0_Setup.exe` | **대부분의 Windows 사용자에게 추천.** 관리자 권한 없이 사용자 폴더에 설치되며 시작 메뉴와 바탕 화면 바로가기를 만듭니다. |
-| `WOF_NAI_Studio_Windows_3.1.0_Portable.zip` | 원하는 폴더나 USB에 담아 여러 PC에서 휴대할 때. 압축 해제 후 `nai_launcher.exe`를 실행합니다. |
-| `WOF_NAI_Studio_macOS_3.1.0_Portable.zip` | macOS 13.5 이상 Apple Silicon 및 Intel Mac 공용 유니버설 패키지. |
+| `WOF_NAI_Studio_Windows_3.2.0_Setup.exe` | **대부분의 Windows 사용자에게 추천.** 관리자 권한 없이 사용자 폴더에 설치되며 시작 메뉴와 바탕 화면 바로가기를 만듭니다. |
+| `WOF_NAI_Studio_Windows_3.2.0_Portable.zip` | 원하는 폴더나 USB에 담아 여러 PC에서 휴대할 때. 압축 해제 후 `nai_launcher.exe`를 실행합니다. |
+| `WOF_NAI_Studio_macOS_3.2.0_Portable.zip` | macOS 13.5 이상 Apple Silicon 및 Intel Mac 공용 유니버설 패키지. |
 
 두 Windows 버전 모두 앱에서 업데이트할 수 있습니다. Mac에서는 압축을 풀어 응용 프로그램으로 옮기고 업데이트할 때는 종료 후 Finder에서 교체합니다. 먼저 [앱 데이터, 별도 갤러리와 원고를 백업](docs/guide/ko/faq.md)하세요.
 
@@ -51,9 +51,11 @@
 
 <a id="new"></a>
 
-## 3.1의 새로운 기능
+## 3.2의 새로운 기능
 
-**[화풍 탐색](docs/guide/ko/style-explore.md)**　한 장씩 생성하고 좋아요 또는 싫어요를 선택하세요. 다음 이미지의 작가 조합과 가중치에 선택이 반영됩니다. Agent 입력창 왼쪽 아래의 + 버튼으로 이미지나 참조를 추가합니다. 연결이 일시적으로 끊기면 사이드바에서 다시 시도하거나 중지할 수 있습니다.
+**고화질 캔버스**　움직이는 배경 18종 중 7종에서 시점을 바꿀 수 있습니다. 항구에 불을 켜거나 댐이 물을 내보내는 모습을 감상하세요. 캔버스 표시 설정에서 고화질 배경을 끄면 GPU 부하가 줄어듭니다.
+
+**[게임 공방](docs/guide/ko/games.md)**　노드로 이야기와 조건, 행동을 연결하세요. 비주얼 노벨, 전술, 추리, TRPG 예제를 플레이할 수 있습니다. **[화풍 탐색](docs/guide/ko/style-explore.md)**의 큰 이미지 창에서는 확대와 축소, 이미지 이동, 레시피 패널 접기가 가능합니다.
 
 <a id="stories"></a>
 
@@ -80,7 +82,7 @@
 
 **테스트와 공유**　별도 사본으로 테스트하고 미리 쓴 분기는 오프라인에서도 플레이할 수 있습니다. 게임 패키지는 플레이어에게 보내고 프로젝트는 편집용으로 남깁니다. Windows에서는 [wof-game/1 프로젝트](tool/game_workshop/README.md)를 가져오거나 내보낼 수 있습니다. 신뢰하는 프로젝트만 여세요.
 
-[집필과 독서](docs/guide/ko/writing.md) · [게임 제작과 테스트](docs/guide/ko/games.md) · [전체 변경 기록](CHANGELOG.md#310---2026-12-18)
+[집필과 독서](docs/guide/ko/writing.md) · [게임 제작과 테스트](docs/guide/ko/games.md) · [전체 변경 기록](CHANGELOG.md#320---2026-12-20)
 
 <a id="start"></a>
 
@@ -106,9 +108,9 @@
 
 **모델과 비용**　V5, V4.5 등을 지원합니다. 크기, 장수, 스텝에 따라 예상 비용을 갱신합니다. V5 배터리가 부족하면 알리고 Anlas 전환 전에 확인을 받습니다. 실제 요금은 서비스에서 정산합니다.
 
-### 무한 캔버스, 접는 사이드바와 움직이는 배경 19종
+### 무한 캔버스, 접는 사이드바와 움직이는 배경 18종
 
-<img src="docs/images/readme/en/channel-themes.webp" alt="19종 캔버스 배경 테마 모음" width="100%">
+<img src="docs/images/readme/en/channel-themes.webp" alt="18종 캔버스 배경 테마 모음" width="100%">
 
 <table>
   <tr>
@@ -120,7 +122,7 @@
       <b>사이드바 접기</b><br>양쪽 패널을 가장자리로 끌어 캔버스를 넓히세요. 왼쪽에서 모델 선택, 시드 고정과 생성을 하고 오른쪽에서 최근 그림 4장을 확인합니다.
     </td>
     <td>
-      <b>움직이는 배경 19종</b><br>실시간 장면 14종과 문자 아트 5종 중 고르거나 시작할 때마다 무작위로 바꿀 수 있습니다. 패널 투명도도 조절할 수 있습니다.
+      <b>움직이는 배경 18종</b><br>실시간 장면 13종과 문자 아트 5종 중 고르거나 시작할 때마다 무작위로 바꿀 수 있습니다. 패널 투명도도 조절할 수 있습니다.
     </td>
   </tr>
 </table>

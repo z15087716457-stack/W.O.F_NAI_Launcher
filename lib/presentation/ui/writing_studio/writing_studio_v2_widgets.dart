@@ -6,6 +6,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_glyph.dart';
+import '../kit/ui_scale.dart';
 import '../kit/ui_text.dart';
 import 'writing_studio_contract.dart';
 import 'writing_studio_icons.dart';
@@ -668,8 +669,13 @@ class _FreeNodeRowState extends State<_FreeNodeRow> {
       ],
     );
 
-    // 菜单只切换可见性，悬停位移只作用于本行内容，不移动点击和拖放区域。
+    // 菜单只切换可见性；悬停位移按物理像素对齐并整行合成，避免图标与文字错帧或停稳后错位。
     final lift = _hover && !MediaQuery.disableAnimationsOf(context);
+    final pixelRatio =
+        MediaQuery.devicePixelRatioOf(context) * UiScale.factorOf(context);
+    final targetDy = pixelRatio > 0
+        ? (-1.0 * pixelRatio).roundToDouble() / pixelRatio
+        : -1.0;
     Widget rowCard({bool dragHighlight = false}) => MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -704,43 +710,50 @@ class _FreeNodeRowState extends State<_FreeNodeRow> {
               child: TweenAnimationBuilder<double>(
                 duration: const Duration(milliseconds: 110),
                 curve: Curves.easeOutCubic,
-                tween: Tween(end: lift && !dragHighlight ? -1.0 : 0.0),
-                builder: (_, dy, child) => Transform.translate(
-                  offset: Offset(0, dy),
-                  transformHitTests: false,
-                  child: child,
-                ),
-                child: Row(
-                  children: [
-                    leading,
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        node.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiText.sans(
-                          12,
-                          weight: (isActive || node.isFolder)
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: isActiveBook
-                              ? archText
-                              : (isActive ? c.ink : c.muted),
+                tween: Tween(end: lift && !dragHighlight ? targetDy : 0.0),
+                builder: (_, dy, child) {
+                  final snappedDy = pixelRatio > 0
+                      ? (dy * pixelRatio).roundToDouble() / pixelRatio
+                      : dy;
+                  return Transform.translate(
+                    offset: Offset(0, snappedDy),
+                    transformHitTests: false,
+                    child: child,
+                  );
+                },
+                child: RepaintBoundary(
+                  child: Row(
+                    children: [
+                      leading,
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          node.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(
+                            12,
+                            weight: (isActive || node.isFolder)
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: isActiveBook
+                                ? archText
+                                : (isActive ? c.ink : c.muted),
+                          ),
                         ),
                       ),
-                    ),
-                    if (trailing != null) ...[
-                      const SizedBox(width: 5),
-                      trailing,
+                      if (trailing != null) ...[
+                        const SizedBox(width: 5),
+                        trailing,
+                      ],
+                      if (hasMenu)
+                        SizedBox(
+                          width: 20,
+                          height: 18,
+                          child: _hover || _menuOpen ? menuButton() : null,
+                        ),
                     ],
-                    if (hasMenu)
-                      SizedBox(
-                        width: 20,
-                        height: 18,
-                        child: _hover || _menuOpen ? menuButton() : null,
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),

@@ -215,7 +215,9 @@ class WarmupNotifier extends _$WarmupNotifier {
       final active = ChannelEnv.of(settings).activeTheme;
       if (!active.isShaderWorld) return;
       final sw = Stopwatch()..start();
-      await ChannelShaderEngine.instance.warmupWorld(active);
+      await ChannelShaderEngine.forQuality(
+        highDefinition: settings.highDefinition,
+      ).warmupWorld(active);
       sw.stop();
       if (_stopping) return;
       AppLogger.i(

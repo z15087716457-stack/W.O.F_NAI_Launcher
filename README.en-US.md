@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>Download 3.1</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#310---2026-12-18"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
+<p align="center"><a href="#install"><b>Download 3.2</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#320---2026-12-20"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
 
 **W.O.F NAI Studio** is a third-party NovelAI image generator for Windows and macOS. Write prompts and choose models and references on the left, compare results on the infinite canvas in the middle and revisit your history on the right. Save characters and styles as reusable blocks.
 
@@ -41,9 +41,9 @@ Choose the package for your computer on the [Releases page](https://github.com/z
 
 | File | Who it's for |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.1.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
-| `WOF_NAI_Studio_Windows_3.1.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
-| `WOF_NAI_Studio_macOS_3.1.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
+| `WOF_NAI_Studio_Windows_3.2.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
+| `WOF_NAI_Studio_Windows_3.2.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
+| `WOF_NAI_Studio_macOS_3.2.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
 
 Both Windows editions support in-app updates. On Mac, move the extracted app to Applications. Quit and replace it in Finder to update. [Back up app data, external galleries and manuscripts](docs/guide/en/faq.md) before upgrading.
 
@@ -51,9 +51,11 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 <a id="new"></a>
 
-## What’s new in 3.1
+## What’s new in 3.2
 
-**[Style exploration](docs/guide/en/style-explore.md)**　Generate one image at a time. Choose Like or Dislike to guide the mix of artists and weights in the next image. Use + in the Agent sidebar to attach images or add references. If a connection fails, you can retry or stop from the sidebar.
+**HD canvas**　Switch viewpoints in 7 of the 18 animated backgrounds. Light up the harbor or watch the dam release water. Turn off HD backgrounds in the canvas display settings to reduce GPU load.
+
+**[Game workshop](docs/guide/en/games.md)**　Connect story beats, conditions and actions on a node graph. Try the visual novel, tactical, mystery or tabletop RPG sample. In **[Style exploration](docs/guide/en/style-explore.md)**, zoom in, browse images and hide the recipe panel in the larger viewer.
 
 <a id="stories"></a>
 
@@ -80,7 +82,7 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 **Test and share**　Playtesting uses a separate copy, so buying out a shop leaves the inventory in your save untouched. Prewritten branches work offline. Share a game package with players and keep the editable project for yourself. Windows supports importing and exporting [wof-game/1 projects](tool/game_workshop/README.md). Only open projects you trust.
 
-[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#310---2026-12-18)
+[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#320---2026-12-20)
 
 <a id="start"></a>
 
@@ -106,9 +108,9 @@ See [Quick start](docs/guide/en/quick-start.md) for a walkthrough.
 
 **Models and cost.** Choose V5, V4.5 or another available model. Estimates reflect dimensions, image count and steps. Studio warns when the V5 battery runs low and asks before switching to Anlas. Final charges come from the service.
 
-### Infinite canvas, collapsible panels and 19 animated backgrounds
+### Infinite canvas, collapsible panels and 18 animated backgrounds
 
-<img src="docs/images/readme/en/channel-themes.webp" alt="19 Canvas Backdrop Themes" width="100%">
+<img src="docs/images/readme/en/channel-themes.webp" alt="18 Canvas Backdrop Themes" width="100%">
 
 <table>
   <tr>
@@ -120,7 +122,7 @@ See [Quick start](docs/guide/en/quick-start.md) for a walkthrough.
       <b>Collapsible panels</b><br>Drag the panels to the edges to make room for your art. Switch models, lock the seed and generate on the left. Preview your last four images on the right.
     </td>
     <td>
-      <b>19 animated backgrounds</b><br>Choose from 14 real-time scenes and five text-art themes, or get a random one at launch. You can adjust panel opacity too.
+      <b>18 animated backgrounds</b><br>Choose from 13 real-time scenes and five text-art themes, or get a random one at launch. You can adjust panel opacity too.
     </td>
   </tr>
 </table>

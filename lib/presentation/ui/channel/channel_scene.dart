@@ -23,8 +23,11 @@ class ChannelSceneSpec {
     this.thumb = false,
     this.welcome = false,
     this.altView = false,
+    this.highDefinition = true,
+    this.pixelRatio = 1,
     this.pinboard,
     this.stageCenterX,
+    this.canvasViewport,
     this.shaderState,
     this.retainFboImage,
     this.frameCache,
@@ -52,12 +55,17 @@ class ChannelSceneSpec {
   /// 空画布欢迎态。
   final bool welcome;
 
-  /// 专属视角/模式切换（奥尼尔殖民地 / 水淹废都）。
+  /// 当前场景采用第二视角。
   final bool altView;
+  final bool highDefinition;
+  final double pixelRatio;
   final Rect? pinboard;
 
   /// 全窗口模式下的主舞台水平中心（通常为中央画布中轴）。
   final double? stageCenterX;
+
+  /// 两侧面板之间不受遮挡的画布区域，使用窗口局部坐标。
+  final Rect? canvasViewport;
 
   /// GPU 实时世界连续交互状态（留空时使用默认静止英雄姿态）。
   final ChannelShaderInteractionState? shaderState;
@@ -120,18 +128,16 @@ void paintChannelScene(Canvas canvas, Size size, ChannelSceneSpec o) {
     return;
   }
 
-  // 2. 实时着色器世界（14 景）：恒定 O(1) GPU 双通道渲染，不随生图张数膨胀
+  // 2. 实时着色器世界（13 景）：恒定 O(1) GPU 双通道渲染，不随生图张数膨胀
   if (theme.isShaderWorld) {
     final spec = ChannelShaderWorldSpec.of(theme);
     final heroBase = spec?.heroTime ?? 4.2;
-    final state =
-        o.shaderState ??
-        (ChannelShaderInteractionState()..resetForScene(altView: o.altView));
+    final state = o.shaderState ?? ChannelShaderInteractionState();
     ui.Image? transientFbo;
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    ChannelShaderEngine.instance.paintWorld(
+    ChannelShaderEngine.forQuality(highDefinition: o.highDefinition).paintWorld(
       canvas: canvas,
       size: size,
       theme: theme,
@@ -141,8 +147,10 @@ void paintChannelScene(Canvas canvas, Size size, ChannelSceneSpec o) {
       base: o.base,
       level: o.level,
       altView: o.altView,
+      pixelRatio: o.pixelRatio,
       retainFboImage: o.retainFboImage ?? (img) => transientFbo = img,
       frameCache: o.frameCache,
+      canvasViewport: o.canvasViewport,
     );
     canvas.restore();
     transientFbo?.dispose();

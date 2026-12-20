@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 /// 画布视觉通道：全窗口动态实时世界与字符艺术舞台。
 ///
 /// 界面只吃这份契约：
-/// - [ChannelBackdrop]（`channel_layer.dart`）画在图块**下面**：支持 14 景 GPU 实时世界与
+/// - [ChannelBackdrop]（`channel_layer.dart`）画在图块**下面**：支持 13 景 GPU 实时世界与
 ///   5 景字符艺术主题，固定恒定开销、支持柔和鼠标视差与画布点击互动；
 /// - [ChannelSettingsSection]（`channel_settings.dart`）是显示设置弹层里的一节（生图页已接好，见
 ///   `GenCanvasData.channel` / `GenActions.onChannelChanged`）。
@@ -11,75 +11,78 @@ import 'package:flutter/widgets.dart';
 /// 坐标：世界坐标与现有画布引擎一致（`canvas_feed_layout.dart`：组水平居中于 x = 0、组间距 340、
 /// 新组插在最上面），屏幕 = 世界 × scale + offset（同 `CanvasCamera`）。
 
-/// 画布视觉通道主题（14 景实时世界 + 5 景字符艺术）；顺序 = 设置里卡片的顺序。
+/// 画布视觉通道主题（13 景实时世界 + 5 景字符艺术）；顺序 = 设置里卡片的顺序。
 enum ChannelTheme {
-  // ── 实时世界 · 14 景（GPU Fragment Shader）──
+  // ── 实时世界 · 13 景（GPU Fragment Shader）──
 
-  /// 01 · 后室黄廊（PS1 像素 3D）
+  /// 01 · 后室黄廊 · 无人值守（零号层与无底中庭，断电时红椅换位）
   level0,
 
-  /// 02 · 雾海灯塔（PS1 像素 3D）
-  fogbound,
-
-  /// 03 · 静滞玻璃温室（PS1 像素 3D）
-  conservatory,
-
-  /// 04 · 03:33 广播（PS1 像素 CRT）
-  analog0333,
-
-  /// 05 · 克苏鲁凝视（PS1 像素）
-  eldritchgaze,
-
-  /// 06 · 隐雾利维坦（PS1 像素深海巨物）
+  /// 02 · 隐雾利维坦（冷海船灯、垂须与雾中的鳃光）
   leviathanWall,
 
-  /// 07 · 海上铁道（PS1 像素镜海列车）
+  /// 03 · 海上铁道 · 晴空线（夏云、浅海和蓝白电车）
   searail,
 
-  /// 08 · 浮灯雨夜古城（PS1 像素雨夜孔明灯）
+  /// 04 · 浮灯古城 · 长夜未央（万家灯火与雨夜长廊）
   lanterndrift,
 
-  /// 09 · 巨月风浪草原（PS1 像素梦核巨月）
-  moonmeadow,
-
-  /// 10 · 核冬荒原（PS1 像素冻土废都）
+  /// 05 · 核冬荒原 · 第十七层（雪线之上与最后的供暖，共用风雪进度）
   nuclearWinter,
 
-  /// 11 · 地下砼渊（PS1 像素无尽蓄水巨厅）
+  /// 06 · 地下砼渊（PS1 像素无尽蓄水巨厅）
   subterraneanCistern,
 
-  /// 12 · 砼巨坝（PS1 像素雾峡深渊）
+  /// 07 · 砼巨坝 · 天河（坝顶铁路与七号坝段观测站）
   brutalistDam,
 
-  /// 13 · 奥尼尔殖民地（清透动画圆筒殖民地）
+  /// 08 · 奥尼尔殖民地 · 子午线（白昼展望台与入夜穹顶）
   oneillColony,
 
-  /// 14 · 水淹废都（精绘 260p 像素 3D 穹瀑半城）
-  sunkenMegacity,
+  /// 09 · 无垠泳池（封闭巨厅、浅滩与深蓝水域）
+  tidalAtrium,
+
+  /// 10 · 悬城 · 垂天（血肉双城、输电塔与沿丝上行的雨）
+  hangingCity,
+
+  /// 11 · 零号街区（雨夜巨构、暖窗与湿石板上的倒影）
+  districtZero,
+
+  /// 12 · 白色工业海（外海白鳍与无人规格）
+  whiteFoundry,
+
+  /// 13 · 千瀑水都 · 潮汐钟（云上水门与花港长廊，共用惊鸥进度）
+  tideBells,
 
   // ── 字符艺术 · 5 景（ASCII Glyph Atlas）──
 
-  /// 15 · 深海浮游（生物荧光水母 + 3D 振翅蝠鲼 + 盲文微雾）
+  /// 14 · 深海浮游（生物荧光水母 + 3D 振翅蝠鲼 + 盲文微雾）
   pelagic,
 
-  /// 16 · 暮光云海（体积积雨云 + 暮光紫金前向散射银边）
+  /// 15 · 暮光云海（体积积雨云 + 暮光紫金前向散射银边）
   nimbus,
 
-  /// 17 · 晴空云海（湛蓝晴空 + 雕塑雪白积雨云）
+  /// 16 · 晴空云海（湛蓝晴空 + 雕塑雪白积雨云）
   cumulus,
 
-  /// 18 · 极光雪原（双幕丝带极光 + 雕塑雪山谷 + 侧翼松林 + 视差斜雪）
+  /// 17 · 极光雪原（双幕丝带极光 + 雕塑雪山谷 + 侧翼松林 + 视差斜雪）
   aurora,
 
-  /// 19 · 声纹潮汐（真隐藏面消除 3D 声纹山脊 + 等高线切面）
+  /// 18 · 声纹潮汐（真隐藏面消除 3D 声纹山脊 + 等高线切面）
   strata;
 
   /// 是否属于 GPU 实时着色器世界（其余 5 个为字符艺术主题）。
   bool get isShaderWorld => index < pelagic.index;
 
-  /// 是否拥有专属双视角/模式切换（奥尼尔：展望台⇄穹顶；水淹废都：航拍缓巡⇄悬停）。
+  /// 是否拥有双视角。
   bool get hasAltView =>
-      this == ChannelTheme.oneillColony || this == ChannelTheme.sunkenMegacity;
+      this == ChannelTheme.level0 ||
+      this == ChannelTheme.lanterndrift ||
+      this == ChannelTheme.nuclearWinter ||
+      this == ChannelTheme.brutalistDam ||
+      this == ChannelTheme.oneillColony ||
+      this == ChannelTheme.whiteFoundry ||
+      this == ChannelTheme.tideBells;
 }
 
 /// 关闭（保留现有底纹，本层什么都不画）／固定一个主题／每次启动随机抽取一个。
@@ -100,12 +103,13 @@ enum ChannelLevel {
 class ChannelSettings {
   const ChannelSettings({
     this.mode = ChannelMode.random,
-    this.fixed = ChannelTheme.sunkenMegacity,
+    this.fixed = ChannelTheme.tidalAtrium,
     this.pool = allThemes,
     this.level = ChannelLevel.strong,
     this.sideTransparency = defaultSideTransparency,
     this.ruler = true,
     this.motion = true,
+    this.highDefinition = true,
     this.altView = false,
     this.seed = 0,
   });
@@ -113,22 +117,21 @@ class ChannelSettings {
   /// 默认侧栏透光度（0.0 = 完全不透明实底，1.0 = 最大玻璃通透）。
   static const double defaultSideTransparency = 0.45;
 
-  /// 14 景实时着色器世界。
+  /// 13 景实时着色器世界。
   static const Set<ChannelTheme> shaderWorlds = {
     ChannelTheme.level0,
-    ChannelTheme.fogbound,
-    ChannelTheme.conservatory,
-    ChannelTheme.analog0333,
-    ChannelTheme.eldritchgaze,
     ChannelTheme.leviathanWall,
     ChannelTheme.searail,
     ChannelTheme.lanterndrift,
-    ChannelTheme.moonmeadow,
     ChannelTheme.nuclearWinter,
     ChannelTheme.subterraneanCistern,
     ChannelTheme.brutalistDam,
     ChannelTheme.oneillColony,
-    ChannelTheme.sunkenMegacity,
+    ChannelTheme.tidalAtrium,
+    ChannelTheme.hangingCity,
+    ChannelTheme.districtZero,
+    ChannelTheme.whiteFoundry,
+    ChannelTheme.tideBells,
   };
 
   /// 5 景字符艺术主题。
@@ -140,28 +143,8 @@ class ChannelSettings {
     ChannelTheme.strata,
   };
 
-  /// 全部 19 景主题。
-  static const Set<ChannelTheme> allThemes = {
-    ChannelTheme.level0,
-    ChannelTheme.fogbound,
-    ChannelTheme.conservatory,
-    ChannelTheme.analog0333,
-    ChannelTheme.eldritchgaze,
-    ChannelTheme.leviathanWall,
-    ChannelTheme.searail,
-    ChannelTheme.lanterndrift,
-    ChannelTheme.moonmeadow,
-    ChannelTheme.nuclearWinter,
-    ChannelTheme.subterraneanCistern,
-    ChannelTheme.brutalistDam,
-    ChannelTheme.oneillColony,
-    ChannelTheme.sunkenMegacity,
-    ChannelTheme.pelagic,
-    ChannelTheme.nimbus,
-    ChannelTheme.cumulus,
-    ChannelTheme.aurora,
-    ChannelTheme.strata,
-  };
+  /// 全部 18 景主题。
+  static const Set<ChannelTheme> allThemes = {...shaderWorlds, ...asciiThemes};
 
   final ChannelMode mode;
 
@@ -181,7 +164,10 @@ class ChannelSettings {
   /// 空闲微动。系统“减少动态效果”时界面自己停，不用接线方管。
   final bool motion;
 
-  /// 专属视角/模式切换（奥尼尔殖民地：展望台⇄仰望穹顶；水淹废都：航拍缓巡⇄悬停）。
+  /// 高清场景使用高分辨率贴图和窗口实际像素。关闭后使用轻量资源。
+  final bool highDefinition;
+
+  /// 当前场景采用第二视角。
   final bool altView;
 
   /// 本次会话的随机种子：决定本次启动抽到的主题与字符元素布局。**不持久化**——每次启动换一个
@@ -196,6 +182,7 @@ class ChannelSettings {
     double? sideTransparency,
     bool? ruler,
     bool? motion,
+    bool? highDefinition,
     bool? altView,
     int? seed,
   }) => ChannelSettings(
@@ -208,6 +195,7 @@ class ChannelSettings {
         .toDouble(),
     ruler: ruler ?? this.ruler,
     motion: motion ?? this.motion,
+    highDefinition: highDefinition ?? this.highDefinition,
     altView: altView ?? this.altView,
     seed: seed ?? this.seed,
   );
@@ -223,6 +211,7 @@ class ChannelSettings {
       (other.sideTransparency - sideTransparency).abs() < 1e-6 &&
       other.ruler == ruler &&
       other.motion == motion &&
+      other.highDefinition == highDefinition &&
       other.altView == altView &&
       other.seed == seed;
 
@@ -235,6 +224,7 @@ class ChannelSettings {
     (sideTransparency * 1000).round(),
     ruler,
     motion,
+    highDefinition,
     altView,
     seed,
   );
@@ -245,7 +235,8 @@ class ChannelSettings {
       'pool: ${[for (final t in ChannelTheme.values)
         if (pool.contains(t)) t.name]}, '
       '${level.name}, sideTransparency: ${(sideTransparency * 100).round()}%, '
-      'ruler: $ruler, motion: $motion, altView: $altView, seed: $seed)';
+      'ruler: $ruler, motion: $motion, highDefinition: $highDefinition, '
+      'altView: $altView, seed: $seed)';
 }
 
 /// 相机：屏幕 = 世界 × [scale] + [offset]（直接取 `generationCanvasCameraProvider`）。

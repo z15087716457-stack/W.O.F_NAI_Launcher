@@ -3,225 +3,170 @@
 
 uniform vec2 uRes;
 uniform float uTime;
-uniform float uFlow;
+uniform vec4 uLens;
 uniform vec2 uMouse;
-uniform float uScroll;
-uniform vec4 uW0;
-uniform vec4 uW1;
-uniform vec4 uW2;
-uniform float uEnergy;
+uniform sampler2D uAtlas;
 out vec4 fragColor;
 
-float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }
-float noise(vec2 p){
-  vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y);
-}
-float fbm(vec2 p){
-  float v=0.0, a=0.5; mat2 m=mat2(0.8,0.6,-0.6,0.8);
-  for(int i=0;i<5;i++){ v+=a*noise(p); p=m*p*2.02+vec2(5.7,-3.1); a*=0.5; }
-  return v;
-}
+// All layers share the same camera, with the sea horizon at y = 700.
+// Top to bottom: extended sky, catenary, wisps, carriages and wave fields.
+const vec2 atlas = vec2(2560., 1440.);
+const float H = 700.;
+const float focal = 1280.;
+const float eye = 1.56;
+const float D = .867199; // cos(atan(735 / 1280))
+const float B = D * 735. / focal;
 
-// 梦幻千与千寻式黄昏天空 + 精致双色复古海原电车（无车顶怪异凸起，带细腻窗格、水花尾迹与柔和倒影！）
-vec3 mirrorSky(vec3 rd, float t, float trainX, float energy, bool isRefl){
-  float y = max(0.0, rd.y);
-  vec3 hor = vec3(0.90, 0.56, 0.54);
-  vec3 mid = vec3(0.45, 0.41, 0.68);
-  vec3 top = vec3(0.11, 0.21, 0.46);
-  vec3 sky = mix(hor, mid, smoothstep(0.0, 0.24, y));
-  sky = mix(sky, top, smoothstep(0.18, 0.66, y));
-
-  vec3 sunDir = normalize(vec3(-0.34, 0.14, 1.0));
-  float sd = max(dot(rd, sunDir), 0.0);
-  sky += vec3(0.95, 0.76, 0.58) * pow(sd, 10.0) * 0.34;
-  sky += vec3(1.00, 0.92, 0.78) * smoothstep(0.9972, 0.9994, sd) * 0.72;
-
-  if(rd.y > -0.02){
-    vec2 cUv = vec2(rd.x * 1.45 + 0.12, rd.y * 2.35 - 0.08);
-    float tower1 = exp(-pow((rd.x - 0.40) * 2.5, 2.0)) * smoothstep(0.48, 0.04, rd.y);
-    float tower2 = exp(-pow((rd.x + 0.46) * 2.2, 2.0)) * smoothstep(0.40, 0.03, rd.y);
-    float n1 = fbm(cUv * 2.6 + vec2(t * 0.014, 0.0));
-    float n2 = fbm(cUv * 5.2 - vec2(t * 0.020, 0.0));
-    float cloudShape = smoothstep(0.38, 0.66, n1 * 0.70 + n2 * 0.30 + (tower1 + tower2) * 0.44) * smoothstep(0.0, 0.07, rd.y);
-    float sunRim = smoothstep(0.40, 0.78, n1 + sd * 0.28 - rd.y * 0.32);
-    vec3 clShadow = vec3(0.30, 0.28, 0.50);
-    vec3 clLit    = vec3(0.94, 0.74, 0.68);
-    sky = mix(sky, mix(clShadow, clLit, sunRim), cloudShape * 0.86);
-  }
-
-  // ── 复古流线型三节海原电车（连续平滑驶过天际，绝无车顶怪异凸起！）──
-  // 每节长 0.155，共 3 节宽 0.47，比例优雅修长，车顶平滑微圆
-  float tx = rd.x - trainX;
-  float ty = rd.y - 0.002;
-  float halfLen = 0.245;
-
-  if(abs(tx) < halfLen + 0.28 && ty > -0.006 && ty < 0.085){
-    // 1) 车尾拖曳在水面上的纤细发光白色水花尾迹（向右行驶，尾迹在左侧！）
-    float behind = clamp((-tx - halfLen) / 0.24, 0.0, 1.0);
-    float wakeRibbon = step(tx, halfLen) * step(-halfLen - 0.24, tx)
-                     * smoothstep(0.011, 0.0, abs(ty - 0.002))
-                     * (tx < -halfLen ? (1.0 - behind) * 0.78 : 0.88);
-    float wakeFoam = 0.72 + 0.28 * sin(tx * 120.0 - t * 9.0);
-    sky = mix(sky, vec3(1.00, 0.93, 0.88), wakeRibbon * wakeFoam * (isRefl ? 0.45 : 0.72));
-
-    // 2) 三节车厢与精致圆角车顶
-    float carLen = 0.162;
-    float localX = mod(tx + halfLen, carLen) - carLen * 0.5;
-    float inTrain = step(abs(tx), halfLen);
-    float couplerGap = smoothstep(0.076, 0.073, abs(localX));
-    // 车顶微微弧形收口 + 车头前额流线微倾
-    float endTaper = smoothstep(halfLen, halfLen - 0.022, abs(tx));
-    float roofH = 0.040 + 0.005 * endTaper * smoothstep(0.078, 0.045, abs(localX));
-    float inHeight = smoothstep(-0.001, 0.003, ty) * smoothstep(roofH + 0.003, roofH - 0.002, ty);
-    float carBody = inTrain * couplerGap * inHeight;
-    // 车厢连接处黑色柔性风挡（比车身略低一点，真实铁路细节！）
-    float gangway = inTrain * (1.0 - couplerGap) * smoothstep(0.004, 0.007, ty) * smoothstep(0.036, 0.033, ty);
-
-    if(carBody > 0.01 || gangway > 0.01){
-      // 千与千寻海原电铁经典双色涂装：深红酒红下裙 + 复古奶油米上窗带 + 深灰车顶与底架
-      vec3 roofCol  = vec3(0.20, 0.16, 0.26);
-      vec3 creamCol = vec3(0.68, 0.54, 0.56);
-      vec3 crimCol  = vec3(0.46, 0.14, 0.19);
-      vec3 bogieCol = vec3(0.11, 0.09, 0.16);
-
-      vec3 bodyC = bogieCol;
-      bodyC = mix(bodyC, crimCol,  smoothstep(0.006, 0.009, ty));
-      bodyC = mix(bodyC, creamCol, smoothstep(0.020, 0.023, ty));
-      bodyC = mix(bodyC, roofCol,  smoothstep(0.037, 0.040, ty));
-      // 柔和的金色腰线饰条
-      float stripe = smoothstep(0.0022, 0.0005, abs(ty - 0.021));
-      bodyC = mix(bodyC, vec3(0.95, 0.78, 0.58), stripe * 0.65);
-
-      // 每节车厢 5 扇规整精巧的暖琥珀车窗（在 160p 下清晰不糊，且倒影中柔和成竖向水光！）
-      float winU = (localX + 0.068) / 0.136; // 0..1 沿单节车厢
-      float winPhase = fract(winU * 5.0);
-      float inWinRow = step(0.02, winU) * step(winU, 0.98) * step(0.18, winPhase) * step(winPhase, 0.82);
-      float inWinY = smoothstep(0.021, 0.023, ty) * smoothstep(0.036, 0.034, ty);
-      float winMask = inWinRow * inWinY;
-
-      // 窗内温暖灯火（偶尔几扇隐约有极淡的深色旅人剪影，宫崎骏神韵！）
-      float winIdx = floor((tx + halfLen) * 32.0);
-      float passenger = smoothstep(0.42, 0.24, abs(winPhase - 0.5)) * smoothstep(0.030, 0.024, ty) * step(0.72, hash(vec2(winIdx, 3.1)));
-      vec3 warmWin = mix(vec3(1.00, 0.86, 0.52), vec3(1.00, 0.94, 0.72), smoothstep(0.022, 0.034, ty)) * (1.18 + energy * 0.22);
-      warmWin *= (1.0 - passenger * 0.42);
-
-      // 在水中倒影里稍微柔化车窗，呈现梦幻水光晕染而不是生硬马赛克块！
-      if(isRefl){
-        vec3 reflCol = mix(bodyC * 0.82, warmWin * 0.86, smoothstep(0.014, 0.036, ty) * 0.62);
-        sky = mix(sky, reflCol, clamp(carBody + gangway, 0.0, 1.0) * 0.78);
-      } else {
-        vec3 finalCar = mix(bodyC, warmWin, winMask);
-        finalCar = mix(vec3(0.12, 0.10, 0.18), finalCar, carBody);
-        // 远景黄昏大气柔和轻雾包裹，避免生硬贴纸感
-        finalCar = mix(finalCar, vec3(0.78, 0.54, 0.58), 0.14);
-        sky = mix(sky, finalCar, clamp(carBody + gangway, 0.0, 1.0));
-      }
-    }
-
-    // 3) 车头正前方一盏温暖小巧的复古前照灯与柔和光锥
-    float headLamp = exp(-length(vec2(tx - halfLen, ty - 0.019) * vec2(38.0, 62.0)));
-    float headCone = smoothstep(-0.01, 0.14, tx - halfLen) * exp(-(tx - halfLen) * 9.0) * exp(-abs(ty - 0.017) * 55.0);
-    sky += vec3(1.00, 0.90, 0.62) * (headLamp * 0.90 + headCone * 0.34) * (1.0 + energy * 0.35);
-  }
-  return sky;
+float glow(float x) { return exp(-x*x); }
+float grain(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(.1099,.1261,.1379));
+  q += dot(q,q.zyx+33.33);
+  return fract((q.x+q.y)*q.z);
 }
 
-// 单槽位柔和圆环水波（支持 3 个重叠波纹同时自然扩散，连点零抽搐！）
-void addRipple(vec2 wpXZ, vec2 roXZ, vec4 wave, inout vec2 grad, inout float shimmer){
-  if(wave.w < 0.001) return;
-  vec2 center = vec2(roXZ.x + wave.x * 2.8, roXZ.y + 6.2 - wave.y * 2.4);
-  vec2 delta = wpXZ - center;
-  float d = length(delta);
-  float r = 0.25 + wave.z * 13.5;
-  float env = exp(-abs(d - r) * 1.15) * wave.w;
-  float w = sin((d - r) * 6.2) * env * 0.075;
-  grad += normalize(delta + vec2(1e-4)) * w;
-  shimmer += abs(w);
+// Each periodic tile has a two-texel gutter. Recover the packed fourth
+// component after sampling Flutter's premultiplied texture.
+vec4 waves(vec2 p, vec2 origin, float size) {
+  vec4 v = texture(uAtlas,(origin + fract(p)*size)/atlas);
+  return vec4(v.rgb / max(v.a,.5) - .5, (v.a-.502)/.49-.5);
 }
 
-void main(){
-  vec2 p = (vec2(FlutterFragCoord().x, uRes.y - FlutterFragCoord().y) - 0.5*uRes) / min(uRes.x, uRes.y);
+vec3 air(vec2 p) {
   float t = uTime;
+  float a = clamp((H-p.y)*.0018,0.,1.);
+  vec2 q = p;
+  vec2 eddy = waves(p*vec2(.00043,.00077)+vec2(.015,-.019)*t,vec2(2404.,1244.),32.).ba;
+  q.x -= sin(.032*t)*36.*(.35+smoothstep(.18,1.,a)) + a*3.8*sin(.197*t+p.y*.012);
+  q.y += a*(5.2*sin(.058*t)+2.25*sin(p.x*.013+.16*t));
+  q += a*eddy*6.3;
+  vec2 pos = (q+vec2(600.,80.))*vec2(.8,576./780.);
+  vec3 c = texture(uAtlas,clamp(pos,vec2(.5),vec2(2559.5,575.5))/atlas).rgb;
+  vec2 w = p+vec2(800.-132.*sin(t*.043)+uMouse.x*11.,20.+3.8*sin(t*.16+6.*a));
+  vec2 mist = clamp((w+eddy*5.)*(4./9.),vec2(.5),vec2(1599.5,319.5));
+  vec4 edge = texture(uAtlas,(vec2(0.,980.)+mist)/atlas)*smoothstep(0.,20.,w.y);
+  return c*(1.-edge.a)+edge.rgb;
+}
 
-  vec3 ro = vec3(uMouse.x * 0.42, 0.88 - uMouse.y * 0.18, uFlow * 0.65 - uScroll * 1.8);
-  vec3 rd = normalize(vec3(p.x, p.y - 0.04, 1.28));
-  float yaw = uMouse.x * 0.16;
-  float pitch = -uMouse.y * 0.11;
-  rd.yz = mat2(cos(pitch),-sin(pitch),sin(pitch),cos(pitch)) * rd.yz;
-  rd.xz = mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw)) * rd.xz;
+vec4 paintCar(vec2 uv, float z) {
+  vec4 nearCar = texture(uAtlas,(vec2(1600.,980.) + uv*.25)/atlas);
+  vec4 farCar = texture(uAtlas,(vec2(1600.,1304.) + uv*.10)/atlas);
+  return mix(nearCar,farCar,smoothstep(52.,135.,z*uLens.w*650./uRes.y));
+}
 
-  // 列车永不瞬移！沿无限地平线连续滑行（点击只通过 uFlow 顺滑轻加速！）
-  float trainX = mod(uFlow * 0.055 + 0.88, 2.2) - 1.10;
-  vec3 col = mirrorSky(rd, t, trainX, uEnergy, false);
-
-  // ── 浅水天空之镜 + 半淹木枕与双股钢轨 ──
-  float waterY = 0.0;
-  if(rd.y < -0.001){
-    float tw = (waterY - ro.y) / rd.y;
-    vec3 wp = ro + rd * tw;
-
-    vec2 ripGrad = vec2(0.0);
-    float ripShim = 0.0;
-    addRipple(wp.xz, ro.xz, uW0, ripGrad, ripShim);
-    addRipple(wp.xz, ro.xz, uW1, ripGrad, ripShim);
-    addRipple(wp.xz, ro.xz, uW2, ripGrad, ripShim);
-
-    float microW = (sin(wp.x * 3.2 + t * 0.8) * cos(wp.z * 2.5 - t * 0.6)) * 0.0055;
-    vec3 wn = normalize(vec3(microW + ripGrad.x, 1.0, microW * 1.2 + ripGrad.y));
-
-    vec3 refRd = reflect(rd, wn);
-    vec3 refSky = mirrorSky(refRd, t, trainX, uEnergy, true);
-
-    // 列车车窗在水面拖出的温柔垂直暖金光柱倒影
-    float trRefX = exp(-pow((rd.x - trainX) * 4.5, 2.0)) * smoothstep(-0.22, -0.002, rd.y);
-    refSky += vec3(1.00, 0.80, 0.48) * trRefX * (0.14 + 0.06 * sin(wp.z * 5.0 - t * 2.0));
-
-    float railDist = min(abs(wp.x - 0.56), abs(wp.x + 0.56));
-    float isRail = smoothstep(0.060, 0.022, railDist);
-    float sleeperZ = abs(fract(wp.z * 1.25) - 0.5);
-    float isSleeper = smoothstep(0.22, 0.13, sleeperZ) * smoothstep(0.95, 0.85, abs(wp.x));
-
-    vec3 subTrack = mix(refSky * 0.93, vec3(0.20, 0.17, 0.30), isSleeper * 0.54 * exp(-tw * 0.045));
-    vec3 railCol  = mix(vec3(0.32, 0.28, 0.44), vec3(0.98, 0.80, 0.68), 0.55);
-    col = mix(subTrack, railCol, isRail * 0.84 * exp(-tw * 0.026));
-    col += vec3(1.00, 0.93, 0.86) * min(ripShim, 0.22) * 3.2;
-
-    float fog = 1.0 - exp(-tw * 0.019);
-    col = mix(col, vec3(0.84, 0.58, 0.62), fog * 0.54);
+// Intersect the camera ray with the track and the end face in world space.
+// For a reflection, use the same train with the camera below sea level.
+vec4 route(vec2 p, bool mirror, float tail) {
+  float dist = p.x-265.;
+  if (dist<0.) return vec4(0.);
+  float trackH = H+dist*.029408;
+  float ry = mirror ? 2.*trackH-p.y : p.y;
+  vec2 rail = clamp(vec2(p.x-200.,ry-398.),vec2(.5),vec2(2399.5,403.5));
+  vec2 railUV = (vec2(0.,576.)+rail)/atlas;
+  vec4 a = texture(uAtlas,railUV);
+  // Only the thin overhead wires need a wider filter as the camera zooms out.
+  float offset = trackH-ry;
+  if (offset > .078*dist && offset < .166*dist && rail.y > 2.) {
+    vec2 dy = vec2(0.,min(1.5,330.*uLens.w/uRes.y)/atlas.y);
+    a = (a+texture(uAtlas,railUV+dy)+texture(uAtlas,railUV-dy))/3.;
   }
-
-  // ── 右侧沿铁道退远的半淹木电线杆与悬链电线（外移至 x=2.45，为中央列车留出干净呼吸舞台！）──
-  for(int i=0; i<7; i++){
-    float pz = floor(ro.z / 7.2 + 1.0 + float(i)) * 7.2;
-    float dz = pz - ro.z;
-    if(dz > 1.5 && dz < 54.0 && rd.z > 0.15){
-      vec3 pp = ro + rd * (dz / rd.z);
-      float px = pp.x - (2.45 + pp.y * 0.032);
-      float inPole = smoothstep(0.080, 0.040, abs(px)) * step(-0.05, pp.y) * step(pp.y, 3.65);
-      float inArm  = smoothstep(0.54, 0.47, abs(px)) * smoothstep(0.065, 0.026, abs(pp.y - 3.25));
-      float poleMask = max(inPole, inArm);
-      float refPole = smoothstep(0.086, 0.042, abs(pp.x - (2.45 - pp.y * 0.032))) * step(-3.65, pp.y) * step(pp.y, 0.0);
-      float fogP = exp(-dz * 0.035);
-      vec3 silCol = mix(vec3(0.68, 0.48, 0.58), vec3(0.15, 0.13, 0.24), fogP);
-      col = mix(col, silCol, poleMask * 0.88);
-      col = mix(col, silCol, refPole * 0.30);
+  if (dist<135. || ry<486. || tail>=260.) return a;
+  float z = (67900.-1920./D)/dist;
+  float meter = (z+1.5*B-tail)/D;
+  float rise = (mirror ? p.y-H : H-p.y)/focal;
+  float altitude = mirror ? -eye : eye;
+  float he = rise*z + altitude;
+  vec4 b = vec4(0.);
+  if (meter>0. && meter<79.6 && he>.12 && he<6.3) {
+    float cell = floor(meter*.05);
+    float m = meter-cell*20.;
+    vec2 uv = vec2(2024.-100.*m,630.-100.*he+640.*mod(cell,2.));
+    b = paintCar(uv,z);
+    float strip = glow((he-4.66)*16.);
+    float glass = glow((he-2.99)*2.65);
+    float shine = glow((m-10.-7.*sin(2.6*cell+uTime*.82))*.64);
+    b.rgb += vec3(.75,.83,1.)*b.a*shine*(.59*strip+.16*glass);
+    b.rgb += vec3(.18,.27,.31)*b.a*glass*glow((p.x-908.)/83.);
+  } else if (meter<=0. && tail>27.) {
+    z = (tail-D*B*67900./focal)/(D*D-D*B*(p.x-1000.)/focal);
+    float d = (z-tail)/B;
+    he = rise*z + altitude;
+    if (abs(d)<1.55 && he>.21 && he<5.17) {
+      b = paintCar(vec2(2214.+100.*d,630.-100.*he),z);
+      float r = length(vec2(abs(d)-1.06,he-2.43));
+      b.rgb += vec3(1.,.14,.02)*(.68*glow(3.7*r)+.67*glow(8.*r));
     }
   }
-  if(rd.x > 0.02 && rd.z > 0.12){
-    for(int w=0; w<2; w++){
-      float wx = w == 0 ? 2.86 : 2.18;
-      float tw = (wx - ro.x) / rd.x;
-      if(tw > 1.8 && tw < 48.0){
-        vec3 wp = ro + rd * tw;
-        float span = fract(wp.z / 7.2) - 0.5;
-        float wireY = 3.22 - (0.25 - span * span) * 1.15;
-        float wire = smoothstep(0.040, 0.014, abs(wp.y - wireY));
-        float fogW = exp(-tw * 0.045);
-        col = mix(col, vec3(0.18, 0.15, 0.28), wire * fogW * 0.62);
-      }
-    }
-  }
+  if (mirror) b.rgb *= .83;
+  b.rgb = mix(b.rgb,vec3(.61,.85,.95)*b.a,smoothstep(80.,347.,z)*.83);
+  b *= 1.-smoothstep(183.,260.,tail);
+  return a*(1.-b.a)+b;
+}
 
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+vec3 water(vec2 p,float tail) {
+  float t = uTime;
+  float h = p.y-H;
+  float s = clamp(h/345.,0.,1.);
+  vec2 pos = eye*vec2(p.x-1000.,focal)/(h+.4);
+  vec2 wind = vec2(.089,-.328)*t;
+  // Suppress high frequencies where many metres fall into one pixel.
+  vec2 fine = vec2(2204.,984.), mid = vec2(2204.,1244.), low = vec2(2336.,1244.);
+  vec4 n0 = waves((pos+wind)*.078,mid,128.)*smoothstep(7.,115.,h);
+  vec4 n1 = waves((pos+vec2(-.3,.22)*t)*.218,fine,256.)*smoothstep(30.,173.,h);
+  vec4 n2 = waves((pos+vec2(.063,-.17)*t)*.479+vec2(.032,.021)*n1.ba,mid,128.)*smoothstep(48.,193.,h);
+  vec4 n3 = waves((pos.yx+vec2(.126,-.069)*t)*.792+.05*n1.gb,low,64.)*smoothstep(69.,218.,h);
+  vec2 n = n0.rg+.62*n1.rg+.41*n2.rg+.36*n3.gr;
+  float chop = n.y+.29*n0.a+.19*n1.b;
+  vec2 g = p+vec2((9.+16.*s)*n.x+9.*(p.x/1000.-1.)*n.y,(6.+97.*pow(s,1.24))*chop);
+  vec2 imagePoint = mix(p,g,vec2(.62,.42+.12*s));
+  float floorAt = H+max(0.,imagePoint.x-265.)*.029408;
+  vec3 sky = air(vec2(g.x,min(H,H-(g.y-H)*1.14)));
+  vec3 tint = mix(vec3(.03,.48,.70),vec3(.018,.66,.74),smoothstep(.13,.97,s));
+  tint += vec3(.24,.22,.18)*glow((p.x-390.)*.0022);
+  vec3 c = mix(tint,sky,clamp(.77-.61*s+.46*chop,.10,.95));
+  c = mix(c,vec3(.028,.473,.686),.74*glow(h*.056));
+  c += vec3(.41,.37,.29)*(.17*n0.a+.16*n1.b+.106*n2.a+.39*n.y+.105*n3.a);
+  float below = smoothstep(floorAt-2.,floorAt+1.,p.y);
+  if (below>0.) {
+    vec4 ref = route(imagePoint,true,tail);
+    c = mix(c,ref.rgb+vec3(.017,.076,.102)*ref.a+c*(1.-ref.a),below*(.93-.35*s));
+  }
+  c *= 1.-.46*glow((p.y-floorAt-2.)/(3.+max(0.,p.x-265.)*.004))*smoothstep(290.,610.,p.x);
+  if (s>.48) {
+    float shoal = waves(pos*.108+vec2(.01,.08)*n1.ar,low,64.).b;
+    c += vec3(.124,.098,.063)*smoothstep(.48,1.12,s)*(.9+shoal+.27*n.y);
+    vec2 f = pos*.092+n0.br*.018+n1.gb*.009+wind*.025;
+    float l0 = waves(f,mid,128.).r;
+    float l1 = waves(f+.015*n3.rg+.006*n2.rg,mid,128.).r;
+    c += vec3(.22,.17,.14)*smoothstep(.52,1.,s)*glow((.5*(l0+l1)-.03)*16.);
+  }
+  float pr = glow((p.x-391.)/(177.+209.*s));
+  float sun = glow(length(n-vec2(-.117-.11*s,.16+s*.11))*14.);
+  c += .41*sun*pr;
+  float surf = glow((p.y-floorAt-4.)/(1.1+.0025*max(0.,p.x-265.)))*smoothstep(585.,1615.,p.x);
+  c += vec3(1.,1.,.96)*surf*smoothstep(-.13,.35,n2.y+2.44*n1.a+n0.a)*.6;
+  float crest = 1.-smoothstep(.01,.118,length(n-vec2(-.25-.2*s,.24+s*.17)));
+  float glint = glow((p.x-371.)/(226.+280.*s));
+  return c+vec3(1.,1.,.98)*(crest*glint*1.95+.08*glint*(.8+n.x));
+}
+
+void main() {
+  vec2 uv = FlutterFragCoord().xy/uRes;
+  vec2 p = (uLens.xy+(uv-.5)*uLens.zw)*vec2(2000.,1000.);
+  float z = mod(100.3+uTime*D*2.24,213.)-46.;
+  float a = max(0.,z-96.);
+  float tail = z+.019*a*a;
+  vec3 c;
+  if (p.y<H) c = air(p);
+  else c = water(p,tail);
+  if (p.y>398. && p.y<800.) {
+    vec4 r = route(p,false,tail);
+    c = c*(1.-r.a)+r.rgb;
+  }
+  float shine = glow(length((p-vec2(139.,280.))/vec2(610.,724.)));
+  c = mix(c,vec3(.95,1.,1.),.072*shine);
+  c += vec3(.011,.008,.008)*glow((p.x-316.)*.004);
+  // Keep the sunlit folds legible through the shared bloom pass.
+  c -= .22*max(c-.79,vec3(0.));
+  c += .013*(grain(FlutterFragCoord().xy)-.5);
+  fragColor = vec4(clamp(c,0.,1.),1.);
 }

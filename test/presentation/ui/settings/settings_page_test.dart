@@ -108,6 +108,23 @@ void main() {
     expect(find.byKey(const Key('switch-intervalLimit')), findsNothing);
   });
 
+  testWidgets('高清背景开关可搜索、保存和恢复默认值', (t) async {
+    final rec = await pumpSettings(t, page: SettingsPageId.canvas);
+    const key = Key('channel-hd');
+    expect(t.widget<SettingsSwitch>(find.byKey(key)).value, isTrue);
+    await tap(t, 'channel-hd');
+    expect(rec.channel!.highDefinition, isFalse);
+    final row = t.widget<SettingsRow>(
+      find.ancestor(of: find.byKey(key), matching: find.byType(SettingsRow)),
+    );
+    expect(row.modified, isTrue);
+    row.onReset!();
+    await t.pumpAndSettle();
+    expect(rec.channel!.highDefinition, isTrue);
+    await pumpSettings(t, initialQuery: '高清背景');
+    expect(find.byKey(key), findsOneWidget);
+  });
+
   testWidgets('简洁查看器分组默认关闭，可设置且可搜索', (t) async {
     final rec = await pumpSettings(t, page: SettingsPageId.canvas);
     expect(

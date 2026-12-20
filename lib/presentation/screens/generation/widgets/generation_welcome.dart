@@ -6,6 +6,7 @@ import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import '../../../providers/canvas_channel_provider.dart';
 import '../../../providers/tips_provider.dart';
 import '../../../ui/channel/channel_contract.dart';
+import '../../../ui/channel/channel_geometry.dart';
 import '../../../ui/channel/channel_layer.dart';
 import '../../../widgets/branding/brand_entry_scene.dart';
 import '../../../widgets/common/tip_welcome.dart';
@@ -17,7 +18,7 @@ class GenerationWelcome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!ChannelHostBackdropScope.activeOf(context)) {
-      return _buildWelcome(backdropActive: false);
+      return _buildWelcome(TipBackdrop.none);
     }
     return const _BackdropAwareGenerationWelcome();
   }
@@ -28,17 +29,34 @@ class _BackdropAwareGenerationWelcome extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final active = ref.watch(
-      canvasChannelNotifierProvider.select((s) => s.mode != ChannelMode.off),
+    final backdrop = ref.watch(
+      canvasChannelNotifierProvider.select((s) {
+        if (s.mode == ChannelMode.off) return TipBackdrop.none;
+        if (s.level == ChannelLevel.soft) return TipBackdrop.themed;
+        return switch (ChannelEnv.of(s).activeTheme) {
+          ChannelTheme.level0 ||
+          ChannelTheme.searail ||
+          ChannelTheme.lanterndrift ||
+          ChannelTheme.nuclearWinter ||
+          ChannelTheme.brutalistDam ||
+          ChannelTheme.hangingCity ||
+          ChannelTheme.oneillColony ||
+          ChannelTheme.whiteFoundry ||
+          ChannelTheme.tideBells ||
+          ChannelTheme.leviathanWall ||
+          ChannelTheme.districtZero => TipBackdrop.mixed,
+          _ => TipBackdrop.themed,
+        };
+      }),
     );
-    return _buildWelcome(backdropActive: active);
+    return _buildWelcome(backdrop);
   }
 }
 
-Widget _buildWelcome({required bool backdropActive}) => TipWelcome(
+Widget _buildWelcome(TipBackdrop backdrop) => TipWelcome(
   surface: TipSurface.studio,
   logoAspectRatio: 1111 / 547,
   logoWidthFor: (column) => math.min(300, column * .8),
   logoBuilder: (width) => BrandLogo(width: width),
-  backdropActive: backdropActive,
+  backdrop: backdrop,
 );

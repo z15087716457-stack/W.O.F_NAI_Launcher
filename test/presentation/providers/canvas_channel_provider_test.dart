@@ -39,6 +39,31 @@ void main() {
   setUpAll(AppLoggerTestIsolation.setUp);
   tearDownAll(AppLoggerTestIsolation.tearDown);
 
+  test('existing channels default to HD without changing the shot', () async {
+    for (final old in [null, 'false', 0, true, false]) {
+      final storage = MemoryDraftSettings();
+      await storage.setSetting(
+        StorageKeys.canvasChannelPreferences,
+        jsonEncode({
+          'version': 8,
+          'mode': 'fixed',
+          'fixed': 'lanterndrift',
+          'altView': true,
+          'motion': false,
+          if (old != null) 'highDefinition': old,
+        }),
+      );
+      final container = _container(storage, 2);
+      final ch = container.read(canvasChannelNotifierProvider);
+      expect(ch.fixed, ChannelTheme.lanterndrift);
+      expect(ch.mode, ChannelMode.fixed);
+      expect(ch.altView, isTrue);
+      expect(ch.motion, isFalse);
+      expect(ch.highDefinition, old != false);
+      container.dispose();
+    }
+  });
+
   test(
     'real isolated storage survives restart; only the seed changes',
     () async {
@@ -57,12 +82,18 @@ void main() {
           .read(canvasChannelNotifierProvider)
           .copyWith(
             mode: ChannelMode.fixed,
-            fixed: ChannelTheme.sunkenMegacity,
-            pool: {ChannelTheme.sunkenMegacity, ChannelTheme.oneillColony},
+            fixed: ChannelTheme.tidalAtrium,
+            pool: {
+              ChannelTheme.tidalAtrium,
+              ChannelTheme.oneillColony,
+              ChannelTheme.hangingCity,
+              ChannelTheme.districtZero,
+            },
             level: ChannelLevel.standard,
             sideTransparency: 0.25,
             ruler: false,
             motion: false,
+            highDefinition: false,
             altView: true,
             seed: 999,
           );
@@ -71,9 +102,10 @@ void main() {
       final saved =
           jsonDecode(box.get(StorageKeys.canvasChannelPreferences) as String)
               as Map;
-      expect(saved['version'], 5);
+      expect(saved['version'], 8);
       expect(saved['sideTransparency'], 0.25);
       expect(saved['altView'], isTrue);
+      expect(saved['highDefinition'], isFalse);
       expect(saved.containsKey('seed'), isFalse);
       expect(box.get('unrelated'), 'preserved');
       first.dispose();
@@ -98,7 +130,7 @@ void main() {
     'launch-once random persists lastRandomTheme and avoids repeating next launch',
     () async {
       final storage = MemoryDraftSettings();
-      const pool = {ChannelTheme.oneillColony, ChannelTheme.sunkenMegacity};
+      const pool = {ChannelTheme.oneillColony, ChannelTheme.tidalAtrium};
       final first = _container(storage, 42);
       addTearDown(first.dispose);
       await first
@@ -135,6 +167,263 @@ void main() {
       expect(thirdActive, firstActive);
     },
   );
+
+  const retired = [
+    'fogbound',
+    'conservatory',
+    'analog0333',
+    'eldritchgaze',
+    'moonmeadow',
+    'sunkenMegacity',
+  ];
+
+  for (final name in [...retired, 'sunken_megacity']) {
+    test(
+      'retired $name falls back to the pool without losing user settings',
+      () async {
+        final storage = MemoryDraftSettings();
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 5,
+          'mode': 'fixed',
+          'fixed': name,
+          'pool': [name, 'nuclearWinter'],
+          'lastRandomTheme': name,
+          'motion': false,
+          'ruler': false,
+          'sideTransparency': .29,
+        });
+        final container = _container(storage, 19);
+        addTearDown(container.dispose);
+        final restored = container.read(canvasChannelNotifierProvider);
+        expect(
+          restored,
+          const ChannelSettings(
+            mode: ChannelMode.fixed,
+            fixed: ChannelTheme.tidalAtrium,
+            pool: {ChannelTheme.nuclearWinter, ChannelTheme.tidalAtrium},
+            seed: 19,
+            motion: false,
+            ruler: false,
+            sideTransparency: .29,
+          ),
+        );
+        await container
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(restored);
+        final saved =
+            jsonDecode(
+                  storage.values[StorageKeys.canvasChannelPreferences]
+                      as String,
+                )
+                as Map;
+        expect(saved['fixed'], 'tidalAtrium');
+        expect(saved['pool'], ['nuclearWinter', 'tidalAtrium']);
+        expect(saved.containsKey('lastRandomTheme'), isFalse);
+      },
+    );
+  }
+
+  test(
+    'custom choices survive retirement and previous select-all follows the catalog',
+    () {
+      final old = ChannelTheme.values.where(
+        (t) =>
+            t != ChannelTheme.tidalAtrium &&
+            t != ChannelTheme.hangingCity &&
+            t != ChannelTheme.districtZero &&
+            t != ChannelTheme.whiteFoundry &&
+            t != ChannelTheme.tideBells,
+      );
+      for (final all in [true, false]) {
+        final storage = MemoryDraftSettings();
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 5,
+          'mode': 'off',
+          'fixed': 'oneill_colony',
+          'pool': all
+              ? [...old.map((t) => t.name), ...retired]
+              : ['searail', 'fogbound', 'strata'],
+        });
+        final container = _container(storage, 14);
+        addTearDown(container.dispose);
+        final state = container.read(canvasChannelNotifierProvider);
+        expect(state.mode, ChannelMode.off);
+        expect(state.fixed, ChannelTheme.oneillColony);
+        expect(
+          state.pool,
+          all
+              ? ChannelSettings.allThemes
+              : {ChannelTheme.searail, ChannelTheme.strata},
+        );
+      }
+    },
+  );
+
+  test('only a previous select-all gains District Zero on upgrade', () async {
+    final storage = MemoryDraftSettings();
+    final previous = {...ChannelSettings.allThemes}
+      ..remove(ChannelTheme.districtZero)
+      ..remove(ChannelTheme.whiteFoundry)
+      ..remove(ChannelTheme.tideBells);
+    storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+      'version': 5,
+      'mode': 'fixed',
+      'fixed': 'hangingCity',
+      'pool': previous.map((t) => t.name).toList(),
+    });
+    final initial = _container(storage, 12);
+    addTearDown(initial.dispose);
+    final restored = initial.read(canvasChannelNotifierProvider);
+    expect(restored.mode, ChannelMode.fixed);
+    expect(restored.fixed, ChannelTheme.hangingCity);
+    expect(restored.pool, ChannelSettings.allThemes);
+
+    // Restore a previous custom selection while using a newer fixed theme.
+    await initial
+        .read(canvasChannelNotifierProvider.notifier)
+        .set(
+          restored.copyWith(fixed: ChannelTheme.districtZero, pool: previous),
+        );
+    final restart = _container(storage, 13);
+    addTearDown(restart.dispose);
+    final saved = restart.read(canvasChannelNotifierProvider);
+    expect(saved.pool, previous);
+    expect(saved.fixed, ChannelTheme.districtZero);
+  });
+
+  test(
+    'v7 adds Tide Bells only for select-all and keeps an explicit v8 exclusion',
+    () async {
+      final v7 = {...ChannelSettings.allThemes}..remove(ChannelTheme.tideBells);
+      expect(v7.length, 17);
+      for (final all in [true, false]) {
+        final storage = MemoryDraftSettings();
+        final previous = {...v7};
+        if (!all) previous.remove(ChannelTheme.whiteFoundry);
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 7,
+          'mode': 'random',
+          'pool': previous.map((t) => t.name).toList(),
+          'lastRandomTheme': 'searail',
+        });
+        final first = _container(storage, 15);
+        addTearDown(first.dispose);
+        final state = first.read(canvasChannelNotifierProvider);
+        expect(state.pool, all ? ChannelSettings.allThemes : previous);
+        expect(ChannelEnv.of(state).activeTheme, isNot(ChannelTheme.searail));
+        await first
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(
+              state.copyWith(
+                mode: ChannelMode.fixed,
+                fixed: ChannelTheme.tideBells,
+                pool: previous,
+                altView: true,
+                motion: false,
+              ),
+            );
+        final second = _container(storage, 16);
+        addTearDown(second.dispose);
+        final saved = second.read(canvasChannelNotifierProvider);
+        expect(saved.fixed, ChannelTheme.tideBells);
+        expect(saved.mode, ChannelMode.fixed);
+        expect(saved.pool, previous);
+        expect(saved.altView, isTrue);
+        expect(saved.motion, isFalse);
+      }
+    },
+  );
+
+  test(
+    'v6 select-all gains White Foundry and explicit exclusions survive',
+    () async {
+      final previous = {...ChannelSettings.allThemes}
+        ..remove(ChannelTheme.whiteFoundry)
+        ..remove(ChannelTheme.tideBells);
+      for (final all in [true, false]) {
+        final choice = {...previous};
+        if (!all) choice.remove(ChannelTheme.districtZero);
+        final storage = MemoryDraftSettings();
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 6,
+          'mode': 'fixed',
+          'fixed': 'oneillColony',
+          'pool': choice.map((t) => t.name).toList(),
+        });
+        final initial = _container(storage, 12);
+        addTearDown(initial.dispose);
+        final state = initial.read(canvasChannelNotifierProvider);
+        expect(state.pool, all ? ChannelSettings.allThemes : choice);
+
+        await initial
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(
+              state.copyWith(
+                fixed: ChannelTheme.whiteFoundry,
+                pool: previous,
+                altView: true,
+                motion: false,
+              ),
+            );
+        final restart = _container(storage, 13);
+        addTearDown(restart.dispose);
+        final saved = restart.read(canvasChannelNotifierProvider);
+        expect(saved.pool, previous);
+        expect(saved.fixed, ChannelTheme.whiteFoundry);
+        expect(saved.altView, isTrue);
+        expect(saved.motion, isFalse);
+      }
+    },
+  );
+
+  for (final theme in [
+    ChannelTheme.lanterndrift,
+    ChannelTheme.nuclearWinter,
+    ChannelTheme.level0,
+    ChannelTheme.brutalistDam,
+  ]) {
+    test(
+      '${theme.name} keeps the legacy selection and persists the second view',
+      () async {
+        final storage = MemoryDraftSettings();
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 7,
+          'mode': 'fixed',
+          'fixed': theme.name,
+          'pool': [theme.name, 'searail'],
+        });
+        final first = _container(storage, 7);
+        addTearDown(first.dispose);
+        final state = first.read(canvasChannelNotifierProvider);
+        expect(state.fixed, theme);
+        expect(state.altView, isFalse);
+        await first
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(state.copyWith(altView: true));
+        final restart = _container(storage, 17);
+        addTearDown(restart.dispose);
+        final saved = restart.read(canvasChannelNotifierProvider);
+        expect(saved.fixed, theme);
+        expect(saved.altView, isTrue);
+        expect(saved.pool, {theme, ChannelTheme.searail});
+      },
+    );
+  }
+
+  test('hanging city is restored without changing a custom pool', () {
+    final storage = MemoryDraftSettings();
+    storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+      'version': 5,
+      'mode': 'fixed',
+      'fixed': 'hanging_city',
+      'pool': ['hangingCity', 'tidalAtrium'],
+    });
+    final container = _container(storage, 3);
+    addTearDown(container.dispose);
+    final state = container.read(canvasChannelNotifierProvider);
+    expect(state.fixed, ChannelTheme.hangingCity);
+    expect(state.pool, {ChannelTheme.hangingCity, ChannelTheme.tidalAtrium});
+  });
 
   for (final raw in <Object?>[
     null,
@@ -215,7 +504,7 @@ void main() {
       ),
     );
 
-    // v3 → v4 keeps user's fixed & selected ASCII themes, adds all 14 new GPU worlds to pool,
+    // v3 → v4 keeps user's fixed & selected ASCII themes, adds all GPU worlds to pool,
     // and prefers drawing a brand-new GPU world on the first v4 upgrade launch!
     storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
       'version': 3,

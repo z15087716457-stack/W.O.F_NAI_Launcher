@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../providers/tips_provider.dart';
 
+/// 提示文字下方的场景。mixed 对应横跨明暗交界的文字。
+enum TipBackdrop { none, themed, dark, mixed }
+
 /// 空状态欢迎页：品牌 Logo + 一条小贴士，每次露面取下一条，停留期间不换。
 ///
 /// Logo 的大小和位置不随文字长短变化：短句时与旧版居中位置一致，
@@ -17,7 +20,7 @@ class TipWelcome extends ConsumerStatefulWidget {
     required this.logoAspectRatio,
     required this.logoWidthFor,
     required this.logoBuilder,
-    this.backdropActive = false,
+    this.backdrop = TipBackdrop.none,
   });
 
   final TipSurface surface;
@@ -30,8 +33,7 @@ class TipWelcome extends ConsumerStatefulWidget {
 
   final Widget Function(double width) logoBuilder;
 
-  /// 画布背后开启了动态视觉通道背景时，为提示小字提供无框高对比字色与柔和文字阴影。
-  final bool backdropActive;
+  final TipBackdrop backdrop;
 
   @override
   ConsumerState<TipWelcome> createState() => _TipWelcomeState();
@@ -44,10 +46,14 @@ class _TipWelcomeState extends ConsumerState<TipWelcome> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
+    final mixed = widget.backdrop == TipBackdrop.mixed;
+    final dark =
+        mixed ||
+        widget.backdrop == TipBackdrop.dark ||
+        theme.brightness == Brightness.dark;
     final highContrast = MediaQuery.highContrastOf(context);
     final l10n = context.l10n;
-    final hasBackdrop = widget.backdropActive;
+    final hasBackdrop = widget.backdrop != TipBackdrop.none;
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = math.max(0.0, constraints.maxWidth - 48);
@@ -76,8 +82,20 @@ class _TipWelcomeState extends ConsumerState<TipWelcome> {
                       alpha: highContrast ? .98 : .88,
                     ))
             : scheme.onSurface.withValues(alpha: .48);
+        // A close shadow keeps small strokes legible over the lobby light
+        // when a short window places the tip across the roofline.
         final shadows = !hasBackdrop
             ? null
+            : mixed
+            ? const [
+                Shadow(color: Color(0xFF05090B), blurRadius: 1.7),
+                Shadow(
+                  color: Color(0xED05090B),
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+                Shadow(color: Color(0xBB040814), blurRadius: 13),
+              ]
             : dark
             ? const [
                 Shadow(

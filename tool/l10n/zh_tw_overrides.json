@@ -1,4 +1,7 @@
 {
+  "channel_hd": "高畫質背景",
+  "channel_hdSub": "提升動態場景的清晰度。關閉可降低顯示卡負載。",
+  "channel_descTideBells": "潮汐鐘俯瞰層層瀑布，貢多拉划過花港。點選畫布，鐘面與港燈亮起，海鷗成群飛向遠海。",
   "updateMacReveal": "在 Finder 中顯示",
   "updateMacReplaceHint": "結束目前的應用程式後，在 Finder 中將新版拖到原位置完成取代。"
 }

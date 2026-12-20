@@ -17870,18 +17870,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channel_themeLevel0 => '后室黄廊';
 
   @override
-  String get channel_themeFogbound => '雾海灯塔';
-
-  @override
-  String get channel_themeConservatory => '静滞温室';
-
-  @override
-  String get channel_themeAnalog0333 => '03:33广播';
-
-  @override
-  String get channel_themeEldritchgaze => '克苏鲁凝视';
-
-  @override
   String get channel_themeLeviathanWall => '隐雾利维坦';
 
   @override
@@ -17889,9 +17877,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get channel_themeLanterndrift => '浮灯古城';
-
-  @override
-  String get channel_themeMoonmeadow => '巨月草原';
 
   @override
   String get channel_themeNuclearWinter => '核冬荒原';
@@ -17906,60 +17891,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channel_themeOneillColony => '奥尼尔殖民地';
 
   @override
-  String get channel_themeSunkenMegacity => '水淹废都';
+  String get channel_themeTidalAtrium => '无垠泳池';
 
   @override
-  String get channel_descLevel0 => '潮湿淡黄壁纸迷宫与嗡鸣荧光灯，鼠标手电扫向远角微影瞬间消散，点击触发断电闪断';
+  String get channel_themeHangingCity => '悬城 · 垂天';
 
   @override
-  String get channel_descFogbound => '浓雾荒海中缓缓旋转的暖黄灯塔光束，短暂照出雾里倾斜搁浅巨轮，点击发射绯红信号弹';
+  String get channel_themeDistrictZero => '零号街区';
 
   @override
-  String get channel_descConservatory =>
-      '荒废维多利亚铁艺玻璃拱顶温室，斜阳穿过碎窗切出暖金光柱与浮尘，点击吹起漫天微光';
+  String get channel_themeWhiteFoundry => '白色工业海';
 
   @override
-  String get channel_descAnalog0333 =>
-      '停播检验图与雪花底噪间渗出月夜远山与红色信号塔，点击触发 03:33 深夜信号劫持';
+  String get channel_descLevel0 => '空办公室里只有一把红椅。点击断电，等灯亮起来再找找它。';
 
   @override
-  String get channel_descEldritchgaze =>
-      '沉没拉莱耶玄武岩巨门与蠕动触须深处，古老邪神竖瞳锁定目光，点击触发诡异眨眼与扭曲';
+  String get channel_descLeviathanWall => '船灯在冷海上起伏。雾中，巨兽的长须垂入水下，鳃缝透出忽明忽暗的红光。';
 
   @override
-  String get channel_descLeviathanWall =>
-      '断崖铁塔外无边黑海深处，永不显露全貌的庞然暗影无声滑过，点击发射低频声呐扫描';
-
-  @override
-  String get channel_descSearail => '黄昏镜面浅海映着巨云天穹，复古海原电车踏着水花驶过天际，点击在浅海叠起多层涟漪';
+  String get channel_descSearail => '晴空线的蓝白电车驶向海天交界处。海鸥掠过，车窗的倒影随波轻轻晃动。';
 
   @override
   String get channel_descLanterndrift =>
-      '深蓝雨夜飞檐古城上空，暖金孔明灯自雾谷缓缓升入繁星夜空，点击放飞成片升空明灯';
+      '长夜未央。孔明灯从云海升起，雨夜长廊里，纱灯映在湿润的木地板上。点击放飞一簇灯。';
 
   @override
-  String get channel_descMoonmeadow =>
-      '地平线悬着硕大失真的银白巨月，夜风拂过孤树山丘与无尽草海，点击叠出月光风涌与流萤';
-
-  @override
-  String get channel_descNuclearWinter =>
-      '铅灰冻雪淹没破败苏式板楼大道，断桥外冷却塔与孤红灯在灰雾中隐现，点击卷起冻灰暴雪';
+  String get channel_descNuclearWinter => '第十七层。窗外雪漫屋顶，窗内茶还热着。点击唤起暴风雪。';
 
   @override
   String get channel_descSubterraneanCistern =>
       '无尽延伸的清水混凝土巨柱浸在黑镜浅水中，冷白天井倾泻静谧光柱，点击荡开深邃水纹';
 
   @override
-  String get channel_descBrutalistDam =>
-      '立于高峡观景台斜望万丈粗野巨坝，深嵌泄洪闸口白瀑轰落雾渊，点击触发泄洪涌浪脉冲';
+  String get channel_descBrutalistDam => '列车驶过云海，坝下水雾漫上观测站。点击泄洪。';
 
   @override
   String get channel_descOneillColony =>
-      '径向朝内倒悬的巨型圆筒都市与阳光大气透视，抬头可见中轴环与浮云，点击唤起高空天光波纹';
+      '白昼，列车驶过展望台，河流沿着内壁弯向天空。入夜，仰望穹顶，云间亮起中轴港的航灯。';
 
   @override
-  String get channel_descSunkenMegacity =>
-      '精绘 260p 像素高空斜俯瞰水淹粗野巨城：湛蓝河道、深松绿林、残破摩天塔与穹瀑，点击撒落云隙天光并惊起白鸟';
+  String get channel_descTidalAtrium => '密闭巨厅里的无垠泳池，冷白顶灯映在水面，青色浅滩陡然坠入深蓝。';
+
+  @override
+  String get channel_descHangingCity => '输电塔一路伸向血肉双城。云从楼群间穿过，雨水沿着垂丝向上爬。';
+
+  @override
+  String get channel_descDistrictZero => '细雨穿过空中连廊，暖光沿着高窗掠过，门厅的白光倒映在湿漉漉的石板上。';
+
+  @override
+  String get channel_descWhiteFoundry => '白鳍穿过云层。无窗的工厂里，吊架运着沿江线的车窗，玻璃映出一缕浅紫。';
 
   @override
   String get channel_groupWorlds => '实时世界';
@@ -17971,13 +17951,50 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channel_viewOverlook => '视角：展望台（点击切仰望穹顶）';
 
   @override
+  String get channel_viewSnowline => '雪线之上（切换到最后的供暖）';
+
+  @override
+  String get channel_viewLastWarmth => '最后的供暖（切换到雪线之上）';
+
+  @override
+  String get channel_viewLevelZero => '零号层（切换到无底中庭）';
+
+  @override
+  String get channel_viewBottomlessAtrium => '无底中庭（切换到零号层）';
+
+  @override
+  String get channel_viewAboveDam => '天河之上（切换到天河之下）';
+
+  @override
+  String get channel_viewBelowDam => '天河之下（切换到天河之上）';
+
+  @override
+  String get channel_viewCityLights => '万家灯火（切换到雨夜长廊）';
+
+  @override
+  String get channel_viewRainGallery => '雨夜长廊（切换到万家灯火）';
+
+  @override
+  String get channel_viewOpenSea => '白色工业海（切换到无人规格）';
+
+  @override
   String get channel_viewZenith => '视角：仰望穹顶（点击切回展望台）';
 
   @override
-  String get channel_viewCruise => '模式：航拍缓巡（点击切悬停）';
+  String get channel_themeTideBells => '千瀑水都';
 
   @override
-  String get channel_viewHover => '模式：悬停定格（点击切航拍缓巡）';
+  String get channel_descTideBells =>
+      '潮汐钟俯瞰层层瀑布，贡多拉划过花港。点击画布，钟面与港灯亮起，海鸥成群飞向远海。';
+
+  @override
+  String get channel_viewSkyGate => '云上水门（切换到花港长廊）';
+
+  @override
+  String get channel_viewFlowerQuay => '花港长廊（切换到云上水门）';
+
+  @override
+  String get channel_viewUnmanned => '无人规格（切换到白色工业海）';
 
   @override
   String get channel_themePelagic => '深海浮游';
@@ -18047,6 +18064,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get channel_levelStrong => '浓';
+
+  @override
+  String get channel_hd => '高清背景';
+
+  @override
+  String get channel_hdSub => '提高动态场景清晰度。关闭可降低显卡负载。';
 
   @override
   String get channel_motion => '空闲微动';
@@ -43838,18 +43861,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get channel_themeLevel0 => '後室黃廊';
 
   @override
-  String get channel_themeFogbound => '霧海燈塔';
-
-  @override
-  String get channel_themeConservatory => '靜滯溫室';
-
-  @override
-  String get channel_themeAnalog0333 => '03:33廣播';
-
-  @override
-  String get channel_themeEldritchgaze => '克蘇魯凝視';
-
-  @override
   String get channel_themeLeviathanWall => '隱霧利維坦';
 
   @override
@@ -43857,9 +43868,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get channel_themeLanterndrift => '浮燈古城';
-
-  @override
-  String get channel_themeMoonmeadow => '巨月草原';
 
   @override
   String get channel_themeNuclearWinter => '核冬荒原';
@@ -43874,60 +43882,55 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get channel_themeOneillColony => '奧尼爾殖民地';
 
   @override
-  String get channel_themeSunkenMegacity => '水淹廢都';
+  String get channel_themeTidalAtrium => '無垠泳池';
 
   @override
-  String get channel_descLevel0 => '潮溼淡黃桌布迷宮與嗡鳴熒光燈，滑鼠手電掃向遠角微影瞬間消散，點選觸發斷電閃斷';
+  String get channel_themeHangingCity => '懸城 · 垂天';
 
   @override
-  String get channel_descFogbound => '濃霧荒海中緩緩旋轉的暖黃燈塔光束，短暫照出霧裡傾斜擱淺巨輪，點擊發射緋紅訊號彈';
+  String get channel_themeDistrictZero => '零號街區';
 
   @override
-  String get channel_descConservatory =>
-      '荒廢維多利亞鐵藝玻璃拱頂溫室，斜陽穿過碎窗切出暖金光柱與浮塵，點選吹起漫天微光';
+  String get channel_themeWhiteFoundry => '白色工業海';
 
   @override
-  String get channel_descAnalog0333 =>
-      '停播檢驗圖與雪花底噪間滲出月夜遠山與紅色訊號塔，點選觸發 03:33 深夜訊號劫持';
+  String get channel_descLevel0 => '空辦公室裡只有一把紅椅。點選斷電，等燈亮起來再找找它。';
 
   @override
-  String get channel_descEldritchgaze =>
-      '沉沒拉萊耶玄武岩巨門與蠕動觸鬚深處，古老邪神豎瞳鎖定目光，點選觸發詭異眨眼與扭曲';
+  String get channel_descLeviathanWall => '船燈在冷海上起伏。霧中，巨獸的長鬚垂入水下，鰓縫透出忽明忽暗的紅光。';
 
   @override
-  String get channel_descLeviathanWall =>
-      '斷崖鐵塔外無邊黑海深處，永不顯露全貌的龐然暗影無聲滑過，點擊發射低頻聲吶掃描';
-
-  @override
-  String get channel_descSearail => '黃昏鏡面淺海映著巨雲天穹，復古海原電車踏著水花駛過天際，點選在淺海疊起多層漣漪';
+  String get channel_descSearail => '晴空線的藍白電車駛向海天交界處。海鷗掠過，車窗的倒影隨波輕輕晃動。';
 
   @override
   String get channel_descLanterndrift =>
-      '深藍雨夜飛簷古城上空，暖金孔明燈自霧谷緩緩升入繁星夜空，點選放飛成片升空明燈';
+      '長夜未央。孔明燈從雲海升起，雨夜長廊裡，紗燈映在溼潤的木地板上。點選放飛一簇燈。';
 
   @override
-  String get channel_descMoonmeadow =>
-      '地平線懸著碩大失真的銀白巨月，夜風拂過孤樹山丘與無盡草海，點選疊出月光風湧與流螢';
-
-  @override
-  String get channel_descNuclearWinter =>
-      '鉛灰凍雪淹沒破敗蘇式板樓大道，斷橋外冷卻塔與孤紅燈在灰霧中隱現，點選捲起凍灰暴雪';
+  String get channel_descNuclearWinter => '第十七層。窗外雪漫屋頂，窗內茶還熱著。點選喚起暴風雪。';
 
   @override
   String get channel_descSubterraneanCistern =>
       '無盡延伸的清水混凝土巨柱浸在黑鏡淺水中，冷白天井傾瀉靜謐光柱，點選盪開深邃水紋';
 
   @override
-  String get channel_descBrutalistDam =>
-      '立於高峽觀景臺斜望萬丈粗野巨壩，深嵌洩洪閘口白瀑轟落霧淵，點選觸發洩洪湧浪脈衝';
+  String get channel_descBrutalistDam => '列車駛過雲海，壩下水霧漫上觀測站。點選洩洪。';
 
   @override
   String get channel_descOneillColony =>
-      '徑向朝內倒懸的巨型圓筒都市與陽光大氣透視，抬頭可見中軸環與浮雲，點選喚起高空天光波紋';
+      '白晝，列車駛過展望臺，河流沿著內壁彎向天空。入夜，仰望穹頂，雲間亮起中軸港的航燈。';
 
   @override
-  String get channel_descSunkenMegacity =>
-      '精繪 260p 像素高空斜俯瞰水淹粗野巨城：湛藍河道、深松綠林、殘破摩天塔與穹瀑，點選撒落雲隙天光並驚起白鳥';
+  String get channel_descTidalAtrium => '密閉巨廳裡的無垠泳池，冷白頂燈映在水面，青色淺灘陡然墜入深藍。';
+
+  @override
+  String get channel_descHangingCity => '輸電塔一路伸向血肉雙城。雲從樓群間穿過，雨水沿著垂絲向上爬。';
+
+  @override
+  String get channel_descDistrictZero => '細雨穿過空中連廊，暖光沿著高窗掠過，門廳的白光倒映在溼漉漉的石板上。';
+
+  @override
+  String get channel_descWhiteFoundry => '白鰭穿過雲層。無窗的工廠裡，吊架運著沿江線的車窗，玻璃映出一縷淺紫。';
 
   @override
   String get channel_groupWorlds => '即時世界';
@@ -43939,13 +43942,50 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get channel_viewOverlook => '視角：展望臺（點選切仰望穹頂）';
 
   @override
+  String get channel_viewSnowline => '雪線之上（切換到最後的供暖）';
+
+  @override
+  String get channel_viewLastWarmth => '最後的供暖（切換到雪線之上）';
+
+  @override
+  String get channel_viewLevelZero => '零號層（切換到無底中庭）';
+
+  @override
+  String get channel_viewBottomlessAtrium => '無底中庭（切換到零號層）';
+
+  @override
+  String get channel_viewAboveDam => '天河之上（切換到天河之下）';
+
+  @override
+  String get channel_viewBelowDam => '天河之下（切換到天河之上）';
+
+  @override
+  String get channel_viewCityLights => '萬家燈火（切換到雨夜長廊）';
+
+  @override
+  String get channel_viewRainGallery => '雨夜長廊（切換到萬家燈火）';
+
+  @override
+  String get channel_viewOpenSea => '白色工業海（切換到無人規格）';
+
+  @override
   String get channel_viewZenith => '視角：仰望穹頂（點選切回展望臺）';
 
   @override
-  String get channel_viewCruise => '模式：航拍緩巡（點選切懸停）';
+  String get channel_themeTideBells => '千瀑水都';
 
   @override
-  String get channel_viewHover => '模式：懸停定格（點選切航拍緩巡）';
+  String get channel_descTideBells =>
+      '潮汐鐘俯瞰層層瀑布，貢多拉划過花港。點選畫布，鐘面與港燈亮起，海鷗成群飛向遠海。';
+
+  @override
+  String get channel_viewSkyGate => '雲上水門（切換到花港長廊）';
+
+  @override
+  String get channel_viewFlowerQuay => '花港長廊（切換到雲上水門）';
+
+  @override
+  String get channel_viewUnmanned => '無人規格（切換到白色工業海）';
 
   @override
   String get channel_themePelagic => '深海浮游';
@@ -44015,6 +44055,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get channel_levelStrong => '濃';
+
+  @override
+  String get channel_hd => '高畫質背景';
+
+  @override
+  String get channel_hdSub => '提升動態場景的清晰度。關閉可降低顯示卡負載。';
 
   @override
   String get channel_motion => '空閒微動';

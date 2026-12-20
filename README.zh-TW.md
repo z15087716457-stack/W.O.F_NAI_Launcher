@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>下載 3.1</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#310---2026-12-18"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
+<p align="center"><a href="#install"><b>下載 3.2</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#320---2026-12-20"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
 
 **W.O.F NAI Studio** 是 Windows 與 macOS 上的第三方 NovelAI 生圖啟動器。左邊寫提示詞、選模型和參考圖，中間在無限畫布上對比新圖，右邊翻看歷史記錄。常用的角色和畫風可以存成積木，下次直接取用。
 
@@ -41,9 +41,9 @@
 
 | 檔案 | 適合誰 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.1.0_Setup.exe` | **大多數 Windows 使用者選這個。** 安裝到目前使用者目錄，不需要系統管理員權限，附開始功能表與桌面捷徑。 |
-| `WOF_NAI_Studio_Windows_3.1.0_Portable.zip` | 想放在指定資料夾、隨身碟或多台電腦間隨身攜帶，解壓縮後執行 `nai_launcher.exe`。 |
-| `WOF_NAI_Studio_macOS_3.1.0_Portable.zip` | macOS 13.5 及以上的 Apple 晶片與 Intel Mac 通用包。 |
+| `WOF_NAI_Studio_Windows_3.2.0_Setup.exe` | **大多數 Windows 使用者選這個。** 安裝到目前使用者目錄，不需要系統管理員權限，附開始功能表與桌面捷徑。 |
+| `WOF_NAI_Studio_Windows_3.2.0_Portable.zip` | 想放在指定資料夾、隨身碟或多台電腦間隨身攜帶，解壓縮後執行 `nai_launcher.exe`。 |
+| `WOF_NAI_Studio_macOS_3.2.0_Portable.zip` | macOS 13.5 及以上的 Apple 晶片與 Intel Mac 通用包。 |
 
 兩種 Windows 版本都支援應用內更新。Mac 版解壓後移入「應用程式」，更新時退出並用 Finder 替換。升級前請備份應用資料、自訂圖庫與外部書稿，詳見[備份與遷移](docs/guide/zh-TW/faq.md)。
 
@@ -51,9 +51,11 @@
 
 <a id="new"></a>
 
-## 3.1 新增了什麼
+## 3.2 新增了什麼
 
-**[畫風探索](docs/guide/zh-TW/style-explore.md)**　每次生成一張圖，點選「喜歡」或「不喜歡」，讓下一張的畫師組合和權重逐漸貼近你的偏好。 從 Agent 輸入框左下角的「+」加入圖片或引用。遇到暫時的連線問題時，可以在側欄重試或停止。
+**高畫質畫布**　18 種動態背景中有 7 種可以切換視角。點選《千瀑水都》點亮港燈，或從《砼巨壩》壩頂看洩洪。可在畫布顯示設定中關閉高畫質背景，降低顯示卡負載。
+
+**[遊戲工坊](docs/guide/zh-TW/games.md)**　用節點連接劇情、條件和動作，從視覺小說、戰棋、推理或跑團範例開始試玩。**[畫風探索](docs/guide/zh-TW/style-explore.md)** 的大圖詳情視窗支援縮放、翻頁和收合配方欄。
 
 <a id="stories"></a>
 
@@ -80,7 +82,7 @@
 
 **試玩和分享**　試玩用的是副本，試著把商店買空也不會影響正式存檔。預先寫好的分支可以離線玩。遊戲包交給玩家，專案檔案留著繼續製作。Windows 版可匯入和匯出 [wof-game/1 專案](tool/game_workshop/README.md)，請只打開來源可信的專案。
 
-[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#310---2026-12-18)
+[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#320---2026-12-20)
 
 <a id="start"></a>
 
@@ -106,9 +108,9 @@
 
 **費用估算**　尺寸、張數或步數變了，預計消耗也會更新。V5 電池快用完時會提醒你，切換到 Anlas 前可以先確認。實際扣費以服務端為準。
 
-### 無限畫布、摺疊側欄和 19 種動態背景
+### 無限畫布、摺疊側欄和 18 種動態背景
 
-<img src="docs/images/readme/zh/channel-themes.webp" alt="19 景畫布背景主題全景" width="100%">
+<img src="docs/images/readme/zh/channel-themes.webp" alt="18 景畫布背景主題全景" width="100%">
 
 <table>
   <tr>
@@ -120,7 +122,7 @@
       <b>摺疊側欄</b><br>把左右欄拖到螢幕邊緣，給畫布騰出空間。左邊的小工具欄能換模型、鎖種子和生成，右邊能看最近 4 張圖。
     </td>
     <td>
-      <b>19 種動態背景</b><br>有 14 種即時渲染的場景和 5 種字元畫。可以每次開啟都隨機換一景，也能單獨調側欄的透明度。
+      <b>18 種動態背景</b><br>有 13 種即時渲染的場景和 5 種字元畫。可以每次開啟都隨機換一景，也能單獨調側欄的透明度。
     </td>
   </tr>
 </table>

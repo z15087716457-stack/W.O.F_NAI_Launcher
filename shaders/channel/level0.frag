@@ -1,133 +1,115 @@
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 
+// Backrooms. The light circuits and inverse depth share the atlas with
+// the two rooms and the six seats (including their contact shadows).
 uniform vec2 uRes;
-uniform float uTime;
-uniform vec2 uMouse;
-uniform float uScroll;
-uniform float uPulse;
-uniform vec2 uPulsePos;
+uniform float time;
+uniform vec4 view;
+uniform float well;
+uniform vec2 pan;
+uniform vec3 levels;
+uniform vec4 box;
+uniform vec2 corner;
+uniform sampler2D uAtlas;
 out vec4 fragColor;
 
-float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }
-float noise(vec2 p){
-  vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y);
-}
-float sdBox(vec3 p, vec3 b){ vec3 q=abs(p)-b; return length(max(q,0.0))+min(max(q.x,max(q.y,q.z)),0.0); }
-
-float mapRoom(vec3 p){
-  float floorCeil = min(p.y + 1.35, 1.55 - p.y);
-  vec2 cell = floor((p.xz + 3.0) / 6.0);
-  vec3 q = p;
-  q.xz = mod(p.xz + 3.0, 6.0) - 3.0;
-
-  float rnd = hash(cell);
-  float pil = sdBox(vec3(abs(q.x) - 2.35, p.y, abs(q.z) - 2.35), vec3(0.45, 2.0, 0.45));
-  float part1 = sdBox(vec3(q.x - (rnd > 0.5 ? 2.15 : -2.15), p.y, q.z - 0.35), vec3(0.18, 2.0, 1.60));
-  float part2 = sdBox(vec3(q.x - (rnd > 0.5 ? -1.95 : 1.95), p.y, q.z + 1.45), vec3(1.12, 2.0, 0.18));
-  float lintel = sdBox(vec3(q.x, p.y - 1.36, q.z - 2.4), vec3(2.8, 0.22, 0.22));
-  return min(floorCeil, min(min(pil, lintel), min(part1, part2)));
-}
-
-vec3 calcNorm(vec3 p){
-  vec2 e = vec2(0.006, 0.0);
-  return normalize(vec3(
-    mapRoom(p+e.xyy)-mapRoom(p-e.xyy),
-    mapRoom(p+e.yxy)-mapRoom(p-e.yxy),
-    mapRoom(p+e.yyx)-mapRoom(p-e.yyx)
-  ));
-}
-
-void main(){
-  vec2 p = (vec2(FlutterFragCoord().x, uRes.y - FlutterFragCoord().y) - 0.5*uRes) / min(uRes.x, uRes.y);
-  float t = uTime;
-
-  float bobY = sin(t * 1.4) * 0.020;
-  float bobX = cos(t * 0.7) * 0.016;
-  vec3 ro = vec3(bobX + uMouse.x * 0.32, 0.04 + bobY, t * 0.46 - uScroll * 1.2);
-  vec3 rd = normalize(vec3(p.x, p.y, 1.24));
-  float yaw = uMouse.x * 0.28;
-  float pitch = -uMouse.y * 0.18;
-  rd.yz = mat2(cos(pitch),-sin(pitch),sin(pitch),cos(pitch)) * rd.yz;
-  rd.xz = mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw)) * rd.xz;
-
-  float naturalBuzz = 1.0 - 0.20 * step(0.965, hash(vec2(floor(t * 14.0), 3.1)));
-  float surge = (uPulse < 0.72) ? (0.12 + 0.88 * step(0.52, sin(uPulse * 46.0) * 0.5 + 0.5) * smoothstep(0.12, 0.72, uPulse)) : 1.0;
-  float lampPower = naturalBuzz * surge;
-
-  vec2 cursorP = vec2(uMouse.x, -uMouse.y) * 0.5 * (uRes / min(uRes.x, uRes.y));
-  float flashDist = length(p - cursorP);
-  float flashBeam = exp(-flashDist * flashDist * 5.0) * 1.20 + exp(-flashDist * flashDist * 19.0) * 0.58;
-
-  float dist = 0.0;
-  bool hit = false;
-  vec3 pos = ro;
-  for(int i=0; i<86; i++){
-    pos = ro + rd * dist;
-    float d = mapRoom(pos);
-    if(d < 0.005){ hit = true; break; }
-    dist += d * 0.86;
-    if(dist > 28.0) break;
+const vec2 atlasSize = vec2(2304.,4000.);
+vec2 sheet(vec2 p) {
+  vec2 q = (p-.5)*vec2(1440.,720.)+vec2(1152.,576.);
+  q = clamp(q,vec2(.5),vec2(2303.5,1151.5));
+  if (all(greaterThan(q,box.xy)) && all(lessThan(q,box.xy+box.zw))) {
+    q += corner-box.xy;
   }
+  return q;
+}
+vec4 field(vec2 q) {
+  return texture(uAtlas,(q*.5+vec2(1152.*well,3200.))/atlasSize);
+}
+float bell(float x) { return exp(-x*x); }
+float hash(vec2 p) { return fract(52.982*fract(dot(p,vec2(.06711056,.00583715)))); }
 
-  vec3 col = vec3(0.28, 0.23, 0.10) * (0.28 + 0.72 * lampPower);
+// Specks drift in a plane in front of the walls. Skip the soft edge
+// and time-varying glint except in the immediate vicinity of a speck.
+float dust(vec2 p, float depth, float z) {
+  vec2 grid = (p+pan*(.58*depth-.038))*vec2(17.,8.5);
+  grid += vec2(36.4*depth,depth*7.37-time*.067*depth);
+  vec2 cell = floor(grid);
+  float seed = hash(cell);
+  vec2 d = fract(grid)-.5-.62*(vec2(seed,hash(cell.yx+17.))-.5);
+  if (max(abs(d.x),abs(d.y))>.18 || depth<z-.03) return 0.;
+  d -= vec2(.119,.067)*sin(vec2(.62,.43)*time+seed*vec2(27.,63.));
+  float glint = .5+.47*sin(seed*36.+time*(.46+seed));
+  return smoothstep(-.024,.03,depth-z)*glint*(.05+.33*seed)
+         *exp(-dot(d,d)*mix(12500.,3700.,depth));
+}
 
-  if(hit){
-    vec3 n = calcNorm(pos);
-    float ao = clamp((mapRoom(pos + n * 0.26) / 0.26) * 0.70 + 0.30, 0.16, 1.0);
-    vec2 qxz = mod(pos.xz + 3.0, 6.0) - 3.0;
-
-    bool isCeil = n.y < -0.7;
-    bool isFloor = n.y > 0.7;
-    float lightPanel = 0.0;
-    if(isCeil){
-      vec2 cg = abs(fract(pos.xz * 0.90) - 0.5);
-      float ceilGrid = 1.0 - smoothstep(0.46, 0.492, max(cg.x, cg.y)) * 0.40;
-      float inLamp = step(abs(qxz.x), 0.52) * step(abs(qxz.y), 1.08);
-      lightPanel = inLamp;
-      col = vec3(0.72, 0.67, 0.44) * ceilGrid * 0.58;
-    } else if(isFloor){
-      float carp = 0.78 + 0.22 * noise(pos.xz * 20.0);
-      float stains = 0.86 + 0.14 * noise(pos.xz * 1.8);
-      col = vec3(0.48, 0.40, 0.20) * carp * stains;
-    } else {
-      float wallU = abs(n.x) > 0.5 ? pos.z : pos.x;
-      float stripe = 0.89 + 0.11 * sin(wallU * 26.0);
-      float arrowPat = 0.93 + 0.07 * sin(wallU * 13.0 + abs(fract(pos.y * 2.8) - 0.5) * 14.0);
-      float damp = 1.0 - 0.38 * smoothstep(-0.68, -1.35, pos.y) * (0.6 + 0.4 * noise(vec2(wallU * 2.5, pos.y * 3.0)));
-      float baseboard = smoothstep(-1.18, -1.24, pos.y);
-      vec3 wallpaper = vec3(0.88, 0.76, 0.38) * stripe * arrowPat * damp;
-      col = mix(wallpaper, vec3(0.26, 0.20, 0.10), baseboard);
-    }
-
-    float lampGlow = exp(-dot(qxz, qxz) * 0.21) * lampPower;
-    float flashFalloff = exp(-dist * 0.078) * flashBeam;
-    vec3 ambient = vec3(0.96, 0.90, 0.54) * (0.18 + 0.74 * lampGlow) * ao;
-    vec3 torch   = vec3(0.96, 0.99, 1.00) * flashFalloff * (0.68 + 0.32 * max(dot(n, -rd), 0.0));
-
-    col = col * (ambient + torch);
-    col += vec3(1.0, 0.98, 0.84) * lightPanel * lampPower * 1.48;
-
-    // 远角静默暗影：手电直照瞬间消散！
-    float entityZ = floor(ro.z / 12.0 + 1.0) * 12.0 + 3.0;
-    float dz = entityZ - ro.z;
-    if(dz > 3.5 && dz < 16.5 && dist > dz && rd.z > 0.2){
-      vec3 ep = ro + rd * (dz / rd.z);
-      float ex = ep.x - 1.10;
-      float ey = ep.y + 0.25;
-      float lookAway = smoothstep(0.16, 0.40, flashDist);
-      float body = smoothstep(0.24, 0.08, length(vec2(ex, ey * 0.27)));
-      float head = smoothstep(0.14, 0.05, length(vec2(ex, ep.y - 0.68)));
-      float sil = clamp(body + head, 0.0, 1.0) * lookAway * exp(-dz * 0.065);
-      col = mix(col, vec3(0.01, 0.01, 0.012), sil * 0.92);
-    }
-
-    float fog = 1.0 - exp(-dist * 0.072);
-    vec3 fogCol = vec3(0.34, 0.28, 0.12) * (0.28 + 0.72 * lampPower);
-    col = mix(col, fogCol, fog);
+void main() {
+  vec2 p = (FlutterFragCoord().xy/uRes-.5)*view.zw;
+  float a = .0026*sin(.277*time)+.0009*sin(.69*time);
+  p = mat2(1.,a*2.,-a*.5,1.)*p;
+  p *= 1.+.004*sin(.36*time)+.0014*sin(.66*time);
+  p += view.xy+pan*.69;
+  vec2 sky = p;
+  p += pan*(.58*field(sheet(p)).a-.038);
+  vec2 q = sheet(p);
+  vec4 mask = field(q);
+  vec3 c = texture(uAtlas,(q+vec2(0.,1600.*well))/atlasSize).rgb;
+  // Flutter uploads premultiplied samples. Alpha holds inverse depth.
+  vec3 circuits = max(vec3(0.),mask.rgb/max(.1,mask.a)-.014);
+  float zone=dot(circuits,vec3(1));
+  circuits/=max(.12,zone);
+  float t=time;
+  float modulation=0.;
+  float dist=1.-smoothstep(.36,.66,mask.a);
+  float haze=0.;
+  if(well>.5){
+    vec3 front=normalize(vec3(sin(.66),-.428,cos(.66)));
+    vec3 side=vec3(cos(.66),0.,-sin(.66)),up=cross(front,side);
+    vec2 uv=(p-.5)*vec2(1.,-.5);
+    vec3 ray=front*.383+((side-.008*up)*uv.x+(up+.008*side)*uv.y)*(1.+.046*dot(uv,uv));
+    float farWall=53.92/max(.0001,ray.z);
+    float nearWall=6.43/max(.0001,-ray.x);
+    vec3 hit=vec3(1.03,1.29,2.48)+min(farWall,nearWall)*ray;
+    float level=floor((hit.y+.26)/3.16);
+    float bay=floor(((nearWall<farWall?hit.z:hit.x)+5.4)/6.6);
+    float line=5.-mod(t*2.12+4.,37.);
+    float wave=bell((level-line)/1.76);
+    float grid=level*1.937+bay*.747;
+    float rangeToRooms=min(farWall,nearWall)*length(ray);
+    float presence=smoothstep(.13,.46,c.g)*(1.-smoothstep(63.,108.,rangeToRooms));
+    float plane=clamp((hit.y+.27)/3.16,-29.,20.);
+    float frontier=bell((plane-line)/2.05)*dist;
+    float gone=1.-smoothstep(.24,.44,mask.a);
+    haze=gone*(1.-smoothstep(.10,.27,c.g));
+    float oscillate=sin(t*.46+grid)*.055+.067*sin(t*.87+.76*grid);
+    float circuit=.5+.5*sin(t*1.04+grid*2.32+.32*sin(t*2.));
+    float gap=smoothstep(.79,.995,circuit)*.46;
+    float swing=sin(t*.48+p.y*7.21-p.x*13.6);
+    modulation=dist*(.235*wave+.038*swing+oscillate-gap)*presence;
+    float fog=bell((p.y-.763+p.x*.12)/.234)*dist;
+    c+=vec3(.017,.025,.034)*fog*(.78+.16*sin(t*.63+p.y*11.+p.x*6.));
+    c+=vec3(.026,.023,.009)*frontier*smoothstep(.14,.38,c.g);
+  }else{
+    float neon=bell((p.x-.324)/.094)*bell((p.y-.129)/.175);
+    float ballast=.46+.16*sin(t*1.33)+.12*cos(t*2.69)+.08*sin(t*6.25)+.21*cos(t*.928);
+    c+=vec3(1.,.947,.691)*neon*(.023+ballast*.087);
+    float reach=bell((p.x-.37)/.114)*bell((p.y-.422)/.186);
+    float skip=bell((mod(t+7.,14.5)-8.77)/.592);
+    c+=vec3(.035,.031,.024)*reach*sin(t*.92);
+    modulation-=.52*reach*skip;
+    float tower=bell((p.x-.812)/.068)*bell((p.y-.62)/.27);
+    modulation+=tower*sin(t*.67)*.08;
   }
-
-  float _uKeep = (uPulsePos.x) * 0.0;
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0 + _uKeep);
+  float l=dot(circuits,levels);
+  float mul=mix(1.,l,smoothstep(.05,.82,zone));
+  mul=mix(mul,max(.1,mul*.34+.66),haze);
+  float room=max(0.,mul*(1.+modulation));
+  vec3 blue=vec3(.011,.016,.019);
+  vec3 low=blue+vec3(.032,.049,.053)*c.g;
+  c=low*(1.-min(1.,room))+c*max(room,0.);
+  float grain = hash(FlutterFragCoord().xy+floor(t*12.)*vec2(.31,3.7))-.5;
+  c += grain*.045*(.52+.48*smoothstep(.06,.48,c.g));
+  c += vec3(1.,.925,.703)*l*(dust(sky,.61,mask.a)+dust(sky,.88,mask.a));
+  fragColor = vec4(clamp(c,0.,1.),1.);
 }

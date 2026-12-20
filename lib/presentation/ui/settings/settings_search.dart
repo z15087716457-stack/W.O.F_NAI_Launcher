@@ -474,6 +474,13 @@ List<SettingsHit> settingsIndex(BuildContext context) {
     ),
     (
       SettingsPageId.canvas,
+      'channelHd',
+      l.channel_hd,
+      l.channel_hdSub,
+      'HD 2K 4K background resolution GPU 高清 低负载 分辨率',
+    ),
+    (
+      SettingsPageId.canvas,
       'channelSideTransparency',
       l.set_cvSideTransparency,
       l.set_cvSideTransparencySub,

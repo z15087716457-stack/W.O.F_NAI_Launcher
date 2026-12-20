@@ -18605,18 +18605,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channel_themeLevel0 => 'Backrooms Lv.0';
 
   @override
-  String get channel_themeFogbound => 'Fogbound Beacon';
-
-  @override
-  String get channel_themeConservatory => 'Conservatory';
-
-  @override
-  String get channel_themeAnalog0333 => '03:33 Broadcast';
-
-  @override
-  String get channel_themeEldritchgaze => 'Eldritch Gaze';
-
-  @override
   String get channel_themeLeviathanWall => 'Unseen Titan';
 
   @override
@@ -18624,9 +18612,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channel_themeLanterndrift => 'Lantern Drift';
-
-  @override
-  String get channel_themeMoonmeadow => 'Giant Moon';
 
   @override
   String get channel_themeNuclearWinter => 'Nuclear Winter';
@@ -18641,47 +18626,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channel_themeOneillColony => 'O\'Neill Colony';
 
   @override
-  String get channel_themeSunkenMegacity => 'Sunken City';
+  String get channel_themeTidalAtrium => 'Tidal Atrium';
+
+  @override
+  String get channel_themeHangingCity => 'Hanging City';
+
+  @override
+  String get channel_themeDistrictZero => 'District Zero';
+
+  @override
+  String get channel_themeWhiteFoundry => 'White Industrial Sea';
 
   @override
   String get channel_descLevel0 =>
-      'Damp yellow maze and buzzing fluorescent lamps. Move your cursor to aim the flashlight; click to trigger a power flicker.';
-
-  @override
-  String get channel_descFogbound =>
-      'A rotating warm lighthouse beam cuts through sea fog toward a listing wreck. Click to launch a crimson flare.';
-
-  @override
-  String get channel_descConservatory =>
-      'An overgrown Victorian glass dome filled with slanted golden sunbeams and drifting dust. Click to stir shimmering motes.';
-
-  @override
-  String get channel_descAnalog0333 =>
-      'Late-night 03:33 CRT test card bleeding into moonlit ridges and a red signal tower. Click to trigger a broadcast hijack.';
-
-  @override
-  String get channel_descEldritchgaze =>
-      'Deep within sunken R\'lyeh basalt gates, an ancient vertical pupil tracks your cursor. Click to trigger an eerie blink.';
+      'An empty office, a single red chair. Click to cut the power. Find the chair when the lights return.';
 
   @override
   String get channel_descLeviathanWall =>
-      'Beyond an abyssal cliff tower, a colossal silhouette glides unseen through black water. Click to fire a sonar sweep.';
+      'A boat rocks on the cold sea. Long tendrils trail into the water as a red glow pulses between the Leviathan’s gills.';
 
   @override
   String get channel_descSearail =>
-      'A retro sea train glides over mirror-flat dusk waters beneath towering clouds. Click to layer crystalline ripples.';
+      'A blue and white train on the Clear Sky Line glides toward the horizon. Gulls pass above the rippling reflections of its windows.';
 
   @override
   String get channel_descLanterndrift =>
-      'Golden sky lanterns rise out of a misty rain-soaked ancient valley into starry night skies. Click to release new waves.';
-
-  @override
-  String get channel_descMoonmeadow =>
-      'A towering silver moon hangs over a lone hill and wind-swept grass sea. Click to send luminous moonlit gusts across the field.';
+      'Lanterns rise above the clouds. Rain gleams on the gallery floor. Click to release more.';
 
   @override
   String get channel_descNuclearWinter =>
-      'Ash-gray frost blankets ruined Brutalist blocks and distant cracked cooling towers. Click to whip up freezing gusts.';
+      'Snow reaches the 17th floor. Tea still steams. Click for a blizzard.';
 
   @override
   String get channel_descSubterraneanCistern =>
@@ -18689,15 +18663,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channel_descBrutalistDam =>
-      'From a high canyon overlook, white spillways roar down a monolithic concrete dam into deep gorge mist. Click to surge the gates.';
+      'A train crosses above the clouds. Click to open the spillways.';
 
   @override
   String get channel_descOneillColony =>
-      'An inward-curving Island Three cylinder city bathed in crisp atmospheric sunlight. Move to gaze up at the central axis ring; click for sky waves.';
+      'By day, a train passes the overlook as the river curves skyward. At dusk, look up through the clouds to the beacons of the axial port.';
 
   @override
-  String get channel_descSunkenMegacity =>
-      'Hi-bit 260p pixel 3D aerial view of a sunlit flooded brutalist megacity, waterfalls, and pine canopy. Click for a crepuscular sunbeam and rising white birds.';
+  String get channel_descTidalAtrium =>
+      'A vast indoor pool under cool white lights. The turquoise shallows drop into a deep blue abyss.';
+
+  @override
+  String get channel_descHangingCity =>
+      'Power lines lead to twin cities of flesh. Clouds drift between their towers as rain climbs the hanging threads.';
+
+  @override
+  String get channel_descDistrictZero =>
+      'Rain drifts past a skybridge. Light moves behind the high windows, and the white lobby glows on the wet pavement.';
+
+  @override
+  String get channel_descWhiteFoundry =>
+      'White fins rise through the clouds. Inside the windowless factory, cranes carry train windows that catch the light in pale violet.';
 
   @override
   String get channel_groupWorlds => 'Live Worlds';
@@ -18709,13 +18695,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channel_viewOverlook => 'View: Overlook (click for Zenith)';
 
   @override
+  String get channel_viewSnowline => 'Snowline (switch to Last warmth)';
+
+  @override
+  String get channel_viewLastWarmth => 'Last warmth (switch to Snowline)';
+
+  @override
+  String get channel_viewLevelZero => 'Level 0 (switch to atrium)';
+
+  @override
+  String get channel_viewBottomlessAtrium =>
+      'Bottomless atrium (switch to Level 0)';
+
+  @override
+  String get channel_viewAboveDam => 'Above the dam (switch below)';
+
+  @override
+  String get channel_viewBelowDam => 'Below the dam (switch above)';
+
+  @override
+  String get channel_viewCityLights => 'City lights (switch to Rain gallery)';
+
+  @override
+  String get channel_viewRainGallery => 'Rain gallery (switch to City lights)';
+
+  @override
+  String get channel_viewOpenSea => 'Open sea (switch to Unmanned)';
+
+  @override
   String get channel_viewZenith => 'View: Zenith Dome (click for Overlook)';
 
   @override
-  String get channel_viewCruise => 'Mode: Aerial Cruise (click to Hover)';
+  String get channel_themeTideBells => 'City of Cascades';
 
   @override
-  String get channel_viewHover => 'Mode: Hover Lock (click for Cruise)';
+  String get channel_descTideBells =>
+      'Tap to light the tide clock and harbor lamp. Gulls rise above the gondolas.';
+
+  @override
+  String get channel_viewSkyGate => 'Sky Gate (switch to Flower Quay)';
+
+  @override
+  String get channel_viewFlowerQuay => 'Flower Quay (switch to Sky Gate)';
+
+  @override
+  String get channel_viewUnmanned => 'Unmanned (switch to Open sea)';
 
   @override
   String get channel_themePelagic => 'Pelagic';
@@ -18791,6 +18815,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channel_levelStrong => 'Bold';
+
+  @override
+  String get channel_hd => 'HD backgrounds';
+
+  @override
+  String get channel_hdSub =>
+      'Sharper animated scenes. Turn off to reduce GPU load.';
 
   @override
   String get channel_motion => 'Idle motion';

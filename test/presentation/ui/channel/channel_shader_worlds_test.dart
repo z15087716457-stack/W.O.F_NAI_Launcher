@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -12,11 +13,18 @@ import 'package:nai_launcher/presentation/ui/channel/channel_layer.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_scene.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_settings.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_shader_worlds.dart';
+import 'package:nai_launcher/presentation/ui/kit/app_visibility_scope.dart';
 
 Future<ui.Image> _renderWorldOffscreen(
   ChannelTheme theme,
   Size size, {
   bool altView = false,
+  bool dark = true,
+  ChannelLevel level = ChannelLevel.strong,
+  ChannelShaderInteractionState? interaction,
+  double time = 0,
+  Rect? canvasViewport,
+  ChannelShaderFrameCache? frameCache,
 }) async {
   await ChannelShaderEngine.instance.ensureLoaded(theme);
   expect(
@@ -24,8 +32,7 @@ Future<ui.Image> _renderWorldOffscreen(
     isTrue,
     reason: 'Shader should compile and load for ${theme.name}',
   );
-  final state = ChannelShaderInteractionState()
-    ..resetForScene(altView: altView);
+  final state = interaction ?? ChannelShaderInteractionState();
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   ui.Image? retained;
@@ -35,14 +42,16 @@ Future<ui.Image> _renderWorldOffscreen(
     ChannelSceneSpec(
       env: ChannelEnv.single(theme),
       camera: const ChannelCamera(offset: Offset.zero, scale: 1.0),
-      dark: true,
-      base: const Color(0xFF0A0D12),
-      level: ChannelLevel.strong.factor,
+      dark: dark,
+      base: dark ? const Color(0xFF0A0D12) : const Color(0xFFFFFFFF),
+      level: level.factor,
       seed: 7,
       names: const {},
-      t: 0,
+      t: time,
       altView: altView,
       shaderState: state,
+      canvasViewport: canvasViewport,
+      frameCache: frameCache,
       retainFboImage: (img) => retained = img,
     ),
   );
@@ -80,7 +89,7 @@ void main() {
   });
 
   testWidgets(
-    'ChannelThemePreview renders all 14 worlds via static assets with zero shader compile',
+    'ChannelThemePreview renders all 13 worlds via static assets with zero shader compile',
     (t) async {
       await t.pumpWidget(
         MaterialApp(
@@ -120,7 +129,7 @@ void main() {
   );
 
   test(
-    'all 14 pre-baked static thumbnails decode cleanly without loading shaders',
+    'all 13 pre-baked static thumbnails decode cleanly without loading shaders',
     () async {
       for (final theme in ChannelSettings.shaderWorlds) {
         final asset = ChannelShaderWorldSpec.thumbnailAsset(theme);
@@ -153,13 +162,188 @@ void main() {
     await ChannelShaderEngine.instance.warmupWorld(ChannelTheme.level0);
     expect(ChannelShaderEngine.instance.isReady(ChannelTheme.level0), isTrue);
     expect(
-      ChannelShaderEngine.instance.isReady(ChannelTheme.sunkenMegacity),
+      ChannelShaderEngine.instance.isReady(ChannelTheme.tidalAtrium),
       isFalse,
     );
   });
 
   test(
-    'all 14 GPU shader worlds load, bind uniforms, and render non-flat frames',
+    'Tide Bells lights the clock or the corrected lamp, starts a flock and keeps the pier in front of the boat',
+    () async {
+      const theme = ChannelTheme.tideBells;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isTrue);
+      expect(spec.acceptsPulse, isTrue);
+      expect(spec.framesCanvas, isTrue);
+      Future<List<int>> pixels(
+        bool harbor,
+        double t, {
+        double progress = 1,
+      }) async {
+        final image = await _renderWorldOffscreen(
+          theme,
+          const Size(1024, 512),
+          altView: harbor,
+          time: t,
+          interaction: ChannelShaderInteractionState()..pulseT = progress,
+        );
+        final rgba = (await image.toByteData())!.buffer.asUint8List();
+        image.dispose();
+        return rgba;
+      }
+
+      double delta(List<int> a, List<int> b, int x, int y, int w, int h) {
+        var sum = 0;
+        for (var j = y; j < y + h; j++) {
+          for (var i = x; i < x + w; i++) {
+            final k = 4 * (j * 1024 + i);
+            sum += (a[k] - b[k]).abs();
+          }
+        }
+        return sum / (w * h);
+      }
+
+      for (final harbor in [false, true]) {
+        final base = await pixels(harbor, 0);
+        final flash = await pixels(harbor, 0, progress: 0);
+        final moving = await pixels(harbor, 2);
+        final flock = await pixels(harbor, 2, progress: 2 / 12);
+        expect(
+          delta(base, flash, harbor ? 251 : 695, harbor ? 269 : 245, 17, 17),
+          greaterThan(105),
+        );
+        expect(delta(base, flash, 60, 84, 90, 60), lessThan(1));
+        expect(
+          delta(base, moving, harbor ? 633 : 430, harbor ? 377 : 442, 126, 57),
+          greaterThan(7),
+        );
+        // Compare at identical ambient times. At 2s the flock is still
+        // around the bridge. At 3.8s it has risen into the open sky.
+        final sky = await pixels(harbor, 3.8);
+        final airborne = await pixels(harbor, 3.8, progress: 3.8 / 12);
+        expect(delta(moving, flock, 0, 200, 1024, 120), greaterThan(.2));
+        final rise = delta(sky, airborne, 0, 0, 1024, 200);
+        expect(rise, greaterThan(.15));
+        expect(rise, greaterThan(delta(moving, flock, 0, 0, 1024, 200)));
+        if (harbor) {
+          final passing = await pixels(true, 60.3);
+          expect(delta(base, passing, 445, 390, 141, 41), greaterThan(12));
+          expect(delta(base, passing, 256, 338, 5, 55), lessThan(10));
+        }
+      }
+    },
+  );
+
+  test(
+    'both rooms go opaque black through the chair change at every intensity',
+    () async {
+      const theme = ChannelTheme.level0;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      final state = ChannelShaderInteractionState()..cutPower(animate: true);
+      for (var frame = 1; frame <= 49; frame++) {
+        state.step(1 / 24, spec, animate: true);
+        // Every 24 Hz sample between 1.42 and 2.08 seconds.
+        if (frame < 35) continue;
+        for (final alt in [false, true]) {
+          for (final dark in [false, true]) {
+            for (final level in ChannelLevel.values) {
+              final image = await _renderWorldOffscreen(
+                theme,
+                const Size(160, 80),
+                altView: alt,
+                time: frame / 24,
+                interaction: state,
+                dark: dark,
+                level: level,
+              );
+              final rgba = (await image.toByteData())!.buffer.asUint8List();
+              image.dispose();
+              for (var i = 0; i < rgba.length; i += 4) {
+                if (rgba[i] != 0 ||
+                    rgba[i + 1] != 0 ||
+                    rgba[i + 2] != 0 ||
+                    rgba[i + 3] != 255) {
+                  fail(
+                    'Light leak at pixel ${i ~/ 4}, frame $frame, $alt, $dark, $level',
+                  );
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+  );
+
+  test(
+    'a full outage moves one chair in both rooms and refreshes a paused frame',
+    () async {
+      const theme = ChannelTheme.level0;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      final state = ChannelShaderInteractionState();
+      final cache = ChannelShaderFrameCache();
+      addTearDown(cache.dispose);
+
+      // Count red upholstery, excluding the amber lights on the atrium's left wall.
+      Future<double?> seat(bool alternate) async {
+        final image = await _renderWorldOffscreen(
+          theme,
+          const Size(800, 400),
+          altView: alternate,
+          interaction: state,
+          frameCache: cache,
+        );
+        final rgba = (await image.toByteData())!.buffer.asUint8List();
+        image.dispose();
+        var count = 0, totalX = 0;
+        for (var i = 0; i < rgba.length; i += 4) {
+          final x = i ~/ 4 % 800;
+          if (x > 160 &&
+              rgba[i] > 65 &&
+              rgba[i] > 1.65 * rgba[i + 1] &&
+              rgba[i] > 1.7 * rgba[i + 2]) {
+            totalX += x;
+            count++;
+          }
+        }
+        return count < 100 ? null : totalX / count;
+      }
+
+      for (final alt in [false, true]) {
+        state.resetForScene();
+        final initial = (await seat(alt))!;
+        expect(initial, closeTo(alt ? 615 : 488, 12));
+        state.cutPower(animate: true);
+        for (var i = 0; i < 92; i++) {
+          state.step(1 / 24, spec, animate: true);
+        }
+        expect(state.pulseT, 1);
+        // The far seat is across the void in the atrium.
+        expect(await seat(alt), alt ? isNull : closeTo(306, 12));
+        state.cutPower(animate: false);
+        expect(await seat(alt), closeTo(alt ? 657 : 213, 12));
+        state.cutPower(animate: false);
+        expect(await seat(alt), initial);
+      }
+    },
+  );
+
+  test('returning to the lanterns during decode retains the atlas', () async {
+    const city = ChannelTheme.lanterndrift;
+    final engine = ChannelShaderEngine.instance;
+    expect(engine.isReady(city), isFalse);
+    engine.retainAtlas(city);
+    final first = engine.ensureLoaded(city);
+    final detach = engine.releaseAtlas(city);
+    engine.retainAtlas(city);
+    await Future.wait([first, detach, engine.ensureLoaded(city)]);
+    expect(engine.isReady(city), isTrue);
+    await engine.releaseAtlas(city);
+    expect(engine.isReady(city), isFalse);
+  });
+
+  test(
+    'all 13 GPU shader worlds load, bind uniforms, and render non-flat frames',
     () async {
       final captureDir = Platform.environment['CAPTURE_SHADER_VERIFY'];
       if (captureDir != null && captureDir.isNotEmpty) {
@@ -207,6 +391,756 @@ void main() {
     },
   );
 
+  test(
+    'sea rail keeps the train, reflected tail lights and shallow water in motion',
+    () async {
+      const theme = ChannelTheme.searail;
+      const size = Size(1024, 542);
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(spec.framesCanvas, isTrue);
+      expect(spec.acceptsPulse, isFalse);
+      Future<List<int>> frame(double t) async {
+        final image = await _renderWorldOffscreen(theme, size, time: t);
+        addTearDown(image.dispose);
+        return (await image.toByteData())!.buffer.asUint8List();
+      }
+
+      final first = await frame(0);
+      final moving = await frame(8);
+      final clear = await frame(59);
+      // The red tail lights are the only warm points in the blue scene.
+      // Count both the source and the reflection independently.
+      int lights(List<int> pixels, int x0, int y0, int width, int height) {
+        var count = 0;
+        for (var y = y0; y < y0 + height; y++) {
+          for (var x = x0; x < x0 + width; x++) {
+            final i = 4 * (y * 1024 + x);
+            if (pixels[i] > pixels[i + 1] + 44 &&
+                pixels[i] > pixels[i + 2] + 26) {
+              count++;
+            }
+          }
+        }
+        return count;
+      }
+
+      expect(lights(first, 760, 341, 53, 31), greaterThan(10));
+      expect(lights(first, 760, 397, 53, 38), greaterThan(4));
+      expect(lights(moving, 611, 341, 50, 31), greaterThan(8));
+      expect(lights(moving, 611, 397, 50, 38), greaterThan(1));
+      expect(lights(moving, 760, 341, 53, 94), 0);
+      expect(lights(clear, 0, 325, 1024, 136), 0);
+      var waterDelta = 0;
+      for (var y = 417; y < 540; y++) {
+        for (var x = 55; x < 333; x++) {
+          final i = (y * 1024 + x) * 4 + 1;
+          waterDelta += (first[i] - moving[i]).abs();
+        }
+      }
+      expect(waterDelta / (123 * 278), greaterThan(5));
+    },
+  );
+
+  test(
+    'sea rail keeps open water clear to the left of the vanishing point',
+    () async {
+      final image = await _renderWorldOffscreen(
+        ChannelTheme.searail,
+        const Size(1400, 500),
+        interaction: ChannelShaderInteractionState()
+          ..mouseX = -1
+          ..mouseY = 1,
+      );
+      addTearDown(image.dispose);
+      final pixels = (await image.toByteData())!.buffer.asUint8List();
+      // In overscan a negative offset from the track used to collapse the
+      // foam width to zero and draw a black column through the shallows.
+      var minGreen = 255;
+      for (var y = 400; y < 500; y++) {
+        for (var x = 0; x < 300; x++) {
+          final green = pixels[(y * 1400 + x) * 4 + 1];
+          if (green < minGreen) minGreen = green;
+        }
+      }
+      expect(minGreen, greaterThan(64));
+    },
+  );
+
+  test(
+    'hanging city keeps its skyline, pulse, ground motion and depth',
+    () async {
+      const theme = ChannelTheme.hangingCity;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isFalse);
+      expect(spec.framesCanvas, isTrue);
+      expect(spec.acceptsPulse, isFalse);
+      const size = Size(1024, 576);
+      final captureDir = Platform.environment['CAPTURE_SHADER_VERIFY'];
+      Future<List<int>> render(
+        String name,
+        double time, {
+        double mouse = 0,
+        bool altView = false,
+        Size viewport = size,
+      }) async {
+        final state = ChannelShaderInteractionState()..mouseX = mouse;
+        final frame = await _renderWorldOffscreen(
+          theme,
+          viewport,
+          altView: altView,
+          interaction: state,
+          time: time,
+        );
+        addTearDown(frame.dispose);
+        if (captureDir != null && captureDir.isNotEmpty) {
+          await Directory(captureDir).create(recursive: true);
+          final png = await frame.toByteData(format: ui.ImageByteFormat.png);
+          await File(
+            '$captureDir/$name.png',
+          ).writeAsBytes(png!.buffer.asUint8List());
+        }
+        return (await frame.toByteData())!.buffer.asUint8List();
+      }
+
+      final still = await render('citadel', 0);
+      final lit = await render('citadel-lit', 3.2);
+      final shifted = await render('citadel-shift', 0, mouse: 1);
+      final narrow = await render(
+        'citadel-narrow',
+        0,
+        viewport: const Size(400, 600),
+      );
+      final wide = await render(
+        'citadel-wide',
+        0,
+        viewport: const Size(1280, 480),
+      );
+      // An old alternate-camera preference must not select the view from below.
+      expect(
+        listEquals(still, await render('citadel-single', 0, altView: true)),
+        isTrue,
+      );
+
+      double meanRed(List<int> pixels, int x, int y, {int width = 1024}) {
+        var sum = 0;
+        for (var j = y; j < y + 36; j++) {
+          for (var i = x; i < x + 30; i++) {
+            sum += pixels[(j * width + i) * 4];
+          }
+        }
+        return sum / (30 * 36);
+      }
+
+      // Both halves contrast with the sky. The rift brightens at the beat.
+      expect(
+        meanRed(still, 530, 215),
+        greaterThan(meanRed(still, 210, 215) + 60),
+      );
+      expect(
+        meanRed(still, 678, 215),
+        greaterThan(meanRed(still, 210, 215) + 60),
+      );
+      expect(
+        meanRed(lit, 611, 203),
+        greaterThan(meanRed(still, 611, 203) + 12),
+      );
+      expect(meanRed(narrow, 130, 230, width: 400), greaterThan(95));
+      expect(meanRed(narrow, 246, 230, width: 400), greaterThan(95));
+
+      double difference(List<int> other, int x, int y) {
+        var delta = 0;
+        for (var j = y; j < y + 90; j++) {
+          for (var i = x; i < x + 120; i++) {
+            final k = (j * 1024 + i) * 4;
+            delta += (still[k] - other[k]).abs();
+          }
+        }
+        return delta / (90 * 120);
+      }
+
+      // On an ultrawide screen, keep the crown, the first pylon and its
+      // contrast against the bright horizon. These are separate atlas layers.
+      expect(meanRed(wide, 782, 67, width: 1280), greaterThan(96));
+      int steel = 0;
+      for (var y = 382; y < 414; y++) {
+        for (var x = 370; x < 397; x++) {
+          if (wide[4 * (y * 1280 + x)] < 100) steel++;
+        }
+      }
+      expect(steel, greaterThan(18));
+      expect(meanRed(wide, 325, 370, width: 1280), greaterThan(147));
+      expect(difference(lit, 250, 438), greaterThan(4));
+      expect(difference(shifted, 518, 192), greaterThan(6));
+      expect(
+        difference(shifted, 518, 192),
+        greaterThan(difference(shifted, 100, 190) * 3),
+      );
+    },
+  );
+
+  for (final theme in [ChannelTheme.brutalistDam, ChannelTheme.nuclearWinter]) {
+    final isDam = theme == ChannelTheme.brutalistDam;
+    test(
+      isDam
+          ? 'the train follows the crest and both views share a spillway surge'
+          : 'the same blizzard obscures both towers but stops at the glass',
+      () async {
+        final spec = ChannelShaderWorldSpec.of(theme)!;
+        expect(theme.hasAltView, isTrue);
+        expect(spec.framesCanvas, isTrue);
+        expect(spec.acceptsPulse, isTrue);
+        final state = ChannelShaderInteractionState();
+        final cache = ChannelShaderFrameCache();
+        addTearDown(cache.dispose);
+        Future<Uint8List> frame(bool inside, [double time = 0]) async {
+          final image = await _renderWorldOffscreen(
+            theme,
+            const Size(800, 400),
+            altView: inside,
+            time: time,
+            interaction: state,
+            frameCache: cache,
+          );
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          image.dispose();
+          return data!.buffer.asUint8List();
+        }
+
+        // Sample the same region before and after a gust with time held still.
+        double red(Uint8List pixels, Rect area, {Uint8List? differenceFrom}) {
+          var total = 0;
+          for (var y = area.top.toInt(); y < area.bottom; y++) {
+            for (var x = area.left.toInt(); x < area.right; x++) {
+              final i = 4 * (800 * y + x);
+              total += (pixels[i] - (differenceFrom?[i] ?? 0)).abs();
+            }
+          }
+          return total / (area.width * area.height);
+        }
+
+        if (isDam) {
+          // The train approaches the left edge. The orange cab must enter
+          // the second patch without changing the position of the track.
+          int orange(Uint8List pixels, int left, int top) {
+            var count = 0;
+            for (var y = top; y < top + 37; y++) {
+              for (var x = left; x < left + 48; x++) {
+                final k = 4 * (y * 800 + x);
+                if (pixels[k] > 189 &&
+                    pixels[k + 1] < 200 &&
+                    pixels[k] - pixels[k + 2] > 87) {
+                  count++;
+                }
+              }
+            }
+            return count;
+          }
+
+          final crest = await frame(false);
+          final moving = await frame(false, 3.8);
+          expect(orange(crest, 120, 255), greaterThan(95));
+          expect(orange(crest, 78, 269), lessThan(20));
+          expect(orange(moving, 78, 269), greaterThan(115));
+          const surface = Rect.fromLTRB(18, 196, 89, 253);
+          expect(red(moving, surface, differenceFrom: crest), greaterThan(2));
+          final station = await frame(true);
+          const light = Rect.fromLTRB(161, 120, 175, 144);
+          const plume = Rect.fromLTRB(380, 146, 463, 232);
+          const cloud = Rect.fromLTRB(366, 277, 540, 337);
+          expect(red(station, light), greaterThan(236));
+          expect(red(station, light), greaterThan(red(crest, light) + 20));
+          expect(
+            red(await frame(true, 3.8), plume, differenceFrom: station),
+            greaterThan(6),
+          );
+          state.triggerPulse(0, 0, 1200);
+          for (var i = 0; i < 72; i++) {
+            state.step(1 / 24, spec, animate: true);
+          }
+          final high = await frame(false);
+          final low = await frame(true);
+          expect(red(high, cloud), greaterThan(red(crest, cloud) + 8));
+          expect(red(low, plume), greaterThan(red(station, plume) + 15));
+          expect(red(low, light, differenceFrom: station), lessThan(2));
+          // The scheduled release reaches the same strength as a tap.
+          final peak = await frame(false, 14);
+          state.resetForScene();
+          expect(listEquals(await frame(false, 14), peak), isTrue);
+          expect(listEquals(await frame(false), crest), isTrue);
+          return;
+        }
+        const tower = Rect.fromLTRB(512, 64, 600, 156);
+        const window = Rect.fromLTRB(408, 80, 450, 132);
+        const furniture = Rect.fromLTRB(560, 288, 744, 365);
+        const lamp = Rect.fromLTRB(660, 154, 696, 181);
+        final roof = await frame(false);
+        final room = await frame(true);
+        expect(red(room, lamp), greaterThan(225));
+        expect(red(roof, lamp), lessThan(190));
+        expect(
+          red(await frame(false, 3.8), tower, differenceFrom: roof),
+          greaterThan(3),
+        );
+        expect(
+          red(await frame(false, 14), tower),
+          greaterThan(red(roof, tower) + 32),
+        );
+
+        state.triggerPulse(0, 0, 1200);
+        for (var i = 0; i < 72; i++) {
+          state.step(1 / 24, spec, animate: true);
+        }
+        final whiteout = await frame(false);
+        final indoors = await frame(true);
+        expect(red(whiteout, tower), greaterThan(red(roof, tower) + 32));
+        expect(red(indoors, window), greaterThan(red(room, window) + 20));
+        expect(red(indoors, furniture, differenceFrom: room), lessThan(1));
+      },
+    );
+  }
+
+  test(
+    'Lantern Drift separates moving sky lanterns from the rainy gallery',
+    () async {
+      const theme = ChannelTheme.lanterndrift;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isTrue);
+      expect(spec.acceptsPulse, isTrue);
+      expect(spec.framesCanvas, isTrue);
+      final state = ChannelShaderInteractionState();
+      final cache = ChannelShaderFrameCache();
+      addTearDown(cache.dispose);
+      Future<Uint8List> render(bool gallery, [double time = 0]) async {
+        final image = await _renderWorldOffscreen(
+          theme,
+          const Size(1024, 512),
+          altView: gallery,
+          time: time,
+          interaction: state,
+          frameCache: cache,
+        );
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        return data!.buffer.asUint8List();
+      }
+
+      int amber(Uint8List pixels, int x0, int y0, int w, int h) {
+        var count = 0;
+        for (int y = y0; y < y0 + h; y++) {
+          for (int x = x0; x < x0 + w; x++) {
+            final i = 4 * (1024 * y + x);
+            if (pixels[i] > 190 && pixels[i] - pixels[i + 2] > 92) count++;
+          }
+        }
+        return count;
+      }
+
+      final valley = await render(false);
+      final gallery = await render(true);
+      expect(listEquals(await render(false), valley), isTrue);
+      // The near lamp rises clear of the tower. The hanging silk lamp stays put.
+      expect(amber(valley, 727, 173, 43, 59), greaterThan(1350));
+      expect(amber(await render(false, 3.8), 727, 173, 43, 59), lessThan(460));
+      expect(amber(valley, 212, 79, 85, 74), lessThan(500));
+      expect(amber(gallery, 212, 79, 85, 74), greaterThan(5500));
+      final rain = await render(true, .79);
+      expect(amber(rain, 212, 79, 85, 74), greaterThan(5500));
+      var drops = 0;
+      for (int y = 215; y < 305; y++) {
+        for (int x = 340; x < 493; x++) {
+          final i = 4 * (1024 * y + x) + 2;
+          if ((gallery[i] - rain[i]).abs() > 16) drops++;
+        }
+      }
+      expect(drops, greaterThan(150));
+      // Keep the scene time fixed to isolate the click from natural drift.
+      state.triggerPulse(0, 0, 1200);
+      for (int i = 0; i < 22; i++) {
+        state.step(1 / 24, spec, animate: true);
+      }
+      final release = await render(false);
+      expect(
+        amber(release, 448, 192, 141, 76),
+        greaterThan(amber(valley, 448, 192, 141, 76) + 120),
+      );
+      final underRoof = await render(true);
+      expect(
+        amber(underRoof, 418, 185, 92, 76),
+        greaterThan(amber(gallery, 418, 185, 92, 76) + 15),
+      );
+    },
+  );
+
+  test(
+    'White Foundry changes cached views and animates both waterfronts',
+    () async {
+      const theme = ChannelTheme.whiteFoundry;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isTrue);
+      expect(spec.acceptsPulse, isFalse);
+      expect(spec.framesCanvas, isTrue);
+      final cache = ChannelShaderFrameCache();
+      addTearDown(cache.dispose);
+      final state = ChannelShaderInteractionState();
+      Future<Uint8List> pixels(bool inside, [double time = 0]) async {
+        final image = await _renderWorldOffscreen(
+          theme,
+          const Size(1024, 512),
+          altView: inside,
+          time: time,
+          interaction: state,
+          frameCache: cache,
+        );
+        final bytes = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        image.dispose();
+        return bytes!.buffer.asUint8List();
+      }
+
+      final sea = await pixels(false);
+      final factory = await pixels(true);
+      expect(listEquals(sea, await pixels(false)), isTrue);
+      expect(listEquals(sea, factory), isFalse);
+
+      int orange(Uint8List rgba, int x0, int y0, int x1, int y1) {
+        var count = 0;
+        for (var y = y0; y < y1; y++) {
+          for (var x = x0; x < x1; x++) {
+            final i = 4 * (y * 1024 + x);
+            if (rgba[i] > 110 && rgba[i] - rgba[i + 2] > 55) count++;
+          }
+        }
+        return count;
+      }
+
+      final laterSea = await pixels(false, 15.8);
+      final laterFactory = await pixels(true, 15.8);
+      // The exterior has no vessel lights. In the factory, the orange
+      // hoist clamps and train leave their starting positions independently.
+      for (final frame in [sea, laterSea]) {
+        expect(orange(frame, 0, 365, 1024, 512), 0);
+      }
+      expect(orange(factory, 578, 202, 673, 241), greaterThan(60));
+      expect(orange(laterFactory, 578, 202, 673, 241), lessThan(30));
+      expect(orange(factory, 296, 310, 450, 321), greaterThan(60));
+      expect(orange(laterFactory, 296, 310, 450, 321), lessThan(30));
+
+      for (final (first, later) in [(sea, laterSea), (factory, laterFactory)]) {
+        var changes = 0;
+        for (var i = 412 * 1024 * 4 + 1; i < first.length; i += 4) {
+          if ((first[i] - later[i]).abs() > 9) changes++;
+        }
+        expect(changes, greaterThan(20000), reason: 'Water should keep moving');
+      }
+    },
+  );
+
+  test('Meridian switches cameras even on a paused, cached frame', () async {
+    const theme = ChannelTheme.oneillColony;
+    final spec = ChannelShaderWorldSpec.of(theme)!;
+    expect(spec.acceptsPulse, isFalse);
+    expect(spec.framesCanvas, isTrue);
+    final cache = ChannelShaderFrameCache();
+    addTearDown(cache.dispose);
+    final state = ChannelShaderInteractionState();
+    Future<Uint8List> pixels({
+      bool zenith = false,
+      double time = 0,
+      Size size = const Size(1024, 512),
+    }) async {
+      final image = await _renderWorldOffscreen(
+        theme,
+        size,
+        interaction: state,
+        altView: zenith,
+        time: time,
+        frameCache: cache,
+      );
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      return bytes!.buffer.asUint8List();
+    }
+
+    final day = await pixels();
+    final night = await pixels(zenith: true);
+    expect(listEquals(day, await pixels()), isTrue);
+
+    // The daylight sky is substantially brighter than the same region
+    // looking up at night. Reusing the previous texture would fail here.
+    double red(Uint8List frame) {
+      var sum = 0;
+      for (var i = 0; i < frame.length; i += 4) {
+        sum += frame[i];
+      }
+      return sum * 4 / frame.length;
+    }
+
+    expect(red(day), greaterThan(red(night) + 35));
+
+    // The red stripe leaves the near end of the viaduct. It must remain
+    // visible below the central port on a 2.8:1 display as well.
+    int train(Uint8List frame, int width, int height) {
+      var count = 0;
+      for (var y = (height * .84).round(); y < height; y++) {
+        for (var x = width ~/ 6; x < width ~/ 2; x++) {
+          final i = 4 * (y * width + x);
+          if (frame[i] > 95 && frame[i] - frame[i + 2] > 57) count++;
+        }
+      }
+      return count;
+    }
+
+    expect(train(day, 1024, 512), greaterThan(450));
+    expect(train(await pixels(time: 7), 1024, 512), lessThan(100));
+    expect(
+      train(await pixels(size: const Size(1400, 500)), 1400, 500),
+      greaterThan(450),
+    );
+
+    // A crossing aircraft moves over the clouds in each projection.
+    for (final zenith in [false, true]) {
+      final first = zenith ? night : day;
+      final later = await pixels(zenith: zenith, time: 3.8);
+      final top = zenith ? 180 : 215;
+      var moving = 0;
+      for (var y = top; y < top + 40; y++) {
+        for (var x = 612; x < 690; x++) {
+          final i = 4 * (y * 1024 + x);
+          if ((later[i] - first[i]).abs() > 70) moving++;
+        }
+      }
+      expect(moving, greaterThan(10), reason: 'Zenith: $zenith');
+    }
+
+    state.setMouseTarget(.9, -.8);
+    for (var i = 0; i < 15; i++) {
+      state.step(1 / 24, spec, animate: true);
+    }
+    expect(listEquals(night, await pixels(zenith: true)), isFalse);
+    expect(state.mouseX, greaterThan(.8));
+    expect(state.mouseY, lessThan(-.7));
+  });
+
+  test(
+    'Leviathan breathes without click effects and keeps its boat in view',
+    () async {
+      const scene = ChannelTheme.leviathanWall;
+      final spec = ChannelShaderWorldSpec.of(scene)!;
+      expect(spec.acceptsPulse, isFalse);
+      expect(spec.followsCanvasScroll, isFalse);
+      final cache = ChannelShaderFrameCache();
+      addTearDown(cache.dispose);
+      Future<Uint8List> pixels(
+        double time, {
+        Rect? viewport,
+        bool click = false,
+      }) async {
+        final state = ChannelShaderInteractionState();
+        if (click) state.triggerPulse(.14, -.42, 1200);
+        final image = await _renderWorldOffscreen(
+          scene,
+          const Size(1024, 512),
+          time: time,
+          canvasViewport: viewport,
+          interaction: state,
+          frameCache: cache,
+        );
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        return data!.buffer.asUint8List();
+      }
+
+      final first = await pixels(0);
+      expect(listEquals(first, await pixels(0, click: true)), isTrue);
+      final later = await pixels(3.8);
+      double delta(int left, int top, int w, int h) {
+        var sum = 0;
+        for (var y = top; y < top + h; y++) {
+          for (var x = left; x < left + w; x++) {
+            final i = (1024 * y + x) * 4;
+            sum += (first[i] - later[i]).abs();
+          }
+        }
+        return sum / (w * h);
+      }
+
+      expect(delta(530, 95, 164, 110), greaterThan(8)); // gills
+      expect(delta(375, 269, 350, 51), greaterThan(4)); // tendrils
+      expect(delta(314, 393, 532, 108), greaterThan(10)); // moving reflections
+      expect(delta(113, 166, 161, 120), lessThan(4)); // stable sky
+
+      int warmPixels(Uint8List frame, int x0, int y0, int threshold) {
+        var count = 0;
+        for (var y = y0; y < y0 + 39; y++) {
+          for (var x = x0; x < x0 + 72; x++) {
+            final i = (1024 * y + x) * 4;
+            if (frame[i] - frame[i + 2] > threshold) count++;
+          }
+        }
+        return count;
+      }
+
+      // The upper gills reach the top edge when the back is out of frame.
+      expect(warmPixels(first, 702, 0, 32), greaterThan(80));
+
+      // A sidebar can open while motion is paused. The cached frame must
+      // follow the new viewport, including the small patch of cabin lights.
+      int lights(Uint8List frame, int x) => warmPixels(frame, x, 373, 95);
+      final framed = await pixels(
+        3.8,
+        viewport: const Rect.fromLTWH(320, 0, 480, 512),
+      );
+      expect(lights(later, 190), greaterThan(20));
+      expect(lights(framed, 190), 0);
+      expect(lights(framed, 390), greaterThan(20));
+      expect(listEquals(later, await pixels(3.8)), isTrue);
+    },
+  );
+
+  test(
+    'District Zero lights the lobby, animates the rain and keeps the camera independent',
+    () async {
+      const scene = ChannelTheme.districtZero;
+      final spec = ChannelShaderWorldSpec.of(scene)!;
+      expect(spec.acceptsPulse, isFalse);
+      expect(spec.followsCanvasScroll, isFalse);
+      Future<Uint8List> pixels(double t, {double look = 0}) async {
+        final image = await _renderWorldOffscreen(
+          scene,
+          const Size(1024, 512),
+          time: t,
+          interaction: ChannelShaderInteractionState()..mouseX = look,
+        );
+        final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        image.dispose();
+        return data!.buffer.asUint8List();
+      }
+
+      final first = await pixels(0);
+      final next = await pixels(1 / 24);
+      final later = await pixels(3.8);
+      final turn = await pixels(0, look: -1);
+      // Regional deltas distinguish the moving highlights from a global fade.
+      double red(int x, int y, int w, int h, [Uint8List? compare]) {
+        var sum = 0;
+        for (var j = y; j < y + h; j++) {
+          for (var i = x; i < x + w; i++) {
+            final index = (j * 1024 + i) * 4;
+            sum += (first[index] - (compare?[index] ?? 0)).abs();
+          }
+        }
+        return sum / (w * h);
+      }
+
+      expect(red(346, 38, 87, 120), lessThan(12)); // dark mass of the building
+      expect(red(657, 309, 130, 61), greaterThan(155)); // lobby
+      expect(red(547, 363, 20, 30), lessThan(145)); // recessed door
+      expect(red(657, 309, 130, 61, next), greaterThan(.24)); // passing drops
+      expect(red(583, 170, 247, 64, later), greaterThan(3)); // gallery lights
+      expect(red(315, 345, 134, 42, later), greaterThan(3)); // ground mist
+      expect(red(525, 425, 420, 78, later), greaterThan(2)); // wet slabs
+      expect(red(547, 363, 20, 30, turn), greaterThan(15)); // parallax
+      expect(red(346, 38, 87, 120, turn), lessThan(3));
+      expect(listEquals(first, await pixels(0)), isTrue);
+    },
+  );
+
+  test(
+    'atlas survives shared use and is released on the last detach',
+    () async {
+      const city = ChannelTheme.hangingCity;
+      final engine = ChannelShaderEngine.instance;
+      engine.retainAtlas(city);
+      engine.retainAtlas(city);
+      await engine.ensureLoaded(city);
+      await engine.releaseAtlas(city);
+      expect(engine.isReady(city), isTrue);
+      await engine.releaseAtlas(city);
+      expect(engine.isReady(city), isFalse);
+      engine.retainAtlas(city);
+      final pending = engine.ensureLoaded(city);
+      await engine.releaseAtlas(city);
+      await pending;
+      expect(engine.isReady(city), isFalse);
+      await engine.ensureLoaded(city);
+      expect(engine.isReady(city), isTrue);
+    },
+  );
+
+  test(
+    'the atrium keeps its shallow shelf and moving deep water without click ripples',
+    () async {
+      const theme = ChannelTheme.tidalAtrium;
+      const size = Size(1024, 576);
+      final idle = await _renderWorldOffscreen(theme, size);
+      addTearDown(idle.dispose);
+      final pixels = (await idle.toByteData())!.buffer.asUint8List();
+      double green(int x0) {
+        var sum = 0;
+        for (var y = 390; y < 458; y++) {
+          for (var x = x0; x < x0 + 84; x++) {
+            sum += pixels[(y * 1024 + x) * 4 + 1];
+          }
+        }
+        return sum / (68 * 84);
+      }
+
+      expect(green(306), greaterThan(green(732) + 35));
+      final state = ChannelShaderInteractionState()..resetForScene();
+      final control = ChannelShaderInteractionState()..resetForScene();
+      state.triggerPulse(.42, .47, 1000);
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      for (var k = 0; k < 12; k++) {
+        state.step(1 / 24, spec, animate: true);
+        control.step(1 / 24, spec, animate: true);
+      }
+      final active = await _renderWorldOffscreen(
+        theme,
+        size,
+        interaction: state,
+        time: .5,
+      );
+      addTearDown(active.dispose);
+      final captureDir = Platform.environment['CAPTURE_SHADER_VERIFY'];
+      if (captureDir != null && captureDir.isNotEmpty) {
+        await Directory(captureDir).create(recursive: true);
+        for (final e in {'atrium': idle, 'touched': active}.entries) {
+          final png = await e.value.toByteData(format: ui.ImageByteFormat.png);
+          await File(
+            '$captureDir/${e.key}.png',
+          ).writeAsBytes(png!.buffer.asUint8List());
+        }
+      }
+      final untouched = await _renderWorldOffscreen(
+        theme,
+        size,
+        interaction: control,
+        time: .5,
+      );
+      addTearDown(untouched.dispose);
+      final a = (await active.toByteData())!.buffer.asUint8List();
+      final b = (await untouched.toByteData())!.buffer.asUint8List();
+      expect(
+        listEquals(a, b),
+        isTrue,
+        reason: 'A pulse must not change any pixel',
+      );
+
+      // The water should still move between t=0 and t=0.5.
+      var waterDelta = 0;
+      for (var y = 310; y < 470; y++) {
+        for (var x = 544; x < 902; x++) {
+          final k = (y * 1024 + x) * 4 + 1;
+          waterDelta += (b[k] - pixels[k]).abs();
+        }
+      }
+      expect(waterDelta, greaterThan(80000));
+    },
+  );
+
   testWidgets(
     'shifted ChannelBackdrop renders shader right-side-up under DPR and left offset',
     (t) async {
@@ -221,7 +1155,7 @@ void main() {
           ChannelTheme.oneillColony,
         );
         await ChannelShaderEngine.instance.ensureLoaded(
-          ChannelTheme.sunkenMegacity,
+          ChannelTheme.tidalAtrium,
         );
       });
 
@@ -284,21 +1218,35 @@ void main() {
     WidgetTester tester, {
     required ChannelTheme theme,
     bool welcome = false,
+    bool altView = false,
+    bool motion = true,
+    Rect? interactiveRect,
     double offsetY = 0,
+    ValueNotifier<bool>? visibility,
   }) => tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: visibility == null
+          ? null
+          : (context, child) =>
+                AppVisibilityScope(visibility: visibility, child: child!),
       home: Scaffold(
         body: SizedBox(
           width: 360,
           height: 216,
           child: ChannelBackdrop(
             data: ChannelViewData(
-              settings: ChannelSettings(mode: ChannelMode.fixed, fixed: theme),
+              settings: ChannelSettings(
+                mode: ChannelMode.fixed,
+                fixed: theme,
+                altView: altView,
+                motion: motion,
+              ),
               camera: ChannelCamera(offset: Offset(0, offsetY), scale: 1),
               now: DateTime(2026, 11, 28),
               welcome: welcome,
+              interactiveRect: interactiveRect,
             ),
           ),
         ),
@@ -312,10 +1260,191 @@ void main() {
               .painter!
           as ChannelBackdropPainter;
 
+  for (final scene in [
+    ChannelTheme.level0,
+    ChannelTheme.lanterndrift,
+    ChannelTheme.nuclearWinter,
+    ChannelTheme.brutalistDam,
+    ChannelTheme.searail,
+    ChannelTheme.districtZero,
+    ChannelTheme.leviathanWall,
+    ChannelTheme.oneillColony,
+    ChannelTheme.whiteFoundry,
+    ChannelTheme.tideBells,
+  ]) {
+    testWidgets(
+      '${scene.name} stops offscreen, resumes at 24 Hz and releases its atlas',
+      (tester) async {
+        final engine = ChannelShaderEngine.instance;
+        final visible = ValueNotifier(true);
+        addTearDown(visible.dispose);
+        await tester.runAsync(() => engine.ensureLoaded(scene));
+        await pumpBackdrop(tester, theme: scene, visibility: visible);
+        expect(engine.isReady(scene), isTrue);
+        final time = backdropPainter(tester).time;
+        await tester.pump(const Duration(milliseconds: 41));
+        expect(time.value, 0);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(time.value, closeTo(1 / 24, .00001));
+        visible.value = false;
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 5));
+        expect(time.value, closeTo(1 / 24, .00001));
+        visible.value = true;
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 42));
+        expect(time.value, closeTo(2 / 24, .00001));
+        await pumpBackdrop(
+          tester,
+          theme: scene,
+          motion: false,
+          visibility: visible,
+        );
+        await tester.pump(const Duration(seconds: 1));
+        expect(time.value, closeTo(2 / 24, .00001));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        expect(engine.isReady(scene), isFalse);
+      },
+    );
+  }
+
+  testWidgets(
+    'Tide Bells shares the flock across views, respects the click zone and stops on motion off',
+    (tester) async {
+      const theme = ChannelTheme.tideBells;
+      await tester.runAsync(
+        () => ChannelShaderEngine.instance.ensureLoaded(theme),
+      );
+      await pumpBackdrop(
+        tester,
+        theme: theme,
+        interactiveRect: const Rect.fromLTWH(72, 0, 216, 216),
+      );
+      final state = backdropPainter(tester).shaderState!;
+      await tester.tapAt(const Offset(18, 102));
+      expect(state.pulseT, 1);
+      await tester.tapAt(const Offset(180, 102));
+      expect(state.pulseT, 0);
+      await tester.pump(const Duration(milliseconds: 900));
+      final progress = state.pulseT;
+      expect(progress, closeTo(.075, .005));
+      await pumpBackdrop(tester, theme: theme, altView: true);
+      expect(backdropPainter(tester).shaderState, same(state));
+      expect(state.pulseT, progress);
+      await tester.tapAt(const Offset(180, 102));
+      expect(state.pulseT, progress);
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.tapAt(const Offset(180, 102));
+      expect(state.pulseT, 0);
+      await pumpBackdrop(tester, theme: theme, altView: true, motion: false);
+      expect(state.pulseT, 1);
+      await tester.tapAt(const Offset(180, 102));
+      expect(state.pulseT, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  for (final theme in [ChannelTheme.nuclearWinter, ChannelTheme.brutalistDam]) {
+    testWidgets(
+      '${theme.name} keeps the surge and ignores a repeat tap when switching views',
+      (tester) async {
+        await tester.runAsync(
+          () => ChannelShaderEngine.instance.ensureLoaded(theme),
+        );
+        await pumpBackdrop(tester, theme: theme, welcome: true);
+        final state = backdropPainter(tester).shaderState!;
+        await tester.tapAt(const Offset(180, 108));
+        expect(state.pulseT, 0);
+        await tester.pump(const Duration(seconds: 4));
+        final progress = state.pulseT;
+        final elapsed = backdropPainter(tester).time.value;
+        expect(progress, inExclusiveRange(.58, .8));
+
+        await pumpBackdrop(tester, theme: theme, welcome: true, altView: true);
+        expect(backdropPainter(tester).shaderState, same(state));
+        expect(backdropPainter(tester).time.value, elapsed);
+        expect(state.pulseT, progress);
+        await tester.tapAt(const Offset(180, 108));
+        expect(state.pulseT, progress);
+        await tester.pump(const Duration(seconds: 3));
+        expect(state.pulseT, 1);
+        await tester.tapAt(const Offset(180, 108));
+        expect(state.pulseT, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
+  testWidgets(
+    'a power cut survives a view change and cannot be restarted or frozen black',
+    (tester) async {
+      const theme = ChannelTheme.level0;
+      await tester.runAsync(
+        () => ChannelShaderEngine.instance.ensureLoaded(theme),
+      );
+      await pumpBackdrop(
+        tester,
+        theme: theme,
+        interactiveRect: const Rect.fromLTWH(100, 0, 150, 216),
+      );
+      final state = backdropPainter(tester).shaderState!;
+      await tester.tapAt(const Offset(40, 108));
+      expect(state.pulseT, 1);
+      const point = Offset(180, 108);
+      await tester.tapAt(point);
+      expect(state.pulseT, 0);
+      await tester.pump(const Duration(milliseconds: 2450));
+      final progress = state.pulseT;
+      expect(progress, inExclusiveRange(.58, .7));
+      await pumpBackdrop(tester, theme: theme, altView: true);
+      await tester.tapAt(point);
+      expect(backdropPainter(tester).shaderState, same(state));
+      expect(state.pulseT, progress);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.tapAt(point);
+      await tester.pump(const Duration(milliseconds: 1800));
+      expect(state.pulseT, inExclusiveRange(.44, .5));
+      await pumpBackdrop(tester, theme: theme, motion: false);
+      expect(state.pulseT, 1);
+      final revision = backdropPainter(tester).shaderRevision;
+      await tester.tapAt(point);
+      await tester.pump();
+      expect(state.pulseT, 1);
+      expect(backdropPainter(tester).shaderRevision, revision + 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('city timer pauses and its atlas leaves with the backdrop', (
+    tester,
+  ) async {
+    const theme = ChannelTheme.hangingCity;
+    final engine = ChannelShaderEngine.instance;
+    await tester.runAsync(() => engine.ensureLoaded(theme));
+    await pumpBackdrop(tester, theme: theme, welcome: true);
+    expect(engine.isReady(theme), isTrue);
+    final time = backdropPainter(tester).time;
+    await tester.pump(const Duration(milliseconds: 41));
+    expect(time.value, 0);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(time.value, closeTo(1 / 24, .00001));
+    await pumpBackdrop(tester, theme: theme, motion: false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(time.value, closeTo(1 / 24, .00001));
+    await pumpBackdrop(tester, theme: ChannelTheme.subterraneanCistern);
+    await tester.pump(const Duration(milliseconds: 33));
+    expect(time.value, closeTo(1 / 24 + .033, .00001));
+    expect(engine.isReady(theme), isFalse);
+  });
+
   testWidgets('mouse parallax returns to neutral as the welcome logo leaves', (
     tester,
   ) async {
     const theme = ChannelTheme.level0;
+    await tester.runAsync(
+      () => ChannelShaderEngine.instance.ensureLoaded(theme),
+    );
     await pumpBackdrop(tester, theme: theme, welcome: true);
     final state = backdropPainter(tester).shaderState!;
     final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
@@ -347,11 +1476,75 @@ void main() {
     await mouse.removePointer();
   });
 
+  testWidgets(
+    'atrium and sea rail keep parallax but only lanterns accept clicks',
+    (tester) async {
+      const point = Offset(300, 168);
+      await pumpBackdrop(
+        tester,
+        theme: ChannelTheme.tidalAtrium,
+        welcome: true,
+      );
+      final state = backdropPainter(tester).shaderState!;
+      final mouse = await tester.createGesture(
+        kind: ui.PointerDeviceKind.mouse,
+      );
+      await mouse.addPointer(location: const Offset(180, 108));
+      await mouse.moveTo(point);
+      await tester.pump(const Duration(milliseconds: 210));
+      expect(state.mouseX, greaterThan(0.3));
+      expect(state.mouseY, greaterThan(0.2));
+      await mouse.down(point);
+      expect(state.pulseT, 1);
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 210));
+      expect(state.energy, 0);
+
+      await pumpBackdrop(tester, theme: ChannelTheme.searail, welcome: true);
+      await mouse.moveTo(const Offset(304, 172));
+      await tester.pump(const Duration(milliseconds: 210));
+      expect(state.mouseX, greaterThan(0.3));
+      expect(state.mouseY, greaterThan(0.2));
+      await mouse.down(point);
+      expect(state.pulseT, 1);
+      await mouse.up();
+      await tester.pump(const Duration(milliseconds: 210));
+      expect(state.energy, 0);
+
+      await pumpBackdrop(
+        tester,
+        theme: ChannelTheme.lanterndrift,
+        welcome: true,
+      );
+      await mouse.down(point);
+      expect(backdropPainter(tester).shaderState!.pulseT, 0);
+      await mouse.up();
+      await mouse.removePointer();
+    },
+  );
+
   testWidgets('stationary worlds ignore canvas travel and keep animating', (
     tester,
   ) async {
-    for (final theme in [ChannelTheme.leviathanWall, ChannelTheme.fogbound]) {
-      await pumpBackdrop(tester, theme: ChannelTheme.level0, offsetY: 4200);
+    for (final theme in [
+      ChannelTheme.level0,
+      ChannelTheme.leviathanWall,
+      ChannelTheme.oneillColony,
+      ChannelTheme.tidalAtrium,
+      ChannelTheme.lanterndrift,
+      ChannelTheme.nuclearWinter,
+      ChannelTheme.brutalistDam,
+      ChannelTheme.searail,
+      ChannelTheme.hangingCity,
+      ChannelTheme.districtZero,
+      ChannelTheme.whiteFoundry,
+      ChannelTheme.tideBells,
+    ]) {
+      await pumpBackdrop(
+        tester,
+        theme: ChannelTheme.subterraneanCistern,
+        offsetY: 4200,
+      );
       await tester.pump(const Duration(milliseconds: 198));
       final state = backdropPainter(tester).shaderState!;
       expect(state.scrollTarget, -3);
@@ -372,8 +1565,8 @@ void main() {
   test(
     'interaction state steps smoothly and 3-slot waves throttle cleanly',
     () {
-      final st = ChannelShaderInteractionState()..resetForScene(altView: false);
-      final spec = ChannelShaderWorldSpec.of(ChannelTheme.sunkenMegacity)!;
+      final st = ChannelShaderInteractionState()..resetForScene();
+      final spec = ChannelShaderWorldSpec.of(ChannelTheme.lanterndrift)!;
       st.setMouseTarget(0.8, -0.5);
       st.triggerPulse(0.2, -0.3, 1000);
       st.triggerPulse(
@@ -383,19 +1576,12 @@ void main() {
       ); // within 180ms throttle → energy lifts, wave throttled
       st.triggerPulse(0.5, 0.1, 1300); // outside 180ms → spawns 2nd slot
       for (var i = 0; i < 15; i++) {
-        st.step(0.033, spec, altView: false, animate: true);
+        st.step(0.033, spec, animate: true);
       }
       expect(st.mouseX, greaterThan(0.5));
       expect(st.mouseY, lessThan(-0.3));
       expect(st.energy, greaterThan(0.1));
       expect(st.flow, greaterThan(4.9));
-      expect(st.sunkenRoam, closeTo(1.0, 0.01));
-
-      // Toggle to Hover Lock
-      for (var i = 0; i < 40; i++) {
-        st.step(0.033, spec, altView: true, animate: true);
-      }
-      expect(st.sunkenRoam, lessThan(0.1));
     },
   );
 }

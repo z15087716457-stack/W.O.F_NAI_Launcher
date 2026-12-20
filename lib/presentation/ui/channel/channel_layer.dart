@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../kit/app_visibility_scope.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_scale.dart';
 import 'channel_contract.dart';
 import 'channel_format.dart';
 import 'channel_geometry.dart';
@@ -40,7 +41,7 @@ class ChannelHostBackdropScope extends InheritedWidget {
 ///
 /// 接线：放在画布引擎世界层（`CanvasWorldViewport`）的下面、铺满视口，传当前相机即可；
 /// 本层通过全局只读指针观察提供欢迎页鼠标视差与画布点击互动。
-/// 空闲微动以约 30 帧节拍推进，系统“减少动态效果”、设置关掉微动、窗口收起或模式为“关闭”时自动暂停。
+/// 空闲微动以24 或 30 帧节拍推进，系统“减少动态效果”、设置关掉微动、窗口收起或模式为“关闭”时自动暂停。
 class ChannelBackdrop extends StatefulWidget {
   const ChannelBackdrop({super.key, required this.data, this.pass});
   final ChannelViewData data;
@@ -54,16 +55,19 @@ class ChannelBackdrop extends StatefulWidget {
 
 class _ChannelBackdropState extends State<ChannelBackdrop> {
   static const _frameInterval = Duration(milliseconds: 33);
+  static const _ambientInterval = Duration(microseconds: 41667);
   final _time = ValueNotifier<double>(0);
   final _shaderState = ChannelShaderInteractionState();
   Timer? _timer;
+  Duration? _timerInterval;
   ValueListenable<bool>? _visibility;
   bool _tickersEnabled = true;
   bool _reduceMotion = false;
   bool _pointerRouteAttached = false;
-  bool _engineListening = false;
+  ChannelShaderEngine? _engine;
   int _shaderRevision = 0;
   ChannelTheme? _lastTheme;
+  ChannelTheme? _atlasTheme;
   final _frameCache = ChannelShaderFrameCache();
 
   Object? _annotationKey;
@@ -72,8 +76,9 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
   Locale? _namesLocale;
   Map<ChannelTheme, String> _names = const {};
 
-  ChannelTheme get _activeTheme =>
-      ChannelEnv.of(widget.data.settings).activeTheme;
+  // Resolve the session shuffle once, not on each pointer event or timer tick.
+  late ChannelEnv _env = ChannelEnv.of(widget.data.settings);
+  ChannelTheme get _activeTheme => _env.activeTheme;
 
   bool get _isActiveShaderWorld =>
       widget.pass != ChannelPaintPass.annotations &&
@@ -95,22 +100,41 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
 
   void _syncEngineListener() {
     final need = _isActiveShaderWorld;
-    if (need && !_engineListening) {
-      ChannelShaderEngine.instance.addListener(_onEngineChanged);
-      _engineListening = true;
-    } else if (!need && _engineListening) {
-      ChannelShaderEngine.instance.removeListener(_onEngineChanged);
-      _engineListening = false;
+    final atlasTheme =
+        need && ChannelShaderWorldSpec.of(_activeTheme)?.atlas != null
+        ? _activeTheme
+        : null;
+    final next = need
+        ? ChannelShaderEngine.forQuality(
+            highDefinition: widget.data.settings.highDefinition,
+          )
+        : null;
+    if (_engine != next || _atlasTheme != atlasTheme) {
+      _releaseAtlas();
+      if (!need) _frameCache.dispose();
+      if (_engine != next) {
+        _engine?.removeListener(_onEngineChanged);
+        _engine = next;
+        next?.addListener(_onEngineChanged);
+      }
+      if (atlasTheme != null) next!.retainAtlas(atlasTheme);
+      _atlasTheme = atlasTheme;
     }
-    if (need) {
-      unawaited(ChannelShaderEngine.instance.ensureLoaded(_activeTheme));
+    if (next != null) unawaited(next.ensureLoaded(_activeTheme));
+  }
+
+  void _releaseAtlas() {
+    final theme = _atlasTheme;
+    if (theme != null) {
+      unawaited(_engine!.releaseAtlas(theme));
+      _atlasTheme = null;
     }
   }
 
   void _syncPointerRoute() {
     final need =
         _isActiveShaderWorld &&
-        _motion &&
+        (_motion || _activeTheme == ChannelTheme.level0) &&
         _tickersEnabled &&
         _visibility?.value != false;
     if (need && !_pointerRouteAttached) {
@@ -124,6 +148,7 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
 
   void _onGlobalPointer(PointerEvent event) {
     if (!mounted || !_isActiveShaderWorld) return;
+    if (!_motion && event is! PointerDownEvent) return;
     final renderObj = context.findRenderObject();
     if (renderObj is! RenderBox || !renderObj.hasSize) return;
     final size = renderObj.size;
@@ -141,25 +166,47 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
     if (event is PointerHoverEvent || event is PointerMoveEvent) {
       if (widget.data.mouseParallax) _shaderState.setMouseTarget(nx, ny);
     } else if (event is PointerDownEvent && event.buttons == kPrimaryButton) {
+      final spec = ChannelShaderWorldSpec.of(_activeTheme);
+      if (spec == null || !spec.acceptsPulse) return;
+      // Finish each six-second surge before accepting another tap.
+      if (spec.layout == ChannelUniformLayout.dualViewSurge &&
+          _shaderState.pulseT < 1) {
+        return;
+      }
       // 仅当指针落在开放画布区域且当前路由在顶层时触发互动脉冲，避免点击侧栏或弹窗误触
       final routeCurrent = ModalRoute.of(context)?.isCurrent ?? true;
       if (!routeCurrent) return;
       final hitZone = widget.data.interactiveRect;
       if (hitZone != null && !hitZone.contains(local)) return;
+      if (spec.layout == ChannelUniformLayout.powerCut) {
+        _shaderState.cutPower(animate: _motion);
+        if (!_motion) setState(() => _shaderRevision++);
+        return;
+      }
+      if (spec.layout == ChannelUniformLayout.tideBells) {
+        _shaderState.ringTideBell();
+        return;
+      }
       _shaderState.triggerPulse(nx, ny, DateTime.now().millisecondsSinceEpoch);
     }
   }
 
   void _syncScrollAndScene() {
     final theme = _activeTheme;
-    final altView = widget.data.settings.altView;
     if (_lastTheme != theme) {
+      _frameCache.dispose();
       _lastTheme = theme;
-      _shaderState.resetForScene(altView: altView);
+      _shaderState.resetForScene();
     }
     final spec = ChannelShaderWorldSpec.of(theme);
     if (spec == null) return;
 
+    // A static backdrop must not be stuck in a blackout or a bell flash.
+    if (!_motion &&
+        (spec.layout == ChannelUniformLayout.powerCut ||
+            spec.layout == ChannelUniformLayout.tideBells)) {
+      _shaderState.pulseT = 1;
+    }
     if (!widget.data.mouseParallax) _shaderState.setMouseTarget(0, 0);
     final followsScroll = spec.followsCanvasScroll;
     final scroll = widget.data.welcome || !followsScroll
@@ -177,18 +224,24 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
       _timer = null;
       return;
     }
+    // A lightweight click response does not need the legacy 30 Hz timer.
+    final interval =
+        ChannelShaderWorldSpec.of(_activeTheme)?.pipeline ==
+            ChannelShaderPipeline.anime
+        ? _ambientInterval
+        : _frameInterval;
+    if (_timer != null && _timerInterval != interval) {
+      _timer!.cancel();
+      _timer = null;
+    }
+    _timerInterval = interval;
     final base = _time.value;
-    _timer ??= Timer.periodic(_frameInterval, (timer) {
-      final dt = _frameInterval.inMilliseconds / 1000.0;
+    _timer ??= Timer.periodic(interval, (timer) {
+      final dt = interval.inMicroseconds / Duration.microsecondsPerSecond;
       if (_isActiveShaderWorld) {
         final spec = ChannelShaderWorldSpec.of(_activeTheme);
         if (spec != null) {
-          _shaderState.step(
-            dt,
-            spec,
-            altView: widget.data.settings.altView,
-            animate: true,
-          );
+          _shaderState.step(dt, spec, animate: true);
         }
       }
       _time.value = base + timer.tick * dt;
@@ -212,6 +265,9 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
   @override
   void didUpdateWidget(ChannelBackdrop oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.data.settings != widget.data.settings) {
+      _env = ChannelEnv.of(widget.data.settings);
+    }
     _sync();
   }
 
@@ -221,12 +277,10 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
       GestureBinding.instance.pointerRouter.removeGlobalRoute(_onGlobalPointer);
       _pointerRouteAttached = false;
     }
-    if (_engineListening) {
-      ChannelShaderEngine.instance.removeListener(_onEngineChanged);
-      _engineListening = false;
-    }
+    _engine?.removeListener(_onEngineChanged);
     _visibility?.removeListener(_sync);
     _timer?.cancel();
+    _releaseAtlas();
     _time.dispose();
     _frameCache.dispose();
     super.dispose();
@@ -280,6 +334,10 @@ class _ChannelBackdropState extends State<ChannelBackdrop> {
         size: Size.infinite,
         painter: ChannelBackdropPainter(
           data: d,
+          pixelRatio:
+              MediaQuery.devicePixelRatioOf(context) *
+              UiScale.factorOf(context),
+          env: _env,
           colors: c,
           names: _names,
           labels: _labels,
@@ -327,12 +385,14 @@ class ChannelBackdropPainter extends CustomPainter {
     this.labels = const [],
     this.days = const [],
     this.motion = false,
+    this.pixelRatio = 1,
     required this.time,
     this.pass = ChannelPaintPass.all,
     this.shaderState,
     this.shaderRevision = 0,
     this.frameCache,
-  }) : env = ChannelEnv.of(data.settings),
+    ChannelEnv? env,
+  }) : env = env ?? ChannelEnv.of(data.settings),
        super(
          repaint: motion && pass != ChannelPaintPass.annotations ? time : null,
        );
@@ -345,6 +405,7 @@ class ChannelBackdropPainter extends CustomPainter {
   final List<String?> labels;
   final List<String?> days;
   final bool motion;
+  final double pixelRatio;
   final ValueNotifier<double> time;
   final ChannelEnv env;
   final ChannelPaintPass pass;
@@ -374,8 +435,11 @@ class ChannelBackdropPainter extends CustomPainter {
       motion: motion,
       welcome: data.welcome,
       altView: s.altView,
+      highDefinition: s.highDefinition,
+      pixelRatio: pixelRatio,
       pinboard: data.pinboard,
       stageCenterX: data.stageCenterX,
+      canvasViewport: data.interactiveRect,
       shaderState: shaderState,
       frameCache: frameCache,
     );
@@ -389,6 +453,7 @@ class ChannelBackdropPainter extends CustomPainter {
       old.data != data ||
       old.colors != colors ||
       old.motion != motion ||
+      old.pixelRatio != pixelRatio ||
       old.pass != pass ||
       old.shaderRevision != shaderRevision ||
       !_listEq(old.labels, labels) ||

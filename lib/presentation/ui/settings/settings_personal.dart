@@ -1303,6 +1303,18 @@ class _ChannelSectionState extends State<_ChannelSection> {
           ),
         ),
         row(
+          'channelHd',
+          l.channel_hd,
+          l.channel_hdSub,
+          ch.highDefinition != _def.highDefinition,
+          () => set(ch.copyWith(highDefinition: _def.highDefinition)),
+          SettingsSwitch(
+            key: const Key('channel-hd'),
+            value: ch.highDefinition,
+            onChanged: (x) => set(ch.copyWith(highDefinition: x)),
+          ),
+        ),
+        row(
           'channelMotion',
           l.set_cvMotion,
           l.set_cvMotionSub,

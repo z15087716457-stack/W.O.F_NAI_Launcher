@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>3.1 をダウンロード</b></a>　·　<a href="#start"><b>初めての生成</b></a>　·　<a href="#ideas"><b>できること</b></a>　·　<a href="#guide"><b>ガイド一覧</b></a>　·　<a href="CHANGELOG.md#310---2026-12-18"><b>更新履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
+<p align="center"><a href="#install"><b>3.2 をダウンロード</b></a>　·　<a href="#start"><b>初めての生成</b></a>　·　<a href="#ideas"><b>できること</b></a>　·　<a href="#guide"><b>ガイド一覧</b></a>　·　<a href="CHANGELOG.md#320---2026-12-20"><b>更新履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
 
 **W.O.F NAI Studio** は Windows と macOS で NovelAI の画像生成を使える非公式アプリです。左でプロンプトやモデル、参照画像を設定し、中央の無限キャンバスで結果を比較。右で履歴をたどれます。よく使うキャラや画風はブロックにして次回も使えます。
 
@@ -41,9 +41,9 @@
 
 | ファイル | 向いている方 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.1.0_Setup.exe` | **ほとんどの Windows ユーザーにおすすめ。** 管理者権限不要でユーザーフォルダにインストールされ、スタートメニューとデスクトップのショートカットを作成します。 |
-| `WOF_NAI_Studio_Windows_3.1.0_Portable.zip` | 任意のフォルダや USB メモリで持ち運びたい場合。展開して `nai_launcher.exe` を実行します。 |
-| `WOF_NAI_Studio_macOS_3.1.0_Portable.zip` | macOS 13.5 以降の Apple シリコン / Intel Mac 対応ユニバーサル版。 |
+| `WOF_NAI_Studio_Windows_3.2.0_Setup.exe` | **ほとんどの Windows ユーザーにおすすめ。** 管理者権限不要でユーザーフォルダにインストールされ、スタートメニューとデスクトップのショートカットを作成します。 |
+| `WOF_NAI_Studio_Windows_3.2.0_Portable.zip` | 任意のフォルダや USB メモリで持ち運びたい場合。展開して `nai_launcher.exe` を実行します。 |
+| `WOF_NAI_Studio_macOS_3.2.0_Portable.zip` | macOS 13.5 以降の Apple シリコン / Intel Mac 対応ユニバーサル版。 |
 
 Windows はどちらもアプリ内で更新できます。Mac は解凍後に「アプリケーション」へ移し、更新時は終了して Finder で置き換えます。事前に[アプリのデータ、外部の画像や原稿をバックアップ](docs/guide/ja/faq.md)してください。
 
@@ -51,9 +51,11 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 
 <a id="new"></a>
 
-## 3.1 の新機能
+## 3.2 の新機能
 
-**[画風探索](docs/guide/ja/style-explore.md)**　1 枚ずつ生成し、「好き」か「好みでない」を選ぶと、次の画像に使う作家の組み合わせや重みに反映されます。 Agent の入力欄の左下にある「+」から画像や参照を追加できます。一時的な接続エラーが発生した場合は、サイドバーから再試行または停止できます。
+**高画質キャンバス**　18 種類の動く背景のうち、7 種類で視点を切り替えられます。港の明かりを灯したり、ダムの放流を眺めたりできます。GPU の負荷を抑えたいときは、キャンバスの表示設定で高画質背景をオフにしてください。
+
+**[ゲーム工房](docs/guide/ja/games.md)**　ノードで物語、条件、アクションをつなぎます。ビジュアルノベル、戦術シミュレーション、推理、TRPG のサンプルを試せます。**[画風探索](docs/guide/ja/style-explore.md)** の拡大表示では、ズーム、画像の切り替え、レシピ欄の折りたたみができます。
 
 <a id="stories"></a>
 
@@ -80,7 +82,7 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 
 **テストと共有**　複製で試遊でき、作成済みの分岐はオフラインでも遊べます。配布用パッケージと編集用プロジェクトは別です。Windows では [wof-game/1 形式](tool/game_workshop/README.md)の入出力に対応。信頼できるものだけを開いてください。
 
-[執筆と読書](docs/guide/ja/writing.md) · [ゲーム制作とテスト](docs/guide/ja/games.md) · [更新履歴](CHANGELOG.md#310---2026-12-18)
+[執筆と読書](docs/guide/ja/writing.md) · [ゲーム制作とテスト](docs/guide/ja/games.md) · [更新履歴](CHANGELOG.md#320---2026-12-20)
 
 <a id="start"></a>
 
@@ -106,9 +108,9 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 
 **モデルと消費量**　V5 や V4.5 などに対応。サイズ、枚数、ステップ数に応じて見積もりが変わります。V5 のバッテリー残量が少なくなると通知し、Anlas に切り替える前に確認できます。実際の請求はサービス側で決まります。
 
-### 無限キャンバス、折りたためるサイドバー、19 種類の動く背景
+### 無限キャンバス、折りたためるサイドバー、18 種類の動く背景
 
-<img src="docs/images/readme/en/channel-themes.webp" alt="19 種のキャンバス背景テーマ一覧" width="100%">
+<img src="docs/images/readme/en/channel-themes.webp" alt="18 種のキャンバス背景テーマ一覧" width="100%">
 
 <table>
   <tr>
@@ -120,7 +122,7 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
       <b>サイドバーを畳む</b><br>左右のパネルを端までドラッグすると絵を広く見渡せます。左でモデル変更、シード固定、生成ができ、右には直近の 4 枚が並びます。
     </td>
     <td>
-      <b>19 種類の動く背景</b><br>リアルタイム描画の風景 14 種と文字アート 5 種から選べます。起動時にランダムに切り替えたり、パネルの透明度を変えたりできます。
+      <b>18 種類の動く背景</b><br>リアルタイム描画の風景 13 種と文字アート 5 種から選べます。起動時にランダムに切り替えたり、パネルの透明度を変えたりできます。
     </td>
   </tr>
 </table>

@@ -2,229 +2,177 @@
 #include <flutter/runtime_effect.glsl>
 
 uniform vec2 uRes;
-uniform float uTime;
-uniform float uFlow;
-uniform vec2 uMouse;
-uniform float uScroll;
-uniform vec4 uW0;
-uniform vec4 uW1;
-uniform vec4 uW2;
-uniform float uEnergy;
-out vec4 fragColor;
+uniform float t;
+uniform vec4 view;
+uniform float uBelow;
+uniform vec2 uDeckOffset;
+uniform float gust;
+uniform sampler2D uAtlas;
+out vec4 frag;
 
-float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-float noise(vec2 p){
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-             mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+// Three overscanned views share a 1440 x 720 reference camera. On the
+// crest, alpha identifies sky, water and infrastructure. Only the
+// observation deck uses alpha as coverage for foreground composition.
+const vec2 atlasSize = vec2(2304.,3968.);
+vec4 samplePlate(vec2 p, float y) {
+    vec2 px = (p - .5) * vec2(1440.,720.) + vec2(1152.,576.);
+    return texture(uAtlas, (vec2(0.,y)+clamp(px,vec2(.5),vec2(2303.5,1151.5)))/atlasSize);
 }
-float fbm(vec2 p){
-  float v = 0.0, a = 0.5;
-  mat2 m = mat2(0.8, 0.6, -0.6, 0.8);
-  for(int i = 0; i < 4; i++){
-    v += a * noise(p);
-    p = m * p * 2.02 + vec2(3.1, -1.7);
-    a *= 0.5;
-  }
-  return v;
+vec4 crest(vec2 p) {
+    vec4 b = samplePlate(p,0.);
+    return vec4(b.rgb/max(.1,b.a), b.a);
 }
-float sdBox(vec3 p, vec3 b){ vec3 q = abs(p) - b; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0); }
-vec2 opU(vec2 a, vec2 b){ return a.x < b.x ? a : b; }
-
-// 材质ID: 1=粗野巨坝清水混凝土, 2=峡谷暗湿玄武岩崖壁, 3=白沫泄洪飞瀑, 4=坝顶航标红灯, 5=深槽检修微光窗
-vec2 mapDam(vec3 p){
-  // 1) 巨型阶梯斜坡粗野主义重力坝主体（宽横跨峡谷，向下呈压迫斜坡外扩）
-  float slopeZ = 10.5 - max(0.0, 9.0 - p.y) * 0.28 + pow(abs(p.x) * 0.052, 2.0) * 1.4;
-  float damFace = slopeZ - p.z;
-  float damTop = p.y - 9.2;
-  float damMain = max(damFace, damTop);
-
-  // 坝顶悬挑公路护栏与混凝土齿槽
-  float crown = sdBox(vec3(p.x, p.y - 9.05, p.z - (slopeZ - 0.45)), vec3(32.0, 0.55, 0.72));
-  damMain = min(damMain, crown);
-
-  // 巨型竖向扶壁肋柱（周期 4.6m，营造强烈粗野几何秩序与尺度压迫）
-  float ribPer = 4.6;
-  float qx = mod(p.x + ribPer * 0.5, ribPer) - ribPer * 0.5;
-  float ribId = floor((p.x + ribPer * 0.5) / ribPer);
-  float ribW = 0.68 + max(0.0, 8.5 - p.y) * 0.025;
-  float buttress = sdBox(vec3(qx, p.y + 4.0, p.z - (slopeZ - 0.55)), vec3(ribW, 13.4, 1.05));
-  damMain = min(damMain, buttress);
-
-  // 中上部深嵌泄洪闸口凹槽（仅在中央 3 个开间：ribId = -1, 0, 1）
-  float inCenterBays = step(abs(p.x), 7.2);
-  if(inCenterBays > 0.5){
-    float bayQx = mod(p.x, ribPer) - ribPer * 0.5;
-    float sluiceCut = sdBox(vec3(bayQx, p.y - 4.6, p.z - (slopeZ - 0.6)), vec3(1.18, 2.15, 2.2));
-    damMain = max(damMain, -sluiceCut);
-  }
-
-  // 水平检修栈桥挑梁（上下两道细长几何勒脚）
-  float ledge1 = sdBox(vec3(p.x, p.y - 1.2, p.z - (slopeZ - 0.75)), vec3(28.0, 0.28, 0.65));
-  float ledge2 = sdBox(vec3(p.x, p.y - 6.8, p.z - (slopeZ - 0.45)), vec3(28.0, 0.24, 0.55));
-  damMain = min(damMain, min(ledge1, ledge2));
-
-  // 右侧坝顶肩部矗立的粗野主义控制塔（稳稳立于坝顶天际线上，清晰剪影与阴云形成强烈对比！）
-  float ctrlTower = sdBox(vec3(p.x - 8.8, p.y - 10.65, p.z - 11.4), vec3(2.25, 1.85, 1.85));
-  float towerSlit = sdBox(vec3(p.x - 8.8, p.y - 11.35, p.z - 9.65), vec3(1.55, 0.28, 0.55));
-  ctrlTower = max(ctrlTower, -towerSlit);
-  damMain = min(damMain, ctrlTower);
-
-  // 坝壁左翼深嵌的巨型暗黑引水检修拱槽（增加粗野建筑体块层次）
-  float intakeCut = sdBox(vec3(p.x + 11.4, p.y - 4.2, p.z - (slopeZ - 0.5)), vec3(1.55, 1.85, 1.8));
-  damMain = max(damMain, -intakeCut);
-
-  vec2 res = vec2(damMain, 1.0);
-
-  // 2) 中央 3 个泄洪闸口奔涌而下的白瀑水柱（向下渐散成雾）
-  if(abs(p.x) < 7.2 && p.y < 5.6 && p.y > -12.0){
-    float bayQx = mod(p.x, ribPer) - ribPer * 0.5;
-    float fallDrop = max(0.0, 4.8 - p.y);
-    float jetZ = slopeZ - 0.25 - sqrt(fallDrop) * 0.52;
-    float foamNoise = (fbm(vec2(p.x * 1.4, p.y * 0.55 + uFlow * 2.8)) - 0.5) * (0.28 + fallDrop * 0.03);
-    float wWidth = 1.04 + fallDrop * 0.025;
-    float jet = sdBox(vec3(bayQx, p.y + 3.0, p.z - jetZ + foamNoise), vec3(wWidth, 8.2, 0.36 + fallDrop * 0.02));
-    res = opU(res, vec2(jet, 3.0));
-  }
-
-  // 3) 两侧陡峭幽暗的峡谷岩壁（留出宽广天际让控制塔独立挺立）
-  float canyonHalf = 16.5 + 0.38 * p.y + 1.8 * fbm(vec2(p.z * 0.14, p.y * 0.16));
-  float wallL = p.x + canyonHalf + 1.6 * sin(p.z * 0.18 + 0.5);
-  float wallR = canyonHalf - p.x + 1.4 * cos(p.z * 0.15 - 0.8);
-  float cliff = min(wallL, wallR);
-  res = opU(res, vec2(cliff, 2.0));
-
-  // 4) 坝顶周期排列的微型红色航空警示灯（赋予巨构惊人尺度对比！）
-  float bQx = mod(p.x + ribPer * 0.5, ribPer) - ribPer * 0.5;
-  float beacon = length(vec3(bQx, p.y - 9.82, p.z - (slopeZ - 0.72))) - 0.14;
-  float towerBeacon = length(vec3(p.x - 8.8, p.y - 12.78, p.z - 11.2)) - 0.17;
-  res = opU(res, vec2(min(beacon, towerBeacon), 4.0));
-
-  // 5) 控制塔观察窗冷白微光（深嵌在控制塔混凝土凹槽内）
-  float winGlow = sdBox(vec3(p.x - 8.8, p.y - 11.35, p.z - 10.05), vec3(1.42, 0.20, 0.14));
-  res = opU(res, vec2(winGlow, 5.0));
-
-  return res;
+// The red and green channels follow the discharge trajectory. Using
+// travel time instead of height lets the foam accelerate as it falls.
+vec3 flowMap(vec2 p,float x) {
+    vec2 px=(p-.5)*vec2(640.,320.)+vec2(512.,256.);
+    return texture(uAtlas,(vec2(x,3456.)+clamp(px,vec2(.5),vec2(1023.5,511.5)))/atlasSize).rgb;
 }
-
-vec3 calcNorm(vec3 p){
-  vec2 e = vec2(0.035, 0.0);
-  return normalize(vec3(
-    mapDam(p + e.xyy).x - mapDam(p - e.xyy).x,
-    mapDam(p + e.yxy).x - mapDam(p - e.yxy).x,
-    mapDam(p + e.yyx).x - mapDam(p - e.yyx).x
-  ));
+vec4 field(vec2 p) {
+    vec3 n=texture(uAtlas,(vec2(2049.,3457.)+fract(p)*254.)/atlasSize).rgb-.5;
+    return vec4(n,n.b);
 }
+float drift(vec2 p){return field(p).a;}
+float sat(float x){return clamp(x,0.,1.);}
+float bell(float a){return exp(-a*a);}
+float spot(vec2 p){return length(p*vec2(1.,.5));}
+float grain(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
+vec3 spills(vec2 p,vec3 c,vec3 flow,float closeView){
+ float a=flow.b;
+ if(a<.014)return c;
+ float time=t*mix(.247,.088,closeView);
+ float travel=flow.g;
+ float s=flow.r;
+ float phase=travel-time;
+ vec2 n=vec2(s,phase);
+ vec4 h=field(n*vec2(.74,1.31));
+ vec4 j=field(n*vec2(2.27,3.6)+vec2(h.b*.10,h.a*.12));
+ vec4 streak=field(n*vec2(4.6,1.62)+j.ba*.073);
+ float w=field(n*vec2(1.02,2.1)+vec2(.13*h.a,.157*time+.23*j.b)).a;
 
+ float curl = h.b*.29+h.a*.21+j.a*.20+streak.a*.17+w*.25;
+ float band=sat(1.34-abs(.33-travel))*(.12+.27*closeView);
+ a*=mix(1.,.21+.79*smoothstep(.014,.223,travel),closeView);
+ c+=vec3(.94,1.,1.04)*a*(curl*(.68+band)+.055*streak.x);
+ c+=vec3(.083,.111,.119)*a*smoothstep(.09,.34,.45*h.b+j.a);
+ c+=vec3(.24,.28,.32)*(a*gust)*(.73+.42*h.b);
+ return c;
+}
+// Reservoir, wind on the surface and sun glitter.
+vec3 top(vec2 p){
+ vec4 world=crest(p);
+ vec3 c=world.rgb;
+ float h=p.y-.39;
+ if(world.a<.923&&h<-.025){
+  vec2 cloud=vec2(.013*sin(t*.057),.0018*sin(.12*t+.28));
+  cloud+=vec2(.003,.0038)*field(p*vec2(3.,1.44)-t*.0064).ba;
+  cloud*=(1.-smoothstep(.219,.356,p.y))*smoothstep(.0,.06,p.y)*smoothstep(.0,.06,min(p.x,1.-p.x));
+  vec4 shift=crest(p-cloud);
+  c=mix(c,shift.rgb,(1.-smoothstep(.84,.937,shift.a))*(1.-smoothstep(.847,.93,world.a)));
+ }
+ if(world.a<.607&&h>.003){
+    float w=max(.011,h);
+    float tidal=smoothstep(.005,.192,h);
+    vec2 q=vec2(.546*(p.x-.5),.283)/w;
+    float offset=.018*t;
+    vec4 r0=field(q+offset*vec2(-1.,1.12));
+    vec4 r1=field(q*vec2(2.3,3.7)+r0.ba*.087+offset*vec2(1.4,-.92));
+    vec4 r2=field(q*vec2(6.3,10.7)+r1.bb*.086-offset*vec2(.95,2.6));
+    // Fade subpixel wavelets toward the horizon to keep highlights stable.
+    float detail=smoothstep(.047,.247,h);
+    vec2 n=r0.rg+.49*detail*r1.rg+.25*detail*detail*r2.rg;
+    float light=.43*r0.a+.29*r1.a+.22*r2.a;
+    float incidence=p.x-.084-.085*r0.a;
+    float blink=(n.y+.52*n.x+.22*r1.b)*(.53+.42*detail);
+    float hot=bell(incidence/(.047+.28*w));
+    vec3 bright=vec3(.976,.988,1.);
+    float sparkle=hot*(.25*smoothstep(.145,.374,blink)+1.29*pow(sat(blink*1.86+.071),5.));
+    float shard=.49*smoothstep(.491,.746,blink);
+    vec4 reflection=crest(vec2(p.x+.039*n.x,.39-h*(.93+.55*n.y)+(.055*light+.061*n.y)*tidal));
+    float ref=smoothstep(.25,.76,reflection.b)*tidal;
+    c+=vec3(.036,.063,.068)*(light+.63*blink);
+    c=mix(c,reflection.rgb,ref*.127);
+    c+=bright*(shard+sparkle+.039*n.x)*(.28+.96*tidal);
+    c+=vec3(.13,.147,.123)*hot*(.82+.32*r0.a);
+    c=mix(world.rgb,c,smoothstep(.012,.086,h));
+ }
+ c=spills(p,c,flowMap(p,0.),0.);
+ float w=smoothstep(.384,.78,p.x)*smoothstep(.56,.94,p.y);
+ if(w>.005){
+   vec2 a=p+vec2(t*.0049,.003*t);
+   float fog=drift(a*vec2(2.67,1.1))+.59*drift(a*vec2(5.1,3.1)+vec2(.0,t*.009));
+   float line=.884-.226*(p.x-.38)+fog*.121;
+   c=mix(c,vec3(.833,.955,1.),sat((.31+fog*.5)*w+bell((p.y-line)*14.)*(.35+gust*.43)*smoothstep(.26,.52,p.x)));
+ }
+
+
+ c+=vec3(.091,.065,.054)*bell(spot(p-vec2(.02,.28))*4.7);
+ c*=vec3(.989,1.,1.);
+ c=(c-.45)*vec3(1.094,1.07,1.108)+.45;
+ return c;
+}
+float pin(vec2 p, vec2 o,float scale){
+ float d=spot(p-o)*scale;
+ return .18*bell(d*38.)+.52*bell(d*231.)+.8*bell(d*600.);
+}
+// The observation deck stays in front of both the mist and the flood.
+vec3 under(vec2 p){
+ vec3 c=samplePlate(p,1152.).rgb;
+ vec3 water=flowMap(p,1024.);
+ c=spills(p,c,water,1.);
+ vec2 point=p+vec2(-t*.009,t*.0019);
+ vec4 h=field(vec2(1.21,.692)*point);
+ vec4 f=field(p*vec2(2.7,2.)+h.ba*.18+vec2(-t*.012,t*.007));
+ vec4 a=field(p*vec2(.74,1.1)+f.ba*.126+vec2(-t*.013,-t*.005));
+ float mid=drift(p*vec2(4.,2.)+a.bb*.14+vec2(.0,t*.010));
+ float smoke=h.a+.59*f.a+.32*mid;
+ float eddy=sat(.37+.72*h.a+.44*a.b+.73*f.b+.44*mid);
+ vec3 light=vec3(.998,.988,.908);
+ vec3 air=vec3(.497,.702,.763)+.145*smoke+.106*a.a;
+
+ float sun=bell((p.x-.223-.26*p.y+a.b*.13)/.236)*(1.-smoothstep(.0,1.,p.y));
+ float rays=field(vec2(2.16*(p.x-.231*p.y),.093*p.y)+vec2(t*.0026,.32)).a;
+ c+=light*sun*(.041+.145*rays+.092*f.a);
+ c+=vec3(.05,.081,.10)*smoke*(.46+.82*sun);
+ float cloud=(1.-smoothstep(-.134,.28,p.y+.23*smoke))*bell((p.x-.56)/.318);
+ c=mix(c,light,.43*cloud);
+ float pulse=cos(t*2.21)*.46+.52;
+ float beacon=pin(p,vec2(.604,.057),1.)+pin(p,vec2(.544,.184),1.27)+pin(p,vec2(.472,.346),1.75);
+ c+=vec3(1.,.28,.05)*beacon*(.34+.59*pulse+.41*gust);
+ vec2 q=p+vec2(t*.012,t*.019);
+ float spray=sat(.5+.47*smoke+.95*drift(q*vec2(1.88,1.32)+.25*h.ba)+.21*mid);
+ float splashing=bell((p.x-.427+.104*(p.y-.67)+.092*h.b)/.208)*smoothstep(.28,.81,p.y+.31*a.a+.19*mid);
+ float arc=bell((p.y-.721+.14*smoke-.12*f.b+.061*sin(7.*p.x))/.139);
+ float banks=smoothstep(.604,.938,p.y+smoke*.177)*(.124+.468*eddy);
+ float wash=splashing*(.159+.393*spray+gust*.64)+arc*spray*(.265+gust*.39)+banks;
+ c=mix(c,air+.21*sun+.17*spray,sat(wash)*.851);
+ c*=vec3(.959,1.01,.998);
+ c=(c-.43)*vec3(1.118,1.139,1.121)+.426;
+ vec2 deck=p+uDeckOffset;
+ vec4 foreground=samplePlate(deck,2304.);
+ vec2 lamp=deck-vec2(.20576,.35255);
+ float z=spot(lamp);
+ float l=(.92+.039*sin(4.21*t)+.024*sin(t*14.1)+.043*cos(2.42*t));
+ c+=vec3(.94,.46,.127)*l*bell(z*6.18)*(.076+.056*smoke);
+ c=c*(1.-foreground.a)+foreground.rgb;
+ float reflection=bell((deck.x-.204+.026*h.b)/.083)*smoothstep(.936,1.,p.y);
+ c+=vec3(.42,.192,.03)*reflection*l*(.271+.23*f.b);
+ c+=vec3(1.,.347,.074)*(bell(z*11.)*.21+bell(z*26.)*.45+.39*bell(z*61.))*l;
+ c+=vec3(.7,.397,.102)*bell(lamp.y*211.)*bell(lamp.x*9.81)*.132*l;
+ float rain=field(vec2(p.x+.057*p.y,p.y)*vec2(12.,.89)-vec2(.0,.35*t)).r;
+ c+=vec3(.593,.77,.804)*smoothstep(.32,.51,rain)*(.056+.13*gust);
+ return c;
+}
 void main(){
-  vec2 p = (vec2(FlutterFragCoord().x, uRes.y - FlutterFragCoord().y) - 0.5 * uRes) / min(uRes.x, uRes.y);
-  float t = uTime;
-
-  // 驻足高峡观景台斜望巨坝（略微退后并抬高天际留白，让整座控制塔、航标红灯与阴云天际完整呼吸！）
-  vec3 ro = vec3(-8.4 + uMouse.x * 0.9, 6.4 - uMouse.y * 0.5, -13.2);
-  vec3 target = vec3(1.8 + uMouse.x * 2.2, 5.4 - uMouse.y * 1.4, 9.5);
-  vec3 fw = normalize(target - ro);
-  vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), fw));
-  vec3 up = cross(fw, rt);
-  vec3 rd = normalize(fw * 1.12 + rt * p.x + up * p.y);
-
-  // 阴沉苍冷高峡云天
-  float skyY = clamp(rd.y * 1.6 + 0.18, 0.0, 1.0);
-  vec3 skyCol = mix(vec3(0.46, 0.52, 0.56), vec3(0.20, 0.25, 0.30), smoothstep(0.0, 0.85, skyY));
-  float cl = fbm(vec2(rd.x * 3.2 - t * 0.025, rd.z * 2.4 + rd.y * 3.5));
-  skyCol = mix(skyCol, vec3(0.64, 0.70, 0.73), smoothstep(0.46, 0.78, cl) * 0.45 * smoothstep(-0.05, 0.35, rd.y));
-
-  // 穿透云隙的苍冷斜光轴
-  float godRay = smoothstep(0.55, 0.92, sin(rd.x * 4.5 + rd.y * 1.8 - t * 0.12)) * smoothstep(-0.1, 0.45, rd.y);
-  skyCol += vec3(0.18, 0.22, 0.24) * godRay * (0.45 + 0.25 * sin(t * 0.25));
-
-  vec3 fogCol = vec3(0.42, 0.49, 0.53);
-  vec3 col = skyCol;
-
-  // 点击引发的 3 槽位泄洪涌浪与坝顶灯链脉冲
-  float surgeBoost = clamp(uEnergy * 0.55, 0.0, 0.85);
-  float dist = 0.0;
-  vec2 hit = vec2(0.0);
-  bool ok = false;
-  vec3 pos = ro;
-
-  for(int i = 0; i < 88; i++){
-    pos = ro + rd * dist;
-    hit = mapDam(pos);
-    if(hit.x < 0.024){ ok = true; break; }
-    dist += clamp(hit.x * 0.78, 0.06, 1.35);
-    if(dist > 62.0) break;
-  }
-
-  if(ok){
-    vec3 n = calcNorm(pos);
-    vec3 sunDir = normalize(vec3(-0.55, 0.72, -0.42));
-    float diff = max(dot(n, sunDir), 0.0);
-    float ao = clamp((mapDam(pos + n * 0.85).x / 0.85) * 0.65 + 0.35, 0.22, 1.0);
-
-    if(hit.y < 1.5){
-      // 粗野主义清水混凝土巨坝：浇筑水平模板缝 + 对拉螺栓孔 + 潮湿渗水暗痕
-      float liftSeam = smoothstep(0.035, 0.0, abs(fract(pos.y * 0.72) - 0.5));
-      float vertSeam = smoothstep(0.025, 0.0, abs(fract(pos.x * 0.435) - 0.5));
-      float streak = smoothstep(0.42, 0.80, fbm(vec2(pos.x * 1.35, pos.y * 0.22)));
-      float wetness = smoothstep(4.5, -5.0, pos.y) * 0.48 + streak * 0.24;
-      float grain = 0.86 + 0.14 * fbm(vec2(pos.x * 1.1, pos.y * 1.1));
-
-      vec3 conc = vec3(0.49, 0.52, 0.53) * grain * (1.0 - liftSeam * 0.16 - vertSeam * 0.10);
-      conc = mix(conc, vec3(0.20, 0.24, 0.27), clamp(wetness, 0.0, 0.72));
-
-      vec3 lit = vec3(0.24, 0.29, 0.33) * ao + vec3(0.68, 0.74, 0.76) * diff * ao * (0.85 + 0.15 * sin(t * 0.25));
-      // 底部深渊雾气反光托亮
-      lit += vec3(0.22, 0.28, 0.31) * max(0.0, -n.y) * 0.55;
-      col = conc * lit;
-    } else if(hit.y < 2.5){
-      // 暗湿峡谷玄武岩崖壁
-      float rock = fbm(vec2(pos.z * 0.55, pos.y * 0.65));
-      vec3 rc = mix(vec3(0.11, 0.14, 0.16), vec3(0.23, 0.27, 0.29), rock);
-      col = rc * (0.38 * ao + 0.65 * diff * ao);
-    } else if(hit.y < 3.5){
-      // 奔涌翻滚的泄洪白瀑（水流速度随点击涌浪平滑加速）
-      float foam = fbm(vec2(pos.x * 1.8, pos.y * 0.95 + uFlow * 4.4));
-      float foam2 = fbm(vec2(pos.x * 3.4 + 2.0, pos.y * 1.7 + uFlow * 6.2));
-      float spray = clamp(foam * 0.62 + foam2 * 0.52 + surgeBoost * 0.25, 0.0, 1.0);
-      vec3 waterBase = vec3(0.46, 0.58, 0.64);
-      vec3 waterFoam = vec3(0.92, 0.96, 0.98);
-      col = mix(waterBase, waterFoam, smoothstep(0.32, 0.74, spray));
-    } else if(hit.y < 4.5){
-      // 坝顶航标红灯（自主慢闪 + 点击灯链波纹扫过）
-      float sweep = 0.0;
-      for(int w = 0; w < 3; w++){
-        vec4 wv = (w == 0) ? uW0 : ((w == 1) ? uW1 : uW2);
-        if(wv.w > 0.001){
-          float sweepX = -16.0 + wv.z * 32.0;
-          sweep += exp(-abs(pos.x - sweepX) * 0.32) * wv.w;
-        }
-      }
-      float blink = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(t * 2.2 + floor(pos.x * 0.22) * 1.1), 3.0);
-      col = vec3(1.00, 0.20, 0.16) * (0.85 + blink * 0.75 + sweep * 0.95);
-    } else {
-      // 控制塔狭缝冷白微光
-      col = vec3(0.84, 0.94, 0.98) * 1.25;
-    }
-
-    // 峡底沸腾翻涌的浓白雾海（吞没大坝底端，制造无底深渊尺度！）
-    float abyssFog = smoothstep(0.8 + surgeBoost * 2.4, -7.8, pos.y);
-    float mistTex = fbm(vec2(pos.x * 0.22 - t * 0.14, pos.z * 0.18 + t * 0.08));
-    vec3 mistCol = vec3(0.68, 0.75, 0.78);
-    col = mix(col, mistCol, clamp(abyssFog * (0.72 + 0.32 * mistTex), 0.0, 0.95));
-
-    // 距离空气透视雾
-    col = mix(col, fogCol, 1.0 - exp(-dist * 0.022));
-  }
-
-  // 画面下方横跨峡谷的漂浮白雾层（即使落在天空/深渊处也弥漫湿冷水汽）
-  float lowMist = smoothstep(-0.14, -0.48, p.y);
-  float lowTex = fbm(vec2(p.x * 3.2 - t * 0.06, p.y * 4.5 - t * 0.08));
-  float mistBurst = clamp((uW0.w + uW1.w + uW2.w) * 0.22, 0.0, 0.35);
-  col = mix(col, vec3(0.64, 0.72, 0.76), lowMist * (0.45 + 0.38 * lowTex + mistBurst));
-
-  // 去掉平面剪贴感 2D 栏杆，保留纯粹磅礴的 3D 粗野大坝与深渊峡雾视野！
-  float _uKeep = (uScroll) * 0.0;
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0 + _uKeep);
+ vec2 uv = FlutterFragCoord().xy/uRes;
+ vec2 p=view.xy+(uv-.5)*view.zw;
+ bool low=uBelow>.5;
+ vec3 c;
+ if(low) c=under(p);
+ else c=top(p);
+ vec2 edge=(uv-.5);
+ float vignette=(.231+uBelow*.381)*dot(edge,edge);
+ c*=1.-vignette;
+ c+=.024*(grain(FlutterFragCoord().xy)-.5);
+ frag=vec4(clamp(c,0.,1.),1.);
 }

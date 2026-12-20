@@ -21,16 +21,19 @@ ASCII_THEMES = {
     'strata': ('声纹潮汐', 'Acoustic Strata'),
 }
 SHADER_WORLDS = [
-    ('sunkenMegacity', '水淹废都', 'Sunken City'),
+    ('tidalAtrium', '无垠泳池', 'Tidal Atrium'),
+    ('hangingCity', '悬城 · 垂天', 'Hanging City'),
+    ('districtZero', '零号街区', 'District Zero'),
     ('oneillColony', '奥尼尔殖民地', "O'Neill Colony"),
-    ('searail', '海上铁道', 'Sea Rail'),
+    ('whiteFoundry', '白色工业海', 'White Industrial Sea'),
+    ('searail', '海上铁道 · 晴空线', 'Sea Rail'),
     ('lanterndrift', '浮灯古城', 'Lantern Drift'),
-    ('fogbound', '雾海灯塔', 'Fogbound Beacon'),
-    ('moonmeadow', '巨月草原', 'Giant Moon'),
+    ('brutalistDam', '砼巨坝', 'Brutalist Dam'),
+    ('subterraneanCistern', '地下砼渊', 'Subterranean Cistern'),
     ('leviathanWall', '隐雾利维坦', 'Unseen Titan'),
-    ('conservatory', '静滞温室', 'Conservatory'),
     ('nuclearWinter', '核冬荒原', 'Nuclear Winter'),
     ('level0', '后室黄廊', 'Backrooms Lv.0'),
+    ('tideBells', '千瀑水都', 'City of Cascades'),
 ]
 AGENT_CARDS = [
     'agent-card-diff', 'agent-card-position', 'agent-card-settings',
@@ -153,7 +156,7 @@ def theme_detail(image: Image.Image) -> Image.Image:
 
 
 def channel_themes_collage(locale: str, folder: Path) -> Image.Image:
-    """Compose a showcase grid of 10 selected GPU real-time worlds + 5 ASCII themes."""
+    """Show all GPU worlds in two balanced rows, then the ASCII themes."""
     zh = locale == 'zh'
     cols = 5
     gap = 18
@@ -193,18 +196,18 @@ def channel_themes_collage(locale: str, folder: Path) -> Image.Image:
             cropped = img.crop((0, y0, nw, y0 + nh))
         return cropped.resize((tw, th), Image.Resampling.LANCZOS)
 
-    def paste_card(x: int, y: int, pic: Image.Image, text: str) -> None:
-        card = fit_cover(pic, cell_w, cell_h)
-        mask = Image.new('L', (cell_w, cell_h), 0)
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, cell_w - 1, cell_h - 1), radius=12, fill=255)
+    def paste_card(x: int, y: int, pic: Image.Image, text: str, width: int = cell_w) -> None:
+        card = fit_cover(pic, width, cell_h)
+        mask = Image.new('L', (width, cell_h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 1, cell_h - 1), radius=12, fill=255)
         canvas.paste(card, (x, y), mask)
-        draw.rounded_rectangle((x, y, x + cell_w - 1, y + cell_h - 1), radius=12, outline='#2a2f3d', width=1)
+        draw.rounded_rectangle((x, y, x + width - 1, y + cell_h - 1), radius=12, outline='#2a2f3d', width=1)
         draw.text((x + 6, y + cell_h + 8), text, fill='#e6e9f2', font=label_font)
 
     y = pad
     draw.text(
         (pad, y + 6),
-        'GPU 实时背景世界（14 景精选）' if zh else 'GPU Real-time Worlds (10 of 14)',
+        f'GPU 实时背景世界（{len(SHADER_WORLDS)} 景）' if zh else f'GPU Real-time Worlds ({len(SHADER_WORLDS)})',
         fill='#ffffff',
         font=title_font,
     )
@@ -217,15 +220,16 @@ def channel_themes_collage(locale: str, folder: Path) -> Image.Image:
     y += header_h
 
     thumb_dir = ROOT / 'assets/channel_thumbs'
-    for idx, (stem, zh_name, en_name) in enumerate(SHADER_WORLDS):
-        thumb_path = thumb_dir / f'{stem}.webp'
-        with Image.open(thumb_path) as src:
-            pic = src.convert('RGB')
-        col = idx % cols
-        row = idx // cols
-        cx = pad + col * (cell_w + gap)
-        cy = y + row * (row_h + gap)
-        paste_card(cx, cy, pic, zh_name if zh else en_name)
+    split = len(SHADER_WORLDS) // 2
+    for row, worlds in enumerate((SHADER_WORLDS[:split], SHADER_WORLDS[split:])):
+        stride = (total_w - 2 * pad + gap) / len(worlds)
+        for col, (stem, zh_name, en_name) in enumerate(worlds):
+            with Image.open(thumb_dir / f'{stem}.webp') as src:
+                pic = src.convert('RGB')
+            cx = pad + round(col * stride)
+            cy = y + row * (row_h + gap)
+            width = round((col + 1) * stride) - round(col * stride) - gap
+            paste_card(cx, cy, pic, zh_name if zh else en_name, width)
 
     y += 2 * row_h + gap + sec_gap
     draw.text(
@@ -284,8 +288,8 @@ def collect(locale: str) -> list[tuple[str, Image.Image]]:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--contact-dir', type=Path, default=ROOT / '.dart_tool/readme-shots')
-    parser.add_argument('--scene', action='append', choices=AGENT_CARDS,
-                        help='Export only this card (repeatable); preserve other WebPs and refresh contact sheets')
+    parser.add_argument('--scene', action='append', choices=[*AGENT_CARDS, 'channel-themes'],
+                        help='Export only this scene (repeatable); preserve other WebPs and refresh contact sheets')
     args = parser.parse_args()
     args.contact_dir.mkdir(parents=True, exist_ok=True)
     existing = DEST / 'manifest.json'

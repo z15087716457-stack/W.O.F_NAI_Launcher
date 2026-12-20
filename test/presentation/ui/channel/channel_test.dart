@@ -39,7 +39,7 @@ void main() {
     });
 
     test('池子过滤；少于两个时用全部', () {
-      final pool = {ChannelTheme.sunkenMegacity, ChannelTheme.oneillColony};
+      final pool = {ChannelTheme.tidalAtrium, ChannelTheme.oneillColony};
       expect(ChannelEnv.orderFor(pool, 3).toSet(), pool);
       expect(
         ChannelEnv.orderFor({ChannelTheme.nimbus}, 3).toSet(),
@@ -54,10 +54,7 @@ void main() {
       );
       final env = ChannelEnv.of(s);
       expect(env.fixed, isTrue);
-      expect(
-        {for (var k = -3; k < 4; k++) env.themeOf(k)},
-        {env.activeTheme},
-      );
+      expect({for (var k = -3; k < 4; k++) env.themeOf(k)}, {env.activeTheme});
       expect(env.weight(2, ChannelGeo.zoneStart(2)), 1);
 
       final nextSeed = ChannelEnv.seedAvoiding(
@@ -176,12 +173,82 @@ void main() {
       await tapKey(t, 'channel-mode-fixed');
       expect(calls.last, contains('ChannelSettings(fixed,'));
 
-      // 选中有专属视角的水淹废都
-      await _tapCard(t, ChannelTheme.sunkenMegacity);
-      expect(calls.last, contains('fixed: sunkenMegacity'));
+      // 泳池没有旧主题的巡航开关。
+      await _tapCard(t, ChannelTheme.tidalAtrium);
+      expect(calls.last, contains('fixed: tidalAtrium'));
+      expect(find.byKey(const Key('channel-alt-view')), findsNothing);
+      expect(find.textContaining('深蓝'), findsOneWidget);
+      await _tapCard(t, ChannelTheme.searail);
+      expect(calls.last, contains('fixed: searail'));
+      expect(find.text('海上铁道'), findsOneWidget);
+      expect(find.textContaining('晴空线的蓝白电车'), findsOneWidget);
+      expect(find.byKey(const Key('channel-alt-view')), findsNothing);
+      await _tapCard(t, ChannelTheme.hangingCity);
+      expect(calls.last, contains('fixed: hangingCity'));
+      expect(find.textContaining('血肉双城'), findsOneWidget);
+      expect(find.byKey(const Key('channel-alt-view')), findsNothing);
+      await _tapCard(t, ChannelTheme.districtZero);
+      expect(calls.last, contains('fixed: districtZero'));
+      expect(find.textContaining('空中连廊'), findsOneWidget);
+      expect(find.byKey(const Key('channel-alt-view')), findsNothing);
+      await _tapCard(t, ChannelTheme.oneillColony);
+      expect(calls.last, contains('fixed: oneillColony'));
       expect(find.byKey(const Key('channel-alt-view')), findsOneWidget);
       await tapKey(t, 'channel-alt-view');
       expect(calls.last, contains('altView: true'));
+
+      await _tapCard(t, ChannelTheme.whiteFoundry);
+      expect(calls.last, contains('fixed: whiteFoundry'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('沿江线'), findsOneWidget);
+      expect(find.text('白色工业海（切换到无人规格）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('无人规格（切换到白色工业海）'), findsOneWidget);
+
+      await _tapCard(t, ChannelTheme.tideBells);
+      expect(calls.last, contains('fixed: tideBells'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('潮汐钟'), findsOneWidget);
+      expect(find.text('云上水门（切换到花港长廊）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('花港长廊（切换到云上水门）'), findsOneWidget);
+
+      await _tapCard(t, ChannelTheme.lanterndrift);
+      expect(calls.last, contains('fixed: lanterndrift'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.text('万家灯火（切换到雨夜长廊）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('雨夜长廊（切换到万家灯火）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: false'));
+
+      await _tapCard(t, ChannelTheme.nuclearWinter);
+      expect(calls.last, contains('fixed: nuclearWinter'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.text('雪线之上（切换到最后的供暖）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('最后的供暖（切换到雪线之上）'), findsOneWidget);
+
+      await _tapCard(t, ChannelTheme.brutalistDam);
+      expect(calls.last, contains('fixed: brutalistDam'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.text('天河之上（切换到天河之下）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('天河之下（切换到天河之上）'), findsOneWidget);
+
+      await _tapCard(t, ChannelTheme.level0);
+      expect(calls.last, contains('fixed: level0'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('断电'), findsOneWidget);
+      expect(find.text('零号层（切换到无底中庭）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('无底中庭（切换到零号层）'), findsOneWidget);
 
       // 切到 ASCII 字符艺术主题（需滚动内部卡片列表）
       await _tapCard(t, ChannelTheme.aurora);
@@ -197,12 +264,19 @@ void main() {
       );
       expect(find.text('45%'), findsOneWidget);
       await t.tapAt(
-        t.getTopLeft(find.byKey(const Key('channel-side-transparency-slider'))) +
+        t.getTopLeft(
+              find.byKey(const Key('channel-side-transparency-slider')),
+            ) +
             const Offset(2, 8),
       );
       await t.pumpAndSettle();
       expect(calls.last, contains('sideTransparency: 0%'));
       expect(find.byKey(const Key('channel-ruler')), findsNothing);
+      await tapKey(t, 'channel-hd');
+      expect(calls.last, contains('highDefinition: false'));
+      expect(calls.last, contains('sideTransparency: 0%'));
+      await tapKey(t, 'channel-hd');
+      expect(calls.last, contains('highDefinition: true'));
       await tapKey(t, 'channel-motion');
       expect(calls.last, contains('motion: false'));
     });
@@ -212,7 +286,7 @@ void main() {
         t,
         settings: channelSettings(
           pool: {
-            ChannelTheme.sunkenMegacity,
+            ChannelTheme.tidalAtrium,
             ChannelTheme.oneillColony,
             ChannelTheme.level0,
           },
@@ -222,22 +296,33 @@ void main() {
       expect(find.byKey(const Key('channel-settings')), findsNothing);
       await tapKey(t, 'gen-channel-details');
       await _tapCard(t, ChannelTheme.level0);
-      expect(calls.last, contains('pool: [oneillColony, sunkenMegacity]'));
+      expect(calls.last, contains('pool: [oneillColony, tidalAtrium]'));
+      await _tapCard(t, ChannelTheme.districtZero);
+      expect(
+        calls.last,
+        contains('pool: [oneillColony, tidalAtrium, districtZero]'),
+      );
+      await _tapCard(t, ChannelTheme.districtZero);
+      expect(calls.last, contains('pool: [oneillColony, tidalAtrium]'));
       final n = calls.length;
       await _tapCard(t, ChannelTheme.oneillColony);
       expect(calls.length, n, reason: '只剩两个时不再去掉');
       expect(find.text('随机至少保留两个主题'), findsOneWidget);
       await t.pump(const Duration(seconds: 2));
       expect(find.text('随机至少保留两个主题'), findsNothing);
-      await _tapCard(t, ChannelTheme.fogbound);
+      await _tapCard(t, ChannelTheme.searail);
       expect(
         calls.last,
-        contains('pool: [fogbound, oneillColony, sunkenMegacity]'),
+        contains('pool: [searail, oneillColony, tidalAtrium]'),
       );
 
-      final beforeLabel = t.widget<Text>(find.byKey(const Key('channel-sequence'))).data;
+      final beforeLabel = t
+          .widget<Text>(find.byKey(const Key('channel-sequence')))
+          .data;
       await tapKey(t, 'channel-reroll');
-      final afterLabel = t.widget<Text>(find.byKey(const Key('channel-sequence'))).data;
+      final afterLabel = t
+          .widget<Text>(find.byKey(const Key('channel-sequence')))
+          .data;
       expect(afterLabel, isNot(beforeLabel));
       expect(calls.last, isNot(contains('seed: $channelSeed)')));
     });
@@ -256,6 +341,7 @@ void main() {
         find.byKey(const Key('channel-card-level0')),
         warnIfMissed: false,
       );
+      await t.tap(find.byKey(const Key('channel-hd')), warnIfMissed: false);
       await t.tap(find.byKey(const Key('channel-motion')), warnIfMissed: false);
       await t.pumpAndSettle();
       expect(calls.length, n);
@@ -321,7 +407,7 @@ void main() {
       expect(painter.time.value, greaterThan(time));
     });
 
-    testWidgets('全部 19 个主题在各种缩放、明暗、钉板下都能画', (t) async {
+    testWidgets('全部 18 个主题在各种缩放、明暗、钉板下都能画', (t) async {
       for (final dark in [false, true]) {
         for (final th in ChannelTheme.values) {
           await t.pumpWidget(
@@ -346,7 +432,11 @@ void main() {
               ),
             ),
           );
-          expect(t.takeException(), isNull, reason: 'theme=${th.name} dark=$dark');
+          expect(
+            t.takeException(),
+            isNull,
+            reason: 'theme=${th.name} dark=$dark',
+          );
         }
       }
     });

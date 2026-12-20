@@ -3,171 +3,116 @@
 
 uniform vec2 uRes;
 uniform float uTime;
-uniform float uFlow;
+uniform vec4 uLens;
+uniform float uInside;
 uniform vec2 uMouse;
-uniform float uScroll;
-uniform vec4 uW0;
-uniform vec4 uW1;
-uniform vec4 uW2;
-uniform float uEnergy;
+uniform sampler2D uAtlas;
 out vec4 fragColor;
 
-float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }
-float noise(vec2 p){
-  vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y);
+// The 2:1 camera has a sixth of a frame in reserve on either side.
+// City alpha stores logarithmic depth in [128,255] to survive premultiplication.
+const vec2 atlas = vec2(2048.,2880.);
+float g(float x) { return exp(-x*x); }
+vec4 sampleLayer(vec2 p, vec2 origin, vec2 size) {
+  vec2 uv = p * vec2(.75,1.) + vec2(.125,0.);
+  return texture(uAtlas,(origin+clamp(uv*size,vec2(.5),size-.5))/atlas);
 }
-float fbm(vec2 p){
-  float v=0.0, a=0.5;
-  for(int i=0;i<4;i++){ v+=a*noise(p); p=p*2.03+vec2(5.1,-2.7); a*=0.5; }
-  return v;
+vec4 field(vec2 p) {
+  vec4 n=texture(uAtlas,(vec2(1789.,2287.)+fract(p)*256.)/atlas);
+  return vec4(n.rgb/max(.49,n.a),2.*n.a-1.);
 }
 
-vec3 lanternLayer(vec2 p, float scale, float speed, float t, float flow, float wind, float seed, float glowScale){
-  vec2 uv = p * scale;
-  uv.x -= wind * (1.2 / scale) * (p.y + 0.7);
-  uv.y -= flow * speed;
-  vec2 id = floor(uv);
-  vec2 f  = fract(uv) - 0.5;
+// Project the far and middle lanterns through the city depth before
+// compositing the foreground. Each sheet wraps beyond the upper eaves.
+vec4 lights(vec2 p, float z, vec4 wind, float flicker) {
+  float t=uTime;
+  if(uInside>.5) p.x=(p.x-.2375)/.82+.3205;
+  // Only low frequencies move whole lanterns; a normal map would shear them.
+  vec2 flow=sin(p.yx*vec2(17.,21.)+t*vec2(.31,.18))+.4*(wind.bb-.5);
+  float x=.75*p.x+.125;
+  float y=(p.y+.175)/1.4;
+  vec2 farUV=vec2(x+.003*sin(t*.19)+flow.x*.0023,fract(y+t*.00197+flow.y*.00055));
+  vec2 midUV=vec2(x-.005*sin(t*.26)+flow.y*.0028,fract(y+t*.00328+flow.x*.0012));
+  vec2 limit=vec2(1240.,672.);
+  vec4 a=texture(uAtlas,(vec2(0.,1536.)+clamp(farUV*limit,vec2(.5),limit-.5))/atlas);
+  vec4 b=texture(uAtlas,(vec2(0.,2208.)+clamp(midUV*limit,vec2(.5),limit-.5))/atlas);
+  vec4 glow=a*smoothstep(.53,.795,z)+b*smoothstep(.308,.554,z);
+  vec2 orb=mix(vec2(.412,.168),vec2(.489,.315),uInside);
+  float moon=length((p-orb)*vec2(2.,1.));
+  float trans=smoothstep(.057,.167,moon)*mix(.31,1.,smoothstep(.02,.35,p.y));
+  return glow*vec4(1.12,.89,.72,1.)*trans*(.73+.47*flicker)*(1.-uInside*.67);
+}
 
-  vec3 acc = vec3(0.0);
-  for(int dy=-1; dy<=1; dy++){
-    for(int dx=-1; dx<=1; dx++){
-      vec2 cid = id + vec2(float(dx), float(dy));
-      float r = hash(cid + seed);
-      if(r < 0.62) continue;
-      vec2 off = vec2(hash(cid + seed + 3.1) - 0.5, hash(cid + seed + 7.9) - 0.5) * 0.68;
-      off.x += sin(t * (1.1 + r * 0.9) + r * 20.0) * 0.10;
-      vec2 d = f - vec2(float(dx), float(dy)) - off;
+float hash(vec2 p) {
+  vec3 q=fract(p.xyx*vec3(.1241,.1331,.1422));
+  q+=dot(q,q.yzx+42.73);
+  return fract((q.x+q.y)*q.z);
+}
+float rain(vec2 p,vec2 grid,float dt,float sl) {
+  p.x-=sl*p.y;
+  vec2 c=p*grid;
+  float col=hash(vec2(floor(c.x),grid.y));
+  c.y-=dt*(.83+col*.34)+172.7*col;
+  float ph=hash(floor(c));
+  vec2 v=fract(c)-.5;
+  return max(0.,1.-abs(v.x)*11.)*g(8.*v.y)*smoothstep(.18,.98,ph);
+}
 
-      float sz = mix(0.11, 0.20, fract(r * 13.7));
-      float wAtY = sz * (0.72 + 0.22 * clamp(d.y / sz, -1.0, 1.0));
-      float body = smoothstep(wAtY + 0.035, wAtY - 0.025, abs(d.x)) * smoothstep(sz * 1.25 + 0.035, sz * 1.25 - 0.025, abs(d.y));
-      float flame = exp(-length((d - vec2(0.0, -sz * 0.45)) / sz) * 2.4);
-      float halo  = exp(-length(d) * (4.2 / glowScale)) * 0.42;
-      float flick = 0.88 + 0.12 * sin(t * 9.0 + r * 50.0);
+void main() {
+  float t=uTime;
+  vec2 p=uLens.xy+(FlutterFragCoord().xy/uRes-.5)*uLens.zw;
+  vec2 m=p+uMouse*vec2(.0009,.0007);
+  vec4 n=field(m*vec2(1.14,1.96)+vec2(-t*.011,t*.001));
+  vec4 n2=field(m*vec2(.53,1.26)+vec2(-t*.005,-t*.003));
+  vec4 plate=uInside>.5
+    ? sampleLayer(m,vec2(1280.,1536.),vec2(768.,288.))
+    : sampleLayer(m,vec2(0.),vec2(2048.,768.));
+  float depth=2.*plate.a-1.;
+  vec3 c=plate.rgb/max(.49,plate.a);
+  float warm=smoothstep(.046,.65,c.r-c.b);
+  float w=field(p*vec2(3.34,3.79)+vec2(t*.061,.022*t)).a;
+  c+=warm*c*(w-.48)*.32;
+  float halo=smoothstep(.27,.78,n2.a*.46+n.a*.54);
+  vec4 light=lights(p,depth,n,w);
 
-      vec3 paperC = mix(vec3(1.00, 0.42, 0.14), vec3(1.00, 0.88, 0.48), clamp(flame * 1.35, 0.0, 1.0));
-      acc += paperC * body * 1.22 * flick;
-      acc += vec3(1.00, 0.98, 0.80) * exp(-length((d - vec2(0.0, -sz * 0.55)) / sz) * 5.0) * body * 1.05;
-      acc += vec3(1.00, 0.54, 0.18) * halo * flick;
+  if(uInside<.5) {
+    float valley=smoothstep(.51,.97,m.y)*g((m.x-.51)*4.1);
+    float peaks=g((m.y-.39)*8.);
+    float veil=(.022+.092*peaks+.17*valley)*smoothstep(.21,.61,depth);
+    c=mix(c,vec3(.38,.60,.78)+.14*valley,halo*veil);
+    c+=vec3(.067,.079,.092)*smoothstep(.43,.79,n.w)*smoothstep(.46,.93,depth);
+    float crests=smoothstep(.24,.62,n.a*.73+n2.g*.29);
+    c+=vec3(.051,.084,.119)*crests*g((m.y-.83)*11.)*g((m.x-.49)*7.);
+    c*=vec3(.979,.991,1.024);
+    c=max(vec3(.014,.019,.037),c*1.043-vec3(.017,.021,.029));
+    c*=1.-.087*halo*g((m.y-.17)*10.);
+    c-=.33*max(vec3(0.),c-.76);
+    c=c*(1.-min(light.a,1.))+light.rgb;
+  } else {
+    vec2 fg=p+uMouse*vec2(.0086,.0073);
+    float v=smoothstep(.47,.92,fg.y)*smoothstep(.25,.47,fg.x);
+    vec2 rip=field(fg*vec2(3.37,16.63)+vec2(-.049,.6)*t).xy-.5;
+    fg+=rip*vec2(.0013,.0019)*v;
+    float tassel=g((fg.x-.245)*48.)*g((fg.y-.487)*11.);
+    fg.x+=.0038*tassel*(sin(t*2.02-.9)+.39*sin(3.77*t+fg.y*19.));
+    c=mix(c,vec3(.315,.455,.65),.08+.169*halo)*(1.-min(light.a,1.))+light.rgb;
+    vec4 o=sampleLayer(fg,vec2(0.,768.),vec2(2048.,768.));
+    if(o.a<1.) {
+      float streak=.245*rain(m,vec2(165.,6.8),5.8*t,-.043)
+        +.18*rain(m+.52,vec2(219.,8.96),6.8*t,-.042)
+        +.164*rain(m+.97,vec2(114.,3.79),5.7*t,-.052);
+      c+=vec3(.71,.83,1.)*streak;
     }
+    c=c*(1.-o.a)+o.rgb;
+    float twitch=.025*sin(5.51*t)+.016*sin(7.85*t+.31)+.02*sin(1.97*t);
+    vec2 dist=(p-vec2(.2516,.238))*vec2(2.,1.);
+    float pool=g(length(dist*vec2(1.,.82))*5.);
+    float flare=g(length(dist*vec2(1.,.94))*3.);
+    float nextLamp=g(length((p-vec2(.537,.35))*vec2(2.,1.))*8.);
+    c+=vec3(.97,.394,.083)*((pool*.16+flare*.074)*(1.+twitch*2.)+nextLamp*.109*(1.+.034*cos(t*5.)));
+    c+=o.rgb*(twitch*(pool+.22)*smoothstep(.12,.66,c.x));
+    c+=vec3(.078,.127,.17)*(n2.a*.44+n.a*.56)*smoothstep(.37,.73,fg.x)*g((fg.y-.5)*7.);
+    c+=vec3(.038,.067,.106)*g((p.y-.891+.496*p.x)*17.)*g((p.x-.52)*4.)*halo;
   }
-  return acc;
-}
-
-vec3 orientalPagoda(vec2 p, vec2 base, float baseW, float tierH, int tiers, float t){
-  vec2 q = p - base;
-  float solid = 0.0;
-  float winLight = 0.0;
-  float eaveLantern = 0.0;
-
-  for(int i=0; i<3; i++){
-    if(i >= tiers) break;
-    float fi = float(i);
-    float shrink = pow(0.78, fi);
-    float wWall = baseW * shrink * 0.62;
-    float wEave = baseW * shrink * 1.18;
-    float y0 = fi * tierH;
-    float yRoof = y0 + tierH * 0.68;
-    float yTop  = y0 + tierH * 1.16;
-
-    float wall = smoothstep(wWall + 0.005, wWall - 0.005, abs(q.x)) * step(y0 - 0.02, q.y) * step(q.y, yRoof + 0.01);
-    solid = max(solid, wall);
-
-    float ax = abs(q.x);
-    float u = clamp(ax / wEave, 0.0, 1.0);
-    float slopeTop = mix(yTop, yRoof + 0.015, pow(u, 0.68)) + pow(max(0.0, u - 0.62) / 0.38, 2.0) * 0.052 * shrink;
-    float slopeBot = yRoof - 0.018 + pow(max(0.0, u - 0.58) / 0.42, 2.0) * 0.044 * shrink;
-    float roof = smoothstep(wEave + 0.006, wEave - 0.006, ax) * smoothstep(slopeTop + 0.006, slopeTop - 0.006, q.y) * smoothstep(slopeBot - 0.006, slopeBot + 0.006, q.y);
-    solid = max(solid, roof);
-
-    float winBand = step(y0 + tierH * 0.18, q.y) * step(q.y, yRoof - tierH * 0.14) * step(ax, wWall * 0.72);
-    float winCol = smoothstep(0.18, 0.32, abs(sin((q.x / max(0.04, wWall)) * 7.5)));
-    winLight = max(winLight, winBand * (1.0 - winCol) * 0.92);
-
-    float sway = sin(t * 2.2 + fi * 1.7) * 0.006;
-    vec2 lPos = vec2(wEave * 0.92 + sway, slopeBot - 0.022);
-    float dLan = length((vec2(ax, q.y) - lPos) * vec2(1.15, 0.85));
-    eaveLantern += exp(-dLan * 58.0) * 1.35 + exp(-dLan * 16.0) * 0.28;
-  }
-
-  float topY = float(tiers) * tierH;
-  float spire = smoothstep(0.010, 0.003, abs(q.x)) * step(topY - 0.04, q.y) * step(q.y, topY + 0.13);
-  float pearl = smoothstep(0.018, 0.008, length(q - vec2(0.0, topY + 0.04)));
-  solid = max(solid, max(spire, pearl));
-
-  float plinth = smoothstep(baseW * 0.95, baseW * 0.90, abs(q.x)) * step(q.y, 0.02);
-  solid = max(solid, plinth);
-
-  return vec3(solid, winLight * solid, eaveLantern);
-}
-
-void main(){
-  vec2 p = (vec2(FlutterFragCoord().x, uRes.y - FlutterFragCoord().y) - 0.5*uRes) / min(uRes.x, uRes.y);
-  float t = uTime;
-
-  float wind = uMouse.x * 1.15 + sin(t * 0.35) * 0.22;
-  vec2 vp = p + vec2(uMouse.x * 0.045, -uMouse.y * 0.035 - uScroll * 0.03);
-
-  vec3 skyTop = vec3(0.020, 0.038, 0.095);
-  vec3 skyMid = vec3(0.055, 0.100, 0.200);
-  vec3 skyVal = vec3(0.24, 0.15, 0.15);
-  vec3 col = mix(skyVal, skyMid, smoothstep(-0.46, 0.02, vp.y));
-  col = mix(col, skyTop, smoothstep(-0.02, 0.52, vp.y));
-
-  float clouds = fbm(vec2(vp.x * 1.8 + t * 0.025, vp.y * 3.0));
-  col += vec3(0.08, 0.12, 0.22) * clouds * 0.52;
-  float valleyGlow = exp(-pow((vp.y + 0.38) * 2.8, 2.0)) * exp(-vp.x * vp.x * 1.3);
-  col += vec3(0.95, 0.48, 0.16) * valleyGlow * (0.44 + uEnergy * 0.30);
-
-  vec2 sId = floor(vp * 42.0);
-  if(hash(sId) > 0.965 && vp.y > 0.08){
-    float tw = 0.4 + 0.6 * sin(t * 2.5 + hash(sId) * 40.0);
-    col += vec3(0.75, 0.88, 1.00) * smoothstep(0.22, 0.0, length(fract(vp * 42.0) - 0.5)) * tw * smoothstep(0.08, 0.35, vp.y);
-  }
-
-  float mtnFar = -0.14 + 0.08 * sin(vp.x * 2.1 + 1.1) + 0.045 * fbm(vec2(vp.x * 3.5, 1.0));
-  col = mix(col, vec3(0.032, 0.052, 0.100), smoothstep(mtnFar + 0.010, mtnFar - 0.010, vp.y) * 0.82);
-  float mtnNear = -0.24 + 0.06 * sin(vp.x * 3.6 - 0.7) + 0.035 * fbm(vec2(vp.x * 5.2, 4.0));
-  col = mix(col, vec3(0.020, 0.032, 0.065), smoothstep(mtnNear + 0.008, mtnNear - 0.008, vp.y) * 0.92);
-
-  col += lanternLayer(vp, 15.0, 0.20, t, uFlow, wind, 1.7, 0.55) * 0.48;
-  col += lanternLayer(vp,  9.5, 0.32, t, uFlow, wind, 9.3, 0.78) * 0.78;
-  col += lanternLayer(vp,  5.6, 0.44, t, uFlow, wind, 23.4, 1.00) * 1.00;
-  // 3 槽位平滑放飞的独立升灯群（连点连续升腾，绝不闪烁跳跃！）
-  if(uW0.w > 0.01) col += lanternLayer(vp - vec2(uW0.x * 0.26, -0.50 + uW0.z * 1.25), 4.6, 0.16, t, t, wind * 0.45, 41.2, 1.05) * uW0.w * 0.92;
-  if(uW1.w > 0.01) col += lanternLayer(vp - vec2(uW1.x * 0.26, -0.50 + uW1.z * 1.25), 4.8, 0.16, t, t, wind * 0.45, 57.6, 1.05) * uW1.w * 0.92;
-  if(uW2.w > 0.01) col += lanternLayer(vp - vec2(uW2.x * 0.26, -0.50 + uW2.z * 1.25), 4.5, 0.16, t, t, wind * 0.45, 73.1, 1.05) * uW2.w * 0.92;
-
-  float waterLine = -0.34;
-  if(vp.y < waterLine){
-    float dy = waterLine - vp.y;
-    float wob = sin(dy * 95.0 - t * 3.2) * 0.018 + sin(vp.x * 24.0 + t * 1.5) * 0.005;
-    float riverRef = exp(-abs(vp.x + wob) * 2.0) * exp(-dy * 4.5);
-    float sparkles = pow(noise(vec2(vp.x * 26.0, dy * 65.0 - t * 2.5)), 4.0) * exp(-abs(vp.x) * 1.5);
-    vec3 riverC = vec3(0.018, 0.036, 0.082) + vec3(1.00, 0.56, 0.20) * (riverRef * 0.78 + sparkles * 0.65);
-    col = mix(col, riverC, smoothstep(waterLine, waterLine - 0.025, vp.y));
-  }
-
-  vec3 pagL = orientalPagoda(vp, vec2(-0.62, -0.35), 0.28, 0.185, 3, t);
-  vec3 pagR = orientalPagoda(vp, vec2( 0.66, -0.36), 0.27, 0.165, 2, t + 1.4);
-  float bridgeY = -0.335 + 0.042 * exp(-vp.x * vp.x * 16.0);
-  float bridgeArch = smoothstep(0.036, 0.028, length(vec2(vp.x * 1.0, (vp.y + 0.35) * 1.6)));
-  float bridge = step(abs(vp.x), 0.42) * smoothstep(bridgeY + 0.006, bridgeY - 0.006, vp.y) * step(-0.365, vp.y) * (1.0 - bridgeArch);
-
-  float archSolid = clamp(max(max(pagL.x, pagR.x), bridge), 0.0, 1.0);
-  float winGlow   = clamp(pagL.y + pagR.y, 0.0, 1.0);
-  float lanGlow   = pagL.z + pagR.z;
-
-  vec3 archCol = vec3(0.020, 0.028, 0.052) + vec3(0.14, 0.08, 0.05) * valleyGlow;
-  archCol = mix(archCol, vec3(1.00, 0.68, 0.26) * 1.15, winGlow);
-  col = mix(col, archCol, archSolid);
-  col += vec3(1.00, 0.36, 0.16) * lanGlow * 0.75;
-
-  vec2 rainUv = vec2(vp.x * 24.0 + vp.y * 5.0 - wind * 2.0, vp.y * 4.5 + t * 7.5);
-  float rain = pow(noise(rainUv), 6.0) * 0.25;
-  col += vec3(0.70, 0.82, 0.98) * rain * (0.35 + valleyGlow * 1.3);
-
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  fragColor=vec4(clamp(c,0.,1.),1.);
 }

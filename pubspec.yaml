@@ -1,7 +1,7 @@
 name: nai_launcher
 description: W.O.F NAI Studio - NovelAI Windows 与 macOS 桌面客户端（Aaalice_NAI_Launcher 分支）
 publish_to: "none"
-version: 3.1.1+227
+version: 3.2.0+230
 
 environment:
   sdk: ">=3.10.7 <4.0.0"
@@ -167,6 +167,18 @@ flutter:
     - assets/local_upscale/seedvr2/
     - assets/images/
     - assets/channel_thumbs/
+    - assets/channel_worlds/hd/
+    - assets/channel_worlds/level0.webp
+    - assets/channel_worlds/leviathan_wall.webp
+    - assets/channel_worlds/searail.webp
+    - assets/channel_worlds/lanterndrift.webp
+    - assets/channel_worlds/nuclear_winter.webp
+    - assets/channel_worlds/brutalist_dam.webp
+    - assets/channel_worlds/oneill_colony.webp
+    - assets/channel_worlds/hanging_city.webp
+    - assets/channel_worlds/district_zero.webp
+    - assets/channel_worlds/white_foundry.webp
+    - assets/channel_worlds/tide_bells.webp
     - assets/works/
     - assets/icons/
     - assets/icons/providers/
@@ -185,22 +197,20 @@ flutter:
 
   shaders:
     - shaders/channel/level0.frag
-    - shaders/channel/fogbound.frag
-    - shaders/channel/conservatory.frag
-    - shaders/channel/analog0333.frag
-    - shaders/channel/eldritchgaze.frag
     - shaders/channel/leviathan_wall.frag
     - shaders/channel/searail.frag
     - shaders/channel/lanterndrift.frag
-    - shaders/channel/moonmeadow.frag
     - shaders/channel/nuclear_winter.frag
     - shaders/channel/subterranean_cistern.frag
     - shaders/channel/brutalist_dam.frag
     - shaders/channel/oneill_colony.frag
-    - shaders/channel/sunken_megacity.frag
+    - shaders/channel/tidal_atrium.frag
+    - shaders/channel/hanging_city.frag
+    - shaders/channel/district_zero.frag
+    - shaders/channel/white_foundry.frag
+    - shaders/channel/tide_bells.frag
     - shaders/channel/post_pixel.frag
     - shaders/channel/post_anime.frag
-    - shaders/channel/post_pixel_vivid.frag
     - shaders/text_studio/canvas_ambient_fx.frag
 
   fonts:

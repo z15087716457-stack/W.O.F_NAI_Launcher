@@ -31,8 +31,10 @@ import 'package:nai_launcher/presentation/providers/canvas_settings_provider.dar
 import 'package:nai_launcher/presentation/providers/canvas_channel_provider.dart';
 import 'package:nai_launcher/presentation/providers/canvas_channel_feed_provider.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_contract.dart';
+import 'package:nai_launcher/presentation/ui/channel/channel_geometry.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_layer.dart';
 import 'package:nai_launcher/presentation/ui/channel/channel_settings.dart';
+import 'package:nai_launcher/presentation/ui/channel/channel_shader_worlds.dart';
 import 'package:nai_launcher/presentation/providers/generation/local_upscale_provider.dart';
 import 'package:nai_launcher/presentation/providers/generation/image_action_providers.dart';
 import 'package:nai_launcher/presentation/providers/generation/preview_selection_provider.dart';
@@ -203,6 +205,34 @@ void main() {
     await Hive.close();
     await directory.delete(recursive: true);
   });
+  // The image codec runs outside the fake clock. Let the mounted backdrop
+  // finish its own load before changing scenes or ending the widget test.
+  Future<void> waitForAtlas(WidgetTester tester, ChannelTheme theme) async {
+    if (ChannelShaderWorldSpec.of(theme)?.atlas == null) return;
+    final engine = ChannelShaderEngine.instance;
+    final wait = Stopwatch()..start();
+    while (!engine.isReady(theme) &&
+        wait.elapsed < const Duration(seconds: 8)) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 16)),
+      );
+      await tester.pump();
+    }
+    expect(engine.isReady(theme), isTrue, reason: '$theme should be ready');
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> waitForMountedAtlas(WidgetTester tester) async {
+    final backdrops = tester
+        .widgetList<ChannelBackdrop>(find.byType(ChannelBackdrop))
+        .toList();
+    for (final backdrop in backdrops) {
+      if (backdrop.pass == ChannelPaintPass.annotations) continue;
+      final env = ChannelEnv.of(backdrop.data.settings);
+      if (!env.off) await waitForAtlas(tester, env.activeTheme);
+    }
+  }
+
   Future<void> pump(
     WidgetTester tester, {
     bool fullPage = false,
@@ -279,6 +309,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await waitForMountedAtlas(tester);
   }
 
   Future<void> wheel(WidgetTester tester, Offset delta, {Offset? at}) async {
@@ -809,12 +840,36 @@ void main() {
         for (final width in [2240.0, 1280.0]) {
           tester.view.physicalSize = Size(width, width == 2240 ? 1345 : 850);
           await tester.pumpAndSettle();
+          await waitForAtlas(tester, theme);
           expectWelcomeCentered(tester);
           final tipStyle = tester
               .widget<Text>(find.byKey(const Key('tip-welcome-text')))
               .style;
           expect(tipStyle?.shadows, isNotEmpty);
           expect(tipStyle?.color?.a, greaterThan(0.8));
+          final mixed =
+              theme == ChannelTheme.searail ||
+              theme == ChannelTheme.lanterndrift ||
+              theme == ChannelTheme.nuclearWinter ||
+              theme == ChannelTheme.level0 ||
+              theme == ChannelTheme.brutalistDam ||
+              theme == ChannelTheme.hangingCity ||
+              theme == ChannelTheme.oneillColony ||
+              theme == ChannelTheme.whiteFoundry ||
+              theme == ChannelTheme.tideBells ||
+              theme == ChannelTheme.districtZero ||
+              theme == ChannelTheme.leviathanWall;
+          if (mixed) {
+            expect(tipStyle!.color!.computeLuminance(), greaterThan(.85));
+            expect(
+              tipStyle.shadows!.any(
+                (shadow) => shadow.blurRadius < 2 && shadow.color.a > .9,
+              ),
+              isTrue,
+              reason:
+                  'The tip crosses bright mist or lobby lights at small heights.',
+            );
+          }
           expect(find.byType(BackdropFilter), findsNothing);
           expect(tester.state(find.byType(GenerationCanvasView)), same(state));
           expect(tester.takeException(), isNull);
@@ -1453,6 +1508,7 @@ void main() {
         .read(simpleOutputViewerNotifierProvider.notifier)
         .setSimple(false);
     await tester.pumpAndSettle();
+    await waitForMountedAtlas(tester);
     expect(container.read(generationHistoryBatchesProvider), hasLength(2));
     expect(find.byType(GenerationCanvasWiring), findsOneWidget);
     expect(find.byKey(const Key('simple-viewer-group-batches')), findsNothing);
@@ -1728,6 +1784,7 @@ void main() {
           .read(simpleOutputViewerNotifierProvider.notifier)
           .setSimple(false);
       await tester.pumpAndSettle();
+      await waitForMountedAtlas(tester);
       expect(find.byKey(Key('gen-tile-${selected.id}')), findsOneWidget);
       expect(container.read(generationPreviewSelectionProvider), selected.id);
       final tile = container
@@ -2476,6 +2533,7 @@ void main() {
           .setSimple(simple);
       container.read(generationHistoryActionsProvider).focusTile('1-0');
       await tester.pumpAndSettle();
+      await waitForMountedAtlas(tester);
       await tester.tap(
         find.byKey(const Key('gen-tile-1-0')),
         buttons: kSecondaryMouseButton,

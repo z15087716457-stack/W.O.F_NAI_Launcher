@@ -33090,30 +33090,6 @@ abstract class AppLocalizations {
   /// **'Backrooms Lv.0'**
   String get channel_themeLevel0;
 
-  /// No description provided for @channel_themeFogbound.
-  ///
-  /// In en, this message translates to:
-  /// **'Fogbound Beacon'**
-  String get channel_themeFogbound;
-
-  /// No description provided for @channel_themeConservatory.
-  ///
-  /// In en, this message translates to:
-  /// **'Conservatory'**
-  String get channel_themeConservatory;
-
-  /// No description provided for @channel_themeAnalog0333.
-  ///
-  /// In en, this message translates to:
-  /// **'03:33 Broadcast'**
-  String get channel_themeAnalog0333;
-
-  /// No description provided for @channel_themeEldritchgaze.
-  ///
-  /// In en, this message translates to:
-  /// **'Eldritch Gaze'**
-  String get channel_themeEldritchgaze;
-
   /// No description provided for @channel_themeLeviathanWall.
   ///
   /// In en, this message translates to:
@@ -33131,12 +33107,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lantern Drift'**
   String get channel_themeLanterndrift;
-
-  /// No description provided for @channel_themeMoonmeadow.
-  ///
-  /// In en, this message translates to:
-  /// **'Giant Moon'**
-  String get channel_themeMoonmeadow;
 
   /// No description provided for @channel_themeNuclearWinter.
   ///
@@ -33162,70 +33132,58 @@ abstract class AppLocalizations {
   /// **'O\'Neill Colony'**
   String get channel_themeOneillColony;
 
-  /// No description provided for @channel_themeSunkenMegacity.
+  /// No description provided for @channel_themeTidalAtrium.
   ///
   /// In en, this message translates to:
-  /// **'Sunken City'**
-  String get channel_themeSunkenMegacity;
+  /// **'Tidal Atrium'**
+  String get channel_themeTidalAtrium;
+
+  /// No description provided for @channel_themeHangingCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Hanging City'**
+  String get channel_themeHangingCity;
+
+  /// No description provided for @channel_themeDistrictZero.
+  ///
+  /// In en, this message translates to:
+  /// **'District Zero'**
+  String get channel_themeDistrictZero;
+
+  /// No description provided for @channel_themeWhiteFoundry.
+  ///
+  /// In en, this message translates to:
+  /// **'White Industrial Sea'**
+  String get channel_themeWhiteFoundry;
 
   /// No description provided for @channel_descLevel0.
   ///
   /// In en, this message translates to:
-  /// **'Damp yellow maze and buzzing fluorescent lamps. Move your cursor to aim the flashlight; click to trigger a power flicker.'**
+  /// **'An empty office, a single red chair. Click to cut the power. Find the chair when the lights return.'**
   String get channel_descLevel0;
-
-  /// No description provided for @channel_descFogbound.
-  ///
-  /// In en, this message translates to:
-  /// **'A rotating warm lighthouse beam cuts through sea fog toward a listing wreck. Click to launch a crimson flare.'**
-  String get channel_descFogbound;
-
-  /// No description provided for @channel_descConservatory.
-  ///
-  /// In en, this message translates to:
-  /// **'An overgrown Victorian glass dome filled with slanted golden sunbeams and drifting dust. Click to stir shimmering motes.'**
-  String get channel_descConservatory;
-
-  /// No description provided for @channel_descAnalog0333.
-  ///
-  /// In en, this message translates to:
-  /// **'Late-night 03:33 CRT test card bleeding into moonlit ridges and a red signal tower. Click to trigger a broadcast hijack.'**
-  String get channel_descAnalog0333;
-
-  /// No description provided for @channel_descEldritchgaze.
-  ///
-  /// In en, this message translates to:
-  /// **'Deep within sunken R\'lyeh basalt gates, an ancient vertical pupil tracks your cursor. Click to trigger an eerie blink.'**
-  String get channel_descEldritchgaze;
 
   /// No description provided for @channel_descLeviathanWall.
   ///
   /// In en, this message translates to:
-  /// **'Beyond an abyssal cliff tower, a colossal silhouette glides unseen through black water. Click to fire a sonar sweep.'**
+  /// **'A boat rocks on the cold sea. Long tendrils trail into the water as a red glow pulses between the Leviathan’s gills.'**
   String get channel_descLeviathanWall;
 
   /// No description provided for @channel_descSearail.
   ///
   /// In en, this message translates to:
-  /// **'A retro sea train glides over mirror-flat dusk waters beneath towering clouds. Click to layer crystalline ripples.'**
+  /// **'A blue and white train on the Clear Sky Line glides toward the horizon. Gulls pass above the rippling reflections of its windows.'**
   String get channel_descSearail;
 
   /// No description provided for @channel_descLanterndrift.
   ///
   /// In en, this message translates to:
-  /// **'Golden sky lanterns rise out of a misty rain-soaked ancient valley into starry night skies. Click to release new waves.'**
+  /// **'Lanterns rise above the clouds. Rain gleams on the gallery floor. Click to release more.'**
   String get channel_descLanterndrift;
-
-  /// No description provided for @channel_descMoonmeadow.
-  ///
-  /// In en, this message translates to:
-  /// **'A towering silver moon hangs over a lone hill and wind-swept grass sea. Click to send luminous moonlit gusts across the field.'**
-  String get channel_descMoonmeadow;
 
   /// No description provided for @channel_descNuclearWinter.
   ///
   /// In en, this message translates to:
-  /// **'Ash-gray frost blankets ruined Brutalist blocks and distant cracked cooling towers. Click to whip up freezing gusts.'**
+  /// **'Snow reaches the 17th floor. Tea still steams. Click for a blizzard.'**
   String get channel_descNuclearWinter;
 
   /// No description provided for @channel_descSubterraneanCistern.
@@ -33237,20 +33195,38 @@ abstract class AppLocalizations {
   /// No description provided for @channel_descBrutalistDam.
   ///
   /// In en, this message translates to:
-  /// **'From a high canyon overlook, white spillways roar down a monolithic concrete dam into deep gorge mist. Click to surge the gates.'**
+  /// **'A train crosses above the clouds. Click to open the spillways.'**
   String get channel_descBrutalistDam;
 
   /// No description provided for @channel_descOneillColony.
   ///
   /// In en, this message translates to:
-  /// **'An inward-curving Island Three cylinder city bathed in crisp atmospheric sunlight. Move to gaze up at the central axis ring; click for sky waves.'**
+  /// **'By day, a train passes the overlook as the river curves skyward. At dusk, look up through the clouds to the beacons of the axial port.'**
   String get channel_descOneillColony;
 
-  /// No description provided for @channel_descSunkenMegacity.
+  /// No description provided for @channel_descTidalAtrium.
   ///
   /// In en, this message translates to:
-  /// **'Hi-bit 260p pixel 3D aerial view of a sunlit flooded brutalist megacity, waterfalls, and pine canopy. Click for a crepuscular sunbeam and rising white birds.'**
-  String get channel_descSunkenMegacity;
+  /// **'A vast indoor pool under cool white lights. The turquoise shallows drop into a deep blue abyss.'**
+  String get channel_descTidalAtrium;
+
+  /// No description provided for @channel_descHangingCity.
+  ///
+  /// In en, this message translates to:
+  /// **'Power lines lead to twin cities of flesh. Clouds drift between their towers as rain climbs the hanging threads.'**
+  String get channel_descHangingCity;
+
+  /// No description provided for @channel_descDistrictZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain drifts past a skybridge. Light moves behind the high windows, and the white lobby glows on the wet pavement.'**
+  String get channel_descDistrictZero;
+
+  /// No description provided for @channel_descWhiteFoundry.
+  ///
+  /// In en, this message translates to:
+  /// **'White fins rise through the clouds. Inside the windowless factory, cranes carry train windows that catch the light in pale violet.'**
+  String get channel_descWhiteFoundry;
 
   /// No description provided for @channel_groupWorlds.
   ///
@@ -33270,23 +33246,95 @@ abstract class AppLocalizations {
   /// **'View: Overlook (click for Zenith)'**
   String get channel_viewOverlook;
 
+  /// No description provided for @channel_viewSnowline.
+  ///
+  /// In en, this message translates to:
+  /// **'Snowline (switch to Last warmth)'**
+  String get channel_viewSnowline;
+
+  /// No description provided for @channel_viewLastWarmth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last warmth (switch to Snowline)'**
+  String get channel_viewLastWarmth;
+
+  /// No description provided for @channel_viewLevelZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Level 0 (switch to atrium)'**
+  String get channel_viewLevelZero;
+
+  /// No description provided for @channel_viewBottomlessAtrium.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottomless atrium (switch to Level 0)'**
+  String get channel_viewBottomlessAtrium;
+
+  /// No description provided for @channel_viewAboveDam.
+  ///
+  /// In en, this message translates to:
+  /// **'Above the dam (switch below)'**
+  String get channel_viewAboveDam;
+
+  /// No description provided for @channel_viewBelowDam.
+  ///
+  /// In en, this message translates to:
+  /// **'Below the dam (switch above)'**
+  String get channel_viewBelowDam;
+
+  /// No description provided for @channel_viewCityLights.
+  ///
+  /// In en, this message translates to:
+  /// **'City lights (switch to Rain gallery)'**
+  String get channel_viewCityLights;
+
+  /// No description provided for @channel_viewRainGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain gallery (switch to City lights)'**
+  String get channel_viewRainGallery;
+
+  /// No description provided for @channel_viewOpenSea.
+  ///
+  /// In en, this message translates to:
+  /// **'Open sea (switch to Unmanned)'**
+  String get channel_viewOpenSea;
+
   /// No description provided for @channel_viewZenith.
   ///
   /// In en, this message translates to:
   /// **'View: Zenith Dome (click for Overlook)'**
   String get channel_viewZenith;
 
-  /// No description provided for @channel_viewCruise.
+  /// No description provided for @channel_themeTideBells.
   ///
   /// In en, this message translates to:
-  /// **'Mode: Aerial Cruise (click to Hover)'**
-  String get channel_viewCruise;
+  /// **'City of Cascades'**
+  String get channel_themeTideBells;
 
-  /// No description provided for @channel_viewHover.
+  /// No description provided for @channel_descTideBells.
   ///
   /// In en, this message translates to:
-  /// **'Mode: Hover Lock (click for Cruise)'**
-  String get channel_viewHover;
+  /// **'Tap to light the tide clock and harbor lamp. Gulls rise above the gondolas.'**
+  String get channel_descTideBells;
+
+  /// No description provided for @channel_viewSkyGate.
+  ///
+  /// In en, this message translates to:
+  /// **'Sky Gate (switch to Flower Quay)'**
+  String get channel_viewSkyGate;
+
+  /// No description provided for @channel_viewFlowerQuay.
+  ///
+  /// In en, this message translates to:
+  /// **'Flower Quay (switch to Sky Gate)'**
+  String get channel_viewFlowerQuay;
+
+  /// No description provided for @channel_viewUnmanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmanned (switch to Open sea)'**
+  String get channel_viewUnmanned;
 
   /// No description provided for @channel_themePelagic.
   ///
@@ -33425,6 +33473,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bold'**
   String get channel_levelStrong;
+
+  /// No description provided for @channel_hd.
+  ///
+  /// In en, this message translates to:
+  /// **'HD backgrounds'**
+  String get channel_hd;
+
+  /// No description provided for @channel_hdSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharper animated scenes. Turn off to reduce GPU load.'**
+  String get channel_hdSub;
 
   /// No description provided for @channel_motion.
   ///

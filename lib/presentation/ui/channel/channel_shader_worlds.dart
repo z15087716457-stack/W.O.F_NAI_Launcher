@@ -4,35 +4,54 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
+import 'channel_backrooms.dart';
 import 'channel_contract.dart';
+import 'channel_dam.dart';
+import 'channel_foundry.dart';
+import 'channel_hanging_city.dart';
+import 'channel_oneill.dart';
 import 'channel_palette.dart';
+import 'channel_searail.dart';
+
+part 'channel_lantern.dart';
+part 'channel_tide_bells.dart';
 
 /// 实时着色器世界的后处理管线类型。
 enum ChannelShaderPipeline {
   /// 真 PS1 260p 像素 3D（Bayer 1.30 / 14 色阶 / PVM 微光栅 / 光学辉光）
   ps1,
 
-  /// 清透原生高分辨率动画（≤ 640p FBO + 三环光学泛光 + 保色相高光滚降）
+  /// 高清场景（按窗口物理像素渲染，低负载档保留 640p 上限）
   anime,
-
-  /// 精绘 260p 鲜明像素 3D（水淹废都：260p 像素格 + 1.12 饱和度 + Bayer + 选择性高光泛光）
-  pixelVivid,
 }
 
 /// 场景着色器的 Uniform 布局分类（与 impellerc 反射槽位 1:1 严格对齐）。
 enum ChannelUniformLayout {
-  /// uRes(0..1), uTime(2), uMouse(3..4), uScroll(5), uPulse(6), uPulsePos(7..8)
-  legacyPulse,
+  /// uRes(0..1), uTime(2), uMouse(3..4)
+  parallax,
+
+  /// Camera (0..7), parallax (8..9), circuits (10..12), seat patch (13..18).
+  powerCut,
 
   /// uRes(0..1), uTime(2), uFlow(3), uMouse(4..5), uScroll(6), uW0(7..10), uW1(11..14), uW2(15..18), uEnergy(19)
   multiWave,
 
-  /// uRes(0..1), uTime(2), uMouse(3..4), uPitch(5), uYaw(6), uFlow(7), uEnergy(8), uW0(9..12), uW1(13..16), uW2(17..20)
-  oneill,
+  /// uRes(0..1), uTime(2), uLens(3..6), uAlternate(7)
+  dualView,
 
-  /// uRes(0..1), uTime(2), uFlow(3), uMouse(4..5), uRoam(6), uEnergy(7), uW0(8..11), uW1(12..15), uW2(16..19)
-  sunken,
+  /// The dual-view camera with an extra independent foreground offset.
+  dualViewParallax,
+
+  /// Dual view and foreground parallax, followed by weather or discharge intensity (10).
+  dualViewSurge,
+
+  /// Shared lens, alternate view, bell glow, two boats and an oar pose.
+  tideBells,
+
+  /// uRes(0..1), uTime(2), uLens(3..6), uMouse(7..8)
+  lensParallax,
 }
 
 /// 单个实时着色器世界的参数元数据。
@@ -45,12 +64,16 @@ class ChannelShaderWorldSpec {
     required this.crtAmt,
     required this.bloomGain,
     required this.pulseSpeed,
+    this.atlas,
     this.glitchKick = 0.0,
     this.heroTime = 4.2,
     this.followsCanvasScroll = true,
+    this.framesCanvas = false,
+    this.brightenOnPulse = true,
   });
 
   final String asset;
+  final String? atlas;
   final ChannelShaderPipeline pipeline;
   final ChannelUniformLayout layout;
   final double crtAmt;
@@ -59,6 +82,14 @@ class ChannelShaderWorldSpec {
   final double glitchKick;
   final double heroTime;
   final bool followsCanvasScroll;
+
+  /// 使用两侧面板之间的可见区域确定取景范围。
+  final bool framesCanvas;
+
+  /// 点击仅影响局部时，保持全景的泛光强度不变。
+  final bool brightenOnPulse;
+
+  bool get acceptsPulse => pulseSpeed > 0;
 
   static ChannelShaderWorldSpec? of(ChannelTheme theme) => _specs[theme];
 
@@ -69,87 +100,64 @@ class ChannelShaderWorldSpec {
   static const Map<ChannelTheme, ChannelShaderWorldSpec> _specs = {
     ChannelTheme.level0: ChannelShaderWorldSpec(
       asset: 'shaders/channel/level0.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.legacyPulse,
-      crtAmt: 0.52,
-      bloomGain: 0.38,
-      pulseSpeed: 0.52,
-      glitchKick: 0.30,
-    ),
-    ChannelTheme.fogbound: ChannelShaderWorldSpec(
-      asset: 'shaders/channel/fogbound.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.legacyPulse,
-      crtAmt: 0.46,
-      bloomGain: 0.52,
-      pulseSpeed: 0.42,
+      atlas: 'assets/channel_worlds/level0.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.powerCut,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 1 / ChannelBackrooms.duration,
+      heroTime: 0,
       followsCanvasScroll: false,
-    ),
-    ChannelTheme.conservatory: ChannelShaderWorldSpec(
-      asset: 'shaders/channel/conservatory.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.legacyPulse,
-      crtAmt: 0.32,
-      bloomGain: 0.46,
-      pulseSpeed: 0.42,
-    ),
-    ChannelTheme.analog0333: ChannelShaderWorldSpec(
-      asset: 'shaders/channel/analog0333.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.legacyPulse,
-      crtAmt: 0.78,
-      bloomGain: 0.42,
-      pulseSpeed: 0.48,
-      glitchKick: 0.85,
-    ),
-    ChannelTheme.eldritchgaze: ChannelShaderWorldSpec(
-      asset: 'shaders/channel/eldritchgaze.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.legacyPulse,
-      crtAmt: 0.44,
-      bloomGain: 0.50,
-      pulseSpeed: 0.45,
+      brightenOnPulse: false,
     ),
     ChannelTheme.leviathanWall: ChannelShaderWorldSpec(
       asset: 'shaders/channel/leviathan_wall.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.legacyPulse,
-      crtAmt: 0.50,
-      bloomGain: 0.42,
-      pulseSpeed: 0.34,
+      atlas: 'assets/channel_worlds/leviathan_wall.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.parallax,
+      crtAmt: 0.0,
+      bloomGain: 0.36,
+      pulseSpeed: 0.0,
+      heroTime: 0.0,
       followsCanvasScroll: false,
     ),
     ChannelTheme.searail: ChannelShaderWorldSpec(
       asset: 'shaders/channel/searail.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.multiWave,
-      crtAmt: 0.24,
-      bloomGain: 0.32,
-      pulseSpeed: 0.34,
+      atlas: 'assets/channel_worlds/searail.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.lensParallax,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
     ),
     ChannelTheme.lanterndrift: ChannelShaderWorldSpec(
       asset: 'shaders/channel/lanterndrift.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.multiWave,
-      crtAmt: 0.30,
-      bloomGain: 0.50,
-      pulseSpeed: 0.32,
-    ),
-    ChannelTheme.moonmeadow: ChannelShaderWorldSpec(
-      asset: 'shaders/channel/moonmeadow.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.multiWave,
-      crtAmt: 0.28,
-      bloomGain: 0.24,
-      pulseSpeed: 0.36,
+      atlas: 'assets/channel_worlds/lanterndrift.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualViewParallax,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 0.19,
+      heroTime: 0,
+      followsCanvasScroll: false,
     ),
     ChannelTheme.nuclearWinter: ChannelShaderWorldSpec(
       asset: 'shaders/channel/nuclear_winter.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.multiWave,
-      crtAmt: 0.42,
+      atlas: 'assets/channel_worlds/nuclear_winter.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualViewSurge,
+      crtAmt: 0,
       bloomGain: 0.36,
-      pulseSpeed: 0.36,
+      pulseSpeed: 1 / 6,
+      heroTime: 0,
+      followsCanvasScroll: false,
     ),
     ChannelTheme.subterraneanCistern: ChannelShaderWorldSpec(
       asset: 'shaders/channel/subterranean_cistern.frag',
@@ -161,29 +169,107 @@ class ChannelShaderWorldSpec {
     ),
     ChannelTheme.brutalistDam: ChannelShaderWorldSpec(
       asset: 'shaders/channel/brutalist_dam.frag',
-      pipeline: ChannelShaderPipeline.ps1,
-      layout: ChannelUniformLayout.multiWave,
-      crtAmt: 0.40,
+      atlas: 'assets/channel_worlds/brutalist_dam.webp',
+      brightenOnPulse: false,
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualViewSurge,
+      crtAmt: 0,
       bloomGain: 0.36,
-      pulseSpeed: 0.34,
+      pulseSpeed: 1 / 6,
+      heroTime: 0,
+      followsCanvasScroll: false,
     ),
     ChannelTheme.oneillColony: ChannelShaderWorldSpec(
       asset: 'shaders/channel/oneill_colony.frag',
+      atlas: 'assets/channel_worlds/oneill_colony.webp',
+      framesCanvas: true,
       pipeline: ChannelShaderPipeline.anime,
-      layout: ChannelUniformLayout.oneill,
+      layout: ChannelUniformLayout.dualView,
       crtAmt: 0.0,
       bloomGain: 0.36,
-      pulseSpeed: 0.24,
+      pulseSpeed: 0.0,
+      heroTime: 0.0,
+      followsCanvasScroll: false,
     ),
-    ChannelTheme.sunkenMegacity: ChannelShaderWorldSpec(
-      asset: 'shaders/channel/sunken_megacity.frag',
-      pipeline: ChannelShaderPipeline.pixelVivid,
-      layout: ChannelUniformLayout.sunken,
-      crtAmt: 0.38,
-      bloomGain: 0.38,
-      pulseSpeed: 0.30,
+    ChannelTheme.tideBells: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/tide_bells.frag',
+      atlas: 'assets/channel_worlds/tide_bells.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.tideBells,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 1 / _TideBells.duration,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
+    ),
+    ChannelTheme.whiteFoundry: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/white_foundry.frag',
+      atlas: 'assets/channel_worlds/white_foundry.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualView,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+    ),
+    ChannelTheme.tidalAtrium: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/tidal_atrium.frag',
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.parallax,
+      crtAmt: 0.0,
+      bloomGain: 0.36,
+      pulseSpeed: 0.0,
+      heroTime: 0.0,
+      followsCanvasScroll: false,
+    ),
+    ChannelTheme.districtZero: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/district_zero.frag',
+      atlas: 'assets/channel_worlds/district_zero.webp',
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.parallax,
+      crtAmt: 0.0,
+      bloomGain: 0.36,
+      pulseSpeed: 0.0,
+      heroTime: 0.0,
+      followsCanvasScroll: false,
+    ),
+    ChannelTheme.hangingCity: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/hanging_city.frag',
+      atlas: 'assets/channel_worlds/hanging_city.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.lensParallax,
+      crtAmt: 0.0,
+      bloomGain: 0.36,
+      pulseSpeed: 0.0,
+      heroTime: 0.0,
+      followsCanvasScroll: false,
     ),
   };
+}
+
+// Publish the program and its material together, including during warmup.
+class _SceneProgram {
+  const _SceneProgram(this.program, this.atlas, this.highDefinition);
+
+  final bool highDefinition;
+
+  final ui.FragmentProgram program;
+  final ui.Image? atlas;
+
+  ui.FragmentShader fragmentShader() {
+    final shader = program.fragmentShader();
+    final image = atlas;
+    if (image != null) {
+      shader.setImageSampler(0, image, filterQuality: FilterQuality.low);
+    }
+    return shader;
+  }
 }
 
 class _WaveSlot {
@@ -206,6 +292,15 @@ class _WaveSlot {
 class ChannelShaderFrameCache {
   Object? _key;
   ui.Image? _image;
+  (ChannelTheme, bool)? _view;
+
+  @visibleForTesting
+  Size? get frameSize {
+    final frame = _image;
+    return frame == null
+        ? null
+        : Size(frame.width.toDouble(), frame.height.toDouble());
+  }
 
   ui.Image imageFor(Object key, ui.Image Function() render) {
     if (_key == key) return _image!;
@@ -220,6 +315,7 @@ class ChannelShaderFrameCache {
     _image?.dispose();
     _image = null;
     _key = null;
+    _view = null;
   }
 }
 
@@ -234,53 +330,39 @@ class ChannelShaderInteractionState {
   double scrollTarget = 0.0;
 
   double pulseT = 1.0;
-  double pulseX = 0.0;
-  double pulseY = 0.0;
+  int _chair = 0;
   bool _pulsePending = false;
-  double _pendingX = 0.0;
-  double _pendingY = 0.0;
 
-  final List<_WaveSlot> _waves = [_WaveSlot(), _WaveSlot(), _WaveSlot()];
+  static const _waveCount = 3;
+  final _waves = List.generate(_waveCount, (_) => _WaveSlot(), growable: false);
   int _lastSpawnMs = 0;
 
   double energy = 0.0;
   double _energyTarget = 0.0;
   double flow = 4.5;
 
-  double oneillPitch = 0.42;
-  double oneillYaw = 0.0;
-  double sunkenRoam = 1.0;
-
   Object get _sceneInputs => (
     mouseX,
     mouseY,
     scrollVal,
     pulseT,
-    pulseX,
-    pulseY,
+    _chair,
     energy,
     flow,
-    oneillPitch,
-    oneillYaw,
-    sunkenRoam,
     (_waves[0].x, _waves[0].y, _waves[0].age),
     (_waves[1].x, _waves[1].y, _waves[1].age),
     (_waves[2].x, _waves[2].y, _waves[2].age),
   );
 
-  void resetForScene({required bool altView}) {
+  void resetForScene() {
     pulseT = 1.0;
     _pulsePending = false;
-    pulseX = 0.0;
-    pulseY = 0.0;
+    _chair = 0;
     for (final w in _waves) {
       w.age = 1.0;
     }
     energy = 0.0;
     _energyTarget = 0.0;
-    oneillPitch = altView ? 0.98 : 0.42;
-    oneillYaw = altView ? -0.14 : 0.0;
-    sunkenRoam = altView ? 0.0 : 1.0;
   }
 
   void setMouseTarget(double nx, double ny) {
@@ -293,18 +375,29 @@ class ChannelShaderInteractionState {
     if (immediate) scrollVal = scrollTarget;
   }
 
+  void _moveChair() => _chair = (_chair + 1) % ChannelBackrooms.chairCount;
+
+  void ringTideBell() {
+    if (pulseT * _TideBells.duration > _TideBells.retrigger) pulseT = 0;
+  }
+
+  void cutPower({required bool animate}) {
+    if (pulseT < 1) return;
+    if (animate) {
+      pulseT = 0;
+    } else {
+      _moveChair();
+    }
+  }
+
   void triggerPulse(double nx, double ny, int nowMs) {
     final cx = nx.clamp(-1.0, 1.0);
     final cy = ny.clamp(-1.0, 1.0);
     if (pulseT >= 0.58) {
       pulseT = 0.0;
-      pulseX = cx;
-      pulseY = cy;
       _pulsePending = false;
     } else {
       _pulsePending = true;
-      _pendingX = cx;
-      _pendingY = cy;
     }
     _energyTarget = math.min(1.45, _energyTarget + 0.48);
     if (nowMs - _lastSpawnMs >= 180) {
@@ -320,33 +413,27 @@ class ChannelShaderInteractionState {
     }
   }
 
-  void step(
-    double dt,
-    ChannelShaderWorldSpec spec, {
-    required bool altView,
-    required bool animate,
-  }) {
+  void step(double dt, ChannelShaderWorldSpec spec, {required bool animate}) {
     final clampedDt = dt.clamp(0.0, 0.05);
     mouseX += (targetMouseX - mouseX) * math.min(1.0, clampedDt * 5.5);
     mouseY += (targetMouseY - mouseY) * math.min(1.0, clampedDt * 5.5);
     scrollVal += (scrollTarget - scrollVal) * math.min(1.0, clampedDt * 6.0);
 
-    final myUp = -mouseY;
-    final bPitch = altView ? 0.98 : 0.42;
-    final bYaw = altView ? -0.14 : 0.0;
-    final upSpan = altView ? 0.22 : (myUp >= 0 ? 0.54 : 0.18);
-    final ySpan = altView ? 0.28 : 0.32;
-    final tp = (bPitch + myUp * upSpan).clamp(0.24, 1.20);
-    final ty = bYaw + mouseX * ySpan;
-    final kCam = 1.0 - math.exp(-clampedDt * 4.2);
-    oneillPitch += (tp - oneillPitch) * kCam;
-    oneillYaw += (ty - oneillYaw) * kCam;
-
-    final roamTarget = altView ? 0.0 : 1.0;
-    sunkenRoam += (roamTarget - sunkenRoam) * math.min(1.0, clampedDt * 2.4);
-
-    if (!animate) return;
+    if (!spec.acceptsPulse || !animate) return;
     final spd = spec.pulseSpeed;
+    if (spec.layout == ChannelUniformLayout.tideBells) {
+      pulseT = math.min(1.0, pulseT + clampedDt * spd);
+      return;
+    }
+    if (spec.layout == ChannelUniformLayout.powerCut) {
+      final previous = pulseT;
+      pulseT = math.min(1.0, previous + clampedDt * spd);
+      if (previous < ChannelBackrooms.chairChange &&
+          pulseT >= ChannelBackrooms.chairChange) {
+        _moveChair();
+      }
+      return;
+    }
     energy += (_energyTarget - energy) * math.min(1.0, clampedDt * 5.5);
     _energyTarget *= math.exp(-clampedDt * 1.15);
     flow += clampedDt * (1.0 + energy * 1.15);
@@ -360,8 +447,6 @@ class ChannelShaderInteractionState {
       );
       if (_pulsePending && pulseT >= 0.96) {
         pulseT = 0.0;
-        pulseX = _pendingX;
-        pulseY = _pendingY;
         _pulsePending = false;
       }
     }
@@ -373,32 +458,69 @@ class ChannelShaderInteractionState {
 /// - 缩略图使用 `assets/channel_thumbs/*.webp` 预烘焙静态图，进入设置页/显示弹层零着色器编译；
 /// - 实机只按需加载当前展示的 1 个世界 + 对应后处理管线，并通过异步 16×9 预热完成
 ///   Windows ANGLE/FXC 编译后再切入实绘，彻底避免首帧冻结或切换卡顿；
-/// - 帧渲染使用双通道 GPU 纹理（Pass 1 恒定低分辨率 FBO → Pass 2 全屏精绘像素/泛光后处理）。
+/// - 帧渲染使用双通道 GPU 纹理（Pass 1 按画质选择分辨率 → Pass 2 全屏精绘像素/泛光后处理）。
 class ChannelShaderEngine extends ChangeNotifier {
-  ChannelShaderEngine._();
+  ChannelShaderEngine._(this._highDefinition);
 
-  static final ChannelShaderEngine instance = ChannelShaderEngine._();
+  // Keep the reference counts and pending decodes distinct while two surfaces
+  // change quality. Neither tier loads textures until a scene is requested.
+  final bool _highDefinition;
+  static final instance = ChannelShaderEngine._(true);
+  static final _economy = ChannelShaderEngine._(false);
+  static ChannelShaderEngine forQuality({required bool highDefinition}) =>
+      highDefinition ? instance : _economy;
 
-  /// PS1 / 精绘像素 3D 甜点参数（用户实机验证 144 fps · 0.0 ms 最舒适档位）。
+  /// PS1 3D 甜点参数（用户实机验证 144 fps · 0.0 ms 最舒适档位）。
   static const double defaultVirtH = 260.0;
   static const double defaultDitherAmt = 1.30;
   static const double defaultColorSteps = 14.0;
-  static const double maxAnimeFboH = 640.0;
+  // Bound the long side and the pixel count, not the aspect ratio. A native
+  // 3840 × 2160 window and a rotated 4K panel both fit the same budget.
+  static (int, int) _scenePixels(Size size, double pixelRatio, bool hd) {
+    final w = size.width * pixelRatio;
+    final h = size.height * pixelRatio;
+    final limit = hd
+        ? math.min(4096 / math.max(w, h), math.sqrt((4096 * 2160) / (w * h)))
+        : math.min(1280 / w, 640 / h);
+    final scale = math.min(1.0, limit);
+    return (math.max(1, (w * scale).round()), math.max(1, (h * scale).round()));
+  }
 
   static const _postAssets = <ChannelShaderPipeline, String>{
     ChannelShaderPipeline.ps1: 'shaders/channel/post_pixel.frag',
     ChannelShaderPipeline.anime: 'shaders/channel/post_anime.frag',
-    ChannelShaderPipeline.pixelVivid: 'shaders/channel/post_pixel_vivid.frag',
   };
 
-  final Map<ChannelShaderPipeline, ui.FragmentProgram> _postPrograms = {};
-  final Map<ChannelShaderPipeline, Future<void>> _postLoading = {};
-  final Map<ChannelTheme, ui.FragmentProgram> _scenePrograms = {};
+  static final Map<ChannelShaderPipeline, ui.FragmentProgram> _postPrograms =
+      {};
+  static final Map<ChannelShaderPipeline, Future<void>> _postLoading = {};
+  final Map<ChannelTheme, _SceneProgram> _scenePrograms = {};
+  final Map<ChannelTheme, int> _atlasUsers = {};
   final Map<ChannelTheme, Future<void>> _sceneLoading = {};
   final Set<ChannelTheme> _warmedThemes = {};
   final Map<ChannelTheme, Future<void>> _warming = {};
   final Set<ChannelTheme> _failedThemes = {};
-  final Set<ChannelShaderPipeline> _failedPipelines = {};
+  static final Set<ChannelShaderPipeline> _failedPipelines = {};
+
+  // A scene can be visible in multiple backdrops. Keep its decoded atlas
+  // until the last one switches away, even if a switch occurs mid-decode.
+  void retainAtlas(ChannelTheme theme) {
+    _atlasUsers[theme] = (_atlasUsers[theme] ?? 0) + 1;
+  }
+
+  Future<void> releaseAtlas(ChannelTheme theme) async {
+    final count = _atlasUsers[theme]!;
+    if (count > 1) {
+      _atlasUsers[theme] = count - 1;
+      return;
+    }
+    _atlasUsers.remove(theme);
+    await _sceneLoading[theme];
+    await _warming[theme];
+    if (_atlasUsers.containsKey(theme)) return;
+    _scenePrograms.remove(theme)?.atlas?.dispose();
+    _warmedThemes.remove(theme);
+  }
 
   bool isReady(ChannelTheme theme) {
     final spec = ChannelShaderWorldSpec.of(theme);
@@ -420,10 +542,7 @@ class ChannelShaderEngine extends ChangeNotifier {
         _failedPipelines.contains(spec.pipeline)) {
       return;
     }
-    await Future.wait([
-      _loadPost(spec.pipeline),
-      _loadScene(theme, spec.asset),
-    ]);
+    await Future.wait([_loadPost(spec.pipeline), _loadScene(theme, spec)]);
     if (!_scenePrograms.containsKey(theme) ||
         !_postPrograms.containsKey(spec.pipeline)) {
       return;
@@ -450,14 +569,40 @@ class ChannelShaderEngine extends ChangeNotifier {
     });
   }
 
-  Future<void> _loadScene(ChannelTheme theme, String asset) {
+  static Future<ui.Image> _decode(String path) async {
+    final buffer = await rootBundle.loadBuffer(path);
+    final codec = await ui.instantiateImageCodecFromBuffer(buffer);
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  Future<void> _loadScene(ChannelTheme theme, ChannelShaderWorldSpec spec) {
     if (_scenePrograms.containsKey(theme) || _failedThemes.contains(theme)) {
       return Future.value();
     }
     return _sceneLoading.putIfAbsent(theme, () async {
       try {
-        final prog = await ui.FragmentProgram.fromAsset(asset);
-        _scenePrograms[theme] = prog;
+        final prog = await ui.FragmentProgram.fromAsset(spec.asset);
+        final atlas = spec.atlas;
+        ui.Image? image;
+        var hd = _highDefinition;
+        if (atlas != null) {
+          if (hd) {
+            try {
+              image = await _decode(
+                'assets/channel_worlds/hd/${atlas.split('/').last}',
+              );
+            } catch (e) {
+              debugPrint('HD atlas unavailable ($theme), using standard: $e');
+              hd = false;
+            }
+          }
+          image ??= await _decode(atlas);
+        }
+        _scenePrograms[theme] = _SceneProgram(prog, image, hd);
       } catch (e) {
         _failedThemes.add(theme);
         debugPrint('ChannelShaderEngine scene load failed ($theme): $e');
@@ -489,8 +634,7 @@ class ChannelShaderEngine extends ChangeNotifier {
         final sceneProg = _scenePrograms[theme];
         final postProg = _postPrograms[spec.pipeline];
         if (sceneProg == null || postProg == null) return;
-        final state = ChannelShaderInteractionState()
-          ..resetForScene(altView: false);
+        final state = ChannelShaderInteractionState()..resetForScene();
 
         final sceneShader = sceneProg.fragmentShader();
         _bindSceneUniforms(
@@ -556,12 +700,69 @@ class ChannelShaderEngine extends ChangeNotifier {
     required double level,
     required bool altView,
     bool thumb = false,
+    double pixelRatio = 1,
     required void Function(ui.Image fboImage) retainFboImage,
     ChannelShaderFrameCache? frameCache,
+    Rect? canvasViewport,
   }) {
     if (size.isEmpty) return false;
     final spec = ChannelShaderWorldSpec.of(theme);
     if (spec == null) return false;
+
+    // Black is the final background color, including in a light UI. Skip both
+    // GPU passes while out, without touching the canvas items above this layer.
+    final blackout = spec.layout == ChannelUniformLayout.powerCut
+        ? ChannelBackrooms.blackout(state.pulseT)
+        : 0.0;
+    if (blackout >= 1) {
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()..color = const Color(0xFF000000),
+      );
+      return true;
+    }
+
+    void composite(ui.FragmentProgram postProg, ui.Image fboImage) {
+      // ── Pass 2：全屏后处理（真 PS1 像素格 + Bayer 抖动 / 清透光学泛光）──
+      final postShader = postProg.fragmentShader();
+      postShader.setImageSampler(
+        0,
+        fboImage,
+        filterQuality: spec.atlas == null
+            ? FilterQuality.none
+            : FilterQuality.low,
+      );
+      _bindPostUniforms(
+        postShader,
+        spec,
+        size.width,
+        size.height,
+        fboImage.width.toDouble(),
+        fboImage.height.toDouble(),
+        t,
+        state,
+        thumb: thumb,
+      );
+
+      canvas.drawRect(Offset.zero & size, Paint()..shader = postShader);
+
+      // ── 浓淡调节柔化膜（浓 = 100% 原汁原味；标准 = 轻柔收敛；淡 = 极简背景氛围）──
+      if (!thumb) {
+        final veilAlpha = _veilAlphaForLevel(level, dark: dark);
+        if (veilAlpha > 0.005) {
+          canvas.drawRect(
+            Offset.zero & size,
+            Paint()..color = base.withValues(alpha: veilAlpha),
+          );
+        }
+      }
+      if (blackout > 0) {
+        canvas.drawRect(
+          Offset.zero & size,
+          Paint()..color = const Color(0xFF000000).withValues(alpha: blackout),
+        );
+      }
+    }
 
     final sceneProg = _scenePrograms[theme];
     final postProg = _postPrograms[spec.pipeline];
@@ -569,27 +770,73 @@ class ChannelShaderEngine extends ChangeNotifier {
         postProg == null ||
         !_warmedThemes.contains(theme)) {
       unawaited(ensureLoaded(theme));
+      // Keep only the last rendered frame while the new atlas decodes.
+      // Never show a stale camera or another theme under the new controls.
+      final previous = frameCache?._image;
+      if (previous != null &&
+          postProg != null &&
+          frameCache?._view == (theme, altView)) {
+        composite(postProg, previous);
+        return true;
+      }
       _paintFallbackGradient(canvas, size, theme, dark, base, level);
       return false;
     }
 
-    final aspect = size.width / math.max(1.0, size.height);
+    final aspect = size.width / size.height;
     final int fboH;
     final int fboW;
     if (thumb) {
       fboH = spec.pipeline == ChannelShaderPipeline.anime ? 90 : 96;
       fboW = (fboH * aspect).round().clamp(96, 200);
     } else if (spec.pipeline == ChannelShaderPipeline.anime) {
-      fboH = size.height.round().clamp(240, maxAnimeFboH.toInt());
-      fboW = (fboH * aspect).round().clamp(160, 1280);
+      (fboW, fboH) = _scenePixels(size, pixelRatio, sceneProg.highDefinition);
     } else {
       fboH = defaultVirtH.round();
       fboW = (fboH * aspect).round().clamp(140, 760);
     }
 
-    // ── Pass 1：离屏渲染恒定低分辨率 3D 场景到 GPU 纹理 ──
+    final visible = spec.framesCanvas
+        ? canvasViewport?.intersect(Offset.zero & size)
+        : null;
+    final stage = visible == null || visible.isEmpty
+        ? (left: 0.0, width: 1.0)
+        : (left: visible.left / size.width, width: visible.width / size.width);
+
+    // ── Pass 1：离屏渲染场景到 GPU 纹理 ──
     ui.Image renderScene() {
       final sceneShader = sceneProg.fragmentShader();
+      final camera = switch (theme) {
+        ChannelTheme.lanterndrift => (
+          _LanternDrift.lens,
+          _LanternDrift(state, stage.width).paint,
+        ),
+        ChannelTheme.searail => (
+          ChannelSearail.lens,
+          ChannelSearail.paintGulls,
+        ),
+        ChannelTheme.oneillColony => (
+          ChannelOneill.lens,
+          ChannelOneill.paintTraffic,
+        ),
+        ChannelTheme.hangingCity => (
+          ChannelHangingCity.lens,
+          ChannelHangingCity.paintRain,
+        ),
+        ChannelTheme.brutalistDam => (ChannelDam.lens, ChannelDam.paintTraffic),
+        ChannelTheme.tideBells => (
+          _TideBells.lens,
+          _TideBells(state.pulseT * _TideBells.duration).paint,
+        ),
+        ChannelTheme.whiteFoundry => (
+          ChannelFoundry.lens,
+          ChannelFoundry.paintTraffic,
+        ),
+        _ => null,
+      };
+      final lens = theme == ChannelTheme.nuclearWinter
+          ? _winterLens(fboW / fboH, stage, altView, state)
+          : camera?.$1(aspect, stage, altView, state.mouseX, state.mouseY);
       _bindSceneUniforms(
         sceneShader,
         spec,
@@ -597,12 +844,25 @@ class ChannelShaderEngine extends ChangeNotifier {
         fboH.toDouble(),
         t,
         state,
+        stage: stage,
+        lens: lens,
+        foreground: theme == ChannelTheme.brutalistDam && altView
+            ? ChannelDam.deckOffset(
+                lens!,
+                stage.left,
+                state.mouseX,
+                state.mouseY,
+              )
+            : null,
+        alternate: altView,
       );
       final recorder = ui.PictureRecorder();
-      Canvas(recorder).drawRect(
-        Rect.fromLTWH(0, 0, fboW.toDouble(), fboH.toDouble()),
-        Paint()..shader = sceneShader,
-      );
+      final target = Canvas(recorder);
+      final resolution = Size(fboW.toDouble(), fboH.toDouble());
+      target.drawRect(Offset.zero & resolution, Paint()..shader = sceneShader);
+      if (camera != null && lens != null) {
+        camera.$2(target, resolution, lens, sceneProg.atlas!, t, altView);
+      }
       final picture = recorder.endRecording();
       final image = picture.toImageSync(fboW, fboH);
       picture.dispose();
@@ -613,40 +873,18 @@ class ChannelShaderEngine extends ChangeNotifier {
         ? renderScene()
         : frameCache.imageFor((
             theme,
+            sceneProg.highDefinition,
             fboW,
             fboH,
             t,
             state._sceneInputs,
+            altView,
+            stage,
           ), renderScene);
     if (frameCache == null) retainFboImage(fboImage);
 
-    // ── Pass 2：全屏后处理（真 PS1 像素格 + Bayer 抖动 / 清透光学泛光 / 精绘像素 3D）──
-    final postShader = postProg.fragmentShader();
-    postShader.setImageSampler(0, fboImage);
-    _bindPostUniforms(
-      postShader,
-      spec,
-      size.width,
-      size.height,
-      fboW.toDouble(),
-      fboH.toDouble(),
-      t,
-      state,
-      thumb: thumb,
-    );
-
-    canvas.drawRect(Offset.zero & size, Paint()..shader = postShader);
-
-    // ── 浓淡调节柔化膜（浓 = 100% 原汁原味；标准 = 轻柔收敛；淡 = 极简背景氛围）──
-    if (!thumb) {
-      final veilAlpha = _veilAlphaForLevel(level, dark: dark);
-      if (veilAlpha > 0.005) {
-        canvas.drawRect(
-          Offset.zero & size,
-          Paint()..color = base.withValues(alpha: veilAlpha),
-        );
-      }
-    }
+    frameCache?._view = (theme, altView);
+    composite(postProg, fboImage);
     return true;
   }
 
@@ -696,27 +934,76 @@ class ChannelShaderEngine extends ChangeNotifier {
     }
   }
 
+  // The snowline and the room share a 2:1 composition with overscan.
+  // Keep the sun and cooling towers, or the mug and lamp, in the open bay.
+  static Rect _winterLens(
+    double aspect,
+    ({double left, double width}) stage,
+    bool inside,
+    ChannelShaderInteractionState state,
+  ) {
+    final tight = ((1 - stage.width) / .53).clamp(0.0, 1.0);
+    final zoom = .976 + .58 * tight;
+    // The 16:9 thumbnail still includes the "17" on the stairwell.
+    final width = math.min(
+      1.32 + .24 * tight,
+      math.min(aspect * .778, math.max(.976, aspect * zoom / 2)),
+    );
+    final height = width * 2 / aspect;
+    final visible = width * stage.width;
+    final focus = ((.976 - visible) / .426).clamp(0.0, 1.0);
+    // In portrait a single landmark reads better than two clipped ones.
+    final portrait = ((.51 - visible) / .21).clamp(0.0, 1.0);
+    final center = inside
+        ? .5 + .17 * focus + .13 * portrait
+        : .5 + .01 * focus - .12 * portrait;
+    final left = center - (stage.left + stage.width / 2) * width;
+    return Rect.fromLTWH(
+      (left + .008 * state.mouseX).clamp(-.285, 1.285 - width),
+      (1 - height) * .5 + .006 * state.mouseY,
+      width,
+      height,
+    );
+  }
+
   static void _bindSceneUniforms(
     ui.FragmentShader s,
     ChannelShaderWorldSpec spec,
     double w,
     double h,
     double t,
-    ChannelShaderInteractionState st,
-  ) {
+    ChannelShaderInteractionState st, {
+    ({double left, double width}) stage = (left: 0, width: 1),
+    Rect? lens,
+    Offset? foreground,
+    bool alternate = false,
+  }) {
     switch (spec.layout) {
-      case ChannelUniformLayout.legacyPulse:
-        // uRes@0(2f), uTime@2(1f), uMouse@3(2f), uScroll@5(1f), uPulse@6(1f), uPulsePos@7(2f)
+      case ChannelUniformLayout.parallax:
         s
           ..setFloat(0, w)
           ..setFloat(1, h)
           ..setFloat(2, t)
           ..setFloat(3, st.mouseX)
-          ..setFloat(4, st.mouseY)
-          ..setFloat(5, st.scrollVal)
-          ..setFloat(6, st.pulseT)
-          ..setFloat(7, st.pulseX)
-          ..setFloat(8, st.pulseY);
+          ..setFloat(4, st.mouseY);
+        if (spec.framesCanvas) {
+          s
+            ..setFloat(5, stage.left)
+            ..setFloat(6, stage.width);
+        }
+      case ChannelUniformLayout.powerCut:
+        ChannelBackrooms.bind(
+          s,
+          w: w,
+          h: h,
+          t: t,
+          stage: stage,
+          atrium: alternate,
+          mouseX: st.mouseX,
+          mouseY: st.mouseY,
+          chair: st._chair,
+          progress: st.pulseT,
+        );
       case ChannelUniformLayout.multiWave:
         // uRes@0(2f), uTime@2(1f), uFlow@3(1f), uMouse@4(2f), uScroll@6(1f),
         // uW0@7(4f), uW1@11(4f), uW2@15(4f), uEnergy@19(1f)
@@ -744,61 +1031,43 @@ class ChannelShaderEngine extends ChangeNotifier {
           ..setFloat(17, w2.age)
           ..setFloat(18, w2.env())
           ..setFloat(19, st.energy);
-      case ChannelUniformLayout.oneill:
-        // uRes@0(2f), uTime@2(1f), uMouse@3(2f), uPitch@5(1f), uYaw@6(1f),
-        // uFlow@7(1f), uEnergy@8(1f), uW0@9(4f), uW1@13(4f), uW2@17(4f)
-        final w0 = st._waves[0];
-        final w1 = st._waves[1];
-        final w2 = st._waves[2];
+      case ChannelUniformLayout.tideBells ||
+          ChannelUniformLayout.dualView ||
+          ChannelUniformLayout.dualViewParallax ||
+          ChannelUniformLayout.dualViewSurge ||
+          ChannelUniformLayout.lensParallax:
+        final surge = spec.layout == ChannelUniformLayout.dualViewSurge;
+        final crop = lens ?? const Rect.fromLTWH(0, 0, 1, 1);
         s
           ..setFloat(0, w)
           ..setFloat(1, h)
           ..setFloat(2, t)
-          ..setFloat(3, st.mouseX)
-          ..setFloat(4, st.mouseY)
-          ..setFloat(5, st.oneillPitch)
-          ..setFloat(6, st.oneillYaw)
-          ..setFloat(7, st.flow)
-          ..setFloat(8, st.energy)
-          ..setFloat(9, w0.x)
-          ..setFloat(10, w0.y)
-          ..setFloat(11, w0.age)
-          ..setFloat(12, w0.env())
-          ..setFloat(13, w1.x)
-          ..setFloat(14, w1.y)
-          ..setFloat(15, w1.age)
-          ..setFloat(16, w1.env())
-          ..setFloat(17, w2.x)
-          ..setFloat(18, w2.y)
-          ..setFloat(19, w2.age)
-          ..setFloat(20, w2.env());
-      case ChannelUniformLayout.sunken:
-        // uRes@0(2f), uTime@2(1f), uFlow@3(1f), uMouse@4(2f), uRoam@6(1f),
-        // uEnergy@7(1f), uW0@8(4f), uW1@12(4f), uW2@16(4f)
-        final w0 = st._waves[0];
-        final w1 = st._waves[1];
-        final w2 = st._waves[2];
-        s
-          ..setFloat(0, w)
-          ..setFloat(1, h)
-          ..setFloat(2, t)
-          ..setFloat(3, st.flow)
-          ..setFloat(4, st.mouseX)
-          ..setFloat(5, st.mouseY)
-          ..setFloat(6, st.sunkenRoam)
-          ..setFloat(7, st.energy)
-          ..setFloat(8, w0.x)
-          ..setFloat(9, w0.y)
-          ..setFloat(10, w0.age)
-          ..setFloat(11, w0.env())
-          ..setFloat(12, w1.x)
-          ..setFloat(13, w1.y)
-          ..setFloat(14, w1.age)
-          ..setFloat(15, w1.env())
-          ..setFloat(16, w2.x)
-          ..setFloat(17, w2.y)
-          ..setFloat(18, w2.age)
-          ..setFloat(19, w2.env());
+          ..setFloat(3, crop.center.dx)
+          ..setFloat(4, crop.center.dy)
+          ..setFloat(5, crop.width)
+          ..setFloat(6, crop.height);
+        if (spec.layout == ChannelUniformLayout.lensParallax) {
+          s
+            ..setFloat(7, st.mouseX)
+            ..setFloat(8, st.mouseY);
+        } else {
+          s.setFloat(7, alternate ? 1 : 0);
+          if (spec.layout == ChannelUniformLayout.tideBells) {
+            _TideBells.bind(s, t, st.pulseT);
+          }
+          if (surge || spec.layout == ChannelUniformLayout.dualViewParallax) {
+            s
+              ..setFloat(8, foreground?.dx ?? st.mouseX)
+              ..setFloat(9, foreground?.dy ?? st.mouseY);
+          }
+          if (surge) {
+            // Both camera angles share one clock. A tap blends
+            // into an approaching storm or spillway surge without stacking.
+            final wind = (t % 33 - 14) / 2.31;
+            final gust = math.sin(st.pulseT * math.pi);
+            s.setFloat(10, math.max(math.exp(-wind * wind), gust * gust));
+          }
+        }
     }
   }
 
@@ -836,18 +1105,7 @@ class ChannelShaderEngine extends ChangeNotifier {
           ..setFloat(1, outH)
           ..setFloat(2, fboW)
           ..setFloat(3, fboH)
-          ..setFloat(4, st.energy);
-      case ChannelShaderPipeline.pixelVivid:
-        // uRes@0(2f), uFboRes@2(2f), uDitherAmt@4(1f), uColorSteps@5(1f), uCrtAmt@6(1f), uEnergy@7(1f)
-        s
-          ..setFloat(0, outW)
-          ..setFloat(1, outH)
-          ..setFloat(2, fboW)
-          ..setFloat(3, fboH)
-          ..setFloat(4, thumb ? 0.85 : defaultDitherAmt * 0.94)
-          ..setFloat(5, math.max(12.0, defaultColorSteps + 1.0))
-          ..setFloat(6, thumb ? spec.crtAmt * 0.40 : spec.crtAmt)
-          ..setFloat(7, st.energy);
+          ..setFloat(4, spec.brightenOnPulse ? st.energy : 0.0);
     }
   }
 }

@@ -16,8 +16,8 @@ import 'channel_palette.dart';
 import 'channel_scene.dart';
 import 'channel_shader_worlds.dart';
 
-/// 显示设置弹层里的“视觉通道”一节：模式、分组主题卡片（14 实时世界 + 5 字符艺术）、
-/// 本次随机主题 / 换一个、专属视角切换、浓淡、侧栏透明度、空闲微动。
+/// 显示设置弹层里的“视觉通道”一节：模式、分组主题卡片（13 实时世界 + 5 字符艺术）、
+/// 本次随机主题 / 换一个、专属视角切换、浓淡、侧栏透明度、高清背景、空闲微动。
 /// 放在宽约 292 的内容区里（弹层宽 316、内边距 12）。
 class ChannelSettingsSection extends StatefulWidget {
   const ChannelSettingsSection({
@@ -103,9 +103,7 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
           _Card(
             theme: t,
             seed: s.seed,
-            on: s.mode == ChannelMode.fixed
-                ? s.fixed == t
-                : s.pool.contains(t),
+            on: s.mode == ChannelMode.fixed ? s.fixed == t : s.pool.contains(t),
             faded: s.mode == ChannelMode.random && !s.pool.contains(t),
             onTap: () => _tapCard(t),
           ),
@@ -240,6 +238,16 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
         const SizedBox(height: 9),
         dim(
           _SwitchRow(
+            key: const Key('channel-hd'),
+            title: l.channel_hd,
+            sub: l.channel_hdSub,
+            value: s.highDefinition,
+            onTap: () => _set(s.copyWith(highDefinition: !s.highDefinition)),
+          ),
+        ),
+        const SizedBox(height: 9),
+        dim(
+          _SwitchRow(
             key: const Key('channel-motion'),
             title: l.channel_motion,
             sub: l.channel_motionSub,
@@ -273,11 +281,7 @@ class _ChannelSettingsSectionState extends State<ChannelSettingsSection> {
         ),
         child: Text(
           label,
-          style: UiText.sans(
-            11,
-            weight: FontWeight.w500,
-            color: c.accent,
-          ),
+          style: UiText.sans(11, weight: FontWeight.w500, color: c.accent),
         ),
       ),
     );
@@ -400,10 +404,7 @@ class _GroupHeader extends StatelessWidget {
           label,
           style: UiText.sans(11, weight: FontWeight.w600, color: c.muted),
         ),
-        Text(
-          '$count',
-          style: UiText.mono(10.5, color: c.faint),
-        ),
+        Text('$count', style: UiText.mono(10.5, color: c.faint)),
       ],
     );
   }
@@ -656,7 +657,7 @@ class ChannelSwatchName extends StatelessWidget {
   }
 }
 
-/// 主题缩略图组件：14 景实时世界直接使用预烘焙静态 WebP 图（打开设置页/弹层零着色器编译），
+/// 主题缩略图组件：13 景实时世界直接使用预烘焙静态 WebP 图（打开设置页/弹层零着色器编译），
 /// 5 景字符艺术走轻量 2D 标志性全景绘制。
 class ChannelThemePreview extends StatelessWidget {
   const ChannelThemePreview({

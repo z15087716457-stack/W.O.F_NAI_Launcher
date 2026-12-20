@@ -18048,18 +18048,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channel_themeLevel0 => 'バックルーム';
 
   @override
-  String get channel_themeFogbound => '霧海の灯台';
-
-  @override
-  String get channel_themeConservatory => '静滞の温室';
-
-  @override
-  String get channel_themeAnalog0333 => '03:33 放送';
-
-  @override
-  String get channel_themeEldritchgaze => 'クトゥルフの凝視';
-
-  @override
   String get channel_themeLeviathanWall => '霧中の巨獣';
 
   @override
@@ -18067,9 +18055,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get channel_themeLanterndrift => '浮灯の古城';
-
-  @override
-  String get channel_themeMoonmeadow => '巨月の草原';
 
   @override
   String get channel_themeNuclearWinter => '核冬の荒野';
@@ -18084,63 +18069,61 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channel_themeOneillColony => 'オニール円筒';
 
   @override
-  String get channel_themeSunkenMegacity => '水没廃都';
+  String get channel_themeTidalAtrium => '果てなきプール';
 
   @override
-  String get channel_descLevel0 =>
-      '湿った黄色い壁紙の迷宮と唸る蛍光灯。カーソルで懐中電灯を照らし、クリックで停電点滅を起こします。';
+  String get channel_themeHangingCity => '宙吊りの街';
 
   @override
-  String get channel_descFogbound =>
-      '濃霧の荒海を巡る灯台の光が座礁した巨船を照らし出します。クリックで紅の信号弾を打ち上げます。';
+  String get channel_themeDistrictZero => '第0街区';
 
   @override
-  String get channel_descConservatory =>
-      '朽ちたヴィクトリア朝のガラス温室に斜陽と塵が舞います。クリックで黄金の微光を舞い上げます。';
+  String get channel_themeWhiteFoundry => '白い工業海';
 
   @override
-  String get channel_descAnalog0333 =>
-      '深夜 03:33 の停波テストパターンに月夜の山稜と赤い電波塔が滲み出します。クリックで電波ジャックを発生させます。';
-
-  @override
-  String get channel_descEldritchgaze =>
-      '沈めるルルイエの玄武岩門の奥で古神の縦瞳が視線を追います。クリックで不気味な瞬きと歪みを引き起こします。';
+  String get channel_descLevel0 => '無人のオフィスに赤い椅子が一脚。クリックで停電。明かりが戻ったら椅子を探してみよう。';
 
   @override
   String get channel_descLeviathanWall =>
-      '断崖の鉄塔の外、暗黒の深海を全貌の見えない巨影が滑ります。クリックで低周波ソナーを放ちます。';
+      '冷たい海に船の灯が揺れます。霧の中から巨大な触手が海に垂れ、えらの奥で赤い光がゆっくりと明滅します。';
 
   @override
   String get channel_descSearail =>
-      '夕暮れの鏡面浅海をレトロな海原電車が水しぶきと共に駆けます。クリックで幾重もの波紋を広げます。';
+      '入道雲の下、晴空線の青と白の電車が水平線へ向かう。カモメが舞い、浅瀬に映る車窓が揺れる。';
 
   @override
   String get channel_descLanterndrift =>
-      '雨夜の古城の谷から無数の金色の天燈が星空へ昇ります。クリックで新たな灯りの波を放ちます。';
-
-  @override
-  String get channel_descMoonmeadow =>
-      '地平線に巨大な銀月が懸かり、孤樹の丘と草原が銀波のように揺れます。クリックで月光の風と蛍を呼びます。';
+      '雲海から天燈が昇り、雨に濡れた回廊の床に絹の灯籠が映ります。クリックで天燈を飛ばせます。';
 
   @override
   String get channel_descNuclearWinter =>
-      '鉛色の雪に覆われた廃都と冷却塔の赤い灯火。クリックで凍灰の吹雪を巻き起こします。';
+      '17階まで雪に埋もれた街。窓辺のカップから湯気が立つ。クリックで吹雪に。';
 
   @override
   String get channel_descSubterraneanCistern =>
       '果てしないコンクリート巨柱が黒鏡の浅水に映り、天窓から冷光が注ぎます。クリックで静かな波紋が広がります。';
 
   @override
-  String get channel_descBrutalistDam =>
-      '高峡の展望台から見上げる巨大コンクリートダムと轟く放水。クリックで放流パルスと赤色航空灯を揺らします。';
+  String get channel_descBrutalistDam => '雲海を渡る列車と、水煙に包まれた観測所。クリックで放流。';
 
   @override
   String get channel_descOneillColony =>
-      '内壁に広がる円筒都市と清澄な大気遠近。マウスで中央軸リングを見上げ、クリックで高空の光の波を呼びます。';
+      '昼の展望台を列車が通り過ぎ、川は内壁に沿って空へと続く。夕暮れのドームを見上げると、雲間に中央軸の港の灯がともる。';
 
   @override
-  String get channel_descSunkenMegacity =>
-      '260p 精細ピクセル 3D で俯瞰する水没ブルータリズム巨都と滝・森。クリックで雲間の陽光と舞い上がる白鳥を呼びます。';
+  String get channel_descTidalAtrium =>
+      '閉ざされた大空間に広がるプール。白い天井灯が水面に映り、浅い水色のタイルの先は深い青に沈みます。';
+
+  @override
+  String get channel_descHangingCity =>
+      '送電塔の列が血肉の双子都市へと続く。雲がビルの間を抜け、雨粒は垂れた糸を伝って昇っていく。';
+
+  @override
+  String get channel_descDistrictZero =>
+      '空中回廊に降る霧雨。高窓に暖かな光が流れ、濡れた石畳に白いロビーの明かりが映ります。';
+
+  @override
+  String get channel_descWhiteFoundry => '雲を貫く白いひれ。窓のない工場で、薄紫に光る列車の窓をクレーンが運ぶ。';
 
   @override
   String get channel_groupWorlds => 'リアルタイム世界';
@@ -18152,13 +18135,49 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channel_viewOverlook => '視点：展望台（クリックで天頂へ）';
 
   @override
+  String get channel_viewSnowline => '雪線の上（最後の暖房に切替）';
+
+  @override
+  String get channel_viewLastWarmth => '最後の暖房（雪線の上に切替）';
+
+  @override
+  String get channel_viewLevelZero => 'レベル0（底なしの中庭に切替）';
+
+  @override
+  String get channel_viewBottomlessAtrium => '底なしの中庭（レベル0に切替）';
+
+  @override
+  String get channel_viewAboveDam => '天河の上（天河の下に切替）';
+
+  @override
+  String get channel_viewBelowDam => '天河の下（天河の上に切替）';
+
+  @override
+  String get channel_viewCityLights => '万家の灯（雨の回廊に切替）';
+
+  @override
+  String get channel_viewRainGallery => '雨の回廊（万家の灯に切替）';
+
+  @override
+  String get channel_viewOpenSea => '白い工業海（無人仕様に切り替え）';
+
+  @override
   String get channel_viewZenith => '視点：天頂ドーム（クリックで展望台へ）';
 
   @override
-  String get channel_viewCruise => 'モード：空撮クルーズ（クリックで固定）';
+  String get channel_themeTideBells => '千瀑の水都';
 
   @override
-  String get channel_viewHover => 'モード：ホバー固定（クリックで巡航）';
+  String get channel_descTideBells => '滝を見下ろす潮汐時計。画面を押すと時計と街灯が輝き、カモメが飛び立ちます。';
+
+  @override
+  String get channel_viewSkyGate => '雲上の水門（花港の回廊に切り替え）';
+
+  @override
+  String get channel_viewFlowerQuay => '花港の回廊（雲上の水門に切り替え）';
+
+  @override
+  String get channel_viewUnmanned => '無人仕様（白い工業海に切り替え）';
 
   @override
   String get channel_themePelagic => '深海浮遊';
@@ -18230,6 +18249,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get channel_levelStrong => '濃';
+
+  @override
+  String get channel_hd => '高解像度の背景';
+
+  @override
+  String get channel_hdSub => '動く風景を鮮明に表示します。オフにすると GPU 負荷が下がります。';
 
   @override
   String get channel_motion => 'アイドル時の動き';
