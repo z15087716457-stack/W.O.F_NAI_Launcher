@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 import 'package:image/image.dart' as img;
+import 'package:nai_launcher/core/network/request_builders/nai_image_request_builder.dart';
+import 'package:nai_launcher/core/utils/nai_resolution_adapter.dart';
+import 'package:nai_launcher/presentation/providers/cost_estimate_provider.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/storage/prompt_block_storage.dart';
@@ -163,6 +166,145 @@ void main() {
       expect(container.read(generationParamsNotifierProvider), same(before));
       expect(backups(), isEmpty);
       expect(jsonEncode(state), isNot(contains(base64Encode(pixels))));
+    },
+  );
+
+  test(
+    'V5 bridge adapts the request but keeps source-pixel masks and focus',
+    () async {
+      writer().updateModel('nai-diffusion-5-full');
+      writer().updateSize(832, 1216, persist: false);
+      writer().updateSteps(28);
+      writer().updateInpaintStrength(1);
+      final jpeg = img.encodeJpg(img.Image(width: 1584, height: 1640));
+      final mask = img.Image(width: 1584, height: 1640);
+      img.fillRect(
+        mask,
+        x1: 1312,
+        y1: 1312,
+        x2: 1376,
+        y2: 1376,
+        color: img.ColorRgb8(255, 255, 255),
+      );
+      await File('${root.path}/source.jpg').writeAsBytes(jpeg);
+      await File('${root.path}/mask.png').writeAsBytes(img.encodePng(mask));
+      final imported = await apply('set_source', {
+        'path': 'source.jpg',
+        'use_image_size': true,
+      });
+      expect(
+        (imported['request_width'], imported['request_height']),
+        (1152, 1216),
+      );
+      expect(
+        (imported['source']['width'], imported['source']['height']),
+        (1584, 1640),
+      );
+      await apply('set_mask', {'path': 'mask.png'});
+      final draft = container.read(generationParamsNotifierProvider);
+      expect(draft.sourceImage, orderedEquals(jpeg));
+      expect(NaiResolutionAdapter.readImageSize(draft.maskImage!), (
+        1584,
+        1640,
+      ));
+      final params = container.read(generationRequestParamsProvider);
+      expect((params.width, params.height), (1152, 1216));
+      expect(
+        generationRequestCost(
+          params,
+          container.read(imageWorkflowControllerProvider),
+          null,
+          1,
+        ),
+        41,
+      );
+      for (final stream in [false, true]) {
+        final built = await NAIImageRequestBuilder(
+          params: params,
+          encodeVibe:
+              (bytes, {required model, informationExtracted = 1}) async =>
+                  fail('unexpected vibe'),
+        ).build(sampler: params.sampler, isStream: stream);
+        final json = built.requestParameters;
+        expect((json['width'], json['height']), (1152, 1216));
+        for (final field in ['image', 'mask']) {
+          final decoded = img.decodePng(base64Decode(json[field] as String))!;
+          expect((decoded.width, decoded.height), (1152, 1216));
+        }
+      }
+      final focused = await apply('set_mask', {
+        'path': 'mask.png',
+        'focus_region': {
+          'x': 1216,
+          'y': 1216,
+          'width': 256,
+          'height': 256,
+          'context': 32,
+        },
+      });
+      expect(
+        (focused['request_width'], focused['request_height']),
+        (1024, 1024),
+      );
+      final p = container.read(generationRequestParamsProvider);
+      expect(
+        generationRequestCost(
+          p,
+          container.read(imageWorkflowControllerProvider),
+          null,
+          1,
+        ),
+        30,
+      );
+      final crop = await NAIImageRequestBuilder(
+        params: p,
+        encodeVibe: (bytes, {required model, informationExtracted = 1}) async =>
+            fail('unexpected vibe'),
+      ).build(sampler: p.sampler);
+      expect(crop.fullInpaintSourceImageBytes, orderedEquals(jpeg));
+      expect(crop.inpaintFocusRegion!.x, 1216);
+      expect(crop.inpaintFocusRegion!.y, 1216);
+      expect(
+        img
+            .decodePng(crop.inpaintMaskArtifacts!.requestMaskBytes)!
+            .getPixel(512, 512)
+            .r,
+        255,
+      );
+      final cleared = await apply('clear_mask');
+      expect(
+        (cleared['request_width'], cleared['request_height']),
+        (1152, 1216),
+      );
+    },
+  );
+
+  test(
+    'default bridge import respects the area limit and the current compatible panel',
+    () async {
+      writer().updateSize(832, 1216, persist: false);
+      await File(
+        '${root.path}/large.png',
+      ).writeAsBytes(img.encodePng(img.Image(width: 2048, height: 2048)));
+      final large = await apply('set_source', {'path': 'large.png'});
+      expect((large['request_width'], large['request_height']), (896, 896));
+      writer().updateSize(512, 512, persist: false);
+      final smaller = await apply('set_source', {'path': 'input.png'});
+      expect((smaller['request_width'], smaller['request_height']), (512, 512));
+    },
+  );
+
+  test(
+    'keeping a non-grid legacy target fails before backup or mutation',
+    () async {
+      writer().updateSize(1584, 1640, persist: false);
+      final before = container.read(generationParamsNotifierProvider);
+      await expectLater(
+        apply('set_source', {'path': 'input.png', 'use_image_size': false}),
+        code('invalid_reference'),
+      );
+      expect(backups(), isEmpty);
+      expect(container.read(generationParamsNotifierProvider), same(before));
     },
   );
 

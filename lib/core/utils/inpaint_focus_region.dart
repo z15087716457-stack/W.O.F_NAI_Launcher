@@ -4,6 +4,8 @@ import 'dart:ui' show Rect;
 import 'dart:isolate';
 import 'package:image/image.dart' as img;
 
+import 'nai_resolution_adapter.dart';
+
 /// Source-pixel coordinates; the website stores the same rectangle on its
 /// eight-pixel mask grid. Context is excluded from repainting, not from the crop.
 class InpaintFocusRegion {
@@ -45,13 +47,19 @@ class InpaintFocusRegion {
   }
 
   ({int width, int height}) get requestSize {
+    // Keep the crop in source pixels. Only the upload follows the 64px grid.
     const pixels = 1048576;
-    if (width * height >= pixels * 0.8) return (width: width, height: height);
-    final scale = math.sqrt(pixels / (width * height));
-    return (
-      width: math.max(64, (width * scale).floor() ~/ 64 * 64),
-      height: math.max(64, (height * scale).floor() ~/ 64 * 64),
-    );
+    const limit = NaiResolutionAdapter.officialMaxPixels;
+    final area = width * height;
+    final scale = area < pixels * 0.8
+        ? math.sqrt(pixels / area)
+        : area > limit
+        ? math.sqrt(limit / area)
+        : 1.0;
+    // A very thin selection still needs a 64px short edge.
+    int align(int side) =>
+        ((side * scale).floor() ~/ 64 * 64).clamp(64, limit ~/ 64);
+    return (width: align(width), height: align(height));
   }
 
   /// Clips coverage to the focus interior. An empty interior mask means repaint

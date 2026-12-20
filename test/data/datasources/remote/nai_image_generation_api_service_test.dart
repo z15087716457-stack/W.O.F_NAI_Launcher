@@ -1053,81 +1053,145 @@ void main() {
     expect(chunks.any((chunk) => chunk.hasError), isFalse);
   });
 
+  for (final stream in [false, true]) {
+    test(
+      'unchanged JPEG multipart keeps its bytes and MIME type, stream=$stream',
+      () async {
+        final adapter = _PendingDioAdapter();
+        final dio = Dio()..httpClientAdapter = adapter;
+        addTearDown(() => dio.close(force: true));
+        final endpoints = NaiApiEndpointService();
+        final service = NAIImageGenerationApiService(
+          dio,
+          NAIImageEnhancementApiService(dio, endpoints),
+          endpoints,
+        );
+        final jpeg = img.encodeJpg(img.Image(width: 128, height: 128));
+        final params = ImageParams(
+          model: 'nai-diffusion-5-full',
+          action: ImageGenerationAction.infill,
+          width: 128,
+          height: 128,
+          sourceImage: jpeg,
+          maskImage: _rectMaskPng(
+            width: 128,
+            height: 128,
+            x: 32,
+            y: 32,
+            rectWidth: 64,
+            rectHeight: 64,
+          ),
+        );
+        final future = stream
+            ? service.generateImageStream(params).drain<void>()
+            : service.generateImage(params).then<void>((_) {});
+        await _waitForRequestCount(adapter, 1);
+        final request = adapter.requests.single;
+        final parts = Map.fromEntries((request.options.data as FormData).files);
+        final output = _solidPng(width: 128, height: 128, r: 1, g: 2, b: 3);
+        if (stream) {
+          request.completeWithMsgpackMessages([
+            {'event_type': 'final', 'samp_ix': 0, 'image': output},
+          ]);
+        } else {
+          request.completeWithZipImage(output);
+        }
+        await future;
+        expect(parts['image']!.contentType.toString(), 'image/jpeg');
+        expect(
+          await parts['image']!
+              .clone()
+              .finalize()
+              .expand((chunk) => chunk)
+              .toList(),
+          orderedEquals(jpeg),
+        );
+        expect(parts['mask']!.contentType.toString(), 'image/png');
+      },
+    );
+  }
+
+  Future<void> checkFocusedPlacement(int targetWidth, int targetHeight) async {
+    final adapter = _PendingDioAdapter();
+    final dio = Dio()..httpClientAdapter = adapter;
+    final endpointService = NaiApiEndpointService();
+    final service = NAIImageGenerationApiService(
+      dio,
+      NAIImageEnhancementApiService(dio, endpointService),
+      endpointService,
+    );
+    final source = _solidPng(width: 256, height: 256, r: 10, g: 20, b: 30);
+    final mask = _rectMaskPng(
+      width: 256,
+      height: 256,
+      x: 80,
+      y: 80,
+      rectWidth: 96,
+      rectHeight: 96,
+    );
+    final generated = _solidPng(
+      width: 1024,
+      height: 1024,
+      r: 200,
+      g: 210,
+      b: 220,
+    );
+    final future = service
+        .generateImageStream(
+          ImageParams(
+            action: ImageGenerationAction.infill,
+            model: 'nai-diffusion-4-5-full',
+            width: targetWidth,
+            height: targetHeight,
+            sourceImage: source,
+            maskImage: mask,
+            inpaintFocusRegion: const InpaintFocusRegion(
+              x: 64,
+              y: 64,
+              width: 128,
+              height: 128,
+              context: 16,
+            ),
+          ),
+        )
+        .toList();
+    await _waitForRequestCount(adapter, 1);
+    adapter.requests.single.completeWithMsgpackMessages([
+      {
+        'event_type': 'intermediate',
+        'samp_ix': 0,
+        'step_ix': 0,
+        'image': generated,
+      },
+      {'event_type': 'final', 'samp_ix': 0, 'image': generated},
+    ]);
+    final chunks = await future.timeout(const Duration(seconds: 10));
+    expect(chunks.any((chunk) => chunk.hasError), isFalse);
+    final placement = chunks.first.inpaintPreviewPlacement!;
+    expect(placement.sourceImage, source);
+    expect(
+      (
+        placement.xPercent,
+        placement.yPercent,
+        placement.widthPercent,
+        placement.heightPercent,
+      ),
+      (.25, .25, .5, .5),
+    );
+    final display = img.decodePng(chunks.last.finalImage!)!;
+    expect((display.width, display.height), (256, 256));
+    expect(display.getPixel(0, 0).r.toInt(), 10);
+    expect(display.getPixel(128, 128).r.toInt(), greaterThan(190));
+    dio.close(force: true);
+  }
+
   test(
     'focused inpaint stream places its crop and returns full-source artifacts',
-    () async {
-      final adapter = _PendingDioAdapter();
-      final dio = Dio()..httpClientAdapter = adapter;
-      final endpointService = NaiApiEndpointService();
-      final service = NAIImageGenerationApiService(
-        dio,
-        NAIImageEnhancementApiService(dio, endpointService),
-        endpointService,
-      );
-      final source = _solidPng(width: 256, height: 256, r: 10, g: 20, b: 30);
-      final mask = _rectMaskPng(
-        width: 256,
-        height: 256,
-        x: 80,
-        y: 80,
-        rectWidth: 96,
-        rectHeight: 96,
-      );
-      final generated = _solidPng(
-        width: 1024,
-        height: 1024,
-        r: 200,
-        g: 210,
-        b: 220,
-      );
-      final future = service
-          .generateImageStream(
-            ImageParams(
-              action: ImageGenerationAction.infill,
-              model: 'nai-diffusion-4-5-full',
-              width: 256,
-              height: 256,
-              sourceImage: source,
-              maskImage: mask,
-              inpaintFocusRegion: const InpaintFocusRegion(
-                x: 64,
-                y: 64,
-                width: 128,
-                height: 128,
-                context: 16,
-              ),
-            ),
-          )
-          .toList();
-      await _waitForRequestCount(adapter, 1);
-      adapter.requests.single.completeWithMsgpackMessages([
-        {
-          'event_type': 'intermediate',
-          'samp_ix': 0,
-          'step_ix': 0,
-          'image': generated,
-        },
-        {'event_type': 'final', 'samp_ix': 0, 'image': generated},
-      ]);
-      final chunks = await future.timeout(const Duration(seconds: 10));
-      expect(chunks.any((chunk) => chunk.hasError), isFalse);
-      final placement = chunks.first.inpaintPreviewPlacement!;
-      expect(placement.sourceImage, source);
-      expect(
-        (
-          placement.xPercent,
-          placement.yPercent,
-          placement.widthPercent,
-          placement.heightPercent,
-        ),
-        (.25, .25, .5, .5),
-      );
-      final display = img.decodePng(chunks.last.finalImage!)!;
-      expect((display.width, display.height), (256, 256));
-      expect(display.getPixel(0, 0).r.toInt(), 10);
-      expect(display.getPixel(128, 128).r.toInt(), greaterThan(190));
-      dio.close(force: true);
-    },
+    () => checkFocusedPlacement(256, 256),
+  );
+  test(
+    'a smaller full-frame target does not clip the focus or shift its preview and patch',
+    () => checkFocusedPlacement(128, 192),
   );
 
   test(

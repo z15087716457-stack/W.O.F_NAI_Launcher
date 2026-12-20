@@ -100,6 +100,78 @@ void main() {
     );
   });
 
+  test(
+    'only the uploaded crop is aligned and capped, including thin and oversized regions',
+    () {
+      for (final (w, h) in [
+        (968, 968),
+        (2048, 2048),
+        (2048, 1536),
+        (8, 32768),
+        (32768, 8),
+      ]) {
+        final size = InpaintFocusRegion(
+          x: 0,
+          y: 0,
+          width: w,
+          height: h,
+        ).requestSize;
+        expect(size.width, greaterThanOrEqualTo(64));
+        expect(size.height, greaterThanOrEqualTo(64));
+        expect(size.width % 64, 0);
+        expect(size.height % 64, 0);
+        expect(size.width * size.height, lessThanOrEqualTo(3145728));
+        if (w == 2048 && h == 1536) expect(size, (width: 2048, height: 1536));
+      }
+    },
+  );
+
+  test(
+    'legacy non-grid and over-limit full-image targets stop before upload',
+    () async {
+      for (final action in [
+        ImageGenerationAction.img2img,
+        ImageGenerationAction.infill,
+      ]) {
+        for (final (w, h) in [(1584, 1640), (2048, 2048)]) {
+          final source = _png(64, 64, img.ColorRgb8(1, 2, 3));
+          final params = ImageParams(
+            action: action,
+            width: w,
+            height: h,
+            sourceImage: source,
+            maskImage: action == ImageGenerationAction.infill ? source : null,
+          );
+          await expectLater(
+            NAIImageRequestBuilder(
+              params: params,
+              encodeVibe: _noVibes,
+            ).build(sampler: 'k_euler'),
+            throwsArgumentError,
+          );
+        }
+      }
+    },
+  );
+
+  test('V5 Max keeps the original size for server-side enhancement', () async {
+    final params = ImageParams(
+      model: 'nai-diffusion-5-full',
+      action: ImageGenerationAction.img2img,
+      width: 800,
+      height: 800,
+      sourceImage: _png(800, 800, img.ColorRgb8(1, 2, 3)),
+      enhanceWorkflow: true,
+      upscaledEnhance: true,
+    );
+    final payload = (await NAIImageRequestBuilder(
+      params: params,
+      encodeVibe: _noVibes,
+    ).build(sampler: 'k_euler')).requestParameters;
+    expect(payload['upscaled_enhance'], true);
+    expect((payload['width'], payload['height']), (800, 800));
+  });
+
   test('focus restricts drawn coverage and fills only an empty interior', () {
     const focus = InpaintFocusRegion(
       x: 8,

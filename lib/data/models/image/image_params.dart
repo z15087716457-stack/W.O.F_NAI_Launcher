@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import '../../../core/utils/inpaint_focus_region.dart';
+import '../../../core/utils/nai_resolution_adapter.dart';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -315,10 +316,28 @@ extension ImageParamsExtension on ImageParams {
   String get effectiveSampler => modelSpec.fixedSampler ?? sampler;
   double get effectiveCfgRescale => modelSpec.cfgRescale ? cfgRescale : 0;
 
+  /// Focus coordinates refer to the original source and mask, even when the
+  /// full-frame generation size was adapted during import.
+  (int, int) get inpaintCanvasSize {
+    final source = sourceImage;
+    if (action == ImageGenerationAction.infill &&
+        inpaintFocusRegion != null &&
+        source != null) {
+      return NaiResolutionAdapter.readImageSize(source) ?? (width, height);
+    }
+    return (width, height);
+  }
+
+  InpaintFocusRegion? get effectiveInpaintFocusRegion {
+    final focus = inpaintFocusRegion;
+    if (action != ImageGenerationAction.infill || focus == null) return null;
+    final (w, h) = inpaintCanvasSize;
+    return focus.clamped(w, h);
+  }
+
   ({int width, int height}) get effectiveInpaintRequestSize =>
-      action == ImageGenerationAction.infill && inpaintFocusRegion != null
-      ? inpaintFocusRegion!.clamped(width, height).requestSize
-      : (width: width, height: height);
+      effectiveInpaintFocusRegion?.requestSize ??
+      (width: width, height: height);
 
   /// 检查是否为 V3 模型
   bool get isV3Model =>

@@ -56,15 +56,11 @@ class NAIImageGenerationApiService {
       'image': MultipartFile.fromBytes(
         source,
         filename: 'blob',
-        contentType: DioMediaType.parse(
-          source.length >= 8 &&
-                  source[0] == 137 &&
-                  source[1] == 80 &&
-                  source[2] == 78 &&
-                  source[3] == 71
-              ? 'image/png'
-              : 'application/octet-stream',
-        ),
+        contentType: DioMediaType.parse(switch (source) {
+          [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...] => 'image/png',
+          [0xff, 0xd8, 0xff, ...] => 'image/jpeg',
+          _ => 'application/octet-stream',
+        }),
       ),
     };
     final mask = parameters['mask'];
@@ -1036,17 +1032,15 @@ class NAIImageGenerationApiService {
     if (normalizedSource == null) {
       return null;
     }
+    final (width, height) = params.inpaintCanvasSize;
+    final focus = requestBuildResult.inpaintFocusRegion;
     return InpaintStreamPreviewPlacement(
       sourceImage: normalizedSource,
       maskImage: compositeMaskBytes,
-      xPercent: (requestBuildResult.inpaintFocusRegion?.x ?? 0) / params.width,
-      yPercent: (requestBuildResult.inpaintFocusRegion?.y ?? 0) / params.height,
-      widthPercent:
-          (requestBuildResult.inpaintFocusRegion?.width ?? params.width) /
-          params.width,
-      heightPercent:
-          (requestBuildResult.inpaintFocusRegion?.height ?? params.height) /
-          params.height,
+      xPercent: (focus?.x ?? 0) / width,
+      yPercent: (focus?.y ?? 0) / height,
+      widthPercent: (focus?.width ?? width) / width,
+      heightPercent: (focus?.height ?? height) / height,
     );
   }
 

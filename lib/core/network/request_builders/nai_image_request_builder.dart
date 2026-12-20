@@ -7,6 +7,7 @@ import '../../services/effective_vibe_references.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/inpaint_mask_utils.dart';
 import '../../utils/inpaint_focus_region.dart';
+import '../../utils/max_enhance_utils.dart';
 import '../../utils/nai_resolution_adapter.dart';
 import '../../utils/nai_api_utils.dart';
 import '../../utils/nai_weight_syntax.dart';
@@ -69,10 +70,28 @@ class NAIImageRequestBuilder {
     required String effectiveNegativePrompt,
     required bool isStream,
   }) {
+    final size = params.effectiveInpaintRequestSize;
+    // Max Enhance sends source dimensions for server-side scaling. Ordinary
+    // source requests must never silently change a previously quoted size.
+    final maxEnhance =
+        params.action == ImageGenerationAction.img2img &&
+        params.upscaledEnhance &&
+        MaxEnhanceMath.isEligible(params.model, size.width, size.height);
+    if (params.action != ImageGenerationAction.generate &&
+        !maxEnhance &&
+        !NaiResolutionAdapter.isOfficialImportCompatible(
+          size.width,
+          size.height,
+        )) {
+      throw ArgumentError(
+        'Invalid image request size ${size.width}x${size.height}. '
+        'Use multiples of 64 up to ${NaiResolutionAdapter.officialMaxPixels} pixels.',
+      );
+    }
     final requestParameters = <String, dynamic>{
       'params_version': params.paramsVersion,
-      'width': params.width,
-      'height': params.height,
+      'width': size.width,
+      'height': size.height,
       'scale': NAIApiUtils.toJsonNumber(params.scale),
       'sampler': params.modelSpec.fixedSampler ?? sampler,
       'steps': params.steps,
@@ -107,7 +126,7 @@ class NAIImageRequestBuilder {
     // V5 不支持 Variety+：UI 隐藏后存储值可能是残留的 true，这里按能力表拦截
     final varietyPlus = params.varietyPlus && params.modelSpec.varietyPlus;
     requestParameters['skip_cfg_above_sigma'] = varietyPlus
-        ? 58.0 * sqrt(4.0 * (params.width / 8) * (params.height / 8) / 63232)
+        ? 58.0 * sqrt(4.0 * (size.width / 8) * (size.height / 8) / 63232)
         : null;
 
     // V5 透明背景：官方请求层参数（bundle 7416 K 函数）。
@@ -515,20 +534,15 @@ class NAIImageRequestBuilder {
         params.sourceImage != null &&
         params.maskImage != null) {
       var maskBytes = params.maskImage!;
-      var normalizedSource = await _normalizeRequestSourceImage(
-        params.sourceImage!,
-      );
-      var targetWidth = params.width, targetHeight = params.height;
-      if (params.inpaintFocusRegion != null) {
-        focusRegion = params.inpaintFocusRegion!.clamped(
-          params.width,
-          params.height,
-        );
-        fullSourceImage = normalizedSource;
-        final target = focusRegion.requestSize;
-        targetWidth = target.width;
-        targetHeight = target.height;
-        final cropped = await focusRegion.cropBytes(normalizedSource);
+      final targetWidth = requestParameters['width'] as int;
+      final targetHeight = requestParameters['height'] as int;
+      final Uint8List normalizedSource;
+      focusRegion = params.effectiveInpaintFocusRegion;
+      if (focusRegion != null) {
+        // Crop both originals before resizing. The original canvas is also
+        // needed to place the preview and composite the returned patch.
+        fullSourceImage = params.sourceImage!;
+        final cropped = await focusRegion.cropBytes(fullSourceImage);
         final resized =
             await NaiResolutionAdapter.normalizeImageForRequestAsync(
               cropped,
@@ -540,8 +554,10 @@ class NAIImageRequestBuilder {
         }
         normalizedSource = resized;
         maskBytes = await focusRegion.cropBytes(maskBytes);
-        requestParameters['width'] = targetWidth;
-        requestParameters['height'] = targetHeight;
+      } else {
+        normalizedSource = await _normalizeRequestSourceImage(
+          params.sourceImage!,
+        );
       }
       inpaintMaskArtifacts =
           await InpaintMaskUtils.prepareNovelAiInpaintMaskArtifactsAsync(

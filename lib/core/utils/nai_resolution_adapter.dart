@@ -38,7 +38,7 @@ class NaiResolutionAdapter {
 
   /// 检查尺寸是否可被官网导入逻辑直接使用。
   static bool isOfficialImportCompatible(int width, int height) {
-    return isCompatible(width, height) && width * height <= officialMaxPixels;
+    return isCompatible(width, height) && width <= officialMaxPixels ~/ height;
   }
 
   /// 按当前 NovelAI Web 的 Image2Image 导入逻辑计算目标分辨率。
@@ -76,7 +76,9 @@ class NaiResolutionAdapter {
         sourceWidth <= currentWidth &&
         sourceHeight <= currentHeight;
 
-    if (currentMatchesAspect && fitsCurrent) {
+    if (currentMatchesAspect &&
+        fitsCurrent &&
+        isOfficialImportCompatible(currentWidth, currentHeight)) {
       return (
         width: currentWidth,
         height: currentHeight,

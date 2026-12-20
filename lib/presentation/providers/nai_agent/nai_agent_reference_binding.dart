@@ -219,6 +219,7 @@ class NaiAgentReferenceBinding {
     }
 
     final focus = image.inpaintFocusRegion;
+    final requestSize = image.effectiveInpaintRequestSize;
     final spec = image.modelSpec;
     final effectivePrecise = Set<PreciseReference>.identity()
       ..addAll(image.effectivePreciseReferencesForRequest);
@@ -255,8 +256,8 @@ class NaiAgentReferenceBinding {
       'workflow': ref.exists(imageWorkflowControllerProvider)
           ? ref.read(imageWorkflowControllerProvider).mode.name
           : 'uninitialized',
-      'request_width': image.width,
-      'request_height': image.height,
+      'request_width': requestSize.width,
+      'request_height': requestSize.height,
       'source': picture(image.sourceImage, 'draft:source'),
       'mask': picture(image.maskImage, 'draft:mask'),
       'focus_region': focus == null
@@ -396,6 +397,17 @@ class NaiAgentReferenceBinding {
       throw const NaiAgentToolError(
         'reference_limit',
         'Vibe supports at most 16 references',
+      );
+    }
+    if (action == 'set_source' &&
+        p['use_image_size'] == false &&
+        !NaiResolutionAdapter.isOfficialImportCompatible(
+          image.width,
+          image.height,
+        )) {
+      throw const NaiAgentToolError(
+        'invalid_reference',
+        'Cannot keep an incompatible draft size. Use automatic image sizing or set a compatible size first.',
       );
     }
     if (action == 'set_mask' && image.sourceImage == null) {
@@ -548,18 +560,13 @@ class NaiAgentReferenceBinding {
       case 'set_source':
         final tool = ref.read(imageWorkflowControllerProvider.notifier);
         tool.enterBaseMode();
-        final originalSize = NaiResolutionAdapter.readImageSize(
-          picture!.bytes,
-        )!;
+        // Import against the panel size captured before enterBaseMode restores
+        // the old workflow. The original pixels remain available for masks.
         tool.replaceSourceImage(
-          picture.bytes,
+          picture!.bytes,
           autoAdapt: p['use_image_size'] != false,
-          sourceWidth: p['use_image_size'] == false
-              ? before.width
-              : originalSize.$1,
-          sourceHeight: p['use_image_size'] == false
-              ? before.height
-              : originalSize.$2,
+          sourceWidth: before.width,
+          sourceHeight: before.height,
         );
         if (p['strength'] != null) {
           writer.updateStrength(_scalar(p, 'strength')!);

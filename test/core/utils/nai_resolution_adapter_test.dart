@@ -10,6 +10,11 @@ import 'package:nai_launcher/presentation/wiring/generation_reference_imports.da
 void main() {
   group('NaiResolutionAdapter official import sizing', () {
     for (final (source, current, expected) in [
+      ((1584, 1640), (1584, 1640), (1152, 1216)),
+      ((2048, 2048), (2048, 2048), (896, 896)),
+      ((512, 512), (1025, 1025), (512, 512)),
+      ((512, 512), (2048, 2048), (512, 512)),
+      ((512, 384), (2048, 1536), (2048, 1536)),
       ((1000, 500), (1024, 512), (1024, 512)),
       ((500, 1000), (512, 1024), (512, 1024)),
       ((1024, 512), (1024, 512), (1024, 512)),
