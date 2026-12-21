@@ -33306,6 +33306,54 @@ abstract class AppLocalizations {
   /// **'View: Zenith Dome (click for Overlook)'**
   String get channel_viewZenith;
 
+  /// No description provided for @channel_themeEighthAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The Eighth Afternoon'**
+  String get channel_themeEighthAfternoon;
+
+  /// No description provided for @channel_descEighthAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Wildflowers fill the living room. The mirror holds a moonlit night. A red chair waits at the end of the hall.'**
+  String get channel_descEighthAfternoon;
+
+  /// No description provided for @channel_viewNobodyHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody Home (switch to Endless Summer)'**
+  String get channel_viewNobodyHome;
+
+  /// No description provided for @channel_viewEndlessSummer.
+  ///
+  /// In en, this message translates to:
+  /// **'Endless Summer (switch to Nobody Home)'**
+  String get channel_viewEndlessSummer;
+
+  /// No description provided for @channel_themeSleepingHarbor.
+  ///
+  /// In en, this message translates to:
+  /// **'The Sleeping City'**
+  String get channel_themeSleepingHarbor;
+
+  /// No description provided for @channel_descSleepingHarbor.
+  ///
+  /// In en, this message translates to:
+  /// **'Sea fog drifts past the unlit ring city. Water laps beneath the empty overpasses.'**
+  String get channel_descSleepingHarbor;
+
+  /// No description provided for @channel_viewClosedWaters.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed Waters (switch to Empty District)'**
+  String get channel_viewClosedWaters;
+
+  /// No description provided for @channel_viewSilentDistrict.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty District (switch to Closed Waters)'**
+  String get channel_viewSilentDistrict;
+
   /// No description provided for @channel_themeTideBells.
   ///
   /// In en, this message translates to:

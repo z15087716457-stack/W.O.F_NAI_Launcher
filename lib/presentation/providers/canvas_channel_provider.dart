@@ -102,18 +102,22 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
                   t == ChannelTheme.districtZero ||
                   t == ChannelTheme.whiteFoundry ||
                   t == ChannelTheme.tideBells ||
+                  t == ChannelTheme.sleepingHarbor ||
+                  t == ChannelTheme.eighthAfternoon ||
                   parsedPool.contains(t),
             )) {
           parsedPool.addAll(ChannelSettings.allThemes);
-        } else if (ver < 8 &&
+        } else if (ver < 10 &&
             ChannelSettings.allThemes.every(
               (t) =>
-                  t == ChannelTheme.tideBells ||
+                  t == ChannelTheme.eighthAfternoon ||
+                  (ver < 9 && t == ChannelTheme.sleepingHarbor) ||
+                  (ver < 8 && t == ChannelTheme.tideBells) ||
                   (ver < 7 && t == ChannelTheme.whiteFoundry) ||
                   (ver < 6 && t == ChannelTheme.districtZero) ||
                   parsedPool.contains(t),
             )) {
-          // v6 新增零号街区，v7 新增白色工业海，v8 新增千瀑水都。只扩充当时的全选池。
+          // 只扩充旧版全选池，用户手动排除的主题保持不变。
           parsedPool.addAll(ChannelSettings.allThemes);
         }
         pool = Set.unmodifiable(
@@ -247,7 +251,7 @@ const _retiredThemes = {
 };
 
 const _randomDefaultVersion = 5;
-const _version = 8;
+const _version = 10;
 
 ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'level0' => ChannelTheme.level0,
@@ -262,6 +266,8 @@ ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'tidalAtrium' || 'tidal_atrium' => ChannelTheme.tidalAtrium,
   'hangingCity' || 'hanging_city' => ChannelTheme.hangingCity,
   'districtZero' || 'district_zero' => ChannelTheme.districtZero,
+  'eighthAfternoon' || 'eighth_afternoon' => ChannelTheme.eighthAfternoon,
+  'sleepingHarbor' || 'sleeping_harbor' => ChannelTheme.sleepingHarbor,
   'tideBells' || 'tide_bells' => ChannelTheme.tideBells,
   'whiteFoundry' || 'white_foundry' => ChannelTheme.whiteFoundry,
   'pelagic' => ChannelTheme.pelagic,

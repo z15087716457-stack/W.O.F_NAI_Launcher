@@ -16,7 +16,7 @@ import 'channel_palette.dart';
 import 'channel_scene.dart';
 import 'channel_shader_worlds.dart';
 
-/// 显示设置弹层里的“视觉通道”一节：模式、分组主题卡片（13 实时世界 + 5 字符艺术）、
+/// 显示设置弹层里的“视觉通道”一节：模式、分组主题卡片（15 实时世界 + 5 字符艺术）、
 /// 本次随机主题 / 换一个、专属视角切换、浓淡、侧栏透明度、高清背景、空闲微动。
 /// 放在宽约 292 的内容区里（弹层宽 316、内边距 12）。
 class ChannelSettingsSection extends StatefulWidget {
@@ -657,7 +657,7 @@ class ChannelSwatchName extends StatelessWidget {
   }
 }
 
-/// 主题缩略图组件：13 景实时世界直接使用预烘焙静态 WebP 图（打开设置页/弹层零着色器编译），
+/// 主题缩略图组件：15 景实时世界直接使用预烘焙静态 WebP 图（打开设置页/弹层零着色器编译），
 /// 5 景字符艺术走轻量 2D 标志性全景绘制。
 class ChannelThemePreview extends StatelessWidget {
   const ChannelThemePreview({

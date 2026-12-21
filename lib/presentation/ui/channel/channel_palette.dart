@@ -31,7 +31,7 @@ class ChannelPalette {
   Color accentOf(bool dark) => dark ? accent.$2 : accent.$1;
 
   static ChannelPalette of(ChannelTheme t) => switch (t) {
-    // ── 13 景实时世界 ──
+    // ── 15 景实时世界 ──
     ChannelTheme.level0 => const ChannelPalette(
       swatch: Color(0xFFE6C55C),
       bg: (Color(0xFF473A19), Color(0xFF28200D)),
@@ -138,6 +138,24 @@ class ChannelPalette {
       ink: (Color(0xFFFFFFFF), Color(0xFFF0FAFF)),
       accent: (Color(0xFF08758C), Color(0xFF96EDFB)),
       code: 'TIDEBELLS',
+    ),
+
+    ChannelTheme.sleepingHarbor => const ChannelPalette(
+      swatch: Color(0xFF7999AF),
+      bg: (Color(0xFF475F73), Color(0xFF1E3145)),
+      bg2: (Color(0xFF17283B), Color(0xFF0A1624)),
+      ink: (Color(0xFFF3F7FC), Color(0xFFEDF4FC)),
+      accent: (Color(0xFFA3CFED), Color(0xFFABCAE1)),
+      code: 'DORMANT',
+    ),
+
+    ChannelTheme.eighthAfternoon => const ChannelPalette(
+      swatch: Color(0xFF9BAC62),
+      bg: (Color(0xFFDDD7B4), Color(0xFF979676)),
+      bg2: (Color(0xFF53642D), Color(0xFF2A391A)),
+      ink: (Color(0xFFFFFDF3), Color(0xFFFFFDF3)),
+      accent: (Color(0xFF44592B), Color(0xFFF5E2AA)),
+      code: 'DAY EIGHT',
     ),
 
     // ── 5 景字符艺术 ──

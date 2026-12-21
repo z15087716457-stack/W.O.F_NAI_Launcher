@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data' show Uint16List;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -15,7 +16,9 @@ import 'channel_oneill.dart';
 import 'channel_palette.dart';
 import 'channel_searail.dart';
 
+part 'channel_eighth_afternoon.dart';
 part 'channel_lantern.dart';
+part 'channel_sleeping_harbor.dart';
 part 'channel_tide_bells.dart';
 
 /// 实时着色器世界的后处理管线类型。
@@ -191,6 +194,32 @@ class ChannelShaderWorldSpec {
       pulseSpeed: 0.0,
       heroTime: 0.0,
       followsCanvasScroll: false,
+    ),
+    ChannelTheme.eighthAfternoon: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/eighth_afternoon.frag',
+      atlas: 'assets/channel_worlds/eighth_afternoon.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualViewParallax,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
+    ),
+    ChannelTheme.sleepingHarbor: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/sleeping_harbor.frag',
+      atlas: 'assets/channel_worlds/sleeping_harbor.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualView,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
     ),
     ChannelTheme.tideBells: ChannelShaderWorldSpec(
       asset: 'shaders/channel/tide_bells.frag',
@@ -824,6 +853,14 @@ class ChannelShaderEngine extends ChangeNotifier {
           ChannelHangingCity.paintRain,
         ),
         ChannelTheme.brutalistDam => (ChannelDam.lens, ChannelDam.paintTraffic),
+        ChannelTheme.eighthAfternoon => (
+          _EighthAfternoon.lens,
+          _EighthAfternoon.paint,
+        ),
+        ChannelTheme.sleepingHarbor => (
+          _SleepingHarbor.lens,
+          _SleepingHarbor.paintDrone,
+        ),
         ChannelTheme.tideBells => (
           _TideBells.lens,
           _TideBells(state.pulseT * _TideBells.duration).paint,

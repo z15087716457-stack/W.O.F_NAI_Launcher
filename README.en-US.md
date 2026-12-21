@@ -108,9 +108,9 @@ See [Quick start](docs/guide/en/quick-start.md) for a walkthrough.
 
 **Models and cost.** Choose V5, V4.5 or another available model. Estimates reflect dimensions, image count and steps. Studio warns when the V5 battery runs low and asks before switching to Anlas. Final charges come from the service.
 
-### Infinite canvas, collapsible panels and 18 animated backgrounds
+### Infinite canvas, collapsible panels and 20 animated backgrounds
 
-<img src="docs/images/readme/en/channel-themes.webp" alt="18 Canvas Backdrop Themes" width="100%">
+<img src="docs/images/readme/en/channel-themes.webp" alt="20 Canvas Backdrop Themes" width="100%">
 
 <table>
   <tr>
@@ -122,7 +122,7 @@ See [Quick start](docs/guide/en/quick-start.md) for a walkthrough.
       <b>Collapsible panels</b><br>Drag the panels to the edges to make room for your art. Switch models, lock the seed and generate on the left. Preview your last four images on the right.
     </td>
     <td>
-      <b>18 animated backgrounds</b><br>Choose from 13 real-time scenes and five text-art themes, or get a random one at launch. You can adjust panel opacity too.
+      <b>20 animated backgrounds</b><br>Choose from 15 real-time scenes and five text-art themes, or get a random one at launch. You can adjust panel opacity too.
     </td>
   </tr>
 </table>

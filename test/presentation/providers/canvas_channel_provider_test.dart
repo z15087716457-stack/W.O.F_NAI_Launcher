@@ -102,7 +102,7 @@ void main() {
       final saved =
           jsonDecode(box.get(StorageKeys.canvasChannelPreferences) as String)
               as Map;
-      expect(saved['version'], 8);
+      expect(saved['version'], 10);
       expect(saved['sideTransparency'], 0.25);
       expect(saved['altView'], isTrue);
       expect(saved['highDefinition'], isFalse);
@@ -232,7 +232,9 @@ void main() {
             t != ChannelTheme.hangingCity &&
             t != ChannelTheme.districtZero &&
             t != ChannelTheme.whiteFoundry &&
-            t != ChannelTheme.tideBells,
+            t != ChannelTheme.tideBells &&
+            t != ChannelTheme.sleepingHarbor &&
+            t != ChannelTheme.eighthAfternoon,
       );
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -264,7 +266,9 @@ void main() {
     final previous = {...ChannelSettings.allThemes}
       ..remove(ChannelTheme.districtZero)
       ..remove(ChannelTheme.whiteFoundry)
-      ..remove(ChannelTheme.tideBells);
+      ..remove(ChannelTheme.tideBells)
+      ..remove(ChannelTheme.sleepingHarbor)
+      ..remove(ChannelTheme.eighthAfternoon);
     storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
       'version': 5,
       'mode': 'fixed',
@@ -292,9 +296,93 @@ void main() {
   });
 
   test(
+    'v9 full pools gain the meadow, v10 keeps exclusions and camera',
+    () async {
+      final old = {...ChannelSettings.allThemes}
+        ..remove(ChannelTheme.eighthAfternoon);
+      expect(old.length, 19);
+      for (final all in [true, false]) {
+        final storage = MemoryDraftSettings();
+        final previous = {...old};
+        if (!all) previous.remove(ChannelTheme.sleepingHarbor);
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 9,
+          'mode': 'fixed',
+          'fixed': 'sleepingHarbor',
+          'pool': previous.map((t) => t.name).toList(),
+        });
+        final first = _container(storage, 23);
+        addTearDown(first.dispose);
+        final state = first.read(canvasChannelNotifierProvider);
+        expect(state.fixed, ChannelTheme.sleepingHarbor);
+        expect(state.pool, all ? ChannelSettings.allThemes : previous);
+        await first
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(
+              state.copyWith(
+                fixed: ChannelTheme.eighthAfternoon,
+                altView: true,
+                pool: previous,
+              ),
+            );
+        final second = _container(storage, 24);
+        addTearDown(second.dispose);
+        final saved = second.read(canvasChannelNotifierProvider);
+        expect(saved.pool, previous);
+        expect(saved.fixed, ChannelTheme.eighthAfternoon);
+        expect(saved.altView, isTrue);
+      }
+    },
+  );
+
+  test(
+    'v8 follows the catalog only for select-all, v9 respects exclusions',
+    () async {
+      final old = {...ChannelSettings.allThemes}
+        ..remove(ChannelTheme.sleepingHarbor)
+        ..remove(ChannelTheme.eighthAfternoon);
+      expect(old.length, 18);
+      for (final all in [true, false]) {
+        final storage = MemoryDraftSettings();
+        final previous = {...old};
+        if (!all) previous.remove(ChannelTheme.tideBells);
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 8,
+          'mode': 'fixed',
+          'fixed': 'tideBells',
+          'pool': previous.map((t) => t.name).toList(),
+        });
+        final first = _container(storage, 15);
+        addTearDown(first.dispose);
+        final state = first.read(canvasChannelNotifierProvider);
+        expect(state.fixed, ChannelTheme.tideBells);
+        expect(state.pool, all ? ChannelSettings.allThemes : previous);
+        await first
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(
+              state.copyWith(
+                fixed: ChannelTheme.sleepingHarbor,
+                altView: true,
+                pool: previous,
+              ),
+            );
+        final second = _container(storage, 16);
+        addTearDown(second.dispose);
+        final saved = second.read(canvasChannelNotifierProvider);
+        expect(saved.pool, previous);
+        expect(saved.fixed, ChannelTheme.sleepingHarbor);
+        expect(saved.altView, isTrue);
+      }
+    },
+  );
+
+  test(
     'v7 adds Tide Bells only for select-all and keeps an explicit v8 exclusion',
     () async {
-      final v7 = {...ChannelSettings.allThemes}..remove(ChannelTheme.tideBells);
+      final v7 = {...ChannelSettings.allThemes}
+        ..remove(ChannelTheme.tideBells)
+        ..remove(ChannelTheme.sleepingHarbor)
+        ..remove(ChannelTheme.eighthAfternoon);
       expect(v7.length, 17);
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -339,7 +427,9 @@ void main() {
     () async {
       final previous = {...ChannelSettings.allThemes}
         ..remove(ChannelTheme.whiteFoundry)
-        ..remove(ChannelTheme.tideBells);
+        ..remove(ChannelTheme.tideBells)
+        ..remove(ChannelTheme.sleepingHarbor)
+        ..remove(ChannelTheme.eighthAfternoon);
       for (final all in [true, false]) {
         final choice = {...previous};
         if (!all) choice.remove(ChannelTheme.districtZero);

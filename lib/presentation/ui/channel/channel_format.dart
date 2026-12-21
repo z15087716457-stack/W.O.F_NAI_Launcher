@@ -20,6 +20,8 @@ abstract final class ChannelFormat {
       ChannelTheme.districtZero => l.channel_themeDistrictZero,
       ChannelTheme.whiteFoundry => l.channel_themeWhiteFoundry,
       ChannelTheme.tideBells => l.channel_themeTideBells,
+      ChannelTheme.sleepingHarbor => l.channel_themeSleepingHarbor,
+      ChannelTheme.eighthAfternoon => l.channel_themeEighthAfternoon,
       ChannelTheme.pelagic => l.channel_themePelagic,
       ChannelTheme.nimbus => l.channel_themeNimbus,
       ChannelTheme.cumulus => l.channel_themeCumulus,
@@ -49,6 +51,8 @@ abstract final class ChannelFormat {
       ChannelTheme.districtZero => l.channel_descDistrictZero,
       ChannelTheme.whiteFoundry => l.channel_descWhiteFoundry,
       ChannelTheme.tideBells => l.channel_descTideBells,
+      ChannelTheme.sleepingHarbor => l.channel_descSleepingHarbor,
+      ChannelTheme.eighthAfternoon => l.channel_descEighthAfternoon,
       ChannelTheme.pelagic => l.channel_descPelagic,
       ChannelTheme.nimbus => l.channel_descNimbus,
       ChannelTheme.cumulus => l.channel_descCumulus,
@@ -75,6 +79,10 @@ abstract final class ChannelFormat {
         altView ? l.channel_viewRainGallery : l.channel_viewCityLights,
       ChannelTheme.oneillColony =>
         altView ? l.channel_viewZenith : l.channel_viewOverlook,
+      ChannelTheme.eighthAfternoon =>
+        altView ? l.channel_viewEndlessSummer : l.channel_viewNobodyHome,
+      ChannelTheme.sleepingHarbor =>
+        altView ? l.channel_viewSilentDistrict : l.channel_viewClosedWaters,
       ChannelTheme.tideBells =>
         altView ? l.channel_viewFlowerQuay : l.channel_viewSkyGate,
       ChannelTheme.whiteFoundry =>

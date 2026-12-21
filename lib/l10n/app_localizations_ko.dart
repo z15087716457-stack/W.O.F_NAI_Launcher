@@ -18213,6 +18213,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String get channel_viewZenith => '시점: 천정 돔 (클릭하여 전망대 복귀)';
 
   @override
+  String get channel_themeEighthAfternoon => '여덟 번째 오후';
+
+  @override
+  String get channel_descEighthAfternoon =>
+      '들꽃이 가득한 거실, 거울 속은 달밤이에요. 긴 복도 끝에는 빨간 의자가 하나 놓여 있어요.';
+
+  @override
+  String get channel_viewNobodyHome => '아무도 없는 집 (끝없는 여름으로 전환)';
+
+  @override
+  String get channel_viewEndlessSummer => '끝없는 여름 (아무도 없는 집으로 전환)';
+
+  @override
+  String get channel_themeSleepingHarbor => '잠든 도시';
+
+  @override
+  String get channel_descSleepingHarbor =>
+      '불 꺼진 고리 모양의 도시를 바다 안개가 감싸고, 텅 빈 거리의 고가도로 아래로 파도가 밀려와요.';
+
+  @override
+  String get channel_viewClosedWaters => '항해 금지 해역 (무인 지구로 전환)';
+
+  @override
+  String get channel_viewSilentDistrict => '무인 지구 (항해 금지 해역으로 전환)';
+
+  @override
   String get channel_themeTideBells => '천 폭포의 수상 도시';
 
   @override

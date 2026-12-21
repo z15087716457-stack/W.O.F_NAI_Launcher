@@ -89,7 +89,7 @@ void main() {
   });
 
   testWidgets(
-    'ChannelThemePreview renders all 13 worlds via static assets with zero shader compile',
+    'ChannelThemePreview renders all 15 worlds via static assets with zero shader compile',
     (t) async {
       await t.pumpWidget(
         MaterialApp(
@@ -129,7 +129,7 @@ void main() {
   );
 
   test(
-    'all 13 pre-baked static thumbnails decode cleanly without loading shaders',
+    'all 15 pre-baked static thumbnails decode cleanly without loading shaders',
     () async {
       for (final theme in ChannelSettings.shaderWorlds) {
         final asset = ChannelShaderWorldSpec.thumbnailAsset(theme);
@@ -166,6 +166,134 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+    'Eighth Afternoon keeps moonlight and a gentle breeze without a tap effect',
+    () async {
+      const theme = ChannelTheme.eighthAfternoon;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isTrue);
+      expect(spec.acceptsPulse, isFalse);
+      expect(spec.brightenOnPulse, isFalse);
+
+      Future<List<int>> frame(
+        bool hall,
+        double time, {
+        bool tap = false,
+      }) async {
+        final state = ChannelShaderInteractionState();
+        if (tap) {
+          state.triggerPulse(-.22, -.23, 2000);
+          state.pulseT = .27;
+        }
+        final image = await _renderWorldOffscreen(
+          theme,
+          const Size(1000, 500),
+          time: time,
+          altView: hall,
+          interaction: state,
+        );
+        final data = (await image.toByteData())!.buffer.asUint8List();
+        image.dispose();
+        return data;
+      }
+
+      for (final hall in [false, true]) {
+        final first = await frame(hall, 0);
+        expect(listEquals(first, await frame(hall, 0, tap: true)), isTrue);
+        final later = await frame(hall, 2.4);
+        // A short interval should move the foreground but not shake the room.
+        final next = await frame(hall, 1 / 24);
+        var change = 0, moving = 0, moon = 0, lights = 0, red = 0;
+        for (var y = 0; y < 500; y++) {
+          for (var x = 0; x < 1000; x++) {
+            final p = 4 * (y * 1000 + x);
+            final r = first[p], g = first[p + 1], b = first[p + 2];
+            if (x > 360 && x < 426 && y > 97 && y < 239) {
+              if (r > 183 && g > 180 && b > 175) moon++;
+              if (r > 207 && g > 180 && b < 130) lights++;
+            }
+            if (x > 545 &&
+                x < 660 &&
+                y > 199 &&
+                y < 307 &&
+                r > 110 &&
+                r > g * 1.5 &&
+                r > b * 1.4) {
+              red++;
+            }
+            if (y >= 370 && x >= 400 && x < 750) {
+              change += (next[p + 1] - g).abs();
+              if ((later[p + 1] - g).abs() > 3) moving++;
+            }
+          }
+        }
+        expect(moving, greaterThan(1500));
+        expect(change / (130 * 350), lessThan(2.0));
+        if (hall) {
+          expect(red, greaterThan(200));
+        } else {
+          expect(moon, greaterThan(240));
+          expect(lights, 0);
+        }
+      }
+    },
+  );
+
+  test(
+    'Sleeping Harbor stays dark in both moving views, even with a pending pulse',
+    () async {
+      const theme = ChannelTheme.sleepingHarbor;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isTrue);
+      expect(spec.acceptsPulse, isFalse);
+      expect(spec.brightenOnPulse, isFalse);
+      Future<List<int>> frame(
+        bool inside,
+        double t, {
+        bool pulse = false,
+      }) async {
+        final state = ChannelShaderInteractionState();
+        if (pulse) {
+          state.triggerPulse(.05, .1, 2000);
+          state.pulseT = .5;
+        }
+        final img = await _renderWorldOffscreen(
+          theme,
+          const Size(840, 420),
+          altView: inside,
+          time: t,
+          interaction: state,
+        );
+        final rgba = (await img.toByteData())!.buffer.asUint8List();
+        img.dispose();
+        // The buoy, windows, drone and their reflections must not emit warm light.
+        var lit = 0;
+        for (var i = 0; i < rgba.length; i += 4) {
+          if (rgba[i] > 170 && rgba[i] - rgba[i + 2] > 45) lit++;
+        }
+        expect(lit, 0);
+        return rgba;
+      }
+
+      final sea = await frame(false, 0);
+      final canal = await frame(true, 0);
+      expect(listEquals(sea, canal), isFalse);
+      for (final inside in [false, true]) {
+        final initial = inside ? canal : sea;
+        expect(
+          listEquals(initial, await frame(inside, 0, pulse: true)),
+          isTrue,
+        );
+        final later = await frame(inside, 3.4);
+        var changed = 0;
+        for (var k = 4 * 840 * 330; k < later.length; k += 4) {
+          if ((initial[k + 2] - later[k + 2]).abs() > 6) changed++;
+        }
+        expect(changed, greaterThan(1200));
+      }
+    },
+  );
 
   test(
     'Tide Bells lights the clock or the corrected lamp, starts a flock and keeps the pier in front of the boat',
@@ -343,7 +471,7 @@ void main() {
   });
 
   test(
-    'all 13 GPU shader worlds load, bind uniforms, and render non-flat frames',
+    'all 15 GPU shader worlds load, bind uniforms, and render non-flat frames',
     () async {
       final captureDir = Platform.environment['CAPTURE_SHADER_VERIFY'];
       if (captureDir != null && captureDir.isNotEmpty) {
@@ -1271,6 +1399,8 @@ void main() {
     ChannelTheme.oneillColony,
     ChannelTheme.whiteFoundry,
     ChannelTheme.tideBells,
+    ChannelTheme.sleepingHarbor,
+    ChannelTheme.eighthAfternoon,
   ]) {
     testWidgets(
       '${scene.name} stops offscreen, resumes at 24 Hz and releases its atlas',
@@ -1539,6 +1669,8 @@ void main() {
       ChannelTheme.districtZero,
       ChannelTheme.whiteFoundry,
       ChannelTheme.tideBells,
+      ChannelTheme.sleepingHarbor,
+      ChannelTheme.eighthAfternoon,
     ]) {
       await pumpBackdrop(
         tester,

@@ -18165,6 +18165,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get channel_viewZenith => '視点：天頂ドーム（クリックで展望台へ）';
 
   @override
+  String get channel_themeEighthAfternoon => '八日目の午後';
+
+  @override
+  String get channel_descEighthAfternoon => '野の花が咲く居間。鏡の中だけは月夜。廊下の奥に赤い椅子がひとつ。';
+
+  @override
+  String get channel_viewNobodyHome => '誰もいない家（終わらない夏に切り替え）';
+
+  @override
+  String get channel_viewEndlessSummer => '終わらない夏（誰もいない家に切り替え）';
+
+  @override
+  String get channel_themeSleepingHarbor => '眠れる都市';
+
+  @override
+  String get channel_descSleepingHarbor => '灯りの消えた環状都市を海霧が包み、無人の街区の高架下に波が寄せる。';
+
+  @override
+  String get channel_viewClosedWaters => '航行禁止海域（無人街区に切り替え）';
+
+  @override
+  String get channel_viewSilentDistrict => '無人街区（航行禁止海域に切り替え）';
+
+  @override
   String get channel_themeTideBells => '千瀑の水都';
 
   @override

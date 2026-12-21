@@ -34,6 +34,8 @@ SHADER_WORLDS = [
     ('nuclearWinter', '核冬荒原', 'Nuclear Winter'),
     ('level0', '后室黄廊', 'Backrooms Lv.0'),
     ('tideBells', '千瀑水都', 'City of Cascades'),
+    ('sleepingHarbor', '沉眠之城', 'The Sleeping City'),
+    ('eighthAfternoon', '星期八的午后', 'The Eighth Afternoon'),
 ]
 AGENT_CARDS = [
     'agent-card-diff', 'agent-card-position', 'agent-card-settings',

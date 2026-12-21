@@ -18726,6 +18726,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channel_viewZenith => 'View: Zenith Dome (click for Overlook)';
 
   @override
+  String get channel_themeEighthAfternoon => 'The Eighth Afternoon';
+
+  @override
+  String get channel_descEighthAfternoon =>
+      'Wildflowers fill the living room. The mirror holds a moonlit night. A red chair waits at the end of the hall.';
+
+  @override
+  String get channel_viewNobodyHome => 'Nobody Home (switch to Endless Summer)';
+
+  @override
+  String get channel_viewEndlessSummer =>
+      'Endless Summer (switch to Nobody Home)';
+
+  @override
+  String get channel_themeSleepingHarbor => 'The Sleeping City';
+
+  @override
+  String get channel_descSleepingHarbor =>
+      'Sea fog drifts past the unlit ring city. Water laps beneath the empty overpasses.';
+
+  @override
+  String get channel_viewClosedWaters =>
+      'Closed Waters (switch to Empty District)';
+
+  @override
+  String get channel_viewSilentDistrict =>
+      'Empty District (switch to Closed Waters)';
+
+  @override
   String get channel_themeTideBells => 'City of Cascades';
 
   @override

@@ -17981,6 +17981,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get channel_viewZenith => '视角：仰望穹顶（点击切回展望台）';
 
   @override
+  String get channel_themeEighthAfternoon => '星期八的午后';
+
+  @override
+  String get channel_descEighthAfternoon => '野花开满客厅，镜子里却是月夜。穿过门，长廊尽头有一把红椅子。';
+
+  @override
+  String get channel_viewNobodyHome => '没有人在家（切换到夏天没有尽头）';
+
+  @override
+  String get channel_viewEndlessSummer => '夏天没有尽头（切换到没有人在家）';
+
+  @override
+  String get channel_themeSleepingHarbor => '沉眠之城';
+
+  @override
+  String get channel_descSleepingHarbor => '海雾掠过熄灯的环城，潮水漫过高架桥下的无人街区。';
+
+  @override
+  String get channel_viewClosedWaters => '禁航海域（切换到无人街区）';
+
+  @override
+  String get channel_viewSilentDistrict => '无人街区（切换到禁航海域）';
+
+  @override
   String get channel_themeTideBells => '千瀑水都';
 
   @override
@@ -43970,6 +43994,30 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get channel_viewZenith => '視角：仰望穹頂（點選切回展望臺）';
+
+  @override
+  String get channel_themeEighthAfternoon => '星期八的午後';
+
+  @override
+  String get channel_descEighthAfternoon => '野花開滿客廳，鏡子裡卻是月夜。穿過門，長廊盡頭有一把紅椅子。';
+
+  @override
+  String get channel_viewNobodyHome => '沒有人在家（切換到夏天沒有盡頭）';
+
+  @override
+  String get channel_viewEndlessSummer => '夏天沒有盡頭（切換到沒有人在家）';
+
+  @override
+  String get channel_themeSleepingHarbor => '沉眠之城';
+
+  @override
+  String get channel_descSleepingHarbor => '海霧掠過熄燈的環城，潮水漫過高架橋下的無人街區。';
+
+  @override
+  String get channel_viewClosedWaters => '禁航海域（切換到無人街區）';
+
+  @override
+  String get channel_viewSilentDistrict => '無人街區（切換到禁航海域）';
 
   @override
   String get channel_themeTideBells => '千瀑水都';
