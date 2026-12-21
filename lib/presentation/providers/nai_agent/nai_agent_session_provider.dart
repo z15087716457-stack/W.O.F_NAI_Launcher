@@ -26,7 +26,6 @@ typedef NaiAgentSessionStarter =
       Directory? sessionDirectory,
       File? sessionFile,
       String? sessionName,
-      int? maxRequestsPerRun,
       String? reasoningEffort,
       String? permissionMode,
       String? cacheWarming,
@@ -70,7 +69,6 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
     sessionDirectory,
     sessionFile,
     sessionName,
-    maxRequestsPerRun,
     reasoningEffort,
     permissionMode = 'auto',
     cacheWarming = 'streaming',
@@ -177,7 +175,6 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
           'session': currentL10n.naiAgent_permissionSession,
           'deny': currentL10n.naiAgent_permissionDeny,
         },
-        if (maxRequestsPerRun != null) 'maxRequestsPerRun': maxRequestsPerRun,
       },
       executeTool: (name, params, cancellation) {
         if ((extraNames.contains(name) ||
@@ -194,6 +191,9 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
               .askExtensionUi(workspaceId, agentProfile, params, cancellation);
         }
         if (executeDomainTool != null) {
+          if (name=='rp_read' && params['section']=='render' && params['image']==true && !model.allowsImages) {
+            return executeDomainTool(name, {...params,'image':false,'_visionUnavailable':model.visionAccess.unavailableMessage}, cancellation);
+          }
           return executeDomainTool(name, params, cancellation);
         }
         return studio!.execute(

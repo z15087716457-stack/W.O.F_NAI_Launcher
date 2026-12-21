@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent/rp_designer_wiring.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:flutter/material.dart';
@@ -15,10 +17,12 @@ import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_studio_provider.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/game_workshop/rp_workshop.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_visual_stage.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 import 'package:nai_launcher/presentation/wiring/text_studio_wiring.dart';
 import '../../fixtures/offline_text_window.dart';
+import '../../../tool/rp_station_fixture.dart';
 import '../../helpers/generation_drop_platform.dart';
 import '../../helpers/studio_capture_fonts.dart';
 import '../../helpers/uiux_frontend_capture.dart';
@@ -136,6 +140,20 @@ void main() {
   }
 
   Future<void> shot(WidgetTester t, String name) async {
+    if (name.startsWith('collection-')) {
+      final surface = find.descendant(
+        of: find.byType(StudioDialogFrame).last,
+        matching: find.byType(RawImage),
+      );
+      await waitFor(t, () {
+        final pictures = surface;
+        return t
+                .widgetList<RawImage>(pictures)
+                .where((e) => e.image != null)
+                .length >=
+            2;
+      });
+    }
     if (['02-dialogue', '03-panels', '04-trial', '06-in-play'].contains(name)) {
       if (name == '04-trial' || name == '06-in-play') {
         await t.pump(const Duration(seconds: 5));
@@ -239,6 +257,87 @@ void main() {
   }
 
   testWidgets(
+    'unlocked collection filters actors, auditions a track and replays only the authorized scene',
+    (t) async {
+      final doc = (await t.runAsync(sample))!;
+      final path = await t.runAsync(
+        () => library.keepRpMedia(
+          File('assets/sounds/text_studio/sfx_tick.ogg'),
+          image: false,
+        ),
+      );
+      doc.audio.add(
+        TextCustomAudioEntry(
+          id: 'bell',
+          name: '夜铃',
+          fileName: path!,
+          createdAt: DateTime.now(),
+        ),
+      );
+      doc.rules['awards'] = [
+        for (final a in [
+          {
+            'id': 'opening',
+            'name': '夜巡',
+            'kind': 'scene',
+            'scene': doc.openings.first.id,
+          },
+          {
+            'id': 'music',
+            'name': '钟声',
+            'kind': 'music',
+            'track': 'custom:bell',
+          },
+          {'id': 'keeper', 'name': '值班人', 'kind': 'person', 'person': 'keeper'},
+          {
+            'id': 'secret',
+            'name': '隐藏的手稿',
+            'kind': 'secret',
+            'locked': 'hidden',
+          },
+        ])
+          {
+            ...a,
+            'when': [
+              {'key': '@turn', 'op': '>=', 'value': 1},
+            ],
+          },
+      ];
+      expect(library.saveRpDraft(doc, 1), 2);
+      await show(t);
+      await tap(t, key('stage-publish'));
+      await waitFor(t, () => library.rpListing(doc.id) != null);
+      final work = library.rpListing(doc.id)!;
+      for (final id in ['opening', 'music', 'keeper']) {
+        library.rememberRp(work.id, 'award', id, 's', 'edge');
+      }
+      final before = library.rpAwards(work.id);
+      await tap(t, key('stage-open-shelf'));
+      await tap(t, find.byKey(ValueKey(work.id)));
+      await tap(t, key('rp-collection'));
+      expect(find.textContaining('隐藏的手稿'), findsNothing);
+      await tap(t, key('filter-person'));
+      expect(find.text('夜班管理员'), findsOneWidget);
+      await shot(t, 'collection-actor');
+      await tap(t, key('filter-music'));
+      await tap(t, key('music-music'));
+      expect(find.text('暂停'), findsOneWidget);
+      await tap(t, key('filter-scene'));
+      await tap(t, key('replay-opening'));
+      await tap(t, key('replay-next'));
+      expect(find.textContaining('你也听见了吗'), findsWidgets);
+      await shot(t, 'collection-scene');
+      await tap(t, key('replay-play'));
+      await t.pump(const Duration(milliseconds: 120));
+      expect(find.text('暂停'), findsOneWidget);
+      expect(library.rpAwards(work.id), before);
+      expect(controller.state.stories.where((s) => s.stageRp), isEmpty);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
+    },
+  );
+
+  testWidgets(
     'new workshop starts with the stage, edits and restores text without a model turn',
     (t) async {
       await show(t);
@@ -269,6 +368,210 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Choose a second opening, act on its hotspot and collect an unlock without leaking the hidden third start',
+    (t) async {
+      final doc = (await t.runAsync(sample))!;
+      doc.rules.addAll({
+        'startMode': 'pick',
+        'states': [
+          {
+            'id': 'key',
+            'name': '钥匙',
+            'type': 'item',
+            'value': 0,
+            'owner': 'both',
+          },
+        ],
+        'actions': [
+          {
+            'id': 'door',
+            'name': '打开铁门',
+            'hotspot': true,
+            'x': 30,
+            'y': 40,
+            'when': [
+              {'key': 'key', 'value': 1},
+            ],
+            'add': {'key': -1},
+          },
+        ],
+        'awards': [
+          {
+            'id': 'unlock',
+            'name': '午夜来客',
+            'when': [
+              {'key': 'key', 'value': 0},
+            ],
+          },
+        ],
+      });
+      doc.openings.add(
+        RpOpening(lines: [RpBeat(text: '记者赶到现场。')])
+          ..options.addAll({
+            'title': '记者视角',
+            'initial': {'key': 1},
+            'overrides': {'player': '记者'},
+          }),
+      );
+      doc.openings.add(
+        RpOpening(lines: [RpBeat(text: '隐藏剧本')])
+          ..options.addAll({
+            'locked': 'hidden',
+            'title': '绝密开场',
+            'requires': ['award:unlock'],
+          }),
+      );
+      expect(library.saveRpDraft(doc, 1), 2);
+      await show(t);
+      await tap(t, key('stage-publish'));
+      await waitFor(t, () => library.rpListing(doc.id) != null);
+      final work = library.rpListing(doc.id)!;
+      await tap(t, key('stage-open-shelf'));
+      await tap(t, find.byKey(ValueKey(work.id)));
+      await tap(t, find.text('开始游玩').last);
+      await waitFor(t, () => key('rp-begin-1').evaluate().isNotEmpty);
+      expect(find.text('绝密开场'), findsNothing);
+      await shot(t, 'starts');
+      await tap(t, key('rp-begin-1'));
+      await waitFor(
+        t,
+        () =>
+            controller.state.activeStory?.stageRp == true &&
+            key('rp-action-door').evaluate().isNotEmpty,
+      );
+      expect(controller.state.activePersona!.name, '记者');
+      final run = controller.state.activeStory!.rp;
+      expect(run.values['key'], 1);
+      await tap(t, key('rp-action-door'));
+      expect(controller.state.activeStory!.rp.values['key'], 0);
+      expect(library.rpAwards(work.id), contains('award:unlock'));
+      expect(doc.unlocked(2, library.rpAwards(work.id)), true);
+      expect(controller.state.activeStory!.blocks, hasLength(1));
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Station v21 simulator and quick guide preserve the draft and game library',
+    (t) async {
+      final doc = stationFixture();
+      final first = doc.encode();
+      expect(library.saveRpDraft(doc, 0), 1);
+      await show(t);
+      await tap(t, key('stage-projects'));
+      await tap(t, key('stage-inspect'));
+      await tap(t, key('stage-quick-start'));
+      expect(find.textContaining('先写一句能接着玩'), findsOneWidget);
+      await shot(t, 'v21-guide');
+      Navigator.of(t.element(find.byType(StudioDialogFrame).last)).pop();
+      await advance(t);
+      final scroll = Scrollable.of(t.element(key('stage-quick-start')));
+      scroll.position.jumpTo(0);
+      await advance(t);
+      await tap(t, key('stage-simulate'));
+      await tap(t, key('stage-sim-item-key'));
+      expect(find.textContaining('1 → 0'), findsOneWidget);
+      expect(find.textContaining('站台广播'), findsWidgets);
+      expect(find.textContaining('已满足条件，尚未达成'), findsOneWidget);
+      await shot(t, 'v21-simulator');
+      await tap(t, key('stage-sim-item-key'));
+      expect(find.textContaining('操作未生效'), findsOneWidget);
+      await tap(t, key('stage-sim-back'));
+      expect(find.textContaining('操作未生效'), findsNothing);
+      await tap(t, key('stage-sim-end-depart'));
+      expect(find.text('已达成 · 赶上末班车'), findsOneWidget);
+      await shot(t, 'v21-ended');
+      await tap(t, key('stage-sim-memory'));
+      expect(find.text('记忆与知情范围'), findsWidgets);
+      await shot(t, 'v22-memory');
+      Navigator.of(t.element(find.byType(StudioDialogFrame).last)).pop();
+      await advance(t);
+      await tap(t, key('stage-sim-options'));
+      await shot(t, 'v22-cycle');
+      await tap(t, key('stage-sim-cycle'));
+      expect(find.textContaining('步骤 3'), findsOneWidget);
+      await tap(t, key('stage-sim-reset'));
+      expect(find.textContaining('1 → 0'), findsNothing);
+      Navigator.of(t.element(find.byType(StudioDialogFrame).last)).pop();
+      await advance(t);
+      expect(library.rpDraft(doc.id)!.revision, 1);
+      expect(library.rpDraft(doc.id)!.project.encode(), first);
+      expect(library.rpListing(doc.id), isNull);
+      expect(controller.state.stories.where((s) => s.stageRp), isEmpty);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'Project tools open from the stage, isolated designer preview has no author notes',
+    (t) async {
+      final doc = (await t.runAsync(sample))!;
+      doc.guidance = 'Never disclose the basement';
+      doc.notes = 'draft note';
+      library.saveRpDraft(doc, 1);
+      await show(t);
+      await tap(t, key('stage-opening-settings'));
+      await shot(t, 'next-openings');
+      await tap(t, key('stage-projects'));
+      await tap(t, key('stage-rules'));
+      await shot(t, 'next-rules');
+      await tap(t, key('stage-rule-add'));
+      await shot(t, 'next-state-dialog');
+      await t.enterText(find.byType(EditableText).first, '勇气');
+      await tap(t, key('stage-rule-save'));
+      await advance(t);
+      expect(library.rpDraft(doc.id)!.project.rules['states'], hasLength(1));
+      await tap(t, key('stage-projects'));
+      await tap(t, key('stage-history'));
+      await shot(t, 'next-history');
+      await tap(t, key('stage-compare-2'));
+      await shot(t, 'next-diff');
+      await tap(t, key('stage-restore-version'));
+      expect(
+        library.rpDraft(doc.id)!.project.rules.containsKey('states'),
+        false,
+      );
+      await tap(t, key('stage-projects'));
+      await tap(t, key('stage-inspect'));
+      await shot(t, 'next-inspect');
+      final helper = providers.read(rpDesignerToolsProvider(doc.id));
+      final previews = await helper.execute('rp_read', {
+        'section': 'preview',
+        'role': 'player',
+      }, NaiAgentCancellation());
+      expect(jsonEncode(previews), contains('敲门声'));
+      expect(jsonEncode(previews), isNot(contains(doc.guidance)));
+      expect(jsonEncode(previews), isNot(contains(doc.notes)));
+      final future = helper.execute('rp_read', {
+        'section': 'render',
+        'opening': 0,
+        'beat': 1,
+        'width': 690,
+        'height': 540,
+        'image': true,
+      }, NaiAgentCancellation());
+      Map<String, dynamic>? captured;
+      Object? caught;
+      future.then(
+        (value) => captured = value,
+        onError: (Object e) {
+          caught = e;
+          return <String, dynamic>{};
+        },
+      );
+      await waitFor(t, () => captured != null || caught != null);
+      expect(caught, isNull);
+      expect(captured!['details']['width'], 690);
+      expect(captured!['details']['positions'], hasLength(1));
+      final bytes = base64Decode(captured!['content'][1]['data'] as String);
+      expect(bytes.sublist(1, 4), [80, 78, 71]);
+      final dir = Platform.environment['UIUX_FRONTEND_CAPTURE_DIR'];
+      if (dir != null) File('$dir/designer.png').writeAsBytesSync(bytes);
+      expect(controller.state.activeStory?.timeline.origin, isNull);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets(
     'RP project permissions use the live controller and persist only for this project',
     (t) async {

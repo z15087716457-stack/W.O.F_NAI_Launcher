@@ -1104,13 +1104,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
           ? AgentRunStatus.working
           : AgentRunStatus.idle,
       retryProgress: r?.retryProgress,
-      runLimit: r?.runLimitHit,
-      error: r?.runLimitHit != null
-          ? null
-          : r?.error ??
-                (r?.composer.interrupted == true
-                    ? l.naiAgent_interrupted
-                    : null),
+      error:
+          r?.error ??
+          (r?.composer.interrupted == true ? l.naiAgent_interrupted : null),
       notices: [
         if (r != null) ...[
           if (r.visionNotice != null) r.visionNotice!,
@@ -1250,14 +1246,6 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         }
         return _run(() => c.send(steer: steer));
       },
-      onContinue: () async {
-        try {
-          return await c.sendText(context.l10n.ag_continueMessage);
-        } catch (_) {
-          return false;
-        }
-      },
-      onAdjustLimit: () => _settings(anchor: 'agentMaxRequests'),
       onStop: () => _run(c.stop),
       onRetryNow: r == null ? null : (id) => _run(() => c.retryNow(r, id)),
       onPickImages: _pick,

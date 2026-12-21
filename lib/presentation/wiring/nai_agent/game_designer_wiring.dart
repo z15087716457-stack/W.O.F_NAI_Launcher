@@ -97,7 +97,6 @@ final gameDesignerControllerProvider =
                 .askExtensionUi(workspace.id, chat.id, params, token),
             executeDomainTool: designer.execute,
             domainToolNames: GameDesigner.tools,
-            maxRequestsPerRun: settings.maxRequestsPerRun,
             reasoningEffort: settings.reasoningEffort,
             nextSuggestion: false,
             autoCompactionEnabled: true,
@@ -121,7 +120,6 @@ final gameDesignerControllerProvider =
               inherited.modelSelectionKey: inherited.reasoningEffort,
             },
             'enterToSend': inherited.enterToSend,
-            'maxRequestsPerRun': inherited.maxRequestsPerRun,
             'nextSuggestion': false,
           });
         }

@@ -105,25 +105,15 @@ void main() {
     view.resetDevicePixelRatio();
   });
 
-  testWidgets('Continue uses localized standalone send and keeps the draft', (
+  testWidgets('terminal errors stay visible without consuming a draft', (
     tester,
   ) async {
     await tester.runAsync(() => c.saveComposer('unrelated draft'));
-    c.selected!.runLimitHit = 17;
-    c.selected!.error = 'stale error';
+    c.selected!.error = 'provider error';
     await h.pump(tester);
-    final panel = h.panel(tester);
-    expect(panel.data.runLimit, 17);
-    expect(panel.data.error, isNull);
-    expect(await panel.actions.onContinue(), true);
-    expect(c.calls, ['sendText:${currentL10n.ag_continueMessage}']);
+    expect(h.panel(tester).data.error, 'provider error');
     expect(c.selected!.composer.text, 'unrelated draft');
-    c.canSendText = false;
-    expect(await panel.actions.onContinue(), false);
-    c.failure = 'cannot send';
-    expect(await panel.actions.onContinue(), false);
     expect(c.calls, isNot(contains('send')));
-    expect(c.calls.where((s) => s.startsWith('edit:')), isEmpty);
   });
 
   testWidgets(
@@ -188,7 +178,7 @@ void main() {
     },
   );
 
-  testWidgets('Adjust limit opens Agent settings at agentMaxRequests', (
+  testWidgets('Agent settings links open at the requested field', (
     tester,
   ) async {
     await h.pump(tester);
@@ -216,12 +206,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    h.panel(tester).actions.onAdjustLimit();
+    h.panel(tester).actions.onOpenSettingAt('agent', 'agentEnterToSend');
     await tester.pumpAndSettle();
     expect(router.routeInformationProvider.value.uri.path, '/settings');
     expect(router.routeInformationProvider.value.uri.queryParameters, {
       'section': 'agent',
-      'anchor': 'agentMaxRequests',
+      'anchor': 'agentEnterToSend',
     });
     await tester.pumpWidget(const SizedBox());
   });

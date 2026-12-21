@@ -303,7 +303,6 @@ void main() {
         AgentToggleBadge.question,
         AgentToggleBadge.done,
         AgentToggleBadge.error,
-        AgentToggleBadge.runLimit,
         AgentToggleBadge.writing,
       ];
       await _pump(
@@ -336,7 +335,7 @@ void main() {
       expect(corner(pixels, 0), _surface, reason: 'running shows no badge');
       expect(corner(pixels, 2), _ok);
       expect(corner(pixels, 3), _error);
-      expect(corner(pixels, 4), _warn);
+      expect(corner(pixels, 4), _surface, reason: 'writing has no warning badge');
 
       await tester.pump(const Duration(milliseconds: 300));
       pixels = await _pixels(tester, 1);
@@ -347,7 +346,7 @@ void main() {
       var talked = false;
       for (var i = 0; i < 20 && !talked; i++) {
         await tester.pump(const Duration(milliseconds: 60));
-        final mouth = _at(await _pixels(tester, 1), center(5), 4, 7);
+        final mouth = _at(await _pixels(tester, 1), center(4), 4, 7);
         talked = mouth != (header ? _white : _blue);
       }
       expect(talked, isTrue, reason: 'writing opens the mouth');

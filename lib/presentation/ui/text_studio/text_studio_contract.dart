@@ -382,6 +382,8 @@ class TextStudioActions {
     this.onPreviewStageVisual,
     this.onClearStageVisual,
     this.onSwitchToWritingPi,
+    this.onRpAction,
+    this.onOpenJournal,
     this.onOpenGames,
     this.onOpenWorkshop,
   });
@@ -776,5 +778,6 @@ class TextStudioActions {
   final ValueChanged<TextStageVisualOp>? onPreviewStageVisual;
   final VoidCallback? onClearStageVisual;
   final VoidCallback? onSwitchToWritingPi;
-  final VoidCallback? onOpenGames, onOpenWorkshop;
+  final bool Function(String, String, int)? onRpAction;
+  final VoidCallback? onOpenJournal, onOpenGames, onOpenWorkshop;
 }

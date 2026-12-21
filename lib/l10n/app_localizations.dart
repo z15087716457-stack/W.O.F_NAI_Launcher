@@ -103,6 +103,1038 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @rpwSimInherit.
+  ///
+  /// In en, this message translates to:
+  /// **'Carry over allowed entries'**
+  String get rpwSimInherit;
+
+  /// No description provided for @rpwClearMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get rpwClearMemory;
+
+  /// No description provided for @rpwFaintMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Faint'**
+  String get rpwFaintMemory;
+
+  /// No description provided for @rpwForgotten.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgotten'**
+  String get rpwForgotten;
+
+  /// No description provided for @rpwProgressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocked before the first playthrough'**
+  String get rpwProgressHint;
+
+  /// No description provided for @rpwCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Next playthrough'**
+  String get rpwCycle;
+
+  /// No description provided for @rpwProgressTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulated collection'**
+  String get rpwProgressTest;
+
+  /// No description provided for @rpwRespectLocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Enforce player requirements'**
+  String get rpwRespectLocks;
+
+  /// No description provided for @rpwMemoryAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory and knowledge'**
+  String get rpwMemoryAudit;
+
+  /// No description provided for @rpwFacts.
+  ///
+  /// In en, this message translates to:
+  /// **'Objective history'**
+  String get rpwFacts;
+
+  /// No description provided for @rpwNpcMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Character memory'**
+  String get rpwNpcMemory;
+
+  /// No description provided for @rpwNextContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next GM context'**
+  String get rpwNextContext;
+
+  /// No description provided for @rpwStrictScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Require declared scene fields'**
+  String get rpwStrictScene;
+
+  /// No description provided for @rpwPlayerScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Player screen'**
+  String get rpwPlayerScreen;
+
+  /// No description provided for @rpwSkipMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'This clock ignores GM time changes'**
+  String get rpwSkipMinutes;
+
+  /// No description provided for @rpwSceneLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Undeclared local scene field'**
+  String get rpwSceneLocal;
+
+  /// No description provided for @rpwSimTryEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Try ending'**
+  String get rpwSimTryEnd;
+
+  /// No description provided for @rpwSimUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get rpwSimUse;
+
+  /// No description provided for @rpwSimElapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Elapsed minutes'**
+  String get rpwSimElapsed;
+
+  /// No description provided for @rpwSimDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Story day'**
+  String get rpwSimDay;
+
+  /// No description provided for @rpwSimAbandon.
+  ///
+  /// In en, this message translates to:
+  /// **'Abandoned'**
+  String get rpwSimAbandon;
+
+  /// No description provided for @rpwSimTrace.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution'**
+  String get rpwSimTrace;
+
+  /// No description provided for @rpwSimReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Component checks passed'**
+  String get rpwSimReady;
+
+  /// No description provided for @rpwSimIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs review'**
+  String get rpwSimIssue;
+
+  /// No description provided for @rpwSimWarn.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get rpwSimWarn;
+
+  /// No description provided for @rpwSimTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestion'**
+  String get rpwSimTip;
+
+  /// No description provided for @rpwSimLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Writes are disabled during pause and generation'**
+  String get rpwSimLock;
+
+  /// No description provided for @rpwSim.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule simulator'**
+  String get rpwSim;
+
+  /// No description provided for @rpwQuick.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with a story'**
+  String get rpwQuick;
+
+  /// No description provided for @rpwQuickIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with a playable line. Add cast, world and GM guidance as needed. Goals, clocks, stats and endings are optional.'**
+  String get rpwQuickIntro;
+
+  /// No description provided for @rpwQuickChoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Use dialogue and memory for relationships. Add goals for a finite story, items for verifiable clues, or a clock when time matters.'**
+  String get rpwQuickChoices;
+
+  /// No description provided for @rpwQuickRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Define a value once and link it to panels and items. Preview as the player, then simulate a successful and a blocked route.'**
+  String get rpwQuickRules;
+
+  /// No description provided for @rpwQuickOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Clocks, GM-created endings and carryover stay off until you enable them.'**
+  String get rpwQuickOff;
+
+  /// No description provided for @rpwSimHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses this opening and test values. Each step continues the previous one. No model calls or changes to drafts or saves.'**
+  String get rpwSimHint;
+
+  /// No description provided for @rpwSimTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate a turn'**
+  String get rpwSimTurn;
+
+  /// No description provided for @rpwSimReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate a GM update'**
+  String get rpwSimReply;
+
+  /// No description provided for @rpwSimComponent.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate component edit'**
+  String get rpwSimComponent;
+
+  /// No description provided for @rpwSimPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending GM decision. No item spent.'**
+  String get rpwSimPending;
+
+  /// No description provided for @rpwSimRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked. Previous state kept.'**
+  String get rpwSimRejected;
+
+  /// No description provided for @rpwSimEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'Eligible, not yet reached'**
+  String get rpwSimEligible;
+
+  /// No description provided for @rpwSimReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached'**
+  String get rpwSimReached;
+
+  /// No description provided for @rpwSimNoEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'No ending reached'**
+  String get rpwSimNoEnd;
+
+  /// No description provided for @rpwSimBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Conditions unmet'**
+  String get rpwSimBlocked;
+
+  /// No description provided for @rpwSimPhase.
+  ///
+  /// In en, this message translates to:
+  /// **'Test pause, generation and recovery'**
+  String get rpwSimPhase;
+
+  /// No description provided for @rpwSimEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Triggered events'**
+  String get rpwSimEvents;
+
+  /// No description provided for @rpwSimAward.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocked this step'**
+  String get rpwSimAward;
+
+  /// No description provided for @rpwSimStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Step'**
+  String get rpwSimStep;
+
+  /// No description provided for @rpwSimRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo last step'**
+  String get rpwSimRemove;
+
+  /// No description provided for @rpwAchievement.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievement'**
+  String get rpwAchievement;
+
+  /// No description provided for @rpwMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get rpwMusic;
+
+  /// No description provided for @rpwGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustrations'**
+  String get rpwGallery;
+
+  /// No description provided for @rpwCodex.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters'**
+  String get rpwCodex;
+
+  /// No description provided for @rpwPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene replay'**
+  String get rpwPlayback;
+
+  /// No description provided for @rpwSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Secrets'**
+  String get rpwSecret;
+
+  /// No description provided for @rpwBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Titles'**
+  String get rpwBadge;
+
+  /// No description provided for @rpwEmbedded.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded media'**
+  String get rpwEmbedded;
+
+  /// No description provided for @rpwDependencies.
+  ///
+  /// In en, this message translates to:
+  /// **'Component references'**
+  String get rpwDependencies;
+
+  /// No description provided for @rpwMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing reference or invalid media'**
+  String get rpwMissing;
+
+  /// No description provided for @rpwReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get rpwReview;
+
+  /// No description provided for @rpwUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'No direct script reference'**
+  String get rpwUnused;
+
+  /// No description provided for @rpwDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated references'**
+  String get rpwDuplicate;
+
+  /// No description provided for @rpwLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local preview only. Progress stays unchanged.'**
+  String get rpwLocal;
+
+  /// No description provided for @rpwReal.
+  ///
+  /// In en, this message translates to:
+  /// **'Wall clock (includes offline time)'**
+  String get rpwReal;
+
+  /// No description provided for @rpwSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get rpwSchedule;
+
+  /// No description provided for @rpwDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat daily'**
+  String get rpwDaily;
+
+  /// No description provided for @rpwOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'Delay in minutes'**
+  String get rpwOffset;
+
+  /// No description provided for @rpwCooldown.
+  ///
+  /// In en, this message translates to:
+  /// **'Cooldown in minutes'**
+  String get rpwCooldown;
+
+  /// No description provided for @rpwNarrate.
+  ///
+  /// In en, this message translates to:
+  /// **'Let GM decide'**
+  String get rpwNarrate;
+
+  /// No description provided for @rpwEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Conditional effects'**
+  String get rpwEffect;
+
+  /// No description provided for @rpwEndingScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing scene'**
+  String get rpwEndingScene;
+
+  /// No description provided for @rpwEndingMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Play only the authored ending'**
+  String get rpwEndingMode;
+
+  /// No description provided for @rpwAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Match any condition'**
+  String get rpwAny;
+
+  /// No description provided for @rpwHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked hint'**
+  String get rpwHint;
+
+  /// No description provided for @rpwInvisible.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide until unlocked'**
+  String get rpwInvisible;
+
+  /// No description provided for @rpwMin.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum'**
+  String get rpwMin;
+
+  /// No description provided for @rpwMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum'**
+  String get rpwMax;
+
+  /// No description provided for @rpwHotspot.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on stage'**
+  String get rpwHotspot;
+
+  /// No description provided for @rpwCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'No local errors detected'**
+  String get rpwCheck;
+
+  /// No description provided for @rpwCueAnchor.
+  ///
+  /// In en, this message translates to:
+  /// **'Text anchor not found'**
+  String get rpwCueAnchor;
+
+  /// No description provided for @rpwPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter story'**
+  String get rpwPlay;
+
+  /// No description provided for @rpwRestoreSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore selected fields'**
+  String get rpwRestoreSection;
+
+  /// No description provided for @rpwNoPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Project settings only. No model request.'**
+  String get rpwNoPreview;
+
+  /// No description provided for @rpwCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Required endings'**
+  String get rpwCount;
+
+  /// No description provided for @rpwCondition.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger conditions'**
+  String get rpwCondition;
+
+  /// No description provided for @rpwMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Show recap on return'**
+  String get rpwMark;
+
+  /// No description provided for @rpwClaim.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get rpwClaim;
+
+  /// No description provided for @rpwStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Rendered stage'**
+  String get rpwStage;
+
+  /// No description provided for @rpwPreviewTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test component'**
+  String get rpwPreviewTest;
+
+  /// No description provided for @rpwTestStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Click an element (CSS selector)'**
+  String get rpwTestStep;
+
+  /// No description provided for @rpwOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening settings'**
+  String get rpwOpening;
+
+  /// No description provided for @rpwChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a starting point'**
+  String get rpwChoose;
+
+  /// No description provided for @rpwRandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Random opening'**
+  String get rpwRandom;
+
+  /// No description provided for @rpwLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get rpwLocked;
+
+  /// No description provided for @rpwPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'GM only'**
+  String get rpwPrivate;
+
+  /// No description provided for @rpwPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get rpwPublic;
+
+  /// No description provided for @rpwDiscover.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal on discovery'**
+  String get rpwDiscover;
+
+  /// No description provided for @rpwKnowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial knowledge and limits'**
+  String get rpwKnowledge;
+
+  /// No description provided for @rpwName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name only'**
+  String get rpwName;
+
+  /// No description provided for @rpwFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom persona'**
+  String get rpwFree;
+
+  /// No description provided for @rpwRoles.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a character'**
+  String get rpwRoles;
+
+  /// No description provided for @rpwCarry.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose source save'**
+  String get rpwCarry;
+
+  /// No description provided for @rpwInherit.
+  ///
+  /// In en, this message translates to:
+  /// **'Use project settings'**
+  String get rpwInherit;
+
+  /// No description provided for @rpwStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Story direction'**
+  String get rpwStory;
+
+  /// No description provided for @rpwGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal'**
+  String get rpwGoal;
+
+  /// No description provided for @rpwEnding.
+  ///
+  /// In en, this message translates to:
+  /// **'Ending'**
+  String get rpwEnding;
+
+  /// No description provided for @rpwCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow original GM endings'**
+  String get rpwCustom;
+
+  /// No description provided for @rpwAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Epilogue'**
+  String get rpwAfter;
+
+  /// No description provided for @rpwContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue freely'**
+  String get rpwContinue;
+
+  /// No description provided for @rpwChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Next chapter'**
+  String get rpwChapter;
+
+  /// No description provided for @rpwTime.
+  ///
+  /// In en, this message translates to:
+  /// **'World time'**
+  String get rpwTime;
+
+  /// No description provided for @rpwTurns.
+  ///
+  /// In en, this message translates to:
+  /// **'Per turn'**
+  String get rpwTurns;
+
+  /// No description provided for @rpwMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get rpwMinutes;
+
+  /// No description provided for @rpwEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'World event'**
+  String get rpwEvent;
+
+  /// No description provided for @rpwAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Local action'**
+  String get rpwAction;
+
+  /// No description provided for @rpwConditions.
+  ///
+  /// In en, this message translates to:
+  /// **'Requirements'**
+  String get rpwConditions;
+
+  /// No description provided for @rpwState.
+  ///
+  /// In en, this message translates to:
+  /// **'Game state'**
+  String get rpwState;
+
+  /// No description provided for @rpwData.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared data'**
+  String get rpwData;
+
+  /// No description provided for @rpwBindings.
+  ///
+  /// In en, this message translates to:
+  /// **'Component bindings'**
+  String get rpwBindings;
+
+  /// No description provided for @rpwValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial value'**
+  String get rpwValue;
+
+  /// No description provided for @rpwType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get rpwType;
+
+  /// No description provided for @rpwOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can change it'**
+  String get rpwOwner;
+
+  /// No description provided for @rpwBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get rpwBoth;
+
+  /// No description provided for @rpwComp.
+  ///
+  /// In en, this message translates to:
+  /// **'Components only'**
+  String get rpwComp;
+
+  /// No description provided for @rpwOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed values, comma separated'**
+  String get rpwOptions;
+
+  /// No description provided for @rpwNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Number'**
+  String get rpwNumber;
+
+  /// No description provided for @rpwBool.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get rpwBool;
+
+  /// No description provided for @rpwText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get rpwText;
+
+  /// No description provided for @rpwEnum.
+  ///
+  /// In en, this message translates to:
+  /// **'Choice'**
+  String get rpwEnum;
+
+  /// No description provided for @rpwList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get rpwList;
+
+  /// No description provided for @rpwItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item count'**
+  String get rpwItem;
+
+  /// No description provided for @rpwPerformance.
+  ///
+  /// In en, this message translates to:
+  /// **'Direction intensity'**
+  String get rpwPerformance;
+
+  /// No description provided for @rpwSubtle.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimal'**
+  String get rpwSubtle;
+
+  /// No description provided for @rpwNatural.
+  ///
+  /// In en, this message translates to:
+  /// **'Natural'**
+  String get rpwNatural;
+
+  /// No description provided for @rpwRich.
+  ///
+  /// In en, this message translates to:
+  /// **'Rich'**
+  String get rpwRich;
+
+  /// No description provided for @rpwDramatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Dramatic'**
+  String get rpwDramatic;
+
+  /// No description provided for @rpwJournal.
+  ///
+  /// In en, this message translates to:
+  /// **'Story journal'**
+  String get rpwJournal;
+
+  /// No description provided for @rpwRemember.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the GM to remember'**
+  String get rpwRemember;
+
+  /// No description provided for @rpwRecap.
+  ///
+  /// In en, this message translates to:
+  /// **'Previously'**
+  String get rpwRecap;
+
+  /// No description provided for @rpwCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks'**
+  String get rpwCollections;
+
+  /// No description provided for @rpwDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced settings'**
+  String get rpwDetails;
+
+  /// No description provided for @rpwConditionsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a variable. Leave empty for no restriction.'**
+  String get rpwConditionsHelp;
+
+  /// No description provided for @rpwMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage cues'**
+  String get rpwMoreActions;
+
+  /// No description provided for @rpwReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get rpwReset;
+
+  /// No description provided for @rpwFix.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin current appearance'**
+  String get rpwFix;
+
+  /// No description provided for @rpwWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause (ms)'**
+  String get rpwWait;
+
+  /// No description provided for @rpwBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get rpwBefore;
+
+  /// No description provided for @rpwAfterLine.
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get rpwAfterLine;
+
+  /// No description provided for @rpwAnchor.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger before text'**
+  String get rpwAnchor;
+
+  /// No description provided for @rpwPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Local preview'**
+  String get rpwPreview;
+
+  /// No description provided for @rpwScenario.
+  ///
+  /// In en, this message translates to:
+  /// **'Test scenario'**
+  String get rpwScenario;
+
+  /// No description provided for @rpwPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Player view'**
+  String get rpwPlayer;
+
+  /// No description provided for @rpwNpc.
+  ///
+  /// In en, this message translates to:
+  /// **'Character view'**
+  String get rpwNpc;
+
+  /// No description provided for @rpwScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Current scene'**
+  String get rpwScene;
+
+  /// No description provided for @rpwInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate player input'**
+  String get rpwInput;
+
+  /// No description provided for @rpwSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get rpwSource;
+
+  /// No description provided for @rpwCriteria.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic when eligible'**
+  String get rpwCriteria;
+
+  /// No description provided for @rpwNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries yet'**
+  String get rpwNothing;
+
+  /// No description provided for @rpwUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock requirements'**
+  String get rpwUnlock;
+
+  /// No description provided for @rpwOneTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger once'**
+  String get rpwOneTime;
+
+  /// No description provided for @rpwChapterNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution guidance'**
+  String get rpwChapterNote;
+
+  /// No description provided for @rpwHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Version history'**
+  String get rpwHistory;
+
+  /// No description provided for @rpwRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore version'**
+  String get rpwRestore;
+
+  /// No description provided for @rpwRestorePart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore selection'**
+  String get rpwRestorePart;
+
+  /// No description provided for @rpwInspect.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect & preview'**
+  String get rpwInspect;
+
+  /// No description provided for @rpwRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Story & gameplay'**
+  String get rpwRules;
+
+  /// No description provided for @rpwAssets.
+  ///
+  /// In en, this message translates to:
+  /// **'Project assets'**
+  String get rpwAssets;
+
+  /// No description provided for @rpwReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace file'**
+  String get rpwReplace;
+
+  /// No description provided for @rpwMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get rpwMore;
+
+  /// No description provided for @rpwFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Search names or references'**
+  String get rpwFind;
+
+  /// No description provided for @rpwDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes from current draft'**
+  String get rpwDifferent;
+
+  /// No description provided for @rpwTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo task'**
+  String get rpwTask;
+
+  /// No description provided for @rpwHistoryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved changes are recorded automatically. Restoring creates a new version.'**
+  String get rpwHistoryHelp;
+
   /// No description provided for @stageRpVignette.
   ///
   /// In en, this message translates to:
@@ -37002,24 +38034,6 @@ abstract class AppLocalizations {
   /// **'When off, Ctrl+Enter sends and Enter adds a line'**
   String get set_agEnterSub;
 
-  /// No description provided for @set_agMax.
-  ///
-  /// In en, this message translates to:
-  /// **'Max requests per task'**
-  String get set_agMax;
-
-  /// No description provided for @set_agMaxSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Stops runaway loops'**
-  String get set_agMaxSub;
-
-  /// No description provided for @set_agTimesUnit.
-  ///
-  /// In en, this message translates to:
-  /// **'req'**
-  String get set_agTimesUnit;
-
   /// No description provided for @set_agInstr.
   ///
   /// In en, this message translates to:
@@ -40199,36 +41213,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Asked you'**
   String get ag_kindAsk;
-
-  /// No description provided for @ag_limitTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Reached the per-task step limit ({count} steps)'**
-  String ag_limitTitle(int count);
-
-  /// No description provided for @ag_limitBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Progress is saved. Press Continue to pick up where it left off. You can change the limit in Settings.'**
-  String get ag_limitBody;
-
-  /// No description provided for @ag_limitContinue.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue'**
-  String get ag_limitContinue;
-
-  /// No description provided for @ag_limitAdjust.
-  ///
-  /// In en, this message translates to:
-  /// **'Adjust limit'**
-  String get ag_limitAdjust;
-
-  /// No description provided for @ag_continueMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue'**
-  String get ag_continueMessage;
 
   /// No description provided for @ag_diffExpand.
   ///

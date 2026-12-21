@@ -846,7 +846,6 @@ class NaiAgentManagement {
                 'enterToSend',
                 'cacheWarming',
                 'nextSuggestion',
-                'maxRequestsPerRun',
                 'permissionMode',
                 'reasoningEfforts',
               ];
@@ -905,7 +904,6 @@ class NaiAgentManagement {
                 'idle',
               }.contains(value),
               'enterToSend' || 'nextSuggestion' => value is bool,
-              'maxRequestsPerRun' => value is int && value >= 1 && value <= 200,
               'reasoningEfforts' =>
                 value is Map &&
                     value.entries.every(

@@ -1351,7 +1351,6 @@ void main() {
         List<AgentBlock> blocks, {
         bool live = false,
         AgentRunStatus? status,
-        int? limit,
       }) {
         final b = _copy(
           AgentFixture.view(AgentScene.compose),
@@ -1380,7 +1379,6 @@ void main() {
           mentions: b.mentions,
           skills: b.skills,
           status: status ?? b.status,
-          runLimit: limit,
         );
       }
 
@@ -1515,21 +1513,13 @@ void main() {
         );
       });
 
-      testWidgets('步数上限：灰卡，继续发新消息，调整上限去设置', (tester) async {
-        final rec = await pumpAgent(
+      testWidgets('对话不再显示单次任务上限卡', (tester) async {
+        await pumpAgent(
           tester,
-          data: withReply([AgentTextBlock('做到一半', at: at(1))], limit: 32),
+          data: withReply([AgentTextBlock('接着做', at: at(1))]),
         );
-        expect(find.byKey(const Key('agent-limit')), findsOneWidget);
-        expect(find.byKey(const Key('agent-error')), findsNothing);
-        expect(find.text('已达到单次任务步数上限（32 步）'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('agent-limit-continue')));
-        await tester.pump();
-        expect(rec.names, contains('continue'));
-        expect(rec.names, isNot(contains('regenerate')));
-        await tester.tap(find.byKey(const Key('agent-limit-adjust')));
-        await tester.pump();
-        expect(rec.names, contains('adjustLimit'));
+        expect(find.byKey(const Key('agent-limit')), findsNothing);
+        expect(find.text('接着做'), findsOneWidget);
       });
     });
 
@@ -1595,8 +1585,6 @@ void main() {
         onSearchChats: base.onSearchChats,
         onImageAction: base.onImageAction,
         onSilenceBypass: base.onSilenceBypass,
-        onContinue: base.onContinue,
-        onAdjustLimit: base.onAdjustLimit,
         onOpenSettingAt: base.onOpenSettingAt,
       );
       await pumpAgent(tester, actions: failing);

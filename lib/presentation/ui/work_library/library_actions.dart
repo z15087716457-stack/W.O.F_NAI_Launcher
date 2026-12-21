@@ -54,6 +54,7 @@ class LibraryActions {
     required this.chapterText,
     required this.remember,
     required this.bookmark,
+    this.onCollection,
     required this.onSource,
     required this.onPlay,
     required this.hosted,
@@ -98,6 +99,7 @@ class LibraryActions {
   final String Function(LibraryWork, String) chapterText;
   final void Function(LibraryWork, ReadingPlace) remember;
   final void Function(LibraryWork, String, double?) bookmark;
+  final void Function(LibraryWork)? onCollection;
   final void Function(LibraryWork) onSource, onPlay;
   final void Function() onArchives, onCreate;
 }

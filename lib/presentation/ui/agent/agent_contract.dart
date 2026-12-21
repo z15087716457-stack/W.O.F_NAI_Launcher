@@ -55,7 +55,6 @@ class AgentViewData {
     this.revision = 0,
     this.quick,
     this.bypassWarned = false,
-    this.runLimit,
     this.history = const [],
     this.historyIndex = const [],
     this.historyVersion,
@@ -69,6 +68,7 @@ class AgentViewData {
     this.externalConnected = false,
     this.externalNotice,
     this.projectBound = false,
+    this.permissionLocked = false,
     this.concealReplies = false,
     this.welcomeTitle,
     this.welcomeSubtitle,
@@ -123,6 +123,7 @@ class AgentViewData {
 
   /// 可选欢迎页主/副标题覆写（文本 Agent 等非生图场景使用；null = 默认生图 Agent 文案）。
   final bool projectBound;
+  final bool permissionLocked;
   final bool concealReplies;
   final String? welcomeTitle;
   final String? welcomeSubtitle;
@@ -155,9 +156,6 @@ class AgentViewData {
   /// 用户已勾过「不再提醒」：切到完全权限时不再弹风险确认。
   final bool bypassWarned;
 
-  /// 上一次运行因「单次任务最多请求」停下时的上限值；非 null 时对话末尾显示
-  /// 步数上限卡（继续 / 调整上限），不再把它当错误显示。发出新消息后清掉。
-  final int? runLimit;
   final List<AgentHistoryEntry> history;
   final List<AgentHistoryEntry> historyIndex;
   final String? historyVersion;
@@ -1556,8 +1554,6 @@ class AgentActions {
     required this.onSearchChats,
     required this.onImageAction,
     required this.onSilenceBypass,
-    required this.onContinue,
-    required this.onAdjustLimit,
     required this.onOpenSettingAt,
     this.onPromptSetAction,
     this.onSelectSlashCommand,
@@ -1709,13 +1705,6 @@ class AgentActions {
 
   /// 完全权限风险提示勾了「不再提醒」。
   final Future<bool> Function() onSilenceBypass;
-
-  /// 步数上限卡的「继续」：以用户身份发一条「继续」，接着原来的进度做
-  /// （不是重新回答）；输入框里的草稿保持不动。
-  final Future<bool> Function() onContinue;
-
-  /// 步数上限卡的「调整上限」：打开设置并定位到「单次任务最多请求」。
-  final VoidCallback onAdjustLimit;
 
   /// 设置改动卡的「去设置」：打开设置某一页并高亮那一行。
   final void Function(String section, String anchor) onOpenSettingAt;

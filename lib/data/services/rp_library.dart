@@ -46,17 +46,31 @@ extension RpLibrary on WorkLibraryService {
   }
 
   /// Compare and swap. Never replace a draft saved by a different window.
-  int? saveRpDraft(RpProject doc, int expected,{String origin='author', String reason='', String task='', String? initial}) => _transaction(() {
+  int? saveRpDraft(
+    RpProject doc,
+    int expected, {
+    String origin = 'author',
+    String reason = '',
+    String task = '',
+    String? initial,
+  }) => _transaction(() {
     final row = _db.select('SELECT revision,content FROM rp_draft WHERE id=?', [
       doc.id,
     ]).singleOrNull;
     if ((row?['revision'] ?? 0) != expected) return null;
     final text = doc.encode();
     if (row?['content'] == text) return expected;
-    final original=row?['content'] as String? ?? initial;
-    if(original!=null){
-      _db.execute('INSERT INTO rp_history VALUES(?,?,?,?,?,?,?)',[
-        doc.id,expected,DateTime.now().millisecondsSinceEpoch,origin,reason,task,original,
+    RpProject.decode(text); // Keep every autosave and restore point readable.
+    final original = row?['content'] as String? ?? initial;
+    if (original != null) {
+      _db.execute('INSERT INTO rp_history VALUES(?,?,?,?,?,?,?)', [
+        doc.id,
+        expected,
+        DateTime.now().millisecondsSinceEpoch,
+        origin,
+        reason,
+        task,
+        original,
       ]);
     }
     _db.execute(
@@ -72,24 +86,85 @@ extension RpLibrary on WorkLibraryService {
     return expected + 1;
   });
 
-  List<RpRevision> rpHistory(String id,{int? before, int limit=80})=>[
-    for(final r in _db.select('SELECT revision,created,origin,reason,task FROM rp_history WHERE project=? AND revision < ? ORDER BY revision DESC LIMIT ?',[id,before??0x7fffffff,limit]))
-    RpRevision(r['revision'] as int,DateTime.fromMillisecondsSinceEpoch(r['created'] as int),r['origin'] as String,r['reason'] as String,r['task'] as String)
+  List<RpRevision> rpHistory(String id, {int? before, int limit = 80}) => [
+    for (final r in _db.select(
+      'SELECT revision,created,origin,reason,task FROM rp_history WHERE project=? AND revision < ? ORDER BY revision DESC LIMIT ?',
+      [id, before ?? 0x7fffffff, limit],
+    ))
+      RpRevision(
+        r['revision'] as int,
+        DateTime.fromMillisecondsSinceEpoch(r['created'] as int),
+        r['origin'] as String,
+        r['reason'] as String,
+        r['task'] as String,
+      ),
   ];
 
-  RpProject? rpPast(String id,int revision){
-    final r=_db.select('SELECT content FROM rp_history WHERE project=? AND revision=?',[id,revision]).singleOrNull;
-    if(r==null)return null;
-    final d=RpProject.decode(r['content'] as String);
-    if(d.id!=id)throw const FormatException('RP id');
+  RpProject? rpPast(String id, int revision) {
+    final r = _db.select(
+      'SELECT content FROM rp_history WHERE project=? AND revision=?',
+      [id, revision],
+    ).singleOrNull;
+    if (r == null) return null;
+    final d = RpProject.decode(r['content'] as String);
+    if (d.id != id) throw const FormatException('RP id');
     return d;
   }
 
-  Set<String> rpAwards(String work)=>{for(final r in _db.select('SELECT kind,item FROM rp_award WHERE work=?',[work])) "${r['kind']}:${r['item']}"};
+  void rpProgress(TextStory story) {
+    final origin = story.timeline.origin;
+    if (origin == null ||
+        !story.stageRp ||
+        origin.work.startsWith('rp_trial_') ||
+        story.blocks.isEmpty) {
+      return;
+    }
+    final edge = TextWorldline.key(story.blocks.last);
+    final run = story.rp;
+    final ending = run.ending;
+    _transaction(() {
+      if (ending['id'] is String && ending['custom'] != true) {
+        rememberRp(
+          origin.work,
+          'ending',
+          ending['id'] as String,
+          story.id,
+          edge,
+        );
+      }
+      for (final a in run.earnedAwards) {
+        rememberRp(origin.work, 'award', a['id'] as String, story.id, edge);
+      }
+    });
+  }
 
-  void rememberRp(String work,String kind,String item,String story,String edge){
-    if(work.startsWith('rp_trial_')||item.isEmpty||!work.startsWith('rp_')) return;
-    _db.execute('INSERT OR IGNORE INTO rp_award VALUES(?,?,?,?,?,?)',[work,kind,item,DateTime.now().millisecondsSinceEpoch,story,edge]);
+  Set<String> rpAwards(String work) => {
+    for (final r in _db.select('SELECT kind,item FROM rp_award WHERE work=?', [
+      work,
+    ]))
+      "${r['kind']}:${r['item']}",
+  };
+
+  void rememberRp(
+    String work,
+    String kind,
+    String item,
+    String story,
+    String edge,
+  ) {
+    if (work.startsWith('rp_trial_') ||
+        item.isEmpty ||
+        !work.startsWith('rp_')) {
+      return;
+    }
+    _db.execute('INSERT OR IGNORE INTO rp_award VALUES(?,?,?,?,?,?)', [
+      work,
+      kind,
+      item,
+      DateTime.now().millisecondsSinceEpoch,
+      story,
+      edge,
+    ]);
   }
 
   LibraryWork? rpListing(String project) =>
@@ -152,6 +227,14 @@ extension RpLibrary on WorkLibraryService {
       ...doc.images,
       ...audioNames,
       if (doc.cover.isNotEmpty) doc.cover,
+      for (final o in doc.openings)
+        if (o.options['cover'] is String && o.options['cover'] != '')
+          o.options['cover'] as String,
+      for (final e in [
+        ...rpRows(doc.rules['endings']),
+        ...rpRows(doc.rules['awards']),
+      ])
+        if (e['cover'] is String && e['cover'] != '') e['cover'] as String,
     }) {
       final src = rpMedia(file);
       final name =
@@ -186,7 +269,18 @@ extension RpLibrary on WorkLibraryService {
           rp.openings.any((o) => o.lines.every((l) => l.text.trim().isEmpty))) {
         throw const FormatException('RP opening');
       }
-      await verifyRpMedia(rp);
+      final errors = rpDiagnostics(rp).where((e) => e['severity'] == 'error');
+      if (errors.isNotEmpty) throw FormatException(errors.first.toString());
+      for (final i in rp.openings.asMap().keys) {
+        final active = rp.resolveOpening(i);
+        RpRun.start(
+          active.rules,
+          active.panels,
+          active.deck,
+          initial: rpMap(active.openings[i].options['initial']),
+        );
+        await verifyRpMedia(active);
+      }
       final content = rp.encode(edition: true);
       return _transaction(() {
         final match = _db.select(
@@ -250,75 +344,108 @@ extension RpSessionSetup on WorkLibraryService {
     int? opening,
   }) async {
     if (model.isOfficialNai) throw ArgumentError('Pi');
-    final doc = RpProject.decode(source.encode(edition: true));
+    final active = opening ?? source.defaultOpening;
+    final doc = source.resolveOpening(active);
     final id = 'story_${rpId()}';
     await verifyRpMedia(doc, storage: storage, storyId: id);
-    final now = DateTime.now();
-    final text = TextStudioMacroExpander(
-      userName: doc.player.isEmpty ? 'you' : doc.player.split('\n').first,
-      charName: doc.actors.firstOrNull?.name ?? doc.title,
-    ).expand(doc.script(opening: opening));
-    final snap = doc.visual(text);
-    final deck = doc.deck.isVisible ? doc.deck : null;
-    final amb = TextNarrativeStageParser.extractFinalAmbSnapshot(text);
-    final music = TextNarrativeStageParser.extractFinalBgm(text);
-    final player = doc.player.trim().split('\n');
-    final playerId = player.first.isEmpty ? null : 'game@$id/player';
-    final story = TextStory(
-      id: id,
-      mode: TextStoryMode.adventure,
-      engine: TextStoryEngine.thirdParty,
-      title: doc.title,
-      modelId: model.modelId,
-      providerId: model.providerId,
-      memory: doc.memory,
-      rpGuidance: doc.guidance,
-      personaId: playerId,
-      characterName: doc.actors.firstOrNull?.name ?? '',
-      timeline: TextWorldline(origin: origin),
-      stageEntities: doc.actors.where((a) => a.hasAnyAssets).toList(),
-      stageBackdrops: doc.backgrounds,
-      customAudioEntries: doc.audio,
-      boardCards: doc.panels,
-      initialActionDeck: deck,
-      actionDeck: deck,
-      stageState: TextStoryStageState(
-        bgFx: TextStageBgFx.fromName(doc.atmosphere),
-        visualStage: snap,
-        ambLayers: amb,
-        activeBgm: music,
-      ),
-      blocks: [
-        TextStoryBlock(
-          id: 'blk_${rpId()}',
-          source: TextBlockSource.prompt,
-          branches: [text],
-          stageVisualSnapshotAfter: snap,
-          deckSnapshotAfter: deck,
-          bgmSnapshotAfter: music,
-          soundscapeSnapshotAfter: amb,
-          createdAt: now,
-        ),
-      ],
-      createdAt: now,
-      updatedAt: now,
-    );
-    final lore = <TextLorebookEntry>[
-      if (playerId != null)
-        TextLorebookEntry(
-          id: playerId,
-          storyId: id,
-          name: player.first,
-          keys: const [],
-          content: player.skip(1).join('\n'),
-          enabled: false,
-        ),
-      for (final entry in doc.lore)
-        entry.copyWith(id: 'rp_${rpId()}', storyId: id, clearGroupId: true),
-    ];
-    return (
-      story: story.copyWith(timeline: story.timeline.capture(story, lore)),
-      lore: lore,
+    return buildRpSession(
+      doc,
+      active,
+      origin,
+      id,
+      model.providerId,
+      model.modelId,
     );
   }
+}
+
+RpSession buildRpSession(
+  RpProject doc,
+  int opening,
+  StoryEdition origin,
+  String id,
+  String? provider,
+  String model, {
+  RpMap overrides = const {},
+}) {
+  final entry = doc.openings[opening];
+  final now = DateTime.now();
+  final text = TextStudioMacroExpander(
+    userName: doc.player.isEmpty ? 'you' : doc.player.split('\n').first,
+    charName: doc.actors.firstOrNull?.name ?? doc.title,
+  ).expand(doc.script(opening: opening));
+  final snap = doc.visual(text);
+  final deck = doc.deck.isVisible ? doc.deck : null;
+  final amb = TextNarrativeStageParser.extractFinalAmbSnapshot(text);
+  final music = TextNarrativeStageParser.extractFinalBgm(text);
+  final player = doc.player.trim().split('\n');
+  final playerId = player.first.isEmpty ? null : 'game@$id/player';
+  final baseStory = TextStory(
+    id: id,
+    mode: TextStoryMode.adventure,
+    engine: TextStoryEngine.thirdParty,
+    title: doc.title,
+    modelId: model,
+    providerId: provider,
+    memory: doc.memory,
+    rpGuidance: doc.guidance,
+    personaId: playerId,
+    characterName: doc.actors.firstOrNull?.name ?? '',
+    timeline: TextWorldline(origin: origin),
+    stageEntities: doc.actors.where((a) => a.hasAnyAssets).toList(),
+    stageBackdrops: doc.backgrounds,
+    customAudioEntries: doc.audio,
+    boardCards: doc.panels,
+    initialActionDeck: deck,
+    actionDeck: deck,
+    stageState: TextStoryStageState(
+      bgFx: TextStageBgFx.fromName(doc.atmosphere),
+      visualStage: snap,
+      ambLayers: amb,
+      activeBgm: music,
+    ),
+    blocks: [
+      TextStoryBlock(
+        id: 'blk_${rpId()}',
+        source: TextBlockSource.prompt,
+        branches: [text],
+        stageVisualSnapshotAfter: snap,
+        deckSnapshotAfter: deck,
+        bgmSnapshotAfter: music,
+        soundscapeSnapshotAfter: amb,
+        createdAt: now,
+      ),
+    ],
+    createdAt: now,
+    updatedAt: now,
+  );
+  final run = RpRun.start(
+    doc.compiledRules,
+    doc.panels,
+    deck,
+    opening: entry.id,
+    initial: {...rpMap(entry.options['initial']), ...overrides},
+  );
+  final story = run
+      .withData({
+        if (entry.options['source'] != null) 'source': entry.options['source'],
+      })
+      .project(baseStory);
+  final lore = <TextLorebookEntry>[
+    if (playerId != null)
+      TextLorebookEntry(
+        id: playerId,
+        storyId: id,
+        name: player.first,
+        keys: const [],
+        content: player.skip(1).join('\n'),
+        enabled: false,
+      ),
+    for (final entry in doc.lore)
+      entry.copyWith(id: 'rp_${rpId()}', storyId: id, clearGroupId: true),
+  ];
+  return (
+    story: story.copyWith(timeline: story.timeline.capture(story, lore)),
+    lore: lore,
+  );
 }

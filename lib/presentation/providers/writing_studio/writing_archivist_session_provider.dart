@@ -148,6 +148,35 @@ class WritingArchivistSessionController extends ChangeNotifier {
   String get modelId => _modelId;
   String? get reasoningEffort => _reasoningEffort;
 
+  AgentWorkspaceStore? _panelStore;
+  AgentSettings panelPermission = const AgentSettings();
+  Future<bool> updatePanelPermission({String? mode, bool? warned}) async {
+    final store = _panelStore;
+    final rt = _runtime;
+    if (_disposed || store == null || rt == null || rt.starting) return false;
+    final saved = await store.patchSettings({
+      if (mode != null) 'permissionMode': mode,
+      if (warned != null) 'bypassWarned': warned,
+    });
+    if (_disposed || rt != _runtime || store != _panelStore) return false;
+    panelPermission = saved;
+    if (mode != null) {
+      final client = rt.client;
+      if (client != null && !client.isClosed) {
+        try {
+          await client.setPermissionMode(saved.permissionMode);
+          if (saved.permissionMode == 'readonly' && rt.running) await stop();
+        } on Object {
+          await client.close();
+          _notifyNow();
+          rethrow;
+        }
+      }
+    }
+    _notifyNow();
+    return true;
+  }
+
   void _notifyNow() {
     _streamNotifyTimer?.cancel();
     _streamNotifyTimer = null;
@@ -199,6 +228,14 @@ class WritingArchivistSessionController extends ChangeNotifier {
     await _closeClientOnly();
     if (_disposed || gen != _openingGeneration) return;
 
+    final panelStore = _textAgentStore.panelScope(
+      'archivist',
+      nextTarget.projectId,
+    );
+    final panelSettings = await panelStore.readSettings();
+    if (_disposed || gen != _openingGeneration) return;
+    _panelStore = panelStore;
+    panelPermission = panelSettings;
     _target = nextTarget;
     _providerId = resolvedModel.$1;
     _modelId = resolvedModel.$2;
@@ -683,7 +720,10 @@ class WritingArchivistSessionController extends ChangeNotifier {
       throw StateError('写作项目已不存在。');
     }
 
-    final readOnly = tgt.isReadOnlyAudit || project.agentReadOnly;
+    final readOnly =
+        tgt.isReadOnlyAudit ||
+        project.agentReadOnly ||
+        panelPermission.permissionMode == 'readonly';
     final configKey =
         '${tgt.projectId}:${tgt.world}:${tgt.auditSessionId ?? ''}:$readOnly:$_providerId:$_modelId:${_reasoningEffort ?? ''}';
     if (rt.client != null &&
@@ -730,9 +770,8 @@ class WritingArchivistSessionController extends ChangeNotifier {
         sessionDirectory: sessionsDir,
         sessionFile: resumeFile,
         sessionName: rt.chat.title,
-        maxRequestsPerRun: 12,
         reasoningEffort: _reasoningEffort == 'off' ? 'none' : _reasoningEffort,
-        permissionMode: 'auto',
+        permissionMode: readOnly ? 'readonly' : panelPermission.permissionMode,
         cacheWarming: textSettings.cacheWarming,
         nextSuggestion: false,
         autoCompactionEnabled: true,
@@ -747,7 +786,10 @@ class WritingArchivistSessionController extends ChangeNotifier {
               defaultWorld: snap.activeWorld,
               toolName: name,
               params: params,
-              readOnly: tgt.isReadOnlyAudit,
+              readOnly:
+                  tgt.isReadOnlyAudit ||
+                  latest.agentReadOnly ||
+                  panelPermission.permissionMode == 'readonly',
             ),
           );
         },

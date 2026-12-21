@@ -1271,6 +1271,42 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
                       ),
                     ],
                   ),
+                  if (work.stageRp &&
+                      work.edition > 0 &&
+                      actions.onCollection != null)
+                    UiBtn(
+                      key: const Key('rp-collection'),
+                      tone: UiBtnTone.ghost,
+                      onTap: () => actions.onCollection!(work),
+                      children: [Text(l.rpwCollections)],
+                    ),
+                  if (work.stageRp && save != null)
+                    UiPressable(
+                      onTap: () {
+                        actions.setOption(
+                          'recap.${work.id}',
+                          actions.getOption('recap.${work.id}') == 0 ? 1 : 0,
+                        );
+                        _refresh();
+                      },
+                      builder: (_, hover) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l.rpwMark,
+                                style: UiText.sans(12, color: c.muted),
+                              ),
+                            ),
+                            UiSwitch(
+                              value: actions.getOption('recap.${work.id}') != 0,
+                              activeColor: c.goldInk,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (work.stageRp && work.listed && save != null)
                     UiBtn(
                       key: const Key('rp-new-run'),

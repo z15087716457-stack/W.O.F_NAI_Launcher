@@ -13,6 +13,8 @@ import '../../../core/utils/app_logger.dart';
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../data/services/game_tasks.dart';
 import '../game_workshop/game_task_provider.dart';
+import '../work_library_provider.dart';
+import '../../../data/services/work_library_service.dart' show RpLibrary;
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/datasources/remote/nai_text_generation_api_service.dart';
 import '../../../data/models/game_project.dart';
@@ -348,6 +350,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       String modelId,
     )?
     readModelRequestOverrides,
+    this.onRpProgress,
     GameTaskRunner Function(String)? gameTask,
     TextStoryPiEngineBridge? piBridge,
     TextSoundscapeController? soundscape,
@@ -370,6 +373,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
        _externalWatchDebounceDuration = externalWatchDebounce,
        super(const TextStudioState());
 
+  final void Function(TextStory story)? onRpProgress;
   final TextStudioStorageService _storage;
   final NaiTextGenerationApiService _api;
   final Future<String?> Function(String providerId) _readExternalApiKey;
@@ -1320,8 +1324,30 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       final hasExplicitPlacement =
           pos == 'top' || pos == 'bottom' || anchor.isNotEmpty;
 
+      var run = s.rp;
+      if (existingIdx >= 0) {
+        final prior = list[existingIdx];
+        if (s.rp.links.isNotEmpty) {
+          final viaGm = acceptsPanelChange(targetId);
+          final edits = <String, dynamic>{};
+          final was = RpRun.fields(prior);
+          final links = s.rp.links;
+          for (final e in RpRun.fields(card).entries) {
+            final id = links[rpCell(card.id, e.key)];
+            if (id is String && jsonEncode(was[e.key]) != jsonEncode(e.value)) {
+              if (viaGm &&
+                  (!prior.rpFields.contains(e.key) || !prior.pinToContext)) {
+                throw const FormatException('Panel field is not editable');
+              }
+              edits[id] = e.value;
+            }
+          }
+          if (edits.isNotEmpty) {
+            run = run.patch(edits, via: viaGm ? 'gm' : 'engine');
+          }
+        }
+      }
       if (existingIdx >= 0 && !hasExplicitPlacement) {
-        // 默认原地更新，严格尊重用户手动排好的顺序
         list[existingIdx] = card;
       } else {
         if (existingIdx >= 0) {
@@ -1340,7 +1366,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           list.add(card);
         }
       }
-      return s.copyWith(boardCards: List.unmodifiable(list));
+      final next = s.copyWith(boardCards: List.unmodifiable(list));
+      if (existingIdx < 0 && s.stageRp) {
+        run = run.registerCard(card);
+      }
+      if (identical(s.rp, run)) return next;
+      return run.project(next);
     });
   }
 
@@ -1432,22 +1463,110 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     Map<String, dynamic> patch, {
     String? storyId,
   }) {
-    if (patch.isEmpty) return;
+    if (patch.isEmpty || state.generating) return;
     final targetId = storyId ?? state.activeStory?.id;
     if (targetId == null) return;
     updateStoryById(targetId, (s) {
-      final next = [
-        for (final c in s.boardCards)
-          if (c.id == cardId && c.isScene)
-            c.copyWith(
-              sceneState: Map.unmodifiable({...c.sceneState, ...patch}),
-              updatedAt: DateTime.now(),
-            )
-          else
-            c,
-      ];
-      return s.copyWith(boardCards: List.unmodifiable(next));
+      try {
+        return s.rp.scenePatch(s, cardId, patch, generating: state.generating);
+      } on FormatException {
+        return s;
+      }
     }, touchUpdatedAt: false);
+    if (targetId == state.activeStoryId) recordRpProgress();
+  }
+
+  TextStory? get currentJournalStory => state.activeStory;
+  void syncStoryClock() {
+    final current = state.activeStory;
+    if (state.generating ||
+        current == null ||
+        current.rp.rules['clock'] != 'real') {
+      return;
+    }
+    final next = current.rp.syncClock(_now());
+    if (identical(next, current.rp)) return;
+    _updateActiveStory((s) => next.project(s), touchUpdatedAt: false);
+    recordRpProgress();
+  }
+
+  void recordRpProgress() {
+    final story = state.activeStory;
+    if (story == null ||
+        !story.stageRp ||
+        story.timeline.origin!.work.startsWith('rp_trial_')) {
+      return;
+    }
+    try {
+      onRpProgress?.call(story);
+    } on Object catch (error, stack) {
+      AppLogger.e('Could not update RP collection', error, stack);
+      state = state.copyWith(noticeMessage: currentL10n.rpGameError);
+    }
+  }
+
+  void rememberRpNote(
+    String storyId,
+    String source,
+    String text, {
+    String? id,
+    bool quote = false,
+  }) {
+    final s = state.activeStory;
+    if (s == null ||
+        s.id != storyId ||
+        state.generating ||
+        !s.blocks.any((b) => TextWorldline.key(b) == source) ||
+        text.trim().isEmpty ||
+        text.length > 1600) {
+      return;
+    }
+    _updateActiveStory(
+      (v) => v.copyWith(
+        rp: v.rp.remember(
+          [
+            {
+              'text': text,
+              'kind': quote ? 'quote' : 'note',
+              'id': id ?? _uuid.v4(),
+              'pin': true,
+            },
+          ],
+          source,
+          player: true,
+        ),
+      ),
+    );
+  }
+
+  bool applyRpAction(String id, String action, int revision) {
+    if (state.generating || state.compacting || state.activeStory?.id != id) {
+      return false;
+    }
+    final active = state.activeStory!;
+    final row = rpRows(
+      active.rp.rules['actions'],
+    ).where((e) => e['id'] == action).singleOrNull;
+    if (row == null ||
+        active.rp.closed ||
+        !active.rp.allows(row) ||
+        active.rp.version != revision) {
+      return false;
+    }
+    if (row['narrate'] == true) {
+      unawaited(submitActionFromScene(row['name'] as String));
+      return true;
+    }
+    try {
+      updateStoryById(
+        id,
+        (story) => story.rp.act(action, expected: revision).project(story),
+      );
+      recordRpProgress();
+      return true;
+    } on FormatException {
+      return false;
+    }
   }
 
   bool rollbackBoardSceneHtml(String cardId, {String? storyId}) {
@@ -1649,6 +1768,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
     _idleElapsedSeconds = 0;
     _idleFiredSinceLastInput = false;
+    final checkpoint = story.rpAt(history.blocks);
     final restoredDeck = _restoreDeckSnapshot(
       history.blocks,
       story.initialActionDeck,
@@ -1658,6 +1778,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _updateActiveStory(
       (s) => s.copyWith(
         blocks: history.blocks,
+        rp: checkpoint.rp,
+        boardCards: checkpoint.boardCards,
         compactions: history.compactions,
         piSentContextDigests: const {},
         scheduledEvents: const [],
@@ -2062,6 +2184,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       ];
       return s.copyWith(
         blocks: List.unmodifiable(next),
+        rp: s.rp.withoutSource(blockId),
         stageState: updatedTailVisual != null
             ? s.stageState.copyWith(visualStage: updatedTailVisual)
             : s.stageState,
@@ -2100,6 +2223,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
 
     final history = TextStoryHistory.take(story, idx);
     final prefix = history.blocks;
+    final checkpoint = story.rpAt(prefix);
 
     // 第三方 Pi 引擎须在发新消息前同步把会话树回拨到该用户消息之前的叶子节点，避免残留旧消息
     if (story.isThirdPartyEngine &&
@@ -2164,6 +2288,8 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _updateActiveStory(
       (s) => s.copyWith(
         blocks: List.unmodifiable([...prefix, updatedUserBlock, aiBlock]),
+        rp: checkpoint.rp,
+        boardCards: checkpoint.boardCards,
         compactions: history.compactions,
         piSentContextDigests: const {},
         scheduledEvents: const [],
@@ -2887,7 +3013,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         targetStoryId: newStoryId,
       );
     }
+    final checkpoint = source.rpAt(forkBlocks);
     final forkedStory = TextStory(
+      rp: checkpoint.rp,
+      rpGuidance: source.rpGuidance,
+      timeline: TextWorldline(origin: source.timeline.origin),
       id: newStoryId,
       mode: source.mode,
       title: resolvedTitle,
@@ -2932,7 +3062,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       blocks: forkBlocks,
       suggestions: const [],
       boardCards: List.unmodifiable(
-        source.boardCards.map((c) => c.copyWith(clearForgeSessionFile: true)),
+        checkpoint.boardCards.map(
+          (c) => c.copyWith(clearForgeSessionFile: true),
+        ),
       ),
       compactions: history.compactions,
       piSessionFile: clonedPiSession,
@@ -3800,10 +3932,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         deck.columns == null;
     updateStoryById(
       storyId,
-      (s) => s.copyWith(
-        actionDeck: isCompletelyEmpty ? null : deck,
-        clearActionDeck: isCompletelyEmpty,
-      ),
+      (s) => s.rp
+          .deckChanged(s, deck, 'gm')
+          .copyWith(clearActionDeck: isCompletelyEmpty),
     );
     // 清理已移除或被锁定的挂起出牌胶囊
     final currentStaged = state.stagedDeckActionsByStory[storyId];
@@ -3850,6 +3981,13 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     final tab = deck.tabs.where((t) => t.id == tabId).firstOrNull;
     final item = tab?.items.where((i) => i.id == itemId).firstOrNull;
     if (tab == null || item == null || !item.enabled) return;
+    final action = rpRows(
+      story.rp.rules['actions'],
+    ).where((a) => a['item'] == itemId).firstOrNull;
+    if (action != null) {
+      applyRpAction(story.id, action['id'] as String, story.rp.version);
+      return;
+    }
 
     final current = [
       ...(state.stagedDeckActionsByStory[story.id] ??
@@ -3924,7 +4062,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     nextTabs[tabIdx] = tab.copyWith(items: List.unmodifiable(nextItems));
     final nextDeck = deck.copyWith(tabs: List.unmodifiable(nextTabs));
 
-    updateStoryById(story.id, (s) => s.copyWith(actionDeck: nextDeck));
+    updateStoryById(story.id, (s) => s.rp.deckChanged(s, nextDeck, 'engine'));
 
     // 同时移除若已挂载的同条目出牌胶囊，并登记到本轮待同步丢弃队列
     final staged =
@@ -3987,8 +4125,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         nextTabs[tabIdx] = tab.copyWith(items: List.unmodifiable(nextItems));
         updateStoryById(
           story.id,
-          (s) => s.copyWith(
-            actionDeck: deck.copyWith(tabs: List.unmodifiable(nextTabs)),
+          (s) => s.rp.deckChanged(
+            s,
+            deck.copyWith(tabs: List.unmodifiable(nextTabs)),
+            'engine',
           ),
         );
       }
@@ -5992,6 +6132,7 @@ textStudioControllerProvider =
       final api = ref.watch(naiTextGenerationApiServiceProvider);
       final paNotifier = ref.read(promptAssistantConfigProvider.notifier);
       return TextStudioController(
+        onRpProgress: (s) => ref.read(workLibraryProvider).rpProgress(s),
         gameTask: (id) => ref.read(gameTaskRunnerProvider(id)),
         storage: storage,
         api: api,

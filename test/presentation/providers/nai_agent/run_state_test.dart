@@ -345,16 +345,13 @@ void main() {
     }
   }
 
-  test('live limit errors are neutral and use the active run limit', () async {
+  test('legacy limit errors are shown as ordinary errors', () async {
     await load();
     final r = c.selected!;
-    r.maxRequestsPerRun = 7;
     r.error = 'previous error';
     emitError();
-    expect(r.runLimitHit, 7);
-    expect(r.error, isNull);
+    expect(r.error, contains("Run request limit reached"));
     emitError('Provider unavailable');
-    expect(r.runLimitHit, isNull);
     expect(r.error, contains('Provider unavailable'));
   });
 
@@ -413,7 +410,6 @@ void main() {
   }
 
   test('history restore detects the last assistant limit error', () async {
-    c.settings = const AgentSettings(maxRequestsPerRun: 19);
     initialState = {
       'messages': [
         {'role': 'user', 'content': 'work'},
@@ -421,45 +417,36 @@ void main() {
       ],
     };
     await load();
-    expect(c.selected!.runLimitHit, 19);
-    expect(c.selected!.error, isNull);
+    expect(c.selected!.error, contains("Run request limit reached"));
     expect(sent, isEmpty);
   });
 
-  test(
-    'fallback is settings (default 32), not a stale earlier assistant error',
-    () async {
-      initialState = {
-        'messages': [
-          _assistantError(),
-          {'role': 'assistant', 'stopReason': 'stop', 'content': []},
-        ],
-      };
-      await load();
-      final r = c.selected!;
-      expect(r.runLimitHit, isNull);
-      r.maxRequestsPerRun = null;
-      emitError();
-      expect(r.runLimitHit, 32);
-      r.maxRequestsPerRun = null;
-      c.settings = const AgentSettings(maxRequestsPerRun: 43);
-      emitError();
-      expect(r.runLimitHit, 43);
-    },
-  );
+  test('newer completion clears the historical error', () async {
+    initialState = {
+      'messages': [
+        _assistantError(),
+        {'role': 'assistant', 'stopReason': 'stop', 'content': []},
+      ],
+    };
+    await load();
+    final r = c.selected!;
+    expect(r.error, isNull);
+    emitError();
+    expect(r.error, contains('Run request limit reached'));
+    emitError();
+    expect(r.error, contains('Run request limit reached'));
+  });
 
   test('prompt reply and rejected prompt both recognize the limit', () async {
     reply = {
       'messages': [_assistantError()],
     };
     await c.sendText('first');
-    expect(c.selected!.runLimitHit, 32);
-    expect(c.selected!.error, isNull);
+    expect(c.selected!.error, contains("Run request limit reached"));
     beforePromptReply = () async =>
         throw const NaiAgentToolError('host_error', _limitError);
     expect(await c.sendText('second'), false);
-    expect(c.selected!.runLimitHit, 32);
-    expect(c.selected!.error, isNull);
+    expect(c.selected!.error, contains("Run request limit reached"));
   });
 
   test(
@@ -469,15 +456,13 @@ void main() {
         'messages': [_assistantError()],
       };
       final r = c.selected!;
-      r.runLimitHit = 32;
+      r.error = 'previous error';
       beforePromptReply = () async {
-        expect(r.runLimitHit, isNull);
         expect(r.error, isNull);
       };
       await c.saveComposer('new run');
       await c.send();
       expect(sent.single['text'], 'new run');
-      expect(r.runLimitHit, isNull);
       expect(r.error, isNull);
     },
   );
@@ -647,11 +632,10 @@ void main() {
           .where((f) => f is File)
           .map((f) => f.path)
           .toList();
-      r.runLimitHit = 32;
+      r.error = 'previous error';
       beforePromptReply = () async {
         expect(r.running, true);
         expect(r.pendingSends, 1);
-        expect(r.runLimitHit, isNull);
         expect(r.error, isNull);
         expect(r.composer, same(draft));
         // Even a matching live user event must not consume the existing queue.
@@ -937,26 +921,24 @@ void main() {
         'messages': [_assistantError()],
       };
       await c.compact();
-      expect(c.selected!.runLimitHit, isNull);
       expect(c.selected!.error, isNull);
     },
   );
 
   test(
-    'switching releases limit state, reopening restores it from history',
+    'switching keeps historical errors scoped to their original chat',
     () async {
       initialState = {
         'messages': [_assistantError()],
       };
       await load();
       final old = c.selected!;
-      expect(old.runLimitHit, 32);
+      expect(old.error, contains("Run request limit reached"));
       await c.createChat();
-      expect(c.selected!.runLimitHit, isNull);
-      expect(old.runLimitHit, isNull);
+      expect(c.selected!.chat.id,isNot(old.chat.id));
+      expect(old.error,contains("Run request limit reached"));
       await c.selectChat(old.chat.id);
-      expect(c.selected!.runLimitHit, 32);
-      expect(c.selected!.error, isNull);
+      expect(c.selected!.error, contains("Run request limit reached"));
     },
   );
 }

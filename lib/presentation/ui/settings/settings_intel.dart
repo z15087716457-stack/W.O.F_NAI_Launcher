@@ -29,10 +29,7 @@ enum _AgentTab { general, instructions, skills, tools }
 /// 每个锚点所在的分页：搜索跳转 / “去设置”时先切到这一页再高亮。
 _AgentTab? _agentTabFor(String? anchor) => switch (anchor) {
   null => null,
-  'agentModel' ||
-  'agentEnterToSend' ||
-  'agentMaxRequests' ||
-  'agentQuick' => _AgentTab.general,
+  'agentModel' || 'agentEnterToSend' || 'agentQuick' => _AgentTab.general,
   'agentInstructions' ||
   'agentProjectRules' ||
   'agentSystemPrompt' => _AgentTab.instructions,
@@ -123,8 +120,7 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
                       builder: (context, hover) {
                         final on = t == _tab;
                         final (label, count) = labels[t]!;
-                        final dirty =
-                            t == _AgentTab.instructions && _protected;
+                        final dirty = t == _AgentTab.instructions && _protected;
                         return Container(
                           height: 38,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1002,15 +998,6 @@ class _SettingsAgentPageState extends State<SettingsAgentPage> {
           title: l.set_agEnter,
           subtitle: l.set_agEnterSub,
           control: const SetSwitch(SettingKey.agentEnterToSend),
-        ),
-        SettingKeyRow(
-          SettingKey.agentMaxRequests,
-          title: l.set_agMax,
-          subtitle: l.set_agMaxSub,
-          control: SetStepper(
-            SettingKey.agentMaxRequests,
-            unit: l.set_agTimesUnit,
-          ),
         ),
         SettingKeyRow(
           SettingKey.agentNextSuggestion,
@@ -2247,7 +2234,9 @@ class SettingsRagPage extends StatelessWidget {
                   spacing: 6,
                   children: [
                     Text(
-                      rg.progressKnown ? SettingsFormat.percent(rg.overall) : '—',
+                      rg.progressKnown
+                          ? SettingsFormat.percent(rg.overall)
+                          : '—',
                       style: settingsBig(context, size: 26),
                     ),
                     Padding(

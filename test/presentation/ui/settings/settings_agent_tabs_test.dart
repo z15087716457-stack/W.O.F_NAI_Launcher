@@ -81,7 +81,7 @@ void main() {
     await t.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('“去设置”跳到单次请求上限：从别的分页切回常规', (t) async {
+  testWidgets('“去设置”跳到发送设置：从别的分页切回常规', (t) async {
     final rec = await pumpSettings(
       t,
       page: SettingsPageId.agent,
@@ -89,10 +89,11 @@ void main() {
     );
     SettingsScope.of(
       t.element(find.byKey(const Key('agent-tabs'))),
-    ).jump(SettingsPageId.agent, anchor: 'agentMaxRequests');
+    ).jump(SettingsPageId.agent, anchor: 'agentEnterToSend');
     await t.pumpAndSettle();
     expect(key('select-agentModel'), findsOneWidget);
-    expect(key('stepper-agentMaxRequests'), findsOneWidget);
+    expect(key('setting-agentEnterToSend'), findsOneWidget);
+    expect(key('stepper-agentMaxRequests'), findsNothing);
     expect(rec.calls, isEmpty);
     await t.pump(const Duration(seconds: 3));
   });

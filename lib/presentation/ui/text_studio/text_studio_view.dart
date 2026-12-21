@@ -144,7 +144,8 @@ class _TextStudioViewState extends State<TextStudioView>
     if (!mounted || !_followBottom || _animatingToBottom) return;
     if (_scrollController.hasClients) {
       final pos = _scrollController.position;
-      if (pos.hasContentDimensions && (pos.maxScrollExtent - pos.pixels) <= 0.5) {
+      if (pos.hasContentDimensions &&
+          (pos.maxScrollExtent - pos.pixels) <= 0.5) {
         return;
       }
     }
@@ -634,6 +635,13 @@ class _TextStudioViewState extends State<TextStudioView>
         enabled = !widget.data.generating && !widget.data.compacting;
     final records = story.blocks.isNotEmpty && a.worldline != null;
     return [
+      if (a.onOpenJournal != null)
+        UiMenuItem(
+          label: l.rpwJournal,
+          glyph: UiGlyphs.book,
+          enabled: enabled,
+          onTap: a.onOpenJournal!,
+        ),
       if (_rpTiny && records)
         UiMenuItem(
           label: l.gwWorlds,
@@ -2514,7 +2522,9 @@ class _TextStudioViewState extends State<TextStudioView>
                                 )
                               : TextStoryCanvasFxStage(
                                   storyId: story.id,
-                                  stageState: story.stageState,
+                                  stageState: story.rp.overlay(
+                                    story.stageState,
+                                  ),
                                   enabled:
                                       story.isThirdPartyEngine &&
                                       widget.data.readingPrefs.enableStageFx,
@@ -3018,6 +3028,96 @@ class _TextStudioViewState extends State<TextStudioView>
                                           ),
                                         ),
 
+                                      if (!widget.data.visualStageRewinding &&
+                                          !widget.data.generating &&
+                                          widget.actions.onRpAction != null &&
+                                          !story.rp.closed)
+                                        for (final row in rpRows(
+                                          story.rp.rules['actions'],
+                                        ))
+                                          if (row['hotspot'] == true &&
+                                              (row['hidden'] != true ||
+                                                  story.rp.allows(row)))
+                                            Positioned.fill(
+                                              child: Align(
+                                                alignment: Alignment(
+                                                  ((row['x'] as num? ?? 50)
+                                                              .clamp(0, 100) /
+                                                          50) -
+                                                      1,
+                                                  ((row['y'] as num? ?? 40)
+                                                              .clamp(0, 100) /
+                                                          50) -
+                                                      1,
+                                                ),
+                                                child: ConstrainedBox(
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                        maxWidth: 190,
+                                                      ),
+                                                  child: UiBtn(
+                                                    key: ValueKey(
+                                                      'rp-action-${row['id']}',
+                                                    ),
+                                                    tone: UiBtnTone.media,
+                                                    tooltip:
+                                                        story.rp.allows(row)
+                                                        ? null
+                                                        : row['hint']
+                                                                  as String? ??
+                                                              l.rpwLocked,
+                                                    onTap: story.rp.allows(row)
+                                                        ? () =>
+                                                              widget
+                                                                  .actions
+                                                                  .onRpAction!(
+                                                                story.id,
+                                                                row['id']
+                                                                    as String,
+                                                                story
+                                                                    .rp
+                                                                    .version,
+                                                              )
+                                                        : null,
+                                                    children: [
+                                                      Flexible(
+                                                        child: Text(
+                                                          row['name'] as String,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                      if (story.rp.ending.isNotEmpty &&
+                                          !widget.data.generating &&
+                                          !widget.data.visualStageRewinding)
+                                        Positioned(
+                                          top: 14,
+                                          left: 24,
+                                          right: 24,
+                                          child: Center(
+                                            child: UiBtn(
+                                              tone: UiBtnTone.media,
+                                              onTap:
+                                                  widget.actions.onOpenJournal,
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    '${l.rpwEnding} · ${story.rp.ending['name']}',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                       // 历史舞台回看提示条（仅第三方 Pi 故事且用户回看历史舞台瞬间时出现，一键恢复最新）
                                       if (story.isThirdPartyEngine &&
                                           widget.data.visualStageRewinding &&

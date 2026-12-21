@@ -286,3 +286,22 @@ test('board_agent (and legacy scene_forge alias) adds only the 7 board tools to 
     }
   }
 });
+
+test('inline stage and RP memory use the same number of GM HTTP requests as prose alone', async () => {
+  const replies = ['Rain.', '<bg id="hall"/>Rain.<rp-update>{"memory":[{"kind":"fact","text":"Rain"}]}</rp-update>'];
+  const fixture = await hostFixture({
+    config: {agentProfile: 'story_gm', nextSuggestion: false, cacheWarming: 'off'},
+    respond: response => finishReply(response, replies.shift()),
+  });
+  try {
+    await fixture.request('prompt', {text:'Look outside.'});
+    assert.equal(fixture.requests.length,1);
+    const second = await fixture.request('prompt', {text:'Remember the rain.'});
+    assert.equal(second.entries.at(-1).role,'assistant');
+    assert.match(JSON.stringify(second.messages.at(-1)), /<rp-update>/);
+    await new Promise(resolve=>setTimeout(resolve,160));
+    assert.equal(fixture.requests.length,2);
+  } finally {
+    await fixture.close();
+  }
+});

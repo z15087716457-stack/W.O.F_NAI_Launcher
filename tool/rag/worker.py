@@ -21,7 +21,7 @@ protocol_stdout = sys.stdout
 IDLE_UNLOAD_SECONDS = 120
 CHECKPOINT_QUIET_SECONDS = 120
 CHECKPOINT_MAX_CHANGES = 32768
-SEARCH_OPERATIONS = {'search', 'text_search', 'gallery_search'}
+SEARCH_OPERATIONS = {'rp_recall', 'search', 'text_search', 'gallery_search'}
 
 
 def emit(value):
@@ -189,6 +189,29 @@ class Worker:
             for job_id,j in self.jobs.items():
                 if not j['paused']: self.enqueue({'_step':job_id},10)
             return {'suspended':False}
+        if op == 'rp_recall':
+            # Request-local corpus only. No writes to any persistent index.
+            if self.suspended:
+                return {'matches': [], 'fallback': 'resource_busy'}
+            rows = p.get('texts')
+            query = p.get('query')
+            if (not isinstance(query, str) or not query.strip() or
+                    not isinstance(rows, list) or len(rows) > 96 or
+                    any(not isinstance(row, str) or len(row) > 640 for row in rows)):
+                raise ValueError('invalid_recall')
+            if not rows:
+                return {'matches': []}
+            self.last_use = time.monotonic()
+            if token.is_set():
+                raise ValueError('cancelled')
+            needle = self.models.embed([query[:320]], query=True)[0]
+            ranked = []
+            for offset in range(0, len(rows), 8):
+                if token.is_set():
+                    raise ValueError('cancelled')
+                scores = self.models.embed(rows[offset:offset + 8]) @ needle
+                ranked.extend((float(score), offset + i) for i, score in enumerate(scores))
+            return {'matches': [i for _, i in sorted(ranked, reverse=True)[:6]]}
         source = p.get('source','tags')
         if source not in ('tags','wiki','blocks','gallery'): raise ValueError('invalid_source')
         engine = self.engines.get(source)

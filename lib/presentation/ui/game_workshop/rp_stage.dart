@@ -4,28 +4,33 @@ extension _RpStage on _RpWorkshopState {
   TextStageVisualSnapshot get currentVisual {
     final raw = doc.script(opening: opening, through: index);
     if (replaying == null) return doc.visual(raw);
-    var snap = doc.visual(doc.script(opening: opening, through: index - 1));
-    final script = TextNarrativeStageParser.parse(line.markup(doc.actors));
-    for (final block in script.blocks) {
-      for (final op in block.ops.whereType<TextStageVisualOp>()) {
-        snap = TextNarrativeStageParser.applyVisualOp(
-          snap,
-          op,
-          entities: doc.actors,
-          backdrops: doc.backgrounds,
-          fxSeq: index + 1,
-        );
-      }
-    }
-    return snap;
+    return RpSequence(doc, line).frame(
+      doc,
+      doc.visual(doc.script(opening: opening, through: index - 1)),
+      cueMillis,
+      index,
+    );
   }
 
-  Widget stage(bool tools) => LayoutBuilder(
+  Widget stage(
+    bool tools, {
+    RpProject? preview,
+    int entry = 0,
+    int beat = 0,
+    RpRun run = const RpRun(),
+  }) => LayoutBuilder(
     builder: (ctx, size) {
       final prefs = widget.prefs;
-      final snap = currentVisual;
+      final doc = preview ?? this.doc;
+      final line = preview == null
+          ? this.line
+          : doc.openings[entry].lines[beat];
+      final playerView = preview != null || this.playerView;
+      final snap = preview == null
+          ? currentVisual
+          : doc.visual(doc.script(opening: entry, through: beat));
       final narrow = size.maxWidth < 600;
-      final playing = replaying != null;
+      final playing = preview == null && replaying != null;
       final small = size.maxHeight < 440;
       final corner = snap.placements.isEmpty
           ? 0.0
@@ -75,9 +80,11 @@ extension _RpStage on _RpWorkshopState {
             ),
             TextStoryCanvasFxStage(
               storyId: doc.id,
-              stageState: TextStoryStageState(
-                visualStage: snap,
-                bgFx: TextStageBgFx.fromName(doc.atmosphere),
+              stageState: run.overlay(
+                TextStoryStageState(
+                  visualStage: snap,
+                  bgFx: TextStageBgFx.fromName(doc.atmosphere),
+                ),
               ),
               enabled: prefs.enableStageFx,
               backdropLayer: GestureDetector(
@@ -199,52 +206,53 @@ extension _RpStage on _RpWorkshopState {
                 ],
               ),
             ),
-            Positioned(
-              top: 10,
-              left: 14,
-              right: 14,
-              child: Row(
-                children: [
-                  if (!playerView)
-                    Expanded(
-                      child: Text(
-                        '${l.gwEntry} ${opening + 1}    /    ${(index + 1).toString().padLeft(2, '0')}    ·    ${lines.length}',
-                        style: UiText.mono(11, color: c.muted),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            if (preview == null)
+              Positioned(
+                top: 10,
+                left: 14,
+                right: 14,
+                child: Row(
+                  children: [
+                    if (!playerView)
+                      Expanded(
+                        child: Text(
+                          '${l.gwEntry} ${opening + 1}    /    ${(index + 1).toString().padLeft(2, '0')}    ·    ${lines.length}',
+                          style: UiText.mono(11, color: c.muted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                  if (playerView) const Spacer(),
-                  if (!tools || playerView)
+                    if (playerView) const Spacer(),
+                    if (!tools || playerView)
+                      icon(
+                        UiGlyphs.panel,
+                        l.stageRpEdit,
+                        () => showPage(page),
+                        key: 'tools',
+                      ),
+                    if (!narrow || playerView)
+                      icon(
+                        playerView ? UiGlyphs.pencil : UiGlyphs.eye,
+                        playerView ? l.stageRpBack : l.stageRpPreviewFull,
+                        () => refresh(() {
+                          this.playerView = !playerView;
+                          if (this.playerView) {
+                            replay(0);
+                          } else {
+                            halt();
+                          }
+                        }),
+                        key: 'player',
+                      ),
                     icon(
-                      UiGlyphs.panel,
-                      l.stageRpEdit,
-                      () => showPage(page),
-                      key: 'tools',
+                      playing ? UiGlyphs.stop : UiGlyphs.play,
+                      playing ? l.common_close : l.stageRpTest,
+                      () => playing ? refresh(halt) : replay(0),
+                      key: 'watch',
                     ),
-                  if (!narrow || playerView)
-                    icon(
-                      playerView ? UiGlyphs.pencil : UiGlyphs.eye,
-                      playerView ? l.stageRpBack : l.stageRpPreviewFull,
-                      () => refresh(() {
-                        playerView = !playerView;
-                        if (playerView) {
-                          replay(0);
-                        } else {
-                          halt();
-                        }
-                      }),
-                      key: 'player',
-                    ),
-                  icon(
-                    playing ? UiGlyphs.stop : UiGlyphs.play,
-                    playing ? l.common_close : l.stageRpTest,
-                    () => playing ? refresh(halt) : replay(0),
-                    key: 'watch',
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             if (!playerView)
               Positioned(
                 bottom: 0,
@@ -291,7 +299,7 @@ extension _RpStage on _RpWorkshopState {
                               const Spacer(),
                               if (narrow && size.maxWidth > 344)
                                 icon(UiGlyphs.eye, l.stageRpPreviewFull, () {
-                                  refresh(() => playerView = true);
+                                  refresh(() => this.playerView = true);
                                   replay(0);
                                 }),
                               if (!tools || narrow)

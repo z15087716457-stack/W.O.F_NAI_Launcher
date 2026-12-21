@@ -286,9 +286,34 @@ class TextWorldline {
       for (final entry in lore)
         if (entry.storyId == story.id) entry.toJson(),
     ];
+    // Let the existing checkpoint string pool share unchanged rule tables
+    // and complete memory pages across turns and parked routes.
+    if (data['rp'] case final Map<String, dynamic> raw) {
+      final run = rpMap(raw);
+      data['rp'] = run;
+      for (final key in ['specs', 'rules', 'links']) {
+        if (run.containsKey(key)) data['rp.$key'] = run.remove(key);
+      }
+      if (run['memory'] case final List entries) {
+        run.remove('memory');
+        for (var i = 0; i < entries.length; i += 8) {
+          data['rp.page.${i ~/ 8}'] = entries.sublist(
+            i,
+            (i + 8).clamp(0, entries.length),
+          );
+        }
+        data['rp.pages'] = (entries.length + 7) ~/ 8;
+      }
+    }
     final frame = {
       for (final field in data.entries) field.key: jsonEncode(field.value),
     };
+    final last = frames.values.lastOrNull;
+    if (last != null) {
+      for (final name in frame.keys.where((key) => key.startsWith('rp.'))) {
+        if (last[name] == frame[name]) frame[name] = last[name]!;
+      }
+    }
     if ((brief ?? frames[key(block)]?['gameBrief']) case final offer?) {
       frame['gameBrief'] = offer;
     }
@@ -363,6 +388,21 @@ class TextWorldline {
         if (!f.key.startsWith('game') && f.key != 'localAction')
           f.key: jsonDecode(f.value),
     };
+    if (data['rp'] case final Map<String, dynamic> run) {
+      for (final k in ['specs', 'rules', 'links']) {
+        if (data.containsKey('rp.$k')) run[k] = data.remove('rp.$k');
+      }
+      final pages = data.remove('rp.pages');
+      if (pages is int) {
+        if (pages < 0 || pages > frame.length) {
+          throw const FormatException('Invalid checkpoint pages');
+        }
+        run['memory'] = [
+          for (var i = 0; i < pages; i++)
+            ...(data.remove('rp.page.$i') as List),
+        ];
+      }
+    }
     final local = (data.remove('localLore') as List)
         .cast<Map<String, dynamic>>()
         .map(TextLorebookEntry.fromJson)

@@ -474,6 +474,21 @@ Widget rpCardTile({
   onToggleListItem: check,
 );
 
+/// The same card tile used in play, inside a non-interactive capture surface.
+Widget rpPanelFrame(TextStoryBoardCard card) {
+  Never readOnly([Object? _]) => throw UnsupportedError('Read-only capture');
+  return IgnorePointer(
+    child: _StoryBoardCardTile(
+      card: card,
+      onToggleCollapse: readOnly,
+      onTogglePin: readOnly,
+      onEdit: readOnly,
+      onDelete: readOnly,
+      onToggleListItem: readOnly,
+    ),
+  );
+}
+
 class _StoryBoardCardTile extends StatelessWidget {
   const _StoryBoardCardTile({
     super.key,
@@ -608,12 +623,12 @@ class _StoryBoardCardTile extends StatelessWidget {
 
   Color _meterToneColor(UiColors c, String tone) =>
       switch (tone.toLowerCase()) {
-    'ok' || 'green' || 'emerald' => c.ok,
-    'warn' || 'amber' || 'yellow' => c.warn,
-    'err' || 'error' || 'red' || 'danger' => c.error,
-    'muted' || 'gray' => c.muted,
-    _ => c.accent,
-  };
+        'ok' || 'green' || 'emerald' => c.ok,
+        'warn' || 'amber' || 'yellow' => c.warn,
+        'err' || 'error' || 'red' || 'danger' => c.error,
+        'muted' || 'gray' => c.muted,
+        _ => c.accent,
+      };
 
   Widget _buildBody(BuildContext context, UiColors c) {
     switch (card.kind) {
@@ -716,14 +731,14 @@ class _StoryBoardCardTile extends StatelessWidget {
                               card.items[i],
                               style:
                                   UiText.sans(
-                                11.5,
-                                color: done ? c.faint : c.ink,
-                                height: 1.4,
-                              ).copyWith(
-                                decoration: done
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                              ),
+                                    11.5,
+                                    color: done ? c.faint : c.ink,
+                                    height: 1.4,
+                                  ).copyWith(
+                                    decoration: done
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
                             ),
                           ),
                         ],
@@ -775,6 +790,7 @@ class _StoryBoardCardTile extends StatelessWidget {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: FractionallySizedBox(
+                          heightFactor: 1,
                           widthFactor: m.ratio.clamp(0.03, 1.0),
                           child: ColoredBox(color: _meterToneColor(c, m.tone)),
                         ),
@@ -974,16 +990,16 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
             TextStoryBoardCardKind.tags => widget.editing!.items.join(', '),
             TextStoryBoardCardKind.kv =>
               widget.editing!.entries.entries
-                .map((e) => '${e.key}: ${e.value}')
-                .join('\n'),
+                  .map((e) => '${e.key}: ${e.value}')
+                  .join('\n'),
             TextStoryBoardCardKind.list => widget.editing!.items.join('\n'),
             TextStoryBoardCardKind.meters =>
               widget.editing!.meters
-                .map(
-                  (m) =>
-                      '${m.label}: ${m.value}/${m.max}${m.unit.isNotEmpty ? " ${m.unit}" : ""}${m.tone != "accent" ? " | ${m.tone}" : ""}',
-                )
-                .join('\n'),
+                  .map(
+                    (m) =>
+                        '${m.label}: ${m.value}/${m.max}${m.unit.isNotEmpty ? " ${m.unit}" : ""}${m.tone != "accent" ? " | ${m.tone}" : ""}',
+                  )
+                  .join('\n'),
             TextStoryBoardCardKind.svg => widget.editing!.svg,
             TextStoryBoardCardKind.scene => widget.editing!.summary,
           },

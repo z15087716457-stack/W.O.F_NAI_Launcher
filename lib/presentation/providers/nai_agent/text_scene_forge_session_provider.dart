@@ -244,6 +244,35 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     _notifyNow();
   }
 
+  AgentWorkspaceStore? _panelStore;
+  AgentSettings panelPermission = const AgentSettings();
+  Future<bool> updatePanelPermission({String? mode, bool? warned}) async {
+    final store = _panelStore;
+    final rt = _runtime;
+    if (_disposed || store == null || rt == null || rt.starting) return false;
+    final saved = await store.patchSettings({
+      if (mode != null) 'permissionMode': mode,
+      if (warned != null) 'bypassWarned': warned,
+    });
+    if (_disposed || rt != _runtime || store != _panelStore) return false;
+    panelPermission = saved;
+    if (mode != null) {
+      final client = rt.client;
+      if (client != null && !client.isClosed) {
+        try {
+          await client.setPermissionMode(saved.permissionMode);
+          if (saved.permissionMode == 'readonly' && rt.running) await stop();
+        } on Object {
+          await client.close();
+          _notifyNow();
+          rethrow;
+        }
+      }
+    }
+    _notifyNow();
+    return true;
+  }
+
   void _notifyNow() {
     _streamNotifyTimer?.cancel();
     _streamNotifyTimer = null;
@@ -260,7 +289,8 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     if (_disposed) return;
     final story = _readStory(nextTarget.storyId);
     final existingSession = _resolveExistingSessionPath(story, nextTarget);
-    final sameStory = _target?.storyId == nextTarget.storyId && _runtime != null;
+    final sameStory =
+        _target?.storyId == nextTarget.storyId && _runtime != null;
     if (sameStory) {
       _target = nextTarget;
       final rt = _runtime!;
@@ -280,6 +310,19 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     await _closeClientOnly();
     if (_disposed || gen != _openingGeneration) return;
 
+    final panelStore = _textAgentStore.panelScope('board', nextTarget.storyId);
+    final panelSettings = await panelStore.readSettings();
+    final hasChoice = await File(
+      p.join(panelStore.root.path, 'settings.json'),
+    ).exists();
+    final base = hasChoice
+        ? panelSettings
+        : await _textAgentStore.readSettings();
+    if (_disposed || gen != _openingGeneration) return;
+    _panelStore = panelStore;
+    panelPermission = hasChoice
+        ? panelSettings
+        : AgentSettings(permissionMode: base.permissionMode);
     _target = nextTarget;
 
     if (story != null) {
@@ -497,13 +540,16 @@ class TextSceneForgeSessionController extends ChangeNotifier {
         final client = await _ensureClient(rt);
         if (_disposed || !identical(_runtime, rt)) return false;
 
-        final vision = (client.initialState['model'] as Map?)?['vision'] == true;
+        final vision =
+            (client.initialState['model'] as Map?)?['vision'] == true;
         final imageParts = <Map<String, dynamic>>[];
         final manifestRows = <Map<String, dynamic>>[];
         for (final a in attachments) {
           var bytes = snapshotBytes[a.id];
           if (bytes == null) {
-            final file = File(p.join(rt.workspace.directory.path, a.relativePath));
+            final file = File(
+              p.join(rt.workspace.directory.path, a.relativePath),
+            );
             if (await file.exists()) {
               bytes = await file.readAsBytes();
             }
@@ -518,11 +564,16 @@ class TextSceneForgeSessionController extends ChangeNotifier {
               );
             }
             if (vision) {
-              final visual = await agentAttachmentVisualBytes(bytes, a.mimeType);
+              final visual = await agentAttachmentVisualBytes(
+                bytes,
+                a.mimeType,
+              );
               final optimized = await optimizePromptAssistantImagePartForUpload(
                 PromptAssistantImagePart(
                   bytes: visual,
-                  mimeType: a.mimeType == 'image/bmp' ? 'image/png' : a.mimeType,
+                  mimeType: a.mimeType == 'image/bmp'
+                      ? 'image/png'
+                      : a.mimeType,
                 ),
               );
               if (optimized.bytes.length > promptAssistantImageUploadMaxBytes) {
@@ -597,7 +648,11 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     final rt = _runtime;
     final tgt = _target;
     final cleaned = text.trim();
-    if (rt == null || tgt == null || rt.running || rt.starting || cleaned.isEmpty) {
+    if (rt == null ||
+        tgt == null ||
+        rt.running ||
+        rt.starting ||
+        cleaned.isEmpty) {
       return false;
     }
     if (_providerId.isEmpty || _modelId.isEmpty) {
@@ -623,7 +678,8 @@ class TextSceneForgeSessionController extends ChangeNotifier {
           if (nav['cancelled'] == true) return false;
         }
 
-        final payload = (tgt.cardId != null &&
+        final payload =
+            (tgt.cardId != null &&
                 tgt.cardId!.isNotEmpty &&
                 !cleaned.startsWith('[Focused Card:'))
             ? '[Focused Card: id="${tgt.cardId}", title="${tgt.cardTitle ?? tgt.cardId}"]\n$cleaned'
@@ -733,7 +789,9 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     String? targetEntryId = entryId?.trim();
     String targetText = (fallbackText ?? '').trim();
 
-    if (targetEntryId != null && targetEntryId.isNotEmpty && targetText.isEmpty) {
+    if (targetEntryId != null &&
+        targetEntryId.isNotEmpty &&
+        targetText.isEmpty) {
       final msg = rt.userMessageForEntry(targetEntryId);
       if (msg != null) {
         targetText = _extractUserMessageText(msg).trim();
@@ -867,9 +925,8 @@ class TextSceneForgeSessionController extends ChangeNotifier {
         sessionDirectory: sessionsDir,
         sessionFile: resumeFile,
         sessionName: 'Board: ${story.title}',
-        maxRequestsPerRun: 12,
         reasoningEffort: _reasoningEffort,
-        permissionMode: textSettings.permissionMode,
+        permissionMode: panelPermission.permissionMode,
         cacheWarming: textSettings.cacheWarming,
         nextSuggestion: false,
         autoCompactionEnabled: true,
@@ -1050,10 +1107,7 @@ class TextSceneForgeSessionController extends ChangeNotifier {
               type == 'tool_execution_end') &&
           event['toolCallId'] is String) {
         final id = event['toolCallId'] as String;
-        rt.tools[id] = {
-          ...?rt.tools[id],
-          ...Map<String, dynamic>.from(event),
-        };
+        rt.tools[id] = {...?rt.tools[id], ...Map<String, dynamic>.from(event)};
       }
     }
 
@@ -1130,12 +1184,16 @@ final textSceneForgeSessionProvider =
         sessionUpdates: ref.read(textSceneForgeServiceProvider).sessionUpdates,
         runExclusive: ref.read(textSceneForgeServiceProvider).runExclusive,
         readFallbackModel: () {
-          final textSettings = ref.read(textAgentUiPreferencesProvider).settings;
+          final textSettings = ref
+              .read(textAgentUiPreferencesProvider)
+              .settings;
           if (textSettings.providerId.isNotEmpty &&
               textSettings.modelId.isNotEmpty) {
             return (textSettings.providerId, textSettings.modelId);
           }
-          final imageSettings = ref.read(naiAgentUiPreferencesProvider).settings;
+          final imageSettings = ref
+              .read(naiAgentUiPreferencesProvider)
+              .settings;
           if (imageSettings.providerId.isNotEmpty &&
               imageSettings.modelId.isNotEmpty) {
             return (imageSettings.providerId, imageSettings.modelId);

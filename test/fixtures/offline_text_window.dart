@@ -124,6 +124,7 @@ List<Override> offlineTextServices(
     writingStudioServiceProvider.overrideWithValue(writing),
     textStudioControllerProvider.overrideWith(
       (ref) => TextStudioController(
+        onRpProgress: library.rpProgress,
         soundscape: ref.read(textSoundscapeControllerProvider.notifier),
         storage: storage,
         api: NaiTextGenerationApiService(

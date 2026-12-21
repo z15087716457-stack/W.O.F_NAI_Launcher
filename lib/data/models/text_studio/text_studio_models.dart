@@ -23,6 +23,8 @@ export 'text_soundscape_models.dart';
 export 'text_stage_visual_models.dart';
 
 part 'text_worldline.dart';
+part 'rp_run.dart';
+part 'rp_recall.dart';
 part 'text_story_art.dart';
 
 /// 新一代 NovelAI 文本模型常量（OpenAI 兼容接口 `text.novelai.net/oa/v1`）。
@@ -2961,6 +2963,7 @@ class TextStory {
     this.memory = '',
     this.authorsNote = '',
     this.rpGuidance = '',
+    this.rp = const RpRun(),
     this.initialBoardBlueprint = '',
     this.genre = '',
     this.tags = '',
@@ -3023,6 +3026,7 @@ class TextStory {
 
   /// Private direction for the GM. Kept out of editable player notes.
   final String rpGuidance;
+  final RpRun rp;
 
   /// 开局剧本带入的一次性初始动态面板蓝图（仅首轮建面板时注入 `<turn_context>`，完成后自动清空，不污染「导演提示」）。
   final String initialBoardBlueprint;
@@ -3406,6 +3410,7 @@ class TextStory {
     String? memory,
     String? authorsNote,
     String? rpGuidance,
+    RpRun? rp,
     String? initialBoardBlueprint,
     String? genre,
     String? tags,
@@ -3469,6 +3474,7 @@ class TextStory {
     memory: memory ?? this.memory,
     authorsNote: authorsNote ?? this.authorsNote,
     rpGuidance: rpGuidance ?? this.rpGuidance,
+    rp: rp ?? this.rp,
     initialBoardBlueprint: initialBoardBlueprint ?? this.initialBoardBlueprint,
     genre: genre ?? this.genre,
     tags: tags ?? this.tags,
@@ -3540,6 +3546,7 @@ class TextStory {
     'memory': memory,
     'authorsNote': authorsNote,
     if (rpGuidance.isNotEmpty) 'rpGuidance': rpGuidance,
+    if (rp.data.isNotEmpty) 'rp': rp.data,
     if (initialBoardBlueprint.trim().isNotEmpty)
       'initialBoardBlueprint': initialBoardBlueprint.trim(),
     'genre': genre,
@@ -3631,6 +3638,7 @@ class TextStory {
       memory: (json['memory'] as String?) ?? '',
       authorsNote: (json['authorsNote'] as String?) ?? '',
       rpGuidance: json['rpGuidance'] as String? ?? '',
+      rp: RpRun(rpMap(json['rp'])),
       initialBoardBlueprint: (json['initialBoardBlueprint'] as String? ?? '')
           .trim(),
       genre: (json['genre'] as String?) ?? '',
@@ -4858,6 +4866,7 @@ String formatAdventurePlayerInput(
 extension PortableTextStory on TextStory {
   TextStory portableCopy() => copyWith(
     rpGuidance: '',
+    rp: const RpRun(),
     timeline: const TextWorldline(),
     clearPiSessionFile: true,
     clearBoardAgentSessionFile: true,

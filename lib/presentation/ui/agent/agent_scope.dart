@@ -73,11 +73,7 @@ class AgentScope extends InheritedModel<String> {
   static AgentScope headerOf(BuildContext context) =>
       InheritedModel.inheritFrom<AgentScope>(context, aspect: 'header')!;
 
-  static bool _sameList<T>(
-    List<T> a,
-    List<T> b,
-    bool Function(T, T) equal,
-  ) {
+  static bool _sameList<T>(List<T> a, List<T> b, bool Function(T, T) equal) {
     if (identical(a, b)) return true;
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -93,6 +89,8 @@ class AgentScope extends InheritedModel<String> {
         a.workspace.id != b.workspace.id ||
         a.status != b.status ||
         a.permission != b.permission ||
+        a.permissionLocked != b.permissionLocked ||
+        a.bypassWarned != b.bypassWarned ||
         ca.text != cb.text ||
         ca.canSend != cb.canSend ||
         ca.blocked != cb.blocked ||

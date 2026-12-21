@@ -60,7 +60,7 @@ class AgentMark extends StatelessWidget {
 }
 
 /// What the Agent is doing. When several chats are active, the wiring reports
-/// the highest-priority one: [question], [approval], [runLimit], [error],
+/// the highest-priority one: [question], [approval], [error],
 /// [generating], [compacting], [tool], [writing], [thinking], [starting],
 /// [done], then [none].
 enum AgentToggleBadge {
@@ -91,9 +91,6 @@ enum AgentToggleBadge {
   /// A run ended with an error or interruption the user has not looked at.
   error,
 
-  /// A run stopped at the per-run request limit and awaits a decision.
-  runLimit,
-
   /// The Agent asked the user a question.
   question,
 
@@ -105,8 +102,7 @@ enum AgentToggleBadge {
     _ => false,
   };
 
-  bool get isWaiting =>
-      this == question || this == approval || this == runLimit;
+  bool get isWaiting => this == question || this == approval;
 }
 
 /// Status-only indicator in the sidebar header.
@@ -384,7 +380,6 @@ class _AgentIndicatorState extends State<_AgentIndicator> {
       AgentToggleBadge.none => null,
       AgentToggleBadge.done => c.ok,
       AgentToggleBadge.error => c.error,
-      AgentToggleBadge.runLimit => c.warn,
       _ when _motion => null,
       final b when b.isWaiting => c.warn,
       _ => c.accent,
@@ -776,12 +771,6 @@ abstract final class _Seq {
       _Step(_F.ouch.at(dx: 1), 70),
       _Step(_F.ouch, 200),
     ],
-    AgentToggleBadge.runLimit => [
-      _Step(_F.blink, 220),
-      _Step(_F.breatheBlink, 180),
-      _Step(_F.squashBlink, 220),
-      _Step(_F.melt, 300),
-    ],
     AgentToggleBadge.question => _hop(_question),
     AgentToggleBadge.approval => _hop(_exclaim),
     _ => null,
@@ -865,7 +854,6 @@ abstract final class _Seq {
         ..._hop(_exclaim),
         _Step(_F.blink, 110, symbols: _exclaim(0)),
       ],
-      AgentToggleBadge.runLimit => [_Step(_F.melt, 1300), _Step(_F.melt2, 700)],
       AgentToggleBadge.error => [
         _Step(_F.ouch, 1500, fx: _sweat),
         _Step(_F.breatheOuch, 260),
@@ -886,7 +874,6 @@ abstract final class _Seq {
     AgentToggleBadge.compacting => _Step(_F.squashBlink, 0),
     AgentToggleBadge.done => _Step(_F.happy, 0),
     AgentToggleBadge.error => _Step(_F.ouch, 0),
-    AgentToggleBadge.runLimit => _Step(_F.melt, 0),
     AgentToggleBadge.question => _Step(_F.lookU, 0),
     AgentToggleBadge.approval => _Step(_F.happy, 0),
   };

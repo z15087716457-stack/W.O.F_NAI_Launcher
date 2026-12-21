@@ -16,6 +16,7 @@ import '../../providers/writing_studio/writing_studio_provider.dart';
 import '../../ui/agent/agent_glyphs.dart';
 import 'agent_toggle_badge.dart';
 import 'game_designer_wiring.dart';
+import '../rp_preview.dart';
 
 final rpWorkshopBufferProvider = Provider((_) => RpWorkshopBuffer());
 
@@ -24,6 +25,8 @@ final rpDesignerToolsProvider = Provider.family<RpDesigner, String>(
     ref.read(workLibraryProvider),
     id,
     ref.read(rpWorkshopBufferProvider),
+    preview: rpPreview,
+    gm: rpNextGm,
   ),
 );
 
@@ -73,7 +76,6 @@ final rpDesignerControllerProvider =
                 .askExtensionUi(workspace.id, chat.id, params, token),
             executeDomainTool: designer.execute,
             domainToolNames: RpDesigner.tools,
-            maxRequestsPerRun: settings.maxRequestsPerRun,
             reasoningEffort: settings.reasoningEffort,
             nextSuggestion: false,
             autoCompactionEnabled: true,
@@ -97,7 +99,6 @@ final rpDesignerControllerProvider =
               inherited.modelSelectionKey: inherited.reasoningEffort,
             },
             'enterToSend': inherited.enterToSend,
-            'maxRequestsPerRun': inherited.maxRequestsPerRun,
             'nextSuggestion': false,
           });
         }
@@ -110,28 +111,26 @@ final rpDesignerControllerProvider =
 
 /// Live 小水滴 badge for an active RP designer session (only watch when
 /// `ref.exists(rpDesignerControllerProvider(id))` so idle projects stay lazy).
-final rpDesignerToggleBadgeProvider =
-    Provider.family<AgentToggleBadge, String>((ref, id) {
-      final controller = ref.watch(rpDesignerControllerProvider(id));
-      final questions = ref.watch(textAgentQuestionsProvider);
-      final chatIds = {
-        for (final rt in controller.heldRuntimes) rt.chat.id,
-        for (final c in controller.chats) c.id,
-      };
-      for (final chatId in chatIds) {
-        if (questions.forChat(chatId).isNotEmpty) {
-          return AgentToggleBadge.question;
-        }
+final rpDesignerToggleBadgeProvider = Provider.family<AgentToggleBadge, String>(
+  (ref, id) {
+    final controller = ref.watch(rpDesignerControllerProvider(id));
+    final questions = ref.watch(textAgentQuestionsProvider);
+    final chatIds = {
+      for (final rt in controller.heldRuntimes) rt.chat.id,
+      for (final c in controller.chats) c.id,
+    };
+    for (final chatId in chatIds) {
+      if (questions.forChat(chatId).isNotEmpty) {
+        return AgentToggleBadge.question;
       }
-      for (final rt in controller.heldRuntimes) {
-        final badge = agentRuntimeBadge(rt);
-        if (badge != AgentToggleBadge.none) return badge;
-      }
-      if (controller.selected?.runLimitHit != null) {
-        return AgentToggleBadge.runLimit;
-      }
-      if (controller.selected?.error != null) {
-        return AgentToggleBadge.error;
-      }
-      return AgentToggleBadge.none;
-    });
+    }
+    for (final rt in controller.heldRuntimes) {
+      final badge = agentRuntimeBadge(rt);
+      if (badge != AgentToggleBadge.none) return badge;
+    }
+    if (controller.selected?.error != null) {
+      return AgentToggleBadge.error;
+    }
+    return AgentToggleBadge.none;
+  },
+);

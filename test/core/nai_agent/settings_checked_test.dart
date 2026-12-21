@@ -14,13 +14,17 @@ void main() {
     'checked writes merge unrelated fields against the latest disk state',
     () async {
       await store.patchSettings({'globalInstructions': 'original'});
-      await store.patchSettings({'maxRequestsPerRun': 55});
+      await store.patchSettings({
+        'enterToSend': false,
+        'maxRequestsPerRun': 55,
+      });
       final saved = await store.patchSettingsChecked(
         {'globalInstructions': 'edited'},
         expected: {'globalInstructions': 'original'},
       );
       expect(saved.globalInstructions, 'edited');
-      expect(saved.maxRequestsPerRun, 55);
+      expect(saved.enterToSend, isFalse);
+      expect(saved.toJson(), isNot(contains('maxRequestsPerRun')));
       expect(await store.listWorkspaces(), isEmpty);
     },
   );

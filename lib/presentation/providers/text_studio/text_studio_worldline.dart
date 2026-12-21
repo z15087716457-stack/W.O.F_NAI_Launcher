@@ -371,6 +371,7 @@ extension TextStudioWorldline on TextStudioController {
     // until a complete response commits. Other turns retain partial recovery.
     final head = story.blocks.lastOrNull;
     if (story.stageRp ||
+        story.rp.data.isNotEmpty ||
         timeline.parked.values.any((edge) => edge.parent == head?.id) ||
         !story.blocks.any(
           (b) =>

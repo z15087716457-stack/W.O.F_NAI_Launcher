@@ -15,7 +15,7 @@ console.log = console.info = console.debug = (...values) => console.error(...val
 let session, workspaceId, redact = Object.assign(value => value, { json: text => text }), closing = false;
 let initializing = false, suggestions;
 let extensionsReady = Promise.resolve(), stopEpoch = 0;
-let created, requestCount = 0, requestLimit = 32, permitSequence = 0;
+let created, permitSequence = 0;
 let writer = false, pagedHistory = false, lastSnapshotTurn;
 const pending = new Map();
 let resumingRequest;
@@ -81,7 +81,6 @@ const fail = (id, code, message) => send({ type: 'error', id, code, message });
 
 async function acquireRequest(signal) {
   signal?.throwIfAborted();
-  if (++requestCount > requestLimit) throw new Error('Run request limit reached; progress is saved. Continue explicitly.');
   const requestId = String(++permitSequence);
   const accessToken = await new Promise((resolve, reject) => {
     const abort = () => {
@@ -367,7 +366,6 @@ async function handle(message) {
     writer = message.config?.agentProfile === 'novel_writer';
     pagedHistory = message.pagedHistory === true && message.sessionKind !== 'translation';
     redact = mcpRedactor(message.config, message.mcp);
-    requestLimit = Math.max(1, Math.min(200, message.config.maxRequestsPerRun ?? 32));
     const create = message.config.agentProfile === 'game_task' ? createGameTaskSession
       : message.sessionKind === 'translation' ? createTranslationSession : createStudioSession;
     created = await create({ ...message, executeTool, acquireRequest, deferBinding: true,
@@ -505,7 +503,7 @@ async function handle(message) {
       const epoch = stopEpoch;
       await extensionsReady;
       if (epoch !== stopEpoch || closing) throw new Error('Stopped while preparing extensions');
-      if (!session.isStreaming) { requestCount = 0; activePromptId = message.queueId ?? id; }
+      if (!session.isStreaming) { activePromptId = message.queueId ?? id; }
       else {
         queueState();
         queued.push({ queueId: message.queueId ?? id, text: message.text, images: message.images,
@@ -547,7 +545,6 @@ async function handle(message) {
           created.manager.appendModelChange(session.model.provider, session.model.id);
         }
       }
-      requestCount = 0;
       activePromptId = undefined;
       send({ type: 'resume_started', ...state(true) });
       resumingRequest = requestEntry()?.id;
@@ -689,7 +686,7 @@ async function handle(message) {
     }
     case 'compact': {
       suggestions?.invalidate();
-      requireIdle(); requestCount = 0;
+      requireIdle();
       const parentBeforeCompact = created.manager.getLeafId();
       const result = await session.compact(message.instructions);
       const leafAfterCompact = created.manager.getLeafId();

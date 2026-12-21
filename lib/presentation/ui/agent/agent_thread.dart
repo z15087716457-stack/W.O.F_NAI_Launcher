@@ -382,15 +382,6 @@ class _AgentThreadState extends State<AgentThread> {
                 id: '${d.chat.id}/pending/${p.id}',
                 child: AgentPendingCard(pending: p),
               ),
-            if (d.runLimit != null)
-              AgentAppear(
-                key: const ValueKey('limit'),
-                id: '${d.chat.id}/limit/${d.thread.lastOrNull?.id}',
-                child: _LimitCard(
-                  limit: d.runLimit!,
-                  busy: d.status != AgentRunStatus.idle,
-                ),
-              ),
             if (d.error != null)
               AgentAppear(
                 key: const ValueKey('error'),
@@ -551,113 +542,6 @@ class _AgentThreadState extends State<AgentThread> {
       ],
     );
   }
-}
-
-/// 单次任务步数到上限：不是出错，用中性的灰卡。「继续」接着原来的进度做，
-/// 「调整上限」去设置里改「单次任务最多请求」。
-class _LimitCard extends StatelessWidget {
-  const _LimitCard({required this.limit, required this.busy});
-  final int limit;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AgentScope.of(context);
-    final c = context.ui;
-    final l = context.l10n;
-    return Container(
-      key: const Key('agent-limit'),
-      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
-      decoration: BoxDecoration(
-        color: agentSunk(c),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 10,
-        children: [
-          Container(
-            width: 22,
-            height: 22,
-            margin: const EdgeInsets.only(top: 1),
-            decoration: BoxDecoration(color: c.control, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: CustomPaint(
-              size: const Size.square(10),
-              painter: _PausePainter(c.ink),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                Text(
-                  l.ag_limitTitle(limit),
-                  style: UiText.sans(
-                    12.5,
-                    weight: FontWeight.w600,
-                    color: c.ink,
-                    height: 1.45,
-                  ),
-                ),
-                Text(
-                  l.ag_limitBody,
-                  style: UiText.sans(11.5, color: c.muted, height: 1.6),
-                ),
-                const SizedBox(height: 7),
-                Row(
-                  spacing: 6,
-                  children: [
-                    AgentButton(
-                      key: const Key('agent-limit-continue'),
-                      label: l.ag_limitContinue,
-                      style: AgentButtonStyle.primary,
-                      height: 26,
-                      onPressed: busy
-                          ? null
-                          : () => s.run(s.actions.onContinue),
-                    ),
-                    AgentButton(
-                      key: const Key('agent-limit-adjust'),
-                      label: l.ag_limitAdjust,
-                      style: AgentButtonStyle.ghost,
-                      height: 26,
-                      onPressed: s.actions.onAdjustLimit,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PausePainter extends CustomPainter {
-  const _PausePainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    final w = size.width;
-    for (final x in [.2, .6]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(w * x, w * .15, w * .2, w * .7),
-          Radius.circular(w * .06),
-        ),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PausePainter old) => old.color != color;
 }
 
 class _ErrorLine extends StatelessWidget {

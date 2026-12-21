@@ -1,5 +1,7 @@
 import 'dart:async';
 import '../../fixtures/branch_game.dart';
+import '../../../tool/rp_station_fixture.dart';
+import 'package:nai_launcher/data/services/rp_simulation.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -616,6 +618,215 @@ void main() {
         await tmpDir.delete(recursive: true);
       }
     });
+
+    test(
+      'station simulation matches controller item consumption and GM-selected ending across reload',
+      () async {
+        final doc = stationFixture();
+        final session = buildRpSession(
+          doc,
+          0,
+          (work: 'rp_station', edition: 1),
+          'station',
+          thirdPartyModel.providerId,
+          thirdPartyModel.modelId,
+        );
+        await controller.installRpSession(session.story, session.lore);
+        TextStory live() => controller.state.activeStory!;
+        final plan = simulateRp(doc, {
+          'steps': [
+            {'kind': 'item', 'id': 'key'},
+            {'kind': 'item', 'id': 'key'},
+            {
+              'kind': 'turn',
+              'reply': {'ending': 'depart'},
+            },
+          ],
+        });
+        controller.patchBoardCardState('gate', {'count': 0});
+        expect(live().rp.values['keys'], 1);
+        for (var i = 0; i < 2; i++) {
+          controller.toggleStageDeckItem(tabId: 'bag', itemId: 'key');
+        }
+        expect(fakeBridge.turnCalls, isEmpty);
+        expect(live().rp.minutes, 1440);
+        expect(live().rp.ending, isEmpty);
+        expect(live().rp.data['notices'], ['末班车即将出发。']);
+        fakeBridge.onRunTurn = (emit) async {
+          emit(const TextStoryPiTurnEvent(textDelta: '发车。<rp-up'));
+          expect(live().blocks.last.activeText, '发车。');
+          controller.patchBoardCardState('gate', {'draft': 'must not queue'});
+          return const TextStoryPiTurnResult(
+            text: '发车。<rp-update>{"ending":"depart"}</rp-update>',
+            sessionFile: 'preview',
+            userEntryId: 'u',
+            assistantEntryId: 'a',
+          );
+        };
+        await controller.submitAndGenerate(rawInput: '登车');
+        expect(fakeBridge.turnCalls, hasLength(1));
+        expect(live().rp.closed, true);
+        expect(live().rp.ending['name'], plan['ending']);
+        expect(live().rp.values, plan['values']);
+        expect(live().boardCards.single.sceneState, plan['scenes']['gate']);
+        expect(live().rp.data['triggers']['call']['count'], 1);
+        expect(live().blocks.last.activeText, isNot(contains('rp-update')));
+        await storage.saveStories([live()], lastActiveStoryId: live().id);
+        final restored = (await storage.loadAll(
+          allowSeedStarterStories: false,
+        )).stories.single;
+        expect(restored.rp.closed, true);
+        expect(restored.rp.values, plan['values']);
+        expect(
+          restored.rpAt(restored.blocks.take(1).toList()).rp.ending,
+          isEmpty,
+        );
+      },
+    );
+    test(
+      'A bound key changes once across deck, meter, scene and saved turn. Hidden metadata never streams.',
+      () async {
+        final doc = RpProject(title: 'Trial');
+        doc.openings.first.lines.first.text = 'A key.';
+        doc.rules.addAll({
+          'clock': 'action',
+          'states': [
+            {
+              'id': 'keys',
+              'type': 'item',
+              'name': 'Keys',
+              'owner': 'both',
+              'value': 1,
+            },
+          ],
+          'links': {
+            'deck/key': 'keys',
+            'card/count': 'keys',
+            'lock/count': 'keys',
+          },
+          'actions': [
+            {
+              'id': 'open',
+              'item': 'key',
+              'name': 'Open',
+              'add': {'keys': -1},
+              'minutes': 10,
+            },
+          ],
+        });
+        doc.deck = const TextActionDeck(
+          tabs: [
+            TextActionTab(
+              id: 'bag',
+              title: 'Bag',
+              items: [TextActionItem(id: 'key', name: 'Key')],
+            ),
+          ],
+        );
+        doc.panels.addAll([
+          TextStoryBoardCard(
+            id: 'card',
+            title: 'Keys',
+            kind: TextStoryBoardCardKind.meters,
+            meters: const [
+              TextStoryBoardMeter(label: 'count', value: 99, max: 100),
+            ],
+            rpFields: const ['count'],
+            updatedAt: DateTime.now(),
+          ),
+          TextStoryBoardCard(
+            id: 'lock',
+            title: 'Lock',
+            kind: TextStoryBoardCardKind.scene,
+            sceneState: const {'count': 0},
+            updatedAt: DateTime.now(),
+          ),
+        ]);
+        final session = buildRpSession(
+          doc,
+          0,
+          (work: 'rp_game', edition: 2),
+          'game',
+          thirdPartyModel.providerId,
+          thirdPartyModel.modelId,
+        );
+        await controller.installRpSession(session.story, session.lore);
+        TextStory current() => controller.state.activeStory!;
+        expect(current().boardCards.first.meters.single.value, 1);
+        controller.toggleStageDeckItem(tabId: 'bag', itemId: 'key');
+        expect(current().rp.values['keys'], 0);
+        expect(current().rp.minutes, 10);
+        expect(current().boardCards.first.meters.single.value, 0);
+        expect(current().boardCards.last.sceneState['count'], 0);
+        expect(current().actionDeck!.tabs.first.items.first.enabled, false);
+        expect(controller.applyRpAction('game', 'open', 0), false);
+        fakeBridge.onRunTurn = (emit) async {
+          emit(const TextStoryPiTurnEvent(textDelta: 'Unlocked.<rp-up'));
+          expect(current().blocks.last.activeText, 'Unlocked.');
+          return const TextStoryPiTurnResult(
+            text:
+                'Unlocked.<rp-update>{"memory":[{"text":"I promised to return","kind":"promise","public":true}]}</rp-update>',
+            sessionFile: 'preview',
+            userEntryId: 'u',
+            assistantEntryId: 'a',
+          );
+        };
+        await controller.submitAndGenerate(rawInput: 'Enter');
+        expect(current().blocks.last.activeText, 'Unlocked.');
+        expect(
+          current().rp.publicMemories.single['text'],
+          'I promised to return',
+        );
+        expect(fakeBridge.turnCalls, hasLength(1));
+        controller.patchBoardCardState('lock', {'count': 3});
+        expect(current().rp.values['keys'], 3);
+        expect(current().actionDeck!.tabs.first.items.first.enabled, true);
+        expect(current().boardCards.first.meters.single.value, 3);
+        controller.patchBoardCardState('lock', {'count': -1});
+        expect(current().rp.values['keys'], 3);
+        final restored = TextStory.fromJson(
+          jsonDecode(jsonEncode(current())) as Map<String, dynamic>,
+        );
+        expect(restored.rp.values['keys'], 3);
+        expect(restored.rp.memories.single['kind'], 'promise');
+        expect(restored.portableCopy().rp.data, isEmpty);
+        controller.upsertBoardCard(
+          current().boardCards.last.copyWith(sceneState: {'count': 4}),
+          position: 'top',
+        );
+        expect(current().boardCards.first.id, 'lock');
+        expect(current().boardCards.last.meters.single.value, 4);
+        expect(current().rp.values['keys'], 4);
+        controller.upsertBoardCard(
+          TextStoryBoardCard(
+            id: 'added',
+            title: 'A',
+            kind: TextStoryBoardCardKind.text,
+            text: 'A new clue',
+            updatedAt: DateTime.now(),
+          ),
+        );
+        expect(current().rp.values['added/text'], 'A new clue');
+        final expanded = current().rp.deckChanged(
+          current(),
+          const TextActionDeck(
+            tabs: [
+              TextActionTab(
+                id: 'bag',
+                title: 'Bag',
+                items: [
+                  TextActionItem(id: 'key', name: 'Key'),
+                  TextActionItem(id: 'note', name: 'Note'),
+                ],
+              ),
+            ],
+          ),
+          'gm',
+        );
+        expect(expanded.rp.values['deck/note'], 1);
+        expect(expanded.rp.values['keys'], 4);
+      },
+    );
 
     test(
       'RP opening and independent routes survive interruption and reload',

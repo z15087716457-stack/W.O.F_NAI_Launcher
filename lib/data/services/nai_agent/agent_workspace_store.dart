@@ -230,7 +230,6 @@ class AgentSettings {
     this.enterToSend = true,
     this.cacheWarming = 'streaming',
     this.nextSuggestion = true,
-    this.maxRequestsPerRun = 32,
     this.permissionMode = 'auto',
     this.bypassWarned = false,
     this.skipPaidConfirmation = false,
@@ -250,7 +249,6 @@ class AgentSettings {
   final bool panelExpanded, enterToSend;
   final double panelWidth;
   final int panelLayoutVersion;
-  final int maxRequestsPerRun;
   final String cacheWarming;
   final bool nextSuggestion;
   final String permissionMode;
@@ -329,7 +327,6 @@ class AgentSettings {
     'enterToSend': enterToSend,
     'cacheWarming': cacheWarming,
     'nextSuggestion': nextSuggestion,
-    'maxRequestsPerRun': maxRequestsPerRun,
     'permissionMode': permissionMode,
     'bypassWarned': bypassWarned,
     'skipPaidConfirmation': skipPaidConfirmation,
@@ -395,8 +392,6 @@ class AgentSettings {
         const {'off', 'streaming', 'idle'}.contains(value['cacheWarming'])
         ? value['cacheWarming'] as String
         : 'streaming',
-    maxRequestsPerRun: ((value['maxRequestsPerRun'] as num?)?.toInt() ?? 32)
-        .clamp(1, 200),
     extensions: List.unmodifiable([
       for (final row in value['extensions'] as List? ?? [])
         if (row is Map &&
@@ -1066,6 +1061,18 @@ class AgentWorkspaceStore {
     if (value is! Map) throw const FormatException('Invalid Agent state');
     return Map<String, dynamic>.from(value);
   }
+
+  /// Permission choices for panel-only sessions are separate from global
+  /// settings. An imported story id is never used as a path component.
+  AgentWorkspaceStore panelScope(String role, String id) => AgentWorkspaceStore(
+    Directory(
+      p.join(
+        root.path,
+        'panel-permissions',
+        sha256.convert(utf8.encode('$role/$id')).toString(),
+      ),
+    ),
+  );
 
   Future<AgentSettings> readSettings() async {
     final current = AgentSettings.fromJson({

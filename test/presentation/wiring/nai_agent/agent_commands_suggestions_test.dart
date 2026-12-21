@@ -120,7 +120,6 @@ void main() {
         ..modelId = c.settings.modelId
         ..reasoningEffort = c.settings.reasoningEffort
         ..modelRevision = c.readModelRevision()
-        ..maxRequestsPerRun = c.settings.maxRequestsPerRun
         ..extensionSignature = c.settings.extensionSignature
         ..messages = [
           {'role': 'user', 'content': '之前的问题', 'timestamp': 1000},
@@ -328,9 +327,7 @@ void main() {
 
       // AgentSettings.reasoningEffortFor reads target model key cleanly
       const settings = AgentSettings(
-        reasoningEfforts: {
-          '["prov_opencode","deepseek-v4.1"]': 'max',
-        },
+        reasoningEfforts: {'["prov_opencode","deepseek-v4.1"]': 'max'},
       );
       expect(
         settings.reasoningEffortFor('prov_opencode', 'deepseek-v4.1'),

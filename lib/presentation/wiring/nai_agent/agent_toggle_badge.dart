@@ -13,7 +13,6 @@ import '../../ui/agent/agent_glyphs.dart';
 const _priority = [
   AgentToggleBadge.question,
   AgentToggleBadge.approval,
-  AgentToggleBadge.runLimit,
   AgentToggleBadge.error,
   AgentToggleBadge.generating,
   AgentToggleBadge.compacting,
@@ -25,11 +24,8 @@ const _priority = [
   AgentToggleBadge.none,
 ];
 
-bool _isResult(AgentToggleBadge badge) => const {
-  AgentToggleBadge.runLimit,
-  AgentToggleBadge.error,
-  AgentToggleBadge.done,
-}.contains(badge);
+bool _isResult(AgentToggleBadge badge) =>
+    const {AgentToggleBadge.error, AgentToggleBadge.done}.contains(badge);
 
 AgentToggleBadge agentRuntimeBadge(AgentChatRuntime runtime) {
   if (runtime.compacting) return AgentToggleBadge.compacting;
@@ -168,11 +164,10 @@ final agentToggleBadgeProvider = Provider<AgentToggleBadge>((ref) {
       },
       results: {
         for (final r in runtimes)
-          r.chat.id: r.runLimitHit != null
-              ? AgentToggleBadge.runLimit
-              : r.error != null ||
-                    r.external?.notice?.isError == true ||
-                    r.external?.calls.lastOrNull?.result?['isError'] == true
+          r.chat.id:
+              r.error != null ||
+                  r.external?.notice?.isError == true ||
+                  r.external?.calls.lastOrNull?.result?['isError'] == true
               ? AgentToggleBadge.error
               : AgentToggleBadge.done,
       },

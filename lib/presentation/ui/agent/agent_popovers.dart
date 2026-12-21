@@ -1030,7 +1030,7 @@ Future<void> agentSwitchPermission(
 ) async {
   final s = AgentScope.of(context);
   final l = context.l10n;
-  if (mode == s.data.permission) return;
+  if (s.data.permissionLocked || mode == s.data.permission) return;
   if (mode == AgentPermissionMode.bypass && !s.data.bypassWarned) {
     final picked = await s.confirm(
       title: l.ag_bypassConfirmTitle,

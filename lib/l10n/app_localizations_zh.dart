@@ -9,6 +9,524 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get rpwSimInherit => '继承本局允许传递的内容';
+
+  @override
+  String get rpwClearMemory => '清晰';
+
+  @override
+  String get rpwFaintMemory => '模糊';
+
+  @override
+  String get rpwForgotten => '已遗忘';
+
+  @override
+  String get rpwProgressHint => '开局前已解锁的内容';
+
+  @override
+  String get rpwCycle => '下一周目';
+
+  @override
+  String get rpwProgressTest => '模拟收藏';
+
+  @override
+  String get rpwRespectLocks => '按玩家条件开局';
+
+  @override
+  String get rpwMemoryAudit => '记忆与知情范围';
+
+  @override
+  String get rpwFacts => '客观历史';
+
+  @override
+  String get rpwNpcMemory => '人物记忆';
+
+  @override
+  String get rpwNextContext => '下一回合 GM 上下文';
+
+  @override
+  String get rpwStrictScene => '严格检查组件字段';
+
+  @override
+  String get rpwPlayerScreen => '玩家界面';
+
+  @override
+  String get rpwSkipMinutes => '当前时钟不接受 GM 推进时间';
+
+  @override
+  String get rpwSceneLocal => '未声明的组件本地字段';
+
+  @override
+  String get rpwSimTryEnd => '尝试结局';
+
+  @override
+  String get rpwSimUse => '使用';
+
+  @override
+  String get rpwSimElapsed => '累计分钟';
+
+  @override
+  String get rpwSimDay => '故事日';
+
+  @override
+  String get rpwSimAbandon => '已放弃';
+
+  @override
+  String get rpwSimTrace => '本次结算';
+
+  @override
+  String get rpwSimReady => '组件检查通过';
+
+  @override
+  String get rpwSimIssue => '需要检查';
+
+  @override
+  String get rpwSimWarn => '警告';
+
+  @override
+  String get rpwSimTip => '建议';
+
+  @override
+  String get rpwSimLock => '暂停或生成期间禁止写入';
+
+  @override
+  String get rpwSim => '规则模拟器';
+
+  @override
+  String get rpwQuick => '写故事从这里开始';
+
+  @override
+  String get rpwQuickIntro => '先写一句能接着玩的开场。需要时再补人物、世界和 GM 指引。目标、时间、数值和结局都可以留空。';
+
+  @override
+  String get rpwQuickChoices =>
+      '陪伴与恋爱可以只靠对白和记忆。有明确终点再写目标或结局。推理需要核对线索时加物品，生存需要计算消耗时再开时钟。';
+
+  @override
+  String get rpwQuickRules =>
+      '同一个数值只建一次。用绑定把它显示在不同面板和物品上。先看玩家视角，再用模拟器各试一条成功和受阻的路线。';
+
+  @override
+  String get rpwQuickOff => '默认关闭故事时钟、GM 自创结局和跨周目继承。只有你主动开启才生效。';
+
+  @override
+  String get rpwSimHint => '沿用所选开场和临时初值。每次操作接着上一步结算，不调用模型，不写入草稿或存档。';
+
+  @override
+  String get rpwSimTurn => '模拟一回合';
+
+  @override
+  String get rpwSimReply => '模拟 GM 更新';
+
+  @override
+  String get rpwSimComponent => '模拟组件修改';
+
+  @override
+  String get rpwSimPending => '等待 GM 裁定，未扣除物品';
+
+  @override
+  String get rpwSimRejected => '操作未生效，保留上一步';
+
+  @override
+  String get rpwSimEligible => '已满足条件，尚未达成';
+
+  @override
+  String get rpwSimReached => '已达成';
+
+  @override
+  String get rpwSimNoEnd => '尚未达成结局';
+
+  @override
+  String get rpwSimBlocked => '条件未满足';
+
+  @override
+  String get rpwSimPhase => '测试暂停、生成和恢复';
+
+  @override
+  String get rpwSimEvents => '已触发事件';
+
+  @override
+  String get rpwSimAward => '本步解锁';
+
+  @override
+  String get rpwSimStep => '步骤';
+
+  @override
+  String get rpwSimRemove => '撤回一步';
+
+  @override
+  String get rpwAchievement => '成就';
+
+  @override
+  String get rpwMusic => '音乐鉴赏';
+
+  @override
+  String get rpwGallery => '插画';
+
+  @override
+  String get rpwCodex => '人物图鉴';
+
+  @override
+  String get rpwPlayback => '场景回放';
+
+  @override
+  String get rpwSecret => '秘密';
+
+  @override
+  String get rpwBadge => '称号';
+
+  @override
+  String get rpwEmbedded => '组件内嵌素材';
+
+  @override
+  String get rpwDependencies => '组件引用';
+
+  @override
+  String get rpwMissing => '引用缺失或数据损坏';
+
+  @override
+  String get rpwReview => '待核对';
+
+  @override
+  String get rpwUnused => '未在剧本中直接使用';
+
+  @override
+  String get rpwDuplicate => '重复引用';
+
+  @override
+  String get rpwLocal => '仅本地预览，不写入游玩记录';
+
+  @override
+  String get rpwReal => '现实时间联动（离线也推进）';
+
+  @override
+  String get rpwSchedule => '日程';
+
+  @override
+  String get rpwDaily => '每天重复';
+
+  @override
+  String get rpwOffset => '延迟（分钟）';
+
+  @override
+  String get rpwCooldown => '冷却（分钟）';
+
+  @override
+  String get rpwNarrate => '交由 GM 判断';
+
+  @override
+  String get rpwEffect => '条件演出';
+
+  @override
+  String get rpwEndingScene => '结局演出';
+
+  @override
+  String get rpwEndingMode => '只播放预制结局';
+
+  @override
+  String get rpwAny => '满足任一条件';
+
+  @override
+  String get rpwHint => '锁定提示';
+
+  @override
+  String get rpwInvisible => '完全隐藏';
+
+  @override
+  String get rpwMin => '下限';
+
+  @override
+  String get rpwMax => '上限';
+
+  @override
+  String get rpwHotspot => '显示在舞台上';
+
+  @override
+  String get rpwCheck => '本地检查未发现错误';
+
+  @override
+  String get rpwCueAnchor => '台词中找不到指定文字';
+
+  @override
+  String get rpwPlay => '进入故事';
+
+  @override
+  String get rpwRestoreSection => '恢复部分内容';
+
+  @override
+  String get rpwNoPreview => '本地预览只使用作品配置，不发送模型请求。';
+
+  @override
+  String get rpwCount => '需要的结局数量';
+
+  @override
+  String get rpwCondition => '触发条件';
+
+  @override
+  String get rpwMark => '显示续玩回顾';
+
+  @override
+  String get rpwClaim => '解锁';
+
+  @override
+  String get rpwStage => '实际舞台截图';
+
+  @override
+  String get rpwPreviewTest => '测试组件';
+
+  @override
+  String get rpwTestStep => '点击控件（CSS 选择器）';
+
+  @override
+  String get rpwOpening => '开场设置';
+
+  @override
+  String get rpwChoose => '选择故事起点';
+
+  @override
+  String get rpwRandom => '随机开场';
+
+  @override
+  String get rpwLocked => '尚未解锁';
+
+  @override
+  String get rpwPrivate => '仅主持人';
+
+  @override
+  String get rpwPublic => '公开';
+
+  @override
+  String get rpwDiscover => '发现后显示';
+
+  @override
+  String get rpwKnowledge => '初始认知与未知信息';
+
+  @override
+  String get rpwName => '仅修改姓名';
+
+  @override
+  String get rpwFree => '使用自己的人设';
+
+  @override
+  String get rpwRoles => '选择预设角色';
+
+  @override
+  String get rpwCarry => '选择继承来源';
+
+  @override
+  String get rpwInherit => '沿用作品';
+
+  @override
+  String get rpwStory => '故事走向';
+
+  @override
+  String get rpwGoal => '目标';
+
+  @override
+  String get rpwEnding => '结局';
+
+  @override
+  String get rpwCustom => '允许 GM 自创结局';
+
+  @override
+  String get rpwAfter => '后日谈';
+
+  @override
+  String get rpwContinue => '继续自由演绎';
+
+  @override
+  String get rpwChapter => '下一篇章';
+
+  @override
+  String get rpwTime => '世界时间';
+
+  @override
+  String get rpwTurns => '按回合';
+
+  @override
+  String get rpwMinutes => '分钟';
+
+  @override
+  String get rpwEvent => '世界事件';
+
+  @override
+  String get rpwAction => '本地行动';
+
+  @override
+  String get rpwConditions => '必要条件';
+
+  @override
+  String get rpwState => '游戏状态';
+
+  @override
+  String get rpwData => '共享数据';
+
+  @override
+  String get rpwBindings => '组件关联';
+
+  @override
+  String get rpwValue => '初始值';
+
+  @override
+  String get rpwType => '类型';
+
+  @override
+  String get rpwOwner => '谁可以修改';
+
+  @override
+  String get rpwBoth => '共同管理';
+
+  @override
+  String get rpwComp => '仅组件';
+
+  @override
+  String get rpwOptions => '可选值，用逗号分隔';
+
+  @override
+  String get rpwNumber => '数值';
+
+  @override
+  String get rpwBool => '开关';
+
+  @override
+  String get rpwText => '文本';
+
+  @override
+  String get rpwEnum => '枚举';
+
+  @override
+  String get rpwList => '列表';
+
+  @override
+  String get rpwItem => '物品数量';
+
+  @override
+  String get rpwPerformance => '演出强度';
+
+  @override
+  String get rpwSubtle => '极简';
+
+  @override
+  String get rpwNatural => '自然';
+
+  @override
+  String get rpwRich => '丰富';
+
+  @override
+  String get rpwDramatic => '戏剧化';
+
+  @override
+  String get rpwJournal => '故事手账';
+
+  @override
+  String get rpwRemember => '让 GM 记住';
+
+  @override
+  String get rpwRecap => '前情提要';
+
+  @override
+  String get rpwCollections => '作品收藏';
+
+  @override
+  String get rpwDetails => '高级设置';
+
+  @override
+  String get rpwConditionsHelp => '选择数据，满足条件时生效。留空时不限制。';
+
+  @override
+  String get rpwMoreActions => '演出列表';
+
+  @override
+  String get rpwReset => '恢复默认';
+
+  @override
+  String get rpwFix => '固定当前效果';
+
+  @override
+  String get rpwWait => '停顿（毫秒）';
+
+  @override
+  String get rpwBefore => '句前';
+
+  @override
+  String get rpwAfterLine => '句后';
+
+  @override
+  String get rpwAnchor => '在指定文字前触发';
+
+  @override
+  String get rpwPreview => '本地预览';
+
+  @override
+  String get rpwScenario => '测试情境';
+
+  @override
+  String get rpwPlayer => '玩家视角';
+
+  @override
+  String get rpwNpc => '人物视角';
+
+  @override
+  String get rpwScene => '当前场景';
+
+  @override
+  String get rpwInput => '模拟玩家行动';
+
+  @override
+  String get rpwSource => '来源';
+
+  @override
+  String get rpwCriteria => '按条件达成';
+
+  @override
+  String get rpwNothing => '暂无记录';
+
+  @override
+  String get rpwUnlock => '解锁要求';
+
+  @override
+  String get rpwOneTime => '只触发一次';
+
+  @override
+  String get rpwChapterNote => '收束指引';
+
+  @override
+  String get rpwHistory => '版本历史';
+
+  @override
+  String get rpwRestore => '恢复此版本';
+
+  @override
+  String get rpwRestorePart => '仅恢复所选部分';
+
+  @override
+  String get rpwInspect => '检查与预览';
+
+  @override
+  String get rpwRules => '故事与玩法';
+
+  @override
+  String get rpwAssets => '作品资源';
+
+  @override
+  String get rpwReplace => '替换文件';
+
+  @override
+  String get rpwMore => '查看更多';
+
+  @override
+  String get rpwFind => '搜索名称或引用位置';
+
+  @override
+  String get rpwDifferent => '与当前稿的差异';
+
+  @override
+  String get rpwTask => '撤销整组修改';
+
+  @override
+  String get rpwHistoryHelp => '保存后的修改会自动留档。恢复会创建新版本。';
+
+  @override
   String get stageRpVignette => '暗角';
 
   @override
@@ -20004,15 +20522,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get set_agEnterSub => '关掉后用 Ctrl+Enter 发送，Enter 换行';
 
   @override
-  String get set_agMax => '单次任务最多请求';
-
-  @override
-  String get set_agMaxSub => '防止 Agent 陷入循环';
-
-  @override
-  String get set_agTimesUnit => '次';
-
-  @override
   String get set_agInstr => '指令';
 
   @override
@@ -21725,23 +22234,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ag_kindAsk => '问你';
-
-  @override
-  String ag_limitTitle(int count) {
-    return '已达到单次任务步数上限（$count 步）';
-  }
-
-  @override
-  String get ag_limitBody => '进度已保存，点“继续”接着做。上限可以在设置里调整。';
-
-  @override
-  String get ag_limitContinue => '继续';
-
-  @override
-  String get ag_limitAdjust => '调整上限';
-
-  @override
-  String get ag_continueMessage => '继续';
 
   @override
   String get ag_diffExpand => '展开全部';
@@ -26303,6 +26795,524 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
+
+  @override
+  String get rpwSimInherit => '繼承本局允許傳遞的內容';
+
+  @override
+  String get rpwClearMemory => '清晰';
+
+  @override
+  String get rpwFaintMemory => '模糊';
+
+  @override
+  String get rpwForgotten => '已遺忘';
+
+  @override
+  String get rpwProgressHint => '開局前已解鎖的內容';
+
+  @override
+  String get rpwCycle => '下一週目';
+
+  @override
+  String get rpwProgressTest => '模擬收藏';
+
+  @override
+  String get rpwRespectLocks => '按玩家條件開局';
+
+  @override
+  String get rpwMemoryAudit => '記憶與知情範圍';
+
+  @override
+  String get rpwFacts => '客觀歷史';
+
+  @override
+  String get rpwNpcMemory => '人物記憶';
+
+  @override
+  String get rpwNextContext => '下一回合 GM 上下文';
+
+  @override
+  String get rpwStrictScene => '嚴格檢查元件欄位';
+
+  @override
+  String get rpwPlayerScreen => '玩家介面';
+
+  @override
+  String get rpwSkipMinutes => '當前時鐘不接受 GM 推進時間';
+
+  @override
+  String get rpwSceneLocal => '未宣告的元件本地欄位';
+
+  @override
+  String get rpwSimTryEnd => '嘗試結局';
+
+  @override
+  String get rpwSimUse => '使用';
+
+  @override
+  String get rpwSimElapsed => '累計分鐘';
+
+  @override
+  String get rpwSimDay => '故事日';
+
+  @override
+  String get rpwSimAbandon => '已放棄';
+
+  @override
+  String get rpwSimTrace => '本次結算';
+
+  @override
+  String get rpwSimReady => '元件檢查通過';
+
+  @override
+  String get rpwSimIssue => '需要檢查';
+
+  @override
+  String get rpwSimWarn => '警告';
+
+  @override
+  String get rpwSimTip => '建議';
+
+  @override
+  String get rpwSimLock => '暫停或生成期間禁止寫入';
+
+  @override
+  String get rpwSim => '規則模擬器';
+
+  @override
+  String get rpwQuick => '寫故事從這裡開始';
+
+  @override
+  String get rpwQuickIntro => '先寫一句能接著玩的開場。需要時再補人物、世界和 GM 指引。目標、時間、數值和結局都可以留空。';
+
+  @override
+  String get rpwQuickChoices =>
+      '陪伴與戀愛可以只靠對白和記憶。有明確終點再寫目標或結局。推理需要核對線索時加物品，生存需要計算消耗時再開時鐘。';
+
+  @override
+  String get rpwQuickRules =>
+      '同一個數值只建一次。用繫結把它顯示在不同面板和物品上。先看玩家視角，再用模擬器各試一條成功和受阻的路線。';
+
+  @override
+  String get rpwQuickOff => '預設關閉故事時鐘、GM 自創結局和跨周目繼承。只有你主動開啟才生效。';
+
+  @override
+  String get rpwSimHint => '沿用所選開場和臨時初值。每次操作接著上一步結算，不呼叫模型，不寫入草稿或存檔。';
+
+  @override
+  String get rpwSimTurn => '模擬一回合';
+
+  @override
+  String get rpwSimReply => '模擬 GM 更新';
+
+  @override
+  String get rpwSimComponent => '模擬元件修改';
+
+  @override
+  String get rpwSimPending => '等待 GM 裁定，未扣除物品';
+
+  @override
+  String get rpwSimRejected => '操作未生效，保留上一步';
+
+  @override
+  String get rpwSimEligible => '已滿足條件，尚未達成';
+
+  @override
+  String get rpwSimReached => '已達成';
+
+  @override
+  String get rpwSimNoEnd => '尚未達成結局';
+
+  @override
+  String get rpwSimBlocked => '條件未滿足';
+
+  @override
+  String get rpwSimPhase => '測試暫停、生成和恢復';
+
+  @override
+  String get rpwSimEvents => '已觸發事件';
+
+  @override
+  String get rpwSimAward => '本步解鎖';
+
+  @override
+  String get rpwSimStep => '步驟';
+
+  @override
+  String get rpwSimRemove => '撤回一步';
+
+  @override
+  String get rpwAchievement => '成就';
+
+  @override
+  String get rpwMusic => '音樂鑑賞';
+
+  @override
+  String get rpwGallery => '插畫';
+
+  @override
+  String get rpwCodex => '人物圖鑑';
+
+  @override
+  String get rpwPlayback => '場景回放';
+
+  @override
+  String get rpwSecret => '秘密';
+
+  @override
+  String get rpwBadge => '稱號';
+
+  @override
+  String get rpwEmbedded => '元件內嵌素材';
+
+  @override
+  String get rpwDependencies => '元件引用';
+
+  @override
+  String get rpwMissing => '引用缺失或資料損壞';
+
+  @override
+  String get rpwReview => '待核對';
+
+  @override
+  String get rpwUnused => '未在劇本中直接使用';
+
+  @override
+  String get rpwDuplicate => '重複引用';
+
+  @override
+  String get rpwLocal => '僅本地預覽，不寫入遊玩記錄';
+
+  @override
+  String get rpwReal => '現即時間聯動（離線也推進）';
+
+  @override
+  String get rpwSchedule => '日程';
+
+  @override
+  String get rpwDaily => '每天重複';
+
+  @override
+  String get rpwOffset => '延遲（分鐘）';
+
+  @override
+  String get rpwCooldown => '冷卻（分鐘）';
+
+  @override
+  String get rpwNarrate => '交由 GM 判斷';
+
+  @override
+  String get rpwEffect => '條件演出';
+
+  @override
+  String get rpwEndingScene => '結局演出';
+
+  @override
+  String get rpwEndingMode => '只播放預製結局';
+
+  @override
+  String get rpwAny => '滿足任一條件';
+
+  @override
+  String get rpwHint => '鎖定提示';
+
+  @override
+  String get rpwInvisible => '完全隱藏';
+
+  @override
+  String get rpwMin => '下限';
+
+  @override
+  String get rpwMax => '上限';
+
+  @override
+  String get rpwHotspot => '顯示在舞臺上';
+
+  @override
+  String get rpwCheck => '本地檢查未發現錯誤';
+
+  @override
+  String get rpwCueAnchor => '臺詞中找不到指定文字';
+
+  @override
+  String get rpwPlay => '進入故事';
+
+  @override
+  String get rpwRestoreSection => '恢復部分內容';
+
+  @override
+  String get rpwNoPreview => '本地預覽只使用作品配置，不傳送模型請求。';
+
+  @override
+  String get rpwCount => '需要的結局數量';
+
+  @override
+  String get rpwCondition => '觸發條件';
+
+  @override
+  String get rpwMark => '顯示續玩回顧';
+
+  @override
+  String get rpwClaim => '解鎖';
+
+  @override
+  String get rpwStage => '實際舞臺截圖';
+
+  @override
+  String get rpwPreviewTest => '測試元件';
+
+  @override
+  String get rpwTestStep => '點選控制元件（CSS 選擇器）';
+
+  @override
+  String get rpwOpening => '開場設定';
+
+  @override
+  String get rpwChoose => '選擇故事起點';
+
+  @override
+  String get rpwRandom => '隨機開場';
+
+  @override
+  String get rpwLocked => '尚未解鎖';
+
+  @override
+  String get rpwPrivate => '僅主持人';
+
+  @override
+  String get rpwPublic => '公開';
+
+  @override
+  String get rpwDiscover => '發現後顯示';
+
+  @override
+  String get rpwKnowledge => '初始認知與未知資訊';
+
+  @override
+  String get rpwName => '僅修改姓名';
+
+  @override
+  String get rpwFree => '使用自己的人設';
+
+  @override
+  String get rpwRoles => '選擇預設角色';
+
+  @override
+  String get rpwCarry => '選擇繼承來源';
+
+  @override
+  String get rpwInherit => '沿用作品';
+
+  @override
+  String get rpwStory => '故事走向';
+
+  @override
+  String get rpwGoal => '目標';
+
+  @override
+  String get rpwEnding => '結局';
+
+  @override
+  String get rpwCustom => '允許 GM 自創結局';
+
+  @override
+  String get rpwAfter => '後日談';
+
+  @override
+  String get rpwContinue => '繼續自由演繹';
+
+  @override
+  String get rpwChapter => '下一篇章';
+
+  @override
+  String get rpwTime => '世界時間';
+
+  @override
+  String get rpwTurns => '按回合';
+
+  @override
+  String get rpwMinutes => '分鐘';
+
+  @override
+  String get rpwEvent => '世界事件';
+
+  @override
+  String get rpwAction => '本地行動';
+
+  @override
+  String get rpwConditions => '必要條件';
+
+  @override
+  String get rpwState => '遊戲狀態';
+
+  @override
+  String get rpwData => '共享資料';
+
+  @override
+  String get rpwBindings => '元件關聯';
+
+  @override
+  String get rpwValue => '初始值';
+
+  @override
+  String get rpwType => '類型';
+
+  @override
+  String get rpwOwner => '誰可以修改';
+
+  @override
+  String get rpwBoth => '共同管理';
+
+  @override
+  String get rpwComp => '僅元件';
+
+  @override
+  String get rpwOptions => '可選值，用逗號分隔';
+
+  @override
+  String get rpwNumber => '數值';
+
+  @override
+  String get rpwBool => '開關';
+
+  @override
+  String get rpwText => '文本';
+
+  @override
+  String get rpwEnum => '列舉';
+
+  @override
+  String get rpwList => '列表';
+
+  @override
+  String get rpwItem => '物品數量';
+
+  @override
+  String get rpwPerformance => '演出強度';
+
+  @override
+  String get rpwSubtle => '極簡';
+
+  @override
+  String get rpwNatural => '自然';
+
+  @override
+  String get rpwRich => '豐富';
+
+  @override
+  String get rpwDramatic => '戲劇化';
+
+  @override
+  String get rpwJournal => '故事手賬';
+
+  @override
+  String get rpwRemember => '讓 GM 記住';
+
+  @override
+  String get rpwRecap => '前情提要';
+
+  @override
+  String get rpwCollections => '作品收藏';
+
+  @override
+  String get rpwDetails => '進階設定';
+
+  @override
+  String get rpwConditionsHelp => '選擇資料，滿足條件時生效。留空時不限制。';
+
+  @override
+  String get rpwMoreActions => '演出列表';
+
+  @override
+  String get rpwReset => '恢復預設';
+
+  @override
+  String get rpwFix => '固定當前效果';
+
+  @override
+  String get rpwWait => '停頓（毫秒）';
+
+  @override
+  String get rpwBefore => '句前';
+
+  @override
+  String get rpwAfterLine => '句後';
+
+  @override
+  String get rpwAnchor => '在指定文字前觸發';
+
+  @override
+  String get rpwPreview => '本地預覽';
+
+  @override
+  String get rpwScenario => '測試情境';
+
+  @override
+  String get rpwPlayer => '玩家視角';
+
+  @override
+  String get rpwNpc => '人物視角';
+
+  @override
+  String get rpwScene => '當前場景';
+
+  @override
+  String get rpwInput => '模擬玩家行動';
+
+  @override
+  String get rpwSource => '來源';
+
+  @override
+  String get rpwCriteria => '按條件達成';
+
+  @override
+  String get rpwNothing => '暫無記錄';
+
+  @override
+  String get rpwUnlock => '解鎖要求';
+
+  @override
+  String get rpwOneTime => '只觸發一次';
+
+  @override
+  String get rpwChapterNote => '收束指引';
+
+  @override
+  String get rpwHistory => '版本歷史';
+
+  @override
+  String get rpwRestore => '恢復此版本';
+
+  @override
+  String get rpwRestorePart => '僅恢復所選部分';
+
+  @override
+  String get rpwInspect => '檢查與預覽';
+
+  @override
+  String get rpwRules => '故事與玩法';
+
+  @override
+  String get rpwAssets => '作品資源';
+
+  @override
+  String get rpwReplace => '替換檔案';
+
+  @override
+  String get rpwMore => '檢視更多';
+
+  @override
+  String get rpwFind => '搜尋名稱或引用位置';
+
+  @override
+  String get rpwDifferent => '與當前稿的差異';
+
+  @override
+  String get rpwTask => '復原整組修改';
+
+  @override
+  String get rpwHistoryHelp => '儲存後的修改會自動留檔。恢復會建立新版本。';
 
   @override
   String get stageRpVignette => '暗角';
@@ -46300,15 +47310,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get set_agEnterSub => '關掉後用 Ctrl+Enter 傳送，Enter 換行';
 
   @override
-  String get set_agMax => '單次任務最多請求';
-
-  @override
-  String get set_agMaxSub => '防止 Agent 陷入迴圈';
-
-  @override
-  String get set_agTimesUnit => '次';
-
-  @override
   String get set_agInstr => '指令';
 
   @override
@@ -48021,23 +49022,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get ag_kindAsk => '問你';
-
-  @override
-  String ag_limitTitle(int count) {
-    return '已達到單次任務步數上限（$count 步）';
-  }
-
-  @override
-  String get ag_limitBody => '進度已儲存，點“繼續”接著做。上限可以在設定裡調整。';
-
-  @override
-  String get ag_limitContinue => '繼續';
-
-  @override
-  String get ag_limitAdjust => '調整上限';
-
-  @override
-  String get ag_continueMessage => '繼續';
 
   @override
   String get ag_diffExpand => '展開全部';

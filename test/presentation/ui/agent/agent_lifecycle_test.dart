@@ -65,8 +65,6 @@ void main() {
         onSearchChats: base.onSearchChats,
         onImageAction: base.onImageAction,
         onSilenceBypass: base.onSilenceBypass,
-        onContinue: base.onContinue,
-        onAdjustLimit: base.onAdjustLimit,
         onOpenSettingAt: base.onOpenSettingAt,
         onPromptSetAction: base.onPromptSetAction,
       );

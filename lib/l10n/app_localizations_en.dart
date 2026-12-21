@@ -9,6 +9,529 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get rpwSimInherit => 'Carry over allowed entries';
+
+  @override
+  String get rpwClearMemory => 'Clear';
+
+  @override
+  String get rpwFaintMemory => 'Faint';
+
+  @override
+  String get rpwForgotten => 'Forgotten';
+
+  @override
+  String get rpwProgressHint => 'Unlocked before the first playthrough';
+
+  @override
+  String get rpwCycle => 'Next playthrough';
+
+  @override
+  String get rpwProgressTest => 'Simulated collection';
+
+  @override
+  String get rpwRespectLocks => 'Enforce player requirements';
+
+  @override
+  String get rpwMemoryAudit => 'Memory and knowledge';
+
+  @override
+  String get rpwFacts => 'Objective history';
+
+  @override
+  String get rpwNpcMemory => 'Character memory';
+
+  @override
+  String get rpwNextContext => 'Next GM context';
+
+  @override
+  String get rpwStrictScene => 'Require declared scene fields';
+
+  @override
+  String get rpwPlayerScreen => 'Player screen';
+
+  @override
+  String get rpwSkipMinutes => 'This clock ignores GM time changes';
+
+  @override
+  String get rpwSceneLocal => 'Undeclared local scene field';
+
+  @override
+  String get rpwSimTryEnd => 'Try ending';
+
+  @override
+  String get rpwSimUse => 'Use';
+
+  @override
+  String get rpwSimElapsed => 'Elapsed minutes';
+
+  @override
+  String get rpwSimDay => 'Story day';
+
+  @override
+  String get rpwSimAbandon => 'Abandoned';
+
+  @override
+  String get rpwSimTrace => 'Resolution';
+
+  @override
+  String get rpwSimReady => 'Component checks passed';
+
+  @override
+  String get rpwSimIssue => 'Needs review';
+
+  @override
+  String get rpwSimWarn => 'Warning';
+
+  @override
+  String get rpwSimTip => 'Suggestion';
+
+  @override
+  String get rpwSimLock => 'Writes are disabled during pause and generation';
+
+  @override
+  String get rpwSim => 'Rule simulator';
+
+  @override
+  String get rpwQuick => 'Start with a story';
+
+  @override
+  String get rpwQuickIntro =>
+      'Start with a playable line. Add cast, world and GM guidance as needed. Goals, clocks, stats and endings are optional.';
+
+  @override
+  String get rpwQuickChoices =>
+      'Use dialogue and memory for relationships. Add goals for a finite story, items for verifiable clues, or a clock when time matters.';
+
+  @override
+  String get rpwQuickRules =>
+      'Define a value once and link it to panels and items. Preview as the player, then simulate a successful and a blocked route.';
+
+  @override
+  String get rpwQuickOff =>
+      'Clocks, GM-created endings and carryover stay off until you enable them.';
+
+  @override
+  String get rpwSimHint =>
+      'Uses this opening and test values. Each step continues the previous one. No model calls or changes to drafts or saves.';
+
+  @override
+  String get rpwSimTurn => 'Simulate a turn';
+
+  @override
+  String get rpwSimReply => 'Simulate a GM update';
+
+  @override
+  String get rpwSimComponent => 'Simulate component edit';
+
+  @override
+  String get rpwSimPending => 'Pending GM decision. No item spent.';
+
+  @override
+  String get rpwSimRejected => 'Blocked. Previous state kept.';
+
+  @override
+  String get rpwSimEligible => 'Eligible, not yet reached';
+
+  @override
+  String get rpwSimReached => 'Reached';
+
+  @override
+  String get rpwSimNoEnd => 'No ending reached';
+
+  @override
+  String get rpwSimBlocked => 'Conditions unmet';
+
+  @override
+  String get rpwSimPhase => 'Test pause, generation and recovery';
+
+  @override
+  String get rpwSimEvents => 'Triggered events';
+
+  @override
+  String get rpwSimAward => 'Unlocked this step';
+
+  @override
+  String get rpwSimStep => 'Step';
+
+  @override
+  String get rpwSimRemove => 'Undo last step';
+
+  @override
+  String get rpwAchievement => 'Achievement';
+
+  @override
+  String get rpwMusic => 'Music';
+
+  @override
+  String get rpwGallery => 'Illustrations';
+
+  @override
+  String get rpwCodex => 'Characters';
+
+  @override
+  String get rpwPlayback => 'Scene replay';
+
+  @override
+  String get rpwSecret => 'Secrets';
+
+  @override
+  String get rpwBadge => 'Titles';
+
+  @override
+  String get rpwEmbedded => 'Embedded media';
+
+  @override
+  String get rpwDependencies => 'Component references';
+
+  @override
+  String get rpwMissing => 'Missing reference or invalid media';
+
+  @override
+  String get rpwReview => 'Review';
+
+  @override
+  String get rpwUnused => 'No direct script reference';
+
+  @override
+  String get rpwDuplicate => 'Repeated references';
+
+  @override
+  String get rpwLocal => 'Local preview only. Progress stays unchanged.';
+
+  @override
+  String get rpwReal => 'Wall clock (includes offline time)';
+
+  @override
+  String get rpwSchedule => 'Schedule';
+
+  @override
+  String get rpwDaily => 'Repeat daily';
+
+  @override
+  String get rpwOffset => 'Delay in minutes';
+
+  @override
+  String get rpwCooldown => 'Cooldown in minutes';
+
+  @override
+  String get rpwNarrate => 'Let GM decide';
+
+  @override
+  String get rpwEffect => 'Conditional effects';
+
+  @override
+  String get rpwEndingScene => 'Closing scene';
+
+  @override
+  String get rpwEndingMode => 'Play only the authored ending';
+
+  @override
+  String get rpwAny => 'Match any condition';
+
+  @override
+  String get rpwHint => 'Locked hint';
+
+  @override
+  String get rpwInvisible => 'Hide until unlocked';
+
+  @override
+  String get rpwMin => 'Minimum';
+
+  @override
+  String get rpwMax => 'Maximum';
+
+  @override
+  String get rpwHotspot => 'Show on stage';
+
+  @override
+  String get rpwCheck => 'No local errors detected';
+
+  @override
+  String get rpwCueAnchor => 'Text anchor not found';
+
+  @override
+  String get rpwPlay => 'Enter story';
+
+  @override
+  String get rpwRestoreSection => 'Restore selected fields';
+
+  @override
+  String get rpwNoPreview => 'Project settings only. No model request.';
+
+  @override
+  String get rpwCount => 'Required endings';
+
+  @override
+  String get rpwCondition => 'Trigger conditions';
+
+  @override
+  String get rpwMark => 'Show recap on return';
+
+  @override
+  String get rpwClaim => 'Unlock';
+
+  @override
+  String get rpwStage => 'Rendered stage';
+
+  @override
+  String get rpwPreviewTest => 'Test component';
+
+  @override
+  String get rpwTestStep => 'Click an element (CSS selector)';
+
+  @override
+  String get rpwOpening => 'Opening settings';
+
+  @override
+  String get rpwChoose => 'Choose a starting point';
+
+  @override
+  String get rpwRandom => 'Random opening';
+
+  @override
+  String get rpwLocked => 'Locked';
+
+  @override
+  String get rpwPrivate => 'GM only';
+
+  @override
+  String get rpwPublic => 'Public';
+
+  @override
+  String get rpwDiscover => 'Reveal on discovery';
+
+  @override
+  String get rpwKnowledge => 'Initial knowledge and limits';
+
+  @override
+  String get rpwName => 'Name only';
+
+  @override
+  String get rpwFree => 'Custom persona';
+
+  @override
+  String get rpwRoles => 'Choose a character';
+
+  @override
+  String get rpwCarry => 'Choose source save';
+
+  @override
+  String get rpwInherit => 'Use project settings';
+
+  @override
+  String get rpwStory => 'Story direction';
+
+  @override
+  String get rpwGoal => 'Goal';
+
+  @override
+  String get rpwEnding => 'Ending';
+
+  @override
+  String get rpwCustom => 'Allow original GM endings';
+
+  @override
+  String get rpwAfter => 'Epilogue';
+
+  @override
+  String get rpwContinue => 'Continue freely';
+
+  @override
+  String get rpwChapter => 'Next chapter';
+
+  @override
+  String get rpwTime => 'World time';
+
+  @override
+  String get rpwTurns => 'Per turn';
+
+  @override
+  String get rpwMinutes => 'Minutes';
+
+  @override
+  String get rpwEvent => 'World event';
+
+  @override
+  String get rpwAction => 'Local action';
+
+  @override
+  String get rpwConditions => 'Requirements';
+
+  @override
+  String get rpwState => 'Game state';
+
+  @override
+  String get rpwData => 'Shared data';
+
+  @override
+  String get rpwBindings => 'Component bindings';
+
+  @override
+  String get rpwValue => 'Initial value';
+
+  @override
+  String get rpwType => 'Type';
+
+  @override
+  String get rpwOwner => 'Who can change it';
+
+  @override
+  String get rpwBoth => 'Shared';
+
+  @override
+  String get rpwComp => 'Components only';
+
+  @override
+  String get rpwOptions => 'Allowed values, comma separated';
+
+  @override
+  String get rpwNumber => 'Number';
+
+  @override
+  String get rpwBool => 'Switch';
+
+  @override
+  String get rpwText => 'Text';
+
+  @override
+  String get rpwEnum => 'Choice';
+
+  @override
+  String get rpwList => 'List';
+
+  @override
+  String get rpwItem => 'Item count';
+
+  @override
+  String get rpwPerformance => 'Direction intensity';
+
+  @override
+  String get rpwSubtle => 'Minimal';
+
+  @override
+  String get rpwNatural => 'Natural';
+
+  @override
+  String get rpwRich => 'Rich';
+
+  @override
+  String get rpwDramatic => 'Dramatic';
+
+  @override
+  String get rpwJournal => 'Story journal';
+
+  @override
+  String get rpwRemember => 'Ask the GM to remember';
+
+  @override
+  String get rpwRecap => 'Previously';
+
+  @override
+  String get rpwCollections => 'Unlocks';
+
+  @override
+  String get rpwDetails => 'Advanced settings';
+
+  @override
+  String get rpwConditionsHelp =>
+      'Choose a variable. Leave empty for no restriction.';
+
+  @override
+  String get rpwMoreActions => 'Stage cues';
+
+  @override
+  String get rpwReset => 'Reset to default';
+
+  @override
+  String get rpwFix => 'Pin current appearance';
+
+  @override
+  String get rpwWait => 'Pause (ms)';
+
+  @override
+  String get rpwBefore => 'Before';
+
+  @override
+  String get rpwAfterLine => 'After';
+
+  @override
+  String get rpwAnchor => 'Trigger before text';
+
+  @override
+  String get rpwPreview => 'Local preview';
+
+  @override
+  String get rpwScenario => 'Test scenario';
+
+  @override
+  String get rpwPlayer => 'Player view';
+
+  @override
+  String get rpwNpc => 'Character view';
+
+  @override
+  String get rpwScene => 'Current scene';
+
+  @override
+  String get rpwInput => 'Simulate player input';
+
+  @override
+  String get rpwSource => 'Source';
+
+  @override
+  String get rpwCriteria => 'Automatic when eligible';
+
+  @override
+  String get rpwNothing => 'No entries yet';
+
+  @override
+  String get rpwUnlock => 'Unlock requirements';
+
+  @override
+  String get rpwOneTime => 'Trigger once';
+
+  @override
+  String get rpwChapterNote => 'Resolution guidance';
+
+  @override
+  String get rpwHistory => 'Version history';
+
+  @override
+  String get rpwRestore => 'Restore version';
+
+  @override
+  String get rpwRestorePart => 'Restore selection';
+
+  @override
+  String get rpwInspect => 'Inspect & preview';
+
+  @override
+  String get rpwRules => 'Story & gameplay';
+
+  @override
+  String get rpwAssets => 'Project assets';
+
+  @override
+  String get rpwReplace => 'Replace file';
+
+  @override
+  String get rpwMore => 'Show more';
+
+  @override
+  String get rpwFind => 'Search names or references';
+
+  @override
+  String get rpwDifferent => 'Changes from current draft';
+
+  @override
+  String get rpwTask => 'Undo task';
+
+  @override
+  String get rpwHistoryHelp =>
+      'Saved changes are recorded automatically. Restoring creates a new version.';
+
+  @override
   String get stageRpVignette => 'Vignette';
 
   @override
@@ -20827,15 +21350,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'When off, Ctrl+Enter sends and Enter adds a line';
 
   @override
-  String get set_agMax => 'Max requests per task';
-
-  @override
-  String get set_agMaxSub => 'Stops runaway loops';
-
-  @override
-  String get set_agTimesUnit => 'req';
-
-  @override
   String get set_agInstr => 'Instructions';
 
   @override
@@ -22652,24 +23166,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ag_kindAsk => 'Asked you';
-
-  @override
-  String ag_limitTitle(int count) {
-    return 'Reached the per-task step limit ($count steps)';
-  }
-
-  @override
-  String get ag_limitBody =>
-      'Progress is saved. Press Continue to pick up where it left off. You can change the limit in Settings.';
-
-  @override
-  String get ag_limitContinue => 'Continue';
-
-  @override
-  String get ag_limitAdjust => 'Adjust limit';
-
-  @override
-  String get ag_continueMessage => 'Continue';
 
   @override
   String get ag_diffExpand => 'Show all';

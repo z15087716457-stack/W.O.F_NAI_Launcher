@@ -703,8 +703,6 @@ abstract final class AgentFixture {
       },
       onImageAction: (id, a) => ok('imageAction', (id, a)),
       onSilenceBypass: () => ok('silenceBypass'),
-      onContinue: () => ok('continue'),
-      onAdjustLimit: () => note('adjustLimit'),
       onOpenSettingAt: (section, anchor) =>
           note('openSettingAt', '$section#$anchor'),
       onSelectSlashCommand: (cmd) => ok('slash', cmd.name),

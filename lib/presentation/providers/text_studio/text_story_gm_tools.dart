@@ -19,6 +19,7 @@ class TextStoryGmTools {
   TextStoryGmTools({
     required this.storyId,
     this.panelTurnActive,
+    this.semanticRecall,
     this.proposePicture,
     this.proposeEnding,
     this.gameAction,
@@ -146,6 +147,8 @@ class TextStoryGmTools {
   _resolveBackdrops;
   final math.Random? _random;
   final bool Function()? _isAlive;
+  final Future<List<int>> Function(String, List<String>, Future<void>)?
+  semanticRecall;
 
   Future<Map<String, dynamic>> execute(
     String name,
@@ -162,6 +165,42 @@ class TextStoryGmTools {
         'story_not_found',
         'Active story no longer exists.',
       );
+    }
+    if (name == 'story_stage' &&
+        params['recall'] is String &&
+        params.length == 1 &&
+        semanticRecall != null) {
+      final query = (params['recall'] as String).trim();
+      if (query.length < 2) {
+        throw const NaiAgentToolError('invalid_args', 'A phrase is required');
+      }
+      final exact = story.rpSearch(query);
+      final candidates = <RpMap>[];
+      if (exact.length < 3) {
+        for (final b in story.blocks.reversed) {
+          if (b.source.isOoc || b.activeText.trim().isEmpty) continue;
+          if (candidates.length >= 96) break;
+          candidates.add({
+            'edge': TextWorldline.key(b),
+            'text': String.fromCharCodes(b.activeText.runes.take(560)),
+          });
+        }
+      }
+      final ranked = candidates.isEmpty
+          ? <int>[]
+          : await semanticRecall!(query, [
+              for (final c in candidates) c['text'] as String,
+            ], cancellation.whenCancelled);
+      cancellation.check();
+      if (!identical(_readStory(storyId)?.timeline, story.timeline) ||
+          _isAlive?.call() == false) {
+        throw const NaiAgentToolError('target_changed', 'Story changed.');
+      }
+      return naiAgentTextResult({
+        'history': exact,
+        'related': [for (final i in ranked) candidates[i]],
+        'memory': story.rp.recall(query),
+      });
     }
     return switch (name) {
       'board_agent' => _handleBoardAgent(story, params, cancellation),
@@ -1605,6 +1644,31 @@ class TextStoryGmTools {
     TextStory story,
     Map<String, dynamic> params,
   ) {
+    if (params['recall'] case final String query) {
+      if (params.length != 1 || query.trim().length < 2) {
+        throw const NaiAgentToolError(
+          'invalid_args',
+          'Use a search phrase alone',
+        );
+      }
+      return naiAgentTextResult({
+        'history': story.rpSearch(query),
+        'memory': story.rp.recall(query),
+      });
+    }
+    if (params['state'] case final String key) {
+      if (params.length != 1) {
+        throw const NaiAgentToolError(
+          'invalid_args',
+          'Request a state id alone',
+        );
+      }
+      final def = rpMap(story.rp.specs[key]);
+      if (def['gmVisible'] == false) {
+        throw const NaiAgentToolError('forbidden', 'State not in GM view');
+      }
+      return naiAgentTextResult({'key': key, 'value': story.rp.values[key]});
+    }
     if (params.containsKey('panel')) return _changePanel(story, params);
     if (params['picture'] case final String subject) {
       if (params.length != 1) {

@@ -185,3 +185,57 @@ for (const [agentProfile, tool, input] of [
     assert.equal(await readFile(fixture.root + '/workspace/draft.md', 'utf8'), 'updated');
   });
 }
+
+test('RP v2.2 exposes quickstart, action simulation and locked WebView phases in CodeMode', async t => {
+  const seen = [];
+  const inputs = [
+    {section:'quickstart'},
+    {section:'simulate',state:{keys:1},steps:[{kind:'item',id:'key'},{kind:'turn',reply:{ending:'depart'}}]},
+    {section:'render',panel:'gate',steps:['paused','generating','ready'].map(phase=>({selector:'#check',phase}))},
+  ];
+  const fixture = await hostFixture({
+    config:{agentProfile:'rp_designer',permissionMode:'auto'},
+    onTool({name,params}) {
+      seen.push({name,params});
+      return {details:{ok:true},content:[{type:'text',text:'ok'}]};
+    },
+    respond(res){
+      if (fixture.requests.length > 1) return finishReply(res);
+      const code = inputs.map(p=>'text(await tools.rp_read('+JSON.stringify(p)+'));').join('\n');
+      const call={index:0,id:'simulation',type:'function',function:{name:'codemode',arguments:JSON.stringify({code})}};
+      const delta={role:'assistant',tool_calls:[call]};
+      res.end('data: '+JSON.stringify({id:'test',object:'chat.completion.chunk',model:'test',choices:[{index:0,delta,finish_reason:'tool_calls'}]})+'\n\ndata: [DONE]\n\n');
+    },
+  });
+  t.after(()=>fixture.close());
+  await fixture.request('prompt',{text:'Test the RP guide, rule simulator and scene preview.'});
+  assert.deepEqual(seen,inputs.map(params=>({name:'rp_read',params})));
+});
+
+test('RP render forwards a PNG through image() in vision CodeMode; no operation count limit', async t=>{
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPqMAAAAASUVORK5CYII=';
+  const seen=[];
+  const inputs=[
+    {section:'simulate',inspect:'all',progress:['ending:full'],respectLocks:true,strictFields:true,steps:[...Array.from({length:61},()=>({kind:'turn'})),{kind:'newGame',opening:1,inherit:true}]},
+    {section:'render',surface:'player',image:true,simulate:[{kind:'turn'}]},
+  ];
+  const fixture=await hostFixture({
+    config:{agentProfile:'rp_designer',permissionMode:'auto',vision:true,maxRequestsPerRun:1},
+    onTool({name,params}) {
+      seen.push(params);
+      return {details:{ok:true}, content:params.image?[{type:'image',mimeType:'image/png',data:png}]:[{type:'text',text:'ready'}]};
+    },
+    respond(res) {
+      if(fixture.requests.length>1)return finishReply(res);
+      const code='const cases='+JSON.stringify(inputs)+'; text(await tools.rp_read(cases[0]));const snap=await tools.rp_read(cases[1]); image(snap.image);';
+      const call={index:0,id:'picture',type:'function',function:{name:'codemode',arguments:JSON.stringify({code})}};
+      const delta={role:'assistant',tool_calls:[call]};
+      res.end('data: '+JSON.stringify({id:'test',object:'chat.completion.chunk',model:'test',choices:[{index:0,delta,finish_reason:'tool_calls'}]})+'\n\ndata: [DONE]\n\n');
+    }
+  });
+  t.after(()=>fixture.close());
+  await fixture.request('prompt',{text:'Inspect the render'});
+  assert.deepEqual(seen,inputs);
+  assert.equal(fixture.requests.length,2);
+  assert.ok(JSON.stringify(fixture.requests[1].messages).includes(png),'Missing PNG in vision request');
+});

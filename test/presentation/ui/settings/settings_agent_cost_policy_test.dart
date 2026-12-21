@@ -12,8 +12,9 @@ void main() {
     'obsolete skip-paid-confirmation toggle is removed from Agent settings',
     (t) async {
       await pumpSettings(t, page: SettingsPageId.agent, dark: true);
-      final maxRequests = find.byKey(const Key('setting-agentMaxRequests'));
-      await Scrollable.ensureVisible(t.element(maxRequests), alignment: .35);
+      expect(find.byKey(const Key('setting-agentMaxRequests')), findsNothing);
+      final next = find.byKey(const Key('setting-agentNextSuggestion'));
+      await Scrollable.ensureVisible(t.element(next), alignment: .35);
       await t.pumpAndSettle();
       expect(
         find.byKey(const Key('setting-agentSkipPaidConfirmation')),

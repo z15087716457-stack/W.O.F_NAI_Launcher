@@ -36,7 +36,6 @@ final gameTaskRunnerProvider = Provider.family<GameTaskRunner, String>(
       systemPrompt: system,
       reasoningEffort: model.effort,
       agentProfile: 'game_task',
-      maxRequestsPerRun: 1,
       nextSuggestion: false,
       executeDomainTool: (_, _, _) =>
           throw const NaiAgentToolError('unavailable', 'No tools'),

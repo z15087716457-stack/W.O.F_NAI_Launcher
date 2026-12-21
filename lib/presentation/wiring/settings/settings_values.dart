@@ -148,7 +148,6 @@ final settingsValuesProvider = Provider<SettingsValues>((ref) {
     SettingKey.agentNextSuggestion: agent.nextSuggestion,
     SettingKey.agentCacheWarming: agent.cacheWarming,
     SettingKey.agentEnterToSend: agent.enterToSend,
-    SettingKey.agentMaxRequests: agent.maxRequestsPerRun.toDouble(),
     SettingKey.ragEnabled: rag.enabled,
     SettingKey.ragDevice:
         RagPlatform.host.isMacOS && rag.device == RagDevice.cuda
@@ -390,10 +389,6 @@ class SettingsValueStore {
         });
       case SettingKey.agentEnterToSend:
         await ref.read(settingsAgentBackendProvider).update({'enterToSend': b});
-      case SettingKey.agentMaxRequests:
-        await ref.read(settingsAgentBackendProvider).update({
-          'maxRequestsPerRun': n.toInt(),
-        });
       case SettingKey.ragEnabled:
       case SettingKey.ragDevice:
       case SettingKey.ragEmbedPath:

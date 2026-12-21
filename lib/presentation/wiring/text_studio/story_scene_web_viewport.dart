@@ -8,7 +8,8 @@ import '../../../data/models/text_studio/scene_html_sanitizer.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_text.dart';
-import '../../ui/text_studio/scene_forge_icon.dart' show buildStudioThemeCssVars;
+import '../../ui/text_studio/scene_forge_icon.dart'
+    show buildStudioThemeCssVars;
 import '../../ui/text_studio/text_pixel_icon.dart';
 
 /// 动态面板 2.0 `scene` 卡片的真实离线 WebView2 沙盒视口：
@@ -153,9 +154,22 @@ class _StorySceneWebViewportState extends State<StorySceneWebViewport> {
   }
 
   void _handleBridgeMessage(List<dynamic> args) {
-    if (args.isEmpty || args.first is! Map) return;
+    if (!mounted ||
+        widget.hiddenForModal ||
+        args.isEmpty ||
+        args.first is! Map) {
+      return;
+    }
     final msg = Map<String, dynamic>.from(args.first as Map);
     final type = (msg['type'] as String? ?? '').trim();
+    if ((widget.paused || widget.generating) &&
+        const {'set_state', 'send_action', 'fill_input'}.contains(type)) {
+      if (type == 'set_state') {
+        _lastStateJson = '';
+        _pushStateIfNeeded();
+      }
+      return;
+    }
     switch (type) {
       case 'set_state':
         final patch = msg['patch'];
@@ -163,6 +177,11 @@ class _StorySceneWebViewportState extends State<StorySceneWebViewport> {
           final typed = Map<String, dynamic>.from(patch);
           _lastStateJson = jsonEncode({...widget.card.sceneState, ...typed});
           widget.onSetState(typed);
+          // A rejected write must not leave a speculative local value visible.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _pushStateIfNeeded();
+          });
+          WidgetsBinding.instance.ensureVisualUpdate();
         }
       case 'send_action':
         final text = (msg['text'] as String? ?? '').trim();
@@ -170,7 +189,9 @@ class _StorySceneWebViewportState extends State<StorySceneWebViewport> {
         final modeStr = (msg['mode'] as String? ?? 'do').trim().toLowerCase();
         widget.onSendAction(
           text,
-          modeStr == 'say' ? TextComposerMode.sayAction : TextComposerMode.doAction,
+          modeStr == 'say'
+              ? TextComposerMode.sayAction
+              : TextComposerMode.doAction,
         );
       case 'fill_input':
         final text = (msg['text'] as String? ?? '').trim();
@@ -178,7 +199,9 @@ class _StorySceneWebViewportState extends State<StorySceneWebViewport> {
         final modeStr = (msg['mode'] as String? ?? 'do').trim().toLowerCase();
         widget.onFillInput(
           text,
-          modeStr == 'say' ? TextComposerMode.sayAction : TextComposerMode.doAction,
+          modeStr == 'say'
+              ? TextComposerMode.sayAction
+              : TextComposerMode.doAction,
         );
     }
   }

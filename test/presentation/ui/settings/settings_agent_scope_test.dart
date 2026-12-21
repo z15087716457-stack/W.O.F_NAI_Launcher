@@ -166,7 +166,7 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    // 切到文字作用域，写入前置提示词、全局指令、故事主引擎提示词与最大步数
+    // 切到文字作用域，写入前置提示词、全局指令、故事主引擎提示词与回车发送
     container.read(settingsAgentScopeProvider.notifier).state =
         SettingsAgentScope.text;
     final backend = container.read(settingsAgentBackendProvider);
@@ -182,7 +182,7 @@ void main() {
     );
     await container
         .read(settingsValueStoreProvider)
-        .write(SettingKey.agentMaxRequests, 64);
+        .write(SettingKey.agentEnterToSend, false);
 
     // 验证写入精确落入 text-agent-data，且完全不污染 image agent-data
     final persistedText = await textStore.readSettings();
@@ -190,19 +190,19 @@ void main() {
     expect(persistedText.globalInstructions, '文字模式全局补充指令');
     expect(persistedText.systemPromptPrefix, '文字模式前置置顶规则');
     expect(persistedText.customStoryGmPrompt, '自定义故事主引擎规则');
-    expect(persistedText.maxRequestsPerRun, 64);
+    expect(persistedText.enterToSend, false);
 
     expect(persistedImage.globalInstructions, isEmpty);
     expect(persistedImage.systemPromptPrefix, isEmpty);
     expect(persistedImage.customStoryGmPrompt, isNull);
-    expect(persistedImage.maxRequestsPerRun, 32);
+    expect(persistedImage.enterToSend, true);
 
     // 验证 backend 随 scope 实时反映不同作用域的配置
-    expect(backend.settings.maxRequestsPerRun, 64);
+    expect(backend.settings.enterToSend, false);
     expect(backend.settings.systemPromptPrefix, '文字模式前置置顶规则');
     container.read(settingsAgentScopeProvider.notifier).state =
         SettingsAgentScope.image;
-    expect(backend.settings.maxRequestsPerRun, 32);
+    expect(backend.settings.enterToSend, true);
     expect(backend.settings.systemPromptPrefix, isEmpty);
   });
 }

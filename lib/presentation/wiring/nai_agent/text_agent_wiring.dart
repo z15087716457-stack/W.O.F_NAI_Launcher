@@ -870,10 +870,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
           ? AgentRunStatus.working
           : AgentRunStatus.idle,
       retryProgress: r?.retryProgress,
-      runLimit: r?.runLimitHit,
-      error: r?.runLimitHit != null
-          ? null
-          : hide && r?.error != null
+      error: hide && r?.error != null
           ? l.ag_failed
           : r?.error ??
                 (r?.composer.interrupted == true
@@ -1106,14 +1103,6 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         }
         return _run(() => c.send(steer: steer));
       },
-      onContinue: () async {
-        try {
-          return await c.sendText(context.l10n.ag_continueMessage);
-        } catch (_) {
-          return false;
-        }
-      },
-      onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
       onStop: () => _run(c.stop),
       onRetryNow: r == null ? null : (id) => _run(() => c.retryNow(r, id)),
       onPickImages: _pickTextAgentImages,
@@ -1501,7 +1490,11 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
             : model?.reasoningEffort,
         followsModel: !efforts.contains(session.reasoningEffort),
       ),
-      permission: AgentPermissionMode.auto,
+      permission: AgentPermissionMode.values.byName(
+        session.panelPermission.permissionMode,
+      ),
+      bypassWarned: session.panelPermission.bypassWarned,
+      permissionLocked: session.target != target || rt == null || rt.starting,
       mentions: const [],
       skills: const [],
       slashCommands: const [],
@@ -1558,8 +1551,6 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onAcceptSuggestion: () async => false,
       onComposerChanged: session.updateComposerDraft,
       onSend: ({required steer}) => session.send(steer: steer),
-      onContinue: () => session.send(overrideText: l.ag_continueMessage),
-      onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
       onStop: session.stop,
       onRetryNow: rt == null ? null : (id) => _run(() => session.retryNow(id)),
       onPickImages: () => _pickForgeImages(session),
@@ -1600,8 +1591,12 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onSelectModel: session.selectModel,
       onOpenModelSettings: () => _openSettings(models: true),
       onThinking: session.selectThinking,
-      onPermission: (_) async => false,
-      onSilenceBypass: () async => false,
+      onPermission: (mode) async =>
+          target == session.target &&
+          await session.updatePanelPermission(mode: mode.name),
+      onSilenceBypass: () async =>
+          target == session.target &&
+          await session.updatePanelPermission(warned: true),
       onRefreshUsage: session.refreshUsage,
       onDismissNotices: () {},
       onRetryInit: () => unawaited(session.openTarget(target)),
@@ -1978,9 +1973,18 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
             : model?.reasoningEffort,
         followsModel: !efforts.contains(session.reasoningEffort),
       ),
-      permission: target?.isReadOnlyAudit == true
+      permission: target?.isReadOnlyAudit == true || project.agentReadOnly
           ? AgentPermissionMode.readonly
-          : AgentPermissionMode.auto,
+          : AgentPermissionMode.values.byName(
+              session.panelPermission.permissionMode,
+            ),
+      bypassWarned: session.panelPermission.bypassWarned,
+      permissionLocked:
+          target == null ||
+          target.isReadOnlyAudit ||
+          project.agentReadOnly ||
+          rt == null ||
+          rt.starting,
       mentions: const [],
       skills: const [],
       slashCommands: const [],
@@ -2061,8 +2065,6 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onAcceptSuggestion: () async => false,
       onComposerChanged: session.updateComposerDraft,
       onSend: ({required steer}) => session.send(steer: steer),
-      onContinue: () => session.send(overrideText: l.ag_continueMessage),
-      onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
       onStop: session.stop,
       onRetryNow: rt == null ? null : (id) => _run(() => session.retryNow(id)),
       onPickImages: () async => false,
@@ -2106,8 +2108,12 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onSelectModel: session.selectModel,
       onOpenModelSettings: () => _openSettings(models: true),
       onThinking: session.selectThinking,
-      onPermission: (_) async => false,
-      onSilenceBypass: () async => false,
+      onPermission: (mode) async =>
+          target == session.target &&
+          await session.updatePanelPermission(mode: mode.name),
+      onSilenceBypass: () async =>
+          target == session.target &&
+          await session.updatePanelPermission(warned: true),
       onRefreshUsage: session.refreshUsage,
       onDismissNotices: () {},
       onRetryInit: () => unawaited(session.reloadCurrentSession()),
@@ -2268,11 +2274,8 @@ final textAgentToggleBadgeProvider = Provider<AgentToggleBadge>((ref) {
     completionTimer = null;
   }
 
-  bool isResult(AgentToggleBadge badge) => const {
-    AgentToggleBadge.runLimit,
-    AgentToggleBadge.error,
-    AgentToggleBadge.done,
-  }.contains(badge);
+  bool isResult(AgentToggleBadge badge) =>
+      const {AgentToggleBadge.error, AgentToggleBadge.done}.contains(badge);
 
   void syncCompletion(AgentToggleBadge badge) {
     if (!observed || !ledger.expanded || !isResult(badge)) {
@@ -2301,8 +2304,6 @@ final textAgentToggleBadgeProvider = Provider<AgentToggleBadge>((ref) {
       final active = agentRuntimeBadge(runtime);
       if (active != AgentToggleBadge.none) {
         running[id] = active;
-      } else if (runtime.runLimitHit != null) {
-        results[id] = AgentToggleBadge.runLimit;
       } else if (runtime.error != null || runtime.composer.interrupted) {
         results[id] = AgentToggleBadge.error;
       }

@@ -52,6 +52,8 @@ extension _RpDirection on _RpWorkshopState {
   }
 
   List<Widget> info() => [
+    btn(l.rpwQuick, quickGuide, ghost: true, key: "quick-start"),
+    const SizedBox(height: 10),
     field('title', l.gwTitle, doc.title, (v) => doc.title = v),
     const SizedBox(height: 16),
     section(l.gwArtCover, [
@@ -127,6 +129,22 @@ extension _RpDirection on _RpWorkshopState {
 
   List<Widget> direction() {
     final actor = doc.actors.where((v) => v.id == line['actor']).firstOrNull;
+    final previous = doc
+        .visual(doc.script(opening: opening, through: index - 1))
+        .placements
+        .where((p) => p.entityId == actor?.id)
+        .firstOrNull;
+    final inherited = previous == null
+        ? <String, String>{}
+        : {
+            'slot': previous.slot.name,
+            'expr': previous.exprId,
+            'pose': previous.poseId,
+            'style': previous.style.name,
+            'kine': previous.kine.wireName,
+            'scale': previous.scale.toString(),
+            'flip': previous.flip.toString(),
+          };
     return [
       section(l.rpGreeting, [
         Row(
@@ -136,9 +154,9 @@ extension _RpDirection on _RpWorkshopState {
               child: select(
                 '',
                 {
-                  for (final (i, _) in doc.openings.indexed)
+                  for (final (i, o) in doc.openings.indexed)
                     '$i':
-                        '${l.gwEntry} ${i + 1}${i == doc.defaultOpening ? '  ·  ${l.common_default}' : ''}',
+                        "${o.options['title'] ?? '${l.gwEntry} ${i + 1}'}${i == doc.defaultOpening ? '  ·  ${l.common_default}' : ''}",
                 },
                 '$opening',
                 (v) {
@@ -176,6 +194,13 @@ extension _RpDirection on _RpWorkshopState {
                 });
               }),
           ],
+        ),
+        btn(
+          l.rpwOpening,
+          () => showPage(_Page.opening),
+          key: 'opening-settings',
+          ghost: true,
+          glyph: UiGlyphs.pencil,
         ),
         if (doc.defaultOpening != opening)
           btn(
@@ -311,19 +336,80 @@ extension _RpDirection on _RpWorkshopState {
             ],
           ),
           option(l.stageRpMotion, 'kine', {
-            '': l.qualityTags_none,
+            '': l.stageRpStay,
+            'none': l.rpwReset,
             'lean_in': l.stageRpLean,
             'turn_away': l.stageRpTurn,
             'alert': l.stageRpAlert,
           }),
-          range(l.editor_size, 'scale', actor.defaultScale, .4, 2.4),
+          range(
+            l.editor_size,
+            'scale',
+            previous?.scale ?? actor.defaultScale,
+            .4,
+            2.4,
+          ),
           toggle(
             l.roleMirrored,
-            (line['flip'].isEmpty ? actor.defaultFlip : line['flip'] == 'true'),
+            (line['flip'].isEmpty
+                ? (previous?.flip ?? actor.defaultFlip)
+                : line['flip'] == 'true'),
             () => cue(
               'flip',
-              '${!(line['flip'].isEmpty ? actor.defaultFlip : line['flip'] == 'true')}',
+              '${!(line['flip'].isEmpty ? (previous?.flip ?? actor.defaultFlip) : line['flip'] == 'true')}',
             ),
+          ),
+          if (previous != null) ...[
+            label(
+              '${l.stageRpStay} · ${inherited.entries.where((e) => e.value.isNotEmpty && line[e.key].isEmpty).map((e) => e.value).join(' · ')}',
+            ),
+            btn(
+              l.rpwFix,
+              () => change(() {
+                for (final e in inherited.entries) {
+                  if (line[e.key].isEmpty) line[e.key] = e.value;
+                }
+              }),
+            ),
+          ],
+          Row(
+            spacing: 6,
+            children: [
+              Expanded(
+                child: btn(
+                  l.stageRpStay,
+                  () => change(
+                    () => line.cues.removeWhere(
+                      (k, _) => const {
+                        'scale',
+                        'flip',
+                        'pose',
+                        'style',
+                        'kine',
+                        'slot',
+                        'expr',
+                      }.contains(k),
+                    ),
+                  ),
+                  ghost: true,
+                ),
+              ),
+              Expanded(
+                child: btn(
+                  l.rpwReset,
+                  () => change(() {
+                    line['expr'] = actor.resolveExprId(null);
+                    line['pose'] = actor.resolvePoseId(null);
+                    line['style'] = 'none';
+                    line['kine'] = 'none';
+                    line['flip'] = actor.defaultFlip.toString();
+                    line['scale'] = actor.defaultScale.toString();
+                    line['slot'] = actor.defaultSlot?.name ?? '';
+                  }),
+                  ghost: true,
+                ),
+              ),
+            ],
           ),
           if (actor.kind == TextStageEntityKind.person)
             toggle(
@@ -338,8 +424,267 @@ extension _RpDirection on _RpWorkshopState {
           ),
         ],
       ]),
+      ...extraDirection(),
       btn(l.stageRpScene, () => showPage(_Page.stage), glyph: UiGlyphs.layers),
     ];
+  }
+
+  List<Widget> extraDirection() {
+    final presets = rpRows(doc.rules['presets']);
+    final all = lines.take(index + 1).toList();
+    return [
+      section(l.rpwMoreActions, [
+        for (final key in [
+          'bg',
+          'bgm',
+          'amb',
+          'slot',
+          'expr',
+          'kine',
+          'style',
+          'pose',
+          'scale',
+          'flip',
+        ])
+          if (line[key].isEmpty &&
+              all.any(
+                (v) =>
+                    v[key].isNotEmpty &&
+                    (!RpProject.actorKeys.contains(key) ||
+                        v['actor'] == line['actor']),
+              ))
+            Builder(
+              builder: (_) {
+                final pos = all.lastIndexWhere(
+                  (v) =>
+                      v[key].isNotEmpty &&
+                      (!RpProject.actorKeys.contains(key) ||
+                          v['actor'] == line['actor']),
+                );
+                final v = lines[pos][key];
+                final label =
+                    doc.backgrounds.where((b) => b.id == v).firstOrNull?.name ??
+                    doc.audio
+                        .where((a) => a.customRef == v)
+                        .firstOrNull
+                        ?.name ??
+                    v;
+                return btn(
+                  '$key · $label  ↖ ${pos + 1}',
+                  () => focusLine(pos),
+                  ghost: true,
+                );
+              },
+            ),
+        for (final (i, op) in line.extra.indexed)
+          Row(
+            children: [
+              Expanded(
+                child: btn(
+                  '${i + 1} · ${op.values.join(' · ')}',
+                  () => editExtra(i),
+                  ghost: true,
+                ),
+              ),
+              if (i > 0)
+                icon(
+                  UiGlyphs.arrowUp,
+                  l.layer_moveUp,
+                  () => change(
+                    () => line.extra.insert(i - 1, line.extra.removeAt(i)),
+                  ),
+                ),
+              icon(
+                UiGlyphs.trash,
+                l.common_delete,
+                () => change(() => line.extra.removeAt(i)),
+              ),
+            ],
+          ),
+        btn(
+          l.rpwMoreActions,
+          () => editExtra(null),
+          glyph: UiGlyphs.plus,
+          key: 'extra',
+        ),
+        if (presets.isNotEmpty)
+          select(
+            '',
+            {
+              '': l.stageRpSource,
+              for (final (i, p) in presets.indexed) '$i': p['name'] as String,
+            },
+            '',
+            (v) {
+              if (v.isEmpty) return;
+              change(
+                () => line.cues.addAll(
+                  Map<String, String>.from(
+                    rpMap(presets[int.parse(v)]['cues']),
+                  ),
+                ),
+              );
+            },
+          ),
+        if (line.cues.isNotEmpty)
+          btn(
+            l.rpwFix,
+            () async {
+              final b = line;
+              final v = await ask(l.rpwFix, [(l.rpStageLabel, '', 1)]);
+              if (v == null || !mounted || b != line) return;
+              change(
+                () => doc.rules['presets'] = [
+                  ...presets,
+                  {
+                    'name': v.first,
+                    'cues': {...line.cues}
+                      ..remove('fx')
+                      ..remove('sfx'),
+                  },
+                ],
+              );
+            },
+            glyph: UiGlyphs.copy,
+            ghost: true,
+          ),
+      ]),
+    ];
+  }
+
+  Future<void> editExtra(int? i) async {
+    final source = line;
+    final op = <String, String>{if (i != null) ...line.extra[i]};
+    final ok = await showStudioDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) {
+          void put(String k, String v) {
+            if (v.isEmpty) {
+              op.remove(k);
+            } else {
+              op[k] = v;
+            }
+          }
+
+          Widget menu(String label, String k, Map<String, String> items) =>
+              select(
+                label,
+                items,
+                op[k] ?? '',
+                (v) => update(() {
+                  put(k, v);
+                  if (k == 'actor') op.remove('expr');
+                }),
+              );
+          final actor = doc.actors
+              .where((v) => v.id == op['actor'])
+              .firstOrNull;
+          return StudioDialogFrame(
+            title: l.rpwMoreActions,
+            body: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  menu('', 'when', {
+                    '': l.stageRpLine,
+                    'before': l.rpwBefore,
+                    'after': l.rpwAfterLine,
+                  }),
+                  for (final e in {
+                    'anchor': l.rpwAnchor,
+                    'wait': l.rpwWait,
+                  }.entries)
+                    _EditorText(
+                      key: ValueKey(e.key),
+                      id: e.key,
+                      value: op[e.key] ?? '',
+                      lines: 1,
+                      hint: e.value,
+                      change: (v) => put(e.key, v),
+                    ),
+                  menu(l.rpStageTarget, 'actor', {
+                    '': l.qualityTags_none,
+                    for (final a in doc.actors) a.id: a.name,
+                  }),
+                  if (actor != null) ...[
+                    menu(l.roleFace, 'expr', {
+                      '': l.stageRpStay,
+                      for (final v in actor.variants) v.id: v.displayLabel,
+                    }),
+                    menu(l.stageRpSet, 'slot', {
+                      '': l.stageRpStay,
+                      'lt': l.roleAnchorLT,
+                      'lm': l.roleAnchorLM,
+                      'lb': l.roleAnchorLB,
+                      'center': l.roleAnchorMid,
+                      'rt': l.roleAnchorRT,
+                      'rm': l.roleAnchorRM,
+                      'rb': l.roleAnchorRB,
+                    }),
+                    menu(l.rpStageEffect, 'fx', {
+                      '': l.qualityTags_none,
+                      'recoil': l.rpFxRecoil,
+                      'nod': l.rpFxNod,
+                      'tense': l.rpFxTense,
+                      'loom': l.rpFxLoom,
+                      'hit': l.rpFxHit,
+                      'startle': l.rpFxStartle,
+                      'flash_in': l.rpFxFlash,
+                      'dissolve': l.rpFxVanish,
+                    }),
+                    toggle(
+                      l.rpStageOut,
+                      op['leave'] == 'true',
+                      () => update(
+                        () => put('leave', op['leave'] == 'true' ? '' : 'true'),
+                      ),
+                    ),
+                  ],
+                  for (final t in ['amb', 'sfx', 'bgm'])
+                    menu(t, t, {
+                      '': l.qualityTags_none,
+                      if (t != 'sfx') 'off': l.common_close,
+                      if (t != 'bgm')
+                        for (final a
+                            in (t == 'amb'
+                                ? kTextBuiltinAmbSounds
+                                : kTextBuiltinSfxSounds))
+                          a.id: defaultSoundLabel(context, a),
+                      for (final a in doc.audio) a.customRef: a.name,
+                    }),
+                  _EditorText(
+                    id: 'vol',
+                    value: op['vol'] ?? '1',
+                    lines: 1,
+                    hint: l.stageRpLevel,
+                    change: (v) => put('vol', v),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              btn(l.common_cancel, () => Navigator.pop(ctx)),
+              btn(
+                l.common_save,
+                () => Navigator.pop(ctx, true),
+                key: 'extra-save',
+                primary: true,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (ok != true || !mounted || source != line || op.isEmpty) return;
+    change(() {
+      if (i == null) {
+        line.extra.add(op);
+      } else {
+        line.extra[i] = op;
+      }
+    });
   }
 
   void moveLine(int delta) => change(() {

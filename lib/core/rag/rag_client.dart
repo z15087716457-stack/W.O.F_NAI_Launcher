@@ -246,7 +246,12 @@ class RagClient {
 
     final queued =
         _reportsSearchStart &&
-        const {'search', 'text_search', 'gallery_search'}.contains(op);
+        const {
+          'search',
+          'text_search',
+          'gallery_search',
+          'rp_recall',
+        }.contains(op);
     var deadline = queued
         ? Timer(
             const Duration(minutes: 3),

@@ -223,7 +223,19 @@ void main() {
   tearDown(() async {
     providers.dispose();
     library.close();
-    await root.delete(recursive: true);
+    // The final asynchronous cover decode may still hold an open image.
+    // Retry only the transient Windows sharing violation, and verify cleanup.
+    for (var attempt = 0; await root.exists(); attempt++) {
+      try {
+        await root.delete(recursive: true);
+      } on FileSystemException catch (e) {
+        if (!Platform.isWindows || e.osError?.errorCode != 32 || attempt >= 8) {
+          rethrow;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+      }
+    }
+    expect(await root.exists(), isFalse);
   });
 
   Future<void> mount(

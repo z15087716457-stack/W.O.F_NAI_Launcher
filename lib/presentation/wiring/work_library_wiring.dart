@@ -1,4 +1,10 @@
-import 'dart:io';
+import 'dart:io' show FileSystemException;
+import 'lazy_bytes_image.dart';
+import 'dart:math' show Random;
+import '../ui/work_library/rp_start.dart';
+import 'rp_journal.dart';
+import 'rp_playback.dart';
+import '../../data/services/text_studio_soundscape_engine.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -124,14 +130,89 @@ class _WorkLibraryWiringState extends ConsumerState<WorkLibraryWiring> {
           options.first;
       _entering = true;
       try {
+        final doc = library.rpEdition(work);
+        final awards = library.rpAwards(work.id);
+        final available = [
+          for (final i in Iterable<int>.generate(doc.openings.length))
+            if (doc.unlocked(i, awards)) i,
+        ];
+        if (available.isEmpty) {
+          _message(context.l10n.rpwLocked);
+          return;
+        }
+        final i = switch (doc.rules['startMode']) {
+          'pick'
+              when available.length > 1 ||
+                  doc.openings.indexed.any(
+                    (pair) =>
+                        !available.contains(pair.$1) &&
+                        pair.$2.options['locked'] != 'hidden',
+                  ) =>
+            await pickRpOpening(
+              context,
+              doc,
+              available,
+              (f) => LazyBytesImage.file(library.rpMedia(f)),
+            ),
+          'random' => available[Random().nextInt(available.length)],
+          _ =>
+            available.contains(doc.defaultOpening)
+                ? doc.defaultOpening
+                : available.first,
+        };
+        if (!mounted || i == null) return;
+        final initial = doc.resolveOpening(i);
+        final options = initial.openings[i].options;
+        if (['name', 'free', 'roles'].contains(options['identity'])) {
+          final identity = await pickRpIdentity(
+            context,
+            initial,
+            options,
+            current.personas,
+          );
+          if (!mounted || identity == null) return;
+          final fields = rpMap(doc.openings[i].options['overrides']);
+          doc.openings[i].options['overrides'] = {
+            ...fields,
+            'player': identity,
+          };
+        }
+        final carry = rpStrings(options['carry']);
+        if (doc.rules['inherit'] == true && carry.isNotEmpty) {
+          final sources = current.stories
+              .where(
+                (s) =>
+                    s.timeline.origin?.work == work.id && s.rp.data.isNotEmpty,
+              )
+              .toList();
+          if (sources.isNotEmpty) {
+            final source = await pickRpSource(context, sources);
+            if (!mounted || source == null) return;
+            if (source.isNotEmpty) {
+              final from = sources.firstWhere((s) => s.id == source);
+              doc.inheritFrom(i, from, work: work.id);
+            }
+          }
+        }
+        if (!mounted || library.rpListing(doc.id)?.edition != work.edition) {
+          return;
+        }
         final session = await library.prepareRp(
-          library.rpEdition(work),
+          doc,
+          opening: i,
           storage: ref.read(textStudioStorageServiceProvider),
           origin: (work: work.id, edition: work.edition),
           model: model,
         );
         if (!mounted) return;
         await controller.installRpSession(session.story, session.lore);
+        library.rememberRp(
+          work.id,
+          'opening',
+          doc.openings[i].id,
+          session.story.id,
+          TextWorldline.key(session.story.blocks.first),
+        );
         if (!mounted) return;
       } on Object catch (e) {
         if (mounted) _message('${context.l10n.rpGameError} · $e');
@@ -168,6 +249,19 @@ class _WorkLibraryWiringState extends ConsumerState<WorkLibraryWiring> {
     }
     library.touch(work.id);
     library.setPreference('host.${work.id}', 1);
+    final showRecap =
+        work.stageRp &&
+        saved != null &&
+        current.stories.any(
+          (s) =>
+              s.id == saved &&
+              DateTime.now().difference(s.updatedAt).inDays >= 3,
+        ) &&
+        library.preference('recap.${work.id}') != 0;
+    if (showRecap && mounted) {
+      await openRpJournal(context, controller);
+      if (!mounted) return;
+    }
     _go(TextStudioSubPage.stories);
   }
 
@@ -308,6 +402,26 @@ class _WorkLibraryWiringState extends ConsumerState<WorkLibraryWiring> {
         surface: ref.watch(programSurfaceProvider),
         sounds: ref.watch(gameSoundsProvider),
         annotate: library.annotate,
+        onCollection: (w) async {
+          final audio = RpPlayback(
+            context,
+            library,
+            ref.read(textSoundscapeControllerProvider.notifier),
+          );
+          try {
+            await showRpCollection(
+              context,
+              library.rpEdition(w),
+              library.rpAwards(w.id),
+              (f) => LazyBytesImage.file(library.rpMedia(f)),
+              ref.read(textStudioControllerProvider).readingPrefs,
+              audio.play,
+              audio.stop,
+            );
+          } finally {
+            audio.stop();
+          }
+        },
         onSource: (w) {
           if (books) {
             _openSource(w);

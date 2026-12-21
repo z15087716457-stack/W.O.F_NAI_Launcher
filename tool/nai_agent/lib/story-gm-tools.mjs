@@ -228,6 +228,8 @@ export const storyStageToolDefinition = {
     'pulse_fx plays once. Clear persistent effects when calm. Reserve choices with optional icon, shape, fx and hint for pivotal decisions. Submit picture or ending alone.',
   ].join(' '),
   parameters: Type.Object({
+    recall: Type.Optional(Type.String({minLength:2,maxLength:120,description:'Search previous story dialogue and memories on this branch. Submit alone.'})),
+    state: Type.Optional(Type.String({minLength:1,maxLength:120,description:'Read a shared state id. Submit alone.'})),
     panel: Type.Optional(Type.Object({
       id: Type.String({ minLength: 1, maxLength: 120 }),
       field: Type.String({ minLength: 1, maxLength: 120 }),

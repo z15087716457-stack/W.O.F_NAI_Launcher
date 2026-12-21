@@ -770,7 +770,6 @@ For the GM, briefly report confirmed changes, available actions and relevant sta
       sessionDirectory: sessionsDir,
       sessionFile: resumeFile,
       sessionName: 'Board: ${story.title}',
-      maxRequestsPerRun: 8,
       reasoningEffort: model.supportsReasoningEffort ? 'medium' : null,
       permissionMode: textSettings.permissionMode,
       cacheWarming: textSettings.cacheWarming,
@@ -824,9 +823,9 @@ For the GM, briefly report confirmed changes, available actions and relevant sta
 
     final cancelSub = Stream.periodic(const Duration(milliseconds: 250)).listen(
       (_) {
-          if (cancellation.isCancelled) {
-            unawaited(client.abort().catchError((Object _) {}));
-          }
+        if (cancellation.isCancelled) {
+          unawaited(client.abort().catchError((Object _) {}));
+        }
       },
     );
 

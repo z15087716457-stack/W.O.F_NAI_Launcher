@@ -1582,7 +1582,6 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         sessionDirectory: sessionsDir,
         sessionFile: resumeFile,
         sessionName: writerSessionName(world),
-        maxRequestsPerRun: 16,
         reasoningEffort: effort == 'off' ? 'none' : effort,
         permissionMode: project.agentReadOnly ? 'readonly' : 'auto',
         cacheWarming: textSettings.cacheWarming,

@@ -810,7 +810,9 @@ class AgentComposerState extends State<AgentComposer> {
                         ? c.error
                         : null,
                     tooltip: agentPermissionHint(context, d.permission),
-                    onTap: () => setState(() => _permission = _above(context)),
+                    onTap: d.permissionLocked
+                        ? null
+                        : () => setState(() => _permission = _above(context)),
                   ),
                 ),
               ),
@@ -998,7 +1000,7 @@ class _ComposerPicker extends StatelessWidget {
 
   final String label;
   final String tooltip;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool open;
   final bool compact;
   final bool showChevron;

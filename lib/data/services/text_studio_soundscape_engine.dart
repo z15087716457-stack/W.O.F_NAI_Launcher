@@ -318,6 +318,24 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   final Map<String, _ActiveAmbVoice> _activeAmb = {};
   final Map<String, int> _ambGen = {};
   final List<Timer> _pendingStopTimers = [];
+
+  // On Windows a silent looping voice can outlive scheduleStop when a
+  // bus is suspended. Retire only that particular source handle.
+  void _endFade(SoundHandle handle, Duration delay) {
+    final player = SoLoud.instance;
+    player.scheduleStop(handle, delay);
+    late final Timer cleanup;
+    cleanup = Timer(delay + const Duration(milliseconds: 60), () {
+      _pendingStopTimers.remove(cleanup);
+      if (!_disposed &&
+          player.isInitialized &&
+          player.getIsValidVoiceHandle(handle)) {
+        unawaited(player.stop(handle));
+      }
+    });
+    _pendingStopTimers.add(cleanup);
+  }
+
   Timer? _suspendPauseTimer;
 
   double get _effectiveBgmBusGain => (_muted || _suspended)
@@ -602,10 +620,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
       _activeBgm = null;
       try {
         soloud.fadeVolume(prev.handle, 0.0, fade);
-        soloud.scheduleStop(
-          prev.handle,
-          fade + const Duration(milliseconds: 50),
-        );
+        _endFade(prev.handle, fade + const Duration(milliseconds: 50));
       } catch (_) {
         try {
           await soloud.stop(prev.handle);
@@ -646,10 +661,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final fade = Duration(milliseconds: fadeMs.clamp(60, 6000));
     try {
       soloud.fadeVolume(voice.handle, 0.0, fade);
-      soloud.scheduleStop(
-        voice.handle,
-        fade + const Duration(milliseconds: 50),
-      );
+      _endFade(voice.handle, fade + const Duration(milliseconds: 50));
     } catch (_) {
       try {
         await soloud.stop(voice.handle);
@@ -758,10 +770,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final fade = Duration(milliseconds: fadeMs.clamp(50, 4000));
     try {
       soloud.fadeVolume(voice.handle, 0.0, fade);
-      soloud.scheduleStop(
-        voice.handle,
-        fade + const Duration(milliseconds: 40),
-      );
+      _endFade(voice.handle, fade + const Duration(milliseconds: 40));
     } catch (_) {
       try {
         await soloud.stop(voice.handle);
@@ -930,7 +939,7 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final fade = Duration(milliseconds: fadeMs.clamp(30, 1200));
     try {
       soloud.fadeVolume(handle, 0.0, fade);
-      soloud.scheduleStop(handle, fade + const Duration(milliseconds: 30));
+      _endFade(handle, fade + const Duration(milliseconds: 30));
     } catch (_) {
       try {
         await soloud.stop(handle);

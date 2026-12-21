@@ -1,4 +1,5 @@
 import '../../../data/models/creation_statistics.dart';
+import '../rag_provider.dart';
 import '../writing_studio/writing_studio_provider.dart'
     show writingStudioServiceProvider;
 import 'dart:async';
@@ -487,6 +488,19 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
         );
       }
     }
+    if (!isOocChat && story.mode == TextStoryMode.adventure) {
+      final present = story.stageState.visualStage.placements
+          .map((p) => p.entityId)
+          .toSet();
+      dynamicNotes.add(
+        story.rp.gmContext(
+          userInputText,
+          present: story.stageEntities
+              .where((a) => present.contains(a.id))
+              .map((a) => a.name),
+        ),
+      );
+    }
     // 3.5 开局剧本初始动态面板蓝图（仅首轮且尚未建面板时一次性注入，不污染「导演提示」）
     if (!isOocChat &&
         story.initialBoardBlueprint.trim().isNotEmpty &&
@@ -905,7 +919,6 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       sessionDirectory: sessionsDir,
       sessionFile: resumeFile,
       sessionName: story.title,
-      maxRequestsPerRun: textSettings.maxRequestsPerRun,
       reasoningEffort: effectiveEffort,
       permissionMode: textSettings.permissionMode,
       cacheWarming: textSettings.cacheWarming,
@@ -1612,6 +1625,9 @@ TextStoryPiEngineBridge createStoryPiBridge(Ref ref) {
     readGeneralAssets: () =>
         ref.read(textStudioControllerProvider).generalAssets,
     createGmTools: (storyId) => TextStoryGmTools(
+      semanticRecall: (q, texts, cancelled) => ref
+          .read(ragControllerProvider.notifier)
+          .storyRecall(q, texts, cancelled),
       storyId: storyId,
       panelTurnActive: () => ref
           .read(textStudioControllerProvider.notifier)

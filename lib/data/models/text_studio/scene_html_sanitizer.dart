@@ -17,6 +17,19 @@ class SceneValidationResult {
 ///
 /// 纯 Dart 实现，供数据层、工匠子代理服务端校验与 UI/WebView2 渲染层共用。
 class SceneHtmlSanitizer {
+  static const hostMembers = {
+    'getState',
+    'onState',
+    'setState',
+    'sendAction',
+    'fillInput',
+    'theme',
+    'onTheme',
+    'isGenerating',
+    'onGenerating',
+    'isPaused',
+    'onPause',
+  };
   static const int maxSvgBytes = 32768;
   static const int maxSceneHtmlBytes = 98304;
 
@@ -180,6 +193,7 @@ class SceneHtmlSanitizer {
     required bool dark,
     required bool generating,
     required bool paused,
+    bool diagnostics = false,
   }) {
     final varsCss = StringBuffer(':root {\n');
     cssVars.forEach((k, v) {
@@ -199,11 +213,15 @@ class SceneHtmlSanitizer {
       caseSensitive: false,
     ).firstMatch(bodyContent);
     if (headMatch != null) {
-      headExtra = (headMatch.group(1) ?? '')
-          .replaceAll(
-            RegExp(r'<meta\b[^>]*http-equiv\s*=\s*["' "'" r']?content-security-policy[^>]*>', caseSensitive: false),
-            '',
-          );
+      headExtra = (headMatch.group(1) ?? '').replaceAll(
+        RegExp(
+          r'<meta\b[^>]*http-equiv\s*=\s*["'
+          "'"
+          r']?content-security-policy[^>]*>',
+          caseSensitive: false,
+        ),
+        '',
+      );
     }
     final bodyMatch = RegExp(
       r'<body\b[^>]*>([\s\S]*?)</body>',
@@ -242,6 +260,20 @@ html, body {
 </style>
 <script>
 (function() {
+  var _debug=${diagnostics ? 'true' : 'false'};
+  function _report(kind,detail) {
+    if (_debug && window.__rpLog.length<50) window.__rpLog.push({kind:kind,detail:String(detail||'').slice(0,280)});
+  }
+  if (_debug) {
+    window.__rpLog=[];
+    window.addEventListener('error',function(e){
+      if(e.target!==window){_report('resource',e.target.tagName+'#'+(e.target.id||''));}
+      else {_report('script',String(e.message)+' @'+e.lineno+':'+e.colno);}
+    },true);
+    window.addEventListener('unhandledrejection',function(e){_report('promise',e.reason);});
+    document.addEventListener('securitypolicyviolation',function(e){_report('blocked',e.violatedDirective);});
+    if (document.fonts) document.fonts.addEventListener('loadingerror',function(){_report('font','load failed');});
+  }
   var _state = $safeStateJson;
   var _vars = $safeVarsJson;
   var _dark = ${dark ? 'true' : 'false'};
@@ -269,7 +301,7 @@ html, body {
     onState: function(cb) {
       if (typeof cb === 'function') {
         _stateCbs.push(cb);
-        try { cb(_clone(_state)); } catch (_) {}
+        try { cb(_clone(_state)); } catch (e) { _report('callback',e); }
       }
       return function() {
         var i = _stateCbs.indexOf(cb);
@@ -277,22 +309,24 @@ html, body {
       };
     },
     setState: function(patch) {
-      if (!patch || typeof patch !== 'object') return;
+      if (_paused || _generating || !patch || typeof patch !== 'object' || Array.isArray(patch)) return false;
       _state = Object.assign({}, _state, patch);
       _post({ type: 'set_state', patch: _clone(patch) });
       var snap = _clone(_state);
       for (var i = 0; i < _stateCbs.length; i++) {
-        try { _stateCbs[i](snap); } catch (_) {}
+        try { _stateCbs[i](snap); } catch (e) { _report('callback',e); }
       }
+    return true;
     },
     sendAction: function(text, mode) {
-      if (_generating) return false;
+      if (_generating || _paused) return false;
       var clean = (text == null ? '' : String(text)).trim();
       if (!clean) return false;
       _post({ type: 'send_action', text: clean, mode: mode || 'do' });
       return true;
     },
     fillInput: function(text, mode) {
+      if (_generating || _paused) return false;
       var clean = (text == null ? '' : String(text)).trim();
       if (!clean) return false;
       _post({ type: 'fill_input', text: clean, mode: mode || 'do' });
@@ -302,21 +336,21 @@ html, body {
     onTheme: function(cb) {
       if (typeof cb === 'function') {
         _themeCbs.push(cb);
-        try { cb({ dark: _dark, vars: _clone(_vars) }); } catch (_) {}
+        try { cb({ dark: _dark, vars: _clone(_vars) }); } catch (e) { _report('callback',e); }
       }
     },
     get isGenerating() { return _generating; },
     onGenerating: function(cb) {
       if (typeof cb === 'function') {
         _genCbs.push(cb);
-        try { cb(_generating); } catch (_) {}
+        try { cb(_generating); } catch (e) { _report('callback',e); }
       }
     },
     get isPaused() { return _paused; },
     onPause: function(cb) {
       if (typeof cb === 'function') {
         _pauseCbs.push(cb);
-        try { cb(_paused); } catch (_) {}
+        try { cb(_paused); } catch (e) { _report('callback',e); }
       }
     }
   };
@@ -326,7 +360,7 @@ html, body {
     _state = _clone(nextState);
     var snap = _clone(_state);
     for (var i = 0; i < _stateCbs.length; i++) {
-      try { _stateCbs[i](snap); } catch (_) {}
+      try { _stateCbs[i](snap); } catch (e) { _report('callback',e); }
     }
   };
 
@@ -342,21 +376,21 @@ html, body {
     }
     var payload = { dark: _dark, vars: _clone(_vars) };
     for (var i = 0; i < _themeCbs.length; i++) {
-      try { _themeCbs[i](payload); } catch (_) {}
+      try { _themeCbs[i](payload); } catch (e) { _report('callback',e); }
     }
   };
 
   window.__storyHostPushGenerating = function(flag) {
     _generating = !!flag;
     for (var i = 0; i < _genCbs.length; i++) {
-      try { _genCbs[i](_generating); } catch (_) {}
+      try { _genCbs[i](_generating); } catch (e) { _report('callback',e); }
     }
   };
 
   window.__storyHostPushPaused = function(flag) {
     _paused = !!flag;
     for (var i = 0; i < _pauseCbs.length; i++) {
-      try { _pauseCbs[i](_paused); } catch (_) {}
+      try { _pauseCbs[i](_paused); } catch (e) { _report('callback',e); }
     }
   };
 })();

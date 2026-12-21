@@ -33,6 +33,9 @@ import '../text_studio/sound_labels.dart';
 part 'rp_direction.dart';
 part 'rp_equipment.dart';
 part 'rp_stage.dart';
+part 'rp_versions.dart';
+part 'rp_rules.dart';
+part 'rp_simulator.dart';
 
 typedef RpSource = ({
   String name,
@@ -48,10 +51,18 @@ class RpWorkshop extends StatefulWidget {
     required this.list,
     required this.read,
     required this.save,
+    required this.testRender,
+    required this.preview,
+    this.simulate,
+    required this.bindStage,
+    required this.versions,
+    required this.past,
+    required this.mediaSize,
     required this.publish,
     required this.image,
     required this.pickImage,
     required this.pickAudio,
+    this.pickComponent,
     required this.sources,
     required this.trial,
     required this.legacy,
@@ -68,6 +79,15 @@ class RpWorkshop extends StatefulWidget {
     this.designerButton,
     this.attachDesigner,
   });
+  final Map<String, String> Function(RpProject, int, String, RpMap, String)
+  preview;
+  final List<RpRevision> Function(String, int) versions;
+  final RpProject? Function(String, int) past;
+  final int Function(String) mediaSize;
+  final void Function(Widget Function(RpProject, int, int, RpRun)? stage)
+  bindStage;
+  final RpMap Function(RpProject, RpMap)? simulate;
+  final Future<RpMap> Function(RpProject, RpMap) testRender;
   final RpDocument initial;
   final List<({String id, String title, int revision})> Function() list;
   final RpDocument? Function(String id) read;
@@ -76,6 +96,7 @@ class RpWorkshop extends StatefulWidget {
   final ImageProvider Function(String) image;
   final Future<String?> Function(String label) pickImage;
   final Future<TextCustomAudioEntry?> Function() pickAudio;
+  final Future<List<int>?> Function(String mime)? pickComponent;
   final List<RpSource> sources;
   final Future<void> Function(RpProject, int) trial;
   final VoidCallback legacy, library, stop;
@@ -95,7 +116,18 @@ class RpWorkshop extends StatefulWidget {
   State<RpWorkshop> createState() => _RpWorkshopState();
 }
 
-enum _Page { lines, cast, stage, panels, info }
+enum _Page {
+  lines,
+  cast,
+  stage,
+  panels,
+  info,
+  versions,
+  media,
+  rules,
+  opening,
+  inspect,
+}
 
 typedef _Frame = ({String doc, int opening, int index});
 
@@ -103,9 +135,22 @@ class _RpWorkshopState extends State<RpWorkshop> {
   late RpProject doc = widget.initial.project;
   late int revision = widget.initial.revision;
   late int opening = doc.defaultOpening;
+  int historyLimit = 30;
+  String resourceSearch = '', sampleAction = '', previewRole = 'gm';
+  String ruleSection = 'states';
+  RpMap trialState = {};
   int index = 0;
   int epoch = 0;
   int? replaying;
+  int cueMillis = 0;
+  final cueTimers = <Timer>[];
+  void cancelCues() {
+    for (final timer in cueTimers) {
+      timer.cancel();
+    }
+    cueTimers.clear();
+  }
+
   int? released;
   bool? tools;
   String? actorId;
@@ -145,6 +190,9 @@ class _RpWorkshopState extends State<RpWorkshop> {
   }
 
   void _bindDesigner() {
+    widget.bindStage(
+      (d, i, b, r) => stage(false, preview: d, entry: i, beat: b, run: r),
+    );
     widget.attachDesigner?.call((
       flush: (id) {
         if (id != doc.id) return true;
@@ -188,8 +236,10 @@ class _RpWorkshopState extends State<RpWorkshop> {
   @override
   void dispose() {
     widget.attachDesigner?.call(null);
+    widget.bindStage(null);
     debounce?.cancel();
     playTimer?.cancel();
+    cancelCues();
     if (dirty) {
       try {
         if (conflict || widget.save(doc, revision) == null) {
@@ -277,6 +327,10 @@ class _RpWorkshopState extends State<RpWorkshop> {
     halt();
     setState(() {
       doc = next.project;
+      trialState = {};
+      resourceSearch = '';
+      sampleAction = '';
+      previewRole = 'gm';
       revision = next.revision;
       opening = doc.defaultOpening;
       index = 0;
@@ -357,6 +411,7 @@ class _RpWorkshopState extends State<RpWorkshop> {
 
   void halt() {
     playTimer?.cancel();
+    cancelCues();
     widget.stop();
     replaying = null;
   }
@@ -384,7 +439,23 @@ class _RpWorkshopState extends State<RpWorkshop> {
         replaying = start;
       });
       widget.sound(doc, doc.script(opening: opening, through: n), lines[n]);
-      final ms = (lines[n].text.runes.length * 78 + 1300).clamp(1750, 16000);
+      cancelCues();
+      cueMillis = 0;
+      final sequence = RpSequence(doc, lines[n]);
+      for (final ms
+          in sequence.events
+              .where((e) => e.ms > 0 && e.op is TextStageVisualOp)
+              .map((e) => e.ms)
+              .toSet()) {
+        cueTimers.add(
+          Timer(Duration(milliseconds: ms), () {
+            if (mounted && index == n && replaying != null) {
+              setState(() => cueMillis = ms);
+            }
+          }),
+        );
+      }
+      final ms = sequence.duration;
       playTimer = Timer(Duration(milliseconds: ms), () => step(n + 1));
     }
 
@@ -392,6 +463,7 @@ class _RpWorkshopState extends State<RpWorkshop> {
   }
 
   void showPage(_Page next) {
+    if (next == _Page.versions && dirty && !flush()) return;
     setState(() {
       page = next;
       tools = true;
@@ -530,6 +602,30 @@ class _RpWorkshopState extends State<RpWorkshop> {
         onTap: () => showPage(_Page.info),
       ),
       UiMenuItem(label: l.stageRpCopy, glyph: UiGlyphs.copy, onTap: saveCopy),
+      UiMenuItem(
+        key: const Key('stage-rules'),
+        label: l.rpwRules,
+        glyph: UiGlyphs.layers,
+        onTap: () => showPage(_Page.rules),
+      ),
+      UiMenuItem(
+        key: const Key('stage-inspect'),
+        label: l.rpwInspect,
+        glyph: UiGlyphs.eye,
+        onTap: () => showPage(_Page.inspect),
+      ),
+      UiMenuItem(
+        key: const Key('stage-history'),
+        label: l.rpwHistory,
+        glyph: UiGlyphs.clock,
+        onTap: () => showPage(_Page.versions),
+      ),
+      UiMenuItem(
+        key: const Key('stage-media'),
+        label: l.rpwAssets,
+        glyph: UiGlyphs.folder,
+        onTap: () => showPage(_Page.media),
+      ),
       for (final item in widget.list())
         UiMenuItem(
           label: item.title.isEmpty ? l.stageRpName : item.title,
@@ -588,28 +684,31 @@ class _RpWorkshopState extends State<RpWorkshop> {
             spacing: 5,
             children: [
               Expanded(
-                child: Row(
-                  spacing: 5,
-                  children: [
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 300),
-                        child: projects(),
+                child: WindowDragArea(
+                  panOnly: true,
+                  child: Row(
+                    spacing: 5,
+                    children: [
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 300),
+                          child: projects(),
+                        ),
                       ),
-                    ),
-                    if (!tiny)
-                      icon(
-                        UiGlyphs.pencil,
-                        l.stageRpProject,
-                        () => showPage(_Page.info),
-                        key: 'info',
-                      ),
-                    if (b.maxWidth >= 800)
-                      Text(
-                        dirty || revision == 0 ? '' : l.gwSaved,
-                        style: UiText.sans(11, color: c.muted),
-                      ),
-                  ],
+                      if (!tiny)
+                        icon(
+                          UiGlyphs.pencil,
+                          l.stageRpProject,
+                          () => showPage(_Page.info),
+                          key: 'info',
+                        ),
+                      if (b.maxWidth >= 800)
+                        Text(
+                          dirty || revision == 0 ? '' : l.gwSaved,
+                          style: UiText.sans(11, color: c.muted),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               icon(
@@ -643,16 +742,17 @@ class _RpWorkshopState extends State<RpWorkshop> {
               ],
               if (widget.designerSidebar != null)
                 widget.designerButton?.call(
-                  doc.id,
-                  designerOpen,
-                  () => setState(() => designerOpen = !designerOpen),
-                ) ??
-                AgentToggleButton(
-                  key: const Key('stage-designer-toggle'),
-                  expanded: designerOpen,
-                  tooltip: l.gwDesign,
-                  onPressed: () => setState(() => designerOpen = !designerOpen),
-                ),
+                      doc.id,
+                      designerOpen,
+                      () => setState(() => designerOpen = !designerOpen),
+                    ) ??
+                    AgentToggleButton(
+                      key: const Key('stage-designer-toggle'),
+                      expanded: designerOpen,
+                      tooltip: l.gwDesign,
+                      onPressed: () =>
+                          setState(() => designerOpen = !designerOpen),
+                    ),
             ],
           ),
         );
@@ -666,6 +766,11 @@ class _RpWorkshopState extends State<RpWorkshop> {
     (l.stageRpScene, UiGlyphs.layers),
     (l.stageRpPanels, UiGlyphs.panel),
     (l.stageRpProject, UiGlyphs.pencil),
+    (l.rpwHistory, UiGlyphs.clock),
+    (l.rpwAssets, UiGlyphs.folder),
+    (l.rpwRules, UiGlyphs.layers),
+    (l.rpwOpening, UiGlyphs.clapperboard),
+    (l.rpwInspect, UiGlyphs.eye),
   ];
 
   Widget sidebar(double width) => Container(
@@ -738,6 +843,11 @@ class _RpWorkshopState extends State<RpWorkshop> {
                 _Page.stage => stageSettings(),
                 _Page.panels => equipment(),
                 _Page.info => info(),
+                _Page.versions => versions(),
+                _Page.media => resources(),
+                _Page.rules => ruleEditor(),
+                _Page.opening => openingEditor(),
+                _Page.inspect => inspection(),
               },
             ],
           ),

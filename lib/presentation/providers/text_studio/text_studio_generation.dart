@@ -10,6 +10,7 @@ extension TextStudioGeneration on TextStudioController {
       stopGeneration();
       return;
     }
+    syncStoryClock();
     final story = _current.activeStory;
     if (story == null) return;
 
@@ -20,6 +21,12 @@ extension TextStudioGeneration on TextStudioController {
 
     // 第三方「幕后」为纯戏外双边沟通频道：空输入不发请求
     if (isThirdPartyOoc && trimmed.isEmpty) return;
+    if (!isThirdPartyOoc && story.rp.closed) {
+      _current = _current.copyWith(
+        noticeMessage: '${currentL10n.rpwEnding} · ${story.rp.ending['name']}',
+      );
+      return;
+    }
 
     // 若玩家正处于点击历史台词后的回看状态，发新消息前自动恢复最新舞台以免新演出叠在旧画面上
     if (!isThirdPartyOoc && _current.visualStageRewinding) {
@@ -286,6 +293,25 @@ extension TextStudioGeneration on TextStudioController {
     final last = story.blocks.last;
     _beginWorldTurn(story);
     final retryIsOoc = last.source == TextBlockSource.oocAi;
+    if (!retryIsOoc && story.rp.data.isNotEmpty && last.activeText.isNotEmpty) {
+      final prior = story.blocks.reversed
+          .skip(1)
+          .where((b) => story.timeline.frames.containsKey(TextWorldline.key(b)))
+          .firstOrNull;
+      final restored = prior == null
+          ? null
+          : story.timeline.restore(story, prior)?.story;
+      if (restored != null) {
+        _updateActiveStory(
+          (s) => s.copyWith(
+            rp: restored.rp,
+            boardCards: restored.boardCards,
+            actionDeck: restored.actionDeck,
+            clearActionDeck: restored.actionDeck == null,
+          ),
+        );
+      }
+    }
     // 若最后一块本身为空占位块，直接复用而不追加第二条空分支
     if (last.activeText.trim().isEmpty) {
       await _runStreamingIntoBlock(
@@ -830,10 +856,9 @@ extension TextStudioGeneration on TextStudioController {
           }
           if (ev.textDelta.isNotEmpty) {
             textBuffer.write(ev.textDelta);
-            final display = textBuffer.toString().replaceFirst(
-              RegExp(r'^[\r\n]+'),
-              '',
-            );
+            final display = RpReply.visible(
+              textBuffer.toString(),
+            ).replaceFirst(RegExp(r'^[\r\n]+'), '');
             if (display.trim().isNotEmpty) {
               _activeHasWrittenContent = true;
             }
@@ -866,9 +891,11 @@ extension TextStudioGeneration on TextStudioController {
       );
 
       if (!mounted || _piTurn != turn) return;
-      final rawFinalText = result.text.trim().isNotEmpty
+      final fullReply = result.text.trim().isNotEmpty
           ? result.text.trim()
           : textBuffer.toString().trim();
+      final useRp = !isOocChat && latestStory.mode == TextStoryMode.adventure;
+      final rawFinalText = useRp ? RpReply.visible(fullReply) : fullReply;
       final cleanedFinalText = isOocChat
           ? rawFinalText
           : TextRegexApplier.apply(
@@ -877,7 +904,7 @@ extension TextStudioGeneration on TextStudioController {
               stage: TextRegexStage.onCommit,
               storyId: latestStory.id,
             ).trim();
-      final finalText = cleanedFinalText.isNotEmpty
+      var finalText = cleanedFinalText.isNotEmpty
           ? cleanedFinalText
           : rawFinalText;
       final finalThinking = result.thinking.trim().isNotEmpty
@@ -925,6 +952,22 @@ extension TextStudioGeneration on TextStudioController {
         return;
       }
 
+      if (useRp) {
+        final change = RpReply.read(fullReply);
+        updateStoryById(latestStory.id, (s) {
+          final next = s.rp.conclude(change, '$targetBlockId:$branchIndex');
+          if (next.ending.isNotEmpty && s.rp.ending.isEmpty) {
+            final finale = next.ending;
+            final script = finale['script'] as String? ?? '';
+            finalText = [
+              if (script.isEmpty || finale['scriptOnly'] != true) finalText,
+              if (script.isNotEmpty) script,
+              '— ${finale['name']} —',
+            ].join('\n\n');
+          }
+          return next.project(s);
+        }, touchUpdatedAt: false);
+      }
       _writeBlockBranchOutcome(
         storyId: latestStory.id,
         blockId: targetBlockId,
@@ -953,6 +996,7 @@ extension TextStudioGeneration on TextStudioController {
         );
       }
       _finishWorldTurn(latestStory.id);
+      recordRpProgress();
       _clearPiTurn();
       _lastFailedRequest = null;
       if (pendingEdits.isNotEmpty) {
@@ -976,6 +1020,7 @@ extension TextStudioGeneration on TextStudioController {
         );
         if (!isOocChat &&
             !gmCuratedChoices &&
+            active?.rp.closed != true &&
             active != null &&
             active.mode == TextStoryMode.adventure &&
             _current.readingPrefs.showSuggestions) {
@@ -989,7 +1034,7 @@ extension TextStudioGeneration on TextStudioController {
       _turnAutoRolls.remove(latestStory.id);
       _turnCuratedChoicesStories.remove(latestStory.id);
 
-      final partial = textBuffer.toString().trim();
+      final partial = RpReply.visible(textBuffer.toString()).trim();
       if (partial.isEmpty) {
         _cleanupEmptyBranch(targetBlockId, branchIndex);
         if (proactiveTrigger != null) {

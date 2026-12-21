@@ -20,7 +20,6 @@ void main() {
   const priority = [
     AgentToggleBadge.question,
     AgentToggleBadge.approval,
-    AgentToggleBadge.runLimit,
     AgentToggleBadge.error,
     AgentToggleBadge.generating,
     AgentToggleBadge.compacting,
@@ -77,11 +76,7 @@ void main() {
     }
   }
 
-  for (final result in [
-    AgentToggleBadge.done,
-    AgentToggleBadge.error,
-    AgentToggleBadge.runLimit,
-  ]) {
+  for (final result in [AgentToggleBadge.done, AgentToggleBadge.error]) {
     test('record and clear ${result.name} only after an observed run', () {
       final ledger = AgentToggleBadgeLedger();
       AgentToggleBadge sample({
@@ -131,7 +126,6 @@ void main() {
       runtime.error = result == AgentToggleBadge.error
           ? 'synthetic error'
           : null;
-      runtime.runLimitHit = result == AgentToggleBadge.runLimit ? 3 : null;
       await h.c.renameChat(runtime.chat.id, 'finished');
       await tester.pump();
       expect(h.container.read(agentToggleBadgeProvider), result);

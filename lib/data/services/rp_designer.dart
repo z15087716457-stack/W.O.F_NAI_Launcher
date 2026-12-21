@@ -6,11 +6,14 @@ import '../models/rp_project.dart';
 import '../models/text_studio/scene_html_sanitizer.dart';
 import '../models/text_studio/text_studio_models.dart';
 import 'work_library_service.dart';
+import 'rp_manual.dart';
+import 'rp_simulation.dart';
 
 /// The currently mounted RP Workshop has one active editing buffer.
 /// Background sessions keep their own project ID and fall back to disk.
 class RpWorkshopBuffer {
   RpDraftBinding? active;
+  Future<RpMap> Function(RpProject, RpMap, NaiAgentCancellation)? render;
 
   void flush(String id) {
     if (active?.flush(id) == false) {
@@ -35,20 +38,17 @@ class _RpUndoRecord {
 }
 
 class RpDesigner {
-  RpDesigner(this.library, this.id, this.buffer);
+  RpDesigner(this.library, this.id, this.buffer, {this.preview, this.gm});
+  final RpGmContext? gm;
+  final Map<String, String> Function(RpProject, int, String, RpMap, String)?
+  preview;
 
   final WorkLibraryService library;
   final String id;
   final RpWorkshopBuffer buffer;
   _RpUndoRecord? _lastEdit;
 
-  static const tools = [
-    'rp_read',
-    'rp_edit',
-    'rp_check',
-    'rp_art',
-    'rp_undo',
-  ];
+  static const tools = ['rp_read', 'rp_edit', 'rp_check', 'rp_art', 'rp_undo'];
 
   static const editableKeys = {
     'title',
@@ -67,16 +67,19 @@ class RpDesigner {
     'panels',
     'openings',
     'deck',
+    'rules',
+    'scenarios',
     'default',
   };
 
   static const instruction =
       '''You are the Game Designer for the bound W.O.F RP Workshop project. Speak the author's language.
 You help design and build complete, playable RP game scripts—not just side panels. You can read and edit every part of the RP project: title & synopsis, world setting, player identity, GM guidance & hidden plot secrets, characters & profiles, multi-opening scripts with per-beat dialogue/stage/audio cues, lorebook entries, side panels (data cards and interactive HTML/SVG micro-scenes), initial action deck & inventory, and art briefs.
+Default to a playable prose opening with only the necessary characters and guidance. Start from rp_read(section:quickstart). Only add mechanics when requested or necessary for a concrete persistent consequence. Never add numerical systems, quests, an ending, time, or carry merely for completeness. Do not enable author opt-ins without the author's decision. A rule with no objective is legitimate. After checking rules simulate the reachable route and a blocked alternative using rp_read(section:simulate), including inventory, then render. Check runtime diagnostics. State exactly which steps were local, simulated, or actually played.
 Discuss ideas without editing until asked to write or change the draft. Before editing, call rp_read to inspect the current revision, author edits, and focus; read section "guide" whenever you need the exact JSON schema. Use CodeMode for project operations and apply focused atomic changes via rp_edit while preserving manual edits. Use read, write, edit, and bash only for supporting notes in the designer workspace.
-Send visual briefs via rp_art (cover, backdrop, portrait, expression, or resource) when artwork is needed; never fabricate media filenames that do not exist in the project. After editing, verify the draft with rp_check and report actual results and any remaining gaps.''';
+Send visual briefs via rp_art (cover, backdrop, portrait, expression, or resource) when artwork is needed; never fabricate media filenames that do not exist in the project. For each author request reuse a task id. Read rp_read guide by chapter or examples by name. After editing run rp_check. Compare rp_read preview (role player, gm or actor ID) using scenario input and state, then render the isolated stage or test a panel. Report actual evidence and unresolved issues. Never run a paid trial or publish automatically.''';
 
-  static const _guide =
+  static final _guide =
       '''Paths are JSON pointers relative to the RP project root (e.g. /title, /world, /openings/0/lines/-, /panels/0).
 Editable top-level fields:
 - title (string), description (string), cover (existing media filename "<sha256>.png" or "")
@@ -84,7 +87,7 @@ Editable top-level fields:
 - atmosphere ("none" | "vignette" | "mist" | "embers" | "rain" | "snow" | "static")
 - openings: array of {id?:string, lines:[{id?:string, text:string, cues?:{bg?, transition?, blur?, bgm?, amb?, sfx?, vol?, actor?, slot?, pose?, expr?, flip?, scale?, style?, kine?, fx?, silent?, leave?}}]}
   Every opening must keep at least 1 beat. default (int) is the zero-based default opening index.
-  Beat cues use existing actor IDs, backdrop IDs (or "off"), and built-in or "custom:<audioId>" sound refs. slot: left|center|right|farLeft|farRight.
+  Beat cues use existing actor IDs, backdrop IDs (or "off"), and built-in or "custom:<audioId>" sound refs. slot: ${TextStageSlot.values.map((e) => e.wireName).join('|')}. Read rp_read(section:guide, chapter:stage) for timing and inheritance.
 - actors: array of TextStageEntity {id, name, kind:"person"|"prop", aliases?:string[], note?:string, defaultSlot?, defaultScale?, poses?:[], variants?:[]}
   profiles: map<actorId, string> holding relationship & personality profiles injected into GM memory.
 - backgrounds: array of {id, name, fileName, note?} (only existing project media files).
@@ -93,6 +96,7 @@ Editable top-level fields:
 - panels: array of TextStoryBoardCard {id?, title, kind:"text"|"tags"|"kv"|"list"|"meters"|"svg"|"scene", pinToContext?:bool, collapsed?:bool, entries?:map<string,string>, items?:string[], checked?:bool[], meters?:[{label,value,max,unit?}], text?:string, svg?:string, html?:string, sceneState?:map, stateSchema?:map<string,string>, rpFields?:string[]}
   HTML micro-scenes (kind:"scene") must pass strict offline sandbox validation via SceneHtmlSanitizer (no external <script src>, fetch, WebSocket, iframe, or localStorage); SVG cards (kind:"svg") must pass SVG sanitization.
 - deck: TextActionDeck {title?, icon?, tone?, size?, tabs:[{id?, title, icon?, items:[{id?, name, hint?, icon?, tone?, meta?, verb?, enabled?:bool, discardable?:bool}]}]}
+- rules, scenarios (draft-only), openings[i].options and beat.extra. Use chapters for exact semantics.
 Use rp_edit with {revision, reason, ops:[{path, value?, remove?, find?}]}. Use "/-" to append to an existing array. Use "find" + "value" to replace one exact substring inside a string field.''';
 
   Future<ProgramState> execute(
@@ -100,9 +104,36 @@ Use rp_edit with {revision, reason, ops:[{path, value?, remove?, find?}]}. Use "
     ProgramState params,
     NaiAgentCancellation cancellation,
   ) async {
+    try {
+      return await _execute(name, params, cancellation);
+    } on FormatException catch (e) {
+      throw NaiAgentToolError('invalid_args', e.message);
+    } on RangeError {
+      throw const NaiAgentToolError(
+        'invalid_args',
+        'Index out of range. Check opening and beat against overview.',
+      );
+    }
+  }
+
+  Future<ProgramState> _execute(
+    String name,
+    ProgramState params,
+    NaiAgentCancellation cancellation,
+  ) async {
     cancellation.check();
-    buffer.flush(id);
-    final snapshot = library.rpDraft(id) ?? buffer.active?.current(id);
+    final isolated =
+        name == 'rp_read' &&
+        const {
+          'simulate',
+          'quickstart',
+          'preview',
+          'render',
+        }.contains(params['section']);
+    if (!isolated) buffer.flush(id);
+    final snapshot = isolated
+        ? buffer.active?.current(id) ?? library.rpDraft(id)
+        : library.rpDraft(id) ?? buffer.active?.current(id);
     if (snapshot == null) {
       throw const NaiAgentToolError(
         'target_changed',
@@ -116,27 +147,140 @@ Use rp_edit with {revision, reason, ops:[{path, value?, remove?, find?}]}. Use "
         _conflict(currentRevision);
       }
     }
+    if (name == 'rp_read' && params['section'] == 'render') {
+      final render = buffer.render;
+      if (render == null || buffer.active?.current(id) == null) {
+        throw const NaiAgentToolError(
+          'unavailable',
+          'Open this project in Workshop.',
+        );
+      }
+      final output = await render(project, params, cancellation);
+      cancellation.check();
+      if (library.rpDraft(id)?.revision != currentRevision &&
+          buffer.active?.current(id)?.revision != currentRevision) {
+        _conflict(library.rpDraft(id)?.revision ?? 0);
+      }
+      final png = output.remove('png');
+      final result = naiAgentTextResult({
+        'revision': currentRevision,
+        ...output,
+        if (params['_visionUnavailable'] is String)
+          'imageResult': {
+            'available': false,
+            'rendered': png is String,
+            'reason': params['_visionUnavailable'],
+          },
+        if (params['image'] == true)
+          'imageResult': png is String
+              ? {
+                  'available': true,
+                  'delivery': 'CodeMode.image',
+                  'mimeType': 'image/png',
+                  'use':
+                      'Vision only. Call image(result.image) inside CodeMode.',
+                }
+              : {
+                  'available': false,
+                  'reason':
+                      'No image returned by the native renderer. Check the WebView and retry.',
+                },
+      });
+      if (png is String && params['image'] == true) {
+        result['content'] = <RpMap>[
+          ...rpRows(result['content']),
+          {'type': 'image', 'data': png, 'mimeType': 'image/png'},
+        ];
+      }
+      return result;
+    }
     final response = switch (name) {
       'rp_read' => _read(project, currentRevision, params),
       'rp_edit' => _edit(project, currentRevision, params),
       'rp_check' => _check(project, currentRevision),
       'rp_art' => _art(project, currentRevision, params),
-      'rp_undo' => _undo(project, currentRevision),
+      'rp_undo' => _undo(project, currentRevision, params['task'] as String?),
       _ => throw const NaiAgentToolError(
         'unknown',
         'Unavailable RP designer operation',
       ),
     };
-    return naiAgentTextResult({
-      'revision': currentRevision,
-      ...response,
-    });
+    return naiAgentTextResult({'revision': currentRevision, ...response});
   }
 
   ProgramState _read(RpProject p, int revision, ProgramState params) {
     final section = params['section'] as String? ?? 'overview';
+    if (section == 'quickstart') {
+      return {'version': '2.2', 'quickstart': rpQuickstart};
+    }
+    if (section == 'simulate') {
+      return {'simulation': simulateRp(p, params, gm: gm)};
+    }
     if (section == 'guide') {
-      return {'revision': revision, 'guide': _guide};
+      return {
+        'revision': revision,
+        'guide': _guide,
+        ...rpManual(params['chapter'] as String?),
+      };
+    }
+    if (section == 'assets') {
+      final uses = p.mediaUses;
+      return {
+        'embedded': RpComponentMedia.scan(p).map((e) => e.toJson()).toList(),
+        'files': {
+          for (final e in uses.entries)
+            e.key: {
+              'uses': e.value,
+              'indirectOnly': p.indirectOnly(e.value),
+              'bytes': library.rpMedia(e.key).existsSync()
+                  ? library.rpMedia(e.key).lengthSync()
+                  : null,
+            },
+        },
+      };
+    }
+    if (section == 'examples') return rpExamples(params['chapter'] as String?);
+    if (section == 'preview') {
+      final inspect = preview;
+      if (inspect == null) {
+        throw const NaiAgentToolError(
+          'unavailable',
+          'Preview requires a workshop service.',
+        );
+      }
+      final opening = params['opening'] as int? ?? p.defaultOpening;
+      if (opening < 0 || opening >= p.openings.length) {
+        throw const NaiAgentToolError(
+          'invalid_args',
+          'Opening index out of range',
+        );
+      }
+      final role = params['role'] ?? 'gm';
+      final roles = [
+        'player',
+        'gm',
+        ...p.resolveOpening(opening).actors.map((e) => e.id),
+      ];
+      if (!roles.contains(role)) {
+        throw FormatException('role: expected one of ${roles.join(", ")}');
+      }
+      final access = rpOpeningAccess(
+        p,
+        opening,
+        rpProgressInput(p, params['progress']),
+      );
+      if (params['respectLocks'] == true) requireRpAccess(access);
+      return {
+        'access': access,
+        'revision': revision,
+        'preview': inspect(
+          p,
+          opening,
+          params['input'] as String? ?? '',
+          rpMap(params['state']),
+          params['role'] as String? ?? 'gm',
+        ),
+      };
     }
     if (section == 'design') {
       final path = params['path'] as String? ?? '';
@@ -226,13 +370,26 @@ Use rp_edit with {revision, reason, ops:[{path, value?, remove?, find?}]}. Use "
       'artBriefs': [
         for (final job in library.artBriefs(artProjectId)) job.brief,
       ],
-      'canUndo': _lastEdit?.appliedRevision == revision || library.rpHistory(id,before:revision,limit:1).firstOrNull?.source=='designer',
+      'canUndo':
+          _lastEdit?.appliedRevision == revision ||
+          library
+                  .rpHistory(id, before: revision, limit: 1)
+                  .firstOrNull
+                  ?.source ==
+              'designer',
     };
   }
 
   ProgramState _check(RpProject p, int revision) {
-    final issues = <String>[];
-    final warnings = <String>[];
+    final diagnostics = rpDiagnostics(p);
+    final issues = <String>[
+      for (final d in diagnostics)
+        if (d['severity'] == 'error') d['path'] as String,
+    ];
+    final warnings = <String>[
+      for (final d in diagnostics)
+        if (d['severity'] == 'warning') d['path'] as String,
+    ];
     if (p.title.trim().isEmpty) {
       issues.add('title_empty');
     }
@@ -290,8 +447,13 @@ Use rp_edit with {revision, reason, ops:[{path, value?, remove?, find?}]}. Use "
     return {
       'revision': revision,
       'readyToPublish': issues.isEmpty,
+      'diagnostics': diagnostics,
       'issues': issues,
       'warnings': warnings,
+      'suggestions': [
+        for (final d in diagnostics)
+          if (d['severity'] == 'suggestion') d['path'],
+      ],
       'brokenRefs': broken,
       'invalidPanels': invalidPanels,
       'missingMedia': missingMedia,
@@ -310,10 +472,7 @@ Use rp_edit with {revision, reason, ops:[{path, value?, remove?, find?}]}. Use "
     final artProjectId = 'rp:${p.id}';
     final references = List<String>.from(params['references'] ?? const []);
     final available = <String>{
-      for (final file in {
-        ...p.images,
-        if (p.cover.isNotEmpty) p.cover,
-      })
+      for (final file in {...p.images, if (p.cover.isNotEmpty) p.cover})
         if (file.length >= 64) file.substring(0, 64),
       for (final b in library.artBriefs(artProjectId)) ...[
         ...b.references,
@@ -349,6 +508,11 @@ Use rp_edit with {revision, reason, ops:[{path, value?, remove?, find?}]}. Use "
   ProgramState _edit(RpProject p, int currentRevision, ProgramState params) {
     final beforeJson = p.encode();
     final data = jsonDecode(beforeJson) as Map<String, dynamic>;
+    data.putIfAbsent('rules', () => <String, dynamic>{});
+    data.putIfAbsent('scenarios', () => <String, dynamic>{});
+    for (final entry in (data['openings'] as List).whereType<RpMap>()) {
+      entry.putIfAbsent('options', () => <String, dynamic>{});
+    }
     final touchedTopKeys = <String>{};
     late final RpProject next;
     try {
@@ -403,9 +567,14 @@ Use rp_edit with {revision, reason, ops:[{path, value?, remove?, find?}]}. Use "
         'brokenRefs': next.brokenRefs.toSet().toList(),
       };
     }
-    final savedRevision = library.saveRpDraft(next, currentRevision,
-       origin:'designer', initial:beforeJson, task:(params['task'] as String? ?? '').trim(),
-       reason:(params['reason'] as String? ?? '').trim());
+    final savedRevision = library.saveRpDraft(
+      next,
+      currentRevision,
+      origin: 'designer',
+      initial: beforeJson,
+      task: (params['task'] as String? ?? '').trim(),
+      reason: (params['reason'] as String? ?? '').trim(),
+    );
     if (savedRevision == null) {
       final latest = library.rpDraft(id)?.revision ?? currentRevision;
       _conflict(latest);
@@ -423,26 +592,58 @@ Use rp_edit with {revision, reason, ops:[{path, value?, remove?, find?}]}. Use "
     };
   }
 
-  ProgramState _undo(RpProject p, int currentRevision) {
-    final recent=library.rpHistory(id,before:currentRevision,limit:1).firstOrNull;
-    final record = _lastEdit ?? (recent!=null && recent.source=='designer' && recent.number==currentRevision-1
-        ? _RpUndoRecord(beforeJson:library.rpPast(id,recent.number)!.encode(),appliedRevision:currentRevision,reason:recent.reason)
-        : null);
+  ProgramState _undo(RpProject p, int currentRevision, String? task) {
+    final recent = library
+        .rpHistory(id, before: currentRevision, limit: 1)
+        .firstOrNull;
+    final record =
+        _lastEdit ??
+        (recent != null &&
+                recent.source == 'designer' &&
+                recent.number == currentRevision - 1
+            ? _RpUndoRecord(
+                beforeJson: library.rpPast(id, recent.number)!.encode(),
+                appliedRevision: currentRevision,
+                reason: recent.reason,
+              )
+            : null);
     if (record == null || record.appliedRevision != currentRevision) {
       throw const NaiAgentToolError(
         'conflict',
         'No matching designer edit to undo at this revision.',
       );
     }
-    final restored = RpProject.decode(record.beforeJson);
-    final savedRevision = library.saveRpDraft(restored, currentRevision,origin:'undo',reason:record.reason);
+    var restored = RpProject.decode(record.beforeJson);
+    var count = 1;
+    if (task != null) {
+      final batch = library
+          .rpHistory(id, before: currentRevision, limit: currentRevision + 1)
+          .takeWhile((r) => r.source == 'designer' && r.task == task)
+          .toList();
+      if (task.trim().isEmpty ||
+          batch.isEmpty ||
+          batch.last.number != currentRevision - batch.length) {
+        throw const NaiAgentToolError(
+          'conflict',
+          'Task is no longer the latest uninterrupted edit.',
+        );
+      }
+      count = batch.length;
+      restored = library.rpPast(id, batch.last.number)!;
+    }
+    final savedRevision = library.saveRpDraft(
+      restored,
+      currentRevision,
+      origin: 'undo',
+      reason: record.reason,
+    );
     if (savedRevision == null) {
       final latest = library.rpDraft(id)?.revision ?? currentRevision;
       _conflict(latest);
     }
     _lastEdit = null;
     buffer.active?.replace(restored, savedRevision);
-    return {'revision': savedRevision, 'undone': true};
+    return {'revision': savedRevision, 'undone': true, 'edits': count};
   }
 
   Never _conflict(int latestRevision) => throw NaiAgentToolError(

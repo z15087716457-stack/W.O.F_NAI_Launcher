@@ -62,7 +62,10 @@ class WindowChromeScope extends InheritedWidget {
 /// Windows performs the move, including edge snapping and restoration.
 /// Only use [child] for title content that can also accept a click.
 class WindowDragArea extends StatelessWidget {
-  const WindowDragArea({super.key, this.child});
+  const WindowDragArea({super.key, this.child, this.panOnly = false});
+
+  /// A clickable title can be dragged without delaying the child's single tap.
+  final bool panOnly;
   final Widget? child;
 
   Future<void> _call(Future<void> Function() action) async {
@@ -76,17 +79,19 @@ class WindowDragArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
-    onTap: () {},
+    onTap: panOnly ? null : () {},
     onPanStart: (_) => unawaited(_call(windowManager.startDragging)),
-    onDoubleTap: () => unawaited(
-      _call(() async {
-        if (await windowManager.isMaximized()) {
-          await windowManager.unmaximize();
-        } else {
-          await windowManager.maximize();
-        }
-      }),
-    ),
+    onDoubleTap: panOnly
+        ? null
+        : () => unawaited(
+            _call(() async {
+              if (await windowManager.isMaximized()) {
+                await windowManager.unmaximize();
+              } else {
+                await windowManager.maximize();
+              }
+            }),
+          ),
     child: child ?? const SizedBox.expand(),
   );
 }

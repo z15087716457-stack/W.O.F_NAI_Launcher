@@ -24,6 +24,7 @@ import '../models/text_studio/text_studio_models.dart';
 import '../models/work_library.dart';
 import '../models/writing_studio/writing_studio_models.dart';
 import 'writing_studio_service.dart';
+import 'rp_manual.dart';
 
 export '../../core/utils/project_files.dart';
 

@@ -546,7 +546,6 @@ void main() {
       SettingKey.navNumberBadges: true,
       SettingKey.costWarning: false,
       SettingKey.costThreshold: 50.0,
-      SettingKey.agentMaxRequests: 32.0,
       SettingKey.ragEnabled: false,
       SettingKey.ragDevice: 'auto',
       SettingKey.seedCpuOffload: 0.0,

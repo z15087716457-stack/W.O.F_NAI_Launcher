@@ -265,8 +265,6 @@ class AgentChatRuntime {
   bool _resending = false;
   int modelRevision = -1;
   int uiRevision = 0;
-  int? maxRequestsPerRun;
-  int? runLimitHit;
   String? extensionSignature;
   String mcpStatus = '';
   String? localAction;
@@ -772,7 +770,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       runtime._readingHistory = false;
       runtime.historyVersion = runtime._historyIndexVersion = null;
       runtime.historyIndex = const [];
-      runtime.runLimitHit = null;
       runtime.tools.clear();
     }
     final workspace = await store.getWorkspace(chat.workspaceId);
@@ -1589,7 +1586,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
         runtime.modelId != settings.modelId ||
         runtime.reasoningEffort != settings.reasoningEffort ||
         runtime.modelRevision != readModelRevision() ||
-        runtime.maxRequestsPerRun != settings.maxRequestsPerRun ||
         runtime.extensionSignature !=
             settings.extensionSignatureFor(runtime.workspace.id);
     if (client != null && !client.isClosed && (!changed || runtime.running)) {
@@ -1651,7 +1647,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       runtime.modelId = selection.modelId;
       runtime.reasoningEffort = selection.reasoningEffort;
       runtime.modelRevision = revision;
-      runtime.maxRequestsPerRun = selection.maxRequestsPerRun;
       runtime.extensionSignature = selection.extensionSignatureFor(
         runtime.workspace.id,
       );
@@ -1834,7 +1829,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     runtime.pendingSends++;
     runtime._resending = true;
     runtime.error = null;
-    runtime.runLimitHit = null;
     runtime.running = true;
     _notify();
     try {
@@ -1851,7 +1845,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
         return false;
       }
       runtime.error = null;
-      runtime.runLimitHit = null;
       await _persist(runtime);
       await _recordActivity(runtime);
       _notify();
@@ -1986,7 +1979,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     runtime.pendingSends++;
     runtime._resending = resending;
     runtime.error = null;
-    runtime.runLimitHit = null;
     try {
       await cancellingSuggestion;
       runtime.suggestionAllowed =
@@ -2106,7 +2098,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
       }
       // Client startup may have restored the previous run's terminal error.
       runtime.error = null;
-      runtime.runLimitHit = null;
       runtime.running = true;
       if (visionNotice != null) runtime.visionNotice = visionNotice;
       await _persist(runtime);
@@ -2323,10 +2314,8 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     try {
       final client = await _ensureClient(runtime);
       if (submitted != null) await _persist(runtime);
-      runtime.runLimitHit = null;
       runtime.running = true;
       _applyState(runtime, await client.compact(instructions));
-      runtime.runLimitHit = null;
       runtime.error = null;
       completed = true;
       return true;
@@ -2399,7 +2388,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     runtime.uiRevision++;
     if (envelope['type'] == 'usage') _applyUsage(runtime, envelope);
     if (envelope['type'] == 'extension_error') {
-      runtime.runLimitHit = null;
       runtime.error =
           '${currentL10n.naiAgent_extensionError}\n${envelope['message'] ?? ''}';
     }
@@ -2436,7 +2424,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     if (envelope['type'] == 'closed') {
       runtime.waitingForSlot = false;
       runtime.running = false;
-      runtime.runLimitHit = null;
       runtime.error = currentL10n.naiAgent_interrupted;
       runtime.composer = AgentComposerState(
         text: runtime.composer.text,
@@ -2726,24 +2713,10 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
           );
   }
 
-  // Pi can serialize this as an assistant error, or reject the prompt itself.
-  // Match the host's stable phrase, allowing Pi's "Error: " prefix.
-  static const _runLimitMarker = 'Run request limit reached';
-
-  bool _recordRunLimit(AgentChatRuntime runtime, Object? error) {
-    if (!error.toString().contains(_runLimitMarker)) return false;
-    runtime.runLimitHit =
-        runtime.maxRequestsPerRun ?? settings.maxRequestsPerRun;
-    runtime.error = null;
-    return true;
-  }
-
   void _applyAssistantError(
     AgentChatRuntime runtime,
     Map<String, dynamic> message,
   ) {
-    if (_recordRunLimit(runtime, message['errorMessage'])) return;
-    runtime.runLimitHit = null;
     final detail = '${message['errorMessage'] ?? ''}';
     final l = currentL10n;
     runtime.error = detail.contains('STUDIO_EMPTY_RESPONSE:')
@@ -2754,10 +2727,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
   }
 
   String? _error(Object error, [AgentChatRuntime? runtime]) {
-    if (runtime != null) {
-      if (_recordRunLimit(runtime, error)) return null;
-      runtime.runLimitHit = null;
-    }
     final l = currentL10n;
     if (error is NaiAgentToolError) {
       return switch (error.code) {

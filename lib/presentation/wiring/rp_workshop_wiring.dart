@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'rp_playback.dart';
+import '../../data/services/rp_simulation.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -8,8 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/utils/localization_extension.dart';
+import '../../core/nai_agent/agent_tool.dart';
 import '../../data/models/rp_project.dart';
-import '../../data/models/text_studio/text_narrative_stage_parser.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
 import '../../data/services/text_studio_soundscape_engine.dart';
 import '../../data/services/text_studio_storage_service.dart';
@@ -32,6 +34,8 @@ import 'art_desk_wiring.dart';
 import 'library_image.dart';
 import 'lazy_bytes_image.dart';
 import 'nai_agent/rp_designer_wiring.dart';
+import 'rp_preview.dart';
+import 'rp_render.dart';
 import 'nai_agent/text_agent_wiring.dart';
 import 'text_studio_wiring.dart';
 
@@ -60,94 +64,17 @@ class _RpWorkshopWiringState extends ConsumerState<RpWorkshopWiring> {
   late bool classic = requested != null && !requested!.startsWith('rp:');
   late String? selected = classic ? null : requested?.substring(3);
   RpDocument? opened;
-  int audioEpoch = 0;
-  final audioId = 'preview_${rpId()}';
-  bool hasAudio = false;
-
-  void stop() {
-    ++audioEpoch;
-    if (!hasAudio) return;
-    hasAudio = false;
-    sound.bindPreviewFiles(audioId, null);
-    unawaited(sound.stopPreview());
-    unawaited(sound.stopBgm(fadeMs: 60));
-    unawaited(sound.stopAllAmb(fadeMs: 60));
-    if (mounted) sound.setSuspended(true);
+  RpPlayback? _playback;
+  void stop() => _playback?.stop();
+  void play(RpProject doc, String raw, RpBeat? beat) {
+    final audio = _playback ??= RpPlayback(context, library, sound);
+    unawaited(audio.play(doc, raw, beat));
   }
 
   @override
   void dispose() {
     scheduleMicrotask(stop);
     super.dispose();
-  }
-
-  Future<void> play(RpProject project, String raw, RpBeat? beat) async {
-    final current = ++audioEpoch;
-    try {
-      hasAudio = true;
-      sound.bindPreviewFiles(audioId, {
-        for (final track in project.audio)
-          track.fileName: library.rpMedia(track.fileName).path,
-      });
-      if (!mounted || current != audioEpoch) return;
-      sound.setSuspended(false);
-      if (beat != null) sound.beginTurnAudioGuard('$audioId-$current');
-      await sound.syncStoryContext(
-        storyId: audioId,
-        customEntries: project.audio,
-      );
-      if (!mounted || current != audioEpoch) return;
-      final parsed = TextNarrativeStageParser.parse(raw);
-      final audio = parsed.blocks
-          .expand((b) => b.ops)
-          .whereType<TextStageAudioOp>();
-      if (beat == null) {
-        final op = audio.firstOrNull;
-        final id = switch (op) {
-          TextStageBgmOp() => op.id,
-          TextStageAmbOp() => op.id,
-          TextStageSfxOp() => op.id,
-          _ => '',
-        };
-        final custom = project.audio
-            .where((v) => v.customRef == id)
-            .firstOrNull;
-        if (custom != null) {
-          await sound.auditionCustomEntry(custom, storyId: audioId);
-        } else if (id.isNotEmpty) {
-          await sound.auditionBuiltinSound(id);
-        }
-        return;
-      }
-      await sound.applyAmbSnapshot(
-        TextNarrativeStageParser.extractFinalAmbSnapshot(raw),
-        fadeMs: 240,
-      );
-      if (!mounted || current != audioEpoch) return;
-      await sound.applyBgmSnapshot(
-        TextNarrativeStageParser.extractFinalBgm(raw),
-        fadeMs: 240,
-      );
-      if (!mounted || current != audioEpoch) return;
-      final last = TextNarrativeStageParser.parse(beat.markup(project.actors));
-      for (final action
-          in last.blocks.expand((b) => b.ops).whereType<TextStageSfxOp>()) {
-        if (!mounted || current != audioEpoch) return;
-        await sound.playSfx(
-          action.id,
-          vol: action.vol,
-          filter: action.filter,
-          pitch: action.pitch,
-          pan: action.pan,
-        );
-      }
-    } on Object catch (e) {
-      if (mounted && current == audioEpoch) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${context.l10n.gwSoundFailed} · $e')),
-        );
-      }
-    }
   }
 
   Future<String> copyAsset(
@@ -465,6 +392,35 @@ class _RpWorkshopWiringState extends ConsumerState<RpWorkshopWiring> {
       list: library.rpDrafts,
       read: library.rpDraft,
       save: library.saveRpDraft,
+      simulate: (doc, args) => simulateRp(doc, args, gm: rpNextGm),
+      testRender: (d, args) => buffer.render!(d, args, NaiAgentCancellation()),
+      bindStage: (build) => buffer.render = build == null
+          ? null
+          : (d, args, cancel) => renderRpDraft(
+              context,
+              d,
+              args,
+              cancel,
+              build,
+              (key) => LazyBytesImage.file(library.rpMedia(key)),
+            ),
+      preview: (doc, i, input, overrides, role) {
+        try {
+          final report = rpPreview(doc, i, input, overrides, role);
+          return report.map((k, v) => MapEntry(k, v.toString()));
+        } on Object catch (e) {
+          return {context.l10n.rpGameError: e.toString()};
+        }
+      },
+      versions: (id, n) => library.rpHistory(id, limit: n),
+      past: library.rpPast,
+      mediaSize: (name) {
+        try {
+          return library.rpMedia(name).lengthSync();
+        } on Object {
+          return -1;
+        }
+      },
       published: (id) => library.rpListing(id)?.listed == true,
       publish: (doc, v) async => (await library.publishRp(doc, v)).edition,
       workId: (id) {
@@ -511,6 +467,24 @@ class _RpWorkshopWiringState extends ConsumerState<RpWorkshopWiring> {
         return '${await library.storeArtwork(bytes)}.png';
       },
       art: art,
+      pickComponent: (mime) async {
+        final type = mime
+            .split('/')
+            .last
+            .split('+')
+            .first
+            .replaceFirst(RegExp('^(x-)?font-'), '');
+        final path = (await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: [type, if (type == 'jpeg') 'jpg'],
+        ))?.files.singleOrNull?.path;
+        if (path == null) return null;
+        final file = File(path);
+        if (await file.length() > 98304) {
+          throw const FormatException('Component file exceeds sandbox limit');
+        }
+        return file.readAsBytes();
+      },
       pickAudio: () async {
         final file = (await FilePicker.platform.pickFiles(
           type: FileType.custom,

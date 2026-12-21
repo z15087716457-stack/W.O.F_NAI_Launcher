@@ -9,6 +9,525 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get rpwSimInherit => '허용된 정보 이어받기';
+
+  @override
+  String get rpwClearMemory => '선명함';
+
+  @override
+  String get rpwFaintMemory => '희미함';
+
+  @override
+  String get rpwForgotten => '잊음';
+
+  @override
+  String get rpwProgressHint => '시작 전 해금한 항목';
+
+  @override
+  String get rpwCycle => '다음 회차';
+
+  @override
+  String get rpwProgressTest => '컬렉션 시뮬레이션';
+
+  @override
+  String get rpwRespectLocks => '플레이어 조건으로 시작';
+
+  @override
+  String get rpwMemoryAudit => '기억과 지식';
+
+  @override
+  String get rpwFacts => '객관적 기록';
+
+  @override
+  String get rpwNpcMemory => '인물 기억';
+
+  @override
+  String get rpwNextContext => '다음 GM 컨텍스트';
+
+  @override
+  String get rpwStrictScene => '장면 필드 엄격 검사';
+
+  @override
+  String get rpwPlayerScreen => '플레이어 화면';
+
+  @override
+  String get rpwSkipMinutes => '현재 시계는 GM 시간 변경을 무시합니다';
+
+  @override
+  String get rpwSceneLocal => '선언되지 않은 로컬 필드';
+
+  @override
+  String get rpwSimTryEnd => '결말 시도';
+
+  @override
+  String get rpwSimUse => '사용';
+
+  @override
+  String get rpwSimElapsed => '경과 시간(분)';
+
+  @override
+  String get rpwSimDay => '이야기 일수';
+
+  @override
+  String get rpwSimAbandon => '포기함';
+
+  @override
+  String get rpwSimTrace => '처리 결과';
+
+  @override
+  String get rpwSimReady => '구성 요소 검사 통과';
+
+  @override
+  String get rpwSimIssue => '확인 필요';
+
+  @override
+  String get rpwSimWarn => '경고';
+
+  @override
+  String get rpwSimTip => '제안';
+
+  @override
+  String get rpwSimLock => '일시 정지 및 생성 중에는 쓰기가 차단됩니다';
+
+  @override
+  String get rpwSim => '규칙 시뮬레이터';
+
+  @override
+  String get rpwQuick => '이야기 시작하기';
+
+  @override
+  String get rpwQuickIntro =>
+      '플레이할 수 있는 한 줄로 시작하고 인물, 세계, GM 지침을 보충하세요. 목표, 시간, 수치와 결말은 선택 사항입니다.';
+
+  @override
+  String get rpwQuickChoices =>
+      '관계에는 대화와 기억을 활용하세요. 끝이 있는 이야기에는 목표를, 추리에는 단서를, 시간이 중요할 때만 시계를 추가하세요.';
+
+  @override
+  String get rpwQuickRules =>
+      '값은 한 번만 정의해 패널과 아이템에 연결하세요. 플레이어 시점에서 확인하고 성공과 실패 경로를 각각 시험하세요.';
+
+  @override
+  String get rpwQuickOff => '시계, GM 창작 결말과 회차 계승은 직접 켜기 전까지 꺼져 있습니다.';
+
+  @override
+  String get rpwSimHint => '현재 시작점과 임시 값을 사용해 단계를 이어서 처리합니다. 모델 호출이나 저장은 없습니다.';
+
+  @override
+  String get rpwSimTurn => '한 턴 진행';
+
+  @override
+  String get rpwSimReply => 'GM 업데이트 모의 실행';
+
+  @override
+  String get rpwSimComponent => '구성 요소 수정';
+
+  @override
+  String get rpwSimPending => 'GM 판정 대기 중. 아이템 소모 없음.';
+
+  @override
+  String get rpwSimRejected => '실행되지 않음. 이전 상태 유지.';
+
+  @override
+  String get rpwSimEligible => '조건 충족, 결말 미도달';
+
+  @override
+  String get rpwSimReached => '달성';
+
+  @override
+  String get rpwSimNoEnd => '결말 미도달';
+
+  @override
+  String get rpwSimBlocked => '조건 미충족';
+
+  @override
+  String get rpwSimPhase => '일시 정지, 생성 및 복귀 검사';
+
+  @override
+  String get rpwSimEvents => '발생한 이벤트';
+
+  @override
+  String get rpwSimAward => '단계별 해제';
+
+  @override
+  String get rpwSimStep => '단계';
+
+  @override
+  String get rpwSimRemove => '한 단계 취소';
+
+  @override
+  String get rpwAchievement => '업적';
+
+  @override
+  String get rpwMusic => '음악 감상';
+
+  @override
+  String get rpwGallery => '일러스트';
+
+  @override
+  String get rpwCodex => '인물 도감';
+
+  @override
+  String get rpwPlayback => '장면 다시 보기';
+
+  @override
+  String get rpwSecret => '비밀';
+
+  @override
+  String get rpwBadge => '칭호';
+
+  @override
+  String get rpwEmbedded => '내장 리소스';
+
+  @override
+  String get rpwDependencies => '구성 요소 참조';
+
+  @override
+  String get rpwMissing => '참조 누락 또는 손상';
+
+  @override
+  String get rpwReview => '확인 필요';
+
+  @override
+  String get rpwUnused => '대본에 직접 참조 없음';
+
+  @override
+  String get rpwDuplicate => '중복 참조';
+
+  @override
+  String get rpwLocal => '로컬 미리보기로 진행 기록은 변경되지 않습니다.';
+
+  @override
+  String get rpwReal => '현실 시간 연동(오프라인 포함)';
+
+  @override
+  String get rpwSchedule => '일정';
+
+  @override
+  String get rpwDaily => '매일 반복';
+
+  @override
+  String get rpwOffset => '지연(분)';
+
+  @override
+  String get rpwCooldown => '재사용 대기(분)';
+
+  @override
+  String get rpwNarrate => 'GM 판단';
+
+  @override
+  String get rpwEffect => '조건 연출';
+
+  @override
+  String get rpwEndingScene => '엔딩 연출';
+
+  @override
+  String get rpwEndingMode => '준비된 결말만 재생';
+
+  @override
+  String get rpwAny => '하나라도 충족';
+
+  @override
+  String get rpwHint => '잠금 힌트';
+
+  @override
+  String get rpwInvisible => '잠금 해제 전 숨김';
+
+  @override
+  String get rpwMin => '최솟값';
+
+  @override
+  String get rpwMax => '최댓값';
+
+  @override
+  String get rpwHotspot => '무대에 표시';
+
+  @override
+  String get rpwCheck => '로컬 검사 오류 없음';
+
+  @override
+  String get rpwCueAnchor => '지정한 텍스트가 없습니다';
+
+  @override
+  String get rpwPlay => '이야기 시작';
+
+  @override
+  String get rpwRestoreSection => '부분 복원';
+
+  @override
+  String get rpwNoPreview => '작품 설정만 사용하며 모델을 호출하지 않습니다.';
+
+  @override
+  String get rpwCount => '필요한 결말 수';
+
+  @override
+  String get rpwCondition => '발동 조건';
+
+  @override
+  String get rpwMark => '다시 시작할 때 요약 표시';
+
+  @override
+  String get rpwClaim => '잠금 해제';
+
+  @override
+  String get rpwStage => '무대 화면';
+
+  @override
+  String get rpwPreviewTest => '구성 요소 테스트';
+
+  @override
+  String get rpwTestStep => '클릭할 요소(CSS 선택자)';
+
+  @override
+  String get rpwOpening => '오프닝 설정';
+
+  @override
+  String get rpwChoose => '시작 지점 선택';
+
+  @override
+  String get rpwRandom => '무작위 시작';
+
+  @override
+  String get rpwLocked => '잠김';
+
+  @override
+  String get rpwPrivate => 'GM 전용';
+
+  @override
+  String get rpwPublic => '공개';
+
+  @override
+  String get rpwDiscover => '발견 후 공개';
+
+  @override
+  String get rpwKnowledge => '초기 지식 및 제한';
+
+  @override
+  String get rpwName => '이름만 변경';
+
+  @override
+  String get rpwFree => '사용자 설정';
+
+  @override
+  String get rpwRoles => '캐릭터 선택';
+
+  @override
+  String get rpwCarry => '계승할 저장 선택';
+
+  @override
+  String get rpwInherit => '작품 설정 사용';
+
+  @override
+  String get rpwStory => '이야기 방향';
+
+  @override
+  String get rpwGoal => '목표';
+
+  @override
+  String get rpwEnding => '결말';
+
+  @override
+  String get rpwCustom => 'GM의 새 결말 허용';
+
+  @override
+  String get rpwAfter => '후일담';
+
+  @override
+  String get rpwContinue => '자유롭게 계속';
+
+  @override
+  String get rpwChapter => '다음 장';
+
+  @override
+  String get rpwTime => '세계 시간';
+
+  @override
+  String get rpwTurns => '턴 단위';
+
+  @override
+  String get rpwMinutes => '분';
+
+  @override
+  String get rpwEvent => '세계 이벤트';
+
+  @override
+  String get rpwAction => '로컬 행동';
+
+  @override
+  String get rpwConditions => '필요 조건';
+
+  @override
+  String get rpwState => '게임 상태';
+
+  @override
+  String get rpwData => '공유 데이터';
+
+  @override
+  String get rpwBindings => '구성 요소 연결';
+
+  @override
+  String get rpwValue => '초깃값';
+
+  @override
+  String get rpwType => '유형';
+
+  @override
+  String get rpwOwner => '수정 권한';
+
+  @override
+  String get rpwBoth => '공동 관리';
+
+  @override
+  String get rpwComp => '구성 요소 전용';
+
+  @override
+  String get rpwOptions => '쉼표로 구분한 선택지';
+
+  @override
+  String get rpwNumber => '숫자';
+
+  @override
+  String get rpwBool => '스위치';
+
+  @override
+  String get rpwText => '텍스트';
+
+  @override
+  String get rpwEnum => '선택';
+
+  @override
+  String get rpwList => '목록';
+
+  @override
+  String get rpwItem => '아이템 수';
+
+  @override
+  String get rpwPerformance => '연출 강도';
+
+  @override
+  String get rpwSubtle => '최소';
+
+  @override
+  String get rpwNatural => '자연스럽게';
+
+  @override
+  String get rpwRich => '풍부';
+
+  @override
+  String get rpwDramatic => '극적으로';
+
+  @override
+  String get rpwJournal => '이야기 수첩';
+
+  @override
+  String get rpwRemember => 'GM에게 기억 요청';
+
+  @override
+  String get rpwRecap => '지난 이야기';
+
+  @override
+  String get rpwCollections => '컬렉션';
+
+  @override
+  String get rpwDetails => '고급 설정';
+
+  @override
+  String get rpwConditionsHelp => '변수를 선택하세요. 비워두면 제한이 없습니다.';
+
+  @override
+  String get rpwMoreActions => '연출 목록';
+
+  @override
+  String get rpwReset => '기본값 복원';
+
+  @override
+  String get rpwFix => '현재 효과 고정';
+
+  @override
+  String get rpwWait => '일시 정지(ms)';
+
+  @override
+  String get rpwBefore => '문장 전';
+
+  @override
+  String get rpwAfterLine => '문장 후';
+
+  @override
+  String get rpwAnchor => '지정한 글자 앞';
+
+  @override
+  String get rpwPreview => '로컬 미리보기';
+
+  @override
+  String get rpwScenario => '테스트 상황';
+
+  @override
+  String get rpwPlayer => '플레이어 시점';
+
+  @override
+  String get rpwNpc => '캐릭터 시점';
+
+  @override
+  String get rpwScene => '현재 장면';
+
+  @override
+  String get rpwInput => '플레이어 행동 시뮬레이션';
+
+  @override
+  String get rpwSource => '출처';
+
+  @override
+  String get rpwCriteria => '조건 충족 시 자동';
+
+  @override
+  String get rpwNothing => '기록 없음';
+
+  @override
+  String get rpwUnlock => '잠금 해제 조건';
+
+  @override
+  String get rpwOneTime => '한 번만';
+
+  @override
+  String get rpwChapterNote => '결말 지침';
+
+  @override
+  String get rpwHistory => '버전 기록';
+
+  @override
+  String get rpwRestore => '버전 복원';
+
+  @override
+  String get rpwRestorePart => '선택 부분 복원';
+
+  @override
+  String get rpwInspect => '검사 및 미리보기';
+
+  @override
+  String get rpwRules => '스토리와 게임플레이';
+
+  @override
+  String get rpwAssets => '작품 리소스';
+
+  @override
+  String get rpwReplace => '파일 교체';
+
+  @override
+  String get rpwMore => '더 보기';
+
+  @override
+  String get rpwFind => '이름 및 참조 검색';
+
+  @override
+  String get rpwDifferent => '현재 초안과 차이';
+
+  @override
+  String get rpwTask => '작업 실행 취소';
+
+  @override
+  String get rpwHistoryHelp => '저장한 변경은 기록됩니다. 복원하면 새 버전이 생성됩니다.';
+
+  @override
   String get stageRpVignette => '비네트';
 
   @override
@@ -20258,15 +20777,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get set_agEnterSub => '끄면 Ctrl+Enter로 보내고 Enter는 줄 바꿈';
 
   @override
-  String get set_agMax => '작업당 최대 요청';
-
-  @override
-  String get set_agMaxSub => '반복을 막습니다';
-
-  @override
-  String get set_agTimesUnit => '회';
-
-  @override
   String get set_agInstr => '지침';
 
   @override
@@ -22016,24 +22526,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ag_kindAsk => '질문';
-
-  @override
-  String ag_limitTitle(int count) {
-    return '작업당 단계 한도($count단계)에 도달했어요';
-  }
-
-  @override
-  String get ag_limitBody =>
-      '진행 상황은 저장되었어요. \'계속\'을 누르면 이어서 진행합니다. 한도는 설정에서 바꿀 수 있어요.';
-
-  @override
-  String get ag_limitContinue => '계속';
-
-  @override
-  String get ag_limitAdjust => '한도 조정';
-
-  @override
-  String get ag_continueMessage => '계속해 줘';
 
   @override
   String get ag_diffExpand => '모두 보기';

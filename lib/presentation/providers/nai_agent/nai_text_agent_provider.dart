@@ -128,7 +128,6 @@ final textAgentClientFactoryProvider = Provider<AgentClientFactory>(
       sessionDirectory: workspace.sessions,
       sessionFile: resume,
       sessionName: chat.title,
-      maxRequestsPerRun: settings.maxRequestsPerRun,
       reasoningEffort:
           settings.reasoningEffortFor(providerId, modelId) ??
           settings.reasoningEffort,

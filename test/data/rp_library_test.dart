@@ -301,6 +301,53 @@ void main() {
   );
 
   test(
+    'v13 backup precedes migration, first restore leaves the published play untouched',
+    () async {
+      final doc = script()..notes = 'author only';
+      final old = doc.encode();
+      expect(library.saveRpDraft(doc, 0), 1);
+      final work = await library.publishRp(doc, 1);
+      library.close();
+      final database = sqlite3.open('${root.path}/library.sqlite');
+      database.execute(
+        'DROP TABLE rp_history; DROP TABLE rp_award; PRAGMA user_version=13;',
+      );
+      database.dispose();
+      library = WorkLibraryService(root);
+      expect(library.rpDraft(doc.id)!.project.encode(), old);
+      final before = root.listSync().singleWhere(
+        (f) => f.path.contains('library-v13-'),
+      );
+      final backup = sqlite3.open(before.path);
+      try {
+        expect(backup.userVersion, 13);
+        expect(
+          backup.select('SELECT content FROM rp_draft WHERE id=?', [
+            doc.id,
+          ]).single['content'],
+          old,
+        );
+        expect(
+          backup.select(
+            "SELECT name FROM sqlite_master WHERE name='rp_history'",
+          ),
+          isEmpty,
+        );
+      } finally {
+        backup.dispose();
+      }
+      doc.openings.first.lines.first.text = 'Changed after migration.';
+      expect(library.saveRpDraft(doc, 1), 2);
+      final prior = library.rpPast(doc.id, 1)!;
+      expect(prior.encode(), old);
+      expect(library.saveRpDraft(prior, 2), 3);
+      expect(library.rpPast(doc.id, 2)!.script(), doc.script());
+      final play = await open(work);
+      expect(play.story.blocks.first.activeText, prior.script());
+      expect(play.story.memory, isNot(contains('author only')));
+    },
+  );
+  test(
     'v12 backup and migration keep unrelated shelf data and protect old version',
     () async {
       library.setPreference('legacy', 17);

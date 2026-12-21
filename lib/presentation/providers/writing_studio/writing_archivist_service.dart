@@ -354,7 +354,6 @@ $writingToolInstruction''';
       sessionFile: resumeFile,
       sessionName:
           '资料员 · ${snap.workspaceWide ? project.name : snap.activeWorld}',
-      maxRequestsPerRun: 12,
       reasoningEffort: effort == 'off' ? 'none' : effort,
       permissionMode: 'auto',
       cacheWarming: textSettings.cacheWarming,
@@ -505,7 +504,6 @@ $writingToolInstruction''';
         data: _textAgentStore.root,
         sessionDirectory: sessionsDir,
         sessionName: '体检 · ${task.title}',
-        maxRequestsPerRun: 12,
         reasoningEffort: effort,
         permissionMode: 'auto',
         cacheWarming: textSettings.cacheWarming,

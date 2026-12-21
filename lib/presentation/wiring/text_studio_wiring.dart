@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../core/utils/file_explorer_utils.dart';
 import '../../core/utils/localization_extension.dart';
 import 'story_artist_wiring.dart';
+import 'rp_journal.dart';
 import 'story_exchange_wiring.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
 import '../../data/models/writing_studio/writing_studio_models.dart';
@@ -1036,14 +1037,26 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     required onSendAction,
                     required onFillInput,
                   }) => StorySceneWebViewport(
-                    key: ValueKey('story-scene-viewport-${card.id}'),
+                    key: ValueKey('story-scene-viewport-${activeStory?.id}-${card.id}'),
                     card: card,
                     generating: generating,
                     paused: paused,
                     hiddenForModal: hiddenForModal,
-                    onSetState: onSetState,
-                    onSendAction: onSendAction,
-                    onFillInput: onFillInput,
+                    onSetState: (patch){
+                      if (mounted && controller.currentJournalStory?.id == activeStory?.id) {
+                        onSetState(patch);
+                      }
+                    },
+                    onSendAction:(text,mode){
+                      if (mounted && controller.currentJournalStory?.id == activeStory?.id) {
+                        onSendAction(text, mode);
+                      }
+                    },
+                    onFillInput:(text,mode){
+                      if (mounted && controller.currentJournalStory?.id == activeStory?.id) {
+                        onFillInput(text, mode);
+                      }
+                    },
                   ),
               data: TextStudioViewData(
                 subPage: textNavigationTarget(subPage),
@@ -1901,6 +1914,11 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     unawaited(controller.deleteStageBackdrop(backdropId)),
                 onPreviewStageVisual: controller.previewStageVisualOp,
                 onClearStageVisual: controller.clearStageVisual,
+              onRpAction: controller.applyRpAction,
+              onOpenJournal: activeStory?.isThirdPartyEngine == true &&
+                      activeStory?.mode == TextStoryMode.adventure
+                  ? () => openRpJournal(context, controller)
+                  : null,
               onOpenGames: widget.rehearsal
                   ? null
                   : () => ref.read(textStudioSubPageProvider.notifier).state =

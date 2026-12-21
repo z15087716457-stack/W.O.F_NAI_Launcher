@@ -111,7 +111,6 @@ final naiAgentClientFactoryProvider = Provider<AgentClientFactory>(
       sessionDirectory: workspace.sessions,
       sessionFile: resume,
       sessionName: chat.title,
-      maxRequestsPerRun: settings.maxRequestsPerRun,
       reasoningEffort: settings.reasoningEffort,
       permissionMode: settings.permissionMode,
       cacheWarming: settings.cacheWarming,

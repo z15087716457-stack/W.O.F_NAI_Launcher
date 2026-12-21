@@ -38,6 +38,7 @@ void main() {
         ),
       );
       calls++;
+      if (requestTool && calls > 33) requestTool = false;
       final side = (requests.last['messages'] as List).any(
         (m) => '$m'.contains('预测用户下一条'),
       );
@@ -60,7 +61,7 @@ void main() {
                       'tool_calls': [
                         {
                           'index': 0,
-                          'id': 'context-call',
+                          'id': 'context-call-$calls',
                           'type': 'function',
                           'function': {'name': 'studio_context', 'arguments': '{"scope":"summary"}'},
                         },
@@ -132,7 +133,6 @@ void main() {
               'tools': true,
               'vision': readVision?.call() ?? vision,
               'maxConcurrentRequests': 1,
-              'maxRequestsPerRun': settings.maxRequestsPerRun,
               'permissionMode': settings.permissionMode,
               'nextSuggestion': suggestions && settings.nextSuggestion,
               'cacheWarming': settings.cacheWarming,
@@ -356,7 +356,7 @@ createInterface({input:process.stdin}).on('line', line=>{
   );
 
   test(
-    'real host limit persists in Pi history; Continue sends without consuming draft',
+    'real host ignores obsolete cap, completes tool chain and keeps draft after reload',
     () async {
       final c = controller();
       await c.initialize();
@@ -365,28 +365,25 @@ createInterface({input:process.stdin}).on('line', line=>{
       await c.saveComposer('work until the limit');
       await c.send();
       final runtime = c.selected!;
-      expect(calls, 1);
-      expect(runtime.runLimitHit, 1);
+      expect(calls, 34);
       expect(runtime.error, isNull);
       final error = runtime.displayMessages.lastWhere(
         (m) => m['role'] == 'assistant',
       );
-      expect(error['stopReason'], 'error');
-      expect(error['errorMessage'], contains('Run request limit reached'));
+      expect(error['stopReason'], 'stop');
+      expect(error['errorMessage'], isNull);
       final raw = utf8.decode(await c.exportSession(runtime));
-      expect(raw, contains('Run request limit reached'));
+      expect(raw, isNot(contains('Run request limit reached')));
       await c.saveComposer('keep this draft');
       await c.close();
 
       final reopened = controller();
       await reopened.initialize();
-      expect(calls, 1, reason: 'history restore makes no model request');
-      expect(reopened.selected!.runLimitHit, 1);
+      expect(calls, 34, reason: 'history restore makes no model request');
       expect(reopened.selected!.error, isNull);
       requestTool = false;
       expect(await reopened.sendText('Continue'), true);
-      expect(calls, 2);
-      expect(reopened.selected!.runLimitHit, isNull);
+      expect(calls, 35);
       expect(reopened.selected!.error, isNull);
       expect(reopened.selected!.composer.text, 'keep this draft');
       final user = reopened.selected!.displayMessages.lastWhere(

@@ -943,6 +943,44 @@ class RagController extends Notifier<RagStatus> {
     return file.path;
   }
 
+  /// Rank only the caller's branch. Never build an index or install models.
+  Future<List<int>> storyRecall(
+    String query,
+    List<String> texts,
+    Future<void> cancelled,
+  ) async {
+    if (texts.isEmpty ||
+        query.trim().isEmpty ||
+        _disposed ||
+        isGpuBusy ||
+        !ref.read(ragSettingsProvider).enabled) {
+      return [];
+    }
+    final epoch = _epoch;
+    final cancellation = RagCancellation();
+    unawaited(cancelled.then((_) => cancellation.cancel()));
+    try {
+      final client = await _connect();
+      if (_disposed ||
+          isGpuBusy ||
+          epoch != _epoch ||
+          cancellation.isCancelled) {
+        return [];
+      }
+      final result = await client.request('rp_recall', {
+        'query': query,
+        'texts': texts,
+      }, cancellation);
+      if (_disposed || epoch != _epoch) return [];
+      return (result['matches'] as List? ?? [])
+          .whereType<int>()
+          .where((i) => i >= 0 && i < texts.length)
+          .toList();
+    } on RagException {
+      return [];
+    }
+  }
+
   Future<List<RagSearchHit>> searchText(
     RagTextQuery query, {
     required RagCancellation cancellation,
