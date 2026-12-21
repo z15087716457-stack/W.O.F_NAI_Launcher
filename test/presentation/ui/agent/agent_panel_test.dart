@@ -473,7 +473,7 @@ void main() {
       expect(find.byKey(const Key('agent-mention')), findsOneWidget);
     });
 
-    testWidgets('权限仅留文字和箭头，模型名用足空位且不挤掉思考档位', (tester) async {
+    testWidgets('权限仅留文字，模型保留下拉箭头且不挤掉思考档位', (tester) async {
       const label = 'DeepSeek V3.2';
       final data = _copy(
         AgentFixture.view(AgentScene.welcome),
@@ -497,8 +497,12 @@ void main() {
         await pumpAgent(tester, data: data, width: width, dark: true);
         final permission = find.byKey(const Key('agent-permission'));
         final model = find.byKey(const Key('agent-model'));
-        final icon = tester.widget<AgentIcon>(
+        expect(
           find.descendant(of: permission, matching: find.byType(AgentIcon)),
+          findsNothing,
+        );
+        final icon = tester.widget<AgentIcon>(
+          find.descendant(of: model, matching: find.byType(AgentIcon)),
         );
         expect(icon.path, AgentGlyphs.chevron);
         for (final text in [label, 'Max']) {
@@ -1073,15 +1077,12 @@ void main() {
       );
       final ctx = tester.element(find.byKey(const Key('agent-permission')));
       expect(label.style?.color, ctx.ui.error);
-      // 只有一个下拉箭头（按钮组件自带的那个）。
       expect(
         find.descendant(
           of: find.byKey(const Key('agent-permission')),
-          matching: find.byWidgetPredicate(
-            (w) => w is AgentIcon && w.path == AgentGlyphs.chevron,
-          ),
+          matching: find.byType(AgentIcon),
         ),
-        findsOneWidget,
+        findsNothing,
       );
     });
 

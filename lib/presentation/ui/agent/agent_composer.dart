@@ -803,6 +803,7 @@ class AgentComposerState extends State<AgentComposer> {
                   builder: (context) => _ComposerPicker(
                     key: const Key('agent-permission'),
                     open: _permission != null,
+                    showChevron: false,
                     compact: narrow,
                     label: agentPermissionLabel(context, d.permission),
                     color: d.permission == AgentPermissionMode.bypass
@@ -990,6 +991,7 @@ class _ComposerPicker extends StatelessWidget {
     required this.onTap,
     required this.open,
     required this.compact,
+    this.showChevron = true,
     this.color,
     this.detail,
   });
@@ -999,6 +1001,7 @@ class _ComposerPicker extends StatelessWidget {
   final VoidCallback onTap;
   final bool open;
   final bool compact;
+  final bool showChevron;
   final Color? color;
   final String? detail;
 
@@ -1045,11 +1048,12 @@ class _ComposerPicker extends StatelessWidget {
                         style: UiText.sans(11.5, color: c.faint, height: 1.2),
                       ),
                     ),
-                  AgentIcon(
-                    AgentGlyphs.chevron,
-                    size: compact ? 10 : 12,
-                    color: active ? color ?? c.accent : c.faint,
-                  ),
+                  if (showChevron)
+                    AgentIcon(
+                      AgentGlyphs.chevron,
+                      size: compact ? 10 : 12,
+                      color: active ? color ?? c.accent : c.faint,
+                    ),
                 ],
               ),
             ),
