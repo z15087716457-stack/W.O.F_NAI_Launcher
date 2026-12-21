@@ -167,6 +167,11 @@ test/**/tmp/
 test/**/temp/
 test/**/*.tmp
 test/**/*.log
+# Flutter golden-test comparison output (keep reference images tracked).
+test/**/failures/*_isolatedDiff.png
+test/**/failures/*_maskedDiff.png
+test/**/failures/*_masterImage.png
+test/**/failures/*_testImage.png
 
 # 项目管理文件
 GEMINI.md
