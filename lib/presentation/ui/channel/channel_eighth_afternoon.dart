@@ -191,7 +191,10 @@ abstract final class _EighthAfternoon {
   );
 
   static void _pollen(Canvas c, double t) {
-    final paint = Paint()..blendMode = BlendMode.screen;
+    // Keep every mote in the same render pass. On Windows Impeller,
+    // screen blending can flush the entire backdrop for each tiny oval.
+    // With near-white pollen, source-over looks virtually identical.
+    final paint = Paint();
     for (var j = 0; j < _dust.length; j += 5) {
       final size = _dust[j + 2], phase = _dust[j + 3], h = _dust[j + 4];
       final x =
