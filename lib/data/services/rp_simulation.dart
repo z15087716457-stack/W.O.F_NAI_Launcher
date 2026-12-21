@@ -76,11 +76,15 @@ List<String> rpLocalFields(TextStory story, String id, RpMap patch) {
 }
 
 void requireRpAccess(RpMap a) {
-  if (a['unlocked'] != true) {
-    throw FormatException(
-      'opening[${a['opening']}] locked. Missing ${a['missing']}, additional endings: ${a['missingEndings']}',
-    );
-  }
+  if (a['unlocked'] == true) return;
+  final missing = rpStrings(a['missing']);
+  final count = a['missingEndings'] as int? ?? 0;
+  final message = [
+    'opening[${a['opening']}] locked.',
+    if (missing.isNotEmpty) 'Missing $missing.',
+    if (count > 0) '$count more ${count == 1 ? 'ending' : 'endings'} required.',
+  ];
+  throw FormatException(message.join(' '));
 }
 
 /// Each playthrough is reconstructed in memory. No library or agent client.

@@ -78,6 +78,28 @@ void main() {
       ],
     },
   };
+  test('locked openings report only unmet requirements', () {
+    final d = project();
+    String reason(List<String> progress) {
+      final result = simulateRp(d, {
+        'progress': progress,
+        'steps': [next],
+      });
+      return result['steps'].single['reason'] as String;
+    }
+
+    expect(reason([]), 'opening[1] locked. Missing [ending:depart].');
+    d.openings[1].options['count'] = 2;
+    expect(
+      reason([]),
+      'opening[1] locked. Missing [ending:depart]. 2 more endings required.',
+    );
+    expect(
+      reason(['ending:depart']),
+      'opening[1] locked. 1 more ending required.',
+    );
+  });
+
   test('opening locks, seeded collection, author preview, count and reset', () {
     final d = project();
     final first = simulateRp(d, {'opening': 1});
