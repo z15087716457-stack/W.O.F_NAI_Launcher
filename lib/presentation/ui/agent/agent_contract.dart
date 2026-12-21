@@ -1731,6 +1731,7 @@ class AgentSlots {
   const AgentSlots({
     this.workRole = AgentWorkRole.general,
     this.headerMark,
+    this.showHeaderMark = true,
     this.scopedBanner,
     this.draftCard,
     this.draftMentions,
@@ -1744,6 +1745,10 @@ class AgentSlots {
 
   /// The status mark subscribes independently of the conversation panel.
   final Widget? headerMark;
+
+  /// Whether to render the leading mark in the header toolbar.
+  /// When false, the title shifts flush-left to align with the tab strip below.
+  final bool showHeaderMark;
 
   /// 可选临时作用域横幅（例如组件工匠模式横幅，紧贴顶栏下方展示退出与回退入口）。
   final Widget? scopedBanner;

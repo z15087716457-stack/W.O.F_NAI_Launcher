@@ -67,6 +67,7 @@ class _AgentHeaderState extends State<AgentHeader> {
     final number = index < 0
         ? ''
         : ' / ${(d.chats.length - index).toString().padLeft(2, '0')}';
+    final showMark = s.slots.showHeaderMark;
     return Container(
       key: const Key('agent-header'),
       decoration: BoxDecoration(
@@ -80,18 +81,21 @@ class _AgentHeaderState extends State<AgentHeader> {
             child: WindowPanelHeader(
               headerHeight: AgentHeader.toolbarHeight,
               child: Padding(
-                padding: const EdgeInsets.only(left: 14, right: 10),
+                padding: EdgeInsets.only(left: showMark ? 14 : 10, right: 10),
                 child: LayoutBuilder(
                   builder: (context, box) {
                     // 窗口按钮占右上 138px；窄时「新聊天」收进更多菜单。
                     final compact = box.maxWidth < 240;
                     return Row(
                       children: [
-                        Semantics(
-                          label: l.ag_toggle,
-                          child: s.slots.headerMark ?? const AgentStatusMark(),
-                        ),
-                        const SizedBox(width: 6),
+                        if (showMark) ...[
+                          Semantics(
+                            label: l.ag_toggle,
+                            child:
+                                s.slots.headerMark ?? const AgentStatusMark(),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                         Expanded(
                           child: Align(
                             alignment: Alignment.centerLeft,

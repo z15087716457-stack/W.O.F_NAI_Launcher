@@ -196,6 +196,7 @@ class AgentScope extends InheritedModel<String> {
         a.shelf.count != b.shelf.count ||
         a.usage.tokens != b.usage.tokens ||
         a.usage.window != b.usage.window ||
+        slots.showHeaderMark != old.slots.showHeaderMark ||
         slots.headerMark != old.slots.headerMark) {
       return false;
     }

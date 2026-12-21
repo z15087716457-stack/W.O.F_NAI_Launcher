@@ -58,7 +58,6 @@ import 'agent_thread_mapper.dart';
 import 'agent_toggle_badge.dart';
 import 'game_designer_wiring.dart';
 import 'rp_designer_wiring.dart';
-import '../../ui/kit/ui_glyph.dart';
 
 /// 文本工坊专属 Agent 转接层：完全隔离于生图 `AgentWiring`，
 /// 只绑定 `textAgentControllerProvider`、`textAgentQuestionsProvider` 与
@@ -1271,9 +1270,8 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         actions: actions,
         slots: AgentSlots(
           workRole: designing ? AgentWorkRole.designer : AgentWorkRole.general,
-          headerMark: designing
-              ? UiGlyph(UiGlyphs.spark, size: 19, color: context.ui.amber)
-              : AgentStatusMark(badge: badge),
+          showHeaderMark: !designing,
+          headerMark: designing ? null : AgentStatusMark(badge: badge),
           draftCard: designing ? null : const _TextAgentStoryCard(),
           dropTarget: (_, hover, child) => r == null
               ? child

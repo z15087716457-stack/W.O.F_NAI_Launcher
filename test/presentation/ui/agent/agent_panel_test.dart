@@ -203,6 +203,31 @@ void main() {
       expect(find.byKey(const Key('agent-thread')), findsOneWidget);
     });
 
+    testWidgets('隐藏顶栏图标时标题文字靠左并与对话标签左对齐', (tester) async {
+      final data = AgentFixture.view(AgentScene.welcome);
+      await pumpAgent(
+        tester,
+        data: data,
+        slots: const AgentSlots(
+          workRole: AgentWorkRole.designer,
+          showHeaderMark: false,
+        ),
+      );
+      expect(find.byKey(const Key('agent-header-status')), findsNothing);
+      final titleLeft = tester
+          .getTopLeft(
+            find.descendant(
+              of: find.byKey(const Key('agent-chats')),
+              matching: find.text(data.chat.title),
+            ),
+          )
+          .dx;
+      final tabLeft = tester
+          .getTopLeft(find.byKey(const Key('agent-tab-chat')))
+          .dx;
+      expect(titleLeft, closeTo(tabLeft, 0.5));
+    });
+
     testWidgets('付费确认：确认 / 取消', (tester) async {
       final rec = await pumpAgent(tester);
       expect(find.byKey(const Key('agent-gate-g1')), findsOneWidget);
