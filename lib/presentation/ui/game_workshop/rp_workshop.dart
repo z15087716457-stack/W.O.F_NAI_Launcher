@@ -627,7 +627,7 @@ class _RpWorkshopState extends State<RpWorkshop> {
                   key: 'redo',
                 ),
               ),
-              icon(UiGlyphs.disk, l.common_save, flush, key: 'save'),
+              icon(UiGlyphs.saveAs, l.common_save, flush, key: 'save'),
               if (tiny) ...[
                 icon(UiGlyphs.play, l.stageRpTalk, trial, key: 'trial'),
                 icon(UiGlyphs.send, release, publish, key: 'publish'),
