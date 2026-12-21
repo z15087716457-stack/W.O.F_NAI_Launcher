@@ -1,4 +1,73 @@
 {
+  "stageRpVignette": "暗角",
+  "stageRpMist": "薄雾",
+  "stageRpEmbers": "余烬",
+  "stageRpRain": "下雨",
+  "stageRpSnow": "飘雪",
+  "stageRpStatic": "信号杂波",
+  "stageRpLean": "前倾",
+  "stageRpTurn": "转身",
+  "stageRpAlert": "警觉",
+  "stageRpMotion": "肢体动作",
+  "stageRpAdopt": "采纳到草稿",
+  "stageRpAssist": "请组件维护协助",
+  "stageRpReview": "只会将确认的卡片添加到当前草稿，试演进度不会带入。",
+  "stageRpPreviewFull": "全屏预览开场",
+  "stageRpNew": "新建 RP",
+  "stageRpName": "未命名的故事",
+  "stageRpProject": "作品信息",
+  "stageRpLegacy": "旧版工程",
+  "stageRpBack": "回到舞台",
+  "stageRpScene": "舞台与声音",
+  "stageRpCast": "人物与世界",
+  "stageRpPanels": "侧栏与交互",
+  "stageRpLine": "台词与旁白",
+  "stageRpStart": "写下故事的第一句…",
+  "stageRpNarrator": "旁白",
+  "stageRpNext": "下一句",
+  "stageRpAdd": "添加一句",
+  "stageRpReplay": "从这里重演",
+  "stageRpDefault": "设为默认开场",
+  "stageRpRemove": "删除这一句及其演出？",
+  "stageRpReady": "先写好每个开场的第一句话，并为作品命名。",
+  "stageRpConflict": "草稿已有新修改。请另存副本。",
+  "stageRpCopy": "另存副本",
+  "stageRpGuidance": "给主持人的秘密与提示",
+  "stageRpNotes": "创作笔记 · 仅草稿",
+  "stageRpPlayer": "玩家身份",
+  "stageRpWorld": "世界设定",
+  "stageRpProfile": "人物设定与关系",
+  "stageRpCastOnly": "只做动作，不说话",
+  "stageRpSet": "站位",
+  "stageRpFx": "氛围",
+  "stageRpLevel": "音量",
+  "stageRpFile": "导入声音",
+  "stageRpImport": "从已有冒险选取",
+  "stageRpLibrary": "从素材库选取",
+  "stageRpMissing": "找不到素材或引用",
+  "stageRpTry": "试演中 · 进度独立",
+  "stageRpTalk": "与 AI 试演",
+  "stageRpModel": "发送后将使用所选模型，按实际用量计费。",
+  "stageRpTest": "预览开场",
+  "stageRpReset": "重新试演",
+  "stageRpAllow": "允许主持人更新",
+  "stageRpAction": "行动与随身物品",
+  "stageRpDeck": "交互盒",
+  "stageRpSceneCard": "交互微场景",
+  "stageRpSceneState": "初始数据 · JSON",
+  "stageRpKeys": "逗号分隔关键词",
+  "stageRpEquipment": "使用时的行动",
+  "stageRpEdit": "编辑这一句",
+  "stageRpStay": "沿用上一句",
+  "stageRpPick": "选中后复制到本作，原件不变。",
+  "stageRpDelete": "从本作中移除并清除对应演出？",
+  "stageRpMove": "姿态",
+  "stageRpIntro": "开场与台词",
+  "stageRpStartNew": "新开一局",
+  "stageRpCardHelp": "初始内容随作品保存，局内变化只属于这次游玩。",
+  "stageRpEmpty": "选择角色或添加背景，布置第一幕",
+  "stageRpSource": "从开场模板创建",
+  "stageRpCloseTools": "收起编辑工具",
   "styleLabAuto": "自动",
   "styleLabExplore": "探索",
   "styleLabFocus": "收敛",
@@ -131,7 +200,6 @@
   "gwReloadFile": "重新载入",
   "gwFileRemoved": "移入项目目录中的 .trash 文件夹，可从磁盘找回。",
   "gwAddMd": "新建 Markdown",
-  "gwMemo": "设计备忘",
   "gwEmptyEditor": "空白制作页",
   "gwFormEditor": "字段表单",
   "gwCardsEditor": "图文列表",
@@ -959,8 +1027,23 @@
   "roleSmallAvatar": "侧栏小像",
   "roleUseCrop": "应用取景",
   "roleMirrored": "镜像",
-  "@roleStacked": {"placeholders": {"pose": {"type": "int"}, "face": {"type": "int"}}},
-  "@roleFlatCount": {"placeholders": {"count": {"type": "int"}}},
+  "@roleStacked": {
+    "placeholders": {
+      "pose": {
+        "type": "int"
+      },
+      "face": {
+        "type": "int"
+      }
+    }
+  },
+  "@roleFlatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "roleStacked": "头身分离 · {pose} 姿 × {face} 表",
   "roleFlatCount": "单图差分 · {count} 张状态",
   "roleAnchorLT": "左上",
@@ -996,14 +1079,29 @@
   "rpFxTech": "科技与生活",
   "rpFxCheck": "检定事件",
   "rpTrackCount": "{count} 轨",
-  "@rpTrackCount": {"placeholders": {"count": {"type": "int"}}},
+  "@rpTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "rpAudioBase": "基础声库",
   "rpAudioTint": "音色",
   "rpAudioLocal": "本局",
   "rpAudioUse": "播放配乐",
   "rpStageTitle": "视觉舞台",
   "rpStageContents": "{cast} 实体 · {pictures} 背景",
-  "@rpStageContents": {"placeholders": {"cast": {"type": "int"}, "pictures": {"type": "int"}}},
+  "@rpStageContents": {
+    "placeholders": {
+      "cast": {
+        "type": "int"
+      },
+      "pictures": {
+        "type": "int"
+      }
+    }
+  },
   "rpStageClear": "清空舞台",
   "rpStageGallery": "场景画廊",
   "rpStageAssets": "来自角色与实体库",
@@ -1269,11 +1367,23 @@
   "csDaysUnit": "天",
   "csBranch": "条",
   "csBranchCount": "{count} 条分支",
-  "@csBranchCount": {"placeholders": {"count": {"type": "int"}}},
+  "@csBranchCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "csWritingAverage": "写作日均",
   "csGameAverage": "冒险日均",
   "csNew": "{month}新增",
-  "@csNew": {"placeholders": {"month": {"type": "String"}}},
+  "@csNew": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "csComplete": "完成章节",
   "csLongest": "最长",
   "csCount": "按创作次数",
@@ -5645,7 +5755,12 @@
   "bridge_recent": "最近活动",
   "bridge_copyStudioGuide": "复制全局接管说明",
   "bridge_studioGuide": "通过 W.O.F NAI Studio 本机桥接协助我。先读启动器工作区「{entry}」，按任务查路由和工具。无法直接读文件时，在下方命令后加 --guide。保持 Studio 和外部 Agent 桥接开启。只执行我授权的操作，生成由我手动发起。\n{command}",
-  "@bridge_studioGuide": {"placeholders": {"entry": {}, "command": {}}},
+  "@bridge_studioGuide": {
+    "placeholders": {
+      "entry": {},
+      "command": {}
+    }
+  },
   "bridge_copyGuide": "复制接管说明",
   "bridge_showGuide": "查看说明",
   "bridge_copied": "接管说明已复制",
@@ -5659,11 +5774,24 @@
   "bridge_timeout": "操作超时，请重试",
   "bridge_offCopied": "已复制。连接前请在「设置 → 桥接与集成」开启外部 Agent。",
   "bridge_toolsOff": "Studio 业务工具已停用，请先在 Agent 设置中开启。",
-  "@bridge_guide": {"placeholders": {"clientPath": {}}},
+  "@bridge_guide": {
+    "placeholders": {
+      "clientPath": {}
+    }
+  },
   "bridge_start": "通过 W.O.F NAI Studio 的本机桥接协助我。请保持 Studio 和「设置 → 桥接与集成 → 外部 Agent」开启。模型与推理由你的宿主提供。按所用终端引用路径，保留完整参数。\n{command}\n先在上面的命令后加 --list 或 --schema 工具名。首次调用加 --client Agent --session-file task.json --call {first}，需要参数时加 --args args.json（UTF-8 对象）。每个任务用单独的临时会话文件，后续逐次复用。也可将上面命令用作 stdio MCP。\n仅执行我授权的任务。遵守当前权限，冲突时重新读取，拒绝时停止。不要输出密钥或改动内部数据文件。",
-  "@bridge_start": {"placeholders": {"command": {}, "first": {}}},
+  "@bridge_start": {
+    "placeholders": {
+      "command": {},
+      "first": {}
+    }
+  },
   "bridge_gameGuide": "游戏工坊草案《{title}》。先用 game_read 读取协作偏好和最新修订号，再查 guide、changes 和需要的 design 片段。遵循防剧透设置，保留手改。用 game_edit 按 revision 局部修改，用 game_check 和 game_trial 验证。game_art 只提交美术需求。不要发布或修改玩家存档。",
-  "@bridge_gameGuide": {"placeholders": {"title": {}}},
+  "@bridge_gameGuide": {
+    "placeholders": {
+      "title": {}
+    }
+  },
   "bridge_guide": "接管当前生图工作区。用 studio_skills 查看当前生效的 Skill，按清单里的实际 key 读取可自动调用的 nai-studio，写或改提示词前查阅可自动调用的 nai-prompt。仅手动项只在用户点名时读取。用 studio_context 的 draft 范围读取原始字段和版本，按需调用 prompt_update 或提示词卡工具。保留未授权修改的角色、参考图与积木。生成由用户在 Studio 手动发起。\n仅操作草稿也可用 \"{clientPath}\"，先 get --name Agent --out current.json，再 set-json changes.json --base current.json --name Agent。",
   "editor_drawMask": "绘制蒙版",
   "editor_eraseMask": "擦除蒙版",
@@ -13282,11 +13410,29 @@
   "writing_map": "工作区地图",
   "writing_resources": "自由资料区",
   "writing_body": "正文",
-  "@writing_chapters": {"placeholders": {"count": {"type": "String"}}},
+  "@writing_chapters": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "writing_chapters": "{count} 章",
-  "@writing_chars": {"placeholders": {"count": {"type": "String"}}},
+  "@writing_chars": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "writing_chars": "{count} 字",
-  "@writing_largeChars": {"placeholders": {"count": {"type": "String"}}},
+  "@writing_largeChars": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "writing_largeChars": "{count} 万字",
   "writing_begin": "想从哪里写起？",
   "writing_continue": "继续和主笔讨论…",
@@ -13756,5 +13902,41 @@
   },
   "@tips_agent_guide_3": {
     "description": "Read-only writing mode"
+  },
+  "rpDesignerBuildTitle": "编写完整可玩 RP 剧本",
+  "rpDesignerBuildHint": "统筹世界观、人物、开场台词、世界书与面板",
+  "rpDesignerBuildAsk": "请先读取当前 RP 草稿，再和我一起设计并编写一份完整可玩的 RP 剧本（包含世界观、玩家身份、主要人物与档案、开场演出对白、世界书、侧栏面板与交互盒）。",
+  "rpDesignerOpeningTitle": "扩写开场与舞台演出",
+  "rpDesignerOpeningHint": "打磨对白节奏、场景切换与声画调度",
+  "rpDesignerOpeningAsk": "请先读取当前草稿的开场与角色列表，帮我扩写或润色开场台词与旁白，并按现有素材合理安排背景、立绘与音效调度。",
+  "rpDesignerCastLoreTitle": "完善人物与世界书",
+  "rpDesignerCastLoreHint": "补全角色关系、主持人秘密提示与触发词条",
+  "rpDesignerCastLoreAsk": "请先读取当前作品的人物与世界设定，帮我完善人物档案、给主持人的秘密与导演提示，并补充关键世界书词条。",
+  "rpDesignerPanelDeckTitle": "设计侧栏面板与交互盒",
+  "rpDesignerPanelDeckHint": "创建状态卡、交互微场景与初始随身物品",
+  "rpDesignerPanelDeckAsk": "请先读取当前作品题材与设定，帮我设计贴合氛围的初始侧栏面板（数据卡或交互微场景）以及玩家随身物品与行动盒。",
+  "textStudio_traceSearching": "正在检索",
+  "textStudio_traceRunningTool": "正在执行工具",
+  "textStudio_traceBoard": "正在布置面板",
+  "textStudio_traceLore": "正在更新世界书",
+  "textStudio_traceStage": "正在调度舞台",
+  "textStudio_traceSchedule": "正在排定事件",
+  "textStudio_traceBackstage": "幕后准备",
+  "textStudio_traceStepsCount": "{count} 步",
+  "@textStudio_traceStepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_traceThinkingSummary": "思考过程",
+  "textStudio_traceFailedBadge": "含 {count} 条失败",
+  "@textStudio_traceFailedBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

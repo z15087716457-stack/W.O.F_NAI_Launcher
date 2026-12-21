@@ -9,6 +9,220 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get stageRpVignette => 'Vignette';
+
+  @override
+  String get stageRpMist => 'Mist';
+
+  @override
+  String get stageRpEmbers => 'Embers';
+
+  @override
+  String get stageRpRain => 'Rain';
+
+  @override
+  String get stageRpSnow => 'Snow';
+
+  @override
+  String get stageRpStatic => 'Static';
+
+  @override
+  String get stageRpLean => 'Lean in';
+
+  @override
+  String get stageRpTurn => 'Turn away';
+
+  @override
+  String get stageRpAlert => 'Alert';
+
+  @override
+  String get stageRpMotion => 'Body language';
+
+  @override
+  String get stageRpAdopt => 'Use in draft';
+
+  @override
+  String get stageRpAssist => 'Ask the panel assistant';
+
+  @override
+  String get stageRpReview =>
+      'Only approved cards are copied to this draft. Rehearsal progress stays separate.';
+
+  @override
+  String get stageRpPreviewFull => 'Preview opening in full';
+
+  @override
+  String get stageRpNew => 'New RP';
+
+  @override
+  String get stageRpName => 'Untitled story';
+
+  @override
+  String get stageRpProject => 'Work details';
+
+  @override
+  String get stageRpLegacy => 'Legacy projects';
+
+  @override
+  String get stageRpBack => 'Back to stage';
+
+  @override
+  String get stageRpScene => 'Stage & sound';
+
+  @override
+  String get stageRpCast => 'Cast & world';
+
+  @override
+  String get stageRpPanels => 'Panels & actions';
+
+  @override
+  String get stageRpLine => 'Dialogue & narration';
+
+  @override
+  String get stageRpStart => 'Write your opening line…';
+
+  @override
+  String get stageRpNarrator => 'Narrator';
+
+  @override
+  String get stageRpNext => 'Next line';
+
+  @override
+  String get stageRpAdd => 'Add line';
+
+  @override
+  String get stageRpReplay => 'Replay from here';
+
+  @override
+  String get stageRpDefault => 'Use as default opening';
+
+  @override
+  String get stageRpRemove => 'Remove this line and its cues?';
+
+  @override
+  String get stageRpReady =>
+      'Give the work a title and write a line in each opening.';
+
+  @override
+  String get stageRpConflict => 'The draft changed elsewhere. Save a copy.';
+
+  @override
+  String get stageRpCopy => 'Save a copy';
+
+  @override
+  String get stageRpGuidance => 'Private GM guidance';
+
+  @override
+  String get stageRpNotes => 'Private draft notes';
+
+  @override
+  String get stageRpPlayer => 'Player identity';
+
+  @override
+  String get stageRpWorld => 'World setting';
+
+  @override
+  String get stageRpProfile => 'Character & relationships';
+
+  @override
+  String get stageRpCastOnly => 'Action without speech';
+
+  @override
+  String get stageRpSet => 'Position';
+
+  @override
+  String get stageRpFx => 'Atmosphere';
+
+  @override
+  String get stageRpLevel => 'Volume';
+
+  @override
+  String get stageRpFile => 'Import audio';
+
+  @override
+  String get stageRpImport => 'Pick from an adventure';
+
+  @override
+  String get stageRpLibrary => 'Pick from assets';
+
+  @override
+  String get stageRpMissing => 'Missing asset or reference';
+
+  @override
+  String get stageRpTry => 'Rehearsal · separate progress';
+
+  @override
+  String get stageRpTalk => 'Rehearse with AI';
+
+  @override
+  String get stageRpModel =>
+      'Sending uses the selected model and may incur charges.';
+
+  @override
+  String get stageRpTest => 'Preview opening';
+
+  @override
+  String get stageRpReset => 'Restart rehearsal';
+
+  @override
+  String get stageRpAllow => 'GM can update';
+
+  @override
+  String get stageRpAction => 'Actions & items';
+
+  @override
+  String get stageRpDeck => 'Action deck';
+
+  @override
+  String get stageRpSceneCard => 'Interactive scene';
+
+  @override
+  String get stageRpSceneState => 'Initial state · JSON';
+
+  @override
+  String get stageRpKeys => 'Comma-separated keywords';
+
+  @override
+  String get stageRpEquipment => 'Action on use';
+
+  @override
+  String get stageRpEdit => 'Edit line';
+
+  @override
+  String get stageRpStay => 'Keep previous';
+
+  @override
+  String get stageRpPick =>
+      'Copy the selection into this work. Originals stay unchanged.';
+
+  @override
+  String get stageRpDelete =>
+      'Remove from this work and clear associated cues?';
+
+  @override
+  String get stageRpMove => 'Pose';
+
+  @override
+  String get stageRpIntro => 'Opening & lines';
+
+  @override
+  String get stageRpStartNew => 'Start new run';
+
+  @override
+  String get stageRpCardHelp =>
+      'Initial values stay with the work. Changes belong to each run.';
+
+  @override
+  String get stageRpEmpty =>
+      'Choose a character or a backdrop for your first scene';
+
+  @override
+  String get stageRpSource => 'Start from a template';
+
+  @override
+  String get stageRpCloseTools => 'Hide tools';
+
+  @override
   String get styleLabAuto => 'Auto';
 
   @override
@@ -443,9 +657,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gwAddMd => 'New Markdown';
-
-  @override
-  String get gwMemo => 'Save note';
 
   @override
   String get gwEmptyEditor => 'Blank page';
@@ -3645,6 +3856,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gwSaves => 'Saves';
+
+  @override
+  String get gwMemo => 'Save note';
 
   @override
   String get wlBooks => 'Bookshelf';
@@ -27229,4 +27443,82 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tips_story_45 =>
       'Uncorked. The waves fell silent for three seconds.';
+
+  @override
+  String get rpDesignerBuildTitle => 'Write a playable RP script';
+
+  @override
+  String get rpDesignerBuildHint =>
+      'World, cast, opening lines, lorebook, panels & deck';
+
+  @override
+  String get rpDesignerBuildAsk =>
+      'Read the current RP draft first, then help me design and build a complete playable RP script (world, player role, cast & profiles, opening lines, lorebook, side panels, and action deck).';
+
+  @override
+  String get rpDesignerOpeningTitle => 'Expand opening & staging';
+
+  @override
+  String get rpDesignerOpeningHint =>
+      'Polish dialogue pacing, backdrops, sprites & audio cues';
+
+  @override
+  String get rpDesignerOpeningAsk =>
+      'Read the current openings and cast, then expand or polish the opening beats and stage/audio cues using the available assets.';
+
+  @override
+  String get rpDesignerCastLoreTitle => 'Flesh out cast & lorebook';
+
+  @override
+  String get rpDesignerCastLoreHint =>
+      'Deepen relationships, GM guidance & keyword entries';
+
+  @override
+  String get rpDesignerCastLoreAsk =>
+      'Read the current cast and world settings, then enrich character profiles, GM secrets/guidance, and key lorebook entries.';
+
+  @override
+  String get rpDesignerPanelDeckTitle => 'Design side panels & deck';
+
+  @override
+  String get rpDesignerPanelDeckHint =>
+      'Create status cards, interactive micro-scenes & inventory';
+
+  @override
+  String get rpDesignerPanelDeckAsk =>
+      'Read the current RP theme and settings, then craft atmospheric side panels (data cards or interactive micro-scenes) and an initial action/item deck.';
+
+  @override
+  String get textStudio_traceSearching => 'Searching';
+
+  @override
+  String get textStudio_traceRunningTool => 'Running tool';
+
+  @override
+  String get textStudio_traceBoard => 'Updating board';
+
+  @override
+  String get textStudio_traceLore => 'Updating lorebook';
+
+  @override
+  String get textStudio_traceStage => 'Directing stage';
+
+  @override
+  String get textStudio_traceSchedule => 'Scheduling event';
+
+  @override
+  String get textStudio_traceBackstage => 'Backstage';
+
+  @override
+  String textStudio_traceStepsCount(int count) {
+    return '$count steps';
+  }
+
+  @override
+  String get textStudio_traceThinkingSummary => 'Thinking notes';
+
+  @override
+  String textStudio_traceFailedBadge(int count) {
+    return '$count failed';
+  }
 }

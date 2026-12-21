@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import '../../../l10n/app_localizations.dart';
 
 import '../../../core/utils/localization_extension.dart';
+import '../kit/ui_anchored_menu.dart';
 import '../kit/ui_card.dart';
+import '../kit/ui_menu.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_glyph.dart';
@@ -48,7 +50,7 @@ class _StatsCalendarCardState extends State<StatsCalendarCard> {
     final pal = StatsPalette.of(context);
     final s = widget.snapshot;
     final today = widget.data.today;
-    final years = yearsWithImages(s.dailyImages);
+    final years = yearsWithImages(s.calendarImages);
     final year = years.contains(_year) ? _year : null;
     final window = year == null
         ? recentWindow(today, 53)
@@ -65,28 +67,25 @@ class _StatsCalendarCardState extends State<StatsCalendarCard> {
             trailing: [
               _Legend(colors: pal.heat),
               const SizedBox(width: 10),
-              MenuAnchor(
-                alignmentOffset: const Offset(0, 4),
-                menuChildren: [
+              UiAnchoredMenu(
+                right: true,
+                width: 148,
+                monochrome: true,
+                offset: const Offset(0, 4),
+                items: [
                   for (final y in <int?>[null, ...years])
-                    MenuItemButton(
-                      onPressed: () => setState(() => _year = y),
-                      child: Text(
-                        y == null
-                            ? l10n.stats_calendarPastYear
-                            : l10n.stats_calendarYear('$y'),
-                        style: UiText.sans(
-                          12.5,
-                          color: c.ink,
-                          weight: y == year ? FontWeight.w600 : FontWeight.w400,
-                        ),
-                      ),
+                    UiMenuItem(
+                      label: y == null
+                          ? l10n.stats_calendarPastYear
+                          : l10n.stats_calendarYear('$y'),
+                      checked: y == year,
+                      onTap: () => setState(() => _year = y),
                     ),
                 ],
-                builder: (context, menu, _) => UiChipButton(
+                trigger: (open) => UiChipButton(
                   key: const Key('stats-calendar-year'),
                   height: 26,
-                  onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                  onPressed: open,
                   children: [
                     Text(
                       year == null
@@ -105,7 +104,7 @@ class _StatsCalendarCardState extends State<StatsCalendarCard> {
               final sideWidth = wide ? 260.0 + 28 : 0.0;
               final grid = _CalendarGrid(
                 window: window,
-                daily: s.dailyImages,
+                daily: s.calendarImages,
                 anlas: s.dailyAnlas,
                 today: today,
                 range: year == null
@@ -119,7 +118,7 @@ class _StatsCalendarCardState extends State<StatsCalendarCard> {
               final side = _Summary(
                 window: window,
                 year: year,
-                daily: s.dailyImages,
+                daily: s.calendarImages,
                 today: today,
                 wide: wide,
               );

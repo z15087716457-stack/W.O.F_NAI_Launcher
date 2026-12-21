@@ -263,3 +263,157 @@ class UiPopoverSurface extends StatelessWidget {
     );
   }
 }
+
+/// 替代 Material `MenuController`，控制 [StudioAnchoredPopover] 的显隐。
+class StudioPopoverController {
+  VoidCallback? _open;
+  VoidCallback? _close;
+  VoidCallback? _toggle;
+  bool Function()? _isOpen;
+
+  bool get isOpen => _isOpen?.call() ?? false;
+  void open() => _open?.call();
+  void close() => _close?.call();
+  void toggle() => _toggle?.call();
+
+  void _attach({
+    required VoidCallback open,
+    required VoidCallback close,
+    required VoidCallback toggle,
+    required bool Function() isOpen,
+  }) {
+    _open = open;
+    _close = close;
+    _toggle = toggle;
+    _isOpen = isOpen;
+  }
+
+  void _detach() {
+    _open = null;
+    _close = null;
+    _toggle = null;
+    _isOpen = null;
+  }
+}
+
+/// 通用锚定弹层（替代裸 `MenuAnchor` 自定义面板）：自动按触发器位置弹出、
+/// 视口内夹紧、点外部或按 Esc 即时关闭。
+class StudioAnchoredPopover extends StatefulWidget {
+  const StudioAnchoredPopover({
+    super.key,
+    required this.trigger,
+    required this.popoverBuilder,
+    this.controller,
+    this.right = false,
+    this.above = false,
+    this.offset = const Offset(0, 5),
+    this.enabled = true,
+    this.onOpenChanged,
+  });
+
+  final Widget Function(
+    BuildContext context,
+    VoidCallback toggle,
+    bool isOpen,
+  )
+  trigger;
+  final Widget Function(BuildContext context, VoidCallback close)
+  popoverBuilder;
+  final StudioPopoverController? controller;
+  final bool right;
+  final bool above;
+  final Offset offset;
+  final bool enabled;
+  final ValueChanged<bool>? onOpenChanged;
+
+  @override
+  State<StudioAnchoredPopover> createState() => _StudioAnchoredPopoverState();
+}
+
+class _StudioAnchoredPopoverState extends State<StudioAnchoredPopover> {
+  UiPopoverAnchor? _anchor;
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _attachController(widget.controller);
+  }
+
+  @override
+  void didUpdateWidget(covariant StudioAnchoredPopover oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?._detach();
+      _attachController(widget.controller);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller?._detach();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _attachController(StudioPopoverController? controller) {
+    controller?._attach(
+      open: _open,
+      close: _close,
+      toggle: _toggle,
+      isOpen: () => _anchor != null,
+    );
+  }
+
+  void _close() {
+    if (_anchor == null) return;
+    _focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+    setState(() => _anchor = null);
+    widget.onOpenChanged?.call(false);
+  }
+
+  void _open() {
+    if (!widget.enabled || !mounted) return;
+    final ro = context.findRenderObject();
+    if (ro is! RenderBox || !ro.hasSize) return;
+    _focus.requestFocus();
+    final screenH = MediaQuery.sizeOf(context).height;
+    final topGlobal = ro.localToGlobal(Offset.zero).dy;
+    final bottomGlobal = topGlobal + ro.size.height;
+    final spaceBelow = screenH - bottomGlobal;
+    final flipAbove = widget.above || (spaceBelow < 140 && topGlobal > spaceBelow);
+    final corner = widget.right
+        ? ro.size.bottomRight(Offset.zero)
+        : ro.size.bottomLeft(Offset.zero);
+    final target = flipAbove
+        ? Offset(corner.dx + widget.offset.dx, -widget.offset.dy)
+        : corner + widget.offset;
+    setState(() {
+      _anchor = UiPopoverAnchor(
+        ro.localToGlobal(target),
+        alignBottom: flipAbove,
+        alignRight: widget.right,
+      );
+    });
+    widget.onOpenChanged?.call(true);
+  }
+
+  void _toggle() {
+    if (_anchor != null) {
+      _close();
+    } else {
+      _open();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => UiPopover(
+    anchor: _anchor,
+    onDismiss: _close,
+    builder: (ctx) => Focus(
+      focusNode: _focus,
+      child: widget.popoverBuilder(ctx, _close),
+    ),
+    child: widget.trigger(context, _toggle, _anchor != null),
+  );
+}

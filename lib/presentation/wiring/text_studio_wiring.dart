@@ -13,6 +13,7 @@ import 'story_artist_wiring.dart';
 import 'story_exchange_wiring.dart';
 import '../../data/models/text_studio/text_studio_models.dart';
 import '../../data/models/writing_studio/writing_studio_models.dart';
+import '../../data/models/work_library.dart';
 import '../../data/providers/auth_provider.dart';
 import '../../data/services/text_studio_soundscape_engine.dart';
 import '../../data/services/text_studio_storage_service.dart';
@@ -40,6 +41,7 @@ import '../widgets/navigation/integrated_title_bar.dart';
 import '../widgets/navigation/window_chrome_layout.dart';
 import 'creation_statistics_wiring.dart';
 import 'game_workshop_wiring.dart';
+import 'rp_workshop_wiring.dart';
 import 'library_image.dart';
 import 'lazy_bytes_image.dart';
 import 'world_shelf_wiring.dart';
@@ -76,7 +78,12 @@ WindowChromePage textStudioWindow({
 
 /// 文本工作区接线层：负责连接 Riverpod 状态、文件选择导入导出与生图草稿互通。
 class TextStudioWiring extends ConsumerStatefulWidget {
-  const TextStudioWiring({super.key, required this.onOpenImageGeneration});
+  const TextStudioWiring({
+    super.key,
+    required this.onOpenImageGeneration,
+    this.rehearsal = false,
+  });
+  final bool rehearsal;
 
   final VoidCallback onOpenImageGeneration;
 
@@ -194,8 +201,13 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
     WidgetsBinding.instance.removeObserver(this);
     _visibility?.removeListener(_syncProactiveForeground);
     _proactiveController?.setProactiveForegroundActive(false);
-    _soundscapeController?.setSuspended(true);
-    unawaited(_soundscapeController?.stopPreview());
+    if (!widget.rehearsal) {
+      final mixer = _soundscapeController;
+      scheduleMicrotask(() {
+        mixer?.setSuspended(true);
+        unawaited(mixer?.stopPreview());
+      });
+    }
     super.dispose();
   }
 
@@ -725,8 +737,20 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       }
     }
     final workspaceMode = ref.watch(studioWorkspaceModeProvider);
-    final subPage = ref.watch(textStudioSubPageProvider);
-    ref.listen(textStudioSubPageProvider, (_, next) {
+    final subPage = widget.rehearsal
+        ? TextStudioSubPage.stories
+        : ref.watch(textStudioSubPageProvider);
+    ref.listen(textStudioSubPageProvider, (previous, next) {
+      if (previous == TextStudioSubPage.workshop && next != previous) {
+        ref.read(gameProjectIdProvider.notifier).state = null;
+      }
+      if (next == TextStudioSubPage.stories &&
+          !widget.rehearsal &&
+          previous == TextStudioSubPage.workshop) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) controller.restoreStoryAudio();
+        });
+      }
       if (next != TextStudioSubPage.workshop) _editingOpening = null;
     });
     final inStoriesVisible =
@@ -960,7 +984,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
               }),
       );
       return window(
-        Stack(
+        RpWorkshopWiring(
+          openGeneration: widget.onOpenImageGeneration,
+          legacy: Stack(
           fit: StackFit.expand,
           children: [
             Offstage(offstage: id != null, child: workshop),
@@ -983,6 +1009,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
               ),
           ],
         ),
+        ),
       );
     }
     if (subPage == TextStudioSubPage.statistics) {
@@ -995,9 +1022,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
       unawaited(ref.read(textAgentWindowControllerProvider).toggle());
     }
 
-    final dock = TextAgentDockHost(
-      overlayHandle: isWritingPi,
-      child: isWritingPi
+    final body = isWritingPi
           ? const WritingStudioWiring()
           : TextStudioView(
               sceneViewportBuilder:
@@ -1048,6 +1073,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                 customPresets: state.customPresets,
                 loading: state.loading,
                 generating: state.generating,
+                retryProgress: state.retryProgress,
                 compacting: state.compacting,
                 refreshingSuggestions: state.refreshingSuggestions,
                 tokensPerSecond: state.tokensPerSecond,
@@ -1088,15 +1114,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                 shelf: subPage == TextStudioSubPage.lorebook
                     ? worldShelf(context, ref)
                     : null,
-                onToggleAgent: toggleAgent,
+              onToggleAgent: widget.rehearsal ? null : toggleAgent,
                 onSelectStory: controller.selectStory,
                 onCreateStory:
-                    ({
-                      required mode,
-                      required title,
-                      required opening,
-                      engine,
-                    }) {
+                  ({required mode, required title, required opening, engine}) {
                       if (mode == TextStoryMode.adventure &&
                           engine == TextStoryEngine.thirdParty &&
                           opening.isEmpty) {
@@ -1139,6 +1160,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                 onSubmitGenerate: (input) =>
                     unawaited(controller.submitAndGenerate(rawInput: input)),
                 onStopGeneration: controller.stopGeneration,
+                onRetryNow: (id) => unawaited(controller.retryGenerationNow(id)),
                 onRetryLast: () => unawaited(controller.retryLastBlock()),
                 onUndoLast: controller.undoLastBlock,
                 onRewindToBlock: controller.rewindToBlock,
@@ -1146,20 +1168,12 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                 onEditBlock: controller.editBlock,
                 onEditAndResendBlock: (id, text) =>
                     unawaited(controller.editAndResendUserBlock(id, text)),
-                onAttachImageToBlock: (id) => openStoryArt(
-                  context,
-                  ref,
-                  id,
-                  widget.onOpenImageGeneration,
-                ),
+              onAttachImageToBlock: (id) =>
+                  openStoryArt(context, ref, id, widget.onOpenImageGeneration),
                 onToggleIllusCollapsed: controller.toggleIllustrationCollapsed,
                 onRemoveIllus: controller.removeIllustration,
-                onSendBlockToImageStudio: (id) => openStoryArt(
-                  context,
-                  ref,
-                  id,
-                  widget.onOpenImageGeneration,
-                ),
+              onSendBlockToImageStudio: (id) =>
+                  openStoryArt(context, ref, id, widget.onOpenImageGeneration),
                 onAddLorebook:
                     ({
                       required name,
@@ -1208,8 +1222,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     controller.setWorldGroupDefaultBackdrop,
                 onImportLorebookAsNewPack: () =>
                     unawaited(_importLorebookAsNewPack()),
-                onCreateCodexFolder: (name) =>
-                    controller.createCodexFolder(name),
+              onCreateCodexFolder: (name) => controller.createCodexFolder(name),
                 onUpdateCodexFolder: (id, {name, collapsed}) => controller
                     .updateCodexFolder(id, name: name, collapsed: collapsed),
                 onDeleteCodexFolder: (id) {
@@ -1246,19 +1259,14 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                       personaId: personaId,
                       lorebookId: lorebookId,
                     ),
-                onResetStoryGroupExclusions:
-                    controller.resetStoryGroupExclusions,
+              onResetStoryGroupExclusions: controller.resetStoryGroupExclusions,
                 onUpdateLorebookGroup: controller.updateLorebookGroup,
                 onDeleteLorebookGroup: controller.deleteLorebookGroup,
                 onToggleStoryLoreGroup: controller.toggleStoryAttachedLoreGroup,
                 onMoveLorebook: (id, {storyId, groupId}) => controller
                     .moveLorebook(id, storyId: storyId, groupId: groupId),
-                onBatchMoveLorebooks: (ids, {storyId, groupId}) =>
-                    controller.batchMoveLorebooks(
-                      ids,
-                      storyId: storyId,
-                      groupId: groupId,
-                    ),
+              onBatchMoveLorebooks: (ids, {storyId, groupId}) => controller
+                  .batchMoveLorebooks(ids, storyId: storyId, groupId: groupId),
                 onImportLorebookScoped: ({storyId, groupId}) => unawaited(
                   _importLorebook(storyId: storyId, groupId: groupId),
                 ),
@@ -1271,11 +1279,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                   ref.read(textStudioSubPageProvider.notifier).state =
                       TextStudioSubPage.stories;
                 },
-                onUpdateStoryMemoryById: (storyId, memory) =>
-                    controller.updateStoryById(
-                      storyId,
-                      (s) => s.copyWith(memory: memory),
-                    ),
+              onUpdateStoryMemoryById: (storyId, memory) => controller
+                  .updateStoryById(storyId, (s) => s.copyWith(memory: memory)),
                 onUpdateStoryAuthorsNoteById: (storyId, note) =>
                     controller.updateStoryById(
                       storyId,
@@ -1283,9 +1288,8 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     ),
                 onDismissError: controller.clearError,
                 onDismissGenerationError: controller.clearGenerationError,
-                onRefreshSuggestions: () => unawaited(
-                  controller.refreshSuggestions(avoidCurrent: true),
-                ),
+              onRefreshSuggestions: () =>
+                  unawaited(controller.refreshSuggestions(avoidCurrent: true)),
                 onRefreshSuggestionsForMode: (mode) => unawaited(
                   controller.refreshSuggestions(
                     avoidCurrent: true,
@@ -1347,10 +1351,11 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     controller.patchBoardCardState(cardId, patch),
                 onRollbackBoardScene: (cardId) =>
                     controller.rollbackBoardSceneHtml(cardId),
-                onSendSceneAction: (text, mode) => unawaited(
-                  controller.submitActionFromScene(text, mode: mode),
-                ),
-                onOpenSceneForge: (card) {
+              onSendSceneAction: (text, mode) =>
+                  unawaited(controller.submitActionFromScene(text, mode: mode)),
+              onOpenSceneForge: widget.rehearsal
+                  ? null
+                  : (card) {
                   final currentStory = ref
                       .read(textStudioControllerProvider)
                       .activeStory;
@@ -1361,7 +1366,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     cardId: card.id,
                     cardTitle: card.title,
                   );
-                  final currentTarget = ref.read(textSceneForgeTargetProvider);
+                      final currentTarget = ref.read(
+                        textSceneForgeTargetProvider,
+                      );
                   final bool persistedOpen = ref.read(
                     textAgentDockExpandedProvider,
                   );
@@ -1386,7 +1393,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     );
                   }
                 },
-                onOpenBoardAgent: ({focusCard}) {
+              onOpenBoardAgent: widget.rehearsal
+                  ? null
+                  : ({focusCard}) {
                   final currentStory = ref
                       .read(textStudioControllerProvider)
                       .activeStory;
@@ -1397,7 +1406,9 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     cardId: focusCard?.id,
                     cardTitle: focusCard?.title,
                   );
-                  final currentTarget = ref.read(textSceneForgeTargetProvider);
+                      final currentTarget = ref.read(
+                        textSceneForgeTargetProvider,
+                      );
                   final bool persistedOpen = ref.read(
                     textAgentDockExpandedProvider,
                   );
@@ -1537,10 +1548,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     return true;
                   },
                 ),
-                orbit: orbitActions(
-                  context,
-                  () => ref.read(workLibraryProvider),
-                ),
+              orbit: orbitActions(context, () => ref.read(workLibraryProvider)),
                 branchGame: (ctx, story) => openBranchGame(ctx, ref, story),
                 worldline: (
                   viewing: controller.viewWorldline,
@@ -1579,8 +1587,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                 onDeletePersona: controller.deletePersona,
                 onSetDefaultPersona: controller.setDefaultPersona,
                 onBindStoryPersona: controller.bindStoryPersona,
-                onToggleStoryMountedPersona:
-                    controller.toggleStoryMountedPersona,
+              onToggleStoryMountedPersona: controller.toggleStoryMountedPersona,
                 onImportPersonaAvatar: _pickAndImportPersonaAvatar,
                 onImportPersonaStageImage:
                     (personaId, {required suggestedSlug, required layered}) =>
@@ -1616,10 +1623,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     unawaited(_importSillyTavernPreset()),
                 onExportWorldInfoScoped:
                     ({required filePrefix, required entries}) => unawaited(
-                      _exportWorldInfo(
-                        filePrefix: filePrefix,
-                        entries: entries,
-                      ),
+                    _exportWorldInfo(filePrefix: filePrefix, entries: entries),
                     ),
                 onUpsertRegexRule: controller.upsertRegexRule,
                 onToggleRegexRule: controller.toggleRegexRule,
@@ -1635,16 +1639,26 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                   controller.executePendingRollCheck(precomputedResult: result),
                 ),
                 onDismissRollCheck: controller.dismissPendingRollCheck,
-                onToggleStageDeckItem: (tabId, itemId) => controller
-                    .toggleStageDeckItem(tabId: tabId, itemId: itemId),
+              onToggleStageDeckItem: (tabId, itemId) =>
+                  controller.toggleStageDeckItem(tabId: tabId, itemId: itemId),
                 onUnstageDeckItem: (tabId, itemId) =>
                     controller.unstageDeckItem(tabId: tabId, itemId: itemId),
                 onDiscardDeckItem: (tabId, itemId) =>
                     controller.discardDeckItem(tabId: tabId, itemId: itemId),
-                onUndoDiscardDeckItem: (tabId, itemId) => controller
-                    .undoDiscardDeckItem(tabId: tabId, itemId: itemId),
-                onStageAudioCue: controller.handleStageAudioCue,
+              onUndoDiscardDeckItem: (tabId, itemId) =>
+                  controller.undoDiscardDeckItem(tabId: tabId, itemId: itemId),
+              onStageAudioCue: (id, op, {required isReplay}) {
+                // A cue at offset zero can fire from didUpdateWidget.
+                scheduleMicrotask(() {
+                  if (mounted &&
+                      ref.read(textStudioControllerProvider).activeStoryId ==
+                          state.activeStoryId) {
+                    controller.handleStageAudioCue(id, op, isReplay: isReplay);
+                  }
+                });
+              },
                 onBeginBlockReplay: controller.beginBlockReplay,
+              takeOpeningReplay: controller.takeRpOpening,
                 onSoundscapeSetMuted: controller.setSoundscapeMuted,
                 onSoundscapeSetBgmVolume: controller.setSoundscapeBgmVolume,
                 onSoundscapeSetAmbVolume: controller.setSoundscapeAmbVolume,
@@ -1812,9 +1826,7 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                       if (isGeneral) {
                         unawaited(controller.deleteGeneralAudio(audioId));
                       } else if (groupId != null && groupId.isNotEmpty) {
-                        unawaited(
-                          controller.deleteWorldAudio(groupId, audioId),
-                        );
+                      unawaited(controller.deleteWorldAudio(groupId, audioId));
                       } else {
                         unawaited(
                           controller.deleteStoryCustomAudio(
@@ -1857,7 +1869,15 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     }
                   }),
                 ),
-                onStageVisualCue: controller.handleStageVisualCue,
+              onStageVisualCue: (id, op, {required isReplay}) {
+                scheduleMicrotask(() {
+                  if (mounted &&
+                      ref.read(textStudioControllerProvider).activeStoryId ==
+                          state.activeStoryId) {
+                    controller.handleStageVisualCue(id, op, isReplay: isReplay);
+                  }
+                });
+              },
                 onInspectVisualTimeline: controller.inspectVisualTimeline,
                 onResumeLiveVisualStage: controller.resumeLiveVisualStage,
                 onUpsertStageEntity: controller.upsertStageEntity,
@@ -1881,20 +1901,37 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                     unawaited(controller.deleteStageBackdrop(backdropId)),
                 onPreviewStageVisual: controller.previewStageVisualOp,
                 onClearStageVisual: controller.clearStageVisual,
-                onOpenGames: () =>
-                    ref.read(textStudioSubPageProvider.notifier).state =
+              onOpenGames: widget.rehearsal
+                  ? null
+                  : () => ref.read(textStudioSubPageProvider.notifier).state =
                         TextStudioSubPage.games,
-                onOpenWorkshop: () =>
-                    ref.read(textStudioSubPageProvider.notifier).state =
-                        TextStudioSubPage.workshop,
+              onOpenWorkshop: widget.rehearsal
+                  ? null
+                  : () {
+                      final origin = activeStory?.timeline.origin;
+                      if (activeStory?.stageRp == true && origin != null) {
+                        final work = ref
+                            .read(workLibraryProvider)
+                            .list(WorkKind.adventure, includeHidden: true)
+                            .where((w) => w.id == origin.work)
+                            .firstOrNull;
+                        if (work != null) {
+                          ref.read(gameProjectIdProvider.notifier).state =
+                              'rp:${work.source.project}';
+                        }
+                      }
+                      ref.read(textStudioSubPageProvider.notifier).state =
+                          TextStudioSubPage.workshop;
+                    },
                 onSwitchToWritingPi: () => unawaited(
                   ref
                       .read(writingStudioControllerProvider.notifier)
                       .setEngineMode(WritingEngineMode.pi),
                 ),
               ),
-            ),
     );
+    if (widget.rehearsal) return body;
+    final dock = TextAgentDockHost(overlayHandle: isWritingPi, child: body);
     if (subPage == TextStudioSubPage.lorebook) {
       final l = context.l10n;
       return window(

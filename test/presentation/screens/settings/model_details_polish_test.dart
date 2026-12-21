@@ -7,6 +7,8 @@ import 'package:nai_launcher/presentation/prompt_assistant/models/prompt_assista
 import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import 'package:nai_launcher/presentation/prompt_assistant/services/model_catalog_repository.dart';
 import 'package:nai_launcher/presentation/screens/settings/widgets/model_compact_dropdown.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
 import 'model_management_section_test.dart' as harness;
 import '../../../helpers/studio_capture_fonts.dart';
 
@@ -279,13 +281,18 @@ void main() {
       }
       await tester.tap(field);
       await tester.pump();
-      final menuItem = find.byType(PopupMenuItem<String>).first;
+      final menuItem = find
+          .descendant(
+            of: find.byType(UiMenu),
+            matching: find.byType(UiPressable),
+          )
+          .first;
       expect(menuItem, findsOneWidget);
       expect(tester.getRect(menuItem).top, greaterThanOrEqualTo(bottom));
       await harness.capture(tester, 'details-thinking-menu');
       await tester.tap(find.text('low').last);
-      await tester.pump();
-      expect(find.byType(PopupMenuItem<String>), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.byType(UiMenu), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

@@ -771,9 +771,31 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     return '';
   }
 
+  Future<void> retryNow(int waitId) async {
+    final rt = _runtime;
+    final progress = rt?.retryProgress;
+    if (rt == null || !rt.running || progress?.waitId != waitId) {
+      return;
+    }
+    rt.retryProgress = (
+      attempt: progress!.attempt,
+      limit: progress.limit,
+      waitId: null,
+    );
+    rt.uiRevision++;
+    _notifyNow();
+    await rt.client?.retryNow(waitId);
+  }
+
   Future<bool> stop() async {
-    final client = _runtime?.client;
+    final rt = _runtime;
+    final client = rt?.client;
     if (client == null || client.isClosed) return false;
+    if (rt?.retryProgress != null) {
+      rt!.retryProgress = null;
+      rt.uiRevision++;
+      _notifyNow();
+    }
     try {
       await client.abort();
       return true;
@@ -1005,6 +1027,7 @@ class TextSceneForgeSessionController extends ChangeNotifier {
     }
     final event = envelope['event'] as Map?;
     if (event != null) {
+      rt.recordRetryEvent(event);
       final type = event['type'];
       if (type == 'message_start' && event['message'] is Map) {
         final msg = Map<String, dynamic>.from(event['message'] as Map);

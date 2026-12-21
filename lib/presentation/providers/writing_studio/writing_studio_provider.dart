@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/pi_host_client.dart';
+import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/creation_statistics.dart';
 import '../../../data/models/writing_studio/writing_studio_models.dart';
@@ -57,6 +58,7 @@ class WritingStudioState {
     this.lastUndoFile,
     this.writerTurns = const [],
     this.writerRunning = false,
+    this.writerRetryProgress,
     this.writerContextTokens = 0,
     this.writerContextWindow = 0,
     this.archivistBusy = false,
@@ -96,6 +98,7 @@ class WritingStudioState {
   final WritingFileUndo? lastUndoFile;
   final List<WritingChatTurn> writerTurns;
   final bool writerRunning;
+  final ({int attempt, int limit, int? waitId})? writerRetryProgress;
   final int writerContextTokens;
   final int writerContextWindow;
   final bool archivistBusy;
@@ -168,6 +171,8 @@ class WritingStudioState {
     bool clearUndo = false,
     List<WritingChatTurn>? writerTurns,
     bool? writerRunning,
+    ({int attempt, int limit, int? waitId})? writerRetryProgress,
+    bool clearWriterRetryProgress = false,
     int? writerContextTokens,
     int? writerContextWindow,
     bool? archivistBusy,
@@ -234,6 +239,9 @@ class WritingStudioState {
     lastUndoFile: clearUndo ? null : (lastUndoFile ?? this.lastUndoFile),
     writerTurns: writerTurns ?? this.writerTurns,
     writerRunning: writerRunning ?? this.writerRunning,
+    writerRetryProgress: clearWriterRetryProgress || writerRunning == false
+        ? null
+        : (writerRetryProgress ?? this.writerRetryProgress),
     writerContextTokens: writerContextTokens ?? this.writerContextTokens,
     writerContextWindow: writerContextWindow ?? this.writerContextWindow,
     archivistBusy: archivistBusy ?? this.archivistBusy,
@@ -1481,6 +1489,7 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
     state = state.copyWith(
       stageMode: WritingStageMode.writer,
       writerRunning: true,
+      clearWriterRetryProgress: true,
       writerTurns: sending
           ? [
               ...oldTurns,
@@ -1653,19 +1662,65 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         final ev = envelope['event'];
         if (ev is! Map) return;
         switch (ev['type']) {
+          case 'auto_retry_start':
+            final progress = (
+              attempt: ev['attempt'] as int? ?? 0,
+              limit: ev['maxAttempts'] as int? ?? 0,
+              waitId: ev['retryId'] as int?,
+            );
+            state = state.copyWith(writerRetryProgress: progress);
+            AppLogger.w(
+              'Agent retry attempt=${progress.attempt} limit=${progress.limit} '
+                  'delayMs=${ev['delayMs'] as int?}',
+              'NETWORK',
+            );
+          case 'retry_wait_end':
+            final p = state.writerRetryProgress;
+            if (p != null && p.waitId == ev['retryId']) {
+              state = state.copyWith(
+                writerRetryProgress: (
+                  attempt: p.attempt,
+                  limit: p.limit,
+                  waitId: null,
+                ),
+              );
+            }
+          case 'auto_retry_end':
+            state = state.copyWith(clearWriterRetryProgress: true);
+            AppLogger.w(
+              'Agent retry finished attempt=${ev['attempt'] as int?} '
+                  'success=${ev['success'] == true}',
+              'NETWORK',
+            );
+          case 'agent_settled':
+            if (state.writerRetryProgress != null) {
+              state = state.copyWith(clearWriterRetryProgress: true);
+            }
           case 'message_update':
             final deltaObj = ev['assistantMessageEvent'];
             if (deltaObj is! Map) return;
             final dt = deltaObj['type'];
             final delta = (deltaObj['delta'] as String?) ?? '';
             if (dt == 'thinking_delta' && delta.isNotEmpty) {
+              if (state.writerRetryProgress != null) {
+                state = state.copyWith(clearWriterRetryProgress: true);
+              }
               thinkBuf.write(delta);
               pushTurnUpdate();
             } else if (dt == 'text_delta' && delta.isNotEmpty) {
+              if (state.writerRetryProgress != null) {
+                state = state.copyWith(clearWriterRetryProgress: true);
+              }
               textBuf.write(delta);
               pushTurnUpdate();
+            } else if (dt == 'toolcall_delta' &&
+                state.writerRetryProgress != null) {
+              state = state.copyWith(clearWriterRetryProgress: true);
             }
           case 'tool_execution_start':
+            if (state.writerRetryProgress != null) {
+              state = state.copyWith(clearWriterRetryProgress: true);
+            }
             final name = ev['toolName'] as String;
             final id = ev['toolCallId'] as String;
             final step = WritingToolStep.start(
@@ -1842,6 +1897,27 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         _activeWriterCancel = null;
       }
     }
+  }
+
+  Future<void> retryWriterNow(int waitId) async {
+    final progress = state.writerRetryProgress;
+    final client = _activeWriterClient;
+    if (!state.writerRunning ||
+        progress?.waitId != waitId ||
+        client == null ||
+        client.isClosed) {
+      return;
+    }
+    state = state.copyWith(
+      writerRetryProgress: (
+        attempt: progress!.attempt,
+        limit: progress.limit,
+        waitId: null,
+      ),
+    );
+    try {
+      await client.retryNow(waitId);
+    } catch (_) {}
   }
 
   Future<void> stopWriter() async {

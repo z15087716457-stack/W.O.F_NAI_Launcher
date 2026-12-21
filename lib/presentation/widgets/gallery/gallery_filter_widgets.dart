@@ -1,4 +1,6 @@
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
+import '../../ui/kit/ui_anchored_menu.dart';
+import '../../ui/kit/ui_menu.dart';
 import '../common/studio_icons.dart';
 import 'gallery_nai_versions.dart';
 
@@ -271,38 +273,41 @@ class _VariantMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return PopupMenuButton<String>(
+    return UiAnchoredMenu(
       key: ValueKey('gallery-version-variant-$version'),
-      tooltip: 'Full / Curated',
-      position: PopupMenuPosition.under,
+      width: 148,
+      monochrome: true,
       offset: const Offset(0, 6),
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 112, maxWidth: 240),
-      menuPadding: const EdgeInsets.symmetric(vertical: 4),
-      onSelected: (value) => onSelected(value == 'all' ? null : value),
-      itemBuilder: (context) => [
-        GalleryChoiceMenuItem(
-          value: 'all',
-          selected: active == null,
+      items: [
+        UiMenuItem(
           label: allLabel,
+          checked: active == null,
+          onTap: () => onSelected(null),
         ),
-        GalleryChoiceMenuItem(
-          value: 'F',
-          selected: active == 'F',
+        UiMenuItem(
           label: 'Full',
+          checked: active == 'F',
+          onTap: () => onSelected('F'),
         ),
-        GalleryChoiceMenuItem(
-          value: 'C',
-          selected: active == 'C',
+        UiMenuItem(
           label: 'Curated',
+          checked: active == 'C',
+          onTap: () => onSelected('C'),
         ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Icon(
-          StudioIcons.galleryChevronDown,
-          size: 15,
-          color: colors.onSurfaceVariant,
+      trigger: (open) => Tooltip(
+        message: 'Full / Curated',
+        child: InkWell(
+          onTap: open,
+          borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Icon(
+              StudioIcons.galleryChevronDown,
+              size: 15,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
         ),
       ),
     );

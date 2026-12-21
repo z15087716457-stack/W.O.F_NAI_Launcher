@@ -9,6 +9,213 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get stageRpVignette => '暗角';
+
+  @override
+  String get stageRpMist => '薄雾';
+
+  @override
+  String get stageRpEmbers => '余烬';
+
+  @override
+  String get stageRpRain => '下雨';
+
+  @override
+  String get stageRpSnow => '飘雪';
+
+  @override
+  String get stageRpStatic => '信号杂波';
+
+  @override
+  String get stageRpLean => '前倾';
+
+  @override
+  String get stageRpTurn => '转身';
+
+  @override
+  String get stageRpAlert => '警觉';
+
+  @override
+  String get stageRpMotion => '肢体动作';
+
+  @override
+  String get stageRpAdopt => '采纳到草稿';
+
+  @override
+  String get stageRpAssist => '请组件维护协助';
+
+  @override
+  String get stageRpReview => '只会将确认的卡片添加到当前草稿，试演进度不会带入。';
+
+  @override
+  String get stageRpPreviewFull => '全屏预览开场';
+
+  @override
+  String get stageRpNew => '新建 RP';
+
+  @override
+  String get stageRpName => '未命名的故事';
+
+  @override
+  String get stageRpProject => '作品信息';
+
+  @override
+  String get stageRpLegacy => '旧版工程';
+
+  @override
+  String get stageRpBack => '回到舞台';
+
+  @override
+  String get stageRpScene => '舞台与声音';
+
+  @override
+  String get stageRpCast => '人物与世界';
+
+  @override
+  String get stageRpPanels => '侧栏与交互';
+
+  @override
+  String get stageRpLine => '台词与旁白';
+
+  @override
+  String get stageRpStart => '写下故事的第一句…';
+
+  @override
+  String get stageRpNarrator => '旁白';
+
+  @override
+  String get stageRpNext => '下一句';
+
+  @override
+  String get stageRpAdd => '添加一句';
+
+  @override
+  String get stageRpReplay => '从这里重演';
+
+  @override
+  String get stageRpDefault => '设为默认开场';
+
+  @override
+  String get stageRpRemove => '删除这一句及其演出？';
+
+  @override
+  String get stageRpReady => '先写好每个开场的第一句话，并为作品命名。';
+
+  @override
+  String get stageRpConflict => '草稿已有新修改。请另存副本。';
+
+  @override
+  String get stageRpCopy => '另存副本';
+
+  @override
+  String get stageRpGuidance => '给主持人的秘密与提示';
+
+  @override
+  String get stageRpNotes => '创作笔记 · 仅草稿';
+
+  @override
+  String get stageRpPlayer => '玩家身份';
+
+  @override
+  String get stageRpWorld => '世界设定';
+
+  @override
+  String get stageRpProfile => '人物设定与关系';
+
+  @override
+  String get stageRpCastOnly => '只做动作，不说话';
+
+  @override
+  String get stageRpSet => '站位';
+
+  @override
+  String get stageRpFx => '氛围';
+
+  @override
+  String get stageRpLevel => '音量';
+
+  @override
+  String get stageRpFile => '导入声音';
+
+  @override
+  String get stageRpImport => '从已有冒险选取';
+
+  @override
+  String get stageRpLibrary => '从素材库选取';
+
+  @override
+  String get stageRpMissing => '找不到素材或引用';
+
+  @override
+  String get stageRpTry => '试演中 · 进度独立';
+
+  @override
+  String get stageRpTalk => '与 AI 试演';
+
+  @override
+  String get stageRpModel => '发送后将使用所选模型，按实际用量计费。';
+
+  @override
+  String get stageRpTest => '预览开场';
+
+  @override
+  String get stageRpReset => '重新试演';
+
+  @override
+  String get stageRpAllow => '允许主持人更新';
+
+  @override
+  String get stageRpAction => '行动与随身物品';
+
+  @override
+  String get stageRpDeck => '交互盒';
+
+  @override
+  String get stageRpSceneCard => '交互微场景';
+
+  @override
+  String get stageRpSceneState => '初始数据 · JSON';
+
+  @override
+  String get stageRpKeys => '逗号分隔关键词';
+
+  @override
+  String get stageRpEquipment => '使用时的行动';
+
+  @override
+  String get stageRpEdit => '编辑这一句';
+
+  @override
+  String get stageRpStay => '沿用上一句';
+
+  @override
+  String get stageRpPick => '选中后复制到本作，原件不变。';
+
+  @override
+  String get stageRpDelete => '从本作中移除并清除对应演出？';
+
+  @override
+  String get stageRpMove => '姿态';
+
+  @override
+  String get stageRpIntro => '开场与台词';
+
+  @override
+  String get stageRpStartNew => '新开一局';
+
+  @override
+  String get stageRpCardHelp => '初始内容随作品保存，局内变化只属于这次游玩。';
+
+  @override
+  String get stageRpEmpty => '选择角色或添加背景，布置第一幕';
+
+  @override
+  String get stageRpSource => '从开场模板创建';
+
+  @override
+  String get stageRpCloseTools => '收起编辑工具';
+
+  @override
   String get styleLabAuto => '自动';
 
   @override
@@ -422,9 +629,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gwAddMd => '新建 Markdown';
-
-  @override
-  String get gwMemo => '存档备注';
 
   @override
   String get gwEmptyEditor => '空白制作页';
@@ -3529,6 +3733,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gwSaves => '存档';
+
+  @override
+  String get gwMemo => '存档备注';
 
   @override
   String get wlBooks => '私人书架';
@@ -26017,11 +26224,292 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tips_story_45 => '打开瓶盖，浪声停了三秒。';
+
+  @override
+  String get rpDesignerBuildTitle => '编写完整可玩 RP 剧本';
+
+  @override
+  String get rpDesignerBuildHint => '统筹世界观、人物、开场台词、世界书与面板';
+
+  @override
+  String get rpDesignerBuildAsk =>
+      '请先读取当前 RP 草稿，再和我一起设计并编写一份完整可玩的 RP 剧本（包含世界观、玩家身份、主要人物与档案、开场演出对白、世界书、侧栏面板与交互盒）。';
+
+  @override
+  String get rpDesignerOpeningTitle => '扩写开场与舞台演出';
+
+  @override
+  String get rpDesignerOpeningHint => '打磨对白节奏、场景切换与声画调度';
+
+  @override
+  String get rpDesignerOpeningAsk =>
+      '请先读取当前草稿的开场与角色列表，帮我扩写或润色开场台词与旁白，并按现有素材合理安排背景、立绘与音效调度。';
+
+  @override
+  String get rpDesignerCastLoreTitle => '完善人物与世界书';
+
+  @override
+  String get rpDesignerCastLoreHint => '补全角色关系、主持人秘密提示与触发词条';
+
+  @override
+  String get rpDesignerCastLoreAsk =>
+      '请先读取当前作品的人物与世界设定，帮我完善人物档案、给主持人的秘密与导演提示，并补充关键世界书词条。';
+
+  @override
+  String get rpDesignerPanelDeckTitle => '设计侧栏面板与交互盒';
+
+  @override
+  String get rpDesignerPanelDeckHint => '创建状态卡、交互微场景与初始随身物品';
+
+  @override
+  String get rpDesignerPanelDeckAsk =>
+      '请先读取当前作品题材与设定，帮我设计贴合氛围的初始侧栏面板（数据卡或交互微场景）以及玩家随身物品与行动盒。';
+
+  @override
+  String get textStudio_traceSearching => '正在检索';
+
+  @override
+  String get textStudio_traceRunningTool => '正在执行工具';
+
+  @override
+  String get textStudio_traceBoard => '正在布置面板';
+
+  @override
+  String get textStudio_traceLore => '正在更新世界书';
+
+  @override
+  String get textStudio_traceStage => '正在调度舞台';
+
+  @override
+  String get textStudio_traceSchedule => '正在排定事件';
+
+  @override
+  String get textStudio_traceBackstage => '幕后准备';
+
+  @override
+  String textStudio_traceStepsCount(int count) {
+    return '$count 步';
+  }
+
+  @override
+  String get textStudio_traceThinkingSummary => '思考过程';
+
+  @override
+  String textStudio_traceFailedBadge(int count) {
+    return '含 $count 条失败';
+  }
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
 class AppLocalizationsZhTw extends AppLocalizationsZh {
   AppLocalizationsZhTw() : super('zh_TW');
+
+  @override
+  String get stageRpVignette => '暗角';
+
+  @override
+  String get stageRpMist => '薄霧';
+
+  @override
+  String get stageRpEmbers => '餘燼';
+
+  @override
+  String get stageRpRain => '下雨';
+
+  @override
+  String get stageRpSnow => '飄雪';
+
+  @override
+  String get stageRpStatic => '訊號雜波';
+
+  @override
+  String get stageRpLean => '前傾';
+
+  @override
+  String get stageRpTurn => '轉身';
+
+  @override
+  String get stageRpAlert => '警覺';
+
+  @override
+  String get stageRpMotion => '肢體動作';
+
+  @override
+  String get stageRpAdopt => '採納到草稿';
+
+  @override
+  String get stageRpAssist => '請元件維護協助';
+
+  @override
+  String get stageRpReview => '只會將確認的卡片新增到當前草稿，試演進度不會帶入。';
+
+  @override
+  String get stageRpPreviewFull => '全屏預覽開場';
+
+  @override
+  String get stageRpNew => '新增 RP';
+
+  @override
+  String get stageRpName => '未命名的故事';
+
+  @override
+  String get stageRpProject => '作品資訊';
+
+  @override
+  String get stageRpLegacy => '舊版工程';
+
+  @override
+  String get stageRpBack => '回到舞臺';
+
+  @override
+  String get stageRpScene => '舞臺與聲音';
+
+  @override
+  String get stageRpCast => '人物與世界';
+
+  @override
+  String get stageRpPanels => '側欄與互動';
+
+  @override
+  String get stageRpLine => '臺詞與旁白';
+
+  @override
+  String get stageRpStart => '寫下故事的第一句…';
+
+  @override
+  String get stageRpNarrator => '旁白';
+
+  @override
+  String get stageRpNext => '下一句';
+
+  @override
+  String get stageRpAdd => '新增一句';
+
+  @override
+  String get stageRpReplay => '從這裡重演';
+
+  @override
+  String get stageRpDefault => '設為預設開場';
+
+  @override
+  String get stageRpRemove => '刪除這一句及其演出？';
+
+  @override
+  String get stageRpReady => '先寫好每個開場的第一句話，併為作品命名。';
+
+  @override
+  String get stageRpConflict => '草稿已有新修改。請另存副本。';
+
+  @override
+  String get stageRpCopy => '另存副本';
+
+  @override
+  String get stageRpGuidance => '給主持人的秘密與提示';
+
+  @override
+  String get stageRpNotes => '創作筆記 · 僅草稿';
+
+  @override
+  String get stageRpPlayer => '玩家身份';
+
+  @override
+  String get stageRpWorld => '世界設定';
+
+  @override
+  String get stageRpProfile => '人物設定與關係';
+
+  @override
+  String get stageRpCastOnly => '只做動作，不說話';
+
+  @override
+  String get stageRpSet => '站位';
+
+  @override
+  String get stageRpFx => '氛圍';
+
+  @override
+  String get stageRpLevel => '音量';
+
+  @override
+  String get stageRpFile => '匯入聲音';
+
+  @override
+  String get stageRpImport => '從已有冒險選取';
+
+  @override
+  String get stageRpLibrary => '從素材庫選取';
+
+  @override
+  String get stageRpMissing => '找不到素材或引用';
+
+  @override
+  String get stageRpTry => '試演中 · 進度獨立';
+
+  @override
+  String get stageRpTalk => '與 AI 試演';
+
+  @override
+  String get stageRpModel => '傳送後將使用所選模型，按實際用量計費。';
+
+  @override
+  String get stageRpTest => '預覽開場';
+
+  @override
+  String get stageRpReset => '重新試演';
+
+  @override
+  String get stageRpAllow => '允許主持人更新';
+
+  @override
+  String get stageRpAction => '行動與隨身物品';
+
+  @override
+  String get stageRpDeck => '互動盒';
+
+  @override
+  String get stageRpSceneCard => '互動微場景';
+
+  @override
+  String get stageRpSceneState => '初始資料 · JSON';
+
+  @override
+  String get stageRpKeys => '逗號分隔關鍵詞';
+
+  @override
+  String get stageRpEquipment => '使用時的行動';
+
+  @override
+  String get stageRpEdit => '編輯這一句';
+
+  @override
+  String get stageRpStay => '沿用上一句';
+
+  @override
+  String get stageRpPick => '選中後複製到本作，原件不變。';
+
+  @override
+  String get stageRpDelete => '從本作中移除並清除對應演出？';
+
+  @override
+  String get stageRpMove => '姿態';
+
+  @override
+  String get stageRpIntro => '開場與臺詞';
+
+  @override
+  String get stageRpStartNew => '新開一局';
+
+  @override
+  String get stageRpCardHelp => '初始內容隨作品儲存，局內變化只屬於這次遊玩。';
+
+  @override
+  String get stageRpEmpty => '選擇角色或新增背景，佈置第一幕';
+
+  @override
+  String get stageRpSource => '從開場範本建立';
+
+  @override
+  String get stageRpCloseTools => '收起編輯工具';
 
   @override
   String get styleLabAuto => '自動';
@@ -26437,9 +26925,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get gwAddMd => '新增 Markdown';
-
-  @override
-  String get gwMemo => '存檔備註';
 
   @override
   String get gwEmptyEditor => '空白製作頁';
@@ -29544,6 +30029,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get gwSaves => '存檔';
+
+  @override
+  String get gwMemo => '存檔備註';
 
   @override
   String get wlBooks => '私人書架';
@@ -52032,4 +52520,78 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get tips_story_45 => '開啟瓶蓋，浪聲停了三秒。';
+
+  @override
+  String get rpDesignerBuildTitle => '編寫完整可玩 RP 劇本';
+
+  @override
+  String get rpDesignerBuildHint => '統籌世界觀、人物、開場臺詞、世界書與面板';
+
+  @override
+  String get rpDesignerBuildAsk =>
+      '請先讀取當前 RP 草稿，再和我一起設計並編寫一份完整可玩的 RP 劇本（包含世界觀、玩家身份、主要人物與檔案、開場演出對白、世界書、側欄面板與互動盒）。';
+
+  @override
+  String get rpDesignerOpeningTitle => '擴寫開場與舞臺演出';
+
+  @override
+  String get rpDesignerOpeningHint => '打磨對白節奏、場景切換與聲畫排程';
+
+  @override
+  String get rpDesignerOpeningAsk =>
+      '請先讀取當前草稿的開場與角色列表，幫我擴寫或潤色開場臺詞與旁白，並按現有素材合理安排背景、立繪與音效排程。';
+
+  @override
+  String get rpDesignerCastLoreTitle => '完善人物與世界書';
+
+  @override
+  String get rpDesignerCastLoreHint => '補全形色關係、主持人秘密提示與觸發詞條';
+
+  @override
+  String get rpDesignerCastLoreAsk =>
+      '請先讀取當前作品的人物與世界設定，幫我完善人物檔案、給主持人的秘密與導演提示，並補充關鍵世界書詞條。';
+
+  @override
+  String get rpDesignerPanelDeckTitle => '設計側欄面板與互動盒';
+
+  @override
+  String get rpDesignerPanelDeckHint => '建立狀態卡、互動微場景與初始隨身物品';
+
+  @override
+  String get rpDesignerPanelDeckAsk =>
+      '請先讀取當前作品題材與設定，幫我設計貼合氛圍的初始側欄面板（資料卡或互動微場景）以及玩家隨身物品與行動盒。';
+
+  @override
+  String get textStudio_traceSearching => '正在檢索';
+
+  @override
+  String get textStudio_traceRunningTool => '正在執行工具';
+
+  @override
+  String get textStudio_traceBoard => '正在佈置面板';
+
+  @override
+  String get textStudio_traceLore => '正在更新世界書';
+
+  @override
+  String get textStudio_traceStage => '正在排程舞臺';
+
+  @override
+  String get textStudio_traceSchedule => '正在排定事件';
+
+  @override
+  String get textStudio_traceBackstage => '幕後準備';
+
+  @override
+  String textStudio_traceStepsCount(int count) {
+    return '$count 步';
+  }
+
+  @override
+  String get textStudio_traceThinkingSummary => '思考過程';
+
+  @override
+  String textStudio_traceFailedBadge(int count) {
+    return '含 $count 條失敗';
+  }
 }

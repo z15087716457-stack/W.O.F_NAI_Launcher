@@ -195,20 +195,27 @@ extension _WritingWorkflow on _WritingStudioViewState {
   Future<void> _switchSafely(VoidCallback run) async {
     final l = context.l10n;
     if (widget.data.writerRunning) {
-      final confirm = await showDialog<bool>(
+      final confirm = await showStudioDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          content: Text(l.wsStopAsk),
+        builder: (ctx) => StudioDialogFrame(
+          title: l.wsSwitch,
+          glyph: UiGlyphs.alert,
+          width: 420,
+          closeTooltip: l.common_close,
+          body: Text(
+            l.wsStopAsk,
+            style: UiText.sans(13, color: ctx.ui.muted, height: 1.55),
+          ),
           actions: [
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: ctx.ui.muted),
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(l.common_cancel),
+            StudioDialogBtn(
+              label: l.common_cancel,
+              tone: StudioDialogBtnTone.ghost,
+              onPressed: () => Navigator.pop(ctx, false),
             ),
-            FilledButton(
-              style: _goldButton(ctx.ui),
+            StudioDialogBtn(
+              label: l.wsSwitch,
+              tone: StudioDialogBtnTone.primary,
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l.wsSwitch),
             ),
           ],
         ),

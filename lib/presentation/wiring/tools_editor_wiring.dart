@@ -327,33 +327,16 @@ extension _ToolsEditorSessionWiring on _ImageEditorScreenState {
     _state.requestUiUpdate();
   }
 
-  Future<void> _toolsMoreColors(Rect anchor) {
-    final overlay =
-        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
-    final local = Rect.fromPoints(
-      overlay.globalToLocal(anchor.topLeft),
-      overlay.globalToLocal(anchor.bottomRight),
-    );
-    return showMenu<void>(
-      context: context,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(local.left, local.bottom + 8, local.width, 0),
-        Offset.zero & overlay.size,
-      ),
-      items: [
-        PopupMenuItem<void>(
-          enabled: false,
-          child: SizedBox(
-            width: 240,
-            child: EditColorPicker(
-              color: _state.foregroundColor,
-              onChanged: _state.setForegroundColor,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Future<void> _toolsMoreColors(Rect anchor) => showStudioPopover<void>(
+    context: context,
+    position: Offset(anchor.left, anchor.bottom + 8),
+    width: 260,
+    padding: const EdgeInsets.all(10),
+    builder: (dialogContext, close) => EditColorPicker(
+      color: _state.foregroundColor,
+      onChanged: _state.setForegroundColor,
+    ),
+  );
 
   Future<void> _toolsApply(bool generate) async {
     if (_toolsApplying || !_canExportAndClose) return;

@@ -1,6 +1,7 @@
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../../core/utils/localization_extension.dart';
+import '../../../../ui/kit/ui_studio_controls.dart';
 import '../../core/editor_state.dart';
 
 /// Mask editing has its own controls. Ordinary painting presets and export
@@ -220,12 +221,14 @@ class InpaintToolSettings extends StatelessWidget {
                                 SizedBox(
                                   width: 22,
                                   height: 22,
-                                  child: Checkbox(
-                                    value: state.squareBrush,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    onChanged: (v) =>
-                                        state.setSquareBrush(v ?? false),
+                                  child: Center(
+                                    child: StudioCheckbox(
+                                      value: state.squareBrush,
+                                      size: 15,
+                                      hitSize: 20,
+                                      onChanged: (v) =>
+                                          state.setSquareBrush(v ?? false),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -467,11 +470,14 @@ class InpaintMaskAppearance extends StatelessWidget {
                 SizedBox(
                   width: 24,
                   height: 24,
-                  child: Checkbox(
-                    value: state.maskDisplayBorder,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    onChanged: (value) =>
-                        state.setMaskAppearance(border: value),
+                  child: Center(
+                    child: StudioCheckbox(
+                      value: state.maskDisplayBorder,
+                      size: 15,
+                      hitSize: 22,
+                      onChanged: (value) =>
+                          state.setMaskAppearance(border: value),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),

@@ -13,6 +13,7 @@ import '../../../data/providers/auth_provider.dart';
 import '../../../data/providers/guest_session_provider.dart';
 import '../../themes/studio_typography.dart';
 import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_context_menu.dart';
 import '../../ui/kit/ui_studio_dialog.dart';
 import '../../ui/kit/ui_text.dart';
 import '../../widgets/auth/account_avatar.dart';
@@ -465,22 +466,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     BuildContext anchor,
     SavedAccount account,
   ) async {
-    final box = anchor.findRenderObject();
-    final overlay = Overlay.of(anchor).context.findRenderObject();
-    if (box is! RenderBox || overlay is! RenderBox) return;
     final l10n = anchor.l10n;
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final position = RelativeRect.fromRect(
-      Rect.fromLTWH(topLeft.dx, topLeft.dy + box.size.height + 4, 0, 0),
-      Offset.zero & overlay.size,
-    );
-    final choice = await showMenu<String>(
+    final choice = await showStudioContextMenu<String>(
       context: anchor,
-      position: position,
+      position: studioAnchorFromContext(anchor, offset: const Offset(0, 4)),
+      width: 176,
       items: [
-        PopupMenuItem(value: 'pick', child: Text(l10n.settings_changeAvatar)),
+        StudioContextMenuItem(
+          value: 'pick',
+          label: l10n.settings_changeAvatar,
+        ),
         if (account.avatarPath != null)
-          PopupMenuItem(value: 'remove', child: Text(l10n.auth_removeAvatar)),
+          StudioContextMenuItem(
+            value: 'remove',
+            label: l10n.auth_removeAvatar,
+            danger: true,
+          ),
       ],
     );
     if (!mounted) return;

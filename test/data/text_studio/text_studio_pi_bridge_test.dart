@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/nai_agent/agent_tool.dart';
 import 'package:nai_launcher/data/datasources/remote/nai_text_generation_api_service.dart';
 import 'package:nai_launcher/data/models/game_project.dart';
+import 'package:nai_launcher/data/models/rp_project.dart';
+import 'package:nai_launcher/data/services/work_library_service.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
 import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
@@ -39,6 +41,7 @@ class _FakeTextStoryPiBridge implements TextStoryPiEngineBridge {
   final List<({String entryId, String summary})> updateCompactionCalls = [];
   int syncOptionsCount = 0;
   int abortCount = 0;
+  final List<(String storyId, int retryId)> retryNowCalls = [];
 
   int _turnSeq = 0;
   Future<TextStoryPiTurnResult> Function(
@@ -115,6 +118,11 @@ class _FakeTextStoryPiBridge implements TextStoryPiEngineBridge {
   @override
   Future<void> abort(String storyId) async {
     abortCount++;
+  }
+
+  @override
+  Future<void> retryNow(String storyId, int retryId) async {
+    retryNowCalls.add((storyId, retryId));
   }
 
   @override
@@ -608,6 +616,129 @@ void main() {
         await tmpDir.delete(recursive: true);
       }
     });
+
+    test(
+      'RP opening and independent routes survive interruption and reload',
+      () async {
+        final library = WorkLibraryService(Directory('${tmpDir.path}/library'));
+        addTearDown(library.close);
+        final doc = RpProject(title: '夜班')
+          ..guidance = '主持人秘密'
+          ..panels.add(
+            TextStoryBoardCard(
+              id: 'keys',
+              title: '线索簿',
+              kind: TextStoryBoardCardKind.list,
+              rpFields: const ['items'],
+              updatedAt: DateTime.now(),
+            ),
+          );
+        doc.openings.first.lines.first.text = '门锁了。';
+        final work = await library.publishRp(doc, library.saveRpDraft(doc, 0)!);
+        final prepared = await library.prepareRp(
+          library.rpEdition(work),
+          storage: storage,
+          origin: (work: work.id, edition: 1),
+          model: thirdPartyModel,
+        );
+        await controller.installRpSession(prepared.story, prepared.lore);
+        final first = prepared.story.blocks.first, id = prepared.story.id;
+        TextStory current() => controller.state.activeStory!;
+        expect(controller.takeRpOpening(first.id), isTrue);
+        expect(controller.takeRpOpening(first.id), isFalse);
+        expect(fakeBridge.turnCalls, isEmpty);
+        final pending = Completer<TextStoryPiTurnResult>();
+        final started = Completer<void>();
+        fakeBridge.onRunTurn = (_) async {
+          expect(controller.acceptsPanelChange(id), isTrue);
+          expect(controller.acceptsPanelChange('other'), isFalse);
+          controller.upsertBoardCard(
+            current().boardCards.first.copyWith(items: ['钥匙']),
+          );
+          started.complete();
+          return pending.future;
+        };
+        final sending = controller.submitAndGenerate(rawInput: '拿起钥匙');
+        await started.future.timeout(const Duration(seconds: 3));
+        final gmStory = fakeBridge.lastContext!;
+        final payload = TextStoryPiBridge.buildTurnUserPayload(
+          story: gmStory,
+          availableLorebooks: controller.state.lorebooks,
+          userInputText: fakeBridge.turnCalls.last.userInputText,
+          inputMode: TextComposerMode.doAction,
+          isOpeningSeed: true,
+        );
+        expect(gmStory.timeline.frames, isEmpty);
+        expect(gmStory.timeline.parked, isEmpty);
+        expect(payload, contains(doc.guidance));
+        expect(payload, contains('[Prepared panels]'));
+        expect(payload, contains('"keys":["items"]'));
+        expect(payload, isNot(contains(work.id)));
+        expect(current().boardCards.first.items, ['钥匙']);
+        final disk = (await storage.loadAll()).stories.firstWhere(
+          (v) => v.id == id,
+        );
+        expect(disk.boardCards.first.items, isEmpty);
+        controller.stopGeneration();
+        pending.complete(
+          const TextStoryPiTurnResult(
+            text: 'late',
+            assistantEntryId: 'late',
+            userEntryId: 'u0',
+          ),
+        );
+        await sending;
+        expect(controller.acceptsPanelChange(id), isFalse);
+        expect(current().boardCards.first.items, isEmpty);
+        expect(current().blocks.single.id, first.id);
+        fakeBridge.onRunTurn = (_) async {
+          controller.upsertBoardCard(
+            current().boardCards.first.copyWith(items: ['钥匙']),
+          );
+          return const TextStoryPiTurnResult(
+            text: '你拿到了钥匙。',
+            assistantEntryId: 'a-key',
+            userEntryId: 'u-key',
+            sessionFile: '/fake/keys.jsonl',
+          );
+        };
+        await controller.submitAndGenerate(rawInput: '拿起钥匙');
+        final keyPoint = current().blocks.last;
+        expect(keyPoint.activePiEntryId, 'a-key');
+        expect(await controller.continueWorldline(id, first), isTrue);
+        expect(current().boardCards.first.items, isEmpty);
+        expect(current().rpGuidance, doc.guidance);
+        fakeBridge.onRunTurn = null;
+        await controller.submitAndGenerate(rawInput: '反锁房门，翻窗离开。');
+        expect(fakeBridge.turnCalls.last.userInputText, contains('翻窗'));
+        final alternate = current().blocks.last;
+        expect(alternate.id, isNot(keyPoint.id));
+        final saved = (await storage.loadAll()).stories.firstWhere(
+          (v) => v.id == id,
+        );
+        expect(
+          saved.timeline
+              .restore(saved, keyPoint)!
+              .story
+              .boardCards
+              .single
+              .items,
+          ['钥匙'],
+        );
+        expect(
+          saved.timeline
+              .restore(saved, alternate)!
+              .story
+              .boardCards
+              .single
+              .items,
+          isEmpty,
+        );
+        expect(await controller.continueWorldline(id, keyPoint), isTrue);
+        expect(current().boardCards.first.items, ['钥匙']);
+        expect(current().timeline.origin, (work: work.id, edition: 1));
+      },
+    );
 
     test(
       'A09 user files survive retry but leave neither portable nor later inputs',

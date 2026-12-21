@@ -6,6 +6,8 @@ import '../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
 import '../../providers/nai_agent/nai_agent_chatgpt_provider.dart';
 import '../../router/app_router.dart';
+import '../../ui/kit/ui_anchored_menu.dart';
+import '../../ui/kit/ui_menu.dart';
 import '../common/app_toast.dart';
 
 // Shared by the legacy settings sections and the generation host. The sidebar
@@ -39,17 +41,11 @@ class NaiAgentModelPicker extends ConsumerWidget {
     final chatGptModel = c.settings.providerId == chatGptAgentProviderId
         ? chatGpt.models.where((m) => m.id == c.settings.modelId).firstOrNull
         : null;
-    return PopupMenuButton<(String, String)>(
-      tooltip: context.l10n.naiAgent_chooseModel,
-      constraints: const BoxConstraints(maxWidth: 410, maxHeight: 480),
-      onSelected: (choice) => agentUiAction(context, () async {
-        if (choice.$1 == '__settings__') {
-          context.go('${AppRoutes.settings}?section=models');
-          return;
-        }
-        await c.updateSettings({'providerId': choice.$1, 'modelId': choice.$2});
-      }),
-      itemBuilder: (_) => [
+    return UiAnchoredMenu(
+      width: 320,
+      maxHeight: 460,
+      monochrome: true,
+      items: [
         for (final p in config.providers.where((p) => p.enabled))
           for (final m in config.models.where(
             (m) =>
@@ -57,37 +53,58 @@ class NaiAgentModelPicker extends ConsumerWidget {
                 !m.isPlaceholder &&
                 m.supportsTools != false,
           ))
-            PopupMenuItem(
-              value: (p.id, m.name),
-              child: Text('${p.name} · ${m.displayName}'),
-            ),
-        for (final m in chatGpt.models)
-          PopupMenuItem(
-            value: (chatGptAgentProviderId, m.id),
-            child: Text('$chatGptAgentProviderName · ${m.name}'),
-          ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: ('__settings__', ''),
-          child: Text(context.l10n.ag_modelSettings),
-        ),
-      ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                chatGptModel?.name ??
-                    model?.displayName ??
-                    context.l10n.naiAgent_chooseModel,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
+            UiMenuItem(
+              label: '${p.name} · ${m.displayName}',
+              checked:
+                  p.id == c.settings.providerId && m.name == c.settings.modelId,
+              onTap: () => agentUiAction(
+                context,
+                () => c.updateSettings({'providerId': p.id, 'modelId': m.name}),
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down, size: 15),
-          ],
+        for (final m in chatGpt.models)
+          UiMenuItem(
+            label: '$chatGptAgentProviderName · ${m.name}',
+            checked:
+                c.settings.providerId == chatGptAgentProviderId &&
+                m.id == c.settings.modelId,
+            onTap: () => agentUiAction(
+              context,
+              () => c.updateSettings({
+                'providerId': chatGptAgentProviderId,
+                'modelId': m.id,
+              }),
+            ),
+          ),
+        UiMenuItem(
+          divider: true,
+          label: context.l10n.ag_modelSettings,
+          onTap: () => context.go('${AppRoutes.settings}?section=models'),
+        ),
+      ],
+      trigger: (open) => Tooltip(
+        message: context.l10n.naiAgent_chooseModel,
+        child: InkWell(
+          onTap: open,
+          borderRadius: BorderRadius.circular(5),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    chatGptModel?.name ??
+                        model?.displayName ??
+                        context.l10n.naiAgent_chooseModel,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                const Icon(Icons.keyboard_arrow_down, size: 15),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -377,6 +377,7 @@ class WritingArchivistSessionController extends ChangeNotifier {
     final tgt = _target;
     if (rt == null || tgt == null || rt.running || rt.starting) return false;
     rt.compacting = true;
+    rt.retryProgress = null;
     rt.uiRevision++;
     _notifyNow();
     try {
@@ -393,6 +394,7 @@ class WritingArchivistSessionController extends ChangeNotifier {
     } finally {
       if (!_disposed && identical(_runtime, rt)) {
         rt.compacting = false;
+        rt.retryProgress = null;
         rt.uiRevision++;
         _notifyNow();
       }
@@ -495,6 +497,11 @@ class WritingArchivistSessionController extends ChangeNotifier {
           tgt,
           response['sessionFile'] as String?,
         );
+        final assistantErr = response['lastAssistantError'];
+        if (assistantErr is Map && assistantErr['errorMessage'] is String) {
+          final msg = (assistantErr['errorMessage'] as String).trim();
+          if (msg.isNotEmpty) rt.error = msg;
+        }
         return true;
       } catch (e) {
         if (!_disposed && identical(_runtime, rt)) {
@@ -544,6 +551,11 @@ class WritingArchivistSessionController extends ChangeNotifier {
           tgt,
           response['sessionFile'] as String?,
         );
+        final assistantErr = response['lastAssistantError'];
+        if (assistantErr is Map && assistantErr['errorMessage'] is String) {
+          final msg = (assistantErr['errorMessage'] as String).trim();
+          if (msg.isNotEmpty) rt.error = msg;
+        }
         if (response['resumed'] == true) return true;
         fallbackReason = response['reason'] as String?;
         return false;
@@ -617,9 +629,33 @@ class WritingArchivistSessionController extends ChangeNotifier {
     return '';
   }
 
+  Future<void> retryNow(int waitId) async {
+    final rt = _runtime;
+    final progress = rt?.retryProgress;
+    if (rt == null ||
+        (!rt.running && !rt.compacting) ||
+        progress?.waitId != waitId) {
+      return;
+    }
+    rt.retryProgress = (
+      attempt: progress!.attempt,
+      limit: progress.limit,
+      waitId: null,
+    );
+    rt.uiRevision++;
+    _notifyNow();
+    await rt.client?.retryNow(waitId);
+  }
+
   Future<bool> stop() async {
-    final client = _runtime?.client;
+    final rt = _runtime;
+    final client = rt?.client;
     if (client == null || client.isClosed) return false;
+    if (rt?.retryProgress != null) {
+      rt!.retryProgress = null;
+      rt.uiRevision++;
+      _notifyNow();
+    }
     try {
       await client.abort();
       return true;
@@ -859,6 +895,7 @@ class WritingArchivistSessionController extends ChangeNotifier {
     }
     final event = envelope['event'] as Map?;
     if (event != null) {
+      rt.recordRetryEvent(event);
       final type = event['type'];
       if (type == 'message_start' && event['message'] is Map) {
         final msg = Map<String, dynamic>.from(event['message'] as Map);

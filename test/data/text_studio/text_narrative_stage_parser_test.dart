@@ -184,6 +184,44 @@ void main() {
       expect(instant.delayMs, 0);
     });
 
+    test('nextRevealStep coalesces contiguous newlines into a single step without crossing pauses', () {
+      final doc = TextNarrativeStageParser.parse('甲\n\n乙');
+      final step1 = TextNarrativeStageParser.nextRevealStep(
+        doc,
+        revealedRunes: 0,
+        consumedPauses: <int>{},
+        speed: TextRevealSpeed.normal,
+      )!;
+      expect(step1.nextVisibleRunes, 1); // '甲'
+      final step2 = TextNarrativeStageParser.nextRevealStep(
+        doc,
+        revealedRunes: 1,
+        consumedPauses: <int>{},
+        speed: TextRevealSpeed.normal,
+      )!;
+      // Skips "\n\n" and steps straight onto '乙' in one transition
+      expect(step2.nextVisibleRunes, doc.totalVisibleRunes);
+
+      // Does not swallow a <pause/> placed after newlines
+      final pausedDoc = TextNarrativeStageParser.parse(
+        '甲\n\n<pause ms="400"/>乙',
+      );
+      final p1 = TextNarrativeStageParser.nextRevealStep(
+        pausedDoc,
+        revealedRunes: 1,
+        consumedPauses: <int>{},
+        speed: TextRevealSpeed.normal,
+      )!;
+      expect(p1.nextVisibleRunes, 3); // stops right before <pause/>
+      final p2 = TextNarrativeStageParser.nextRevealStep(
+        pausedDoc,
+        revealedRunes: 3,
+        consumedPauses: <int>{},
+        speed: TextRevealSpeed.normal,
+      )!;
+      expect(p2.isPause, isTrue);
+    });
+
     test('TextReadingPrefs roundtrips textRevealSpeed and enableStageFx', () {
       const prefs = TextReadingPrefs(
         textRevealSpeed: TextRevealSpeed.slow,

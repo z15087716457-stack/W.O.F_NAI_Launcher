@@ -12,6 +12,7 @@ import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
 import '../../providers/settings_navigation_provider.dart';
 import '../../router/app_router.dart';
 import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_context_menu.dart';
 import '../../ui/kit/ui_glyph.dart';
 import '../../ui/kit/ui_lib_controls.dart';
 import '../../ui/kit/ui_studio_dialog.dart';
@@ -123,62 +124,33 @@ class AgentBridgeIndicator extends ConsumerWidget {
     WidgetRef ref, {
     Rect? anchorRect,
   }) async {
-    final box = context.findRenderObject()! as RenderBox;
-    final overlay =
-        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
-    final anchor = anchorRect == null
-        ? box.localToGlobal(Offset.zero, ancestor: overlay) & box.size
-        : Rect.fromPoints(
-            overlay.globalToLocal(anchorRect.topLeft),
-            overlay.globalToLocal(anchorRect.bottomRight),
-          );
-    await showMenu<void>(
+    final screen = MediaQuery.sizeOf(context);
+    final pos = anchorRect == null
+        ? studioAnchorFromContext(context, offset: const Offset(0, 3))
+        : Offset(anchorRect.left, anchorRect.bottom + 3);
+    final width = math.min(340.0, math.max(260.0, screen.width - 24));
+    await showStudioPopover<void>(
       context: context,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(anchor.left, anchor.bottom + 3, anchor.width, 0),
-        Offset.zero & overlay.size,
-      ),
-      constraints: BoxConstraints(
-        minWidth: math.min(300, overlay.size.width - 24),
-        maxWidth: math.min(340, overlay.size.width - 24),
-      ),
+      position: pos,
+      width: width,
+      radius: 10,
       color: context.ui.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      menuPadding: EdgeInsets.zero,
-      items: [
-        _BridgePanelEntry(
-          onSettings: () {
-            Navigator.of(context).pop();
-            ref.read(settingsBridgeOpenRequestProvider.notifier).state++;
-            context.go('${AppRoutes.settings}?section=integrations&bridge=1');
-          },
+      builder: (dialogContext, close) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: math.min(460, MediaQuery.sizeOf(dialogContext).height - 32),
         ),
-      ],
+        child: SingleChildScrollView(
+          child: BridgeAgentPanel(
+            onSettings: () {
+              close();
+              ref.read(settingsBridgeOpenRequestProvider.notifier).state++;
+              context.go('${AppRoutes.settings}?section=integrations&bridge=1');
+            },
+          ),
+        ),
+      ),
     );
   }
-}
-
-class _BridgePanelEntry extends PopupMenuEntry<void> {
-  const _BridgePanelEntry({required this.onSettings});
-  final VoidCallback onSettings;
-  @override
-  double get height => 300;
-  @override
-  bool represents(void value) => false;
-  @override
-  State<_BridgePanelEntry> createState() => _BridgePanelEntryState();
-}
-
-class _BridgePanelEntryState extends State<_BridgePanelEntry> {
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: BoxConstraints(
-      maxHeight: math.min(460, MediaQuery.sizeOf(context).height - 32),
-    ),
-    child: SingleChildScrollView(
-      child: BridgeAgentPanel(onSettings: widget.onSettings),
-    ),
-  );
 }
 
 class BridgeAgentPanel extends ConsumerWidget {

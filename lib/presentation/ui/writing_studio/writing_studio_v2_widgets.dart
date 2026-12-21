@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/writing_studio/writing_studio_models.dart';
+import '../kit/ui_anchored_menu.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_glyph.dart';
+import '../kit/ui_menu.dart';
 import '../kit/ui_scale.dart';
 import '../kit/ui_text.dart';
 import 'writing_studio_contract.dart';
@@ -608,65 +610,74 @@ class _FreeNodeRowState extends State<_FreeNodeRow> {
         widget.onSetNodeKind != null ||
         widget.onRemoveNode != null;
 
-    Widget menuButton() => PopupMenuButton<String>(
-      tooltip: '节点操作',
-      // 指针移入弹出菜单时仍需保留按钮，否则 Flutter 会丢弃选中回调。
-      onOpened: () => _menuOpen = true,
-      onCanceled: () => setState(() => _menuOpen = false),
-      padding: EdgeInsets.zero,
-      color: c.panel,
-      icon: Icon(Icons.more_horiz_rounded, size: 13.5, color: c.faint),
-      onSelected: (act) {
-        setState(() => _menuOpen = false);
-        switch (act) {
-          case 'rename':
-            widget.onRenameNode?.call(node);
-          case 'kind_index':
-            widget.onSetNodeKind?.call(node.id, WritingFreeNodeKind.indexDoc);
-          case 'kind_scratchpad':
-            widget.onSetNodeKind?.call(node.id, WritingFreeNodeKind.scratchpad);
-          case 'kind_doc':
-            widget.onSetNodeKind?.call(node.id, WritingFreeNodeKind.doc);
-          case 'move_root':
-            widget.onMoveNode?.call(node.id, null, null);
-          case 'remove':
-            widget.onRemoveNode?.call(node);
-        }
+    Widget menuButton() => UiAnchoredMenu(
+      right: true,
+      width: 164,
+      monochrome: true,
+      // 指针移入弹出菜单时仍需保留按钮，避免触发器卸载。
+      onOpened: () => setState(() => _menuOpen = true),
+      onClosed: () {
+        if (mounted) setState(() => _menuOpen = false);
       },
-      itemBuilder: (_) => [
+      items: [
         if (widget.onRenameNode != null)
-          PopupMenuItem(
-            value: 'rename',
-            child: Text('重命名', style: UiText.sans(12, color: c.ink)),
+          UiMenuItem(
+            label: '重命名',
+            onTap: () => widget.onRenameNode?.call(node),
           ),
         if (widget.onSetNodeKind != null && !node.isFolder && !node.isBook) ...[
           if (!node.isIndex)
-            PopupMenuItem(
-              value: 'kind_index',
-              child: Text('标记为资料索引', style: UiText.sans(12, color: archText)),
+            UiMenuItem(
+              label: '标记为资料索引',
+              onTap: () => widget.onSetNodeKind?.call(
+                node.id,
+                WritingFreeNodeKind.indexDoc,
+              ),
             ),
           if (!node.isScratchpad)
-            PopupMenuItem(
-              value: 'kind_scratchpad',
-              child: Text('标记为草稿纸', style: UiText.sans(12, color: c.ink)),
+            UiMenuItem(
+              label: '标记为草稿纸',
+              onTap: () => widget.onSetNodeKind?.call(
+                node.id,
+                WritingFreeNodeKind.scratchpad,
+              ),
             ),
           if (node.kind != WritingFreeNodeKind.doc)
-            PopupMenuItem(
-              value: 'kind_doc',
-              child: Text('恢复为普通文档', style: UiText.sans(12, color: c.ink)),
+            UiMenuItem(
+              label: '恢复为普通文档',
+              onTap: () => widget.onSetNodeKind?.call(
+                node.id,
+                WritingFreeNodeKind.doc,
+              ),
             ),
         ],
         if (widget.onMoveNode != null && widget.depth > 0)
-          PopupMenuItem(
-            value: 'move_root',
-            child: Text('移出到顶层', style: UiText.sans(12, color: c.ink)),
+          UiMenuItem(
+            label: '移出到顶层',
+            onTap: () => widget.onMoveNode?.call(node.id, null, null),
           ),
         if (widget.onRemoveNode != null)
-          PopupMenuItem(
-            value: 'remove',
-            child: Text('从侧栏移除', style: UiText.sans(12, color: c.error)),
+          UiMenuItem(
+            label: '从侧栏移除',
+            danger: true,
+            divider:
+                widget.onRenameNode != null ||
+                widget.onSetNodeKind != null ||
+                (widget.onMoveNode != null && widget.depth > 0),
+            onTap: () => widget.onRemoveNode?.call(node),
           ),
       ],
+      trigger: (open) => Tooltip(
+        message: '节点操作',
+        child: InkWell(
+          onTap: open,
+          borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Icon(Icons.more_horiz_rounded, size: 13.5, color: c.faint),
+          ),
+        ),
+      ),
     );
 
     // 菜单只切换可见性；悬停位移按物理像素对齐并整行合成，避免图标与文字错帧或停稳后错位。

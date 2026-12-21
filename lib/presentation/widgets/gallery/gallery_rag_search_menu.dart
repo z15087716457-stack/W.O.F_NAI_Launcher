@@ -7,6 +7,8 @@ import '../../../core/rag/rag_settings.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../providers/gallery_rag_query_provider.dart';
 import '../../providers/rag_provider.dart';
+import '../../ui/kit/ui_anchored_menu.dart';
+import '../../ui/kit/ui_menu.dart';
 import '../common/rag_search_badge.dart';
 
 final galleryRagImagePickerProvider = Provider<Future<String?> Function()>(
@@ -50,53 +52,51 @@ class GalleryRagSearchMenu extends ConsumerWidget {
             onPressed: () =>
                 ref.read(galleryRagQueryProvider.notifier).clearImage(),
           ),
-        PopupMenuButton<String>(
+        UiAnchoredMenu(
           key: const Key('gallery-rag-menu'),
-          tooltip: l.rag_gallerySearchOptions,
-          position: PopupMenuPosition.under,
+          right: true,
+          width: 196,
+          monochrome: true,
           // 标记比 34px 搜索框矮，菜单需让开外框下沿。
           offset: const Offset(0, 12),
-          onSelected: (value) async {
-            final controller = ref.read(galleryRagQueryProvider.notifier);
-            if (value == 'image') {
-              final path = await ref.read(galleryRagImagePickerProvider)();
-              if (context.mounted && path != null) controller.setImage(path);
-            } else {
-              controller.setMode(RagGalleryMode.values.byName(value));
-            }
-          },
-          itemBuilder: (context) => [
+          items: [
             for (final mode in RagGalleryMode.values)
-              CheckedPopupMenuItem(
-                value: mode.name,
+              UiMenuItem(
+                label: labels[mode]!,
                 checked: options.mode == mode,
-                child: Text(labels[mode]!),
+                onTap: () =>
+                    ref.read(galleryRagQueryProvider.notifier).setMode(mode),
               ),
-            const PopupMenuDivider(),
-            PopupMenuItem(
-              value: 'image',
+            UiMenuItem(
+              divider: true,
+              icon: Icons.image_search_outlined,
+              label: l.rag_galleryChooseImage,
               enabled:
                   !status.suspended &&
                   (status.details['visual_indexed'] ?? 0) > 0,
-              child: Row(
+              onTap: () async {
+                final controller = ref.read(galleryRagQueryProvider.notifier);
+                final path = await ref.read(galleryRagImagePickerProvider)();
+                if (context.mounted && path != null) controller.setImage(path);
+              },
+            ),
+          ],
+          trigger: (open) => Tooltip(
+            message: l.rag_gallerySearchOptions,
+            child: InkWell(
+              onTap: open,
+              borderRadius: BorderRadius.circular(5),
+              child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.image_search_outlined, size: 18),
-                  const SizedBox(width: 8),
-                  Text(l.rag_galleryChooseImage),
+                  RagSearchBadge(source: RagSource.gallery),
+                  Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: Icon(Icons.expand_more, size: 12),
+                  ),
                 ],
               ),
             ),
-          ],
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              RagSearchBadge(source: RagSource.gallery),
-              Padding(
-                padding: EdgeInsets.only(right: 4),
-                child: Icon(Icons.expand_more, size: 12),
-              ),
-            ],
           ),
         ),
       ],

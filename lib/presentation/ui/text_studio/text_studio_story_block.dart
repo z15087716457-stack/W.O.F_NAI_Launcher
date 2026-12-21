@@ -34,6 +34,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
     this.onStageVisualCue,
     this.onInspectVisualOp,
     this.onBeginReplay,
+    this.takeOpeningReplay,
     this.recommended = false,
   });
 
@@ -70,6 +71,7 @@ class TextStudioStoryBlockCard extends StatefulWidget {
   onStageVisualCue;
   final ValueChanged<int>? onInspectVisualOp;
   final VoidCallback? onBeginReplay;
+  final bool Function(String)? takeOpeningReplay;
 
   @override
   State<TextStudioStoryBlockCard> createState() =>
@@ -88,6 +90,24 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
   void initState() {
     super.initState();
     _editController = TextEditingController(text: widget.block.activeText);
+    _scheduleOpening();
+  }
+
+  void _scheduleOpening() {
+    if (widget.takeOpeningReplay == null) return;
+    final id = widget.block.id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          widget.block.id != id ||
+          widget.takeOpeningReplay?.call(id) != true) {
+        return;
+      }
+      if (widget.prefs.enableStageFx &&
+          !MediaQuery.disableAnimationsOf(context) &&
+          !_replaying) {
+        _toggleReplay();
+      }
+    });
   }
 
   @override
@@ -99,6 +119,7 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
     if (oldWidget.block.id != widget.block.id ||
         oldWidget.block.branchIndex != widget.block.branchIndex) {
       _replaying = false;
+      _scheduleOpening();
     }
   }
 
@@ -921,33 +942,21 @@ class _TextStudioStoryBlockCardState extends State<TextStudioStoryBlockCard> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (waitingForHost)
-          const AgentWorkingLine(kind: null, role: AgentWorkRole.gm),
-        if (showHarnessThinking)
-          Padding(
-            padding: const EdgeInsets.only(top: 6, bottom: 4),
-            child: TextStudioThinkingStrip(
-              key: Key('text-studio-inline-thinking-${blk.id}'),
-              thinkingText: effectiveThinking,
-              completed: widget.isStreamingThis
-                  ? widget.liveThinkingCompleted
-                  : true,
-              summaryBadge: showHarnessTools
-                  ? '${effectiveToolSteps.length} tools'
-                  : null,
-            ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
+          child: AdventureProcessStrip(
+            key: Key('text-studio-inline-thinking-${blk.id}'),
+            blockId: blk.id,
+            thinkingText: effectiveThinking,
+            thinkingCompleted: widget.isStreamingThis
+                ? widget.liveThinkingCompleted
+                : true,
+            toolSteps: effectiveToolSteps,
+            isStreaming: widget.isStreamingThis,
+            hasProseStarted: blk.activeText.trim().isNotEmpty,
+            waitingForHost: waitingForHost,
           ),
-        if (showHarnessTools)
-          Padding(
-            padding: EdgeInsets.only(
-              top: showHarnessThinking ? 0 : 6,
-              bottom: 4,
-            ),
-            child: _StoryToolStepsBar(
-              key: Key('text-studio-tool-steps-${blk.id}'),
-              steps: effectiveToolSteps,
-            ),
-          ),
+        ),
         proseCard,
       ],
     );

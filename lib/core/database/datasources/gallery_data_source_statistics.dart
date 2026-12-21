@@ -15,7 +15,7 @@ extension GalleryDataSourceStatistics on GalleryDataSource {
         throw StateError('Statistics revision is unavailable');
       }
       final schema = await txn.rawQuery('PRAGMA schema_version');
-      return 'dashboard_v2:${values['statistics_instance']}:${values['statistics_revision']}:${schema.first.values.single}';
+      return 'dashboard_v3:${values['statistics_instance']}:${values['statistics_revision']}:${schema.first.values.single}';
     }),
   );
 

@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/autocomplete/completion_models.dart' show TagCategory;
 import '../../../core/database/database_providers.dart';
 import '../../../core/database/datasources/gallery_data_source.dart';
+import '../../../core/tag_expansion/tag_expansion_providers.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/models/gallery/gallery_dashboard_snapshot.dart';
 import '../../../data/services/anlas_statistics_service.dart';
@@ -19,6 +21,7 @@ final statisticsClockProvider = Provider<DateTime Function()>(
 
 final statisticsRepositoryProvider =
     FutureProvider<GalleryStatisticsRepository>((ref) async {
+      final unifiedTags = ref.read(unifiedTagRepositoryProvider);
       return GalleryStatisticsRepository(
         readDataSource: () async {
           final manager = await ref.read(databaseManagerProvider.future);
@@ -31,6 +34,13 @@ final statisticsRepositoryProvider =
         readAnlas: () async => (await ref.read(
           anlasStatisticsServiceProvider.future,
         )).getDailyStats(days: 90),
+        lookupNonArtistTags: (catalogKeys) async {
+          final resolved = await unifiedTags.resolveExact(catalogKeys);
+          return {
+            for (final entry in resolved.entries)
+              if (entry.value.category != TagCategory.artist) entry.key,
+          };
+        },
       );
     });
 
@@ -43,6 +53,7 @@ class StatisticsState {
     this.updatedAt,
     this.countingImages,
     this.dashboard,
+    this.calendarDailyCounts,
     this.artists,
     this.dailyAnlas = const {},
     this.error,
@@ -55,6 +66,7 @@ class StatisticsState {
   final DateTime? updatedAt;
   final int? countingImages;
   final GalleryDashboardSnapshot? dashboard;
+  final Map<int, int>? calendarDailyCounts;
   final GalleryArtistStatistics? artists;
   final Map<DateTime, int> dailyAnlas;
   final String? error;
@@ -67,6 +79,7 @@ class StatisticsState {
     DateTime? updatedAt,
     int? countingImages,
     GalleryDashboardSnapshot? dashboard,
+    Map<int, int>? calendarDailyCounts,
     GalleryArtistStatistics? artists,
     Map<DateTime, int>? dailyAnlas,
     String? error,
@@ -79,6 +92,7 @@ class StatisticsState {
     updatedAt: updatedAt ?? this.updatedAt,
     countingImages: countingImages ?? this.countingImages,
     dashboard: dashboard ?? this.dashboard,
+    calendarDailyCounts: calendarDailyCounts ?? this.calendarDailyCounts,
     artists: clearArtists ? null : artists ?? this.artists,
     dailyAnlas: dailyAnlas ?? this.dailyAnlas,
     error: error,
@@ -218,6 +232,10 @@ class StatisticsController extends AutoDisposeNotifier<StatisticsState> {
       if (cached != null) {
         state = state.copyWith(
           dashboard: cached.snapshot,
+          calendarDailyCounts: GalleryStatisticsRepository.mergeDailyHighWater(
+            repository.readCalendarDailyCounts(naiOnly: naiOnly),
+            cached.snapshot.dailyCounts,
+          ),
           artists: cached.artists,
           clearArtists: cached.artists == null,
           updatedAt: cached.calculatedAt,
@@ -246,9 +264,15 @@ class StatisticsController extends AutoDisposeNotifier<StatisticsState> {
         if (!_current(serial)) return;
         if (revision != await repository.readSignature()) continue;
         if (!_current(serial)) return;
+        final calendarDailyCounts = await repository.mergeCalendarDailyCounts(
+          dashboard.dailyCounts,
+          naiOnly: naiOnly,
+        );
+        if (!_current(serial)) return;
         final calculatedAt = useCache ? cached!.calculatedAt : clock();
         state = state.copyWith(
           dashboard: dashboard,
+          calendarDailyCounts: calendarDailyCounts,
           dailyAnlas: dailyAnlas,
           updatedAt: calculatedAt,
           clearArtists: !useCache,

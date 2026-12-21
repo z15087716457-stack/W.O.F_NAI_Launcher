@@ -26,9 +26,10 @@ import '../tag_expansion/tag_expansion_wrapper.dart';
 import '../common/studio_icons.dart';
 import '../../../core/rag/rag_settings.dart';
 import 'gallery_rag_search_menu.dart';
-import 'gallery_filter_widgets.dart';
+import '../../ui/kit/ui_anchored_menu.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_glyph.dart';
+import '../../ui/kit/ui_menu.dart';
 import '../../ui/kit/ui_popover.dart';
 import '../../ui/kit/ui_text.dart';
 import '../../wiring/gallery_search_history.dart';
@@ -38,8 +39,6 @@ const double localGalleryToolbarHeight = 62;
 
 /// 搜索框最宽值：1080p 及以下窗口正好占满，更宽的窗口也不拉成整条横线。
 const double _searchMaxWidth = 880;
-
-enum _MoreAction { openFolder, refresh, undo, redo, toggleSidebar }
 
 /// 本地画廊顶栏：当前范围与数量、搜索、排序、视图、缩略图大小、
 /// 多选与详情面板开关；不常用的操作收进「更多」。
@@ -657,149 +656,110 @@ class _LocalGalleryToolbarState extends ConsumerState<LocalGalleryToolbar> {
       );
     }
 
-    return PopupMenuButton<Object>(
+    return UiAnchoredMenu(
       key: const Key('gallery-toolbar-sort'),
-      tooltip: l10n.localGallery_sortButton,
-      position: PopupMenuPosition.under,
+      right: true,
+      width: 176,
+      monochrome: true,
       offset: const Offset(0, 4),
-      menuPadding: const EdgeInsets.symmetric(vertical: 4),
-      constraints: const BoxConstraints(minWidth: 128, maxWidth: 280),
-      onSelected: (value) {
-        if (value is GallerySortField) {
-          apply(value, GallerySort.defaultDirectionFor(value));
-        } else if (value is GallerySortDirection) {
-          apply(state.sortField, value);
-        }
-      },
-      itemBuilder: (context) => [
+      items: [
         for (final (field, label) in fields)
-          GalleryChoiceMenuItem<Object>(
-            value: field,
-            selected: field == state.sortField,
+          UiMenuItem(
             label: label,
+            checked: field == state.sortField,
+            onTap: () => apply(field, GallerySort.defaultDirectionFor(field)),
           ),
-        const PopupMenuDivider(),
-        GalleryChoiceMenuItem<Object>(
-          value: GallerySortDirection.descending,
-          selected: descending,
+        UiMenuItem(
+          divider: true,
           label: l10n.localGallery_sortDescending,
+          checked: descending,
+          onTap: () => apply(state.sortField, GallerySortDirection.descending),
         ),
-        GalleryChoiceMenuItem<Object>(
-          value: GallerySortDirection.ascending,
-          selected: !descending,
+        UiMenuItem(
           label: l10n.localGallery_sortAscending,
+          checked: !descending,
+          onTap: () => apply(state.sortField, GallerySortDirection.ascending),
         ),
       ],
-      child: Container(
-        height: 32,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(6)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              descending
-                  ? StudioIcons.gallerySortDesc
-                  : StudioIcons.gallerySortAsc,
-              size: 15,
-              color: colors.onSurfaceVariant,
+      trigger: (open) => Tooltip(
+        message: l10n.localGallery_sortButton,
+        child: InkWell(
+          onTap: open,
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(6)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  descending
+                      ? StudioIcons.gallerySortDesc
+                      : StudioIcons.gallerySortAsc,
+                  size: 15,
+                  color: colors.onSurfaceVariant,
+                ),
+                if (showLabel) ...[
+                  const SizedBox(width: 6),
+                  Text(current, style: theme.textTheme.bodyMedium),
+                ],
+              ],
             ),
-            if (showLabel) ...[
-              const SizedBox(width: 6),
-              Text(current, style: theme.textTheme.bodyMedium),
-            ],
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildMoreMenu() {
-    return PopupMenuButton<_MoreAction>(
+    final l10n = context.l10n;
+    return UiAnchoredMenu(
       key: const Key('gallery-toolbar-more'),
-      tooltip: context.l10n.localGallery_moreActions,
-      position: PopupMenuPosition.under,
+      right: true,
+      width: 214,
+      monochrome: true,
       offset: const Offset(0, 4),
-      icon: const Icon(StudioIcons.galleryMore, size: 20),
-      onSelected: (action) {
-        switch (action) {
-          case _MoreAction.openFolder:
-            widget.onOpenFolder();
-          case _MoreAction.refresh:
-            widget.onRefresh();
-          case _MoreAction.undo:
-            widget.onUndo?.call();
-          case _MoreAction.redo:
-            widget.onRedo?.call();
-          case _MoreAction.toggleSidebar:
-            widget.onToggleCategoryPanel();
-        }
-      },
-      itemBuilder: (context) {
-        final l10n = context.l10n;
-        PopupMenuItem<_MoreAction> item(
-          _MoreAction value,
-          IconData icon,
-          String label, {
-          bool enabled = true,
-          String? shortcut,
-        }) => PopupMenuItem(
-          value: value,
-          enabled: enabled,
-          child: Row(
-            children: [
-              Icon(icon, size: 18),
-              const SizedBox(width: 10),
-              Expanded(child: Text(label)),
-              if (shortcut != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Text(
-                    shortcut,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-        return [
-          item(
-            _MoreAction.openFolder,
-            StudioIcons.galleryFolder,
-            l10n.shortcut_action_open_folder,
-          ),
-          item(
-            _MoreAction.refresh,
-            StudioIcons.galleryRefresh,
-            l10n.common_refresh,
-          ),
-          const PopupMenuDivider(),
-          item(
-            _MoreAction.undo,
-            StudioIcons.galleryUndo,
-            l10n.common_undo,
-            enabled: widget.onUndo != null,
-            shortcut: 'Ctrl+Z',
-          ),
-          item(
-            _MoreAction.redo,
-            StudioIcons.galleryRedo,
-            l10n.common_redo,
-            enabled: widget.onRedo != null,
-            shortcut: 'Ctrl+Y',
-          ),
-          const PopupMenuDivider(),
-          item(
-            _MoreAction.toggleSidebar,
-            StudioIcons.galleryPanelLeft,
-            widget.showCategoryPanel
-                ? l10n.localGallery_hideCategoryPanel
-                : l10n.localGallery_showCategoryPanel,
-          ),
-        ];
-      },
+      items: [
+        UiMenuItem(
+          icon: StudioIcons.galleryFolder,
+          label: l10n.shortcut_action_open_folder,
+          onTap: widget.onOpenFolder,
+        ),
+        UiMenuItem(
+          icon: StudioIcons.galleryRefresh,
+          label: l10n.common_refresh,
+          onTap: widget.onRefresh,
+        ),
+        UiMenuItem(
+          divider: true,
+          icon: StudioIcons.galleryUndo,
+          label: l10n.common_undo,
+          enabled: widget.onUndo != null,
+          trailing: 'Ctrl+Z',
+          onTap: () => widget.onUndo?.call(),
+        ),
+        UiMenuItem(
+          icon: StudioIcons.galleryRedo,
+          label: l10n.common_redo,
+          enabled: widget.onRedo != null,
+          trailing: 'Ctrl+Y',
+          onTap: () => widget.onRedo?.call(),
+        ),
+        UiMenuItem(
+          divider: true,
+          icon: StudioIcons.galleryPanelLeft,
+          label: widget.showCategoryPanel
+              ? l10n.localGallery_hideCategoryPanel
+              : l10n.localGallery_showCategoryPanel,
+          onTap: widget.onToggleCategoryPanel,
+        ),
+      ],
+      trigger: (open) => IconButton(
+        tooltip: l10n.localGallery_moreActions,
+        icon: const Icon(StudioIcons.galleryMore, size: 20),
+        onPressed: open,
+      ),
     );
   }
 }

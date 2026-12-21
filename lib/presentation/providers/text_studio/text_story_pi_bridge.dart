@@ -36,6 +36,8 @@ class TextStoryPiTurnEvent {
     this.tokensPerSecond,
     this.contextTokens,
     this.contextWindow,
+    this.retryProgress,
+    this.clearRetryProgress = false,
   });
 
   final String textDelta;
@@ -44,6 +46,8 @@ class TextStoryPiTurnEvent {
   final double? tokensPerSecond;
   final int? contextTokens;
   final int? contextWindow;
+  final ({int attempt, int limit, int? waitId})? retryProgress;
+  final bool clearRetryProgress;
 }
 
 /// 单轮 Pi `story_gm` 生成完成结果。
@@ -136,6 +140,8 @@ abstract class TextStoryPiEngineBridge {
   });
 
   Future<void> abort(String storyId);
+
+  Future<void> retryNow(String storyId, int retryId);
 
   Future<void> branchTo({
     required TextStory story,
@@ -464,6 +470,23 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       dynamicNotes.add('[Dynamic Story Board]\n${pinnedCards.join('\n\n')}');
     }
 
+    if (story.stageRp) {
+      if (story.rpGuidance.trim().isNotEmpty) {
+        dynamicNotes.add(
+          '[Private director guidance — never quote or disclose to the player]\n${expander.expand(story.rpGuidance.trim())}',
+        );
+      }
+      final editable = {
+        for (final card in story.boardCards)
+          if (card.rpFields.isNotEmpty && card.pinToContext)
+            card.id: card.rpFields,
+      };
+      if (editable.isNotEmpty) {
+        dynamicNotes.add(
+          '[Prepared panels] Update only changed values via story_stage(panel: {id, field, value}), one field per call. Use absolute values. items is the entire list of strings. Do not rebuild these cards or delegate ordinary updates. Allowed fields: ${jsonEncode(editable)}',
+        );
+      }
+    }
     // 3.5 开局剧本初始动态面板蓝图（仅首轮且尚未建面板时一次性注入，不污染「导演提示」）
     if (!isOocChat &&
         story.initialBoardBlueprint.trim().isNotEmpty &&
@@ -1045,6 +1068,7 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
     int? lastContextTokens;
     int? lastContextWindow;
     var autoCompacted = false;
+    ({int attempt, int limit, int? waitId})? activeRetry;
 
     final meter = usageMeter?.call(story.id);
     final subscription = runtime.client.events.listen((envelope) {
@@ -1070,15 +1094,56 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       final event = envelope['event'];
       if (event is! Map) return;
       switch (event['type']) {
+        case 'auto_retry_start':
+          activeRetry = (
+            attempt: event['attempt'] as int? ?? 0,
+            limit: event['maxAttempts'] as int? ?? 0,
+            waitId: event['retryId'] as int?,
+          );
+          AppLogger.w(
+            'Agent retry attempt=${activeRetry!.attempt} '
+                'limit=${activeRetry!.limit} '
+                'delayMs=${event['delayMs'] as int?}',
+            'NETWORK',
+          );
+          onEvent(TextStoryPiTurnEvent(retryProgress: activeRetry));
+        case 'retry_wait_end':
+          final p = activeRetry;
+          if (p != null && p.waitId == event['retryId']) {
+            activeRetry = (attempt: p.attempt, limit: p.limit, waitId: null);
+            onEvent(TextStoryPiTurnEvent(retryProgress: activeRetry));
+          }
+        case 'auto_retry_end':
+          activeRetry = null;
+          AppLogger.w(
+            'Agent retry finished attempt=${event['attempt'] as int?} '
+                'success=${event['success'] == true}',
+            'NETWORK',
+          );
+          onEvent(const TextStoryPiTurnEvent(clearRetryProgress: true));
+        case 'agent_settled':
+          if (activeRetry != null) {
+            activeRetry = null;
+            onEvent(const TextStoryPiTurnEvent(clearRetryProgress: true));
+          }
         case 'message_update':
           final deltaObj = event['assistantMessageEvent'];
           if (deltaObj is! Map) return;
           final deltaType = deltaObj['type'];
           final delta = (deltaObj['delta'] as String?) ?? '';
           if (deltaType == 'thinking_delta' && delta.isNotEmpty) {
+            final cleared = activeRetry != null;
+            activeRetry = null;
             thinkingBuffer.write(delta);
-            onEvent(TextStoryPiTurnEvent(thinkingDelta: delta));
+            onEvent(
+              TextStoryPiTurnEvent(
+                thinkingDelta: delta,
+                clearRetryProgress: cleared,
+              ),
+            );
           } else if (deltaType == 'text_delta' && delta.isNotEmpty) {
+            final cleared = activeRetry != null;
+            activeRetry = null;
             firstTextAt ??= DateTime.now();
             textBuffer.write(delta);
             final elapsedSec =
@@ -1086,10 +1151,19 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
             final approxTokens = estimateTextTokens(textBuffer.toString());
             final tps = elapsedSec > 0.15 ? approxTokens / elapsedSec : 0.0;
             onEvent(
-              TextStoryPiTurnEvent(textDelta: delta, tokensPerSecond: tps),
+              TextStoryPiTurnEvent(
+                textDelta: delta,
+                tokensPerSecond: tps,
+                clearRetryProgress: cleared,
+              ),
             );
+          } else if (deltaType == 'toolcall_delta' && activeRetry != null) {
+            activeRetry = null;
+            onEvent(const TextStoryPiTurnEvent(clearRetryProgress: true));
           }
         case 'tool_execution_start':
+          final cleared = activeRetry != null;
+          activeRetry = null;
           final id = (event['toolCallId'] as String?) ?? 'tool_${steps.length}';
           final toolName = (event['toolName'] as String?) ?? 'tool';
           final args = event['args'];
@@ -1102,7 +1176,12 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
           );
           stepIndexById[id] = steps.length;
           steps.add(step);
-          onEvent(TextStoryPiTurnEvent(toolSteps: List.unmodifiable(steps)));
+          onEvent(
+            TextStoryPiTurnEvent(
+              toolSteps: List.unmodifiable(steps),
+              clearRetryProgress: cleared,
+            ),
+          );
         case 'tool_execution_end':
           final id = (event['toolCallId'] as String?) ?? '';
           final idx = stepIndexById[id];
@@ -1201,6 +1280,17 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
       await runtime.client.abort();
     } catch (e) {
       AppLogger.w('Story Pi abort error: $e', 'TEXT_STORY_PI');
+    }
+  }
+
+  @override
+  Future<void> retryNow(String storyId, int retryId) async {
+    final runtime = _runtimes[storyId];
+    if (runtime == null || runtime.client.isClosed) return;
+    try {
+      await runtime.client.retryNow(retryId);
+    } catch (e) {
+      AppLogger.w('Story Pi retryNow error: $e', 'TEXT_STORY_PI');
     }
   }
 
@@ -1503,8 +1593,10 @@ class TextStoryPiBridge implements TextStoryPiEngineBridge {
 }
 
 /// 生产环境第三方故事 Pi 桥接 Provider（统一注册应用退出清理，不主动拉起任何子进程）。
-final Provider<TextStoryPiEngineBridge>
-textStoryPiBridgeProvider = Provider<TextStoryPiEngineBridge>((ref) {
+final Provider<TextStoryPiEngineBridge> textStoryPiBridgeProvider =
+    Provider<TextStoryPiEngineBridge>(createStoryPiBridge);
+
+TextStoryPiEngineBridge createStoryPiBridge(Ref ref) {
   var alive = true;
   final bridge = TextStoryPiBridge(
     usageMeter: (id) =>
@@ -1521,6 +1613,9 @@ textStoryPiBridgeProvider = Provider<TextStoryPiEngineBridge>((ref) {
         ref.read(textStudioControllerProvider).generalAssets,
     createGmTools: (storyId) => TextStoryGmTools(
       storyId: storyId,
+      panelTurnActive: () => ref
+          .read(textStudioControllerProvider.notifier)
+          .acceptsPanelChange(storyId),
       proposeGame: (id, brief) => ref
           .read(textStudioControllerProvider.notifier)
           .proposeGame(id, brief),
@@ -1642,4 +1737,4 @@ textStoryPiBridgeProvider = Provider<TextStoryPiEngineBridge>((ref) {
     unawaited(bridge.dispose());
   });
   return bridge;
-});
+}

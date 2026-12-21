@@ -17,7 +17,8 @@ import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart'
 import 'package:nai_launcher/presentation/widgets/gallery/gallery_nai_versions.dart';
 import 'package:nai_launcher/presentation/widgets/gallery/local_gallery_filter_bar.dart';
 import 'package:nai_launcher/presentation/widgets/gallery/date_range_picker_dialog.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_filter_widgets.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
 import 'package:nai_launcher/presentation/themes/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -366,8 +367,10 @@ void main() {
           ]) {
             await tester.tap(trigger);
             await tester.pumpAndSettle();
-            final rows = find.byWidgetPredicate(
-              (w) => w is GalleryChoiceMenuItem,
+            final menu = find.byType(UiMenu);
+            final rows = find.descendant(
+              of: menu,
+              matching: find.byType(UiPressable),
             );
             expect(rows, findsNWidgets(3));
             final lefts = <double>[];
@@ -380,7 +383,7 @@ void main() {
               final rect = tester.getRect(rowFinder);
               expect(rect.height, 34);
               lefts.add(tester.getTopLeft(label).dx);
-              expect(lefts.last - rect.left, closeTo(34, 1));
+              expect(lefts.last - rect.left, closeTo(10, 1));
             }
             expect(lefts.toSet(), hasLength(1));
             await _capture(tester, '$prefix-$scene');

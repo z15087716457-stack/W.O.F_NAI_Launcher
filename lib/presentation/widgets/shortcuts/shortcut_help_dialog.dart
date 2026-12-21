@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
 import 'package:nai_launcher/presentation/themes/studio_typography.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
@@ -9,6 +11,10 @@ import '../../../core/shortcuts/shortcut_manager.dart';
 import '../../../presentation/router/app_router.dart';
 import '../../../presentation/screens/settings/widgets/shortcut_settings_panel.dart';
 import '../../providers/shortcuts_provider.dart';
+import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_glyph.dart';
+import '../../ui/kit/ui_studio_controls.dart';
+import '../../ui/kit/ui_studio_dialog.dart';
 import '../../ui/settings/settings_contract.dart';
 import '../../utils/shortcut_guide.dart';
 
@@ -18,7 +24,7 @@ class ShortcutHelpDialog extends ConsumerStatefulWidget {
   const ShortcutHelpDialog({super.key});
 
   static Future<void> show(BuildContext context) async {
-    await showDialog(
+    await showStudioDialog<void>(
       context: context,
       builder: (context) => const ShortcutHelpDialog(),
     );
@@ -41,162 +47,129 @@ class _ShortcutHelpDialogState extends ConsumerState<ShortcutHelpDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.ui;
     final data = shortcutGuide(
       context.l10n,
       ref.watch(shortcutConfigNotifierProvider).valueOrNull ??
           const ShortcutConfig(),
     );
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      child: SizedBox(
-        width: 720,
-        height: 600,
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildContextFilters(data.contexts),
-            Divider(
-              height: 1,
-              indent: 20,
-              endIndent: 20,
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-            Expanded(child: _buildShortcutsList(data)),
-          ],
-        ),
-      ),
-    );
-  }
+    return LayoutBuilder(
+      builder: (context, outer) {
+        final availableW = outer.hasBoundedWidth
+            ? outer.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final inlineSearch = availableW >= 560;
 
-  Widget _buildHeader() {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 14, 12),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inlineSearch = constraints.maxWidth >= 560;
-          return Column(
+        return StudioDialogFrame(
+          title: context.l10n.shortcut_help_title,
+          icon: Icons.keyboard_outlined,
+          width: 720,
+          maxHeight: 620,
+          showCloseButton: false,
+          showHeaderDivider: false,
+          bodyPadding: EdgeInsets.zero,
+          headerTrailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
+              if (inlineSearch) ...[
+                SizedBox(width: 200, child: _buildSearchField()),
+                const SizedBox(width: 8),
+              ],
+              IconButton(
+                key: const Key('shortcut-help-customize'),
+                tooltip: context.l10n.shortcuts_customize,
+                onPressed: _openCustomization,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(30, 30),
+                  padding: const EdgeInsets.all(5),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: Icon(StudioIcons.settings, size: 17, color: c.muted),
+              ),
+              const SizedBox(width: 2),
+              IconButton(
+                key: const Key('shortcut-help-close'),
+                tooltip: context.l10n.common_close,
+                onPressed: () => Navigator.pop(context),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(30, 30),
+                  padding: const EdgeInsets.all(5),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: UiGlyph(UiGlyphs.close, size: 14, color: c.muted),
+              ),
+            ],
+          ),
+          body: LayoutBuilder(
+            builder: (context, constraints) => SizedBox(
+              height: constraints.hasBoundedHeight
+                  ? math.min(500.0, constraints.maxHeight)
+                  : 500.0,
+              child: Column(
                 children: [
-                  Icon(
-                    Icons.keyboard_outlined,
-                    size: 20,
-                    color: theme.colorScheme.primary,
+                  if (!inlineSearch)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                      child: _buildSearchField(),
+                    )
+                  else
+                    const SizedBox(height: 6),
+                  _buildContextFilters(data.contexts),
+                  Divider(
+                    height: 1,
+                    indent: 20,
+                    endIndent: 20,
+                    color: c.border,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      context.l10n.shortcut_help_title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 18,
-                      ),
-                    ),
-                  ),
-                  if (inlineSearch) ...[
-                    const SizedBox(width: 16),
-                    SizedBox(width: 200, child: _buildSearchField()),
-                    const SizedBox(width: 10),
-                  ],
-                  IconButton(
-                    key: const Key('shortcut-help-customize'),
-                    tooltip: context.l10n.shortcuts_customize,
-                    onPressed: _openCustomization,
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(32, 32),
-                      padding: const EdgeInsets.all(6),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: const Icon(StudioIcons.settings, size: 18),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    key: const Key('shortcut-help-close'),
-                    tooltip: context.l10n.common_close,
-                    onPressed: () => Navigator.pop(context),
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(32, 32),
-                      padding: const EdgeInsets.all(6),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: const Icon(Icons.close, size: 20),
-                  ),
+                  Expanded(child: _buildShortcutsList(data)),
                 ],
               ),
-              if (!inlineSearch) ...[
-                const SizedBox(height: 14),
-                _buildSearchField(),
-              ],
-            ],
-          );
-        },
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildSearchField() => TextField(
-    key: const Key('shortcut-help-search'),
-    controller: _searchController,
-    style: Theme.of(context).textTheme.bodySmall,
-    decoration: InputDecoration(
-      hintText: context.l10n.shortcut_help_search,
-      prefixIcon: const Icon(Icons.search, size: 18),
-      prefixIconConstraints: const BoxConstraints(minWidth: 36),
-      suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-      suffixIcon: _searchQuery.isEmpty
+  Widget _buildSearchField() {
+    final c = context.ui;
+    return StudioTextField(
+      key: const Key('shortcut-help-search'),
+      controller: _searchController,
+      height: 32,
+      hint: context.l10n.shortcut_help_search,
+      prefix: Icon(Icons.search, size: 16, color: c.faint),
+      suffix: _searchQuery.isEmpty
           ? null
-          : IconButton(
-              key: const Key('shortcut-help-clear-search'),
-              tooltip: context.l10n.common_clear,
-              icon: const Icon(Icons.close, size: 16),
-              style: IconButton.styleFrom(
-                minimumSize: const Size(32, 32),
-                padding: const EdgeInsets.all(6),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          : Tooltip(
+              message: context.l10n.common_clear,
+              child: GestureDetector(
+                key: const Key('shortcut-help-clear-search'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() {
+                  _searchController.clear();
+                  _searchQuery = '';
+                }),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: UiGlyph(UiGlyphs.close, size: 12, color: c.muted),
+                ),
               ),
-              onPressed: () => setState(() {
-                _searchController.clear();
-                _searchQuery = '';
-              }),
             ),
-      isDense: true,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-    ),
-    onChanged: (value) =>
-        setState(() => _searchQuery = value.trim().toLowerCase()),
-  );
+      onChanged: (value) =>
+          setState(() => _searchQuery = value.trim().toLowerCase()),
+    );
+  }
 
   Widget _buildContextFilters(List<SettingsShortcutContext> contexts) {
-    final theme = Theme.of(context);
     Widget filter(String? value, String label) {
-      final selected = _selectedContext == value;
       return Padding(
         padding: const EdgeInsets.only(right: 4),
-        child: ChoiceChip(
+        child: StudioFilterTab(
           key: Key('shortcut-context-${value ?? 'all'}'),
-          label: Text(label),
-          selected: selected,
-          showCheckmark: false,
-          backgroundColor: Colors.transparent,
-          selectedColor: theme.colorScheme.primary.withValues(alpha: .08),
-          side: BorderSide.none,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          labelPadding: EdgeInsets.zero,
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          labelStyle: theme.textTheme.bodySmall?.copyWith(
-            color: selected
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurfaceVariant,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-          ),
-          onSelected: (_) => setState(() => _selectedContext = value),
+          label: label,
+          selected: _selectedContext == value,
+          onTap: () => setState(() => _selectedContext = value),
         ),
       );
     }

@@ -127,4 +127,65 @@ void main() {
     expect(summary(t, labels.stats_calendarImagesPastYear), '105');
     expect(summary(t, labels.stats_calendarBestDay), '100');
   });
+
+  testWidgets('calendar reads monotonic calendarImages rather than live dailyImages', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1800, 1000);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final today = DateTime(2026, 1, 5);
+    final snapshot = StatsSnapshot(
+      libraryTotal: 2,
+      images: 2,
+      favorites: 0,
+      bytes: 0,
+      withMetadata: 0,
+      weekHour: List.filled(168, 0),
+      models: const [],
+      resolutions: const [],
+      samplers: const [],
+      steps: const [],
+      cfg: const [],
+      noiseSchedules: const [],
+      sizeBuckets: List.filled(5, const StatsSizeBucket(0, 0)),
+      dailyImages: {DateTime(2026, 1, 5): 2},
+      calendarImages: {
+        DateTime(2026, 1, 3): 4,
+        DateTime(2026, 1, 4): 6,
+        DateTime(2026, 1, 5): 2,
+      },
+      dailyModels: const [],
+      monthlyBytes: const {},
+      dailyAnlas: const {},
+    );
+    await t.pumpWidget(
+      refsApp(
+        Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: 1440,
+            child: StatsCalendarCard(
+              data: StatsViewData(
+                range: StatsRange.all,
+                naiOnly: false,
+                today: today,
+                sync: StatsSyncState.idle,
+                snapshot: snapshot,
+              ),
+              snapshot: snapshot,
+              actions: StatsActions.none,
+              layout: const StatsLayout(1800),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final labels = AppLocalizations.of(t.element(find.byType(StatsCalendarCard)))!;
+    expect(summary(t, labels.stats_calendarImagesPastYear), '12');
+    expect(summary(t, labels.stats_calendarBestDay), '6');
+    expect(summary(t, labels.stats_calendarLongestStreak), '3 天');
+  });
 }

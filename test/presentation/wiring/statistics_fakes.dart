@@ -5,21 +5,23 @@ import 'package:nai_launcher/data/models/gallery/gallery_dashboard_snapshot.dart
 import 'package:nai_launcher/data/services/gallery_statistics_repository.dart';
 import 'package:nai_launcher/data/services/statistics_cache_service.dart';
 
-GalleryDashboardSnapshot testDashboard({int images = 3}) =>
-    GalleryDashboardSnapshot(
-      libraryTotal: 10,
-      totalImages: images,
-      totalSizeBytes: 2097152,
-      favoriteCount: 1,
-      taggedImageCount: 0,
-      imagesWithMetadata: 2,
-      resolutionCounts: const {'832x1216': 2, '1024x1024': 1},
-      modelCounts: const {'nai-diffusion-5-full': 2},
-      samplerCounts: const {'k_euler': 2},
-      sizeCounts: const {'< 1 MB': 1, '1-2 MB': 2},
-      sizeBytesCounts: const {'< 1 MB': 100, '1-2 MB': 2097052},
-      tagCounts: const {},
-      dailyCounts: const {20260901: 1, 20261005: 2},
+GalleryDashboardSnapshot testDashboard({
+  int images = 3,
+  Map<int, int> dailyCounts = const {20260901: 1, 20261005: 2},
+}) => GalleryDashboardSnapshot(
+  libraryTotal: 10,
+  totalImages: images,
+  totalSizeBytes: 2097152,
+  favoriteCount: 1,
+  taggedImageCount: 0,
+  imagesWithMetadata: 2,
+  resolutionCounts: const {'832x1216': 2, '1024x1024': 1},
+  modelCounts: const {'nai-diffusion-5-full': 2},
+  samplerCounts: const {'k_euler': 2},
+  sizeCounts: const {'< 1 MB': 1, '1-2 MB': 2},
+  sizeBytesCounts: const {'< 1 MB': 100, '1-2 MB': 2097052},
+  tagCounts: const {},
+  dailyCounts: dailyCounts,
       hourlyCounts: const {10: 3},
       weekdayCounts: const {1: 2, 7: 1},
       weekHourCounts: const {10: 2, 154: 1},
@@ -40,6 +42,8 @@ class FakeStatisticsRepository extends Fake
     imagesWithArtist: 2,
   );
   Map<DateTime, int> dailyAnlas = {DateTime(2026, 10, 5): 42};
+  Map<int, int> calendarDailyAll = {};
+  Map<int, int> calendarDailyNai = {};
   final caches = <String, StatisticsDashboardCache>{};
   final scopes = <({DateTime? start, DateTime? end, bool naiOnly})>[];
   Completer<GalleryDashboardSnapshot>? pendingLoad;
@@ -81,6 +85,37 @@ class FakeStatisticsRepository extends Fake
   Future<int> countImages() async => dashboard.libraryTotal;
   @override
   Future<Map<DateTime, int>> loadAnlas() async => dailyAnlas;
+  @override
+  Map<int, int> readCalendarDailyCounts({required bool naiOnly}) =>
+      Map<int, int>.unmodifiable(naiOnly ? calendarDailyNai : calendarDailyAll);
+  @override
+  Future<Map<int, int>> mergeCalendarDailyCounts(
+    Map<int, int> current, {
+    required bool naiOnly,
+  }) async {
+    if (naiOnly) {
+      calendarDailyNai = Map<int, int>.of(
+        GalleryStatisticsRepository.mergeDailyHighWater(
+          calendarDailyNai,
+          current,
+        ),
+      );
+      calendarDailyAll = Map<int, int>.of(
+        GalleryStatisticsRepository.mergeDailyHighWater(
+          calendarDailyAll,
+          calendarDailyNai,
+        ),
+      );
+      return Map<int, int>.unmodifiable(calendarDailyNai);
+    }
+    calendarDailyAll = Map<int, int>.of(
+      GalleryStatisticsRepository.mergeDailyHighWater(
+        calendarDailyAll,
+        current,
+      ),
+    );
+    return Map<int, int>.unmodifiable(calendarDailyAll);
+  }
   @override
   Future<GalleryDashboardSnapshot> load({
     DateTime? start,

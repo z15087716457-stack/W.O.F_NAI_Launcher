@@ -19,6 +19,7 @@ import '../../../core/constants/storage_keys.dart';
 import '../../../core/shortcuts/default_shortcuts.dart';
 import '../../../core/shortcuts/shortcut_config.dart';
 import '../../providers/shortcuts_provider.dart';
+import '../../ui/kit/ui_context_menu.dart';
 import '../../ui/viewer/viewer_contract.dart' show ViewerCommand;
 import '../../wiring/image_viewer_mapping.dart' show viewerKeysOf;
 import '../../../core/utils/app_logger.dart';
@@ -1749,31 +1750,19 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
   ) async {
     if (ref.read(localGalleryNotifierProvider).browseScope ==
         GalleryBrowseScope.trash) {
-      final overlay =
-          Navigator.of(
-                context,
-                rootNavigator: true,
-              ).overlay!.context.findRenderObject()!
-              as RenderBox;
-      final anchor = overlay.globalToLocal(position);
-      final action = await showMenu<String>(
+      final action = await showStudioContextMenu<String>(
         context: context,
-        useRootNavigator: true,
-        menuPadding: const EdgeInsets.symmetric(vertical: 4),
-        position: RelativeRect.fromRect(
-          Rect.fromLTWH(anchor.dx, anchor.dy, 0, 0),
-          Offset.zero & overlay.size,
-        ),
+        position: position,
+        width: 176,
         items: [
-          PopupMenuItem(
-            height: 34,
+          StudioContextMenuItem(
             value: 'restore',
-            child: Text(context.l10n.localGallery_trashRestore),
+            label: context.l10n.localGallery_trashRestore,
           ),
-          PopupMenuItem(
-            height: 34,
+          StudioContextMenuItem(
             value: 'purge',
-            child: Text(context.l10n.localGallery_deleteForever),
+            label: context.l10n.localGallery_deleteForever,
+            danger: true,
           ),
         ],
       );

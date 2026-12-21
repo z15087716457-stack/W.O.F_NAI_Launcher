@@ -71,6 +71,7 @@ class LibraryWork {
   });
 
   final String id, title, group;
+  bool get stageRp => kind == WorkKind.adventure && source.node == 'rp';
   bool get importedGame =>
       kind == WorkKind.adventure && source.node == 'package';
   final BookSource source;

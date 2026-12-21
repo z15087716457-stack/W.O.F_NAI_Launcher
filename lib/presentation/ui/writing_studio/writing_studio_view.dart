@@ -16,6 +16,7 @@ import '../kit/ui_glyph.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_menu.dart';
 import '../kit/ui_popover.dart';
+import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_text.dart';
 import '../text_studio/text_studio_markdown.dart';
 import 'ridge_sky.dart';
@@ -711,151 +712,93 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: PopupMenuButton<String>(
-                        tooltip: '切换或管理写作项目',
-                        color: c.panel,
-                        offset: const Offset(0, 38),
-                        onSelected: (value) {
-                          if (value == '__mount__') {
-                            widget.actions.onMountFolder();
-                          } else if (value == '__create__') {
-                            widget.actions.onCreateProject();
-                          } else if (value == '__unlink__') {
-                            widget.actions.onUnlinkProject(project.id);
-                          } else {
-                            _switchSafely(
-                              () => widget.actions.onSelectProject(value),
-                            );
-                          }
-                        },
-                        itemBuilder: (ctx) => [
+                      child: UiAnchoredMenu(
+                        width: 236,
+                        monochrome: true,
+                        offset: const Offset(0, 6),
+                        items: [
                           for (final p in d.projects)
-                            PopupMenuItem<String>(
-                              value: p.id,
+                            UiMenuItem(
+                              icon: Icons.book_outlined,
+                              label: p.name,
+                              checked: p.id == project.id,
+                              onTap: () => _switchSafely(
+                                () => widget.actions.onSelectProject(p.id),
+                              ),
+                            ),
+                          UiMenuItem(
+                            divider: true,
+                            icon: Icons.folder_open_rounded,
+                            label: '挂载本地写作文件夹…',
+                            onTap: widget.actions.onMountFolder,
+                          ),
+                          UiMenuItem(
+                            icon: Icons.add_rounded,
+                            label: '新建写作项目…',
+                            onTap: widget.actions.onCreateProject,
+                          ),
+                          UiMenuItem(
+                            icon: Icons.link_off_rounded,
+                            label: '移出列表（保留原文件）',
+                            danger: true,
+                            onTap: () =>
+                                widget.actions.onUnlinkProject(project.id),
+                          ),
+                        ],
+                        trigger: (open) => Tooltip(
+                          message: '切换或管理写作项目',
+                          child: InkWell(
+                            onTap: open,
+                            borderRadius: BorderRadius.circular(6),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 6,
+                              ),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    p.id == project.id
-                                        ? Icons.check_rounded
-                                        : Icons.book_outlined,
-                                    size: 15,
-                                    color: p.id == project.id
-                                        ? archAccent
-                                        : c.muted,
+                                  WritingArchivistIcon(
+                                    size: 14.5,
+                                    color: archAccent,
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 7),
                                   Expanded(
-                                    child: Text(
-                                      p.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: UiText.sans(12.5, color: c.ink),
+                                    child: Tooltip(
+                                      message: d.activeWorld.isEmpty
+                                          ? context.l10n.wsWhole
+                                          : context.l10n.wsBackScope,
+                                      child: InkWell(
+                                        key: const Key('writing-back-workspace'),
+                                        onTap: d.activeWorld.isEmpty
+                                            ? null
+                                            : () => _switchSafely(
+                                                () => widget.actions
+                                                    .onSelectWorld(''),
+                                              ),
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: Text(
+                                          project.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: UiText.sans(
+                                            13,
+                                            weight: FontWeight.w600,
+                                            color: d.activeWorld.isEmpty
+                                                ? archAccent
+                                                : c.ink,
+                                          ),
+                                        ),
+                                      ),
                                     ),
+                                  ),
+                                  Icon(
+                                    Icons.unfold_more_rounded,
+                                    size: 15,
+                                    color: c.faint,
                                   ),
                                 ],
                               ),
                             ),
-                          const PopupMenuDivider(),
-                          PopupMenuItem<String>(
-                            value: '__mount__',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.folder_open_rounded,
-                                  size: 15,
-                                  color: c.muted,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '挂载本地写作文件夹…',
-                                  style: UiText.sans(12.5, color: c.ink),
-                                ),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem<String>(
-                            value: '__create__',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.add_rounded,
-                                  size: 15,
-                                  color: c.muted,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '新建写作项目…',
-                                  style: UiText.sans(12.5, color: c.ink),
-                                ),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem<String>(
-                            value: '__unlink__',
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.link_off_rounded,
-                                  size: 15,
-                                  color: c.error,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '移出列表（保留原文件）',
-                                  style: UiText.sans(12, color: c.error),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 6,
-                          ),
-                          child: Row(
-                            children: [
-                              WritingArchivistIcon(
-                                size: 14.5,
-                                color: archAccent,
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: Tooltip(
-                                  message: d.activeWorld.isEmpty
-                                      ? context.l10n.wsWhole
-                                      : context.l10n.wsBackScope,
-                                  child: InkWell(
-                                    key: const Key('writing-back-workspace'),
-                                    onTap: d.activeWorld.isEmpty
-                                        ? null
-                                        : () => _switchSafely(
-                                            () => widget.actions.onSelectWorld(
-                                              '',
-                                            ),
-                                          ),
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: Text(
-                                      project.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: UiText.sans(
-                                        13,
-                                        weight: FontWeight.w600,
-                                        color: d.activeWorld.isEmpty
-                                            ? archAccent
-                                            : c.ink,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Icon(
-                                Icons.unfold_more_rounded,
-                                size: 15,
-                                color: c.faint,
-                              ),
-                            ],
                           ),
                         ),
                       ),
@@ -896,121 +839,83 @@ class _WritingStudioViewState extends State<WritingStudioView> {
                   children: [
                     const Expanded(child: _SectionHeader(label: '自由资料区')),
                     if (widget.actions.onCreateFreeItem != null)
-                      PopupMenuButton<WritingFreeNodeKind>(
+                      UiAnchoredMenu(
                         key: const Key('writing-free-add-btn'),
-                        tooltip: '在自由资料区新建分组或组件',
-                        color: c.panel,
-                        offset: const Offset(0, 26),
-                        onSelected: widget.actions.onCreateFreeItem!,
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: WritingFreeNodeKind.folder,
-                            child: Row(
-                              spacing: 8,
-                              children: [
-                                Icon(
-                                  Icons.create_new_folder_outlined,
-                                  size: 14.5,
-                                  color: c.muted,
-                                ),
-                                Text(
-                                  '新建分组（可折叠）',
-                                  style: UiText.sans(12, color: c.ink),
-                                ),
-                              ],
+                        right: true,
+                        width: 224,
+                        monochrome: true,
+                        offset: const Offset(0, 4),
+                        items: [
+                          UiMenuItem(
+                            icon: Icons.create_new_folder_outlined,
+                            label: '新建分组（可折叠）',
+                            onTap: () => widget.actions.onCreateFreeItem!(
+                              WritingFreeNodeKind.folder,
                             ),
                           ),
-                          PopupMenuItem(
-                            value: WritingFreeNodeKind.doc,
-                            child: Row(
-                              spacing: 8,
-                              children: [
-                                Icon(
-                                  Icons.description_outlined,
-                                  size: 14.5,
-                                  color: c.muted,
-                                ),
-                                Text(
-                                  '新建文档（.md / .txt）',
-                                  style: UiText.sans(12, color: c.ink),
-                                ),
-                              ],
+                          UiMenuItem(
+                            icon: Icons.description_outlined,
+                            label: '新建文档（.md / .txt）',
+                            onTap: () => widget.actions.onCreateFreeItem!(
+                              WritingFreeNodeKind.doc,
                             ),
                           ),
-                          PopupMenuItem(
-                            value: WritingFreeNodeKind.indexDoc,
-                            child: Row(
-                              spacing: 8,
-                              children: [
-                                WritingArchivistIcon(
-                                  size: 14.5,
-                                  color: archAccent,
-                                ),
-                                Text(
-                                  '新建资料索引（资料员可写）',
-                                  style: UiText.sans(
-                                    12,
-                                    color: WritingArchivistPalette.text(c),
-                                  ),
-                                ),
-                              ],
+                          UiMenuItem(
+                            leading: WritingArchivistIcon(
+                              size: 14.5,
+                              color: archAccent,
+                            ),
+                            label: '新建资料索引（资料员可写）',
+                            onTap: () => widget.actions.onCreateFreeItem!(
+                              WritingFreeNodeKind.indexDoc,
                             ),
                           ),
-                          PopupMenuItem(
-                            value: WritingFreeNodeKind.scratchpad,
-                            child: Row(
-                              spacing: 8,
-                              children: [
-                                Icon(
-                                  Icons.sticky_note_2_outlined,
-                                  size: 14.5,
-                                  color: c.muted,
-                                ),
-                                Text(
-                                  context.l10n.wsNewScratchpad,
-                                  style: UiText.sans(12, color: c.ink),
-                                ),
-                              ],
+                          UiMenuItem(
+                            icon: Icons.sticky_note_2_outlined,
+                            label: context.l10n.wsNewScratchpad,
+                            onTap: () => widget.actions.onCreateFreeItem!(
+                              WritingFreeNodeKind.scratchpad,
                             ),
                           ),
-                          const PopupMenuDivider(),
-                          PopupMenuItem(
-                            value: WritingFreeNodeKind.book,
-                            child: Row(
-                              spacing: 8,
-                              children: [
-                                UiGlyph(
-                                  WritingGlyphs.volume,
-                                  size: 16,
-                                  color: archAccent,
-                                ),
-                                Text(
-                                  '新建作品 / 卷册（切换正文）',
-                                  style: UiText.sans(12, color: c.ink),
-                                ),
-                              ],
+                          UiMenuItem(
+                            divider: true,
+                            leading: UiGlyph(
+                              WritingGlyphs.volume,
+                              size: 16,
+                              color: archAccent,
+                            ),
+                            label: '新建作品 / 卷册（切换正文）',
+                            onTap: () => widget.actions.onCreateFreeItem!(
+                              WritingFreeNodeKind.book,
                             ),
                           ),
                         ],
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 2,
-                            children: [
-                              Icon(
-                                Icons.add_rounded,
-                                size: 13.5,
-                                color: c.muted,
+                        trigger: (open) => Tooltip(
+                          message: '在自由资料区新建分组或组件',
+                          child: InkWell(
+                            onTap: open,
+                            borderRadius: BorderRadius.circular(5),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
                               ),
-                              Text(
-                                '新建',
-                                style: UiText.sans(11, color: c.muted),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 2,
+                                children: [
+                                  Icon(
+                                    Icons.add_rounded,
+                                    size: 13.5,
+                                    color: c.muted,
+                                  ),
+                                  Text(
+                                    '新建',
+                                    style: UiText.sans(11, color: c.muted),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -2004,6 +1909,10 @@ class _WritingStudioViewState extends State<WritingStudioView> {
           WritingProcessTimeline(
             key: ValueKey('process-${turn.id}'),
             turn: turn,
+            retryProgress: turn.streaming && index == d.writerTurns.length - 1
+                ? d.writerRetryProgress
+                : null,
+            onRetryNow: widget.actions.onRetryWriterNow,
             onRetry:
                 !widget.data.writerRunning &&
                     index == widget.data.writerTurns.length - 1

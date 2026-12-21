@@ -5,6 +5,7 @@ import '../../../core/services/adjacent_app_data_migration.dart';
 import '../../../core/utils/app_language.dart';
 import '../../../core/utils/fatal_diagnostics.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../ui/kit/ui_studio_controls.dart';
 
 /// Once recovery succeeds, remove its retry controls before services can open.
 class StartupDataLoadingApp extends StatelessWidget {
@@ -146,14 +147,10 @@ class _StartupDataRecoveryAppState extends State<StartupDataRecoveryApp> {
                           ),
                         ],
                         const SizedBox(height: 16),
-                        ExpansionTile(
-                          title: Text(l10n.startup_dataDetails),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: SelectableText(_safe(failure)),
-                            ),
-                          ],
+                        StudioDisclosure(
+                          bordered: true,
+                          title: l10n.startup_dataDetails,
+                          children: [SelectableText(_safe(failure))],
                         ),
                         if (_actionError != null)
                           Padding(

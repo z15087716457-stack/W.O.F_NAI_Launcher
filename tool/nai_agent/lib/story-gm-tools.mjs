@@ -228,6 +228,11 @@ export const storyStageToolDefinition = {
     'pulse_fx plays once. Clear persistent effects when calm. Reserve choices with optional icon, shape, fx and hint for pivotal decisions. Submit picture or ending alone.',
   ].join(' '),
   parameters: Type.Object({
+    panel: Type.Optional(Type.Object({
+      id: Type.String({ minLength: 1, maxLength: 120 }),
+      field: Type.String({ minLength: 1, maxLength: 120 }),
+      value: Type.Union([Type.Number(), Type.Boolean(), Type.String({ maxLength: 1200 }), Type.Array(Type.String({maxLength: 240}), { maxItems: 80 })]),
+    }, { additionalProperties: false, description: 'Only when Prepared panels lists the field, set one absolute value. Submit alone.' })),
     picture: Type.Optional(Type.String({ minLength:1, description:'Optionally suggest one memorable visible composition to the player. Submit alone, without spoilers or information from later scenes. This never generates images.' })),
     ending: Type.Optional(Type.String({ minLength:1, description:'Only on a directed branch. Submit an earned ending alone, using the current story rules.' })),
     subtitle: Type.Optional(Type.String({ maxLength: 160 })),

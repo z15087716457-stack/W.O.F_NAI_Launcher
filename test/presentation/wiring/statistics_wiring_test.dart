@@ -113,6 +113,23 @@ void main() {
         DateTime(2026, 9, 1): 1,
         DateTime(2026, 10, 5): 2,
       });
+      expect(snapshot.calendarImages, snapshot.dailyImages);
+      final monotonic = statisticsViewData(
+        StatisticsState(
+          today: today,
+          dashboard: repository.dashboard,
+          calendarDailyCounts: const {20260901: 8, 20261005: 2, 20261006: 4},
+        ),
+      ).snapshot!;
+      expect(monotonic.dailyImages, {
+        DateTime(2026, 9, 1): 1,
+        DateTime(2026, 10, 5): 2,
+      });
+      expect(monotonic.calendarImages, {
+        DateTime(2026, 9, 1): 8,
+        DateTime(2026, 10, 5): 2,
+        DateTime(2026, 10, 6): 4,
+      });
       expect(snapshot.dailyModels.single.day, DateTime(2026, 10, 5));
       expect(snapshot.dailyModels.single.model, 'nai-diffusion-5-full');
       expect(snapshot.dailyModels.single.count, 2);

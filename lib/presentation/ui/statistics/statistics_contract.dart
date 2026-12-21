@@ -185,11 +185,13 @@ class StatsSnapshot {
     required this.noiseSchedules,
     required this.sizeBuckets,
     required this.dailyImages,
+    Map<DateTime, int>? calendarImages,
     required this.dailyModels,
     required this.monthlyBytes,
     required this.dailyAnlas,
     this.artists,
-  }) : assert(weekHour.length == 168),
+  }) : calendarImages = calendarImages ?? dailyImages,
+       assert(weekHour.length == 168),
        assert(sizeBuckets.length == 5);
 
   /// 图库里所有未删除的图片数，**不受**时间范围和仅 NAI 约束。为 0 时界面显示空图库引导。
@@ -234,8 +236,12 @@ class StatsSnapshot {
   /// `< 1 MB`、`1–2 MB`、`2–5 MB`、`5–10 MB`、`≥ 10 MB`（1 MB = 1048576 字节）。
   final List<StatsSizeBucket> sizeBuckets;
 
-  /// 每天的图片数（全部时间）。键是本地日期（时分秒为 0），没有图的日子可以不放。
+  /// 每天的图片数（全部时间，当前画廊现存）。键是本地日期（时分秒为 0），没有图的日子可以不放。
   final Map<DateTime, int> dailyImages;
+
+  /// 创作日历与连续天数用的每日图片数（全部时间，只增不减的高水位线）。
+  /// 缺省时回退到 [dailyImages]。
+  final Map<DateTime, int> calendarImages;
 
   /// 每天每个模型的张数（全部时间），用于产量图按模型堆叠。
   /// 当天总数减去这里的合计 = 没有元数据的张数。

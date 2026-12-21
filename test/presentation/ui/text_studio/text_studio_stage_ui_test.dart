@@ -257,8 +257,59 @@ void main() {
         final lineRect = tester.getRect(
           find.descendant(of: chenClosing, matching: find.byType(CustomPaint)),
         );
-        expect(lineRect.width, closeTo(320.0, 0.5));
-        expect(lineRect.right, closeTo(hostRect.right, 0.5));
+        expect(lineRect.width, closeTo(180.0, 0.5));
+        expect(lineRect.left, closeTo(hostRect.left, 0.5));
+      },
+    );
+
+    testWidgets(
+      'streaming paragraph reveal keeps height strictly monotonic across single and multiple newlines (no bounce)',
+      (tester) async {
+        Future<double> measureHeight(String rawText) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: GeistTheme.dark,
+              home: Scaffold(
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: 620,
+                    child: TextStudioStageProseView(
+                      key: const ValueKey('monotonic-probe'),
+                      rawText: rawText,
+                      baseStyle: const TextStyle(
+                        fontSize: 15,
+                        height: 1.88,
+                        color: Colors.white,
+                      ),
+                      isStreaming: true,
+                      revealSpeed: TextRevealSpeed.instant,
+                      enableStageFx: true,
+                      trailingCaret: const SizedBox(width: 2, height: 15),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          return tester.getSize(find.byKey(const ValueKey('monotonic-probe'))).height;
+        }
+
+        final h1 = await measureHeight('江雾贴着水面浮过来。');
+        final h2 = await measureHeight('江雾贴着水面浮过来。\n');
+        final h3 = await measureHeight('江雾贴着水面浮过来。\n\n');
+        final h4 = await measureHeight('江雾贴着水面浮过来。\n\n\n');
+        final h5 = await measureHeight('江雾贴着水面浮过来。\n\n你睁开眼。');
+        final h6 = await measureHeight('江雾贴着水面浮过来。\n\n\n\n你睁开眼。');
+
+        // Dangling trailing newlines must NOT bounce height up and then shrink back down
+        expect(h2, closeTo(h1, 0.5));
+        expect(h3, closeTo(h1, 0.5));
+        expect(h4, closeTo(h1, 0.5));
+        // Real next paragraph expands cleanly once, and excess blank lines collapse to identical height
+        expect(h5, greaterThan(h1 + 10));
+        expect(h6, closeTo(h5, 0.5));
       },
     );
 

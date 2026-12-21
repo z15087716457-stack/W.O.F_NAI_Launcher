@@ -21,7 +21,7 @@ WorldRestore? stageGameWorld(
   List<TextLorebookEntry> current,
   GameSession? session,
 ) {
-  if (session != null && session.head != 0) return null;
+  if (story.stageRp || (session != null && session.head != 0)) return null;
   final prefix = 'game@${story.id}/';
   final local = current.where((e) => e.storyId == story.id);
   final book = session?.project.world;
@@ -148,6 +148,10 @@ class TextWorldline {
     );
   }
 
+  bool isStageOpening(TextStoryBlock block) =>
+      origin?.work.startsWith('rp_') == true &&
+      block.source == TextBlockSource.prompt;
+
   bool isGameAction(TextStoryBlock block) =>
       frames[key(block)]?.containsKey('localAction') == true;
   bool isRuleTurn(TextStoryBlock block) =>
@@ -156,6 +160,11 @@ class TextWorldline {
 
   /// Keep the model view independent of private frames and parked paths.
   TextWorldline forGm(List<TextStoryBlock> path) {
+    // The host uses the edition to assemble private RP guidance and field
+    // permissions. Do not send previous routes, frames or album metadata.
+    if (origin?.work.startsWith('rp_') == true) {
+      return TextWorldline(origin: origin);
+    }
     for (final block in path.reversed) {
       final frame = frames[key(block)];
       if (frame == null) continue;
@@ -247,7 +256,8 @@ class TextWorldline {
         story.mode != TextStoryMode.adventure ||
         (block.activePiEntryId == null &&
             action == null &&
-            !isGameAction(block)) ||
+            !isGameAction(block) &&
+            !isStageOpening(block)) ||
         block.activeText.trim().isEmpty) {
       return this;
     }
@@ -343,7 +353,9 @@ class TextWorldline {
       id = e.parent!;
       version = e.version;
     }
-    if (path.first.activePiEntryId == null && !isGameAction(path.first)) {
+    if (path.first.activePiEntryId == null &&
+        !isGameAction(path.first) &&
+        !isStageOpening(path.first)) {
       return null;
     }
     final data = {

@@ -681,16 +681,48 @@ class _StageOpsParagraphsState extends State<_StageOpsParagraphs> {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    // 按空行 \n\n 分拆段落，保留段内单个 \n
+    final strut = StrutStyle.fromTextStyle(
+      widget.baseStyle,
+      forceStrutHeight: true,
+    );
+    // 按两个及以上连续换行（含空行间空格）分拆段落，合并多余空行，避免流式吐字时 `\n` -> `\n\n` 来回撑高回弹。
     final paragraphs = <List<TextStageTextOp>>[<TextStageTextOp>[]];
+    final paraBreakRe = RegExp(r'(?:\r?\n[ \t]*){2,}');
+    final leadingNlRe = RegExp(r'^(?:[ \t]*\r?\n)+');
+    final trailingNlRe = RegExp(r'(?:\r?\n[ \t]*)+$');
+
     for (final op in widget.ops) {
-      final parts = op.text.split(RegExp(r'\r?\n\r?\n'));
+      final parts = op.text.split(paraBreakRe);
       for (var i = 0; i < parts.length; i++) {
         if (i > 0) paragraphs.add(<TextStageTextOp>[]);
-        if (parts[i].isNotEmpty) {
+        var segment = parts[i];
+        // 若上一 op 以单个换行结尾且本段以换行开头，视为跨 op 段落分隔
+        if (i == 0 &&
+            paragraphs.last.isNotEmpty &&
+            segment.startsWith(RegExp(r'\r?\n')) &&
+            paragraphs.last.last.text.endsWith('\n')) {
+          final prev = paragraphs.last.removeLast();
+          final trimmedPrev = prev.text.replaceFirst(trailingNlRe, '');
+          if (trimmedPrev.isNotEmpty) {
+            paragraphs.last.add(
+              TextStageTextOp(
+                text: trimmedPrev,
+                style: prev.style,
+                pace: prev.pace,
+                visualOpIndex: prev.visualOpIndex,
+              ),
+            );
+          }
+          paragraphs.add(<TextStageTextOp>[]);
+          segment = segment.replaceFirst(leadingNlRe, '');
+        }
+        if (paragraphs.last.isEmpty) {
+          segment = segment.replaceFirst(leadingNlRe, '');
+        }
+        if (segment.isNotEmpty) {
           paragraphs.last.add(
             TextStageTextOp(
-              text: parts[i],
+              text: segment,
               style: op.style,
               pace: op.pace,
               visualOpIndex: op.visualOpIndex,
@@ -700,7 +732,48 @@ class _StageOpsParagraphsState extends State<_StageOpsParagraphs> {
       }
     }
 
-    final nonEmpty = paragraphs.where((p) => p.isNotEmpty).toList();
+    // 剥离每段首尾悬空换行（流式刚吐到单个 `\n` 时不临时撑出空白行再缩回）
+    final nonEmpty = <List<TextStageTextOp>>[];
+    for (final para in paragraphs) {
+      if (para.isEmpty) continue;
+      final cleaned = List<TextStageTextOp>.from(para);
+      while (cleaned.isNotEmpty) {
+        final first = cleaned.first;
+        final stripped = first.text.replaceFirst(leadingNlRe, '');
+        if (stripped.isEmpty) {
+          cleaned.removeAt(0);
+        } else {
+          if (stripped != first.text) {
+            cleaned[0] = TextStageTextOp(
+              text: stripped,
+              style: first.style,
+              pace: first.pace,
+              visualOpIndex: first.visualOpIndex,
+            );
+          }
+          break;
+        }
+      }
+      while (cleaned.isNotEmpty) {
+        final last = cleaned.last;
+        final stripped = last.text.replaceFirst(trailingNlRe, '');
+        if (stripped.isEmpty) {
+          cleaned.removeLast();
+        } else {
+          if (stripped != last.text) {
+            cleaned[cleaned.length - 1] = TextStageTextOp(
+              text: stripped,
+              style: last.style,
+              pace: last.pace,
+              visualOpIndex: last.visualOpIndex,
+            );
+          }
+          break;
+        }
+      }
+      if (cleaned.isNotEmpty) nonEmpty.add(cleaned);
+    }
+
     if (nonEmpty.isEmpty) {
       if (widget.trailingCaret == null) return const SizedBox.shrink();
       return Text.rich(
@@ -713,6 +786,7 @@ class _StageOpsParagraphsState extends State<_StageOpsParagraphs> {
             ),
           ],
         ),
+        strutStyle: strut,
       );
     }
 
@@ -731,7 +805,12 @@ class _StageOpsParagraphsState extends State<_StageOpsParagraphs> {
           ),
         );
       }
-      widgets.add(Text.rich(TextSpan(style: widget.baseStyle, children: spans)));
+      widgets.add(
+        Text.rich(
+          TextSpan(style: widget.baseStyle, children: spans),
+          strutStyle: strut,
+        ),
+      );
     }
 
     return widgets.length == 1
@@ -1193,7 +1272,7 @@ class _TextStageCharacterSayBlockState extends State<TextStageCharacterSayBlock>
       );
     }
 
-    // 方案 A1 底部收尾细线：仅在紧接非对话旁白时渲染（连续对话与回合末段保持干净无底线）
+    // 底部收尾细线（上长下短、左对齐、向右渐隐）：仅在紧接非对话旁白时渲染（连续对话与回合末段保持干净无底线）
     final closingHairline = widget.hasClosingLine
         ? Padding(
             padding: const EdgeInsets.only(top: 9),
@@ -1205,9 +1284,9 @@ class _TextStageCharacterSayBlockState extends State<TextStageCharacterSayBlock>
                   : const Duration(milliseconds: 220),
               curve: Curves.easeOut,
               child: Align(
-                alignment: Alignment.centerRight,
+                alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
+                  constraints: const BoxConstraints(maxWidth: 180),
                   child: SizedBox(
                     width: double.infinity,
                     height: 1,
@@ -1485,7 +1564,7 @@ class _SayHairlinePainter extends CustomPainter {
       old.tone != tone || old.dark != dark || old.glow != glow;
 }
 
-/// 角色对话块末尾 1px 向左渐隐收尾细线（方案 A1）：贴齐整栏右沿、右浓左隐，透明度较顶线轻一档且无光晕。
+/// 角色对话块末尾 1px 向右渐隐收尾细线：左对齐、比顶线更短（上长下短），透明度略轻一档且无光晕。
 class _SayClosingHairlinePainter extends CustomPainter {
   const _SayClosingHairlinePainter({
     required this.tone,
@@ -1499,12 +1578,12 @@ class _SayClosingHairlinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final lineRect = Rect.fromLTWH(0, 0, size.width, 1.0);
-    final startAlpha = dark ? 0.54 : 0.45;
-    final midAlpha = dark ? 0.24 : 0.20;
+    final startAlpha = dark ? 0.58 : 0.48;
+    final midAlpha = dark ? 0.26 : 0.21;
     final linePaint = Paint()
       ..shader = LinearGradient(
-        begin: Alignment.centerRight,
-        end: Alignment.centerLeft,
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
         colors: [
           tone.withValues(alpha: startAlpha),
           tone.withValues(alpha: midAlpha),

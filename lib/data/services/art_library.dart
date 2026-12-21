@@ -53,6 +53,12 @@ extension ArtLibrary on WorkLibraryService {
   /// Shelf decoration is local to a reader. It never creates a draft,
   /// rewrites a published manuscript or updates an author's edition.
   GameProject? artSubject(String id) {
+    if (id.startsWith('rp:')) {
+      final draft = rpDraft(id.substring(3));
+      return draft == null
+          ? null
+          : GameProject(id: id, title: draft.project.title);
+    }
     if (id.startsWith('story:')) {
       return GameProject(
         id: id,

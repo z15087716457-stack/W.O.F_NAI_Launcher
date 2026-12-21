@@ -202,7 +202,11 @@ class TextStudioProseMarkdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    final text = rawText.replaceFirst(RegExp(r'^[\r\n]+'), '');
+    var text = rawText.replaceFirst(RegExp(r'^[\r\n]+'), '');
+    if (trailingCaret != null) {
+      // 流式输出时剥离末尾悬空换行，避免单次 `\n` 临时撑高再于 `\n\n` 回缩。
+      text = text.replaceFirst(RegExp(r'(?:\r?\n[ \t]*)+$'), '');
+    }
     if (text.isEmpty) {
       if (trailingCaret == null) return const SizedBox.shrink();
       return Text.rich(

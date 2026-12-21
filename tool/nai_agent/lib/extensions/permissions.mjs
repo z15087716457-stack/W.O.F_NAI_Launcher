@@ -5,7 +5,7 @@ import { dirname, resolve, relative, isAbsolute } from 'node:path';
 
 const modes = new Set(['auto', 'ask', 'readonly', 'bypass']);
 const reads = new Set([
-  'board_list', 'board_get_card', 'game_read', 'game_check',
+  'board_list', 'board_get_card', 'game_read', 'game_check', 'rp_read', 'rp_check',
   'read', 'grep', 'find', 'ls', 'studio_context', 'text_context', 'studio_search', 'session_history', 'ask_user', 'image_read', 'wiki_query', 'tag_query', 'tag_related', 'block_query', 'settings_read', 'generation_prepare', 'gallery_query', 'generation_cancel', 'tool_search', 'codemode']);
 const readActions = {
   agent_manage: new Set(['read', 'list', 'status']),
@@ -34,6 +34,7 @@ const readActions = {
 const edits = new Set([
   'board_set_card', 'board_patch_state', 'board_commit_scene', 'board_reorder', 'board_remove_card',
   'game_edit', 'game_trial', 'game_art', 'game_delegate', 'game_undo',
+  'rp_edit', 'rp_art', 'rp_undo',
   'write', 'edit', 'prompt_update', 'prompt_set', 'snapshot', 'block_manage', 'block_library', 'block_organize', 'settings_update', 'reference_manage', 'reference_library', 'gallery_manage', 'gallery_files', 'gallery_collections', 'online_gallery', 'image_tool', 'image_generate', 'image_local', 'image_cloud', 'board_agent', 'story_board', 'persona_manage', 'lorebook_manage', 'lorebook_group_manage', 'scenario_manage', 'story_setup_update', 'story_blocks_manage', 'preset_manage', 'schedule_event', 'roll_check', 'deck_manage', 'story_stage']);
 const destructive = /(?:^|_)(?:delete|delete_empty|move|move_file|remove)(?:$|_)/;
 

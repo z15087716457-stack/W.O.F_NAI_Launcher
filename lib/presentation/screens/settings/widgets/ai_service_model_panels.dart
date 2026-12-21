@@ -1,14 +1,6 @@
 part of 'ai_service_editor.dart';
 
 extension _ServiceModelPanels on _AiServiceEditorState {
-  // Testing disables interaction, but must not recolor the saved selection.
-  WidgetStateProperty<Color> _catalogCheckboxFill(ColorScheme colors) =>
-      WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? colors.onSurface
-            : Colors.transparent,
-      );
-
   Widget _availablePanel() {
     final theme = Theme.of(context), colors = theme.colorScheme;
     final query = _catalogSearch.text.trim().toLowerCase();
@@ -57,23 +49,22 @@ extension _ServiceModelPanels on _AiServiceEditorState {
         SizedBox(
           width: 20,
           height: 28 * scale,
-          child: Checkbox(
-            key: const Key('service-catalog-select-all'),
-            value: allSelected,
-            activeColor: colors.onSurface,
-            fillColor: _catalogCheckboxFill(colors),
-            checkColor: colors.surface,
-            tristate: true,
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            onChanged: _busy || filtered.isEmpty
-                ? null
-                : (_) {
-                    final select = allSelected != true;
-                    for (final id in filtered) {
-                      _toggleModel(id, select);
-                    }
-                  },
+          child: Center(
+            child: StudioCheckbox(
+              key: const Key('service-catalog-select-all'),
+              value: allSelected,
+              tristate: true,
+              size: 16,
+              hitSize: 20,
+              onChanged: _busy || filtered.isEmpty
+                  ? null
+                  : (_) {
+                      final select = allSelected != true;
+                      for (final id in filtered) {
+                        _toggleModel(id, select);
+                      }
+                    },
+            ),
           ),
         ),
         const SizedBox(width: 7),
@@ -191,20 +182,18 @@ extension _ServiceModelPanels on _AiServiceEditorState {
                                   children: [
                                     SizedBox(
                                       width: 20,
-                                      child: Checkbox(
-                                        value: selected,
-                                        activeColor: colors.onSurface,
-                                        fillColor: _catalogCheckboxFill(colors),
-                                        checkColor: colors.surface,
-                                        onChanged: _busy
-                                            ? null
-                                            : (value) => _toggleModel(
-                                                id,
-                                                value ?? false,
-                                              ),
-                                        visualDensity: VisualDensity.compact,
-                                        materialTapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
+                                      child: Center(
+                                        child: StudioCheckbox(
+                                          value: selected,
+                                          size: 16,
+                                          hitSize: 20,
+                                          onChanged: _busy
+                                              ? null
+                                              : (value) => _toggleModel(
+                                                  id,
+                                                  value ?? false,
+                                                ),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 9),

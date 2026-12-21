@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:nai_launcher/core/utils/desktop_platform.dart';
 
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
+import '../../../../ui/kit/ui_popover.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -14,7 +15,6 @@ import '../../../../providers/generation/local_upscale_provider.dart';
 import '../../../../providers/image_generation_provider.dart';
 import '../../../../widgets/common/app_toast.dart';
 import '../../../../widgets/common/hinted_scroll_view.dart';
-import '../generation_sidebar_style.dart';
 import '../local_upscale_panel.dart';
 import '../../../settings/sections/local_upscale_settings_section.dart';
 
@@ -157,29 +157,15 @@ class CanvasUpscaleButton extends ConsumerWidget {
           height: 16,
           color: theme.dividerColor.withValues(alpha: .5),
         ),
-        MenuAnchor(
-          consumeOutsideTap: true,
-          alignmentOffset: const Offset(0, 6),
-          style: MenuStyle(
-            alignment: AlignmentDirectional.bottomEnd,
-            backgroundColor: WidgetStatePropertyAll(
-              GenSidebarStyle.panelSurface(theme),
-            ),
-            padding: const WidgetStatePropertyAll(EdgeInsets.all(12)),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(4),
-                side: BorderSide(color: GenSidebarStyle.border(theme)),
-              ),
-            ),
-          ),
-          builder: (context, menu, child) => Tooltip(
+        StudioAnchoredPopover(
+          right: true,
+          offset: const Offset(0, 6),
+          enabled: !locked && !workflow.isToolRunning,
+          trigger: (context, toggle, isOpen) => Tooltip(
             message: l.upscale_settings,
             child: InkWell(
               key: const Key('canvas-upscale-settings'),
-              onTap: locked || workflow.isToolRunning
-                  ? null
-                  : () => menu.isOpen ? menu.close() : menu.open(),
+              onTap: locked || workflow.isToolRunning ? null : toggle,
               borderRadius: const BorderRadius.horizontal(
                 right: Radius.circular(6),
               ),
@@ -196,8 +182,10 @@ class CanvasUpscaleButton extends ConsumerWidget {
               ),
             ),
           ),
-          menuChildren: [
-            SizedBox(
+          popoverBuilder: (context, close) => UiPopoverSurface(
+            radius: 10,
+            padding: const EdgeInsets.all(12),
+            child: SizedBox(
               key: const Key('canvas-upscale-popover'),
               width: math.min(320, MediaQuery.sizeOf(context).width - 48),
               child: ConstrainedBox(
@@ -219,7 +207,7 @@ class CanvasUpscaleButton extends ConsumerWidget {
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ],
     );

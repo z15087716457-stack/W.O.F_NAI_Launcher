@@ -100,7 +100,8 @@ extension TextStudioWorldline on TextStudioController {
     if (!sameLeaf) {
       if (bridge == null) return false;
       final beforeFirstReply =
-          held.isGameAction(target) && result.story.piSessionFile == null;
+          (held.isGameAction(target) || held.isStageOpening(target)) &&
+          result.story.piSessionFile == null;
       if (history.piLeaf == null && !beforeFirstReply) return false;
       try {
         if (!sameFile || beforeFirstReply) {
@@ -369,7 +370,8 @@ extension TextStudioWorldline on TextStudioController {
     // Empty openings and a choice at a historical point stay off the shelf
     // until a complete response commits. Other turns retain partial recovery.
     final head = story.blocks.lastOrNull;
-    if (timeline.parked.values.any((edge) => edge.parent == head?.id) ||
+    if (story.stageRp ||
+        timeline.parked.values.any((edge) => edge.parent == head?.id) ||
         !story.blocks.any(
           (b) =>
               b.source == TextBlockSource.ai && b.activeText.trim().isNotEmpty,

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:nai_launcher/presentation/widgets/common/selectable_image_card.dart';
 
 void main() {
@@ -34,15 +35,20 @@ void main() {
       tester.getTopLeft(find.text('Details')).dy,
       lessThan(tester.getTopLeft(find.text('Delete')).dy),
     );
-    final button = tester.widget<MenuItemButton>(
-      find.ancestor(
-        of: find.text('Delete'),
-        matching: find.byType(MenuItemButton),
-      ),
+    final deleteRow = find.ancestor(
+      of: find.text('Delete'),
+      matching: find.byType(UiPressable),
     );
     final colors = Theme.of(tester.element(find.text('Delete'))).colorScheme;
-    expect(button.style!.foregroundColor!.resolve({}), colors.error);
-    expect((button.leadingIcon! as Icon).color, colors.error);
+    expect(tester.widget<Text>(find.text('Delete')).style?.color, colors.error);
+    expect(
+      tester
+          .widget<Icon>(
+            find.descendant(of: deleteRow, matching: find.byType(Icon)),
+          )
+          .color,
+      colors.error,
+    );
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(deletes, 1);

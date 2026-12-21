@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
+import '../../../ui/kit/ui_context_menu.dart';
 import 'settings_ui_theme.dart';
 import 'settings_hover_line.dart';
 
@@ -36,57 +37,20 @@ class ModelCompactDropdown<T> extends StatelessWidget {
 
   Future<void> _open(BuildContext context) async {
     final box = context.findRenderObject()! as RenderBox;
-    final overlay =
-        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
-    final offset = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final rect = offset & box.size;
-    final colors = Theme.of(context).colorScheme;
-    final selected = await showMenu<T>(
+    final screenH = MediaQuery.sizeOf(context).height;
+    final menuWidth = math.max(160.0, box.size.width);
+    final selected = await showStudioContextMenu<T>(
       context: context,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(rect.left, rect.bottom + 4, rect.width, 0),
-        Offset.zero & overlay.size,
-      ),
-      constraints: BoxConstraints(
-        minWidth: rect.width,
-        maxWidth: rect.width,
-        maxHeight: math.min(360, math.max(40, overlay.size.height - 32)),
-      ),
-      elevation: 3,
-      shadowColor: colors.shadow.withValues(alpha: .14),
-      color: colors.surfaceContainerLow,
-      surfaceTintColor: Colors.transparent,
-      shape: modelMenuShape,
-      clipBehavior: Clip.antiAlias,
-      menuPadding: const EdgeInsets.symmetric(vertical: 6),
-      popUpAnimationStyle: AnimationStyle.noAnimation,
-      requestFocus: true,
+      position: studioAnchorFromContext(context, offset: const Offset(0, 4)),
+      width: menuWidth,
+      maxHeight: math.min(360, math.max(120, screenH - 32)),
       items: [
         for (final choice in choices)
-          PopupMenuItem<T>(
+          StudioContextMenuItem<T>(
             value: choice.value,
+            label: choice.label,
             enabled: choice.enabled,
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: choice.value == value
-                    ? colors.primary.withValues(alpha: .08)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Text(
-                choice.label,
-                style: (textStyle ?? Theme.of(context).textTheme.bodySmall)
-                    ?.copyWith(
-                      color: choice.enabled
-                          ? colors.onSurface
-                          : colors.onSurfaceVariant.withValues(alpha: .4),
-                    ),
-              ),
-            ),
+            checked: choice.value == value,
           ),
       ],
     );

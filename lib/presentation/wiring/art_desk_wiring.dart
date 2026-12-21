@@ -48,6 +48,7 @@ ArtDesk artDesk(
   BuildContext context,
   WorkLibraryService library, {
   ValueChanged<GameProject>? applied,
+  bool Function(GameArtBrief)? adopt,
   ValueChanged<String>? leave,
   Uint8List Function()? current,
   bool onCanvas = false,
@@ -81,7 +82,9 @@ ArtDesk artDesk(
     current: current != null,
     pick: (job, fromCanvas) =>
         offer(job, fromCanvas ? () async => current?.call() : _file),
-    install: applied == null
+    install: adopt != null
+        ? (job, _) => adopt(job)
+        : applied == null
         ? null
         : (job, revision) {
             final p = library.installArt(job, revision);
@@ -89,9 +92,10 @@ ArtDesk artDesk(
             applied(p);
             return true;
           },
-    drop: onCanvas || applied != null
+    drop: onCanvas || applied != null || adopt != null
         ? (job, expand, child) => _ArtDrop(
             expand: expand,
+            monochrome: onCanvas,
             accept: job == null ? null : (load) => offer(job, load),
             child: child,
           )
@@ -163,10 +167,12 @@ class _ArtDrop extends StatefulWidget {
     required this.expand,
     required this.accept,
     required this.child,
+    this.monochrome = false,
   });
   final VoidCallback expand;
   final Future<void> Function(Future<Uint8List?> Function())? accept;
   final Widget child;
+  final bool monochrome;
   @override
   State<_ArtDrop> createState() => _ArtDropState();
 }
@@ -217,8 +223,16 @@ class _ArtDropState extends State<_ArtDrop> {
     child: DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(9),
-        border: over ? Border.all(width: 2, color: context.ui.accent) : null,
+        borderRadius: BorderRadius.circular(10),
+        color: over && widget.monochrome
+            ? context.ui.ink.withValues(alpha: context.ui.dark ? .07 : .05)
+            : null,
+        border: over
+            ? Border.all(
+                width: widget.monochrome ? 1.5 : 2,
+                color: widget.monochrome ? context.ui.ink : context.ui.accent,
+              )
+            : null,
       ),
       child: widget.child,
     ),

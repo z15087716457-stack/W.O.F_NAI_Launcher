@@ -301,6 +301,7 @@ class TextStoryBoardCard {
     this.stateSchema = const {},
     this.actionsEmitted = const [],
     this.forgeSessionFile,
+    this.rpFields = const [],
     this.icon = '',
     this.tone = '',
     this.titleBorder = false,
@@ -326,6 +327,18 @@ class TextStoryBoardCard {
   final Map<String, String> stateSchema;
   final List<String> actionsEmitted;
   final String? forgeSessionFile;
+  final List<String> rpFields;
+  List<String> get editableRpFields => switch (kind) {
+    TextStoryBoardCardKind.text => ['text'],
+    TextStoryBoardCardKind.kv => entries.keys.toList(),
+    TextStoryBoardCardKind.meters => meters.map((m) => m.label).toList(),
+    TextStoryBoardCardKind.tags || TextStoryBoardCardKind.list => ['items'],
+    TextStoryBoardCardKind.scene => [
+      for (final e in sceneState.entries)
+        if (e.value is bool || e.value is num || e.value is String) e.key,
+    ],
+    TextStoryBoardCardKind.svg => const [],
+  };
 
   /// 可选 204 像素图标键（空 = 纯文字标题，不显示图标）。
   final String icon;
@@ -433,6 +446,7 @@ class TextStoryBoardCard {
     Map<String, String>? stateSchema,
     List<String>? actionsEmitted,
     String? forgeSessionFile,
+    List<String>? rpFields,
     bool clearForgeSessionFile = false,
     String? icon,
     String? tone,
@@ -457,6 +471,7 @@ class TextStoryBoardCard {
     sceneState: sceneState ?? this.sceneState,
     stateSchema: stateSchema ?? this.stateSchema,
     actionsEmitted: actionsEmitted ?? this.actionsEmitted,
+    rpFields: rpFields ?? this.rpFields,
     forgeSessionFile: clearForgeSessionFile
         ? null
         : (forgeSessionFile ?? this.forgeSessionFile),
@@ -480,6 +495,7 @@ class TextStoryBoardCard {
     if (meters.isNotEmpty) 'meters': meters.map((m) => m.toJson()).toList(),
     if (svg.isNotEmpty) 'svg': svg,
     if (html.isNotEmpty) 'html': html,
+    if (rpFields.isNotEmpty) 'rpFields': rpFields,
     if (previousHtml.isNotEmpty) 'previousHtml': previousHtml,
     if (summary.isNotEmpty) 'summary': summary,
     if (sceneState.isNotEmpty) 'sceneState': sceneState,
@@ -539,6 +555,7 @@ class TextStoryBoardCard {
       meters: List.unmodifiable(parsedMeters),
       svg: (json['svg'] as String?) ?? '',
       html: (json['html'] as String?) ?? '',
+      rpFields: List<String>.from(json['rpFields'] as List? ?? const []),
       previousHtml: (json['previousHtml'] as String?) ?? '',
       summary: (json['summary'] as String?) ?? '',
       sceneState: Map.unmodifiable(parsedSceneState),
@@ -2943,6 +2960,7 @@ class TextStory {
     this.providerId,
     this.memory = '',
     this.authorsNote = '',
+    this.rpGuidance = '',
     this.initialBoardBlueprint = '',
     this.genre = '',
     this.tags = '',
@@ -3003,11 +3021,15 @@ class TextStory {
   final String memory;
   final String authorsNote;
 
+  /// Private direction for the GM. Kept out of editable player notes.
+  final String rpGuidance;
+
   /// 开局剧本带入的一次性初始动态面板蓝图（仅首轮建面板时注入 `<turn_context>`，完成后自动清空，不污染「导演提示」）。
   final String initialBoardBlueprint;
   final String genre;
   final String tags;
   final TextAdventureNotes adventureNotes;
+  bool get stageRp => timeline.origin?.work.startsWith('rp_') ?? false;
   final TextWorldline timeline;
   final List<TextStoryBlock> blocks;
   final List<TextAdventureSuggestion> suggestions;
@@ -3383,6 +3405,7 @@ class TextStory {
     bool clearProviderId = false,
     String? memory,
     String? authorsNote,
+    String? rpGuidance,
     String? initialBoardBlueprint,
     String? genre,
     String? tags,
@@ -3445,6 +3468,7 @@ class TextStory {
     providerId: clearProviderId ? null : (providerId ?? this.providerId),
     memory: memory ?? this.memory,
     authorsNote: authorsNote ?? this.authorsNote,
+    rpGuidance: rpGuidance ?? this.rpGuidance,
     initialBoardBlueprint: initialBoardBlueprint ?? this.initialBoardBlueprint,
     genre: genre ?? this.genre,
     tags: tags ?? this.tags,
@@ -3515,6 +3539,7 @@ class TextStory {
     if (providerId != null) 'providerId': providerId,
     'memory': memory,
     'authorsNote': authorsNote,
+    if (rpGuidance.isNotEmpty) 'rpGuidance': rpGuidance,
     if (initialBoardBlueprint.trim().isNotEmpty)
       'initialBoardBlueprint': initialBoardBlueprint.trim(),
     'genre': genre,
@@ -3605,6 +3630,7 @@ class TextStory {
       providerId: providerId,
       memory: (json['memory'] as String?) ?? '',
       authorsNote: (json['authorsNote'] as String?) ?? '',
+      rpGuidance: json['rpGuidance'] as String? ?? '',
       initialBoardBlueprint: (json['initialBoardBlueprint'] as String? ?? '')
           .trim(),
       genre: (json['genre'] as String?) ?? '',
@@ -4831,6 +4857,7 @@ String formatAdventurePlayerInput(
 /// 同一份可移植副本用于分享和导入，原地保存继续保留本机会话和文件路径。
 extension PortableTextStory on TextStory {
   TextStory portableCopy() => copyWith(
+    rpGuidance: '',
     timeline: const TextWorldline(),
     clearPiSessionFile: true,
     clearBoardAgentSessionFile: true,

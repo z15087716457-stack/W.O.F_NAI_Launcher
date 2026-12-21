@@ -283,4 +283,36 @@ void main() {
       expect(statisticsDates(StatsRange.all, today), (start: null, end: null));
     },
   );
+
+  test(
+    'calendarDailyCounts retains historical peak after gallery images are deleted',
+    () async {
+      repository.dashboard = testDashboard(
+        images: 15,
+        dailyCounts: const {20261009: 5, 20261010: 10},
+      );
+      await settleStatistics(
+        () => container.read(statisticsProvider).sync == StatsSyncState.idle,
+      );
+      expect(container.read(statisticsProvider).calendarDailyCounts, {
+        20261009: 5,
+        20261010: 10,
+      });
+
+      // Simulate deleting all images from 10/09 and most from 10/10, adding 10/11.
+      repository.version = 'fake:2';
+      repository.dashboard = testDashboard(
+        images: 4,
+        dailyCounts: const {20261010: 2, 20261011: 2},
+      );
+      await container.read(statisticsProvider.notifier).refresh();
+      final updated = container.read(statisticsProvider);
+      expect(updated.dashboard!.dailyCounts, {20261010: 2, 20261011: 2});
+      expect(updated.calendarDailyCounts, {
+        20261009: 5,
+        20261010: 10,
+        20261011: 2,
+      });
+    },
+  );
 }

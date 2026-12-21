@@ -7,6 +7,7 @@ import '../../../ui/model_providers/model_providers_contract.dart';
 import '../../../ui/model_providers/model_providers_kit.dart';
 import '../../../ui/kit/ui_colors.dart';
 import '../../../ui/kit/ui_glyph.dart';
+import '../../../ui/kit/ui_studio_controls.dart';
 import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../../core/nai_agent/mcp_config.dart';
 import '../../../../core/nai_agent/tool_catalog.dart';
@@ -102,68 +103,62 @@ class NaiAgentMcpSettings extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          margin: EdgeInsets.zero,
-          child: ExpansionTile(
-            key: const Key('nai-agent-studio-mcp'),
-            leading: const Icon(Icons.handyman_outlined, size: 20),
-            title: Text(l.naiAgent_mcpBuiltin),
-            subtitle: Text(
-              settings.studioMcpExposure,
-              style: const TextStyle(fontSize: 12),
-            ),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 12,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Switch(
-                      value: settings.studioMcpEnabled,
-                      onChanged: (value) => agentUiAction(
-                        context,
-                        () => controller.updateSettings({
-                          'studioMcpEnabled': value,
-                        }),
-                      ),
-                    ),
-                    _exposure(
-                      context,
-                      settings.studioMcpExposure,
-                      (mode) => agentUiAction(
-                        context,
-                        () => controller.updateSettings({
-                          'studioMcpExposure': mode,
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l.naiAgent_mcpBuiltinHint,
-                  style: const TextStyle(fontSize: 12, height: 1.6),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
+        StudioDisclosure(
+          key: const Key('nai-agent-studio-mcp'),
+          bordered: true,
+          leading: const Icon(Icons.handyman_outlined, size: 18),
+          title: l.naiAgent_mcpBuiltin,
+          meta: settings.studioMcpExposure,
+          bodyPadding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final name in naiAgentToolNames.where(
-                    (name) => !naiAgentDefaultToolNames.contains(name),
-                  ))
-                    Chip(
-                      label: Text(name, style: const TextStyle(fontSize: 11)),
+                  StudioSwitch(
+                    value: settings.studioMcpEnabled,
+                    onChanged: (value) => agentUiAction(
+                      context,
+                      () => controller.updateSettings({
+                        'studioMcpEnabled': value,
+                      }),
                     ),
+                  ),
+                  _exposure(
+                    context,
+                    settings.studioMcpExposure,
+                    (mode) => agentUiAction(
+                      context,
+                      () => controller.updateSettings({
+                        'studioMcpExposure': mode,
+                      }),
+                    ),
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                l.naiAgent_mcpBuiltinHint,
+                style: const TextStyle(fontSize: 12, height: 1.6),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 5,
+              children: [
+                for (final name in naiAgentToolNames.where(
+                  (name) => !naiAgentDefaultToolNames.contains(name),
+                ))
+                  StudioTag(label: name),
+              ],
+            ),
+          ],
         ),
         for (final server in settings.mcpServers)
           Padding(
@@ -184,7 +179,7 @@ class NaiAgentMcpSettings extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        Switch(
+                        StudioSwitch(
                           value: server.enabled,
                           onChanged: (value) =>
                               _patch(context, ref, server, {'enabled': value}),

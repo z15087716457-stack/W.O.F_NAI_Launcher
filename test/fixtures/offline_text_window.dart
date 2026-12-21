@@ -59,8 +59,9 @@ class _Config extends StateNotifier<PromptAssistantConfigState>
 List<Override> offlineTextServices(
   WorkLibraryService library,
   TextStudioStorageService storage,
-  WritingStudioService writing,
-) {
+  WritingStudioService writing, {
+  bool Function()? officialOnly,
+}) {
   const offlineModels = [
     TextModelOption(
       modelId: 'host',
@@ -130,7 +131,8 @@ List<Override> offlineTextServices(
           readNaiAccessToken: () async => null,
         ),
         readExternalApiKey: (_) async => null,
-        readAvailableModels: () => offlineModels,
+        readAvailableModels: () =>
+            officialOnly?.call() == true ? [offlineModels.last] : offlineModels,
       ),
     ),
   ];
@@ -192,6 +194,8 @@ Future<void> prepareTextWindow(
     final published = library.publishGame(game);
     if (game.world == null) continue;
     ctrl.saveWorldBook(game.title, game.world!);
+    // Only the legacy branching sample has this specific pair of actions.
+    if (sample.name != '十三楼怪谈') continue;
     final start = library.startGame(published);
     final read = library.advance(start, start.head, 0);
     library.advance(read, start.head, 1);

@@ -20,6 +20,8 @@ import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/data/models/game_project.dart';
 import 'package:nai_launcher/data/services/work_library_service.dart';
 import 'package:nai_launcher/presentation/providers/work_library_provider.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
 
 import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
 import 'package:nai_launcher/data/services/canvas_pin_repository.dart';
@@ -625,13 +627,24 @@ void main() {
       }
 
       final tray = key('art-tray'), card = key('art-card-${backdrop.id}');
+      final actions = key('gen-bar-actions');
       final viewport = key('canvas-world-viewport');
       final height = tester.getSize(viewport).height;
       expect(tray, findsOneWidget);
       expect(card, findsNothing);
+      expect(tester.getRect(tray).right, lessThan(tester.getRect(actions).left));
+      expect(
+        tester.getRect(tray).center.dy,
+        closeTo(tester.getRect(actions).center.dy, 1.0),
+      );
       await shot('canvas-inbox');
       await click(tray);
-      expect(tester.getSize(viewport).height, lessThan(height));
+      expect(tester.getSize(viewport).height, height);
+      expect(key('art-tray-panel'), findsOneWidget);
+      expect(
+        tester.getRect(key('art-tray-panel')).bottom,
+        lessThanOrEqualTo(tester.getRect(tray).top),
+      );
       await tester.ensureVisible(card);
       await tester.pumpAndSettle();
       await shot('canvas-open');
@@ -678,10 +691,17 @@ void main() {
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(
-          tester.getRect(viewport).bottom,
-          lessThanOrEqualTo(tester.getRect(tray).top),
-        );
+        final panelRect = tester.getRect(key('art-tray-panel'));
+        final viewportRect = tester.getRect(viewport);
+        final infoRect = tester.getRect(key('gen-bar-info'));
+        final actionsRect = tester.getRect(actions);
+        final trayRect = tester.getRect(tray);
+        expect(panelRect.left, greaterThanOrEqualTo(viewportRect.left));
+        expect(panelRect.right, lessThanOrEqualTo(viewportRect.right));
+        expect(panelRect.bottom, lessThanOrEqualTo(infoRect.top));
+        expect(panelRect.bottom, lessThanOrEqualTo(actionsRect.top));
+        expect(trayRect.right, lessThan(actionsRect.left));
+        expect(trayRect.overlaps(infoRect), isFalse);
         expect(
           tester.getRect(key('art-batch')).right,
           lessThanOrEqualTo(size.width),
@@ -733,6 +753,7 @@ void main() {
       expect(container.read(generationParamsNotifierProvider), draft);
       await shot('canvas-delivered');
       await click(tray);
+      expect(key('art-tray-panel'), findsNothing);
       expect(tester.getSize(viewport).height, height);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -2568,14 +2589,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('gen-canvas-menu-edit-group')));
     await tester.pumpAndSettle();
-    final disabled = tester.widget<MenuItemButton>(
+    final disabled = tester.widget<UiPressable>(
       find.byKey(const Key('gen-canvas-menu-variations')),
     );
-    expect(disabled.onPressed, isNull);
+    expect(disabled.onTap, isNull);
     expect(
       tester
-          .widget<MenuItemButton>(find.byKey(const Key('gen-canvas-menu-save')))
-          .onPressed,
+          .widget<UiPressable>(find.byKey(const Key('gen-canvas-menu-save')))
+          .onTap,
       isNotNull,
     );
     await tester.ensureVisible(
@@ -2615,8 +2636,8 @@ void main() {
     for (final key in ['save', 'copy', 'img2img']) {
       expect(
         tester
-            .widget<MenuItemButton>(find.byKey(Key('gen-canvas-menu-$key')))
-            .onPressed,
+            .widget<UiPressable>(find.byKey(Key('gen-canvas-menu-$key')))
+            .onTap,
         isNull,
       );
     }
@@ -2624,10 +2645,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<MenuItemButton>(
+          .widget<UiPressable>(
             find.byKey(const Key('gen-canvas-menu-variations')),
           )
-          .onPressed,
+          .onTap,
       isNull,
     );
     await capture(tester, 'failed-frame-retained');
@@ -2666,39 +2687,37 @@ void main() {
         );
         expect(find.byKey(const Key('gen-canvas-menu-edit')), findsNothing);
         expect(find.byKey(const Key('gen-canvas-menu-reveal')), findsNothing);
-        final button = tester.widget<MenuItemButton>(trash);
         final colors = tester.element(trash).ui;
-        expect(button.style!.foregroundColor!.resolve({}), colors.error);
         expect(
           tester
-              .widget<MenuAnchor>(find.byKey(const Key('image-action-menu')))
-              .style!
-              .backgroundColor!
-              .resolve({}),
+              .widget<Text>(
+                find.descendant(of: trash, matching: find.byType(Text)),
+              )
+              .style
+              ?.color,
+          colors.error,
+        );
+        final surface = find.byKey(const Key('image-action-menu'));
+        expect(
+          tester.widget<UiPopoverSurface>(surface).color ?? colors.raised,
           colors.raised,
         );
-        final regular = tester.widget<MenuItemButton>(
-          find.byKey(const Key('gen-canvas-menu-viewer')),
-        );
-        expect(regular.style!.fixedSize!.resolve({})!.height, 34);
+        final viewer = find.byKey(const Key('gen-canvas-menu-viewer'));
+        expect(tester.getSize(viewer).height, 34);
         expect(
-          regular.style!.textStyle!.resolve({})!.fontWeight,
+          tester
+              .widget<Text>(
+                find.descendant(of: viewer, matching: find.byType(Text)),
+              )
+              .style
+              ?.fontWeight,
           FontWeight.w400,
         );
         await capture(
           tester,
           'compact-menu-$language-${dark ? 'dark' : 'light'}',
         );
-        final menuSurface = find.ancestor(
-          of: find.byKey(const Key('gen-canvas-menu-save')),
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is Material &&
-                widget.color == colors.raised &&
-                widget.shape is RoundedRectangleBorder,
-          ),
-        );
-        final menuRect = tester.getRect(menuSurface.first);
+        final menuRect = tester.getRect(surface);
         expect(save.top - menuRect.top, closeTo(6, .001));
         expect(save.left - menuRect.left, closeTo(8, .001));
         expect(menuRect.right - copy.right, closeTo(8, .001));
@@ -2726,7 +2745,13 @@ void main() {
         final more = find.byKey(const Key('gen-canvas-menu-more-group'));
         await tester.tap(more);
         await tester.pumpAndSettle();
-        expect(tester.widget<SubmenuButton>(more).menuChildren, hasLength(3));
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('image-action-submenu')),
+            matching: find.byType(UiPressable),
+          ),
+          findsNWidgets(3),
+        );
         for (final key in ['precise-library', 'reveal', 'krita']) {
           expect(find.byKey(Key('gen-canvas-menu-$key')), findsOneWidget);
         }

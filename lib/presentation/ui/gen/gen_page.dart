@@ -649,15 +649,8 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
                           enabled: canvasVisible,
                           child: Offstage(
                             offstage: !canvasVisible,
-                            child: Column(
-                              children: [
-                                Expanded(
-                                  child: GenCanvas(
-                                    reserveCaption: !historyOpen,
-                                  ),
-                                ),
-                                if (scope.slots.artTray case final tray?) tray,
-                              ],
+                            child: GenCanvas(
+                              reserveCaption: !historyOpen,
                             ),
                           ),
                         ),

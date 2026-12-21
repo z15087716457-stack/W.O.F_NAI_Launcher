@@ -1,4 +1,6 @@
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
+import '../../../ui/kit/ui_colors.dart';
+import '../../../ui/kit/ui_popover.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
 
 import '../../../../core/utils/localization_extension.dart';
@@ -74,23 +76,18 @@ class PromptBlockIconPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    MenuController? menuController;
-    return MenuAnchor(
+    final c = context.ui;
+    return StudioAnchoredPopover(
       key: const Key('prompt-block-icon-picker'),
-      style: const MenuStyle(
-        padding: WidgetStatePropertyAll(EdgeInsets.all(8)),
-        maximumSize: WidgetStatePropertyAll(Size(300, 320)),
-      ),
-      builder: (context, controller, child) {
-        menuController = controller;
+      offset: const Offset(0, 5),
+      trigger: (context, toggle, isOpen) {
         if (compactIcon != null) {
           return Tooltip(
             message: compactLabel ?? context.l10n.common_default,
             child: InkWell(
               key: const Key('prompt-block-icon-trigger'),
-              onTap: () =>
-                  controller.isOpen ? controller.close() : controller.open(),
+              borderRadius: BorderRadius.circular(6),
+              onTap: toggle,
               child: SizedBox(
                 width: 20,
                 height: 28,
@@ -101,17 +98,11 @@ class PromptBlockIconPicker extends StatelessWidget {
         }
         return OutlinedButton.icon(
           key: const Key('prompt-block-icon-trigger'),
-          onPressed: () {
-            if (controller.isOpen) {
-              controller.close();
-            } else {
-              controller.open();
-            }
-          },
+          onPressed: toggle,
           icon: Icon(
             promptBlockIconFromName(selected),
             size: 19,
-            color: theme.colorScheme.primary,
+            color: c.ink,
           ),
           label: Text(selected ?? context.l10n.common_default),
           style: OutlinedButton.styleFrom(
@@ -120,34 +111,36 @@ class PromptBlockIconPicker extends StatelessWidget {
           ),
         );
       },
-      menuChildren: [
-        SizedBox(
-          width: 280,
-          child: SingleChildScrollView(
-            primary: false,
-            child: Wrap(
-              spacing: 4,
-              runSpacing: 4,
-              children: [
-                for (final entry in kPromptBlockIconOptions.entries)
-                  _buildCell(
-                    theme,
-                    entry,
-                    onClose: () => menuController?.close(),
-                  ),
-              ],
+      popoverBuilder: (context, close) => UiPopoverSurface(
+        radius: 10,
+        padding: const EdgeInsets.all(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 284, maxHeight: 304),
+          child: SizedBox(
+            width: 280,
+            child: SingleChildScrollView(
+              primary: false,
+              child: Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                children: [
+                  for (final entry in kPromptBlockIconOptions.entries)
+                    _buildCell(context, entry, onClose: close),
+                ],
+              ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 
   Widget _buildCell(
-    ThemeData theme,
+    BuildContext context,
     MapEntry<String, IconData> entry, {
     required VoidCallback onClose,
   }) {
+    final c = context.ui;
     final isSelected = selected == entry.key;
     return Tooltip(
       message: entry.key,
@@ -163,23 +156,17 @@ class PromptBlockIconPicker extends StatelessWidget {
           width: 30,
           height: 30,
           decoration: BoxDecoration(
-            color: isSelected
-                ? theme.colorScheme.primaryContainer
-                : Colors.transparent,
+            color: isSelected ? c.ink : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
-              color: isSelected
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
-              width: isSelected ? 1.4 : 0.8,
+              color: isSelected ? c.ink : c.line,
+              width: isSelected ? 1.4 : 0.9,
             ),
           ),
           child: Icon(
             entry.value,
             size: 17,
-            color: isSelected
-                ? theme.colorScheme.onPrimaryContainer
-                : theme.colorScheme.onSurfaceVariant,
+            color: isSelected ? c.bg : c.muted,
           ),
         ),
       ),

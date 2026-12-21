@@ -10,6 +10,7 @@ import '../../../ui/kit/ui_colors.dart';
 import '../../../ui/kit/ui_dialog.dart';
 import '../../../ui/kit/ui_glyph.dart';
 import '../../../ui/kit/ui_popover.dart';
+import '../../../ui/kit/ui_studio_controls.dart';
 import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../ui/kit/ui_text.dart';
 
@@ -119,45 +120,39 @@ class _PromptBlockFolderDeleteDialogState
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
-                child: RadioGroup<PromptBlockFolderDeleteMode>(
-                  groupValue: _mode,
-                  onChanged: (value) {
-                    if (value != null) setState(() => _mode = value);
-                  },
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 8,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          l10n.promptBlockLibrary_deleteFolderDescription,
-                          style: UiText.sans(13, color: c.muted),
-                        ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        l10n.promptBlockLibrary_deleteFolderDescription,
+                        style: UiText.sans(13, color: c.muted),
                       ),
-                      _option(
-                        PromptBlockFolderDeleteMode.moveContentsToRoot,
-                        glyph: UiGlyphs.archive,
-                        title: l10n.promptBlockLibrary_moveContentsToRoot,
-                      ),
-                      _option(
-                        PromptBlockFolderDeleteMode.moveContentsToFolder,
-                        glyph: UiGlyphs.folder,
-                        title: l10n.promptBlockLibrary_moveContentsToFolder,
-                        subtitle: hasDestinations
-                            ? widget.destinationPaths[destination]
-                            : l10n.promptBlockLibrary_noDestinationFolders,
-                        enabled: hasDestinations,
-                      ),
-                      _option(
-                        PromptBlockFolderDeleteMode.deleteContents,
-                        glyph: UiGlyphs.trash,
-                        title: l10n.promptBlockLibrary_deleteContents,
-                        subtitle: l10n.promptBlockLibrary_deleteContentsWarning,
-                      ),
-                      if (movingToFolder) _destinationPicker(),
-                    ],
-                  ),
+                    ),
+                    _option(
+                      PromptBlockFolderDeleteMode.moveContentsToRoot,
+                      glyph: UiGlyphs.archive,
+                      title: l10n.promptBlockLibrary_moveContentsToRoot,
+                    ),
+                    _option(
+                      PromptBlockFolderDeleteMode.moveContentsToFolder,
+                      glyph: UiGlyphs.folder,
+                      title: l10n.promptBlockLibrary_moveContentsToFolder,
+                      subtitle: hasDestinations
+                          ? widget.destinationPaths[destination]
+                          : l10n.promptBlockLibrary_noDestinationFolders,
+                      enabled: hasDestinations,
+                    ),
+                    _option(
+                      PromptBlockFolderDeleteMode.deleteContents,
+                      glyph: UiGlyphs.trash,
+                      title: l10n.promptBlockLibrary_deleteContents,
+                      subtitle: l10n.promptBlockLibrary_deleteContentsWarning,
+                    ),
+                    if (movingToFolder) _destinationPicker(),
+                  ],
                 ),
               ),
             ),
@@ -169,12 +164,18 @@ class _PromptBlockFolderDeleteDialogState
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      TextButton(
+                      StudioDialogBtn(
+                        label: l10n.common_cancel,
+                        tone: StudioDialogBtnTone.ghost,
                         onPressed: () => Navigator.of(context).pop(),
-                        style: TextButton.styleFrom(foregroundColor: c.muted),
-                        child: Text(l10n.common_cancel),
                       ),
-                      FilledButton(
+                      StudioDialogBtn(
+                        label: deletingBlocks
+                            ? l10n.promptBlockLibrary_deleteFolderAndBlocks
+                            : l10n.promptBlockLibrary_moveBlocksAndDeleteFolder,
+                        tone: deletingBlocks
+                            ? StudioDialogBtnTone.dangerSolid
+                            : StudioDialogBtnTone.primary,
                         onPressed: confirmEnabled
                             ? () => Navigator.of(context).pop(
                                 PromptBlockFolderDeleteDecision(
@@ -183,20 +184,6 @@ class _PromptBlockFolderDeleteDialogState
                                 ),
                               )
                             : null,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: deletingBlocks ? c.error : c.brand,
-                          foregroundColor: deletingBlocks
-                              ? c.onError
-                              : c.onBrand,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: Text(
-                          deletingBlocks
-                              ? l10n.promptBlockLibrary_deleteFolderAndBlocks
-                              : l10n.promptBlockLibrary_moveBlocksAndDeleteFolder,
-                        ),
                       ),
                     ],
                   ),
@@ -216,61 +203,20 @@ class _PromptBlockFolderDeleteDialogState
     String? subtitle,
     bool enabled = true,
   }) {
-    final c = context.ui;
-    final selected = _mode == value;
     final destructive = value == PromptBlockFolderDeleteMode.deleteContents;
-    final accent = destructive ? c.error : c.accent;
-    final iconColor = selected || destructive ? accent : c.muted;
-    return Material(
-      type: MaterialType.transparency,
-      child: RadioListTile<PromptBlockFolderDeleteMode>(
-        value: value,
-        enabled: enabled,
-        selected: selected,
-        activeColor: accent,
-        selectedTileColor: accent.withValues(alpha: .09),
-        controlAffinity: ListTileControlAffinity.trailing,
-        secondary: _actionIcon(
-          glyph,
-          enabled ? iconColor : c.faint,
-          selected || destructive ? accent.withValues(alpha: .12) : c.control,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(9),
-          side: BorderSide(
-            color: selected ? accent.withValues(alpha: .6) : c.line,
-          ),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-        horizontalTitleGap: 10,
-        minLeadingWidth: 30,
-        minVerticalPadding: 8,
-        minTileHeight: 52,
-        titleAlignment: ListTileTitleAlignment.center,
-        title: Text(
-          title,
-          style: UiText.sans(
-            13,
-            weight: FontWeight.w600,
-            color: enabled ? c.ink : c.faint,
-          ),
-        ),
-        subtitle: subtitle == null
-            ? null
-            : Text(
-                subtitle,
-                maxLines:
-                    value == PromptBlockFolderDeleteMode.moveContentsToFolder &&
-                        enabled
-                    ? 1
-                    : null,
-                overflow: TextOverflow.ellipsis,
-                style: UiText.sans(
-                  12,
-                  color: selected && destructive ? c.error : c.muted,
-                ),
-              ),
-      ),
+    return StudioRadioCard<PromptBlockFolderDeleteMode>(
+      value: value,
+      groupValue: _mode,
+      enabled: enabled,
+      danger: destructive,
+      glyph: glyph,
+      title: title,
+      subtitle: subtitle,
+      subtitleMaxLines:
+          value == PromptBlockFolderDeleteMode.moveContentsToFolder && enabled
+          ? 1
+          : null,
+      onChanged: enabled ? (next) => setState(() => _mode = next) : null,
     );
   }
 

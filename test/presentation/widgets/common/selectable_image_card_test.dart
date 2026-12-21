@@ -15,6 +15,7 @@ import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_history.dart';
 import 'package:nai_launcher/presentation/ui/gen/gen_page.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:nai_launcher/presentation/wiring/generation_wiring.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
@@ -202,14 +203,14 @@ void main() {
     await tester.pumpAndSettle();
     final parent = find.ancestor(
       of: find.text('编辑与派生'),
-      matching: find.byType(SubmenuButton),
+      matching: find.byType(UiPressable),
     );
     final rect = tester.getRect(parent);
     await mouse.moveTo(rect.center);
     await tester.pumpAndSettle();
     final child = find.ancestor(
       of: find.text('局部重绘'),
-      matching: find.byType(MenuItemButton),
+      matching: find.byType(UiPressable),
     );
     expect(tester.getRect(child).left, greaterThanOrEqualTo(rect.right));
     await mouse.moveTo(tester.getCenter(child));

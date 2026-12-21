@@ -9,10 +9,12 @@ import { createImageContext } from './image-context.mjs';
 import { stripHistoricalThinking } from './thinking-context.mjs';
 import { studioTools } from './studio-tools.mjs';
 import { gameDesignerTools } from './game-tools.mjs';
+import { rpDesignerTools } from './rp-tools.mjs';
 import { textTools } from './text-tools.mjs';
 import { storyGmTools, boardAgentTools, sceneForgeTools } from './story-gm-tools.mjs';
 import { writingFileTools, novelWriterTools, novelArchivistTools, novelArchivistReadOnlyTools } from './writing-tools.mjs';
 export { studioTools } from './studio-tools.mjs';
+export { rpDesignerTools } from './rp-tools.mjs';
 export { textTools } from './text-tools.mjs';
 export { storyGmTools, boardAgentTools, sceneForgeTools } from './story-gm-tools.mjs';
 export { novelWriterTools, novelArchivistTools, novelArchivistReadOnlyTools } from './writing-tools.mjs';
@@ -92,9 +94,10 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
   const isNovelProfile =
     isNovelWriterProfile || isNovelArchivistProfile || isNovelArchivistReadOnlyProfile;
   const isDesigner = config.agentProfile === 'game_designer';
+  const isRpDesigner = config.agentProfile === 'rp_designer';
   const permissions = createNaiPermissions({ cwd: root, writing: isNovelProfile,
     mode: config.permissionMode ?? 'auto', labels: config.permissionLabels, redact });
-  const localCodemode = isNovelProfile || isDesigner;
+  const localCodemode = isNovelProfile || isDesigner || isRpDesigner;
   const usesLocalTools = isStoryGmProfile || isBoardAgentProfile || localCodemode;
   // Creative profiles share one Pi toolset. Domain tools are added by the
   // interaction or MCP extension with their original exposure.
@@ -112,7 +115,8 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
     beforeRequest: signal => connectionRecovery?.beforeRequest(signal),
   });
   let prompt = systemPrompt;
-  const definitions = isDesigner ? gameDesignerTools(executeTool) : isNovelWriterProfile
+  const definitions = isRpDesigner ? rpDesignerTools(executeTool)
+    : isDesigner ? gameDesignerTools(executeTool) : isNovelWriterProfile
     ? novelWriterTools(executeTool)
     : isNovelArchivistProfile
       ? novelArchivistTools(executeTool)
@@ -254,12 +258,10 @@ export async function createStudioSession({ config, cwd, agentDir, systemPrompt,
         : [{ ...read, execute: async (id, args, ...rest) =>
           read.execute(id, { ...args, path: await resolveWorkspaceReadPath(root, args.path) }, ...rest) }],
   });
-  if (!config.agentProfile || config.agentProfile === 'image' || isTextProfile) {
-    connectionRecovery = bindConnectionRecovery(session, {
-      connectionRetries: config.connectionRetries,
-      onWaitEnd: onRetryWaitEnd,
-    });
-  }
+  connectionRecovery = bindConnectionRecovery(session, {
+    connectionRetries: config.connectionRetries,
+    onWaitEnd: onRetryWaitEnd,
+  });
   cacheWarming.attach(session);
   const ui = createStudioExtensionUi(executeTool, onExtensionUi);
   let closed = false, binding;

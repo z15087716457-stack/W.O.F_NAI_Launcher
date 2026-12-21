@@ -176,7 +176,7 @@ extension _DesignStudio on _GameWorkshopViewState {
     final names = {
       'title': l.gwTitle,
       'description': l.gwSummary,
-      'notes': l.gwMemo,
+      'notes': l.stageRpNotes,
       'memory': l.gwMemory,
       'documents': l.gwDocuments,
       'scenes': l.gwScene,

@@ -1230,6 +1230,25 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
   List<TextCustomAudioEntry> _baseAudioEntries = const [];
   Map<String, TextBaseSoundOverride> _builtinOverrides = const {};
   final Map<String, String> _storyAudioDirCache = {};
+
+  final _previewAudioFiles = <String, Map<String, String>>{};
+  void bindPreviewFiles(String id, Map<String, String>? files) {
+    if (files == null) {
+      _previewAudioFiles.remove(id);
+    } else {
+      _previewAudioFiles[id] = files;
+    }
+  }
+
+  /// Rehearsals use the existing mixer without starting a second SoLoud engine.
+  void bindPreviewAudio(String id, String? directory) {
+    if (directory == null) {
+      _storyAudioDirCache.remove(id);
+    } else {
+      _storyAudioDirCache[id] = directory;
+    }
+  }
+
   final Map<String, String> _worldAudioDirCache = {};
   String? _generalAudioDirCache;
   Timer? _previewAutoClearTimer;
@@ -1340,6 +1359,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     if (storyId != null &&
         customEntries.isNotEmpty &&
         _storage != null &&
+        !_previewAudioFiles.containsKey(storyId) &&
         !_storyAudioDirCache.containsKey(storyId)) {
       try {
         final dir = await _storage.resolveStoryAudioDir(storyId);
@@ -1349,6 +1369,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     }
 
     if (!mounted) return;
+    if (_activeStoryId != storyId) return;
     if (storyChanged || forceRestore) {
       if (restoreLayers == null || restoreLayers.isEmpty) {
         await stopAllAmb(fadeMs: 500);
@@ -1356,6 +1377,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
         await applyAmbSnapshot(restoreLayers, fadeMs: 750);
       }
       if (!mounted) return;
+      if (_activeStoryId != storyId) return;
       await applyBgmSnapshot(restoreBgm, fadeMs: 900);
     }
   }
@@ -1392,6 +1414,8 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
     }
     final sid = storyId ?? _activeStoryId;
     if (sid == null) return null;
+    final preview = _previewAudioFiles[sid];
+    if (preview != null) return preview[fileName];
     var dirPath = _storyAudioDirCache[sid];
     if (dirPath == null) {
       final dir = await _storage.resolveStoryAudioDir(sid);

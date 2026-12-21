@@ -20,6 +20,7 @@ import 'gallery_scan_progress_panel.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../utils/gallery_category_label.dart';
 import '../../utils/internal_drag_protocol.dart' show galleryInternalDragPathsFromLocalData;
+import '../../ui/kit/ui_context_menu.dart';
 import '../common/studio_icons.dart';
 
 /// Gallery category tree view with drag-drop support
@@ -266,27 +267,15 @@ class _GalleryCategoryTreeViewState extends State<GalleryCategoryTreeView> {
   }
 
   void _showEmptyAreaContextMenu(BuildContext context, Offset position) {
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final local = overlay.globalToLocal(position);
-    showMenu(
+    showStudioContextMenu<void>(
       context: context,
-      position: RelativeRect.fromLTRB(
-        local.dx,
-        local.dy,
-        overlay.size.width - local.dx,
-        overlay.size.height - local.dy,
-      ),
+      position: position,
+      width: 188,
       items: [
-        PopupMenuItem(
+        StudioContextMenuItem(
+          icon: StudioIcons.galleryFolderPlus,
+          label: context.l10n.localGallery_createCategoryTitle,
           onTap: () => widget.onAddSubCategory?.call(null),
-          child: Row(
-            children: [
-              const Icon(StudioIcons.galleryFolderPlus, size: 18),
-              const SizedBox(width: 8),
-              Text(context.l10n.localGallery_createCategoryTitle),
-            ],
-          ),
         ),
       ],
     );
@@ -728,34 +717,20 @@ class _GalleryCategoryTreeViewState extends State<GalleryCategoryTreeView> {
 
   /// 「收藏」行 + 按钮弹出菜单：新建收藏集 / 新建收藏文件夹
   void _showCreateCollectionMenu(BuildContext context, String? parentId) {
-    showMenu(
+    showStudioContextMenu<void>(
       context: context,
-      position: RelativeRect.fromLTRB(
-        200,
-        120,
-        MediaQuery.of(context).size.width - 200,
-        MediaQuery.of(context).size.height - 120,
-      ),
+      position: const Offset(200, 120),
+      width: 188,
       items: [
-        PopupMenuItem(
+        StudioContextMenuItem(
+          icon: StudioIcons.galleryPlus,
+          label: context.l10n.localGallery_createCollectionTitle,
           onTap: () => widget.onCreateCollection?.call(parentId, false),
-          child: Row(
-            children: [
-              const Icon(StudioIcons.galleryPlus, size: 18),
-              const SizedBox(width: 8),
-              Text(context.l10n.localGallery_createCollectionTitle),
-            ],
-          ),
         ),
-        PopupMenuItem(
+        StudioContextMenuItem(
+          icon: StudioIcons.galleryFolderPlus,
+          label: context.l10n.localGallery_createCollectionFolderTitle,
           onTap: () => widget.onCreateCollection?.call(parentId, true),
-          child: Row(
-            children: [
-              const Icon(StudioIcons.galleryFolderPlus, size: 18),
-              const SizedBox(width: 8),
-              Text(context.l10n.localGallery_createCollectionFolderTitle),
-            ],
-          ),
         ),
       ],
     );
@@ -1289,94 +1264,58 @@ class _CategoryItemState extends State<_CategoryItem> {
   }
 
   void _showContextMenu(BuildContext context, Offset position) {
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final local = overlay.globalToLocal(position);
-    showMenu(
+    final items = <StudioContextMenuItem<void>>[
+      if (widget.onRename != null)
+        StudioContextMenuItem(
+          icon: StudioIcons.galleryEdit,
+          label: context.l10n.common_rename,
+          onTap: () => Future.delayed(const Duration(milliseconds: 100), () {
+            if (mounted) setState(() => _isEditing = true);
+          }),
+        ),
+      if (widget.onAddSubCategory != null)
+        StudioContextMenuItem(
+          icon: StudioIcons.galleryFolderPlus,
+          label: context.l10n.localGallery_createSubCategoryTitle,
+          onTap: widget.onAddSubCategory,
+        ),
+      if (widget.onAddSubCollection != null)
+        StudioContextMenuItem(
+          icon: StudioIcons.galleryPlus,
+          label: context.l10n.localGallery_createCollectionTitle,
+          onTap: widget.onAddSubCollection,
+        ),
+      if (widget.onAddSubFolder != null)
+        StudioContextMenuItem(
+          icon: StudioIcons.galleryFolderPlus,
+          label: context.l10n.localGallery_createCollectionFolderTitle,
+          onTap: widget.onAddSubFolder,
+        ),
+      if (widget.onMoveToRoot != null)
+        StudioContextMenuItem(
+          icon: StudioIcons.galleryMove,
+          label: context.l10n.localGallery_moveToRoot,
+          onTap: widget.onMoveToRoot,
+        ),
+      if (widget.onDelete != null)
+        StudioContextMenuItem(
+          icon: StudioIcons.galleryTrash,
+          label: context.l10n.common_delete,
+          danger: true,
+          divider: widget.onRename != null ||
+              widget.onAddSubCategory != null ||
+              widget.onAddSubCollection != null ||
+              widget.onAddSubFolder != null ||
+              widget.onMoveToRoot != null,
+          onTap: widget.onDelete,
+        ),
+    ];
+    if (items.isEmpty) return;
+    showStudioContextMenu<void>(
       context: context,
-      position: RelativeRect.fromLTRB(
-        local.dx,
-        local.dy,
-        overlay.size.width - local.dx,
-        overlay.size.height - local.dy,
-      ),
-      items: [
-        if (widget.onRename != null)
-          PopupMenuItem(
-            onTap: () => Future.delayed(const Duration(milliseconds: 100), () {
-              if (mounted) setState(() => _isEditing = true);
-            }),
-            child: Row(
-              children: [
-                const Icon(StudioIcons.galleryEdit, size: 18),
-                const SizedBox(width: 8),
-                Text(context.l10n.common_rename),
-              ],
-            ),
-          ),
-        if (widget.onAddSubCategory != null)
-          PopupMenuItem(
-            onTap: widget.onAddSubCategory,
-            child: Row(
-              children: [
-                const Icon(StudioIcons.galleryFolderPlus, size: 18),
-                const SizedBox(width: 8),
-                Text(context.l10n.localGallery_createSubCategoryTitle),
-              ],
-            ),
-          ),
-        if (widget.onAddSubCollection != null)
-          PopupMenuItem(
-            onTap: widget.onAddSubCollection,
-            child: Row(
-              children: [
-                const Icon(StudioIcons.galleryPlus, size: 18),
-                const SizedBox(width: 8),
-                Text(context.l10n.localGallery_createCollectionTitle),
-              ],
-            ),
-          ),
-        if (widget.onAddSubFolder != null)
-          PopupMenuItem(
-            onTap: widget.onAddSubFolder,
-            child: Row(
-              children: [
-                const Icon(StudioIcons.galleryFolderPlus, size: 18),
-                const SizedBox(width: 8),
-                Text(context.l10n.localGallery_createCollectionFolderTitle),
-              ],
-            ),
-          ),
-        if (widget.onMoveToRoot != null)
-          PopupMenuItem(
-            onTap: widget.onMoveToRoot,
-            child: Row(
-              children: [
-                const Icon(StudioIcons.galleryMove, size: 18),
-                const SizedBox(width: 8),
-                Text(context.l10n.localGallery_moveToRoot),
-              ],
-            ),
-          ),
-        if (widget.onDelete != null)
-          PopupMenuItem(
-            onTap: widget.onDelete,
-            child: Row(
-              children: [
-                Icon(
-                  StudioIcons.galleryTrash,
-                  size: 18,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  context.l10n.common_delete,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-            ),
-          ),
-      ],
+      position: position,
+      width: 196,
+      items: items,
     );
   }
 }

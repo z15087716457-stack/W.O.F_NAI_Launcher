@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/text_studio/text_studio_models.dart';
@@ -31,6 +32,7 @@ import '../kit/ui_studio_dialog.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
 import '../nav/nav_contract.dart';
+import 'adventure_trace_icons.dart';
 import 'text_codex_icons.dart';
 import 'text_studio_canvas_fx.dart';
 import 'text_studio_character_workbench.dart';
@@ -67,7 +69,8 @@ class TextStudioView extends StatefulWidget {
 
 enum _ToolbarPopover { model, readingPrefs, openings, cast, lore, role, more }
 
-class _TextStudioViewState extends State<TextStudioView> {
+class _TextStudioViewState extends State<TextStudioView>
+    with SingleTickerProviderStateMixin {
   var _leftOpen = true;
   var _preferRight = false;
   AxisDirection? _floatingPanel;
@@ -101,11 +104,17 @@ class _TextStudioViewState extends State<TextStudioView> {
   var _animatingToBottom = false;
   var _followScrollQueued = false;
   var _scrollAnimEpoch = 0;
+  Ticker? _followTicker;
+  Duration _lastFollowTick = Duration.zero;
 
   @override
   void initState() {
     super.initState();
     _rightOpen = !_standard;
+    if (widget.data.activeStory?.stageRp == true) {
+      _leftOpen = false;
+      _rightOpen = widget.data.activeStory!.boardCards.isNotEmpty;
+    }
     _syncTitle();
     _followBottom = widget.data.generating;
     _scrollController.addListener(_updateScrollToBottom);
@@ -124,8 +133,86 @@ class _TextStudioViewState extends State<TextStudioView> {
     }
   }
 
+  void _stopFollowTicker() {
+    if (_followTicker?.isActive == true) {
+      _followTicker!.stop();
+    }
+    _lastFollowTick = Duration.zero;
+  }
+
+  void _startFollowTicker() {
+    if (!mounted || !_followBottom || _animatingToBottom) return;
+    if (_scrollController.hasClients) {
+      final pos = _scrollController.position;
+      if (pos.hasContentDimensions && (pos.maxScrollExtent - pos.pixels) <= 0.5) {
+        return;
+      }
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _jumpToBottomNow();
+      return;
+    }
+    _followTicker ??= createTicker(_onFollowTick);
+    if (!_followTicker!.isActive) {
+      _lastFollowTick = Duration.zero;
+      _followTicker!.start();
+    }
+  }
+
+  void _onFollowTick(Duration elapsed) {
+    if (!mounted ||
+        !_followBottom ||
+        _animatingToBottom ||
+        !_scrollController.hasClients) {
+      _stopFollowTicker();
+      return;
+    }
+    final pos = _scrollController.position;
+    if (!pos.hasContentDimensions) {
+      _stopFollowTicker();
+      return;
+    }
+    final max = pos.maxScrollExtent;
+    final diff = max - pos.pixels;
+    if (diff <= 0.5) {
+      if (diff.abs() > 0.1) {
+        _programmaticScroll = true;
+        try {
+          _scrollController.jumpTo(max);
+        } finally {
+          _programmaticScroll = false;
+        }
+      }
+      _stopFollowTicker();
+      _updateScrollToBottom();
+      return;
+    }
+    final dtMs = _lastFollowTick == Duration.zero
+        ? 16.0
+        : ((elapsed - _lastFollowTick).inMicroseconds / 1000.0).clamp(
+            6.0,
+            48.0,
+          );
+    _lastFollowTick = elapsed;
+    // 临界阻尼式指数平滑缓冲（tau ≈ 85ms），避免流式换行瞬间硬跳抽搐。
+    final factor = 1.0 - math.exp(-dtMs / 85.0);
+    final step = math.max(0.75, diff * factor);
+    final next = (pos.pixels + step).clamp(0.0, max);
+    _programmaticScroll = true;
+    try {
+      _scrollController.jumpTo(next);
+    } finally {
+      _programmaticScroll = false;
+    }
+    if ((max - next) <= 0.5) {
+      _stopFollowTicker();
+    }
+    _updateScrollToBottom();
+  }
+
   void _detachFollowBottom() {
     _followBottom = false;
+    _stopFollowTicker();
     if (_animatingToBottom) {
       _animatingToBottom = false;
       _scrollAnimEpoch++;
@@ -133,6 +220,7 @@ class _TextStudioViewState extends State<TextStudioView> {
   }
 
   void _jumpToBottomNow() {
+    _stopFollowTicker();
     if (!mounted || !_scrollController.hasClients) return;
     final pos = _scrollController.position;
     if (!pos.hasContentDimensions) return;
@@ -151,6 +239,7 @@ class _TextStudioViewState extends State<TextStudioView> {
   void _scheduleFollowBottom({bool animate = false}) {
     if (animate) {
       _followBottom = true;
+      _stopFollowTicker();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_followBottom || !_scrollController.hasClients) return;
         _scrollToBottom();
@@ -162,7 +251,7 @@ class _TextStudioViewState extends State<TextStudioView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _followScrollQueued = false;
       if (!mounted || !_followBottom || _animatingToBottom) return;
-      _jumpToBottomNow();
+      _startFollowTicker();
     });
   }
 
@@ -210,6 +299,7 @@ class _TextStudioViewState extends State<TextStudioView> {
 
   void _scrollToBottom() {
     _followBottom = true;
+    _stopFollowTicker();
     if (!_scrollController.hasClients) return;
     final pos = _scrollController.position;
     if (!pos.hasContentDimensions) return;
@@ -241,7 +331,7 @@ class _TextStudioViewState extends State<TextStudioView> {
           }
           final latestMax = _scrollController.position.maxScrollExtent;
           if ((latestMax - _scrollController.position.pixels) > 2.0) {
-            _jumpToBottomNow();
+            _startFollowTicker();
           } else {
             _updateScrollToBottom();
           }
@@ -261,6 +351,11 @@ class _TextStudioViewState extends State<TextStudioView> {
     }
     final switchedStory = nextStory?.id != _syncedTitleStoryId;
     if (switchedStory) {
+      if (nextStory?.stageRp == true) {
+        _leftOpen = false;
+        _rightOpen = nextStory!.boardCards.isNotEmpty;
+        _zenMode = false;
+      }
       _syncTitle();
       _activeSceneId = null;
       _scenePoppedOut = false;
@@ -321,6 +416,7 @@ class _TextStudioViewState extends State<TextStudioView> {
           widget.data.thinkingText != oldWidget.data.thinkingText ||
           widget.data.activeToolSteps.length !=
               oldWidget.data.activeToolSteps.length ||
+          widget.data.retryProgress != oldWidget.data.retryProgress ||
           (widget.data.generationError != null &&
               widget.data.generationError != oldWidget.data.generationError);
       if (liveChanged) {
@@ -387,6 +483,8 @@ class _TextStudioViewState extends State<TextStudioView> {
 
   @override
   void dispose() {
+    _stopFollowTicker();
+    _followTicker?.dispose();
     _closeContextPopover();
     _scrollController.removeListener(_updateScrollToBottom);
     _titleController.dispose();
@@ -1793,9 +1891,13 @@ class _TextStudioViewState extends State<TextStudioView> {
               )
             : 0.0;
         final margin = canvasWidth < 540 ? 20.0 : 36.0;
+        final stageGutter =
+            story?.stageRp == true && hasSprite && cornerWidth == 0
+            ? math.min(canvasWidth * .30, 320.0)
+            : margin;
         final rightMargin = cornerWidth > 0
             ? cornerWidth + TextStudioVisualSpritesLayer.cornerInset + 16
-            : margin;
+            : stageGutter;
 
         final toolbarWidth = canvasWidth - (showRight ? 0.0 : chromeReserve);
         final compact = toolbarWidth < 580;
@@ -2024,242 +2126,184 @@ class _TextStudioViewState extends State<TextStudioView> {
                                         (widget.actions.onBindStoryPersona !=
                                                 null ||
                                             widget.data.personas.isNotEmpty))
-                                      PopupMenuButton<String>(
+                                      UiAnchoredMenu(
                                         key: const Key(
                                           'text-studio-topbar-persona-btn',
                                         ),
-                                        tooltip:
-                                            widget.data.activePersona != null
-                                            ? '当前主角：${widget.data.activePersona!.name}（点击切换）'
-                                            : '绑定或管理角色与实体库',
-                                        color: c.raised,
-                                        onSelected: (val) {
-                                          if (val == '__create__') {
-                                            _openPersonaQuickCreateDialog();
-                                          } else if (val == '__library__') {
-                                            widget
+                                        right: true,
+                                        width: 224,
+                                        monochrome: true,
+                                        items: [
+                                          UiMenuItem(
+                                            label: '不绑定主角',
+                                            checked: story.personaId == null,
+                                            onTap: () => widget
                                                 .actions
-                                                .onOpenCharacterLibrary
-                                                ?.call(
-                                                  widget.data.activePersona?.id,
-                                                );
-                                          } else if (val == '__clear__') {
-                                            widget.actions.onBindStoryPersona
-                                                ?.call(story.id, null);
-                                          } else {
-                                            widget.actions.onBindStoryPersona
-                                                ?.call(story.id, val);
-                                          }
-                                        },
-                                        itemBuilder: (_) => [
-                                          PopupMenuItem<String>(
-                                            value: '__clear__',
-                                            child: Text(
-                                              '不绑定主角',
-                                              style: UiText.sans(
-                                                12,
-                                                color: c.muted,
-                                              ),
-                                            ),
+                                                .onBindStoryPersona
+                                                ?.call(story.id, null),
                                           ),
                                           for (final p
                                               in widget.data.personas.where(
                                                 (e) => !e.isEntity,
                                               ))
-                                            PopupMenuItem<String>(
-                                              value: p.id,
-                                              child: Row(
-                                                spacing: 8,
-                                                children: [
-                                                  TextPersonaAvatar(
-                                                    persona: p,
-                                                    imageResolver: widget
+                                            UiMenuItem(
+                                              leading: TextPersonaAvatar(
+                                                persona: p,
+                                                imageResolver: widget
+                                                    .data
+                                                    .visualImageResolver,
+                                                size: 22,
+                                                radius: 5,
+                                              ),
+                                              label: p.name,
+                                              trailing:
+                                                  p.id != story.personaId &&
+                                                      p.isDefault
+                                                  ? '默认'
+                                                  : null,
+                                              checked: p.id == story.personaId,
+                                              onTap: () => widget
+                                                  .actions
+                                                  .onBindStoryPersona
+                                                  ?.call(story.id, p.id),
+                                            ),
+                                          if (widget
+                                                  .actions
+                                                  .onOpenCharacterLibrary !=
+                                              null)
+                                            UiMenuItem(
+                                              divider: true,
+                                              leading: TextCodexIcon.personas(
+                                                size: 15,
+                                                color: c.ink,
+                                              ),
+                                              label: '打开角色与实体库…',
+                                              onTap: () => widget
+                                                  .actions
+                                                  .onOpenCharacterLibrary
+                                                  ?.call(
+                                                    widget
                                                         .data
-                                                        .visualImageResolver,
-                                                    size: 22,
-                                                    radius: 5,
+                                                        .activePersona
+                                                        ?.id,
                                                   ),
-                                                  Expanded(
+                                            ),
+                                          if (widget.actions.onCreatePersona !=
+                                              null)
+                                            UiMenuItem(
+                                              divider:
+                                                  widget
+                                                      .actions
+                                                      .onOpenCharacterLibrary ==
+                                                  null,
+                                              icon: Icons.add,
+                                              label: '快速新建主角…',
+                                              onTap:
+                                                  _openPersonaQuickCreateDialog,
+                                            ),
+                                        ],
+                                        trigger: (open) => Tooltip(
+                                          message:
+                                              widget.data.activePersona != null
+                                              ? '当前主角：${widget.data.activePersona!.name}（点击切换）'
+                                              : '绑定或管理角色与实体库',
+                                          child: InkWell(
+                                            onTap: open,
+                                            borderRadius: BorderRadius.circular(
+                                              6,
+                                            ),
+                                            child: Container(
+                                              height: 26,
+                                              padding: EdgeInsets.fromLTRB(
+                                                widget.data.activePersona !=
+                                                        null
+                                                    ? 4
+                                                    : 8,
+                                                0,
+                                                8,
+                                                0,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color:
+                                                    widget.data.activePersona !=
+                                                        null
+                                                    ? CharacterLibraryTone.leadBg(
+                                                        c,
+                                                      )
+                                                    : c.control,
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                  color:
+                                                      widget
+                                                              .data
+                                                              .activePersona !=
+                                                          null
+                                                      ? CharacterLibraryTone.leadRim(
+                                                          c,
+                                                        )
+                                                      : c.border,
+                                                ),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                spacing: 5,
+                                                children: [
+                                                  if (widget
+                                                          .data
+                                                          .activePersona !=
+                                                      null)
+                                                    TextPersonaAvatar(
+                                                      persona: widget
+                                                          .data
+                                                          .activePersona!,
+                                                      imageResolver: widget
+                                                          .data
+                                                          .visualImageResolver,
+                                                      size: 18,
+                                                      radius: 4,
+                                                      borderColor:
+                                                          CharacterLibraryTone.leadRim(
+                                                            c,
+                                                          ),
+                                                    )
+                                                  else
+                                                    TextCodexIcon.personas(
+                                                      size: 13,
+                                                      color: c.muted,
+                                                    ),
+                                                  ConstrainedBox(
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                          maxWidth: 88,
+                                                        ),
                                                     child: Text(
-                                                      p.name,
+                                                      widget
+                                                              .data
+                                                              .activePersona
+                                                              ?.name ??
+                                                          '主角',
                                                       maxLines: 1,
                                                       overflow:
                                                           TextOverflow.ellipsis,
                                                       style: UiText.sans(
-                                                        12,
-                                                        weight:
-                                                            p.id ==
-                                                                story.personaId
-                                                            ? FontWeight.w600
-                                                            : FontWeight.w400,
-                                                        color: c.ink,
+                                                        11.5,
+                                                        weight: FontWeight.w500,
+                                                        color:
+                                                            widget
+                                                                    .data
+                                                                    .activePersona !=
+                                                                null
+                                                            ? CharacterLibraryTone.leadFg(
+                                                                c,
+                                                              )
+                                                            : c.muted,
                                                       ),
                                                     ),
                                                   ),
-                                                  if (p.id == story.personaId)
-                                                    Container(
-                                                      width: 6,
-                                                      height: 6,
-                                                      decoration: BoxDecoration(
-                                                        color:
-                                                            CharacterLibraryTone.leadDot(
-                                                              c,
-                                                            ),
-                                                        shape: BoxShape.circle,
-                                                      ),
-                                                    )
-                                                  else if (p.isDefault)
-                                                    Text(
-                                                      '默认',
-                                                      style: UiText.sans(
-                                                        10,
-                                                        color: c.faint,
-                                                      ),
-                                                    ),
                                                 ],
                                               ),
                                             ),
-                                          if (widget
-                                                      .actions
-                                                      .onOpenCharacterLibrary !=
-                                                  null ||
-                                              widget.actions.onCreatePersona !=
-                                                  null) ...[
-                                            const PopupMenuDivider(),
-                                            if (widget
-                                                    .actions
-                                                    .onOpenCharacterLibrary !=
-                                                null)
-                                              PopupMenuItem<String>(
-                                                value: '__library__',
-                                                child: Row(
-                                                  spacing: 6,
-                                                  children: [
-                                                    TextCodexIcon.personas(
-                                                      size: 15,
-                                                      color: c.ink,
-                                                    ),
-                                                    Text(
-                                                      '打开角色与实体库…',
-                                                      style: UiText.sans(
-                                                        12,
-                                                        weight: FontWeight.w500,
-                                                        color: c.ink,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            if (widget
-                                                    .actions
-                                                    .onCreatePersona !=
-                                                null)
-                                              PopupMenuItem<String>(
-                                                value: '__create__',
-                                                child: Row(
-                                                  spacing: 6,
-                                                  children: [
-                                                    Icon(
-                                                      Icons.add,
-                                                      size: 14,
-                                                      color: c.muted,
-                                                    ),
-                                                    Text(
-                                                      '快速新建主角…',
-                                                      style: UiText.sans(
-                                                        12,
-                                                        color: c.muted,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                          ],
-                                        ],
-                                        child: Container(
-                                          height: 26,
-                                          padding: EdgeInsets.fromLTRB(
-                                            widget.data.activePersona != null
-                                                ? 4
-                                                : 8,
-                                            0,
-                                            8,
-                                            0,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color:
-                                                widget.data.activePersona !=
-                                                    null
-                                                ? CharacterLibraryTone.leadBg(c)
-                                                : c.control,
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                            border: Border.all(
-                                              color:
-                                                  widget.data.activePersona !=
-                                                      null
-                                                  ? CharacterLibraryTone.leadRim(
-                                                      c,
-                                                    )
-                                                  : c.border,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            spacing: 5,
-                                            children: [
-                                              if (widget.data.activePersona !=
-                                                  null)
-                                                TextPersonaAvatar(
-                                                  persona: widget
-                                                      .data
-                                                      .activePersona!,
-                                                  imageResolver: widget
-                                                      .data
-                                                      .visualImageResolver,
-                                                  size: 18,
-                                                  radius: 4,
-                                                  borderColor:
-                                                      CharacterLibraryTone.leadRim(
-                                                        c,
-                                                      ),
-                                                )
-                                              else
-                                                TextCodexIcon.personas(
-                                                  size: 13,
-                                                  color: c.muted,
-                                                ),
-                                              ConstrainedBox(
-                                                constraints:
-                                                    const BoxConstraints(
-                                                      maxWidth: 88,
-                                                    ),
-                                                child: Text(
-                                                  widget
-                                                          .data
-                                                          .activePersona
-                                                          ?.name ??
-                                                      '主角',
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: UiText.sans(
-                                                    11.5,
-                                                    weight: FontWeight.w500,
-                                                    color:
-                                                        widget
-                                                                .data
-                                                                .activePersona !=
-                                                            null
-                                                        ? CharacterLibraryTone.leadFg(
-                                                            c,
-                                                          )
-                                                        : c.muted,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
                                           ),
                                         ),
                                       ),
@@ -2576,7 +2620,7 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                   ),
                                                   controller: _scrollController,
                                                   padding: EdgeInsets.fromLTRB(
-                                                    margin,
+                                                    stageGutter,
                                                     32,
                                                     rightMargin,
                                                     _composerDockHeight + 24,
@@ -2609,10 +2653,12 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                               CrossAxisAlignment
                                                                   .start,
                                                           children: [
-                                                            if (!_standard ||
-                                                                story
-                                                                    .subtitle
-                                                                    .isNotEmpty)
+                                                            if (!story
+                                                                    .stageRp &&
+                                                                (!_standard ||
+                                                                    story
+                                                                        .subtitle
+                                                                        .isNotEmpty))
                                                               _buildStoryCanvasHeader(
                                                                 context,
                                                                 story,
@@ -2895,6 +2941,14 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                                             story.blocks[i].id,
                                                                             opIndex,
                                                                           ),
+                                                                    takeOpeningReplay:
+                                                                        story.stageRp &&
+                                                                            i ==
+                                                                                0
+                                                                        ? widget
+                                                                              .actions
+                                                                              .takeOpeningReplay
+                                                                        : null,
                                                                     onBeginReplay:
                                                                         !story.isThirdPartyEngine ||
                                                                             widget.actions.onBeginBlockReplay ==
@@ -2932,6 +2986,19 @@ class _TextStudioViewState extends State<TextStudioView> {
                                                                     ),
                                                             ],
                                                             _gameBrief(story),
+                                                            if (widget
+                                                                    .data
+                                                                    .generating &&
+                                                                widget
+                                                                        .data
+                                                                        .retryProgress !=
+                                                                    null)
+                                                              _buildRetryProgressRow(
+                                                                context,
+                                                                widget
+                                                                    .data
+                                                                    .retryProgress!,
+                                                              ),
                                                             if (widget
                                                                     .data
                                                                     .generationError
@@ -3286,6 +3353,50 @@ class _TextStudioViewState extends State<TextStudioView> {
       key: ValueKey('story-book-header-${story.id}'),
       story: story,
       onUpdateSubtitle: widget.actions.onUpdateSubtitle,
+    );
+  }
+
+  Widget _buildRetryProgressRow(
+    BuildContext context,
+    ({int attempt, int limit, int? waitId}) progress,
+  ) {
+    final c = context.ui;
+    final l = context.l10n;
+    final waitId = progress.waitId;
+    final retryNow = widget.actions.onRetryNow;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      child: Row(
+        key: const Key('text-studio-retry-live'),
+        spacing: 8,
+        children: [
+          AdventureTraceIcon(
+            kind: AdventureTraceKind.retry,
+            size: 15,
+            color: c.ink,
+          ),
+          Flexible(
+            child: Text(
+              waitId != null ? l.ag_reconnecting : l.ag_requestRetrying,
+              overflow: TextOverflow.ellipsis,
+              style: UiText.sans(12, weight: FontWeight.w500, color: c.ink),
+            ),
+          ),
+          if (progress.attempt > 0 && progress.limit >= progress.attempt)
+            Text(
+              '${progress.attempt}/${progress.limit}',
+              style: UiText.mono(11.5, color: c.faint),
+            ),
+          if (waitId != null && retryNow != null)
+            UiBtn(
+              key: const Key('text-studio-retry-now'),
+              size: UiBtnSize.small,
+              tone: UiBtnTone.ghost,
+              onTap: () => retryNow(waitId),
+              children: [Text(l.ag_retryNow)],
+            ),
+        ],
+      ),
     );
   }
 

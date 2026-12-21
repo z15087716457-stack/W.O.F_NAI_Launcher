@@ -59,10 +59,11 @@ class WindowChromeScope extends InheritedWidget {
       captionHeight != oldWidget.captionHeight;
 }
 
-/// An intentionally empty region: no text fields or buttons can become drag
-/// targets. Windows performs the move, including edge snapping and restoration.
+/// Windows performs the move, including edge snapping and restoration.
+/// Only use [child] for title content that can also accept a click.
 class WindowDragArea extends StatelessWidget {
-  const WindowDragArea({super.key});
+  const WindowDragArea({super.key, this.child});
+  final Widget? child;
 
   Future<void> _call(Future<void> Function() action) async {
     try {
@@ -86,7 +87,7 @@ class WindowDragArea extends StatelessWidget {
         }
       }),
     ),
-    child: const SizedBox.expand(),
+    child: child ?? const SizedBox.expand(),
   );
 }
 

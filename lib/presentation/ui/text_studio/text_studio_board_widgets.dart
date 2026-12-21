@@ -166,7 +166,11 @@ class _StorySceneDockedStage extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                       child: Padding(
                         padding: const EdgeInsets.all(3),
-                        child: Icon(Icons.undo_rounded, size: 13.5, color: c.muted),
+                        child: Icon(
+                          Icons.undo_rounded,
+                          size: 13.5,
+                          color: c.muted,
+                        ),
                       ),
                     ),
                   ),
@@ -433,10 +437,7 @@ class TextBoardCardTitleBadge extends StatelessWidget {
         : (showNeutralTab ? c.control : Colors.transparent);
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: 7,
-        vertical: isTab ? 2.5 : 2,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: 7, vertical: isTab ? 2.5 : 2),
       decoration: BoxDecoration(
         color: fillColor,
         borderRadius: BorderRadius.circular(5),
@@ -448,6 +449,31 @@ class TextBoardCardTitleBadge extends StatelessWidget {
 }
 
 /// 第三方引擎右侧「面板」自定义卡片渲染组件（支持 text / tags / kv / list / meters / svg）。
+Future<TextStoryBoardCard?> editRpCard(
+  BuildContext context,
+  TextStoryBoardCard? card,
+) => showStudioDialog<TextStoryBoardCard>(
+  context: context,
+  builder: (_) => _BoardCardEditDialog(editing: card),
+);
+
+Widget rpCardTile({
+  required TextStoryBoardCard card,
+  required VoidCallback edit,
+  required VoidCallback remove,
+  required VoidCallback collapse,
+  required VoidCallback pin,
+  required ValueChanged<int> check,
+}) => _StoryBoardCardTile(
+  key: ValueKey(card.id),
+  card: card,
+  onEdit: edit,
+  onDelete: remove,
+  onToggleCollapse: collapse,
+  onTogglePin: pin,
+  onToggleListItem: check,
+);
+
 class _StoryBoardCardTile extends StatelessWidget {
   const _StoryBoardCardTile({
     super.key,
@@ -580,7 +606,8 @@ class _StoryBoardCardTile extends StatelessWidget {
     );
   }
 
-  Color _meterToneColor(UiColors c, String tone) => switch (tone.toLowerCase()) {
+  Color _meterToneColor(UiColors c, String tone) =>
+      switch (tone.toLowerCase()) {
     'ok' || 'green' || 'emerald' => c.ok,
     'warn' || 'amber' || 'yellow' => c.warn,
     'err' || 'error' || 'red' || 'danger' => c.error,
@@ -610,7 +637,10 @@ class _StoryBoardCardTile extends StatelessWidget {
           children: [
             for (final tag in card.items)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 2.5,
+                ),
                 decoration: BoxDecoration(
                   color: c.control,
                   borderRadius: BorderRadius.circular(5),
@@ -684,7 +714,8 @@ class _StoryBoardCardTile extends StatelessWidget {
                           Expanded(
                             child: Text(
                               card.items[i],
-                              style: UiText.sans(
+                              style:
+                                  UiText.sans(
                                 11.5,
                                 color: done ? c.faint : c.ink,
                                 height: 1.4,
@@ -751,10 +782,7 @@ class _StoryBoardCardTile extends StatelessWidget {
                     ),
                   ),
                   if (m.note.isNotEmpty)
-                    Text(
-                      m.note,
-                      style: UiText.sans(10.5, color: c.faint),
-                    ),
+                    Text(m.note, style: UiText.sans(10.5, color: c.faint)),
                 ],
               ),
           ],
@@ -790,10 +818,7 @@ class _StoryBoardCardTile extends StatelessWidget {
                     border: Border.all(color: c.border),
                   ),
                   child: Center(
-                    child: SvgPicture.string(
-                      sanitized,
-                      fit: BoxFit.contain,
-                    ),
+                    child: SvgPicture.string(sanitized, fit: BoxFit.contain),
                   ),
                 ),
               ),
@@ -810,440 +835,6 @@ class _StoryBoardCardTile extends StatelessWidget {
       case TextStoryBoardCardKind.scene:
         return _SceneFallbackPreview(card: card);
     }
-  }
-}
-
-/// 面板工匠子代理沟通中的专属动态图标（柔和紫系呼吸光晕 + 微律动；减弱动效下静稳展示）。
-class _AnimatedBoardAgentIcon extends StatefulWidget {
-  const _AnimatedBoardAgentIcon({required this.running, required this.color});
-
-  final bool running;
-  final Color color;
-
-  @override
-  State<_AnimatedBoardAgentIcon> createState() =>
-      _AnimatedBoardAgentIconState();
-}
-
-class _AnimatedBoardAgentIconState extends State<_AnimatedBoardAgentIcon>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.running) _ctrl.repeat();
-  }
-
-  @override
-  void didUpdateWidget(covariant _AnimatedBoardAgentIcon oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.running && !_ctrl.isAnimating) {
-      _ctrl.repeat();
-    } else if (!widget.running && _ctrl.isAnimating) {
-      _ctrl
-        ..stop()
-        ..reset();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    if (!widget.running) {
-      return SceneForgeIcon(size: 13, color: widget.color);
-    }
-    if (reduced) {
-      return Container(
-        key: const Key('text-studio-board-agent-animated-icon'),
-        width: 16,
-        height: 16,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: widget.color.withValues(alpha: .16),
-          shape: BoxShape.circle,
-        ),
-        child: SceneForgeIcon(size: 12.5, color: widget.color),
-      );
-    }
-    return AnimatedBuilder(
-      key: const Key('text-studio-board-agent-animated-icon'),
-      animation: _ctrl,
-      builder: (context, _) {
-        final t = _ctrl.value;
-        final pulse = 0.5 + 0.5 * math.sin(t * math.pi * 2);
-        return SizedBox(
-          width: 18,
-          height: 18,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Transform.rotate(
-                angle: t * math.pi * 2,
-                child: CustomPaint(
-                  size: const Size.square(18),
-                  painter: _ForgeOrbitPainter(
-                    color: widget.color.withValues(alpha: 0.45 + 0.45 * pulse),
-                  ),
-                ),
-              ),
-              Transform.scale(
-                scale: 0.94 + 0.08 * pulse,
-                child: SceneForgeIcon(
-                  size: 11.5,
-                  color: widget.color.withValues(alpha: 0.8 + 0.2 * pulse),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _ForgeOrbitPainter extends CustomPainter {
-  const _ForgeOrbitPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.35
-      ..strokeCap = StrokeCap.round
-      ..color = color;
-    canvas.drawArc(rect.deflate(1.0), -math.pi / 2, math.pi * 0.85, false, paint);
-    canvas.drawArc(
-      rect.deflate(1.0),
-      math.pi / 2,
-      math.pi * 0.45,
-      false,
-      paint..color = color.withValues(alpha: color.a * 0.45),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ForgeOrbitPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-/// 第三方 Pi 引擎正文块上方工具调用过程条（8.2：工匠动效图标、按内容自适应铺满宽、全程可点击展开看收发详情）。
-class _StoryToolStepsBar extends StatefulWidget {
-  const _StoryToolStepsBar({super.key, required this.steps});
-
-  final List<TextStoryToolStep> steps;
-
-  @override
-  State<_StoryToolStepsBar> createState() => _StoryToolStepsBarState();
-}
-
-class _StoryToolStepsBarState extends State<_StoryToolStepsBar> {
-  String? _expandedId;
-
-  IconData _toolIcon(String name) => switch (name) {
-    'board_agent' || 'story_board' => Icons.dashboard_customize_outlined,
-    'lorebook_manage' => Icons.menu_book_outlined,
-    'bash' => Icons.terminal_rounded,
-    'read' || 'write' || 'edit' => Icons.description_outlined,
-    _ => Icons.build_outlined,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final l = context.l10n;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxPillWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : 700.0;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 5,
-          children: [
-            Wrap(
-              spacing: 6,
-              runSpacing: 5,
-              children: [
-                for (final step in widget.steps)
-                  Builder(
-                    builder: (_) {
-                      final isBoardAgent = step.name == 'board_agent';
-                      final isRunning = step.status == 'running';
-                      final isExpanded = _expandedId == step.id;
-                      final maintColor = maintenanceAccentColor(c);
-                      final accentBorder = isExpanded
-                          ? (isBoardAgent
-                                ? maintColor.withValues(alpha: .52)
-                                : c.strong)
-                          : (isBoardAgent && isRunning
-                                ? maintColor.withValues(alpha: .34)
-                                : c.border);
-                      final pillBg = isBoardAgent
-                          ? (isExpanded || isRunning
-                                ? maintColor.withValues(
-                                    alpha: c.dark ? .11 : .08,
-                                  )
-                                : c.raised)
-                          : c.raised;
-                      return MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          key: Key('text-studio-tool-pill-${step.id}'),
-                          onTap: () => setState(
-                            () => _expandedId = isExpanded ? null : step.id,
-                          ),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: maxPillWidth),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 140),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 4.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: pillBg,
-                                borderRadius: BorderRadius.circular(7),
-                                border: Border.all(color: accentBorder),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 6,
-                                children: [
-                                  if (isBoardAgent) ...[
-                                    if (!isRunning)
-                                      Icon(
-                                        step.status == 'failed'
-                                            ? Icons.error_outline_rounded
-                                            : Icons.check_rounded,
-                                        size: 12,
-                                        color: step.status == 'failed'
-                                            ? c.error
-                                            : c.ok,
-                                      ),
-                                    _AnimatedBoardAgentIcon(
-                                      running: isRunning,
-                                      color: step.status == 'failed'
-                                          ? c.error
-                                          : maintColor,
-                                    ),
-                                  ] else ...[
-                                    if (isRunning)
-                                      SizedBox(
-                                        width: 11,
-                                        height: 11,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 1.5,
-                                          color: c.accent,
-                                        ),
-                                      )
-                                    else
-                                      Icon(
-                                        step.status == 'failed'
-                                            ? Icons.error_outline_rounded
-                                            : Icons.check_rounded,
-                                        size: 12,
-                                        color: step.status == 'failed'
-                                            ? c.error
-                                            : c.ok,
-                                      ),
-                                    Icon(
-                                      _toolIcon(step.name),
-                                      size: 12,
-                                      color: c.muted,
-                                    ),
-                                  ],
-                                  Text(
-                                    step.name,
-                                    style: UiText.mono(
-                                      10.5,
-                                      weight: FontWeight.w600,
-                                      color: isBoardAgent
-                                          ? maintenanceTextColor(c)
-                                          : c.ink,
-                                    ),
-                                  ),
-                                  if (step.summary.isNotEmpty)
-                                    Flexible(
-                                      child: Text(
-                                        step.summary,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: UiText.sans(
-                                          11,
-                                          color: isExpanded ? c.ink : c.muted,
-                                        ),
-                                      ),
-                                    ),
-                                  Icon(
-                                    isExpanded
-                                        ? Icons.keyboard_arrow_up_rounded
-                                        : Icons.keyboard_arrow_down_rounded,
-                                    size: 14,
-                                    color: c.faint,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
-            if (_expandedId != null)
-              Builder(
-                builder: (_) {
-                  final step = widget.steps
-                      .where((s) => s.id == _expandedId)
-                      .firstOrNull;
-                  if (step == null) return const SizedBox.shrink();
-                  final isBoardAgent = step.name == 'board_agent';
-                  final maintColor = maintenanceAccentColor(c);
-                  final sentText = step.inputDetail.trim().isNotEmpty
-                      ? step.inputDetail.trim()
-                      : step.summary.trim();
-                  final resultText = step.resultSummary.trim();
-                  final isRunning = step.status == 'running';
-                  return Container(
-                    key: Key('text-studio-tool-detail-${step.id}'),
-                    width: double.infinity,
-                    constraints: const BoxConstraints(maxHeight: 260),
-                    padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-                    decoration: BoxDecoration(
-                      color: c.bg.withValues(alpha: c.dark ? .68 : .82),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isBoardAgent
-                            ? maintColor.withValues(alpha: .28)
-                            : c.border,
-                      ),
-                    ),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 8,
-                        children: [
-                          if (sentText.isNotEmpty) ...[
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 4,
-                              children: [
-                                Text(
-                                  isBoardAgent
-                                      ? l.textStudio_boardAgentSentLabel
-                                      : l.textStudio_toolInputLabel,
-                                  style: UiText.sans(
-                                    10.5,
-                                    weight: FontWeight.w600,
-                                    color: isBoardAgent ? maintColor : c.faint,
-                                  ),
-                                ),
-                                if (isBoardAgent)
-                                  TextStudioMarkdown(
-                                    data: sentText,
-                                    fontSize: 12,
-                                    lineHeight: 1.55,
-                                    textColor: c.ink,
-                                  )
-                                else
-                                  SelectableText(
-                                    sentText,
-                                    style: UiText.mono(
-                                      10.5,
-                                      color: c.ink,
-                                      height: 1.45,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                          if (isRunning)
-                            Row(
-                              spacing: 6,
-                              children: [
-                                if (isBoardAgent)
-                                  _AnimatedBoardAgentIcon(
-                                    running: true,
-                                    color: maintColor,
-                                  )
-                                else
-                                  SizedBox(
-                                    width: 11,
-                                    height: 11,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 1.5,
-                                      color: c.accent,
-                                    ),
-                                  ),
-                                Text(
-                                  l.textStudio_boardAgentWorking,
-                                  style: UiText.sans(11, color: c.muted),
-                                ),
-                              ],
-                            )
-                          else if (resultText.isNotEmpty) ...[
-                            if (sentText.isNotEmpty)
-                              Divider(height: 1, color: c.border),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 4,
-                              children: [
-                                Text(
-                                  isBoardAgent
-                                      ? l.textStudio_boardAgentReplyLabel
-                                      : l.textStudio_toolResultLabel,
-                                  style: UiText.sans(
-                                    10.5,
-                                    weight: FontWeight.w600,
-                                    color: step.status == 'failed'
-                                        ? c.error
-                                        : c.ok,
-                                  ),
-                                ),
-                                if (isBoardAgent)
-                                  TextStudioMarkdown(
-                                    data: resultText,
-                                    fontSize: 12,
-                                    lineHeight: 1.55,
-                                    textColor: c.muted,
-                                  )
-                                else
-                                  SelectableText(
-                                    resultText,
-                                    style: UiText.mono(
-                                      10.5,
-                                      color: c.muted,
-                                      height: 1.45,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-          ],
-        );
-      },
-    );
   }
 }
 
@@ -1381,11 +972,13 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
         : switch (widget.editing!.kind) {
             TextStoryBoardCardKind.text => widget.editing!.text,
             TextStoryBoardCardKind.tags => widget.editing!.items.join(', '),
-            TextStoryBoardCardKind.kv => widget.editing!.entries.entries
+            TextStoryBoardCardKind.kv =>
+              widget.editing!.entries.entries
                 .map((e) => '${e.key}: ${e.value}')
                 .join('\n'),
             TextStoryBoardCardKind.list => widget.editing!.items.join('\n'),
-            TextStoryBoardCardKind.meters => widget.editing!.meters
+            TextStoryBoardCardKind.meters =>
+              widget.editing!.meters
                 .map(
                   (m) =>
                       '${m.label}: ${m.value}/${m.max}${m.unit.isNotEmpty ? " ${m.unit}" : ""}${m.tone != "accent" ? " | ${m.tone}" : ""}',
@@ -1442,8 +1035,9 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
           final cnSep = trimmed.indexOf('：');
           final idx = (sep >= 0 && (cnSep < 0 || sep < cnSep)) ? sep : cnSep;
           if (idx > 0) {
-            map[trimmed.substring(0, idx).trim()] =
-                trimmed.substring(idx + 1).trim();
+            map[trimmed.substring(0, idx).trim()] = trimmed
+                .substring(idx + 1)
+                .trim();
           } else {
             map[trimmed] = '';
           }
@@ -1523,6 +1117,7 @@ class _BoardCardEditDialogState extends State<_BoardCardEditDialog> {
         summary: summary,
         sceneState: editing?.sceneState ?? const {},
         stateSchema: editing?.stateSchema ?? const {},
+        rpFields: editing?.rpFields ?? const [],
         actionsEmitted: editing?.actionsEmitted ?? const [],
         forgeSessionFile: editing?.forgeSessionFile,
         icon: _icon,
@@ -1856,10 +1451,7 @@ class _PromptModulesInlineTray extends StatelessWidget {
               ),
             ),
           ),
-          Container(
-            height: 1,
-            color: c.border.withValues(alpha: .72),
-          ),
+          Container(height: 1, color: c.border.withValues(alpha: .72)),
           Container(
             color: c.card,
             padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),

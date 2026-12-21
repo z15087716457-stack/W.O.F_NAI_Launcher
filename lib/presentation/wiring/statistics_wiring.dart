@@ -261,6 +261,13 @@ StatsViewData statisticsViewData(StatisticsState state) {
             dailyImages: Map.unmodifiable(
               data.dailyCounts.map((key, value) => MapEntry(_date(key), value)),
             ),
+            calendarImages: state.calendarDailyCounts == null
+                ? null
+                : Map.unmodifiable(
+                    state.calendarDailyCounts!.map(
+                      (key, value) => MapEntry(_date(key), value),
+                    ),
+                  ),
             dailyModels: List.unmodifiable([
               for (final day in data.dailyModelCounts.entries)
                 for (final model in day.value.entries)

@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
+import '../../ui/kit/ui_anchored_menu.dart';
+import '../../ui/kit/ui_menu.dart';
+import '../../ui/kit/ui_popover.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/services/gallery/gallery_group_mode.dart';
@@ -194,7 +196,6 @@ class _DateRangeChip extends StatelessWidget {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final active = start != null || end != null;
     final format = DateFormat.MMMd(locale);
-    final controller = MenuController();
     String label;
     if (!active) {
       label = l10n.localGallery_dateRangeChip;
@@ -207,38 +208,28 @@ class _DateRangeChip extends StatelessWidget {
     } else {
       label = '– ${format.format(end!)}';
     }
-    return MenuAnchor(
-      controller: controller,
-      alignmentOffset: const Offset(0, 6),
-      useRootOverlay: true,
-      style: const MenuStyle(padding: WidgetStatePropertyAll(EdgeInsets.zero)),
-      builder: (context, controller, child) => GalleryFilterChip(
+    return StudioAnchoredPopover(
+      offset: const Offset(0, 6),
+      trigger: (context, toggle, isOpen) => GalleryFilterChip(
         key: const Key('gallery-filter-date'),
         label: label,
         tooltip: l10n.localGallery_dateRangeChip,
         active: active,
         icon: StudioIcons.galleryCalendar,
-        onTap: () => controller.isOpen ? controller.close() : controller.open(),
+        onTap: toggle,
         onClear: active ? onClear : null,
       ),
-      menuChildren: [
-        CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): controller.close,
+      popoverBuilder: (context, close) => UiPopoverSurface(
+        radius: 10,
+        child: GalleryDateRangePicker(
+          initialStart: start,
+          initialEnd: end,
+          onSelected: (result) {
+            close();
+            if (result != null) onPick(result);
           },
-          child: Focus(
-            autofocus: true,
-            child: GalleryDateRangePicker(
-              initialStart: start,
-              initialEnd: end,
-              onSelected: (result) {
-                controller.close();
-                if (result != null) onPick(result);
-              },
-            ),
-          ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -263,42 +254,46 @@ class GalleryGroupModeButton extends StatelessWidget {
       GalleryGroupMode.month => l10n.localGallery_groupByMonth,
       GalleryGroupMode.none => l10n.localGallery_groupNone,
     };
-    return PopupMenuButton<GalleryGroupMode>(
+    return UiAnchoredMenu(
       key: const Key('gallery-filter-group-mode'),
-      tooltip: l10n.localGallery_groupModeTooltip,
-      position: PopupMenuPosition.under,
+      width: 156,
+      monochrome: true,
       offset: const Offset(0, 4),
-      constraints: const BoxConstraints(minWidth: 112, maxWidth: 240),
-      menuPadding: const EdgeInsets.symmetric(vertical: 4),
-      onSelected: onChanged,
-      itemBuilder: (context) => [
+      items: [
         for (final mode in GalleryGroupMode.values)
-          GalleryChoiceMenuItem(
-            value: mode,
-            selected: mode == value,
+          UiMenuItem(
             label: label(mode),
+            checked: mode == value,
+            onTap: () => onChanged(mode),
           ),
       ],
-      child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label(value),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-                fontSize: 12.5,
-              ),
+      trigger: (open) => Tooltip(
+        message: l10n.localGallery_groupModeTooltip,
+        child: InkWell(
+          onTap: open,
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label(value),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  StudioIcons.galleryChevronDown,
+                  size: 15,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
             ),
-            const SizedBox(width: 2),
-            Icon(
-              StudioIcons.galleryChevronDown,
-              size: 15,
-              color: colors.onSurfaceVariant,
-            ),
-          ],
+          ),
         ),
       ),
     );

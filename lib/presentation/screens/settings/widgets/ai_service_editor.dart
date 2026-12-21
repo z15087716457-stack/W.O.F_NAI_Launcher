@@ -13,6 +13,7 @@ import '../../../prompt_assistant/providers/prompt_assistant_config_provider.dar
 import '../../../prompt_assistant/services/model_catalog_repository.dart';
 import '../../../prompt_assistant/services/provider_model_list_cache.dart';
 import '../../../prompt_assistant/services/prompt_assistant_service.dart';
+import '../../../ui/kit/ui_studio_controls.dart';
 import 'compact_service_connection.dart';
 import 'model_configuration_card.dart';
 import 'model_draft_save_controller.dart';

@@ -146,6 +146,10 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
       host.enabled && (actions.getOption('host.${work.id}') ?? 1) == 1;
 
   Future<void> _launchHost(LibraryWork work, HostedGame host) async {
+    if (work.stageRp) {
+      await actions.openHost(work, null, false);
+      return;
+    }
     final l = context.l10n, c = context.ui;
     var director = false;
     final confirmed = await showStudioDialog<bool>(
@@ -1099,7 +1103,7 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
                             onTap: open,
                           ),
                           items: [
-                            if (game && save != null)
+                            if (game && save != null && !work.stageRp)
                               UiMenuItem(
                                 glyph: UiGlyphs.plus,
                                 label: '${l.gwRestart} · v${work.edition}',
@@ -1214,7 +1218,7 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
                         style: UiText.sans(13, color: c.muted),
                       ),
                     ),
-                  if (host != null && host.enabled) ...[
+                  if (host != null && host.enabled && !work.stageRp) ...[
                     const SizedBox(height: 12),
                     if (!host.requiresHost)
                       StudioSelect<bool>(
@@ -1267,6 +1271,16 @@ class _WorkLibraryViewState extends State<WorkLibraryView> {
                       ),
                     ],
                   ),
+                  if (work.stageRp && work.listed && save != null)
+                    UiBtn(
+                      key: const Key('rp-new-run'),
+                      tone: UiBtnTone.ghost,
+                      onTap: () => _launchHost(work, host!),
+                      children: [
+                        const UiGlyph(UiGlyphs.plus),
+                        Text(l.stageRpStartNew),
+                      ],
+                    ),
                   if (game && work.listed) ...[
                     if (saves.length > 1) ...[
                       const SizedBox(height: 10),

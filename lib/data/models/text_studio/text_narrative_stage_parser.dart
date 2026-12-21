@@ -1371,8 +1371,26 @@ class TextNarrativeStageParser {
             final delay = (op.pace.baseMsPerChar * speed.multiplier)
                 .round()
                 .clamp(6, 220);
+            var advance = 1;
+            final runes = op.text.runes.toList(growable: false);
+            final localIdx = revealedRunes - seenRunes;
+            if (localIdx < runes.length &&
+                (runes[localIdx] == 0x0A || runes[localIdx] == 0x0D)) {
+              var cursor = localIdx;
+              while (cursor < runes.length &&
+                  (runes[cursor] == 0x0A ||
+                      runes[cursor] == 0x0D ||
+                      runes[cursor] == 0x20 ||
+                      runes[cursor] == 0x09)) {
+                cursor++;
+              }
+              if (cursor < runes.length) {
+                cursor++;
+              }
+              advance = cursor - localIdx;
+            }
             return TextStageRevealStep(
-              nextVisibleRunes: revealedRunes + 1,
+              nextVisibleRunes: revealedRunes + advance,
               delayMs: delay,
               activePace: op.pace,
             );

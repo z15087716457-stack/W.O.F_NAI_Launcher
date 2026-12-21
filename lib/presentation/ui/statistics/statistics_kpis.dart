@@ -152,8 +152,8 @@ class StatsKpiRow extends StatelessWidget {
       );
     }
 
-    // 连续创作（全部时间）
-    final st = streaksOf(s.dailyImages, today);
+    // 连续创作（全部时间，与创作日历同口径）
+    final st = streaksOf(s.calendarImages, today);
     final bestUnit = _days(l10n, st.best);
     final streak = _KpiCell(
       glyph: UiGlyphs.flame,

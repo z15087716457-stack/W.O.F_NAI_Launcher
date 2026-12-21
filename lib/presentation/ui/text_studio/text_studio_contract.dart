@@ -59,6 +59,7 @@ class TextStudioViewData {
     this.customPresets = const [],
     this.loading = false,
     this.generating = false,
+    this.retryProgress,
     this.compacting = false,
     this.refreshingSuggestions = false,
     this.tokensPerSecond = 0,
@@ -150,6 +151,7 @@ class TextStudioViewData {
   final List<TextSamplingPreset> customPresets;
   final bool loading;
   final bool generating;
+  final ({int attempt, int limit, int? waitId})? retryProgress;
   final bool compacting;
   final bool refreshingSuggestions;
   final double tokensPerSecond;
@@ -210,6 +212,7 @@ class TextStudioActions {
     required this.onCycleComposerMode,
     required this.onSubmitGenerate,
     required this.onStopGeneration,
+    this.onRetryNow,
     required this.onRetryLast,
     required this.onUndoLast,
     required this.onRewindToBlock,
@@ -325,6 +328,7 @@ class TextStudioActions {
     this.onUndoDiscardDeckItem,
     this.onStageAudioCue,
     this.onBeginBlockReplay,
+    this.takeOpeningReplay,
     this.onSoundscapeSetMuted,
     this.onSoundscapeSetBgmVolume,
     this.onSoundscapeSetAmbVolume,
@@ -408,6 +412,7 @@ class TextStudioActions {
   final VoidCallback onCycleComposerMode;
   final ValueChanged<String> onSubmitGenerate;
   final VoidCallback onStopGeneration;
+  final ValueChanged<int>? onRetryNow;
   final VoidCallback onRetryLast;
   final VoidCallback onUndoLast;
   final ValueChanged<String> onRewindToBlock;
@@ -641,6 +646,7 @@ class TextStudioActions {
   })?
   onStageAudioCue;
   final ValueChanged<String>? onBeginBlockReplay;
+  final bool Function(String)? takeOpeningReplay;
   final ValueChanged<bool>? onSoundscapeSetMuted;
   final ValueChanged<double>? onSoundscapeSetBgmVolume;
   final ValueChanged<double>? onSoundscapeSetAmbVolume;

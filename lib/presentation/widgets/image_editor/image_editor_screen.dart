@@ -23,6 +23,7 @@ import '../../providers/cost_estimate_provider.dart';
 import '../../providers/subscription_provider.dart';
 import '../../providers/generation/image_workflow_controller.dart';
 import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_context_menu.dart';
 import '../../ui/kit/ui_studio_dialog.dart';
 import '../../ui/kit/ui_text.dart';
 import '../../ui/tools/tools_contract.dart';

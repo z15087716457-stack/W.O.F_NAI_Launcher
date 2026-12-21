@@ -19,7 +19,9 @@ import 'package:nai_launcher/presentation/providers/local_tag_expansion_provider
 import 'package:nai_launcher/data/models/gallery/gallery_category.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_filter_service.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_sort.dart';
-import 'package:nai_launcher/presentation/widgets/gallery/gallery_filter_widgets.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_sort_store.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_view_mode.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
@@ -271,18 +273,22 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('gallery-rag-menu')));
       await tester.pumpAndSettle();
-      final choose = find.widgetWithText(
-        PopupMenuItem<String>,
-        AppLocalizations.of(context)!.rag_galleryChooseImage,
+      final menu = find.byType(UiMenu);
+      final choose = find.ancestor(
+        of: find.descendant(
+          of: menu,
+          matching: find.text(AppLocalizations.of(context)!.rag_galleryChooseImage),
+        ),
+        matching: find.byType(UiPressable),
       );
-      expect(tester.widget<PopupMenuItem<String>>(choose).enabled, isTrue);
+      expect(tester.widget<UiPressable>(choose).onTap, isNotNull);
       await tester.tap(choose);
       await tester.pumpAndSettle();
       controller.changeStatus(hold: true);
       await tester.pump();
       await tester.tap(find.byKey(const Key('gallery-rag-menu')));
       await tester.pumpAndSettle();
-      expect(tester.widget<PopupMenuItem<String>>(choose).enabled, isFalse);
+      expect(tester.widget<UiPressable>(choose).onTap, isNull);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -331,17 +337,11 @@ void main() {
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
             void expectMenuBelowSearch() {
-              final firstItem = find.byType(CheckedPopupMenuItem<String>).first;
-              final menu = tester.getRect(
-                find
-                    .ancestor(
-                      of: firstItem,
-                      matching: find.byWidgetPredicate(
-                        (w) => w is Material && w.type == MaterialType.card,
-                      ),
-                    )
-                    .first,
+              final menuSurface = find.descendant(
+                of: find.byType(UiMenu),
+                matching: find.byType(UiPopoverSurface),
               );
+              final menu = tester.getRect(menuSurface.first);
               final field = find.byKey(const Key('gallery-search-field'));
               final search = tester.getRect(
                 find
@@ -367,9 +367,9 @@ void main() {
             );
             final l = AppLocalizations.of(context)!;
             await tester.tap(
-              find.widgetWithText(
-                CheckedPopupMenuItem<String>,
-                l.rag_galleryVisual,
+              find.descendant(
+                of: find.byType(UiMenu),
+                matching: find.text(l.rag_galleryVisual),
               ),
             );
             await tester.pumpAndSettle();
@@ -382,9 +382,9 @@ void main() {
             await tester.pumpAndSettle();
             expectMenuBelowSearch();
             await tester.tap(
-              find.widgetWithText(
-                PopupMenuItem<String>,
-                l.rag_galleryChooseImage,
+              find.descendant(
+                of: find.byType(UiMenu),
+                matching: find.text(l.rag_galleryChooseImage),
               ),
             );
             await tester.pumpAndSettle();
@@ -500,7 +500,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('gallery-toolbar-sort')));
     await tester.pumpAndSettle();
-    final rows = find.byType(GalleryChoiceMenuItem<Object>);
+    final rows = find.descendant(
+      of: find.byType(UiMenu),
+      matching: find.byType(UiPressable),
+    );
     expect(rows, findsNWidgets(7));
     for (final row in rows.evaluate()) {
       expect(tester.getSize(find.byWidget(row.widget)).height, 34);

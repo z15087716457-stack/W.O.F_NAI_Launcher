@@ -389,7 +389,7 @@ extension _ProjectTree on _GameWorkshopViewState {
                   items: [
                     ...actions(root),
                     UiMenuItem(
-                      label: l.gwMemo,
+                      label: l.gwMemory,
                       glyph: UiGlyphs.book,
                       divider: true,
                       onTap: () => _show(null, private: true),

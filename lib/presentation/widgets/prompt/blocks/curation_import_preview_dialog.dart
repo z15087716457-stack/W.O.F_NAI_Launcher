@@ -3,6 +3,7 @@ import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import '../../../../core/utils/prompt_block_exchange.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../ui/kit/ui_colors.dart';
+import '../../../ui/kit/ui_studio_controls.dart';
 import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../ui/kit/ui_text.dart';
 
@@ -106,15 +107,12 @@ class _CurationImportPreviewDialogState
           ),
           if (plan.updateCount > 0) ...[
             const SizedBox(height: 10),
-            SwitchListTile(
+            StudioSwitchRow(
               value: _updateChanged,
-              onChanged: (value) => setState(() => _updateChanged = value),
-              title: Text(
-                l10n.promptBlockLibrary_curationUpdateChanged,
-                style: UiText.sans(12.5, color: c.ink),
-              ),
-              contentPadding: EdgeInsets.zero,
+              bordered: true,
               dense: true,
+              title: l10n.promptBlockLibrary_curationUpdateChanged,
+              onChanged: (value) => setState(() => _updateChanged = value),
             ),
             if (plan.localModifiedCount > 0)
               Text(

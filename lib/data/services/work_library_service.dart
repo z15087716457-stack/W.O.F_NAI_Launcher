@@ -16,6 +16,10 @@ import '../../core/utils/project_files.dart';
 import '../models/creation_statistics.dart' show GameTurn;
 import '../models/game_package.dart';
 import '../models/game_project.dart';
+import '../models/rp_project.dart';
+import '../models/text_studio/text_narrative_stage_parser.dart';
+import '../models/text_studio/scene_html_sanitizer.dart';
+import 'text_studio_storage_service.dart';
 import '../models/text_studio/text_studio_models.dart';
 import '../models/work_library.dart';
 import '../models/writing_studio/writing_studio_models.dart';
@@ -24,6 +28,7 @@ import 'writing_studio_service.dart';
 export '../../core/utils/project_files.dart';
 
 part 'game_library.dart';
+part 'rp_library.dart';
 part 'workshop_files.dart';
 part 'game_exchange.dart';
 part 'art_library.dart';
@@ -38,7 +43,7 @@ class WorkLibraryService {
     directory.createSync(recursive: true);
     _db = sqlite3.open(p.join(directory.path, 'library.sqlite'));
     _db.execute('PRAGMA foreign_keys=ON');
-    const latest = 12;
+    const latest = 14;
     final from = _db.userVersion;
     if (from > latest) {
       _db.dispose();
@@ -179,6 +184,12 @@ class WorkLibraryService {
         PRAGMA user_version=12;
       """),
       );
+    }
+    if (_db.userVersion == 12) {
+      _transaction(() => _db.execute(_rpSchema));
+    }
+    if (_db.userVersion == 13) {
+      _transaction(() => _db.execute(_rpHistorySchema));
     }
   }
 

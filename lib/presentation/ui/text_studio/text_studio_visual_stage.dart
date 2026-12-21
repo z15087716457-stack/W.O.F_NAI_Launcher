@@ -147,9 +147,7 @@ class _TextStudioVisualBackdropLayerState
     // 黑场切入中段瞬间切换底图，避免散黑时旧背景残留重影
     final Widget imageLayer = TweenAnimationBuilder<double>(
       tween: Tween<double>(end: targetBlur),
-      duration: reduced
-          ? Duration.zero
-          : const Duration(milliseconds: 380),
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 380),
       curve: Curves.easeOutCubic,
       builder: (_, sigma, child) {
         if (sigma <= 0.05) return child!;
@@ -221,9 +219,13 @@ class _TextStudioVisualBackdropLayerState
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      veilColor.withValues(alpha: (dim * 0.42).clamp(0.06, 0.45)),
+                      veilColor.withValues(
+                        alpha: (dim * 0.42).clamp(0.06, 0.45),
+                      ),
                       Colors.transparent,
-                      veilColor.withValues(alpha: (dim * 0.65).clamp(0.12, 0.62)),
+                      veilColor.withValues(
+                        alpha: (dim * 0.65).clamp(0.12, 0.62),
+                      ),
                     ],
                     stops: const [0.0, 0.45, 1.0],
                   ),
@@ -389,6 +391,7 @@ class TextStudioVisualSpritesLayer extends StatefulWidget {
     this.envTintStrength = 0.12,
     this.mediaRevision = 0,
     required this.composerHeight,
+    this.onSelectActor,
     this.imageResolver,
   });
 
@@ -401,6 +404,7 @@ class TextStudioVisualSpritesLayer extends StatefulWidget {
   final double envTintStrength;
   final int mediaRevision;
   final double composerHeight;
+  final ValueChanged<String>? onSelectActor;
   final TextStageImageResolver? imageResolver;
 
   // The reader and the portrait must use the same width at each breakpoint.
@@ -424,6 +428,19 @@ class _TextStudioVisualSpritesLayerState
   String _sampledBgKey = '';
   ImageStream? _bgStream;
   ImageStreamListener? _bgStreamListener;
+
+  Widget _selectable(_StageSpriteActor actor) {
+    final onTap = widget.onSelectActor;
+    if (onTap == null || actor.isExitingDissolve) return actor;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => onTap(actor.entity.id),
+        child: actor,
+      ),
+    );
+  }
 
   final Map<String, _DissolvingGhost> _dissolvingGhosts = {};
   final Map<String, Timer> _dissolveTimers = {};
@@ -483,7 +500,8 @@ class _TextStudioVisualSpritesLayerState
         .firstOrNull;
     if (oldPlacement == null || entity == null) return;
 
-    final oldSameWing = oldWidget.snapshot.placements
+    final oldSameWing =
+        oldWidget.snapshot.placements
         .where((p) => p.slot == oldPlacement.slot)
         .toList()
       ..sort((a, b) => a.orderSeq.compareTo(b.orderSeq));
@@ -630,6 +648,7 @@ class _TextStudioVisualSpritesLayerState
         : 0.0;
 
     return IgnorePointer(
+      ignoring: widget.onSelectActor == null,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
@@ -659,7 +678,8 @@ class _TextStudioVisualSpritesLayerState
                     bottom: bottomOffset,
                     width: boxSize,
                     height: boxSize * 1.15,
-                    child: _StageSpriteActor(
+                    child: _selectable(
+                      _StageSpriteActor(
                       storyId: widget.storyId,
                       entity: ghost.entity,
                       placement: ghost.placement,
@@ -672,6 +692,7 @@ class _TextStudioVisualSpritesLayerState
                       mediaRevision: widget.mediaRevision,
                       isExitingDissolve: true,
                       imageResolver: widget.imageResolver!,
+                      ),
                     ),
                   ),
                 ],
@@ -694,7 +715,8 @@ class _TextStudioVisualSpritesLayerState
                   bottom: bottomOffset,
                   width: boxSize,
                   height: boxSize * 1.15,
-                  child: _StageSpriteActor(
+                  child: _selectable(
+                    _StageSpriteActor(
                     storyId: widget.storyId,
                     entity: entity,
                     placement: focus,
@@ -705,6 +727,7 @@ class _TextStudioVisualSpritesLayerState
                     envTintStrength: effectiveEnvTint,
                     mediaRevision: widget.mediaRevision,
                     imageResolver: widget.imageResolver!,
+                    ),
                   ),
                 ),
               ],
@@ -722,13 +745,11 @@ class _TextStudioVisualSpritesLayerState
             (p) => p.slot == TextStageSlot.rb,
           );
 
-          final lbList = validPlacements
-              .where((p) => p.slot == TextStageSlot.lb)
-              .toList()
+          final lbList =
+              validPlacements.where((p) => p.slot == TextStageSlot.lb).toList()
             ..sort((a, b) => a.orderSeq.compareTo(b.orderSeq));
-          final rbList = validPlacements
-              .where((p) => p.slot == TextStageSlot.rb)
-              .toList()
+          final rbList =
+              validPlacements.where((p) => p.slot == TextStageSlot.rb).toList()
             ..sort((a, b) => a.orderSeq.compareTo(b.orderSeq));
 
           final lbPrimaryId = lbList.isEmpty ? null : lbList.last.entityId;
@@ -798,7 +819,8 @@ class _TextStudioVisualSpritesLayerState
                 top: rect.top,
                 width: rect.width,
                 height: rect.height,
-                child: _StageSpriteActor(
+                child: _selectable(
+                  _StageSpriteActor(
                   storyId: widget.storyId,
                   entity: entity,
                   placement: placement,
@@ -809,6 +831,7 @@ class _TextStudioVisualSpritesLayerState
                   envTintStrength: effectiveEnvTint,
                   mediaRevision: widget.mediaRevision,
                   imageResolver: widget.imageResolver!,
+                  ),
                 ),
               ),
             );
@@ -840,7 +863,8 @@ class _TextStudioVisualSpritesLayerState
                 top: rect.top,
                 width: rect.width,
                 height: rect.height,
-                child: _StageSpriteActor(
+                child: _selectable(
+                  _StageSpriteActor(
                   storyId: widget.storyId,
                   entity: entity,
                   placement: p,
@@ -852,6 +876,7 @@ class _TextStudioVisualSpritesLayerState
                   mediaRevision: widget.mediaRevision,
                   isExitingDissolve: true,
                   imageResolver: widget.imageResolver!,
+                  ),
                 ),
               ),
             );
@@ -895,8 +920,8 @@ class _TextStudioVisualSpritesLayerState
 
     // 中央通用演出位：居中锚定底边，向后贯通正文与底部磨砂输入框
     if (slot == TextStageSlot.center) {
-      final baseH = (canvasHeight * 0.88).clamp(420.0, 860.0) *
-          math.min(safeScale, 1.35);
+      final baseH =
+          (canvasHeight * 0.88).clamp(420.0, 860.0) * math.min(safeScale, 1.35);
       final baseW = math.min(canvasWidth * 0.72, baseH * 1.15);
       return Rect.fromLTWH(
         (canvasWidth - baseW) / 2,
@@ -923,7 +948,8 @@ class _TextStudioVisualSpritesLayerState
     if (slot.isBottom) {
       final isProp = kind == TextStageEntityKind.prop;
       final depthScale = isPrimaryInWing ? 1.0 : 0.87;
-      final baseH = (isProp
+      final baseH =
+          (isProp
               ? (canvasHeight * 0.34).clamp(180.0, 320.0)
               : (canvasHeight * 0.64).clamp(340.0, 600.0)) *
           safeScale *
@@ -949,9 +975,7 @@ class _TextStudioVisualSpritesLayerState
     final boxW = (isProp ? 196.0 : 192.0) * safeScale.clamp(0.7, 1.35);
     final boxH = (isProp ? 210.0 : 216.0) * safeScale.clamp(0.7, 1.35);
     const sideMargin = 20.0;
-    final left = slot.isLeft
-        ? sideMargin
-        : canvasWidth - boxW - sideMargin;
+    final left = slot.isLeft ? sideMargin : canvasWidth - boxW - sideMargin;
     double top;
     if (slot.isTop) {
       top = 56.0;
@@ -1310,10 +1334,26 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     if (rearDim) {
       spriteContent = ColorFiltered(
         colorFilter: const ColorFilter.matrix(<double>[
-          0.66, 0, 0, 0, 0,
-          0, 0.66, 0, 0, 0,
-          0, 0, 0.72, 0, 0,
-          0, 0, 0, 1, 0,
+          0.66,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.66,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.72,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
         ]),
         child: spriteContent,
       );
@@ -1476,7 +1516,8 @@ class _StageSpriteActorState extends State<_StageSpriteActor>
     bool animated = true,
   }) {
     const fit = BoxFit.contain;
-    final align = widget.placement.slot.isBottom ||
+    final align =
+        widget.placement.slot.isBottom ||
             widget.placement.slot == TextStageSlot.center
         ? Alignment.bottomCenter
         : Alignment.center;
@@ -1625,31 +1666,95 @@ class _SpriteMaterialEffect extends StatelessWidget {
   final Widget child;
 
   static const ColorFilter _commsColorFilter = ColorFilter.matrix(<double>[
-    0.34, 0.36, 0.16, 0, -6,
-    0.20, 0.56, 0.34, 0, 8,
-    0.16, 0.38, 0.68, 0, 22,
-    0, 0, 0, 1, 0,
+    0.34,
+    0.36,
+    0.16,
+    0,
+    -6,
+    0.20,
+    0.56,
+    0.34,
+    0,
+    8,
+    0.16,
+    0.38,
+    0.68,
+    0,
+    22,
+    0,
+    0,
+    0,
+    1,
+    0,
   ]);
 
   static const ColorFilter _memoryColorFilter = ColorFilter.matrix(<double>[
-    0.34, 0.50, 0.16, 0, 8,
-    0.24, 0.62, 0.18, 0, 10,
-    0.20, 0.50, 0.42, 0, 18,
-    0, 0, 0, 1, 0,
+    0.34,
+    0.50,
+    0.16,
+    0,
+    8,
+    0.24,
+    0.62,
+    0.18,
+    0,
+    10,
+    0.20,
+    0.50,
+    0.42,
+    0,
+    18,
+    0,
+    0,
+    0,
+    1,
+    0,
   ]);
 
   static const ColorFilter _backlightDarkFilter = ColorFilter.matrix(<double>[
-    0.62, -0.02, -0.02, 0, -10,
-    -0.02, 0.60, -0.02, 0, -10,
-    -0.02, -0.02, 0.64, 0, -6,
-    0, 0, 0, 1, 0,
+    0.62,
+    -0.02,
+    -0.02,
+    0,
+    -10,
+    -0.02,
+    0.60,
+    -0.02,
+    0,
+    -10,
+    -0.02,
+    -0.02,
+    0.64,
+    0,
+    -6,
+    0,
+    0,
+    0,
+    1,
+    0,
   ]);
 
   static const ColorFilter _glitchBaseFilter = ColorFilter.matrix(<double>[
-    1.08, 0, 0, 0, -6,
-    0, 1.06, 0, 0, -6,
-    0, 0, 1.08, 0, -4,
-    0, 0, 0, 1, 0,
+    1.08,
+    0,
+    0,
+    0,
+    -6,
+    0,
+    1.06,
+    0,
+    0,
+    -6,
+    0,
+    0,
+    1.08,
+    0,
+    -4,
+    0,
+    0,
+    0,
+    1,
+    0,
   ]);
 
   Widget _applyEnvTint(Widget target, {required double strength}) {
@@ -1685,9 +1790,8 @@ class _SpriteMaterialEffect extends StatelessWidget {
     final flash = Colors.white.withValues(alpha: a);
     return ShaderMask(
       blendMode: BlendMode.srcATop,
-      shaderCallback: (bounds) => LinearGradient(
-        colors: [flash, flash],
-      ).createShader(bounds),
+      shaderCallback: (bounds) =>
+          LinearGradient(colors: [flash, flash]).createShader(bounds),
       child: target,
     );
   }
@@ -1720,15 +1824,34 @@ class _SpriteMaterialEffect extends StatelessWidget {
       final k = ui.lerpDouble(1.0, 0.055, silFactor)!;
       Widget body = ColorFiltered(
         colorFilter: ColorFilter.matrix(<double>[
-          k, 0, 0, 0, 0,
-          0, k, 0, 0, 0,
-          0, 0, k, 0, 0,
-          0, 0, 0, 1, 0,
+          k,
+          0,
+          0,
+          0,
+          0,
+          0,
+          k,
+          0,
+          0,
+          0,
+          0,
+          0,
+          k,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
         ]),
         child: child,
       );
       if (hasEnv && silFactor < 0.6) {
-        body = _applyEnvTint(body, strength: envTintStrength * (1.0 - silFactor));
+        body = _applyEnvTint(
+          body,
+          strength: envTintStrength * (1.0 - silFactor),
+        );
       }
       body = _applyHitFlash(body);
       if (silFactor <= 0.01) return body;
@@ -1826,10 +1949,7 @@ class _SpriteMaterialEffect extends StatelessWidget {
     // 3. 远程通讯 / 全息扫描线（GPU TileMode.repeated 扫描线与光带严格裁剪在透明 PNG 轮廓内）
     if (style == TextStageSpriteStyle.comms) {
       final flickerOpacity = _computeCommsFlicker(loopPhase);
-      Widget core = ColorFiltered(
-        colorFilter: _commsColorFilter,
-        child: child,
-      );
+      Widget core = ColorFiltered(colorFilter: _commsColorFilter, child: child);
       // 硬件重复 4px CRT 扫描线（BlendMode.srcATop 严格遵循 PNG 透明轮廓）
       core = ShaderMask(
         blendMode: BlendMode.srcATop,
@@ -1900,10 +2020,7 @@ class _SpriteMaterialEffect extends StatelessWidget {
 
     // 4. 异常畸变 / 认知污染间歇红蓝切片
     if (style == TextStageSpriteStyle.glitch) {
-      Widget base = ColorFiltered(
-        colorFilter: _glitchBaseFilter,
-        child: child,
-      );
+      Widget base = ColorFiltered(colorFilter: _glitchBaseFilter, child: child);
       if (hasEnv) base = _applyEnvTint(base, strength: envTintStrength);
       base = _applyHitFlash(base);
 
@@ -1964,10 +2081,7 @@ class _SpriteMaterialEffect extends StatelessWidget {
 
     // 5. 回忆褪色 / 幻影虚化（低饱和 + 半透明 + 下半身渐隐羽化）
     if (style == TextStageSpriteStyle.memory) {
-      Widget mem = ColorFiltered(
-        colorFilter: _memoryColorFilter,
-        child: child,
-      );
+      Widget mem = ColorFiltered(colorFilter: _memoryColorFilter, child: child);
       if (hasEnv) {
         mem = _applyEnvTint(mem, strength: envTintStrength * 0.45);
       }

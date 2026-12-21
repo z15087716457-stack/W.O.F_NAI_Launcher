@@ -22,6 +22,7 @@ import '../../../providers/vibe_library_provider.dart';
 import '../../../widgets/common/app_toast.dart';
 import '../../../widgets/common/editable_double_field.dart';
 import '../../../ui/kit/ui_colors.dart';
+import '../../../ui/kit/ui_studio_controls.dart';
 import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../ui/kit/ui_text.dart';
 import '../../../ui/refs/refs_contract.dart';
@@ -296,75 +297,39 @@ class VibeImportHandler {
                     style: UiText.sans(12, color: c.muted, height: 1.45),
                   ),
                   const SizedBox(height: 14),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: () {
+                  StudioCheckRow(
+                    value: encodeChecked,
+                    dense: true,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 5,
+                    ),
+                    title: l10n.vibe_import_encodeNow,
+                    onChanged: (value) {
                       setState(() {
-                        encodeChecked = !encodeChecked;
+                        encodeChecked = value;
                         if (!encodeChecked) {
                           autoSaveChecked = false;
                         }
                       });
                     },
-                    child: Row(
-                      children: [
-                        Checkbox(
-                          value: encodeChecked,
-                          onChanged: (value) {
-                            setState(() {
-                              encodeChecked = value ?? false;
-                              if (!encodeChecked) {
-                                autoSaveChecked = false;
-                              }
-                            });
-                          },
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            l10n.vibe_import_encodeNow,
-                            style: UiText.sans(12.5, color: c.ink),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
-                  const SizedBox(height: 6),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: encodeChecked
-                        ? () {
+                  const SizedBox(height: 4),
+                  StudioCheckRow(
+                    value: autoSaveChecked,
+                    dense: true,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 5,
+                    ),
+                    title: l10n.vibe_import_autoSave,
+                    onChanged: encodeChecked
+                        ? (value) {
                             setState(() {
-                              autoSaveChecked = !autoSaveChecked;
+                              autoSaveChecked = value;
                             });
                           }
                         : null,
-                    child: Row(
-                      children: [
-                        Checkbox(
-                          value: autoSaveChecked,
-                          onChanged: encodeChecked
-                              ? (value) {
-                                  setState(() {
-                                    autoSaveChecked = value ?? false;
-                                  });
-                                }
-                              : null,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            l10n.vibe_import_autoSave,
-                            style: UiText.sans(
-                              12.5,
-                              color: encodeChecked ? c.ink : c.faint,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ],
               ),
@@ -841,22 +806,19 @@ class VibeImportHandler {
                                 setState(() => infoExtractedValue = value),
                           ),
                         if (overwriteCandidate != null)
-                          CheckboxListTile(
+                          StudioCheckRow(
                             value: overwriteOriginal,
+                            bordered: true,
                             dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              context.l10n.vibe_import_overwriteOriginalParams,
-                            ),
-                            subtitle: Text(
-                              context.l10n
-                                  .vibe_import_overwriteOriginalParamsHint(
-                                    overwriteCandidate.displayName,
-                                  ),
-                            ),
-                            onChanged: (value) => setState(
-                              () => overwriteOriginal = value ?? false,
-                            ),
+                            title: context
+                                .l10n
+                                .vibe_import_overwriteOriginalParams,
+                            subtitle: context.l10n
+                                .vibe_import_overwriteOriginalParamsHint(
+                                  overwriteCandidate.displayName,
+                                ),
+                            onChanged: (value) =>
+                                setState(() => overwriteOriginal = value),
                           ),
                       ],
                     ),

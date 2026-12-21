@@ -1,4 +1,73 @@
 {
+  "stageRpVignette": "周辺減光",
+  "stageRpMist": "薄霧",
+  "stageRpEmbers": "残り火",
+  "stageRpRain": "雨",
+  "stageRpSnow": "雪",
+  "stageRpStatic": "ノイズ",
+  "stageRpLean": "前のめり",
+  "stageRpTurn": "振り向く",
+  "stageRpAlert": "警戒",
+  "stageRpMotion": "身振り",
+  "stageRpAdopt": "下書きに採用",
+  "stageRpAssist": "パネル作成を依頼",
+  "stageRpReview": "選んだカードだけを下書きに追加します。リハーサルの進行は引き継ぎません。",
+  "stageRpPreviewFull": "オープニングを全画面で確認",
+  "stageRpNew": "RP を作成",
+  "stageRpName": "無題の物語",
+  "stageRpProject": "作品情報",
+  "stageRpLegacy": "従来のプロジェクト",
+  "stageRpBack": "舞台に戻る",
+  "stageRpScene": "舞台と音声",
+  "stageRpCast": "人物と世界",
+  "stageRpPanels": "パネルと操作",
+  "stageRpLine": "台詞と地の文",
+  "stageRpStart": "最初の一行を書く…",
+  "stageRpNarrator": "地の文",
+  "stageRpNext": "次の行",
+  "stageRpAdd": "行を追加",
+  "stageRpReplay": "ここから再生",
+  "stageRpDefault": "初期の導入に設定",
+  "stageRpRemove": "この行と演出を削除しますか？",
+  "stageRpReady": "作品名と各導入の本文を入力してください。",
+  "stageRpConflict": "下書きが変更されました。コピーを保存してください。",
+  "stageRpCopy": "コピーを保存",
+  "stageRpGuidance": "進行役への非公開メモ",
+  "stageRpNotes": "下書き専用メモ",
+  "stageRpPlayer": "プレイヤーの設定",
+  "stageRpWorld": "世界設定",
+  "stageRpProfile": "人物設定と関係",
+  "stageRpCastOnly": "台詞なしの動作",
+  "stageRpSet": "立ち位置",
+  "stageRpFx": "雰囲気",
+  "stageRpLevel": "音量",
+  "stageRpFile": "音声を読み込む",
+  "stageRpImport": "冒険から選ぶ",
+  "stageRpLibrary": "素材から選ぶ",
+  "stageRpMissing": "素材または参照がありません",
+  "stageRpTry": "リハーサル · 独立した進行",
+  "stageRpTalk": "AI とリハーサル",
+  "stageRpModel": "送信すると選択したモデルを利用し、料金が発生する場合があります。",
+  "stageRpTest": "導入をプレビュー",
+  "stageRpReset": "最初から試す",
+  "stageRpAllow": "進行役が更新可能",
+  "stageRpAction": "行動と持ち物",
+  "stageRpDeck": "アクションデッキ",
+  "stageRpSceneCard": "インタラクティブシーン",
+  "stageRpSceneState": "初期状態 · JSON",
+  "stageRpKeys": "キーワードをカンマで区切る",
+  "stageRpEquipment": "使用時の行動",
+  "stageRpEdit": "行を編集",
+  "stageRpStay": "前の行を引き継ぐ",
+  "stageRpPick": "選択した素材をこの作品にコピーします。",
+  "stageRpDelete": "この作品と該当する演出から削除しますか？",
+  "stageRpMove": "姿勢",
+  "stageRpIntro": "導入と台詞",
+  "stageRpStartNew": "新しく始める",
+  "stageRpCardHelp": "初期値を作品に保存し、変更は各プレイに残します。",
+  "stageRpEmpty": "人物や背景を選び、最初の場面を作りましょう",
+  "stageRpSource": "テンプレートから作成",
+  "stageRpCloseTools": "ツールを隠す",
   "styleLabAuto": "自動",
   "styleLabExplore": "探索",
   "styleLabFocus": "絞り込み",
@@ -131,7 +200,6 @@
   "gwReloadFile": "再読み込み",
   "gwFileRemoved": "プロジェクトの .trash に移動します。ディスクから復元できます。",
   "gwAddMd": "Markdown を作成",
-  "gwMemo": "制作メモ",
   "gwEmptyEditor": "空白のページ",
   "gwFormEditor": "入力フォーム",
   "gwCardsEditor": "画像付きリスト",
@@ -959,8 +1027,23 @@
   "roleSmallAvatar": "サイドバー",
   "roleUseCrop": "適用",
   "roleMirrored": "反転",
-  "@roleStacked": {"placeholders": {"pose": {"type": "int"}, "face": {"type": "int"}}},
-  "@roleFlatCount": {"placeholders": {"count": {"type": "int"}}},
+  "@roleStacked": {
+    "placeholders": {
+      "pose": {
+        "type": "int"
+      },
+      "face": {
+        "type": "int"
+      }
+    }
+  },
+  "@roleFlatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "roleStacked": "レイヤー · {pose} × {face}",
   "roleFlatCount": "一枚絵 · {count}",
   "roleAnchorLT": "左上",
@@ -996,14 +1079,29 @@
   "rpFxTech": "技術・生活",
   "rpFxCheck": "判定・イベント",
   "rpTrackCount": "{count} トラック",
-  "@rpTrackCount": {"placeholders": {"count": {"type": "int"}}},
+  "@rpTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "rpAudioBase": "基本音源",
   "rpAudioTint": "フィルター",
   "rpAudioLocal": "この物語",
   "rpAudioUse": "BGM を再生",
   "rpStageTitle": "ビジュアル",
   "rpStageContents": "{cast} 点 · 背景 {pictures}",
-  "@rpStageContents": {"placeholders": {"cast": {"type": "int"}, "pictures": {"type": "int"}}},
+  "@rpStageContents": {
+    "placeholders": {
+      "cast": {
+        "type": "int"
+      },
+      "pictures": {
+        "type": "int"
+      }
+    }
+  },
   "rpStageClear": "舞台をクリア",
   "rpStageGallery": "背景一覧",
   "rpStageAssets": "ライブラリから",
@@ -1269,11 +1367,23 @@
   "csDaysUnit": "日",
   "csBranch": "件",
   "csBranchCount": "{count} 件の分岐",
-  "@csBranchCount": {"placeholders": {"count": {"type": "int"}}},
+  "@csBranchCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "csWritingAverage": "執筆日平均",
   "csGameAverage": "プレイ日平均",
   "csNew": "{month}の追加",
-  "@csNew": {"placeholders": {"month": {"type": "String"}}},
+  "@csNew": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "csComplete": "完成章",
   "csLongest": "最長",
   "csCount": "活動回数",
@@ -5645,7 +5755,12 @@
   "bridge_recent": "最近の操作",
   "bridge_copyStudioGuide": "全体の接続手順をコピー",
   "bridge_studioGuide": "W.O.F NAI Studio のローカルブリッジを使用してください。最初に「{entry}」を読み、必要な経路とツールを確認してください。直接読めない場合は下のコマンドに --guide を追加します。Studio と外部エージェントブリッジを有効にしてください。許可した操作だけを実行し、画像生成は私が手動で開始します。\n{command}",
-  "@bridge_studioGuide": {"placeholders": {"entry": {}, "command": {}}},
+  "@bridge_studioGuide": {
+    "placeholders": {
+      "entry": {},
+      "command": {}
+    }
+  },
   "bridge_copyGuide": "接続手順をコピー",
   "bridge_showGuide": "手順を表示",
   "bridge_copied": "手順をコピーしました",
@@ -5659,11 +5774,24 @@
   "bridge_timeout": "操作がタイムアウトしました。再試行してください。",
   "bridge_offCopied": "コピーしました。接続前に「設定 → ブリッジと連携」で外部エージェントを有効にしてください。",
   "bridge_toolsOff": "エージェント設定で Studio ツールを有効にしてください。",
-  "@bridge_guide": {"placeholders": {"clientPath": {}}},
+  "@bridge_guide": {
+    "placeholders": {
+      "clientPath": {}
+    }
+  },
   "bridge_start": "W.O.F NAI Studio と「設定 → ブリッジと連携 → 外部エージェント」を有効にする。推論は外部ホストで行う。シェルに合わせてパスを引用し、引数を保持する。\n{command}\n--list または --schema TOOL を追加する。初回は --client Agent --session-file task.json --call {first} を追加し、必要なら --args args.json で UTF-8 のオブジェクトを渡す。タスクごとに一時ファイルを分け、順次呼び出す。stdio MCP にも対応。\n依頼と権限を守り、競合時は再読込、拒否時は停止する。秘密情報の出力と内部ファイルの編集は禁止。",
-  "@bridge_start": {"placeholders": {"command": {}, "first": {}}},
+  "@bridge_start": {
+    "placeholders": {
+      "command": {},
+      "first": {}
+    }
+  },
   "bridge_gameGuide": "ゲーム工房「{title}」。game_read で方針と最新版、guide、changes と必要な design を読む。ネタバレ設定と手動編集を尊重し、revision を指定して game_edit で変更。game_check と game_trial で確認。game_art は美術依頼専用。公開やセーブの変更は禁止。",
-  "@bridge_gameGuide": {"placeholders": {"title": {}}},
+  "@bridge_gameGuide": {
+    "placeholders": {
+      "title": {}
+    }
+  },
   "bridge_guide": "studio_skills の一覧で有効な key を確認し、自動呼び出しが可能な場合は画像制作時に nai-studio、プロンプトの作成・編集前に nai-prompt を読む。手動の項目はユーザーの指定時のみ読む。studio_context scope=draft で原文とバージョンを確認し、必要な項目のみ prompt_update で変更。生成はユーザーが手動で開始する。\n下書き専用の \"{clientPath}\" では get --name Agent --out current.json の後に set-json changes.json --base current.json --name Agent を使う。",
   "editor_drawMask": "マスクを描画",
   "editor_eraseMask": "マスクを消去",
@@ -13232,11 +13360,35 @@
   "wsSwitch": "一時停止して切り替え",
   "wsMe": "あなた",
   "wsToolBatch": "作業記録",
-  "@wsReadChapters": {"placeholders": {"chapters": {"type": "int"}, "count": {"type": "int"}}},
+  "@wsReadChapters": {
+    "placeholders": {
+      "chapters": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wsReadChapters": "{chapters} 章の本文を {count} 箇所参照",
-  "@wsReadCount": {"placeholders": {"files": {"type": "int"}, "count": {"type": "int"}}},
+  "@wsReadCount": {
+    "placeholders": {
+      "files": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wsReadCount": "{files} ファイル、{count} 箇所を参照",
-  "@wsToolFailed": {"placeholders": {"count": {"type": "int"}}},
+  "@wsToolFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wsToolFailed": "{count} 件失敗",
   "wsToolRunning": "処理中",
   "wsToolStatus": "原稿の状態を確認",
@@ -13258,11 +13410,29 @@
   "writing_map": "ワークスペースマップ",
   "writing_resources": "資料",
   "writing_body": "本文",
-  "@writing_chapters": {"placeholders": {"count": {"type": "String"}}},
+  "@writing_chapters": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "writing_chapters": "全{count}章",
-  "@writing_chars": {"placeholders": {"count": {"type": "String"}}},
+  "@writing_chars": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "writing_chars": "{count}文字",
-  "@writing_largeChars": {"placeholders": {"count": {"type": "String"}}},
+  "@writing_largeChars": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "writing_largeChars": "{count}万文字",
   "writing_begin": "どこから書き始めますか？",
   "writing_continue": "続きを相談する…",
@@ -13732,5 +13902,41 @@
   },
   "@tips_agent_guide_3": {
     "description": "Read-only writing mode"
+  },
+  "rpDesignerBuildTitle": "プレイ可能な RP 脚本を作成",
+  "rpDesignerBuildHint": "世界観・登場人物・導入台詞・ロアブック・パネルを統合設計",
+  "rpDesignerBuildAsk": "まず現在の RP 下書きを読み取り、世界観・プレイヤー設定・主要キャラクター・導入の演出台詞・ロアブック・サイドパネル・アクションボックスまで遊べる脚本を一緒に作ってください。",
+  "rpDesignerOpeningTitle": "導入と舞台演出を拡充",
+  "rpDesignerOpeningHint": "台詞のテンポ、背景・立ち絵・音響キューを調整",
+  "rpDesignerOpeningAsk": "現在の導入と登場人物を読み取り、導入の台詞やト書きを磨いて、既存素材に合わせた背景・立ち絵・音響キューを整えてください。",
+  "rpDesignerCastLoreTitle": "人物設定とロアブックを充実",
+  "rpDesignerCastLoreHint": "関係性、GM 向け秘密メモ、キーワード項目を追加",
+  "rpDesignerCastLoreAsk": "現在の登場人物と世界設定を読み取り、人物プロフィール、GM 向けの秘密と演出指針、重要なロアブック項目を補完してください。",
+  "rpDesignerPanelDeckTitle": "パネルとアクションボックス設計",
+  "rpDesignerPanelDeckHint": "ステータスカード・対話ミニシーン・所持品を作成",
+  "rpDesignerPanelDeckAsk": "現在の作品テーマに合わせて、雰囲気のあるサイドパネル（データカードや対話ミニシーン）と初期アクション・所持品ボックスを設計してください。",
+  "textStudio_traceSearching": "検索中",
+  "textStudio_traceRunningTool": "ツール実行中",
+  "textStudio_traceBoard": "パネル更新中",
+  "textStudio_traceLore": "ロアブック更新中",
+  "textStudio_traceStage": "ステージ演出中",
+  "textStudio_traceSchedule": "イベント予約中",
+  "textStudio_traceBackstage": "舞台裏の準備",
+  "textStudio_traceStepsCount": "{count} ステップ",
+  "@textStudio_traceStepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_traceThinkingSummary": "思考メモ",
+  "textStudio_traceFailedBadge": "{count} 件失敗",
+  "@textStudio_traceFailedBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

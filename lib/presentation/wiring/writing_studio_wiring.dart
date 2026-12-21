@@ -490,6 +490,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       canUndoWrite: s.lastUndoFile != null,
       writerTurns: s.writerTurns,
       writerRunning: s.writerRunning,
+      writerRetryProgress: s.writerRetryProgress,
       writerContextTokens: s.writerContextTokens,
       writerContextWindow: s.writerContextWindow,
       archivistBusy: s.archivistBusy,
@@ -602,6 +603,7 @@ class _WritingStudioWiringState extends ConsumerState<WritingStudioWiring> {
       onSendWriterMessage: (text, files) =>
           unawaited(ctrl.sendWriterMessage(text, attachments: files)),
       onStopWriter: () => unawaited(ctrl.stopWriter()),
+      onRetryWriterNow: (id) => unawaited(ctrl.retryWriterNow(id)),
       onStartNewWriterSession: () => unawaited(ctrl.startNewWriterSession()),
       onSetWriterModel: (pid, mid) => unawaited(ctrl.setWriterModel(pid, mid)),
       onSetWriterEffort: (e) => unawaited(ctrl.setWriterEffort(e)),

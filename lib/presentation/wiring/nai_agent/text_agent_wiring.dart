@@ -57,6 +57,7 @@ import 'agent_resources.dart';
 import 'agent_thread_mapper.dart';
 import 'agent_toggle_badge.dart';
 import 'game_designer_wiring.dart';
+import 'rp_designer_wiring.dart';
 import '../../ui/kit/ui_glyph.dart';
 
 /// 文本工坊专属 Agent 转接层：完全隔离于生图 `AgentWiring`，
@@ -67,11 +68,13 @@ class TextAgentWiring extends ConsumerStatefulWidget {
     super.key,
     required this.onClose,
     this.designProject,
+    this.rpProject,
     this.concealReplies = false,
     this.surface = DesignSurface.workbench,
   });
   final DesignSurface surface;
   final String? designProject;
+  final String? rpProject;
   final bool concealReplies;
 
   final VoidCallback onClose;
@@ -117,6 +120,20 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
   }
 
   @override
+  void didUpdateWidget(covariant TextAgentWiring oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.designProject != widget.designProject ||
+        oldWidget.rpProject != widget.rpProject) {
+      final controller = ref.read(_controllerProvider);
+      unawaited(
+        controller.ready.then((_) async {
+          if (mounted) await controller.loadHistory();
+        }),
+      );
+    }
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       final workspace =
@@ -133,9 +150,11 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
   }
 
   ChangeNotifierProvider<NaiAgentWorkspaceController> get _controllerProvider =>
-      widget.designProject == null
-      ? textAgentControllerProvider
-      : gameDesignerControllerProvider(widget.designProject!);
+      widget.rpProject != null
+      ? rpDesignerControllerProvider(widget.rpProject!)
+      : widget.designProject != null
+      ? gameDesignerControllerProvider(widget.designProject!)
+      : textAgentControllerProvider;
 
   NaiAgentWorkspaceController get controller => ref.read(_controllerProvider);
 
@@ -425,7 +444,8 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
     final r = c.selected;
     final l = context.l10n;
     final questions = ref.watch(textAgentQuestionsProvider);
-    final designing = widget.designProject != null;
+    final rpDesigning = widget.rpProject != null;
+    final designing = widget.designProject != null || rpDesigning;
     final hide = widget.concealReplies;
     List<AgentHistoryEntry> historyOf(List<AgentHistoryEntry> entries) => hide
         ? entries.where((e) => e.kind == AgentHistoryKind.user).toList()
@@ -870,7 +890,38 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       initError: c.initializationError,
       loading: r == null && !c.initialized,
       revision: _revision + (r?.uiRevision ?? 0),
-      quick: artwork
+      quick: rpDesigning
+          ? [
+              AgentQuickItem(
+                id: 'rp-design-build',
+                glyph: 'wand',
+                title: l.rpDesignerBuildTitle,
+                hint: l.rpDesignerBuildHint,
+                prompt: l.rpDesignerBuildAsk,
+              ),
+              AgentQuickItem(
+                id: 'rp-design-opening',
+                glyph: 'pen',
+                title: l.rpDesignerOpeningTitle,
+                hint: l.rpDesignerOpeningHint,
+                prompt: l.rpDesignerOpeningAsk,
+              ),
+              AgentQuickItem(
+                id: 'rp-design-cast-lore',
+                glyph: 'book',
+                title: l.rpDesignerCastLoreTitle,
+                hint: l.rpDesignerCastLoreHint,
+                prompt: l.rpDesignerCastLoreAsk,
+              ),
+              AgentQuickItem(
+                id: 'rp-design-panels',
+                glyph: 'sliders',
+                title: l.rpDesignerPanelDeckTitle,
+                hint: l.rpDesignerPanelDeckHint,
+                prompt: l.rpDesignerPanelDeckAsk,
+              ),
+            ]
+          : artwork
           ? [
               AgentQuickItem(
                 id: 'design-art',
@@ -1463,6 +1514,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
           : rt?.running == true
           ? AgentRunStatus.working
           : AgentRunStatus.idle,
+      retryProgress: rt?.retryProgress,
       error: rt?.error,
       loading: rt == null,
       revision: _revision + (rt?.uiRevision ?? 0),
@@ -1511,6 +1563,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onContinue: () => session.send(overrideText: l.ag_continueMessage),
       onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
       onStop: session.stop,
+      onRetryNow: rt == null ? null : (id) => _run(() => session.retryNow(id)),
       onPickImages: () => _pickForgeImages(session),
       onAttachCanvas: () async => false,
       onAttachImage: (_) async => false,
@@ -1942,6 +1995,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
           : (rt?.running == true || ws.archivistBusy)
           ? AgentRunStatus.working
           : AgentRunStatus.idle,
+      retryProgress: rt?.retryProgress,
       error: rt?.error,
       loading: rt == null,
       revision: _revision + (rt?.uiRevision ?? 0),
@@ -2012,6 +2066,7 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
       onContinue: () => session.send(overrideText: l.ag_continueMessage),
       onAdjustLimit: () => _openSettings(anchor: 'agentMaxRequests'),
       onStop: session.stop,
+      onRetryNow: rt == null ? null : (id) => _run(() => session.retryNow(id)),
       onPickImages: () async => false,
       onAttachCanvas: () async => false,
       onAttachImage: (_) async => false,

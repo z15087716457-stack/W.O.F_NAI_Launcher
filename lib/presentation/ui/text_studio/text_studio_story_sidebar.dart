@@ -46,16 +46,29 @@ class _TextStudioStorySidebarState extends State<TextStudioStorySidebar> {
               padding: const EdgeInsets.symmetric(horizontal: 11),
               child: Row(
                 children: [
-                  UiBtn(
-                    tone: UiBtnTone.ghost,
-                    color: c.ink,
-                    tooltip: l.wlGames,
-                    onTap: a.onOpenGames,
-                    children: [
-                      const UiGlyph(UiGlyphs.chevronLeft, size: 13),
-                      Text(l.wlRP),
-                    ],
-                  ),
+                  if (a.onOpenGames != null)
+                    UiBtn(
+                      tone: UiBtnTone.ghost,
+                      color: c.ink,
+                      tooltip: l.wlGames,
+                      onTap: a.onOpenGames,
+                      children: [
+                        const UiGlyph(UiGlyphs.chevronLeft, size: 13),
+                        Text(l.wlRP),
+                      ],
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        l.wlRP,
+                        style: UiText.sans(
+                          13,
+                          weight: FontWeight.w500,
+                          color: c.ink,
+                        ),
+                      ),
+                    ),
                   const Spacer(),
                   UiIconBox(
                     key: const Key('text-studio-new-story'),
@@ -998,6 +1011,7 @@ class _StoryListItem extends StatefulWidget {
 
 class _StoryListItemState extends State<_StoryListItem> {
   var _hover = false;
+  var _menuOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -1005,13 +1019,14 @@ class _StoryListItemState extends State<_StoryListItem> {
     final l = context.l10n;
     final s = widget.story;
     if (widget.rp) {
-      final intro =
-          s.blocks
-              .where((b) => !b.source.isOoc && !b.source.isUserMessage)
-              .lastOrNull
-              ?.activeText
-              .trim() ??
-          '';
+      final intro = TextNarrativeStageParser.stripNarrativeStageMarkup(
+        s.blocks
+                .where((b) => !b.source.isOoc && !b.source.isUserMessage)
+                .lastOrNull
+                ?.activeText
+                .trim() ??
+            '',
+      ).trim();
       final active = widget.active;
       return MouseRegion(
         onEnter: (_) => setState(() => _hover = true),
@@ -1201,97 +1216,70 @@ class _StoryListItemState extends State<_StoryListItem> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      if (_hover)
+                      if (_hover || _menuOpen)
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           spacing: 2,
                           children: [
                             if (widget.folders.isNotEmpty &&
                                 widget.onMoveToFolder != null)
-                              PopupMenuButton<String>(
+                              UiAnchoredMenu(
                                 key: Key('text-studio-story-move-${s.id}'),
-                                tooltip: '移至文件夹',
-                                color: c.raised,
-                                padding: EdgeInsets.zero,
-                                onSelected: (val) => widget.onMoveToFolder!(
-                                  val == '__root__' ? null : val,
-                                ),
-                                itemBuilder: (_) => [
+                                right: true,
+                                width: 196,
+                                monochrome: true,
+                                onOpened: () =>
+                                    setState(() => _menuOpen = true),
+                                onClosed: () {
+                                  if (mounted) {
+                                    setState(() => _menuOpen = false);
+                                  }
+                                },
+                                items: [
                                   for (final f in widget.folders)
-                                    PopupMenuItem<String>(
-                                      value: f.id,
-                                      child: Row(
-                                        spacing: 6,
-                                        children: [
-                                          if (f.iconName != null &&
-                                              f.iconName!.isNotEmpty)
-                                            UiBlockIcon(
+                                    UiMenuItem(
+                                      leading:
+                                          f.iconName != null &&
+                                              f.iconName!.isNotEmpty
+                                          ? UiBlockIcon(
                                               f.iconName!,
                                               size: 13,
                                               color: s.folderId == f.id
-                                                  ? c.accent
+                                                  ? c.ink
                                                   : c.muted,
                                             )
-                                          else
-                                            TextCodexIcon.folder(
+                                          : TextCodexIcon.folder(
                                               size: 13.5,
                                               color: s.folderId == f.id
-                                                  ? c.accent
+                                                  ? c.ink
                                                   : c.muted,
                                             ),
-                                          Expanded(
-                                            child: Text(
-                                              f.name,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: UiText.sans(
-                                                12,
-                                                weight: s.folderId == f.id
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w400,
-                                                color: c.ink,
-                                              ),
-                                            ),
-                                          ),
-                                          if (s.folderId == f.id)
-                                            Icon(
-                                              Icons.check_rounded,
-                                              size: 13,
-                                              color: c.accent,
-                                            ),
-                                        ],
-                                      ),
+                                      label: f.name,
+                                      checked: s.folderId == f.id,
+                                      onTap: () =>
+                                          widget.onMoveToFolder!(f.id),
                                     ),
-                                  if (s.folderId != null) ...[
-                                    const PopupMenuDivider(),
-                                    PopupMenuItem<String>(
-                                      value: '__root__',
-                                      child: Row(
-                                        spacing: 6,
-                                        children: [
-                                          Icon(
-                                            Icons.drive_file_move_rtl_outlined,
-                                            size: 13.5,
-                                            color: c.muted,
-                                          ),
-                                          Text(
-                                            '移出文件夹（根目录）',
-                                            style: UiText.sans(
-                                              12,
-                                              color: c.muted,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                  if (s.folderId != null)
+                                    UiMenuItem(
+                                      divider: true,
+                                      icon: Icons.drive_file_move_rtl_outlined,
+                                      label: '移出文件夹（根目录）',
+                                      onTap: () => widget.onMoveToFolder!(null),
                                     ),
-                                  ],
                                 ],
-                                child: Padding(
-                                  padding: const EdgeInsets.all(2),
-                                  child: Icon(
-                                    Icons.drive_file_move_outlined,
-                                    size: 13.5,
-                                    color: c.muted,
+                                trigger: (open) => Tooltip(
+                                  message: '移至文件夹',
+                                  child: InkWell(
+                                    onTap: open,
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(2),
+                                      child: Icon(
+                                        Icons.drive_file_move_outlined,
+                                        size: 13.5,
+                                        color: c.muted,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),

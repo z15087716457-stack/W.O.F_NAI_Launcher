@@ -6,6 +6,7 @@ import '../../../core/utils/comfyui_prompt_parser/models/comfyui_parse_result.da
 import '../../../core/utils/comfyui_prompt_parser/position_converter.dart';
 import '../../../data/models/character/character_prompt.dart';
 import '../../ui/kit/ui_colors.dart';
+import '../../ui/kit/ui_studio_controls.dart';
 import '../../ui/kit/ui_studio_dialog.dart';
 import '../../ui/kit/ui_text.dart';
 
@@ -97,16 +98,13 @@ class _ComfyuiImportDialogState extends State<ComfyuiImportDialog> {
             ),
             if (widget.parseResult.hasPositionInfo) ...[
               const SizedBox(height: 8),
-              CheckboxListTile(
+              StudioCheckRow(
                 value: _usePosition,
-                onChanged: (value) {
-                  setState(() => _usePosition = value ?? true);
-                },
-                title: Text(l10n.comfyImport_usePositionInfo),
-                subtitle: Text(l10n.comfyImport_usePositionInfoSubtitle),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
+                bordered: true,
                 dense: true,
+                title: l10n.comfyImport_usePositionInfo,
+                subtitle: l10n.comfyImport_usePositionInfoSubtitle,
+                onChanged: (value) => setState(() => _usePosition = value),
               ),
             ],
           ],

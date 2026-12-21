@@ -103,6 +103,420 @@ abstract class AppLocalizations {
     Locale('zh', 'TW'),
   ];
 
+  /// No description provided for @stageRpVignette.
+  ///
+  /// In en, this message translates to:
+  /// **'Vignette'**
+  String get stageRpVignette;
+
+  /// No description provided for @stageRpMist.
+  ///
+  /// In en, this message translates to:
+  /// **'Mist'**
+  String get stageRpMist;
+
+  /// No description provided for @stageRpEmbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Embers'**
+  String get stageRpEmbers;
+
+  /// No description provided for @stageRpRain.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain'**
+  String get stageRpRain;
+
+  /// No description provided for @stageRpSnow.
+  ///
+  /// In en, this message translates to:
+  /// **'Snow'**
+  String get stageRpSnow;
+
+  /// No description provided for @stageRpStatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Static'**
+  String get stageRpStatic;
+
+  /// No description provided for @stageRpLean.
+  ///
+  /// In en, this message translates to:
+  /// **'Lean in'**
+  String get stageRpLean;
+
+  /// No description provided for @stageRpTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn away'**
+  String get stageRpTurn;
+
+  /// No description provided for @stageRpAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert'**
+  String get stageRpAlert;
+
+  /// No description provided for @stageRpMotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Body language'**
+  String get stageRpMotion;
+
+  /// No description provided for @stageRpAdopt.
+  ///
+  /// In en, this message translates to:
+  /// **'Use in draft'**
+  String get stageRpAdopt;
+
+  /// No description provided for @stageRpAssist.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the panel assistant'**
+  String get stageRpAssist;
+
+  /// No description provided for @stageRpReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Only approved cards are copied to this draft. Rehearsal progress stays separate.'**
+  String get stageRpReview;
+
+  /// No description provided for @stageRpPreviewFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview opening in full'**
+  String get stageRpPreviewFull;
+
+  /// No description provided for @stageRpNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New RP'**
+  String get stageRpNew;
+
+  /// No description provided for @stageRpName.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled story'**
+  String get stageRpName;
+
+  /// No description provided for @stageRpProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Work details'**
+  String get stageRpProject;
+
+  /// No description provided for @stageRpLegacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy projects'**
+  String get stageRpLegacy;
+
+  /// No description provided for @stageRpBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to stage'**
+  String get stageRpBack;
+
+  /// No description provided for @stageRpScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage & sound'**
+  String get stageRpScene;
+
+  /// No description provided for @stageRpCast.
+  ///
+  /// In en, this message translates to:
+  /// **'Cast & world'**
+  String get stageRpCast;
+
+  /// No description provided for @stageRpPanels.
+  ///
+  /// In en, this message translates to:
+  /// **'Panels & actions'**
+  String get stageRpPanels;
+
+  /// No description provided for @stageRpLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialogue & narration'**
+  String get stageRpLine;
+
+  /// No description provided for @stageRpStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Write your opening line…'**
+  String get stageRpStart;
+
+  /// No description provided for @stageRpNarrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrator'**
+  String get stageRpNarrator;
+
+  /// No description provided for @stageRpNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next line'**
+  String get stageRpNext;
+
+  /// No description provided for @stageRpAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add line'**
+  String get stageRpAdd;
+
+  /// No description provided for @stageRpReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay from here'**
+  String get stageRpReplay;
+
+  /// No description provided for @stageRpDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Use as default opening'**
+  String get stageRpDefault;
+
+  /// No description provided for @stageRpRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this line and its cues?'**
+  String get stageRpRemove;
+
+  /// No description provided for @stageRpReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the work a title and write a line in each opening.'**
+  String get stageRpReady;
+
+  /// No description provided for @stageRpConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The draft changed elsewhere. Save a copy.'**
+  String get stageRpConflict;
+
+  /// No description provided for @stageRpCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a copy'**
+  String get stageRpCopy;
+
+  /// No description provided for @stageRpGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Private GM guidance'**
+  String get stageRpGuidance;
+
+  /// No description provided for @stageRpNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Private draft notes'**
+  String get stageRpNotes;
+
+  /// No description provided for @stageRpPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Player identity'**
+  String get stageRpPlayer;
+
+  /// No description provided for @stageRpWorld.
+  ///
+  /// In en, this message translates to:
+  /// **'World setting'**
+  String get stageRpWorld;
+
+  /// No description provided for @stageRpProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Character & relationships'**
+  String get stageRpProfile;
+
+  /// No description provided for @stageRpCastOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Action without speech'**
+  String get stageRpCastOnly;
+
+  /// No description provided for @stageRpSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Position'**
+  String get stageRpSet;
+
+  /// No description provided for @stageRpFx.
+  ///
+  /// In en, this message translates to:
+  /// **'Atmosphere'**
+  String get stageRpFx;
+
+  /// No description provided for @stageRpLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get stageRpLevel;
+
+  /// No description provided for @stageRpFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Import audio'**
+  String get stageRpFile;
+
+  /// No description provided for @stageRpImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from an adventure'**
+  String get stageRpImport;
+
+  /// No description provided for @stageRpLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from assets'**
+  String get stageRpLibrary;
+
+  /// No description provided for @stageRpMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing asset or reference'**
+  String get stageRpMissing;
+
+  /// No description provided for @stageRpTry.
+  ///
+  /// In en, this message translates to:
+  /// **'Rehearsal · separate progress'**
+  String get stageRpTry;
+
+  /// No description provided for @stageRpTalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Rehearse with AI'**
+  String get stageRpTalk;
+
+  /// No description provided for @stageRpModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending uses the selected model and may incur charges.'**
+  String get stageRpModel;
+
+  /// No description provided for @stageRpTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview opening'**
+  String get stageRpTest;
+
+  /// No description provided for @stageRpReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart rehearsal'**
+  String get stageRpReset;
+
+  /// No description provided for @stageRpAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'GM can update'**
+  String get stageRpAllow;
+
+  /// No description provided for @stageRpAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions & items'**
+  String get stageRpAction;
+
+  /// No description provided for @stageRpDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Action deck'**
+  String get stageRpDeck;
+
+  /// No description provided for @stageRpSceneCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive scene'**
+  String get stageRpSceneCard;
+
+  /// No description provided for @stageRpSceneState.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial state · JSON'**
+  String get stageRpSceneState;
+
+  /// No description provided for @stageRpKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma-separated keywords'**
+  String get stageRpKeys;
+
+  /// No description provided for @stageRpEquipment.
+  ///
+  /// In en, this message translates to:
+  /// **'Action on use'**
+  String get stageRpEquipment;
+
+  /// No description provided for @stageRpEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit line'**
+  String get stageRpEdit;
+
+  /// No description provided for @stageRpStay.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep previous'**
+  String get stageRpStay;
+
+  /// No description provided for @stageRpPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the selection into this work. Originals stay unchanged.'**
+  String get stageRpPick;
+
+  /// No description provided for @stageRpDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from this work and clear associated cues?'**
+  String get stageRpDelete;
+
+  /// No description provided for @stageRpMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Pose'**
+  String get stageRpMove;
+
+  /// No description provided for @stageRpIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening & lines'**
+  String get stageRpIntro;
+
+  /// No description provided for @stageRpStartNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Start new run'**
+  String get stageRpStartNew;
+
+  /// No description provided for @stageRpCardHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial values stay with the work. Changes belong to each run.'**
+  String get stageRpCardHelp;
+
+  /// No description provided for @stageRpEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a character or a backdrop for your first scene'**
+  String get stageRpEmpty;
+
+  /// No description provided for @stageRpSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from a template'**
+  String get stageRpSource;
+
+  /// No description provided for @stageRpCloseTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide tools'**
+  String get stageRpCloseTools;
+
   /// No description provided for @styleLabAuto.
   ///
   /// In en, this message translates to:
@@ -894,12 +1308,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New Markdown'**
   String get gwAddMd;
-
-  /// No description provided for @gwMemo.
-  ///
-  /// In en, this message translates to:
-  /// **'Save note'**
-  String get gwMemo;
 
   /// No description provided for @gwEmptyEditor.
   ///
@@ -7068,6 +7476,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saves'**
   String get gwSaves;
+
+  /// No description provided for @gwMemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get gwMemo;
 
   /// No description provided for @wlBooks.
   ///
@@ -48077,6 +48491,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Uncorked. The waves fell silent for three seconds.'**
   String get tips_story_45;
+
+  /// No description provided for @rpDesignerBuildTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a playable RP script'**
+  String get rpDesignerBuildTitle;
+
+  /// No description provided for @rpDesignerBuildHint.
+  ///
+  /// In en, this message translates to:
+  /// **'World, cast, opening lines, lorebook, panels & deck'**
+  String get rpDesignerBuildHint;
+
+  /// No description provided for @rpDesignerBuildAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the current RP draft first, then help me design and build a complete playable RP script (world, player role, cast & profiles, opening lines, lorebook, side panels, and action deck).'**
+  String get rpDesignerBuildAsk;
+
+  /// No description provided for @rpDesignerOpeningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand opening & staging'**
+  String get rpDesignerOpeningTitle;
+
+  /// No description provided for @rpDesignerOpeningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Polish dialogue pacing, backdrops, sprites & audio cues'**
+  String get rpDesignerOpeningHint;
+
+  /// No description provided for @rpDesignerOpeningAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the current openings and cast, then expand or polish the opening beats and stage/audio cues using the available assets.'**
+  String get rpDesignerOpeningAsk;
+
+  /// No description provided for @rpDesignerCastLoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flesh out cast & lorebook'**
+  String get rpDesignerCastLoreTitle;
+
+  /// No description provided for @rpDesignerCastLoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Deepen relationships, GM guidance & keyword entries'**
+  String get rpDesignerCastLoreHint;
+
+  /// No description provided for @rpDesignerCastLoreAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the current cast and world settings, then enrich character profiles, GM secrets/guidance, and key lorebook entries.'**
+  String get rpDesignerCastLoreAsk;
+
+  /// No description provided for @rpDesignerPanelDeckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Design side panels & deck'**
+  String get rpDesignerPanelDeckTitle;
+
+  /// No description provided for @rpDesignerPanelDeckHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create status cards, interactive micro-scenes & inventory'**
+  String get rpDesignerPanelDeckHint;
+
+  /// No description provided for @rpDesignerPanelDeckAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the current RP theme and settings, then craft atmospheric side panels (data cards or interactive micro-scenes) and an initial action/item deck.'**
+  String get rpDesignerPanelDeckAsk;
+
+  /// No description provided for @textStudio_traceSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching'**
+  String get textStudio_traceSearching;
+
+  /// No description provided for @textStudio_traceRunningTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Running tool'**
+  String get textStudio_traceRunningTool;
+
+  /// No description provided for @textStudio_traceBoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating board'**
+  String get textStudio_traceBoard;
+
+  /// No description provided for @textStudio_traceLore.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating lorebook'**
+  String get textStudio_traceLore;
+
+  /// No description provided for @textStudio_traceStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Directing stage'**
+  String get textStudio_traceStage;
+
+  /// No description provided for @textStudio_traceSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduling event'**
+  String get textStudio_traceSchedule;
+
+  /// No description provided for @textStudio_traceBackstage.
+  ///
+  /// In en, this message translates to:
+  /// **'Backstage'**
+  String get textStudio_traceBackstage;
+
+  /// No description provided for @textStudio_traceStepsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} steps'**
+  String textStudio_traceStepsCount(int count);
+
+  /// No description provided for @textStudio_traceThinkingSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking notes'**
+  String get textStudio_traceThinkingSummary;
+
+  /// No description provided for @textStudio_traceFailedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String textStudio_traceFailedBadge(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -1,7 +1,7 @@
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import '../../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../../prompt_assistant/models/prompt_task_definitions.dart';
-import 'model_compact_dropdown.dart';
+import '../../../ui/kit/ui_context_menu.dart';
 import '../../../../core/utils/localization_extension.dart';
 
 IconData interfaceIcon(LauncherInterface task) => switch (task) {
@@ -15,32 +15,19 @@ Future<LauncherInterface?> showInterfacePresetMenu(
   BuildContext context, {
   Offset? globalPosition,
 }) {
-  final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
   final anchor = context.findRenderObject()! as RenderBox;
-  final position = overlay.globalToLocal(
-    globalPosition ?? anchor.localToGlobal(Offset(anchor.size.width - 24, 64)),
-  );
-  return showMenu<LauncherInterface>(
+  final pos =
+      globalPosition ?? anchor.localToGlobal(Offset(anchor.size.width - 24, 64));
+  return showStudioContextMenu<LauncherInterface>(
     context: context,
-    shape: modelMenuShape,
-    elevation: 3,
-    clipBehavior: Clip.antiAlias,
-    shadowColor: Theme.of(context).colorScheme.shadow.withValues(alpha: .14),
-    position: RelativeRect.fromSize(
-      Rect.fromLTWH(position.dx, position.dy, 0, 0),
-      overlay.size,
-    ),
+    position: pos,
+    width: 210,
     items: [
       for (final task in LauncherInterface.values)
-        PopupMenuItem(
+        StudioContextMenuItem<LauncherInterface>(
           value: task,
-          child: Row(
-            children: [
-              Icon(interfaceIcon(task), size: 18),
-              const SizedBox(width: 12),
-              Text(task.titleIn(context.l10n)),
-            ],
-          ),
+          icon: interfaceIcon(task),
+          label: task.titleIn(context.l10n),
         ),
     ],
   );

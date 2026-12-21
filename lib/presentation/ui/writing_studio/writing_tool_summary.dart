@@ -61,11 +61,15 @@ class WritingProcessTimeline extends StatefulWidget {
     required this.onJump,
     required this.onOpenArchivist,
     this.onRetry,
+    this.retryProgress,
+    this.onRetryNow,
   });
   final WritingChatTurn turn;
   final ValueChanged<WritingLocationRef> onJump;
   final VoidCallback onOpenArchivist;
   final ValueChanged<int?>? onRetry;
+  final ({int attempt, int limit, int? waitId})? retryProgress;
+  final ValueChanged<int>? onRetryNow;
   @override
   State<WritingProcessTimeline> createState() => _ProcessState();
 }
@@ -84,6 +88,45 @@ class _ProcessState extends State<WritingProcessTimeline> {
     child: AgentIcon(AgentGlyphs.chevron, size: 14, color: context.ui.faint),
   );
 
+  Widget _retryLine(
+    BuildContext context,
+    ({int attempt, int limit, int? waitId}) progress,
+  ) {
+    final c = context.ui, l = context.l10n;
+    final waitId = progress.waitId;
+    final retryNow = widget.onRetryNow;
+    return Row(
+      key: const Key('writing-retry-live'),
+      spacing: 8,
+      children: [
+        const AgentActivityIcon(
+          kind: AgentActivityKind.external,
+          state: AgentActivityState.running,
+        ),
+        Flexible(
+          child: Text(
+            waitId != null ? l.ag_reconnecting : l.ag_requestRetrying,
+            overflow: TextOverflow.ellipsis,
+            style: UiText.sans(12.5, color: c.muted),
+          ),
+        ),
+        if (progress.attempt > 0 && progress.limit >= progress.attempt)
+          Text(
+            '${progress.attempt}/${progress.limit}',
+            style: UiText.sans(12, color: c.muted),
+          ),
+        if (waitId != null && retryNow != null)
+          UiBtn(
+            key: const Key('writing-retry-now'),
+            size: UiBtnSize.small,
+            tone: UiBtnTone.ghost,
+            onTap: () => retryNow(waitId),
+            children: [Text(l.ag_retryNow)],
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.ui, l = context.l10n;
@@ -95,6 +138,12 @@ class _ProcessState extends State<WritingProcessTimeline> {
     if (steps.isEmpty &&
         turn.thinking.trim().isEmpty &&
         turn.archivistCalls.isEmpty) {
+      if (turn.streaming && widget.retryProgress != null) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _retryLine(context, widget.retryProgress!),
+        );
+      }
       if (!busy || turn.error != null) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -188,6 +237,11 @@ class _ProcessState extends State<WritingProcessTimeline> {
                     ),
                 ],
               ),
+            ),
+          if (turn.streaming && widget.retryProgress != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: _retryLine(context, widget.retryProgress!),
             ),
         ],
       ),

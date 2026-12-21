@@ -9,6 +9,7 @@ import '../../data/models/work_library.dart';
 import '../../data/models/game_project.dart';
 import '../../data/models/writing_studio/writing_studio_models.dart';
 import '../../data/services/work_library_service.dart';
+import '../../data/services/text_studio_storage_service.dart';
 import '../providers/text_studio/text_studio_provider.dart';
 import '../providers/work_library_provider.dart';
 import '../providers/writing_studio/writing_studio_provider.dart';
@@ -98,10 +99,47 @@ class _WorkLibraryWiringState extends ConsumerState<WorkLibraryWiring> {
     }
   }
 
+  bool _entering = false;
   Future<void> _host(LibraryWork work, String? saved, bool director) async {
+    if (_entering) return;
+    final current = ref.read(textStudioControllerProvider);
+    if (current.generating || current.compacting) {
+      return _message(context.l10n.wlWorldlineBusy);
+    }
     final library = ref.read(workLibraryProvider);
     final controller = ref.read(textStudioControllerProvider.notifier);
-    if (saved == null) {
+    if (work.stageRp && saved == null) {
+      final options = controller.availableModels.where((m) => !m.isOfficialNai);
+      if (options.isEmpty) {
+        return _message(context.l10n.textStudio_noThirdPartyModelsHint);
+      }
+      final model =
+          options
+              .where(
+                (m) =>
+                    m.providerId == current.activeStory?.providerId &&
+                    m.modelId == current.activeStory?.modelId,
+              )
+              .firstOrNull ??
+          options.first;
+      _entering = true;
+      try {
+        final session = await library.prepareRp(
+          library.rpEdition(work),
+          storage: ref.read(textStudioStorageServiceProvider),
+          origin: (work: work.id, edition: work.edition),
+          model: model,
+        );
+        if (!mounted) return;
+        await controller.installRpSession(session.story, session.lore);
+        if (!mounted) return;
+      } on Object catch (e) {
+        if (mounted) _message('${context.l10n.rpGameError} · $e');
+        return;
+      } finally {
+        _entering = false;
+      }
+    } else if (saved == null) {
       final game = library.publishedGame(work);
       final ready = await gameReady(library, game);
       if (!mounted) return;
@@ -279,11 +317,13 @@ class _WorkLibraryWiringState extends ConsumerState<WorkLibraryWiring> {
               !library.ensureStoryDraft(stories[w.source.project]!)) {
             return _message(context.l10n.gwUnreadableProjects);
           }
-          ref.read(gameProjectIdProvider.notifier).state = w.source.project;
+          ref.read(gameProjectIdProvider.notifier).state = w.stageRp
+              ? 'rp:${w.source.project}'
+              : w.source.project;
           _go(TextStudioSubPage.workshop);
         },
         hosted: (work) {
-          final game = library.publishedGame(work);
+          final game = work.stageRp ? null : library.publishedGame(work);
           final sessions =
               stories.values
                   .where((s) => s.timeline.origin?.work == work.id)
@@ -314,10 +354,10 @@ class _WorkLibraryWiringState extends ConsumerState<WorkLibraryWiring> {
               ? ctrl.resolveModelOption(selected)
               : available.firstOrNull;
           return (
-            description: game.description,
-            requiresHost: game.requiresHost,
-            enabled: game.direction != null || game.hasWorld,
-            director: game.direction?.cues.isNotEmpty == true,
+            description: game?.description ?? work.imprint.synopsis,
+            requiresHost: game?.requiresHost ?? true,
+            enabled: game == null || game.direction != null || game.hasWorld,
+            director: game?.direction?.cues.isNotEmpty == true,
             model: model?.displayName,
             sessions: visits,
           );

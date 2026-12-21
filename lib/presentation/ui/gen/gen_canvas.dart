@@ -13,6 +13,7 @@ import '../../widgets/navigation/window_chrome_layout.dart';
 import '../channel/channel_contract.dart';
 import '../channel/channel_layer.dart';
 import '../channel/channel_settings.dart';
+import '../kit/ui_canvas_tray_host.dart';
 import '../kit/ui_colors.dart';
 import '../kit/ui_controls.dart';
 import '../kit/ui_glyph.dart';
@@ -104,6 +105,7 @@ class GenCanvas extends StatefulWidget {
 class _GenCanvasState extends State<GenCanvas> {
   final _enhanceLink = LayerLink();
   final _upscaleLink = LayerLink();
+  final _canvasLink = LayerLink();
   final _topBarKey = GlobalKey();
   final _infoBarKey = GlobalKey();
   final _actionBarKey = GlobalKey();
@@ -175,9 +177,11 @@ class _GenCanvasState extends State<GenCanvas> {
       },
       child: ClipRect(
         key: const Key('gen-canvas'),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+        child: CompositedTransformTarget(
+          link: _canvasLink,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
             if (scope.slots.panelBackdrop == null)
               Positioned.fill(child: CustomPaint(painter: _Ticks(c))),
             if (cv.positioning)
@@ -221,13 +225,19 @@ class _GenCanvasState extends State<GenCanvas> {
                   ),
                 ),
               ],
-              if (bar || scope.slots.canvasNotice != null)
+              if (bar ||
+                  scope.slots.canvasNotice != null ||
+                  scope.slots.artTray != null)
                 Positioned.fill(
                   child: _BottomBars(
                     infoKey: _infoBarKey,
                     actionKey: _actionBarKey,
+                    canvasLink: _canvasLink,
+                    focusPadding: _focusPadding,
                     showBars: bar,
                     notice: scope.slots.canvasNotice,
+                    artTray: scope.slots.artTray,
+                    allowArtOverlay: sheet == null,
                   ),
                 ),
               if (strip && sheet == null)
@@ -273,7 +283,8 @@ class _GenCanvasState extends State<GenCanvas> {
                   child: Center(child: _ErrorCard(error: e)),
                 ),
             ],
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1405,8 +1416,12 @@ class _BottomBars extends StatelessWidget {
   const _BottomBars({
     required this.infoKey,
     required this.actionKey,
+    required this.canvasLink,
+    required this.focusPadding,
     this.showBars = true,
     this.notice,
+    this.artTray,
+    this.allowArtOverlay = true,
   });
   static const _bottom = 14.0;
   static const _gap = 8.0;
@@ -1419,8 +1434,12 @@ class _BottomBars extends StatelessWidget {
   }
 
   final Key infoKey, actionKey;
+  final LayerLink canvasLink;
+  final ValueNotifier<EdgeInsets?> focusPadding;
   final bool showBars;
   final Widget? notice;
+  final Widget? artTray;
+  final bool allowArtOverlay;
   @override
   Widget build(BuildContext context) {
     final hasOriginal =
@@ -1440,25 +1459,66 @@ class _BottomBars extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final stacked = box.maxWidth < _stackWidth;
-        if (notice != null) {
+        final baseInfoBottom = infoOffset(box.maxWidth, hasOriginal);
+        final hostedArt = artTray == null
+            ? null
+            : ValueListenableBuilder<EdgeInsets?>(
+                valueListenable: focusPadding,
+                builder: (_, measured, child) {
+                  final fallback =
+                      (showBars ? baseInfoBottom : _bottom) +
+                      GenCanvas._defaultBarHeight +
+                      _gap;
+                  final inset = showBars && measured != null
+                      ? measured.bottom
+                      : fallback;
+                  return UiCanvasTrayHost(
+                    link: canvasLink,
+                    size: box.biggest,
+                    bottomInset: inset,
+                    hasSiblingActions: showBars,
+                    allowOverlay: allowArtOverlay,
+                    child: child!,
+                  );
+                },
+                child: artTray,
+              );
+        final Widget? rightBar = switch ((showBars, hostedArt)) {
+          (true, final art?) => SizeChangedLayoutNotifier(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [art, actions],
+            ),
+          ),
+          (true, null) => actions,
+          (false, final art?) => SizeChangedLayoutNotifier(child: art),
+          (false, null) => null,
+        };
+        if (notice != null || hostedArt != null) {
           return CustomMultiChildLayout(
             delegate: _BottomNoticeLayout(
-              showBars: showBars,
+              showInfo: showBars,
+              showRight: rightBar != null,
+              showNotice: notice != null,
+              hasArtTray: hostedArt != null,
               stacked: stacked,
-              infoBottom: infoOffset(box.maxWidth, hasOriginal),
+              infoBottom: baseInfoBottom,
             ),
             children: [
-              if (showBars) ...[
+              if (showBars)
                 LayoutId(
                   id: _BottomItem.info,
                   child: stacked ? _CanvasBarViewport(child: info) : info,
                 ),
+              if (rightBar != null)
                 LayoutId(
                   id: _BottomItem.actions,
-                  child: stacked ? _CanvasBarViewport(child: actions) : actions,
+                  child: stacked
+                      ? _CanvasBarViewport(child: rightBar)
+                      : rightBar,
                 ),
-              ],
-              LayoutId(id: _BottomItem.notice, child: notice!),
+              if (notice != null)
+                LayoutId(id: _BottomItem.notice, child: notice!),
             ],
           );
         }
@@ -1484,7 +1544,7 @@ class _BottomBars extends StatelessWidget {
                 children: [
                   Positioned(
                     left: 16,
-                    bottom: infoOffset(box.maxWidth, hasOriginal),
+                    bottom: baseInfoBottom,
                     child: info,
                   ),
                   Positioned(right: 16, bottom: _bottom, child: actions),
@@ -1500,61 +1560,103 @@ enum _BottomItem { info, actions, notice }
 /// One parent measures its bars before fitting the centered notification.
 class _BottomNoticeLayout extends MultiChildLayoutDelegate {
   _BottomNoticeLayout({
-    required this.showBars,
+    required this.showInfo,
+    required this.showRight,
+    required this.showNotice,
+    required this.hasArtTray,
     required this.stacked,
     required this.infoBottom,
   });
-  final bool showBars, stacked;
+  final bool showInfo, showRight, showNotice, hasArtTray, stacked;
   final double infoBottom;
   @override
   void performLayout(Size size) {
     const margin = 16.0, gap = 8.0;
     var width = math.max(0.0, size.width - margin * 2);
     var bottom = _BottomBars._bottom;
-    if (showBars) {
-      final constraints = stacked
-          ? BoxConstraints(
-              maxWidth: math.max(0.0, size.width - 16),
-              minWidth: math.max(0.0, size.width - 16),
-            )
-          : BoxConstraints(maxHeight: size.height);
-      final info = layoutChild(_BottomItem.info, constraints);
-      final actions = layoutChild(_BottomItem.actions, constraints);
-      final actionsTop = size.height - bottom - actions.height;
-      final infoTop = stacked
-          ? actionsTop - gap - info.height
-          : size.height - infoBottom - info.height;
-      positionChild(_BottomItem.info, Offset(stacked ? 8 : margin, infoTop));
+    final constraints = stacked
+        ? BoxConstraints(
+            maxWidth: math.max(0.0, size.width - 16),
+            minWidth: math.max(0.0, size.width - 16),
+          )
+        : BoxConstraints(maxHeight: size.height);
+
+    Size? rightSize;
+    double? rightTop;
+    if (showRight) {
+      rightSize = layoutChild(_BottomItem.actions, constraints);
+      rightTop = size.height - bottom - rightSize.height;
       positionChild(
         _BottomItem.actions,
-        Offset(stacked ? 8 : size.width - margin - actions.width, actionsTop),
+        Offset(
+          stacked ? 8 : size.width - margin - rightSize.width,
+          rightTop,
+        ),
       );
-      final left = infoBottom == bottom ? margin + info.width + gap : margin;
-      final right = size.width - margin - actions.width - gap;
-      final centeredWidth =
-          2.0 * math.min(size.width / 2 - left, right - size.width / 2);
-      if (!stacked && centeredWidth >= 168) {
-        width = centeredWidth;
-      } else {
-        bottom = size.height - math.min(infoTop, actionsTop) + gap;
-      }
     }
-    final notice = layoutChild(
-      _BottomItem.notice,
-      BoxConstraints.loose(Size(math.min(440.0, width), size.height)),
-    );
-    positionChild(
-      _BottomItem.notice,
-      Offset(
-        (size.width - notice.width) / 2,
-        math.max(0.0, size.height - bottom - notice.height),
-      ),
-    );
+
+    Size? infoSize;
+    double? infoTop;
+    var infoLifted = false;
+    if (showInfo) {
+      infoSize = layoutChild(_BottomItem.info, constraints);
+      final collides =
+          hasArtTray &&
+          !stacked &&
+          infoBottom == bottom &&
+          rightSize != null &&
+          rightSize.width > 0 &&
+          margin + infoSize.width + gap + rightSize.width + margin > size.width;
+      if (stacked || collides) {
+        infoLifted = true;
+        infoTop = (rightTop ?? (size.height - bottom)) - gap - infoSize.height;
+      } else {
+        infoLifted = infoBottom != bottom;
+        infoTop = size.height - infoBottom - infoSize.height;
+      }
+      positionChild(_BottomItem.info, Offset(stacked ? 8 : margin, infoTop));
+    }
+
+    if (showNotice) {
+      if (showInfo || (rightSize != null && rightSize.width > 0)) {
+        final left = showInfo && !infoLifted
+            ? margin + infoSize!.width + gap
+            : margin;
+        final right = rightSize != null && rightSize.width > 0
+            ? size.width - margin - rightSize.width - gap
+            : size.width - margin;
+        final centeredWidth =
+            2.0 * math.min(size.width / 2 - left, right - size.width / 2);
+        if (!stacked && centeredWidth >= 168) {
+          width = centeredWidth;
+        } else {
+          final topMost = math.min(
+            infoTop ?? size.height,
+            rightTop ?? size.height,
+          );
+          bottom = size.height - topMost + gap;
+        }
+      }
+      final notice = layoutChild(
+        _BottomItem.notice,
+        BoxConstraints.loose(Size(math.min(440.0, width), size.height)),
+      );
+      positionChild(
+        _BottomItem.notice,
+        Offset(
+          (size.width - notice.width) / 2,
+          math.max(0.0, size.height - bottom - notice.height),
+        ),
+      );
+    }
   }
 
   @override
   bool shouldRelayout(_BottomNoticeLayout oldDelegate) =>
-      showBars != oldDelegate.showBars ||
+      showInfo != oldDelegate.showInfo ||
+      showRight != oldDelegate.showRight ||
+      showNotice != oldDelegate.showNotice ||
+      hasArtTray != oldDelegate.hasArtTray ||
       stacked != oldDelegate.stacked ||
       infoBottom != oldDelegate.infoBottom;
 }

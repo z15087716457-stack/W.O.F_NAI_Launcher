@@ -8,13 +8,14 @@ import '../../../prompt_assistant/models/prompt_task_definitions.dart';
 import '../../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../../prompt_assistant/providers/model_request_history_provider.dart';
 import '../../../prompt_assistant/providers/provider_connection_health_provider.dart';
+import '../../../ui/kit/ui_anchored_menu.dart';
 import '../../../ui/kit/ui_colors.dart';
+import '../../../ui/kit/ui_menu.dart';
 import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../ui/kit/ui_text.dart';
 import '../widgets/ai_service_editor.dart';
 import '../widgets/model_management_widgets.dart';
 import '../widgets/model_task_editor.dart';
-import '../widgets/model_compact_dropdown.dart';
 import '../widgets/model_preset_editor.dart';
 import '../widgets/model_request_details_dialog.dart';
 import '../widgets/provider_logo.dart';
@@ -454,24 +455,25 @@ class ModelManagementSectionState
                   context.l10n.settings_modelsAndInterfaces,
                   description: context.l10n.modelSettings_description,
                   actions: [
-                    PopupMenuButton<String>(
-                      shape: modelMenuShape,
-                      elevation: 3,
-                      clipBehavior: Clip.antiAlias,
-                      tooltip: context.l10n.modelSettings_configMenu,
-                      icon: const Icon(Icons.more_horiz),
-                      onSelected: (value) =>
-                          value == 'export' ? _export() : _import(),
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'export',
-                          child: Text(context.l10n.modelSettings_copyConfig),
+                    UiAnchoredMenu(
+                      right: true,
+                      width: 176,
+                      monochrome: true,
+                      items: [
+                        UiMenuItem(
+                          label: context.l10n.modelSettings_copyConfig,
+                          onTap: _export,
                         ),
-                        PopupMenuItem(
-                          value: 'import',
-                          child: Text(context.l10n.modelSettings_importConfig),
+                        UiMenuItem(
+                          label: context.l10n.modelSettings_importConfig,
+                          onTap: _import,
                         ),
                       ],
+                      trigger: (open) => IconButton(
+                        tooltip: context.l10n.modelSettings_configMenu,
+                        icon: const Icon(Icons.more_horiz),
+                        onPressed: open,
+                      ),
                     ),
                   ],
                 ),

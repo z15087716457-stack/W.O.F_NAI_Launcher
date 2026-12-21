@@ -11,6 +11,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/writing_studio/writing_studio_models.dart';
 import '../../../l10n/app_localizations.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_context_menu.dart';
 import '../kit/ui_glyph.dart';
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_preview_image.dart';
@@ -4373,41 +4374,28 @@ Future<void> showAgentImageMenu(
   final s = AgentScope.controlsOf(context);
   final l = context.l10n;
   final c = context.ui;
-  final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
-  final local = overlay.globalToLocal(at);
-  PopupMenuItem<String> item(String value, String glyph, String label) =>
-      PopupMenuItem(
-        value: value,
-        height: 34,
-        child: Row(
-          spacing: 9,
-          children: [
-            AgentIcon(glyph, size: 14, color: c.muted),
-            Text(label, style: UiText.sans(12.5, color: c.ink)),
-          ],
-        ),
-      );
-  final picked = await showMenu<String>(
+  StudioContextMenuItem<String> item(
+    String value,
+    String glyph,
+    String label, {
+    bool divider = false,
+  }) => StudioContextMenuItem(
+    value: value,
+    label: label,
+    divider: divider,
+    leading: AgentIcon(glyph, size: 14, color: c.muted),
+  );
+  final picked = await showStudioContextMenu<String>(
     context: context,
-    position: RelativeRect.fromLTRB(
-      local.dx,
-      local.dy,
-      overlay.size.width - local.dx,
-      overlay.size.height - local.dy,
-    ),
-    color: c.card,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
-      side: BorderSide(color: c.border),
-    ),
+    position: at,
+    width: 196,
     items: [
       item('zoom', AgentGlyphs.zoom, l.ag_imageZoom),
       item('attach', AgentGlyphs.clip, l.ag_imageAttach),
       if (img.historyId != null)
         item('reveal', AgentGlyphs.clock, l.ag_imageReveal),
       if (img.source != AgentImageSource.attachment) ...[
-        const PopupMenuDivider(height: 9),
-        item('vibe', AgentGlyphs.wand, l.ag_imageVibe),
+        item('vibe', AgentGlyphs.wand, l.ag_imageVibe, divider: true),
         item('reference', AgentGlyphs.image, l.ag_imageReference),
         item('params', AgentGlyphs.sliders, l.ag_imageParams),
       ],

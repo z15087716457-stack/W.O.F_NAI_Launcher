@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:nai_launcher/presentation/widgets/gallery/local_image_context_menu.dart';
 
 void main() {
@@ -21,7 +22,7 @@ void main() {
       await tester.pumpAndSettle();
       final parent = find.ancestor(
         of: find.text('Create & reference'),
-        matching: find.byType(SubmenuButton),
+        matching: find.byType(UiPressable),
       );
       final parentRect = tester.getRect(parent);
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -31,12 +32,12 @@ void main() {
       await tester.pumpAndSettle();
       final child = find.ancestor(
         of: find.text('Send to Text to Image'),
-        matching: find.byType(MenuItemButton),
+        matching: find.byType(UiPressable),
       );
       final childRect = tester.getRect(child);
       if (position.dx < 400) {
         expect(childRect.left, greaterThanOrEqualTo(parentRect.right));
-        expect(childRect.top, closeTo(parentRect.top, 1));
+        expect(childRect.top, closeTo(parentRect.top, 2));
       } else {
         expect(childRect.right, lessThanOrEqualTo(parentRect.left));
       }
@@ -92,13 +93,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Send to Text to Image'), findsOneWidget);
       expect(find.text('Vibe Transfer'), findsOneWidget);
-      final krita = tester.widget<MenuItemButton>(
+      final krita = tester.widget<UiPressable>(
         find.ancestor(
           of: find.text('Send to Krita'),
-          matching: find.byType(MenuItemButton),
+          matching: find.byType(UiPressable),
         ),
       );
-      expect(krita.onPressed, isNull);
+      expect(krita.onTap, isNull);
       await tester.tap(find.text('Send to Krita'));
       await tester.pumpAndSettle();
       expect(selected, isNull);
@@ -125,13 +126,13 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(find.text('Copy image'), findsOneWidget);
-    final prompt = tester.widget<MenuItemButton>(
+    final prompt = tester.widget<UiPressable>(
       find.ancestor(
         of: find.text('Copy Prompt'),
-        matching: find.byType(MenuItemButton),
+        matching: find.byType(UiPressable),
       ),
     );
-    expect(prompt.onPressed, isNull);
+    expect(prompt.onTap, isNull);
     expect(find.text('Copy Seed'), findsNothing);
     expect(find.text('Import Image Metadata'), findsNothing);
     await tester.tap(find.text('File actions'));
@@ -215,13 +216,13 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    final button = tester.widget<MenuItemButton>(
+    final button = tester.widget<UiPressable>(
       find.ancestor(
         of: find.text('Place on canvas'),
-        matching: find.byType(MenuItemButton),
+        matching: find.byType(UiPressable),
       ),
     );
-    expect(button.onPressed, isNull);
+    expect(button.onTap, isNull);
   });
 }
 

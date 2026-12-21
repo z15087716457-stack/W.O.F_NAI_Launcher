@@ -24,7 +24,10 @@ class SceneForgeRequest {
     this.pinned,
   );
 
-  factory SceneForgeRequest.fromParams(Map<String, dynamic> params, TextStory story) {
+  factory SceneForgeRequest.fromParams(
+    Map<String, dynamic> params,
+    TextStory story,
+  ) {
     final id = (params['id'] as String).trim();
     if (id.isEmpty) {
       throw const NaiAgentToolError('invalid_args', 'Scene id is required.');
@@ -75,10 +78,7 @@ class SceneForgeRequest {
         'No scene was committed for "$cardId".',
       );
     }
-    return {
-      ..._sceneReceipt(committed),
-      'action': isEdit ? 'edit' : 'create',
-    };
+    return {..._sceneReceipt(committed), 'action': isEdit ? 'edit' : 'create'};
   }
 }
 
@@ -258,7 +258,8 @@ For the GM, briefly report confirmed changes, available actions and relevant sta
       'summary': card.summary,
       'state': card.sceneState,
       if (card.stateSchema.isNotEmpty) 'state_schema': card.stateSchema,
-      if (card.actionsEmitted.isNotEmpty) 'actions_emitted': card.actionsEmitted,
+      if (card.actionsEmitted.isNotEmpty)
+        'actions_emitted': card.actionsEmitted,
       'rollback_available': card.canRollbackScene,
       if (includeSource) 'html': card.html,
     },
@@ -307,10 +308,7 @@ For the GM, briefly report confirmed changes, available actions and relevant sta
           'count': story.boardCards.length,
           'cards': [
             for (var i = 0; i < story.boardCards.length; i++)
-              {
-                'index': i,
-                ..._serializeCardCompact(story.boardCards[i]),
-              },
+              {'index': i, ..._serializeCardCompact(story.boardCards[i])},
           ],
           'recent_story_excerpt': recent
               .map((b) => b.activeText.trim())
@@ -684,7 +682,8 @@ For the GM, briefly report confirmed changes, available actions and relevant sta
         return naiAgentTextResult({
           'ok': true,
           'order': [
-            for (final c in updatedStory?.boardCards ?? const <TextStoryBoardCard>[])
+            for (final c
+                in updatedStory?.boardCards ?? const <TextStoryBoardCard>[])
               c.id,
           ],
         });
@@ -823,12 +822,13 @@ For the GM, briefly report confirmed changes, available actions and relevant sta
       }
     }
 
-    final cancelSub = Stream.periodic(const Duration(milliseconds: 250))
-        .listen((_) {
+    final cancelSub = Stream.periodic(const Duration(milliseconds: 250)).listen(
+      (_) {
           if (cancellation.isCancelled) {
             unawaited(client.abort().catchError((Object _) {}));
           }
-        });
+      },
+    );
 
     var wroteSession = false;
     try {
@@ -884,9 +884,7 @@ For the GM, briefly report confirmed changes, available actions and relevant sta
       if (content is List) {
         final buf = StringBuffer();
         for (final part in content) {
-          if (part is Map &&
-              part['type'] == 'text' &&
-              part['text'] is String) {
+          if (part is Map && part['type'] == 'text' && part['text'] is String) {
             buf.write(part['text']);
           }
         }
@@ -896,11 +894,14 @@ For the GM, briefly report confirmed changes, available actions and relevant sta
     }
     return '';
   }
-
 }
 
 /// 全局故事专属面板与组件子代理服务 Provider。
-final textSceneForgeServiceProvider = Provider<TextSceneForgeService>((ref) {
+final textSceneForgeServiceProvider = Provider<TextSceneForgeService>(
+  createSceneForgeService,
+);
+
+TextSceneForgeService createSceneForgeService(Ref ref) {
   var alive = true;
   final service = TextSceneForgeService(
     storage: ref.read(textStudioStorageServiceProvider),
@@ -939,4 +940,4 @@ final textSceneForgeServiceProvider = Provider<TextSceneForgeService>((ref) {
     service.dispose();
   });
   return service;
-});
+}

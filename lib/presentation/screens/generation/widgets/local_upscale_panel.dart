@@ -11,6 +11,7 @@ import '../../../../data/services/local_upscale_service.dart';
 import '../../../providers/generation/image_workflow_controller.dart';
 import '../../../providers/generation/local_upscale_provider.dart';
 import '../../../providers/image_generation_provider.dart';
+import '../../../ui/kit/ui_studio_controls.dart';
 import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../widgets/common/editable_double_field.dart';
 import '../../settings/sections/local_upscale_settings_section.dart';
@@ -501,15 +502,13 @@ class _Seedvr2AdvancedSettings extends ConsumerWidget {
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
         overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
       ),
-      child: ExpansionTile(
+      child: StudioDisclosure(
         key: const ValueKey('seedvr2-advanced-toggle'),
         enabled: enabled,
-        tilePadding: EdgeInsets.zero,
-        minTileHeight: 32,
+        bordered: false,
         dense: true,
-        shape: const Border(),
-        collapsedShape: const Border(),
-        title: Text(l.localUpscale_advancedSettings, style: label),
+        headerPadding: const EdgeInsets.symmetric(vertical: 4),
+        titleWidget: Text(l.localUpscale_advancedSettings, style: label),
         children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -621,18 +620,16 @@ class _Seedvr2AdvancedSettings extends ConsumerWidget {
                     : null,
               ),
               Text(l.localUpscale_memoryHelp, style: caption),
-              Row(
-                children: [
-                  Expanded(child: Text(l.localUpscale_vaeTiled, style: label)),
-                  Switch(
-                    value: options.vaeTiled,
-                    onChanged: enabled
-                        ? (value) => update(
-                            (current) => current.copyWith(vaeTiled: value),
-                          )
-                        : null,
-                  ),
-                ],
+              StudioSwitchRow(
+                value: options.vaeTiled,
+                dense: true,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                titleWidget: Text(l.localUpscale_vaeTiled, style: label),
+                onChanged: enabled
+                    ? (value) => update(
+                        (current) => current.copyWith(vaeTiled: value),
+                      )
+                    : null,
               ),
               if (options.vaeTiled) ...[
                 _number(
@@ -660,15 +657,13 @@ class _Seedvr2AdvancedSettings extends ConsumerWidget {
                 ),
               ],
               Text(l.localUpscale_vaeHelp, style: caption),
-              ExpansionTile(
+              StudioDisclosure(
                 key: const ValueKey('seedvr2-experimental-toggle'),
                 enabled: enabled,
-                tilePadding: EdgeInsets.zero,
-                minTileHeight: 32,
+                bordered: false,
                 dense: true,
-                shape: const Border(),
-                collapsedShape: const Border(),
-                title: Text(l.localUpscale_experimental, style: label),
+                headerPadding: const EdgeInsets.symmetric(vertical: 4),
+                titleWidget: Text(l.localUpscale_experimental, style: label),
                 children: [
                   Text(l.localUpscale_noiseHelp, style: caption),
                   const SizedBox(height: 8),

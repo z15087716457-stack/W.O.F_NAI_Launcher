@@ -7,6 +7,7 @@ import 'package:nai_launcher/l10n/app_localizations.dart';
 
 import '../providers/bulk_operation_provider.dart';
 import '../providers/selection_mode_provider.dart';
+import '../ui/kit/ui_studio_controls.dart';
 import '../ui/kit/ui_studio_dialog.dart';
 import 'bulk_progress_dialog.dart';
 import '../widgets/common/app_toast.dart';
@@ -411,18 +412,12 @@ class _BulkMetadataEditDialogState
       spacing: 6,
       runSpacing: 6,
       children: chips.map((tag) {
-        return Chip(
-          label: Text(
-            tag,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: color.withValues(alpha: 0.9),
-            ),
-          ),
-          deleteIconColor: color,
+        return StudioTag(
+          label: tag,
+          mono: false,
+          height: 24,
+          danger: color == theme.colorScheme.error,
           onDeleted: () => onRemove(tag),
-          backgroundColor: color.withValues(alpha: 0.1),
-          side: BorderSide(color: color.withValues(alpha: 0.3)),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         );
       }).toList(),
     );

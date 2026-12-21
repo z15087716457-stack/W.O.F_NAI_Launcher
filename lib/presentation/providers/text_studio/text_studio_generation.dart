@@ -487,6 +487,7 @@ extension TextStudioGeneration on TextStudioController {
     _cancelSuggestionsRefresh();
     _current = _current.copyWith(
       generating: true,
+      clearRetryProgress: true,
       tokensPerSecond: 0,
       thinkingText: '',
       thinkingCompleted: false,
@@ -759,6 +760,7 @@ extension TextStudioGeneration on TextStudioController {
 
     _current = _current.copyWith(
       generating: true,
+      clearRetryProgress: true,
       tokensPerSecond: 0,
       thinkingText: '',
       thinkingCompleted: false,
@@ -854,6 +856,8 @@ extension TextStudioGeneration on TextStudioController {
               thinkingCompleted:
                   _current.thinkingCompleted || _activeHasWrittenContent,
               activeToolSteps: ev.toolSteps ?? _current.activeToolSteps,
+              retryProgress: ev.retryProgress,
+              clearRetryProgress: ev.clearRetryProgress,
               piContextTokens: ev.contextTokens ?? _current.piContextTokens,
               piContextWindow: ev.contextWindow ?? _current.piContextWindow,
             );
@@ -1452,6 +1456,25 @@ extension TextStudioGeneration on TextStudioController {
     _activeHasWrittenContent = false;
     _activePiStoryId = null;
     _piTurn = null;
+  }
+
+  Future<void> retryGenerationNow(int waitId) async {
+    final progress = _current.retryProgress;
+    final storyId = _activePiStoryId;
+    if (!_current.generating ||
+        progress?.waitId != waitId ||
+        storyId == null ||
+        _piBridge == null) {
+      return;
+    }
+    _current = _current.copyWith(
+      retryProgress: (
+        attempt: progress!.attempt,
+        limit: progress.limit,
+        waitId: null,
+      ),
+    );
+    await _piBridge.retryNow(storyId, waitId);
   }
 
   void stopGeneration() {

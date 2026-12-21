@@ -21,6 +21,7 @@ import 'package:nai_launcher/presentation/screens/auth/login_screen.dart';
 import 'package:nai_launcher/presentation/screens/splash/splash_screen.dart';
 import 'package:nai_launcher/presentation/screens/splash/app_bootstrap.dart';
 import 'package:nai_launcher/presentation/providers/theme_provider.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
 import 'package:nai_launcher/data/providers/locale_provider.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/services/titlebar_region_service.dart';
@@ -403,10 +404,11 @@ void main() {
                   Key('brand_language_${candidate.storageCode}'),
                 );
                 expect(
-                  tester
-                      .widget<CheckedPopupMenuItem<AppLanguage>>(item)
-                      .checked,
-                  candidate == language,
+                  find.descendant(
+                    of: item,
+                    matching: find.byType(UiGlyph),
+                  ),
+                  candidate == language ? findsOneWidget : findsNothing,
                 );
                 final bounds = tester.getRect(item);
                 expect(

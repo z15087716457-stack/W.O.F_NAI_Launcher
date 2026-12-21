@@ -6,6 +6,7 @@ import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/providers/proxy_settings_provider.dart';
+import '../../prompt_assistant/models/prompt_assistant_models.dart';
 import 'nai_agent_model_provider.dart';
 import 'nai_agent_questions.dart';
 import 'nai_agent_chatgpt_provider.dart';
@@ -109,6 +110,8 @@ final naiAgentSessionStarterProvider = Provider<NaiAgentSessionStarter>((ref) {
         'thinkingLevel': selected.efforts.contains(reasoningEffort)
             ? reasoningEffort
             : 'off',
+        'retryAttempts': ProviderConfig.defaultRetryAttempts,
+        'connectionRetries': ProviderConfig.maxRetryAttempts,
       }, providerName: chatGptAgentProviderName);
       requestAccessToken = account.accessToken;
     } else {

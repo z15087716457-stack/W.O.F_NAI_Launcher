@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/app_language.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/providers/locale_provider.dart';
+import '../../ui/kit/ui_anchored_menu.dart';
+import '../../ui/kit/ui_menu.dart';
 
 /// A shared language picker for login and bootstrap, also used without Windows
 /// chrome. Language names remain readable even if the current UI is unfamiliar.
@@ -25,33 +27,36 @@ class EntryLanguageButton extends ConsumerWidget {
     return SizedBox(
       width: width,
       height: height,
-      child: PopupMenuButton<AppLanguage>(
+      child: UiAnchoredMenu(
         key: const Key('brand_language_toggle'),
-        tooltip: context.l10n.settings_language,
-        position: PopupMenuPosition.under,
+        right: true,
+        width: 180,
+        monochrome: true,
         offset: const Offset(0, 4),
-        constraints: const BoxConstraints(minWidth: 180),
-        padding: EdgeInsets.zero,
-        style: IconButton.styleFrom(
-          padding: EdgeInsets.zero,
-          shape: const RoundedRectangleBorder(),
-          foregroundColor: Theme.of(
-            context,
-          ).colorScheme.onSurface.withValues(alpha: 0.9),
-        ),
-        icon: Icon(Icons.language_outlined, size: iconSize),
-        itemBuilder: (context) => [
+        items: [
           for (final language in AppLanguage.values)
-            CheckedPopupMenuItem(
+            UiMenuItem(
               key: Key('brand_language_${language.storageCode}'),
-              value: language,
+              label: language.nativeName,
               checked: language == current,
-              child: Text(language.nativeName),
+              onTap: () => ref
+                  .read(localeNotifierProvider.notifier)
+                  .setLocale(language.storageCode),
             ),
         ],
-        onSelected: (language) => ref
-            .read(localeNotifierProvider.notifier)
-            .setLocale(language.storageCode),
+        trigger: (open) => IconButton(
+          tooltip: context.l10n.settings_language,
+          onPressed: open,
+          padding: EdgeInsets.zero,
+          style: IconButton.styleFrom(
+            padding: EdgeInsets.zero,
+            shape: const RoundedRectangleBorder(),
+            foregroundColor: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.9),
+          ),
+          icon: Icon(Icons.language_outlined, size: iconSize),
+        ),
       ),
     );
   }

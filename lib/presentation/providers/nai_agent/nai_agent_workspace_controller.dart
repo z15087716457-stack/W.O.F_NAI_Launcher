@@ -175,6 +175,50 @@ class AgentChatRuntime {
   AgentStreamPhase streamPhase = AgentStreamPhase.thinking;
   final Map<String, Map<String, dynamic>> executingTools = {};
 
+  /// Tracks Pi auto-retry progress and wait handles across all sidebar runtimes.
+  void recordRetryEvent(Map event) {
+    switch (event['type']) {
+      case 'auto_retry_start':
+        final progress = (
+          attempt: event['attempt'] as int? ?? 0,
+          limit: event['maxAttempts'] as int? ?? 0,
+          waitId: event['retryId'] as int?,
+        );
+        retryProgress = progress;
+        _pendingAssistantError = null;
+        AppLogger.w(
+          'Agent retry attempt=${progress.attempt} limit=${progress.limit} '
+              'delayMs=${event['delayMs'] as int?}',
+          'NETWORK',
+        );
+      case 'retry_wait_end':
+        final p = retryProgress;
+        if (p != null && p.waitId == event['retryId']) {
+          retryProgress = (attempt: p.attempt, limit: p.limit, waitId: null);
+        }
+      case 'auto_retry_end':
+        retryProgress = null;
+        AppLogger.w(
+          'Agent retry finished attempt=${event['attempt'] as int?} '
+              'success=${event['success'] == true}',
+          'NETWORK',
+        );
+      case 'agent_settled':
+        retryProgress = null;
+      case 'tool_execution_start':
+        retryProgress = null;
+      case 'message_update':
+        final delta = event['assistantMessageEvent'] as Map?;
+        if (const {
+          'thinking_delta',
+          'text_delta',
+          'toolcall_delta',
+        }.contains(delta?['type'])) {
+          retryProgress = null;
+        }
+    }
+  }
+
   /// Activity is transient, separate from the completed tool history in tools.
   /// The controller publishes it with the existing event notification cadence.
   void recordActivityEvent(Map<String, dynamic> envelope) {
@@ -2434,44 +2478,14 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     final event = envelope['event'] as Map?;
     if (event != null) {
       final type = event['type'];
-      switch (type) {
-        case 'auto_retry_start':
-          final progress = (
-            attempt: event['attempt'] as int? ?? 0,
-            limit: event['maxAttempts'] as int? ?? 0,
-            waitId: event['retryId'] as int?,
-          );
-          runtime.retryProgress = progress;
-          runtime._pendingAssistantError = null;
-          AppLogger.w(
-            'Agent retry attempt=${progress.attempt} limit=${progress.limit} '
-                'delayMs=${event['delayMs'] as int?}',
-            'NETWORK',
-          );
-        case 'retry_wait_end':
-          final p = runtime.retryProgress;
-          if (p != null && p.waitId == event['retryId']) {
-            runtime.retryProgress = (
-              attempt: p.attempt,
-              limit: p.limit,
-              waitId: null,
-            );
-          }
-        case 'auto_retry_end':
-          runtime.retryProgress = null;
-          AppLogger.w(
-            'Agent retry finished attempt=${event['attempt'] as int?} '
-                'success=${event['success'] == true}',
-            'NETWORK',
-          );
-        case 'agent_settled':
-          final error = runtime._pendingAssistantError;
-          if (event['aborted'] != true && error != null) {
-            _applyAssistantError(runtime, error);
-          }
-          runtime._pendingAssistantError = null;
-          runtime.retryProgress = null;
+      if (type == 'agent_settled') {
+        final error = runtime._pendingAssistantError;
+        if (event['aborted'] != true && error != null) {
+          _applyAssistantError(runtime, error);
+        }
+        runtime._pendingAssistantError = null;
       }
+      runtime.recordRetryEvent(event);
       if (type == 'compaction_start') {
         runtime.compactionReason = event['reason'] as String?;
       }
@@ -2530,7 +2544,6 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
           'text_delta',
           'toolcall_delta',
         }.contains(delta?['type'])) {
-      runtime.retryProgress = null;
       // Process every event immediately; only the UI publication is coalesced.
       _streamNotification ??= Timer(const Duration(milliseconds: 100), _notify);
     } else {

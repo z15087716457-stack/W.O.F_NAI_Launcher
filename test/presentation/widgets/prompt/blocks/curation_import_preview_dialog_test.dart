@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/utils/prompt_block_exchange.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_controls.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/blocks/curation_import_preview_dialog.dart';
 
 PromptBlockExchangeItem itemOf(
@@ -89,7 +90,7 @@ void main() {
       expect(find.text('本地已修改'), findsOneWidget);
       expect(find.textContaining('手动修改过'), findsOneWidget);
 
-      final switchTile = find.byType(SwitchListTile);
+      final switchTile = find.byType(StudioSwitchRow);
       expect(switchTile, findsOneWidget);
       await tester.tap(switchTile);
       await tester.pumpAndSettle();
@@ -116,7 +117,7 @@ void main() {
     final sink = <CurationImportDecision?>[];
     await pumpDialog(tester, plan, sink);
 
-    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.byType(StudioSwitchRow), findsNothing);
 
     await tester.tap(find.text('导入'));
     await tester.pumpAndSettle();

@@ -1,4 +1,73 @@
 {
+  "stageRpVignette": "Vignette",
+  "stageRpMist": "Mist",
+  "stageRpEmbers": "Embers",
+  "stageRpRain": "Rain",
+  "stageRpSnow": "Snow",
+  "stageRpStatic": "Static",
+  "stageRpLean": "Lean in",
+  "stageRpTurn": "Turn away",
+  "stageRpAlert": "Alert",
+  "stageRpMotion": "Body language",
+  "stageRpAdopt": "Use in draft",
+  "stageRpAssist": "Ask the panel assistant",
+  "stageRpReview": "Only approved cards are copied to this draft. Rehearsal progress stays separate.",
+  "stageRpPreviewFull": "Preview opening in full",
+  "stageRpNew": "New RP",
+  "stageRpName": "Untitled story",
+  "stageRpProject": "Work details",
+  "stageRpLegacy": "Legacy projects",
+  "stageRpBack": "Back to stage",
+  "stageRpScene": "Stage & sound",
+  "stageRpCast": "Cast & world",
+  "stageRpPanels": "Panels & actions",
+  "stageRpLine": "Dialogue & narration",
+  "stageRpStart": "Write your opening line…",
+  "stageRpNarrator": "Narrator",
+  "stageRpNext": "Next line",
+  "stageRpAdd": "Add line",
+  "stageRpReplay": "Replay from here",
+  "stageRpDefault": "Use as default opening",
+  "stageRpRemove": "Remove this line and its cues?",
+  "stageRpReady": "Give the work a title and write a line in each opening.",
+  "stageRpConflict": "The draft changed elsewhere. Save a copy.",
+  "stageRpCopy": "Save a copy",
+  "stageRpGuidance": "Private GM guidance",
+  "stageRpNotes": "Private draft notes",
+  "stageRpPlayer": "Player identity",
+  "stageRpWorld": "World setting",
+  "stageRpProfile": "Character & relationships",
+  "stageRpCastOnly": "Action without speech",
+  "stageRpSet": "Position",
+  "stageRpFx": "Atmosphere",
+  "stageRpLevel": "Volume",
+  "stageRpFile": "Import audio",
+  "stageRpImport": "Pick from an adventure",
+  "stageRpLibrary": "Pick from assets",
+  "stageRpMissing": "Missing asset or reference",
+  "stageRpTry": "Rehearsal · separate progress",
+  "stageRpTalk": "Rehearse with AI",
+  "stageRpModel": "Sending uses the selected model and may incur charges.",
+  "stageRpTest": "Preview opening",
+  "stageRpReset": "Restart rehearsal",
+  "stageRpAllow": "GM can update",
+  "stageRpAction": "Actions & items",
+  "stageRpDeck": "Action deck",
+  "stageRpSceneCard": "Interactive scene",
+  "stageRpSceneState": "Initial state · JSON",
+  "stageRpKeys": "Comma-separated keywords",
+  "stageRpEquipment": "Action on use",
+  "stageRpEdit": "Edit line",
+  "stageRpStay": "Keep previous",
+  "stageRpPick": "Copy the selection into this work. Originals stay unchanged.",
+  "stageRpDelete": "Remove from this work and clear associated cues?",
+  "stageRpMove": "Pose",
+  "stageRpIntro": "Opening & lines",
+  "stageRpStartNew": "Start new run",
+  "stageRpCardHelp": "Initial values stay with the work. Changes belong to each run.",
+  "stageRpEmpty": "Choose a character or a backdrop for your first scene",
+  "stageRpSource": "Start from a template",
+  "stageRpCloseTools": "Hide tools",
   "styleLabAuto": "Auto",
   "styleLabExplore": "Explore",
   "styleLabFocus": "Refine",
@@ -190,7 +259,6 @@
   "gwReloadFile": "Reload",
   "gwFileRemoved": "Move to the project’s .trash folder. You can recover it from disk.",
   "gwAddMd": "New Markdown",
-  "gwMemo": "Design notes",
   "gwEmptyEditor": "Blank page",
   "gwFormEditor": "Field form",
   "gwCardsEditor": "Illustrated list",
@@ -1018,8 +1086,23 @@
   "roleSmallAvatar": "Sidebar",
   "roleUseCrop": "Apply",
   "roleMirrored": "Mirrored",
-  "@roleStacked": {"placeholders": {"pose": {"type": "int"}, "face": {"type": "int"}}},
-  "@roleFlatCount": {"placeholders": {"count": {"type": "int"}}},
+  "@roleStacked": {
+    "placeholders": {
+      "pose": {
+        "type": "int"
+      },
+      "face": {
+        "type": "int"
+      }
+    }
+  },
+  "@roleFlatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "roleStacked": "Layered · {pose} × {face}",
   "roleFlatCount": "Full images · {count}",
   "roleAnchorLT": "Top L",
@@ -1055,14 +1138,29 @@
   "rpFxTech": "Tech & daily life",
   "rpFxCheck": "Checks & events",
   "rpTrackCount": "{count} tracks",
-  "@rpTrackCount": {"placeholders": {"count": {"type": "int"}}},
+  "@rpTrackCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "rpAudioBase": "Built-in",
   "rpAudioTint": "Filter",
   "rpAudioLocal": "Local",
   "rpAudioUse": "Play music",
   "rpStageTitle": "Visual stage",
   "rpStageContents": "{cast} on file · {pictures} scenes",
-  "@rpStageContents": {"placeholders": {"cast": {"type": "int"}, "pictures": {"type": "int"}}},
+  "@rpStageContents": {
+    "placeholders": {
+      "cast": {
+        "type": "int"
+      },
+      "pictures": {
+        "type": "int"
+      }
+    }
+  },
   "rpStageClear": "Clear stage",
   "rpStageGallery": "Scene gallery",
   "rpStageAssets": "From the cast library",
@@ -1328,11 +1426,23 @@
   "csDaysUnit": "days",
   "csBranch": "branches",
   "csBranchCount": "{count, plural, =1{1 branch} other{{count} branches}}",
-  "@csBranchCount": {"placeholders": {"count": {"type": "int"}}},
+  "@csBranchCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "csWritingAverage": "Words per writing day",
   "csGameAverage": "Turns per play day",
   "csNew": "Added in {month}",
-  "@csNew": {"placeholders": {"month": {"type": "String"}}},
+  "@csNew": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "csComplete": "Chapters",
   "csLongest": "Longest",
   "csCount": "By activity",
@@ -5665,7 +5775,12 @@
   "bridge_recent": "Recent activity",
   "bridge_copyStudioGuide": "Copy Studio-wide guide",
   "bridge_studioGuide": "Use the local W.O.F NAI Studio bridge. Start with the Studio workspace at “{entry}” and look up routes and tools as needed. If you cannot read the file, append --guide to the command below. Keep Studio and the external agent bridge on. Only perform authorized actions. I start generation manually.\n{command}",
-  "@bridge_studioGuide": {"placeholders": {"entry": {}, "command": {}}},
+  "@bridge_studioGuide": {
+    "placeholders": {
+      "entry": {},
+      "command": {}
+    }
+  },
   "bridge_copyGuide": "Copy connection instructions",
   "bridge_showGuide": "View instructions",
   "bridge_copied": "Instructions copied",
@@ -5679,11 +5794,24 @@
   "bridge_timeout": "Operation timed out. Retry.",
   "bridge_offCopied": "Copied. Enable the external agent in Settings → Bridges & integrations before connecting.",
   "bridge_toolsOff": "Enable Studio tools in Agent settings first.",
-  "@bridge_guide": {"placeholders": {"clientPath": {}}},
+  "@bridge_guide": {
+    "placeholders": {
+      "clientPath": {}
+    }
+  },
   "bridge_start": "Use the local W.O.F NAI Studio bridge. Keep Studio and Settings → Bridges & integrations → External agent enabled. Your host provides inference. Quote paths for your shell and retain all options.\n{command}\nAppend --list or --schema TOOL. Start with --client Agent --session-file task.json --call {first} and add --args args.json for a UTF-8 object. Use one temporary session file per task and reuse it for sequential calls. The same command supports stdio MCP.\nFollow current permissions and only do authorized work. Re-read on conflict. Stop on denial. Never print secrets or edit internal storage.",
-  "@bridge_start": {"placeholders": {"command": {}, "first": {}}},
+  "@bridge_start": {
+    "placeholders": {
+      "command": {},
+      "first": {}
+    }
+  },
   "bridge_gameGuide": "Game Workshop draft “{title}”. Read preferences and revision via game_read, then guide, changes and relevant design sections. Respect spoiler settings and manual edits. Use game_edit with revision, verify via game_check and game_trial. game_art submits briefs only. Never publish or modify player saves.",
-  "@bridge_gameGuide": {"placeholders": {"title": {}}},
+  "@bridge_gameGuide": {
+    "placeholders": {
+      "title": {}
+    }
+  },
   "bridge_guide": "Use the active keys in studio_skills. When available automatically, read nai-studio for Studio work and nai-prompt before writing or editing prompts. Read manual skills only on explicit request. Read raw fields and versions with studio_context scope=draft. Use prompt_update or prompt cards. Preserve unrelated characters, references and blocks. Only the user starts generation in Studio.\nDraft-only client \"{clientPath}\" supports get --name Agent --out current.json then set-json changes.json --base current.json --name Agent.",
   "editor_drawMask": "Draw Mask",
   "editor_eraseMask": "Erase Mask",
@@ -13344,11 +13472,29 @@
   "writing_resources": "Resources",
   "writing_body": "Manuscript",
   "writing_chapters": "{count} ch.",
-  "@writing_chapters": {"placeholders": {"count": {"type": "String"}}},
+  "@writing_chapters": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "writing_chars": "{count} characters",
-  "@writing_chars": {"placeholders": {"count": {"type": "String"}}},
+  "@writing_chars": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "writing_largeChars": "{count}k characters",
-  "@writing_largeChars": {"placeholders": {"count": {"type": "String"}}},
+  "@writing_largeChars": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "writing_begin": "Where would you like to start?",
   "writing_continue": "Continue the conversation…",
   "writing_writeError": "Write failed",
@@ -13817,5 +13963,41 @@
   "tips_story_42": "The quotes bloomed and said good morning.",
   "tips_story_43": "An empty bottle at the seaside post office.",
   "tips_story_44": "Inside the bottle, a little silence.",
-  "tips_story_45": "Uncorked. The waves fell silent for three seconds."
+  "tips_story_45": "Uncorked. The waves fell silent for three seconds.",
+  "rpDesignerBuildTitle": "Write a playable RP script",
+  "rpDesignerBuildHint": "World, cast, opening lines, lorebook, panels & deck",
+  "rpDesignerBuildAsk": "Read the current RP draft first, then help me design and build a complete playable RP script (world, player role, cast & profiles, opening lines, lorebook, side panels, and action deck).",
+  "rpDesignerOpeningTitle": "Expand opening & staging",
+  "rpDesignerOpeningHint": "Polish dialogue pacing, backdrops, sprites & audio cues",
+  "rpDesignerOpeningAsk": "Read the current openings and cast, then expand or polish the opening beats and stage/audio cues using the available assets.",
+  "rpDesignerCastLoreTitle": "Flesh out cast & lorebook",
+  "rpDesignerCastLoreHint": "Deepen relationships, GM guidance & keyword entries",
+  "rpDesignerCastLoreAsk": "Read the current cast and world settings, then enrich character profiles, GM secrets/guidance, and key lorebook entries.",
+  "rpDesignerPanelDeckTitle": "Design side panels & deck",
+  "rpDesignerPanelDeckHint": "Create status cards, interactive micro-scenes & inventory",
+  "rpDesignerPanelDeckAsk": "Read the current RP theme and settings, then craft atmospheric side panels (data cards or interactive micro-scenes) and an initial action/item deck.",
+  "textStudio_traceSearching": "Searching",
+  "textStudio_traceRunningTool": "Running tool",
+  "textStudio_traceBoard": "Updating board",
+  "textStudio_traceLore": "Updating lorebook",
+  "textStudio_traceStage": "Directing stage",
+  "textStudio_traceSchedule": "Scheduling event",
+  "textStudio_traceBackstage": "Backstage",
+  "textStudio_traceStepsCount": "{count} steps",
+  "@textStudio_traceStepsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textStudio_traceThinkingSummary": "Thinking notes",
+  "textStudio_traceFailedBadge": "{count} failed",
+  "@textStudio_traceFailedBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

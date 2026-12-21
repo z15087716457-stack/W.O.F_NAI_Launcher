@@ -11,6 +11,7 @@ import '../../../../core/shortcuts/shortcut_manager.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../providers/shortcuts_provider.dart';
 import '../../../ui/kit/ui_colors.dart';
+import '../../../ui/kit/ui_studio_controls.dart';
 import '../../../ui/kit/ui_studio_dialog.dart';
 import '../../../ui/kit/ui_text.dart';
 import '../../../widgets/shortcuts/shortcut_binding_editor.dart';
@@ -289,21 +290,22 @@ class _ShortcutSettingsPanelState extends ConsumerState<ShortcutSettingsPanel> {
   ) {
     return InkWell(
       key: ValueKey('shortcut-display-$id'),
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(5),
       onTap: onChanged == null ? null : () => onChanged(!value),
       child: Padding(
-        padding: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Checkbox(
+            StudioCheckbox(
               value: value,
+              size: 15,
+              hitSize: 20,
               onChanged: onChanged == null
                   ? null
                   : (next) => onChanged(next ?? false),
-              visualDensity: VisualDensity.compact,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
+            const SizedBox(width: 6),
             Text(label, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),

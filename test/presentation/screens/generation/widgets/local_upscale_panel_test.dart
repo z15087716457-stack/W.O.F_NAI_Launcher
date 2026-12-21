@@ -16,6 +16,7 @@ import 'package:nai_launcher/presentation/providers/image_generation_provider.da
 import 'package:nai_launcher/presentation/screens/generation/widgets/local_upscale_panel.dart';
 import 'package:nai_launcher/presentation/screens/settings/sections/local_upscale_settings_section.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/widgets/common/editable_double_field.dart';
 import '../../../../helpers/studio_capture_fonts.dart';
@@ -135,7 +136,7 @@ void main() {
           );
           expect(
             tester
-                .widget<ExpansionTile>(
+                .widget<StudioDisclosure>(
                   find.byKey(const ValueKey('seedvr2-advanced-toggle')),
                 )
                 .enabled,

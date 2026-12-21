@@ -21,6 +21,7 @@ import 'package:nai_launcher/presentation/screens/settings/sections/model_manage
 import 'package:nai_launcher/data/models/upscale/local_upscale_models.dart';
 import 'package:nai_launcher/presentation/providers/generation/local_upscale_provider.dart';
 import 'package:nai_launcher/presentation/screens/settings/widgets/compact_service_connection.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
 import '../../../helpers/studio_capture_fonts.dart';
 import 'package:nai_launcher/presentation/screens/settings/widgets/settings_ui_theme.dart';
 import 'package:nai_launcher/presentation/screens/settings/widgets/settings_motion_scope.dart';
@@ -454,9 +455,9 @@ void main() {
       await tester.tap(find.byKey(const Key('preset-create')));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.widgetWithText(
-          PopupMenuItem<LauncherInterface>,
-          LauncherInterface.translate.title,
+        find.descendant(
+          of: find.byType(UiMenu),
+          matching: find.text(LauncherInterface.translate.title),
         ),
       );
       await tester.pumpAndSettle();

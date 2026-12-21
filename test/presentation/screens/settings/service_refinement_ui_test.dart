@@ -10,6 +10,9 @@ import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assi
 import 'package:nai_launcher/presentation/prompt_assistant/providers/model_request_history_provider.dart';
 import 'package:nai_launcher/presentation/prompt_assistant/services/provider_adapters/prompt_assistant_adapter.dart';
 import 'package:nai_launcher/presentation/screens/settings/widgets/model_management_widgets.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_controls.dart';
 import 'model_management_section_test.dart' as harness;
 import '../../../helpers/studio_capture_fonts.dart';
 
@@ -103,12 +106,12 @@ void main() {
       await tester.pumpAndSettle();
       final checkbox = find.descendant(
         of: row,
-        matching: find.byType(Checkbox),
+        matching: find.byType(StudioCheckbox),
       );
-      expect(tester.widget<Checkbox>(checkbox).value, isFalse);
+      expect(tester.widget<StudioCheckbox>(checkbox).value, isFalse);
       await tester.tap(find.byKey(const Key('service-catalog-select-all')));
       await tester.pumpAndSettle();
-      expect(tester.widget<Checkbox>(checkbox).value, isTrue);
+      expect(tester.widget<StudioCheckbox>(checkbox).value, isTrue);
       expect(tester.takeException(), isNull);
     },
   );
@@ -206,11 +209,15 @@ void main() {
       expect(find.text('Studio 默认 · 百科正文翻译'), findsNothing);
       await harness.capture(tester, 'refinement-presets');
       await harness.tapVisible(tester, find.byKey(const Key('preset-create')));
-      expect(find.byType(PopupMenuItem<LauncherInterface>), findsNWidgets(4));
+      final presetMenu = find.byType(UiMenu);
+      expect(
+        find.descendant(of: presetMenu, matching: find.byType(UiPressable)),
+        findsNWidgets(4),
+      );
       await harness.capture(tester, 'refinement-preset-menu');
-      final wiki = find.widgetWithText(
-        PopupMenuItem<LauncherInterface>,
-        '百科正文翻译',
+      final wiki = find.descendant(
+        of: presetMenu,
+        matching: find.text('百科正文翻译'),
       );
       await tester.tap(wiki);
       await tester.pumpAndSettle();

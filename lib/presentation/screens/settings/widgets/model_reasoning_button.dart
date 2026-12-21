@@ -1,7 +1,8 @@
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import '../../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../../prompt_assistant/models/prompt_task_definitions.dart';
-import 'model_compact_dropdown.dart';
+import '../../../ui/kit/ui_anchored_menu.dart';
+import '../../../ui/kit/ui_menu.dart';
 import 'settings_hover_line.dart';
 import '../../../../core/utils/localization_extension.dart';
 
@@ -36,146 +37,90 @@ class ModelReasoningButton extends StatelessWidget {
     final canChoose = enabled && model != null && !unsupported;
     return SettingsHoverLine(
       enabled: canChoose,
-      child: PopupMenuButton<String>(
+      child: UiAnchoredMenu(
         key: const Key('task-reasoning'),
-        tooltip: unsupported
-            ? context.l10n.modelReasoning_notAdjustable
-            : context.l10n.modelReasoning_strength,
-        shadowColor: colors.shadow.withValues(alpha: .14),
-        elevation: 3,
-        shape: modelMenuShape,
-        color: colors.surfaceContainerLow,
-        surfaceTintColor: Colors.transparent,
-        clipBehavior: Clip.antiAlias,
-        menuPadding: const EdgeInsets.symmetric(vertical: 6),
         enabled: canChoose,
-        position: PopupMenuPosition.under,
-        onSelected: (v) => onChanged(v == 'inherit' ? null : v),
-        itemBuilder: (context) => [
-          PopupMenuItem<String>(
-            enabled: false,
-            height: 30,
-            child: Text(
-              context.l10n.modelReasoning_strength,
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
+        matchTriggerWidth: true,
+        width: 224,
+        monochrome: true,
+        items: [
+          UiMenuItem(
+            label: context.l10n.modelReasoning_strength,
+            header: true,
+            onTap: () {},
           ),
-          _item(
-            context,
-            'inherit',
-            context.l10n.modelReasoning_followModel,
-            selected == null,
+          UiMenuItem(
+            key: const ValueKey('task-reasoning-inherit'),
+            label: context.l10n.modelReasoning_followModel,
             subtitle: context.l10n.modelReasoning_modelDefault(
               reasoningEffortLabel(context.l10n, model?.reasoningEffort),
             ),
+            checked: selected == null,
+            onTap: () => onChanged(null),
           ),
-          if (choices.isNotEmpty) const PopupMenuDivider(),
-          for (final choice in choices)
-            _item(
-              context,
-              choice,
-              reasoningEffortLabel(context.l10n, choice),
-              selected == choice,
+          for (final (i, choice) in choices.indexed)
+            UiMenuItem(
+              key: ValueKey('task-reasoning-$choice'),
+              label: reasoningEffortLabel(context.l10n, choice),
+              checked: selected == choice,
+              divider: i == 0,
+              onTap: () => onChanged(choice),
             ),
           if (choices.isEmpty)
-            PopupMenuItem<String>(
+            UiMenuItem(
+              label: context.l10n.modelReasoning_levelsUnknown,
               enabled: false,
-              child: Text(context.l10n.modelReasoning_levelsUnknown),
+              onTap: () {},
             ),
         ],
-        child: Semantics(
-          button: true,
-          enabled: canChoose,
-          label: context.l10n.modelReasoning_strengthValue(label),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 42),
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: colors.outlineVariant.withValues(alpha: .7),
-                ),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    key: const Key('task-reasoning-value'),
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w400,
-                      color: canChoose
-                          ? colors.onSurface
-                          : colors.onSurfaceVariant,
+        trigger: (open) => Tooltip(
+          message: unsupported
+              ? context.l10n.modelReasoning_notAdjustable
+              : context.l10n.modelReasoning_strength,
+          child: Semantics(
+            button: true,
+            enabled: canChoose,
+            label: context.l10n.modelReasoning_strengthValue(label),
+            child: InkWell(
+              onTap: canChoose ? open : null,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 42),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: colors.outlineVariant.withValues(alpha: .7),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Icon(
-                  Icons.expand_more,
-                  size: 18,
-                  color: colors.onSurfaceVariant,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  PopupMenuItem<String> _item(
-    BuildContext context,
-    String value,
-    String label,
-    bool selected, {
-    String? subtitle,
-  }) {
-    final colors = Theme.of(context).colorScheme;
-    return PopupMenuItem<String>(
-      key: ValueKey('task-reasoning-$value'),
-      value: value,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? colors.primary.withValues(alpha: .08) : null,
-          borderRadius: BorderRadius.circular(7),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: selected ? colors.primary : colors.onSurface,
-                    ),
-                  ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        key: const Key('task-reasoning-value'),
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w400,
+                          color: canChoose
+                              ? colors.onSurface
+                              : colors.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                ],
+                    const SizedBox(width: 12),
+                    Icon(
+                      Icons.expand_more,
+                      size: 18,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(width: 14),
-            SizedBox(
-              width: 16,
-              child: selected
-                  ? Icon(Icons.check, size: 16, color: colors.primary)
-                  : null,
-            ),
-          ],
+          ),
         ),
       ),
     );

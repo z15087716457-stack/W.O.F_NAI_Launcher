@@ -364,7 +364,7 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
 
   void _new() {
     if (!_flush()) return;
-    final draft = GameNodeSamples.blankNodeProject(
+    final draft = GameProject.blank(
       '${context.l10n.wlNewAdventure} ${projects.length + 1}',
     );
     _insert(draft);
@@ -869,10 +869,10 @@ class _GameWorkshopViewState extends State<GameWorkshopView> {
             else if (rules)
               ..._ruleList(p)
             else if (notes) ...[
-              _label(l.gwMemo),
+              _label(l.gwMemory),
               _paragraph(
                 value: p.notes,
-                hint: l.gwMemo,
+                hint: l.gwMemory,
                 write: (text) => _edit(() => p.notes = text),
               ),
             ] else if (s != null)

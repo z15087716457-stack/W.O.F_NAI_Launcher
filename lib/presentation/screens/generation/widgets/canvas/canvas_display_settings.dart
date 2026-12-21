@@ -8,6 +8,8 @@ import '../../../../../l10n/app_localizations.dart';
 import '../../../../providers/canvas_settings_provider.dart';
 import '../../../../providers/image_generation_provider.dart';
 import '../../../../widgets/image_editor/widgets/color_picker.dart';
+import '../../../../ui/kit/ui_colors.dart';
+import '../../../../ui/kit/ui_popover.dart';
 import 'canvas_image_background.dart';
 
 /// Official display.settings: anchored fit toggle + model-gated alpha backdrop.
@@ -16,18 +18,18 @@ class CanvasDisplaySettingsButton extends StatelessWidget {
   const CanvasDisplaySettingsButton({super.key});
 
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-    consumeOutsideTap: true,
-    alignmentOffset: const Offset(0, 6),
-    style: const MenuStyle(
-      alignment: AlignmentDirectional.bottomStart,
-      padding: WidgetStatePropertyAll(EdgeInsets.all(4)),
+  Widget build(BuildContext context) => StudioAnchoredPopover(
+    above: true,
+    offset: const Offset(0, 6),
+    popoverBuilder: (context, close) => const UiPopoverSurface(
+      radius: 10,
+      padding: EdgeInsets.all(4),
+      child: _DisplaySettingsPanel(),
     ),
-    menuChildren: const [_DisplaySettingsPanel()],
-    builder: (context, controller, child) => Tooltip(
+    trigger: (context, toggle, isOpen) => Tooltip(
       message: context.l10n.generation_canvasDisplaySettings,
       child: InkWell(
-        onTap: () => controller.isOpen ? controller.close() : controller.open(),
+        onTap: toggle,
         borderRadius: BorderRadius.circular(6),
         child: Padding(
           padding: const EdgeInsets.all(7),
@@ -36,7 +38,7 @@ class CanvasDisplaySettingsButton extends StatelessWidget {
             width: 16,
             height: 16,
             colorFilter: ColorFilter.mode(
-              Theme.of(context).colorScheme.onSurface,
+              context.ui.ink,
               BlendMode.srcIn,
             ),
           ),
@@ -184,8 +186,8 @@ class _DisplaySettingsPanelState extends ConsumerState<_DisplaySettingsPanel> {
             border: Border.all(
               width: 2,
               color: selected == value
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).dividerColor,
+                  ? context.ui.ink
+                  : context.ui.border,
             ),
           ),
           padding: const EdgeInsets.all(2),

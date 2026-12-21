@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/prompt_assistant/services/model_catalog_repository.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_controls.dart';
 import '../../../helpers/studio_capture_fonts.dart';
 import 'model_management_section_test.dart' as harness;
 
@@ -58,22 +59,25 @@ void main() {
           find.byKey(const Key('service-fetch-catalog')),
         );
         final all = find.byKey(const Key('service-catalog-select-all'));
-        expect(tester.widget<Checkbox>(all).value, isNull);
-        Color? fill(Checkbox box, bool disabled) => box.fillColor?.resolve({
-          if (box.value != false) WidgetState.selected,
-          if (disabled) WidgetState.disabled,
-        });
+        expect(tester.widget<StudioCheckbox>(all).value, isNull);
         final selected = find.descendant(
           of: find.byKey(const ValueKey('catalog-model-deepseek-chat')),
-          matching: find.byType(Checkbox),
+          matching: find.byType(StudioCheckbox),
         );
         final unselected = find.descendant(
           of: find.byKey(const ValueKey('catalog-model-unselected-model')),
-          matching: find.byType(Checkbox),
+          matching: find.byType(StudioCheckbox),
         );
+        Color? renderedFill(Finder finder) {
+          final box = tester.widget<AnimatedContainer>(
+            find.descendant(of: finder, matching: find.byType(AnimatedContainer)),
+          );
+          return (box.decoration as BoxDecoration?)?.color;
+        }
+
         final expected = Theme.of(tester.element(all)).colorScheme.onSurface;
         for (final finder in [all, selected]) {
-          expect(fill(tester.widget<Checkbox>(finder), false), expected);
+          expect(renderedFill(finder), expected);
         }
         await harness.capture(tester, 'catalog-checkbox-before-$failure');
         await tester.tap(find.byKey(const Key('service-test')));
@@ -82,14 +86,14 @@ void main() {
         }
         expect(pending, isNotNull);
         for (final finder in [all, selected, unselected]) {
-          final box = tester.widget<Checkbox>(finder);
+          final box = tester.widget<StudioCheckbox>(finder);
           expect(box.onChanged, isNull);
           expect(
-            fill(box, true),
+            renderedFill(finder),
             finder == unselected ? Colors.transparent : expected,
           );
         }
-        expect(tester.widget<Checkbox>(all).value, isNull);
+        expect(tester.widget<StudioCheckbox>(all).value, isNull);
         await harness.capture(tester, 'catalog-checkbox-testing-$failure');
         if (failure) {
           pending!.reject(
@@ -114,9 +118,9 @@ void main() {
           );
         }
         await tester.pumpAndSettle();
-        expect(tester.widget<Checkbox>(selected).onChanged, isNotNull);
-        expect(fill(tester.widget<Checkbox>(selected), false), expected);
-        expect(tester.widget<Checkbox>(all).value, isNull);
+        expect(tester.widget<StudioCheckbox>(selected).onChanged, isNotNull);
+        expect(renderedFill(selected), expected);
+        expect(tester.widget<StudioCheckbox>(all).value, isNull);
         await harness.capture(tester, 'catalog-checkbox-after-$failure');
         expect(tester.takeException(), isNull);
       },

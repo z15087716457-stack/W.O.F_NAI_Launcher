@@ -79,6 +79,9 @@ class _DiceDeckFakePiBridge implements TextStoryPiEngineBridge {
   Future<void> abort(String storyId) async {}
 
   @override
+  Future<void> retryNow(String storyId, int retryId) async {}
+
+  @override
   Future<void> branchTo({
     required TextStory story,
     required TextModelOption model,

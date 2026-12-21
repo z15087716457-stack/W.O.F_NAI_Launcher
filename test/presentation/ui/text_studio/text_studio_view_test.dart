@@ -1858,6 +1858,18 @@ void main() {
         find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
         findsOneWidget,
       );
+      // Completed trace defaults to a quiet collapsed single line; click to inspect details
+      expect(
+        find.byKey(const Key('text-studio-tool-steps-blk_ai_1')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('text-studio-inline-thinking-blk_ai_1')),
+          matching: find.byKey(const Key('text-studio-thinking-toggle')),
+        ),
+      );
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('text-studio-tool-steps-blk_ai_1')),
         findsOneWidget,
@@ -2229,7 +2241,10 @@ void main() {
         findsOneWidget,
       );
 
-      expect(find.byKey(const Key('agent-live-slogan')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('adventure-trace-icon-thinking')),
+        findsOneWidget,
+      );
 
       // B1·5.4: 1M context window displayed in composer pill (never 131.1k!)
       expect(find.text('4.2k / 1M'), findsOneWidget);
@@ -2628,21 +2643,37 @@ void main() {
         ),
       );
 
-      // 1. Live running board_agent strip: animated icon, adaptive >180px width, expandable while running!
+      // 1. Live running board_agent strip: single-line Scheme A header shows animated board icon & dynamic verb;
+      //    tapping header expands drawer where each tool row is inspectable while running!
       await tester.pumpWidget(buildApp(generating: true, prefs: currentPrefs));
       await tester.pump(const Duration(milliseconds: 60));
 
       expect(
-        find.byKey(const Key('text-studio-board-agent-animated-icon')),
+        find.byKey(const ValueKey('adventure-trace-icon-board')),
         findsOneWidget,
       );
+      expect(find.text('正在布置面板'), findsOneWidget);
+      // Default collapsed to single line
+      expect(
+        find.byKey(const Key('text-studio-tool-pill-tc_live')),
+        findsNothing,
+      );
+
+      // Expand Scheme A drawer on the live block
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('text-studio-inline-thinking-b_streaming')),
+          matching: find.byKey(const Key('text-studio-thinking-toggle')),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
       final livePillFinder = find.byKey(
         const Key('text-studio-tool-pill-tc_live'),
       );
       expect(livePillFinder, findsOneWidget);
-      expect(tester.getSize(livePillFinder).width, greaterThan(220));
 
-      // Tap running pill -> expands detail card showing sent instruction & working label
+      // Tap running row -> expands detail card showing sent instruction & working label
       await tester.ensureVisible(livePillFinder);
       await tester.tap(livePillFinder);
       await tester.pump(const Duration(milliseconds: 50));
@@ -2652,7 +2683,14 @@ void main() {
       );
       expect(find.textContaining('铁皮工具箱的异响线索'), findsOneWidget);
 
-      // 2. Done board_agent pill expands with sent instruction + Markdown reply
+      // 2. Done board_agent row inside historic block (collapsed by default, click to inspect)
+      final doneToggle = find.descendant(
+        of: find.byKey(const Key('text-studio-inline-thinking-b_ooc_a')),
+        matching: find.byKey(const Key('text-studio-thinking-toggle')),
+      );
+      await tester.ensureVisible(doneToggle);
+      await tester.tap(doneToggle);
+      await tester.pump(const Duration(milliseconds: 50));
       final donePillFinder = find.byKey(
         const Key('text-studio-tool-pill-tc_done'),
       );

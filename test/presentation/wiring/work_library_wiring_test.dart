@@ -656,7 +656,11 @@ void main() {
       await tester.runAsync(controller.ensureLoaded);
       final samples = workshopSamples(library);
       final ids = <String, String>{};
-      for (final sample in samples.take(2)) {
+      final selectedExamples = samples.where(
+        (s) => const {'候月台', '十三楼怪谈'}.contains(s.name),
+      );
+      expect(selectedExamples.length, 2);
+      for (final sample in selectedExamples) {
         final game = (await tester.runAsync(sample.open))!;
         ids[game.title] = game.id;
         library.saveDraft(game);
@@ -667,6 +671,8 @@ void main() {
         tester,
         child: TextStudioWiring(onOpenImageGeneration: () {}),
       );
+      await interact(tester, find.byKey(const Key('stage-projects')));
+      await interact(tester, find.byKey(const Key('stage-legacy')));
       final button = find.byKey(const Key('game-project-button'));
       final menu = find.byKey(const Key('game-project-menu'));
       await interact(tester, button);
@@ -1127,6 +1133,7 @@ void main() {
         ),
       ),
     );
+    await click(tester, find.byKey(const Key('art-tray')));
     expect(find.text(good.title), findsOneWidget);
     await click(tester, find.text(good.title));
     expect(find.text(bad.title), findsNothing);
@@ -1366,7 +1373,9 @@ void main() {
     'A07 the world page uses live assets, filters, bulk editing and the same evaluator as play',
     (tester) async {
       final game = (await tester.runAsync(
-        () => workshopSamples(library).first.open(),
+        () => workshopSamples(
+          library,
+        ).singleWhere((s) => s.name == '十三楼怪谈').open(),
       ))!;
       library.saveDraft(game);
       final ctrl = providers.read(textStudioControllerProvider.notifier);
@@ -2786,7 +2795,9 @@ void main() {
     'A20 artwork stays selected when the design sidebar and project rail reflow',
     (tester) async {
       final game = (await tester.runAsync(
-        () => workshopSamples(library).first.open(),
+        () => workshopSamples(
+          library,
+        ).singleWhere((s) => s.name == '十三楼怪谈').open(),
       ))!;
       library.saveDraft(game);
       final tower = game.scenes.first,
@@ -2864,7 +2875,9 @@ void main() {
     'A18 an author scopes a cue, follows a stat reference and cancels a second edit',
     (tester) async {
       final draft = (await tester.runAsync(
-        () => workshopSamples(library).first.open(),
+        () => workshopSamples(
+          library,
+        ).singleWhere((s) => s.name == '十三楼怪谈').open(),
       ))!;
       draft.direction = const GameDirection(
         style: GameFreedom.guided,
@@ -4016,7 +4029,9 @@ void main() {
     'A23 take over without advancing time, point to a choice and replay a copy',
     (tester) async {
       final game = (await tester.runAsync(
-        () => workshopSamples(library).first.open(),
+        () => workshopSamples(
+          library,
+        ).singleWhere((s) => s.name == '十三楼怪谈').open(),
       ))!;
       library.saveDraft(game);
       await mount(tester, workshop: true);
@@ -4098,7 +4113,8 @@ void main() {
     tester,
   ) async {
     final game = (await tester.runAsync(
-      () => workshopSamples(library).first.open(),
+      () =>
+          workshopSamples(library).singleWhere((s) => s.name == '十三楼怪谈').open(),
     ))!;
     library.saveDraft(game);
     await mount(tester, workshop: true);
@@ -4142,7 +4158,9 @@ void main() {
     'A24 spoiler-free report stays closed until an individual reveal',
     (tester) async {
       final game = (await tester.runAsync(
-        () => workshopSamples(library).first.open(),
+        () => workshopSamples(
+          library,
+        ).singleWhere((s) => s.name == '十三楼怪谈').open(),
       ))!..spoilerFree = true;
       library.saveDraft(game);
       await mount(tester, workshop: true, dark: false);
@@ -4314,7 +4332,9 @@ void main() {
     'A13 starting values are editable in the bound panel and never advance an active save',
     (tester) async {
       final draft = (await tester.runAsync(
-        () => workshopSamples(library).first.open(),
+        () => workshopSamples(
+          library,
+        ).singleWhere((s) => s.name == '十三楼怪谈').open(),
       ))!;
       library.saveDraft(draft);
       final live = library.startGame(library.publishGame(draft));
@@ -5835,7 +5855,9 @@ void main() {
     'A26 sharing from workshop shows a static receipt before saving',
     (tester) async {
       await tester.runAsync(() async {
-        final game = await workshopSamples(library).first.open();
+        final game = await workshopSamples(
+          library,
+        ).singleWhere((s) => s.name == '十三楼怪谈').open();
         game.credit = '夜班编辑部';
         expect(library.saveDraft(game), isTrue);
       });
@@ -5867,7 +5889,9 @@ void main() {
     (tester) async {
       await tester.runAsync(() async {
         final author = WorkLibraryService(Directory('${root.path}/sender'));
-        final game = await workshopSamples(author).first.open();
+        final game = await workshopSamples(
+          author,
+        ).singleWhere((s) => s.name == '十三楼怪谈').open();
         game.credit = '夜班编辑部';
         packageBytes = (await author.packGame(game, 1)).bytes;
         author.close();

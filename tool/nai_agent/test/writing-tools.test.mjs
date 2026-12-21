@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hostFixture, finishReply } from './fixture-host.mjs';
 import { gameDesignerTools } from '../lib/game-tools.mjs';
+import { rpDesignerTools } from '../lib/rp-tools.mjs';
 
 import {
   novelWriterTools,
@@ -40,6 +41,7 @@ test('writing-tools exposes exact isolated toolsets for writer, archivist, and r
 
 for (const [agentProfile, tools] of [
   ['game_designer', gameDesignerTools],
+  ['rp_designer', rpDesignerTools],
   ['novel_writer', novelWriterTools],
   ['novel_archivist', novelArchivistTools],
   ['novel_archivist_readonly', novelArchivistReadOnlyTools],
@@ -146,6 +148,7 @@ for (const [agentProfile, tool, input] of [
   ['story_gm', 'lorebook_manage', {action:'list'}],
   ['board_agent', 'board_list', {}],
   ['game_designer', 'game_read', {}],
+  ['rp_designer', 'rp_read', {}],
 ]) {
   test(agentProfile + ' combines role tools with workspace operations and requests command approval inside CodeMode', async t => {
     const seen = [];

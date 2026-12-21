@@ -6,6 +6,7 @@ import 'package:nai_launcher/data/models/vibe/vibe_library_entry.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:nai_launcher/presentation/providers/vibe_library_provider.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_colors.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
@@ -207,27 +208,20 @@ class _SaveVibeDialogState extends ConsumerState<SaveVibeDialog> {
                 ),
               ),
             if (hasMultipleVibes)
-              CheckboxListTile(
-                title: Text(
-                  l10n.vibe_saveToLibrary_saveAsBundle,
-                  style: UiText.sans(12.5, weight: FontWeight.w500, color: c.ink),
-                ),
-                subtitle: Text(
-                  l10n.vibe_saveToLibrary_saveAsBundleDescription(
-                    widget.vibes!.length,
-                  ),
-                  style: UiText.sans(11.5, color: c.muted),
-                ),
+              StudioCheckRow(
                 value: _saveAsBundle,
+                bordered: true,
+                title: l10n.vibe_saveToLibrary_saveAsBundle,
+                subtitle: l10n.vibe_saveToLibrary_saveAsBundleDescription(
+                  widget.vibes!.length,
+                ),
                 onChanged: _isSaving
                     ? null
                     : (value) {
                         setState(() {
-                          _saveAsBundle = value ?? false;
+                          _saveAsBundle = value;
                         });
                       },
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
               ),
             StudioField(
               label: l10n.tagLibrary_tags,

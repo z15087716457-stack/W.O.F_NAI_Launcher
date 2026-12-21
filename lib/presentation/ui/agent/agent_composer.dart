@@ -793,28 +793,26 @@ class AgentComposerState extends State<AgentComposer> {
                   ),
                 ),
               ),
-              if (!d.projectBound)
-                UiPopover(
-                  anchor: _permission,
-                  onDismiss: () => setState(() => _permission = null),
-                  builder: (_) => AgentPermissionPopover(
-                    onClose: () => setState(() => _permission = null),
-                  ),
-                  child: Builder(
-                    builder: (context) => _ComposerPicker(
-                      key: const Key('agent-permission'),
-                      open: _permission != null,
-                      compact: narrow,
-                      label: agentPermissionLabel(context, d.permission),
-                      color: d.permission == AgentPermissionMode.bypass
-                          ? c.error
-                          : null,
-                      tooltip: agentPermissionHint(context, d.permission),
-                      onTap: () =>
-                          setState(() => _permission = _above(context)),
-                    ),
+              UiPopover(
+                anchor: _permission,
+                onDismiss: () => setState(() => _permission = null),
+                builder: (_) => AgentPermissionPopover(
+                  onClose: () => setState(() => _permission = null),
+                ),
+                child: Builder(
+                  builder: (context) => _ComposerPicker(
+                    key: const Key('agent-permission'),
+                    open: _permission != null,
+                    compact: narrow,
+                    label: agentPermissionLabel(context, d.permission),
+                    color: d.permission == AgentPermissionMode.bypass
+                        ? c.error
+                        : null,
+                    tooltip: agentPermissionHint(context, d.permission),
+                    onTap: () => setState(() => _permission = _above(context)),
                   ),
                 ),
+              ),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,

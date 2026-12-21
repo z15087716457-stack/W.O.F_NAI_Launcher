@@ -58,7 +58,7 @@ extension _WorkshopBench on _GameWorkshopViewState {
           : rules
           ? l.gwRules
           : notes
-          ? l.gwMemo
+          ? l.gwMemory
           : (document == null ? null : path.basename(document!.path)) ??
                 (graphOpen
                     ? l.gwPlot

@@ -78,6 +78,7 @@ class TextStudioState {
     this.readingPrefs = const TextReadingPrefs(),
     this.composerMode = TextComposerMode.doAction,
     this.generating = false,
+    this.retryProgress,
     this.compacting = false,
     this.refreshingSuggestions = false,
     this.tokensPerSecond = 0,
@@ -116,6 +117,7 @@ class TextStudioState {
   final TextReadingPrefs readingPrefs;
   final TextComposerMode composerMode;
   final bool generating;
+  final ({int attempt, int limit, int? waitId})? retryProgress;
   final bool compacting;
   final bool refreshingSuggestions;
   final double tokensPerSecond;
@@ -251,6 +253,8 @@ class TextStudioState {
     TextReadingPrefs? readingPrefs,
     TextComposerMode? composerMode,
     bool? generating,
+    ({int attempt, int limit, int? waitId})? retryProgress,
+    bool clearRetryProgress = false,
     bool? compacting,
     bool? refreshingSuggestions,
     double? tokensPerSecond,
@@ -295,6 +299,9 @@ class TextStudioState {
     readingPrefs: readingPrefs ?? this.readingPrefs,
     composerMode: composerMode ?? this.composerMode,
     generating: generating ?? this.generating,
+    retryProgress: clearRetryProgress || generating == false
+        ? null
+        : (retryProgress ?? this.retryProgress),
     compacting: compacting ?? this.compacting,
     refreshingSuggestions: refreshingSuggestions ?? this.refreshingSuggestions,
     tokensPerSecond: tokensPerSecond ?? this.tokensPerSecond,
@@ -829,6 +836,80 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     return story;
   }
 
+  TextStudioController forRehearsal(
+    TextStudioStorageService storage,
+    TextStoryPiEngineBridge Function() bridge,
+  ) => TextStudioController(
+    storage: storage,
+    api: _api,
+    readExternalApiKey: _readExternalApiKey,
+    readExternalHeaders: _readExternalHeaders,
+    readModelRequestOverrides: _readModelRequestOverrides,
+    readAvailableModels: _readAvailableModels,
+    piBridge: _piBridge == null ? null : bridge(),
+    soundscape: _soundscape,
+    enableExternalWatch: false,
+  );
+
+  // Transient. Reopening a saved game must not repeat one-shot sound cues.
+  String? _freshStageBlock;
+  void armRpOpening(TextStory story) {
+    _freshStageBlock =
+        story.stageRp &&
+            story.blocks.length == 1 &&
+            state.readingPrefs.enableStageFx
+        ? story.blocks.first.id
+        : null;
+  }
+
+  bool takeRpOpening(String blockId) {
+    if (!mounted || blockId != _freshStageBlock) return false;
+    _freshStageBlock = null;
+    final active = state.activeStory;
+    return active?.blocks.singleOrNull?.id == blockId && !state.generating;
+  }
+
+  void restoreStoryAudio() {
+    if (mounted) _syncSoundscapeForActiveStory(forceRestore: true);
+  }
+
+  Future<void> installRpSession(
+    TextStory story,
+    List<TextLorebookEntry> lore,
+  ) async {
+    if (!state.loaded ||
+        state.generating ||
+        state.compacting ||
+        !story.stageRp ||
+        state.stories.any((s) => s.id == story.id) ||
+        lore.any((e) => e.storyId != story.id)) {
+      throw StateError(currentL10n.wlWorldlineBusy);
+    }
+    _freeOpening = null;
+    _cancelSuggestionsRefresh();
+    _lastFailedRequest = null;
+    final entries = [...state.lorebooks, ...lore];
+    state = state.copyWith(
+      stories: [story, ...state.stories],
+      activeStoryId: story.id,
+      lorebooks: entries,
+      composerMode: TextComposerMode.doAction,
+      visualStageLive: resolveStoryVisualSnapshot(story),
+      visualStageRewinding: false,
+      clearError: true,
+      clearGenerationError: true,
+    );
+    if (lore.isNotEmpty) await _storage.saveLorebooks(entries);
+    await _storage.saveStories(state.stories, lastActiveStoryId: story.id);
+    if (mounted && state.activeStoryId == story.id) {
+      armRpOpening(story);
+      _syncSoundscapeForActiveStory(forceRestore: true);
+    }
+    if (_storage.saveStatus.value.failed.isNotEmpty) {
+      throw StateError(_storage.saveStatus.value.failed);
+    }
+  }
+
   TextStory createFromScenario(
     TextScenarioTemplate template, {
     TextStoryEngine? engine,
@@ -1215,6 +1296,13 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       touchUpdatedAt: false,
     );
   }
+
+  bool acceptsPanelChange(String storyId) =>
+      mounted &&
+      _activePiStoryId == storyId &&
+      state.activeStoryId == storyId &&
+      state.generating &&
+      _piTurn != null;
 
   void upsertBoardCard(
     TextStoryBoardCard card, {

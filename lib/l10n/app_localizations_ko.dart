@@ -9,6 +9,213 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get stageRpVignette => '비네트';
+
+  @override
+  String get stageRpMist => '안개';
+
+  @override
+  String get stageRpEmbers => '불씨';
+
+  @override
+  String get stageRpRain => '비';
+
+  @override
+  String get stageRpSnow => '눈';
+
+  @override
+  String get stageRpStatic => '잡음';
+
+  @override
+  String get stageRpLean => '앞으로 기울기';
+
+  @override
+  String get stageRpTurn => '돌아서기';
+
+  @override
+  String get stageRpAlert => '경계';
+
+  @override
+  String get stageRpMotion => '몸짓';
+
+  @override
+  String get stageRpAdopt => '초안에 적용';
+
+  @override
+  String get stageRpAssist => '패널 도우미에게 요청';
+
+  @override
+  String get stageRpReview => '선택한 카드만 초안에 추가됩니다. 리허설 진행 상황은 제외됩니다.';
+
+  @override
+  String get stageRpPreviewFull => '오프닝 전체 미리보기';
+
+  @override
+  String get stageRpNew => 'RP 만들기';
+
+  @override
+  String get stageRpName => '제목 없는 이야기';
+
+  @override
+  String get stageRpProject => '작품 정보';
+
+  @override
+  String get stageRpLegacy => '기존 프로젝트';
+
+  @override
+  String get stageRpBack => '무대로 돌아가기';
+
+  @override
+  String get stageRpScene => '무대와 소리';
+
+  @override
+  String get stageRpCast => '인물과 세계';
+
+  @override
+  String get stageRpPanels => '패널 및 상호작용';
+
+  @override
+  String get stageRpLine => '대사 및 내레이션';
+
+  @override
+  String get stageRpStart => '첫 문장을 입력하세요…';
+
+  @override
+  String get stageRpNarrator => '내레이션';
+
+  @override
+  String get stageRpNext => '다음 문장';
+
+  @override
+  String get stageRpAdd => '문장 추가';
+
+  @override
+  String get stageRpReplay => '여기서부터 재생';
+
+  @override
+  String get stageRpDefault => '기본 도입으로 설정';
+
+  @override
+  String get stageRpRemove => '이 문장과 연출을 삭제할까요?';
+
+  @override
+  String get stageRpReady => '작품 제목과 각 도입부 내용을 입력하세요.';
+
+  @override
+  String get stageRpConflict => '초안이 변경되었습니다. 사본을 저장하세요.';
+
+  @override
+  String get stageRpCopy => '사본 저장';
+
+  @override
+  String get stageRpGuidance => '진행자 전용 지침';
+
+  @override
+  String get stageRpNotes => '초안 전용 메모';
+
+  @override
+  String get stageRpPlayer => '플레이어 설정';
+
+  @override
+  String get stageRpWorld => '세계 설정';
+
+  @override
+  String get stageRpProfile => '캐릭터 설정 및 관계';
+
+  @override
+  String get stageRpCastOnly => '대사 없이 행동';
+
+  @override
+  String get stageRpSet => '위치';
+
+  @override
+  String get stageRpFx => '분위기';
+
+  @override
+  String get stageRpLevel => '음량';
+
+  @override
+  String get stageRpFile => '오디오 가져오기';
+
+  @override
+  String get stageRpImport => '모험에서 선택';
+
+  @override
+  String get stageRpLibrary => '소재에서 선택';
+
+  @override
+  String get stageRpMissing => '소재 또는 참조 없음';
+
+  @override
+  String get stageRpTry => '리허설 · 별도 진행';
+
+  @override
+  String get stageRpTalk => 'AI 리허설';
+
+  @override
+  String get stageRpModel => '전송 시 선택한 모델의 사용료가 부과될 수 있습니다.';
+
+  @override
+  String get stageRpTest => '도입부 미리보기';
+
+  @override
+  String get stageRpReset => '리허설 다시 시작';
+
+  @override
+  String get stageRpAllow => '진행자가 수정 가능';
+
+  @override
+  String get stageRpAction => '행동 및 소지품';
+
+  @override
+  String get stageRpDeck => '행동 상자';
+
+  @override
+  String get stageRpSceneCard => '상호작용 장면';
+
+  @override
+  String get stageRpSceneState => '초기 상태 · JSON';
+
+  @override
+  String get stageRpKeys => '쉼표로 키워드 구분';
+
+  @override
+  String get stageRpEquipment => '사용할 때 행동';
+
+  @override
+  String get stageRpEdit => '문장 편집';
+
+  @override
+  String get stageRpStay => '이전 문장 유지';
+
+  @override
+  String get stageRpPick => '선택한 소재만 이 작품에 복사합니다.';
+
+  @override
+  String get stageRpDelete => '작품에서 제거하고 연결된 연출도 지울까요?';
+
+  @override
+  String get stageRpMove => '자세';
+
+  @override
+  String get stageRpIntro => '도입 및 대사';
+
+  @override
+  String get stageRpStartNew => '새로 시작';
+
+  @override
+  String get stageRpCardHelp => '초기값은 작품에 저장되고 변경 사항은 각 플레이에만 적용됩니다.';
+
+  @override
+  String get stageRpEmpty => '인물이나 배경을 선택해 첫 장면을 꾸미세요';
+
+  @override
+  String get stageRpSource => '템플릿으로 시작';
+
+  @override
+  String get stageRpCloseTools => '도구 숨기기';
+
+  @override
   String get styleLabAuto => '자동';
 
   @override
@@ -423,9 +630,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get gwAddMd => 'Markdown 만들기';
-
-  @override
-  String get gwMemo => '저장 메모';
 
   @override
   String get gwEmptyEditor => '빈 페이지';
@@ -3548,6 +3752,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get gwSaves => '저장 기록';
+
+  @override
+  String get gwMemo => '저장 메모';
 
   @override
   String get wlBooks => '내 책장';
@@ -26355,4 +26562,78 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tips_story_45 => '마개를 여니 파도 소리가 3초간 멎었어요.';
+
+  @override
+  String get rpDesignerBuildTitle => '플레이 가능한 RP 스크립트 작성';
+
+  @override
+  String get rpDesignerBuildHint => '세계관, 인물, 오프닝 대사, 로어북, 패널을 한 번에 구성';
+
+  @override
+  String get rpDesignerBuildAsk =>
+      '먼저 현재 RP 초안을 읽고, 세계관, 플레이어 설정, 주요 인물과 프로필, 오프닝 연출 대사, 로어북, 사이드 패널 및 액션 덱까지 플레이 가능한 스크립트를 함께 작성해 주세요.';
+
+  @override
+  String get rpDesignerOpeningTitle => '오프닝과 무대 연출 보강';
+
+  @override
+  String get rpDesignerOpeningHint => '대사 리듬, 배경 전환, 스탠딩 및 음향 큐 구성';
+
+  @override
+  String get rpDesignerOpeningAsk =>
+      '현재 오프닝과 등장인물을 읽고, 오프닝 대사와 지문을 다듬어 기존 에셋에 맞게 배경, 스탠딩, 음향 큐를 배치해 주세요.';
+
+  @override
+  String get rpDesignerCastLoreTitle => '인물 프로필과 로어북 보강';
+
+  @override
+  String get rpDesignerCastLoreHint => '인물 관계, GM 비밀 지침, 키워드 항목 추가';
+
+  @override
+  String get rpDesignerCastLoreAsk =>
+      '현재 작품의 인물과 세계 설정을 읽고, 인물 프로필, GM 비밀 지침 및 핵심 로어북 항목을 보강해 주세요.';
+
+  @override
+  String get rpDesignerPanelDeckTitle => '사이드 패널과 액션 덱 설계';
+
+  @override
+  String get rpDesignerPanelDeckHint => '상태 카드, 인터랙티브 미니 씬, 소지품 구성';
+
+  @override
+  String get rpDesignerPanelDeckAsk =>
+      '현재 작품 분위기에 맞는 초기 사이드 패널(데이터 카드 또는 인터랙티브 미니 씬)과 플레이어 소지품 및 액션 덱을 설계해 주세요.';
+
+  @override
+  String get textStudio_traceSearching => '검색 중';
+
+  @override
+  String get textStudio_traceRunningTool => '도구 실행 중';
+
+  @override
+  String get textStudio_traceBoard => '보드 업데이트 중';
+
+  @override
+  String get textStudio_traceLore => '로어북 업데이트 중';
+
+  @override
+  String get textStudio_traceStage => '무대 연출 중';
+
+  @override
+  String get textStudio_traceSchedule => '이벤트 예약 중';
+
+  @override
+  String get textStudio_traceBackstage => '무대 뒤 준비';
+
+  @override
+  String textStudio_traceStepsCount(int count) {
+    return '$count단계';
+  }
+
+  @override
+  String get textStudio_traceThinkingSummary => '사고 과정';
+
+  @override
+  String textStudio_traceFailedBadge(int count) {
+    return '$count건 실패';
+  }
 }

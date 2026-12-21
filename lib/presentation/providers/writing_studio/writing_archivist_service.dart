@@ -542,6 +542,13 @@ $writingToolInstruction''';
           bookId(project.id, snap.activeWorld),
         ),
       );
+      unawaited(
+        cancellation.whenCancelled.then((_) {
+          if (!client.isClosed) {
+            unawaited(client.abort().catchError((Object _) {}));
+          }
+        }),
+      );
       try {
         final response = await client.prompt(
           '【并发只读体检 · ${task.title}（${task.scopeLabel}）】\n${task.instruction}',

@@ -9,6 +9,213 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get stageRpVignette => '周辺減光';
+
+  @override
+  String get stageRpMist => '薄霧';
+
+  @override
+  String get stageRpEmbers => '残り火';
+
+  @override
+  String get stageRpRain => '雨';
+
+  @override
+  String get stageRpSnow => '雪';
+
+  @override
+  String get stageRpStatic => 'ノイズ';
+
+  @override
+  String get stageRpLean => '前のめり';
+
+  @override
+  String get stageRpTurn => '振り向く';
+
+  @override
+  String get stageRpAlert => '警戒';
+
+  @override
+  String get stageRpMotion => '身振り';
+
+  @override
+  String get stageRpAdopt => '下書きに採用';
+
+  @override
+  String get stageRpAssist => 'パネル作成を依頼';
+
+  @override
+  String get stageRpReview => '選んだカードだけを下書きに追加します。リハーサルの進行は引き継ぎません。';
+
+  @override
+  String get stageRpPreviewFull => 'オープニングを全画面で確認';
+
+  @override
+  String get stageRpNew => 'RP を作成';
+
+  @override
+  String get stageRpName => '無題の物語';
+
+  @override
+  String get stageRpProject => '作品情報';
+
+  @override
+  String get stageRpLegacy => '従来のプロジェクト';
+
+  @override
+  String get stageRpBack => '舞台に戻る';
+
+  @override
+  String get stageRpScene => '舞台と音声';
+
+  @override
+  String get stageRpCast => '人物と世界';
+
+  @override
+  String get stageRpPanels => 'パネルと操作';
+
+  @override
+  String get stageRpLine => '台詞と地の文';
+
+  @override
+  String get stageRpStart => '最初の一行を書く…';
+
+  @override
+  String get stageRpNarrator => '地の文';
+
+  @override
+  String get stageRpNext => '次の行';
+
+  @override
+  String get stageRpAdd => '行を追加';
+
+  @override
+  String get stageRpReplay => 'ここから再生';
+
+  @override
+  String get stageRpDefault => '初期の導入に設定';
+
+  @override
+  String get stageRpRemove => 'この行と演出を削除しますか？';
+
+  @override
+  String get stageRpReady => '作品名と各導入の本文を入力してください。';
+
+  @override
+  String get stageRpConflict => '下書きが変更されました。コピーを保存してください。';
+
+  @override
+  String get stageRpCopy => 'コピーを保存';
+
+  @override
+  String get stageRpGuidance => '進行役への非公開メモ';
+
+  @override
+  String get stageRpNotes => '下書き専用メモ';
+
+  @override
+  String get stageRpPlayer => 'プレイヤーの設定';
+
+  @override
+  String get stageRpWorld => '世界設定';
+
+  @override
+  String get stageRpProfile => '人物設定と関係';
+
+  @override
+  String get stageRpCastOnly => '台詞なしの動作';
+
+  @override
+  String get stageRpSet => '立ち位置';
+
+  @override
+  String get stageRpFx => '雰囲気';
+
+  @override
+  String get stageRpLevel => '音量';
+
+  @override
+  String get stageRpFile => '音声を読み込む';
+
+  @override
+  String get stageRpImport => '冒険から選ぶ';
+
+  @override
+  String get stageRpLibrary => '素材から選ぶ';
+
+  @override
+  String get stageRpMissing => '素材または参照がありません';
+
+  @override
+  String get stageRpTry => 'リハーサル · 独立した進行';
+
+  @override
+  String get stageRpTalk => 'AI とリハーサル';
+
+  @override
+  String get stageRpModel => '送信すると選択したモデルを利用し、料金が発生する場合があります。';
+
+  @override
+  String get stageRpTest => '導入をプレビュー';
+
+  @override
+  String get stageRpReset => '最初から試す';
+
+  @override
+  String get stageRpAllow => '進行役が更新可能';
+
+  @override
+  String get stageRpAction => '行動と持ち物';
+
+  @override
+  String get stageRpDeck => 'アクションデッキ';
+
+  @override
+  String get stageRpSceneCard => 'インタラクティブシーン';
+
+  @override
+  String get stageRpSceneState => '初期状態 · JSON';
+
+  @override
+  String get stageRpKeys => 'キーワードをカンマで区切る';
+
+  @override
+  String get stageRpEquipment => '使用時の行動';
+
+  @override
+  String get stageRpEdit => '行を編集';
+
+  @override
+  String get stageRpStay => '前の行を引き継ぐ';
+
+  @override
+  String get stageRpPick => '選択した素材をこの作品にコピーします。';
+
+  @override
+  String get stageRpDelete => 'この作品と該当する演出から削除しますか？';
+
+  @override
+  String get stageRpMove => '姿勢';
+
+  @override
+  String get stageRpIntro => '導入と台詞';
+
+  @override
+  String get stageRpStartNew => '新しく始める';
+
+  @override
+  String get stageRpCardHelp => '初期値を作品に保存し、変更は各プレイに残します。';
+
+  @override
+  String get stageRpEmpty => '人物や背景を選び、最初の場面を作りましょう';
+
+  @override
+  String get stageRpSource => 'テンプレートから作成';
+
+  @override
+  String get stageRpCloseTools => 'ツールを隠す';
+
+  @override
   String get styleLabAuto => '自動';
 
   @override
@@ -422,9 +629,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gwAddMd => 'Markdown を作成';
-
-  @override
-  String get gwMemo => 'セーブメモ';
 
   @override
   String get gwEmptyEditor => '空白のページ';
@@ -3537,6 +3741,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gwSaves => 'セーブ';
+
+  @override
+  String get gwMemo => 'セーブメモ';
 
   @override
   String get wlBooks => '本棚';
@@ -26265,4 +26472,78 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tips_story_45 => '栓を抜くと、三秒だけ波音が消えました。';
+
+  @override
+  String get rpDesignerBuildTitle => 'プレイ可能な RP 脚本を作成';
+
+  @override
+  String get rpDesignerBuildHint => '世界観・登場人物・導入台詞・ロアブック・パネルを統合設計';
+
+  @override
+  String get rpDesignerBuildAsk =>
+      'まず現在の RP 下書きを読み取り、世界観・プレイヤー設定・主要キャラクター・導入の演出台詞・ロアブック・サイドパネル・アクションボックスまで遊べる脚本を一緒に作ってください。';
+
+  @override
+  String get rpDesignerOpeningTitle => '導入と舞台演出を拡充';
+
+  @override
+  String get rpDesignerOpeningHint => '台詞のテンポ、背景・立ち絵・音響キューを調整';
+
+  @override
+  String get rpDesignerOpeningAsk =>
+      '現在の導入と登場人物を読み取り、導入の台詞やト書きを磨いて、既存素材に合わせた背景・立ち絵・音響キューを整えてください。';
+
+  @override
+  String get rpDesignerCastLoreTitle => '人物設定とロアブックを充実';
+
+  @override
+  String get rpDesignerCastLoreHint => '関係性、GM 向け秘密メモ、キーワード項目を追加';
+
+  @override
+  String get rpDesignerCastLoreAsk =>
+      '現在の登場人物と世界設定を読み取り、人物プロフィール、GM 向けの秘密と演出指針、重要なロアブック項目を補完してください。';
+
+  @override
+  String get rpDesignerPanelDeckTitle => 'パネルとアクションボックス設計';
+
+  @override
+  String get rpDesignerPanelDeckHint => 'ステータスカード・対話ミニシーン・所持品を作成';
+
+  @override
+  String get rpDesignerPanelDeckAsk =>
+      '現在の作品テーマに合わせて、雰囲気のあるサイドパネル（データカードや対話ミニシーン）と初期アクション・所持品ボックスを設計してください。';
+
+  @override
+  String get textStudio_traceSearching => '検索中';
+
+  @override
+  String get textStudio_traceRunningTool => 'ツール実行中';
+
+  @override
+  String get textStudio_traceBoard => 'パネル更新中';
+
+  @override
+  String get textStudio_traceLore => 'ロアブック更新中';
+
+  @override
+  String get textStudio_traceStage => 'ステージ演出中';
+
+  @override
+  String get textStudio_traceSchedule => 'イベント予約中';
+
+  @override
+  String get textStudio_traceBackstage => '舞台裏の準備';
+
+  @override
+  String textStudio_traceStepsCount(int count) {
+    return '$count ステップ';
+  }
+
+  @override
+  String get textStudio_traceThinkingSummary => '思考メモ';
+
+  @override
+  String textStudio_traceFailedBadge(int count) {
+    return '$count 件失敗';
+  }
 }

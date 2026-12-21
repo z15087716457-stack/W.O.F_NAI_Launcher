@@ -126,6 +126,9 @@ class _SlowFakePiBridge implements TextStoryPiEngineBridge {
   }
 
   @override
+  Future<void> retryNow(String storyId, int retryId) async {}
+
+  @override
   Future<void> branchTo({
     required TextStory story,
     required TextModelOption model,

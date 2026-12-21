@@ -149,6 +149,13 @@ test('Pi reconnects from a single tool result, respects the five delays and rele
 
 for (const [scenario, settings, expected] of [
   ['exhausted', { agentProfile: 'text' }, 6],
+  ['game_designer exhausted', { agentProfile: 'game_designer' }, 6],
+  ['rp_designer exhausted', { agentProfile: 'rp_designer' }, 6],
+  ['novel_writer exhausted', { agentProfile: 'novel_writer' }, 6],
+  ['novel_archivist exhausted', { agentProfile: 'novel_archivist' }, 6],
+  ['novel_archivist_readonly exhausted', { agentProfile: 'novel_archivist_readonly' }, 6],
+  ['board_agent exhausted', { agentProfile: 'board_agent' }, 6],
+  ['story_gm exhausted', { agentProfile: 'story_gm' }, 6],
   ['off', { retryAttempts: 0 }, 1],
   ['manual one', { connectionRetries: 1 }, 2],
   ['manual four', { retryAttempts: 4 }, 5],

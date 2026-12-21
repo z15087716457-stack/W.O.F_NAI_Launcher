@@ -395,6 +395,7 @@ async function handle(message) {
       'scene_forge',
       'novel_writer',
       'game_designer',
+      'rp_designer',
       'game_task',
       'novel_archivist',
       'novel_archivist_readonly',

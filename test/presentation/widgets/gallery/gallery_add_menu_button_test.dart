@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
 import 'package:nai_launcher/presentation/widgets/gallery/gallery_add_menu_button.dart';
 
 void main() {
@@ -44,8 +46,9 @@ void main() {
 
     expect(find.text('新建分类'), findsOneWidget);
     expect(find.text('导入文件夹'), findsOneWidget);
-    final menuItems = find.byWidgetPredicate(
-      (widget) => widget is PopupMenuItem,
+    final menuItems = find.descendant(
+      of: find.byType(UiMenu),
+      matching: find.byType(UiPressable),
     );
     expect(menuItems, findsNWidgets(2));
     final menuRect = tester.getRect(menuItems.first);

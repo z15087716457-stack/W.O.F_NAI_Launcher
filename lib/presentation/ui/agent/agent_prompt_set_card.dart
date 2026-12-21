@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_context_menu.dart';
 import '../kit/ui_preview_image.dart';
 import '../kit/ui_svg_icon.dart';
 import '../kit/ui_text.dart';
@@ -431,59 +432,32 @@ class _AgentPromptSetCardState extends State<AgentPromptSetCard> {
 
   Future<void> _menu(AgentPromptSet data, Offset position) async {
     final l = context.l10n;
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final local = overlay.globalToLocal(position);
     final selected = _index, item = data.items[_index];
-    final choice = await showMenu<int>(
+    final choice = await showStudioContextMenu<int>(
       context: context,
-      position: RelativeRect.fromLTRB(
-        local.dx,
-        local.dy,
-        overlay.size.width - local.dx,
-        overlay.size.height - local.dy,
-      ),
+      position: position,
+      width: 210,
       items: [
-        PopupMenuItem(
+        StudioContextMenuItem(
           value: 0,
-          child: Row(
-            spacing: 8,
-            children: [
-              const AgentIcon(AgentGlyphs.layers),
-              _text(l.ag_psSaveBlock),
-            ],
-          ),
+          leading: const AgentIcon(AgentGlyphs.layers),
+          label: l.ag_psSaveBlock,
         ),
-        PopupMenuItem(
+        StudioContextMenuItem(
           value: 1,
-          child: Row(
-            spacing: 8,
-            children: [
-              const AgentIcon(AgentGlyphs.copy),
-              _text(l.ag_psCopyItem(data.unit)),
-            ],
-          ),
+          leading: const AgentIcon(AgentGlyphs.copy),
+          label: l.ag_psCopyItem(data.unit),
         ),
-        PopupMenuItem(
+        StudioContextMenuItem(
           value: 2,
-          child: Row(
-            spacing: 8,
-            children: [
-              const AgentIcon(AgentGlyphs.copy),
-              _text(l.ag_psCopyAll),
-            ],
-          ),
+          leading: const AgentIcon(AgentGlyphs.copy),
+          label: l.ag_psCopyAll,
         ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
+        StudioContextMenuItem(
           value: 3,
-          child: Row(
-            spacing: 8,
-            children: [
-              const AgentIcon(AgentGlyphs.pen),
-              _text(l.ag_psEditItem(data.unit)),
-            ],
-          ),
+          divider: true,
+          leading: const AgentIcon(AgentGlyphs.pen),
+          label: l.ag_psEditItem(data.unit),
         ),
       ],
     );

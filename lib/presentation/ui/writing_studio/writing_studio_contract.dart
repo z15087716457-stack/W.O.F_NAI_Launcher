@@ -79,6 +79,7 @@ class WritingStudioViewData {
     required this.canUndoWrite,
     required this.writerTurns,
     required this.writerRunning,
+    this.writerRetryProgress,
     required this.writerContextTokens,
     required this.writerContextWindow,
     required this.archivistBusy,
@@ -124,6 +125,7 @@ class WritingStudioViewData {
   final bool canUndoWrite;
   final List<WritingChatTurn> writerTurns;
   final bool writerRunning;
+  final ({int attempt, int limit, int? waitId})? writerRetryProgress;
   final int writerContextTokens;
   final int writerContextWindow;
   final bool archivistBusy;
@@ -204,6 +206,7 @@ class WritingStudioActions {
     this.onPasteAttachments,
     this.wrapComposerDrop,
     required this.onStopWriter,
+    this.onRetryWriterNow,
     required this.onStartNewWriterSession,
     required this.onSetWriterModel,
     required this.onSetWriterEffort,
@@ -287,6 +290,7 @@ class WritingStudioActions {
   )?
   wrapComposerDrop;
   final VoidCallback onStopWriter;
+  final ValueChanged<int>? onRetryWriterNow;
   final VoidCallback onStartNewWriterSession;
   final void Function(String providerId, String modelId) onSetWriterModel;
   final ValueChanged<String> onSetWriterEffort;

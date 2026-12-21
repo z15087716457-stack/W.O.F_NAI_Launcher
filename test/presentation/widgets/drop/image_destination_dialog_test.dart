@@ -11,6 +11,8 @@ import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/themes/studio_typography.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
 import 'package:nai_launcher/presentation/widgets/drop/image_destination_dialog.dart';
 import '../../../helpers/studio_capture_fonts.dart';
 
@@ -362,20 +364,15 @@ void main() {
     );
     await tester.tap(find.byKey(const Key('image-use-vibe-menu')));
     await tester.pumpAndSettle();
-    final items = tester
-        .widgetList<PopupMenuItem<ImageDestination>>(
-          find.byType(PopupMenuItem<ImageDestination>),
-        )
-        .toList();
-    expect(
-      items.map((i) => i.value),
-      containsAll([
-        ImageDestination.vibeTransferReuse,
-        ImageDestination.vibeTransferRaw,
-        ImageDestination.saveToVibeLibrary,
-      ]),
-    );
-    await tester.tap(find.byWidget(items.last));
+    final menu = find.byType(UiMenu);
+    expect(menu, findsOneWidget);
+    final items = find.descendant(of: menu, matching: find.byType(UiPressable));
+    expect(items, findsNWidgets(3));
+    final l10n = AppLocalizations.of(tester.element(menu))!;
+    expect(find.descendant(of: menu, matching: find.text(l10n.drop_reuseVibe)), findsOneWidget);
+    expect(find.descendant(of: menu, matching: find.text(l10n.drop_useAsRawImage)), findsOneWidget);
+    expect(find.descendant(of: menu, matching: find.text(l10n.drop_saveVibeBundle)), findsOneWidget);
+    await tester.tap(items.last);
     await tester.pumpAndSettle();
     expect(result!.destination, ImageDestination.saveToVibeLibrary);
   });

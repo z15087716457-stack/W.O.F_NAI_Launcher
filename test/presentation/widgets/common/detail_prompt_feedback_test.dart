@@ -12,6 +12,7 @@ import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/storage/prompt_block_storage.dart';
 import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
 import 'package:nai_launcher/presentation/utils/translation_palette_drop.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/app_theme.dart';
@@ -197,7 +198,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('存入积木'), findsOneWidget);
       expect(find.byIcon(StudioIcons.promptBlockPalette), findsOneWidget);
-      expect(tester.getSize(find.byType(MenuItemButton)).width, lessThan(190));
+      expect(
+        tester
+            .getSize(
+              find.descendant(
+                of: find.byKey(const Key('image-action-menu')),
+                matching: find.byType(UiPressable),
+              ),
+            )
+            .width,
+        lessThan(190),
+      );
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('detail-prompt-translate')));
@@ -285,7 +296,12 @@ void main() {
     final point = tester.getCenter(find.textContaining('废墟城市'));
     await tester.tapAt(point);
     await tester.pumpAndSettle();
-    final action = tester.getRect(find.byType(MenuItemButton));
+    final action = tester.getRect(
+      find.descendant(
+        of: find.byKey(const Key('image-action-menu')),
+        matching: find.byType(UiPressable),
+      ),
+    );
     expect(action.width, lessThan(190));
     expect(action.left, closeTo(point.dx + 6, 1));
     expect(find.byIcon(StudioIcons.promptBlockPalette), findsOneWidget);
@@ -441,7 +457,14 @@ void main() {
           await tester.pumpAndSettle();
           await capture(key, '$name-store');
           expect(
-            tester.getSize(find.byType(MenuItemButton)).width,
+            tester
+                .getSize(
+                  find.descendant(
+                    of: find.byKey(const Key('image-action-menu')),
+                    matching: find.byType(UiPressable),
+                  ),
+                )
+                .width,
             lessThan(250),
           );
           expect(tester.takeException(), isNull);

@@ -5,6 +5,8 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/gallery/nai_image_metadata.dart';
 import '../../../data/models/metadata/metadata_import_options.dart';
 import '../../../data/models/vibe/vibe_reference.dart';
+import '../../ui/kit/ui_anchored_menu.dart';
+import '../../ui/kit/ui_menu.dart';
 import '../../ui/kit/ui_studio_dialog.dart';
 import '../common/studio_icons.dart';
 
@@ -527,40 +529,43 @@ class _ImageDestinationDialogState extends State<ImageDestinationDialog> {
 
   Widget _vibeMenu(BuildContext context) {
     final l10n = context.l10n;
-    return PopupMenuButton<ImageDestination>(
+    return UiAnchoredMenu(
       key: const Key('image-use-vibe-menu'),
-      onSelected: _choose,
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: ImageDestination.vibeTransferReuse,
-          child: Text(l10n.drop_reuseVibe),
+      width: 210,
+      monochrome: true,
+      items: [
+        UiMenuItem(
+          label: l10n.drop_reuseVibe,
+          onTap: () => _choose(ImageDestination.vibeTransferReuse),
         ),
-        PopupMenuItem(
-          value: ImageDestination.vibeTransferRaw,
-          child: Text(l10n.drop_useAsRawImage),
+        UiMenuItem(
+          label: l10n.drop_useAsRawImage,
+          onTap: () => _choose(ImageDestination.vibeTransferRaw),
         ),
-        PopupMenuItem(
-          value: ImageDestination.saveToVibeLibrary,
-          child: Text(
-            widget.isBundle
-                ? l10n.drop_saveVibeBundle
-                : l10n.vibe_saveToLibrary_title,
-          ),
+        UiMenuItem(
+          label: widget.isBundle
+              ? l10n.drop_saveVibeBundle
+              : l10n.vibe_saveToLibrary_title,
+          onTap: () => _choose(ImageDestination.saveToVibeLibrary),
         ),
       ],
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(StudioIcons.vibeLibrary, size: 16),
-            const SizedBox(width: 4),
-            Text(
-              l10n.drop_vibeTransfer,
-              style: Theme.of(context).textTheme.labelMedium,
-            ),
-            const Icon(Icons.keyboard_arrow_down, size: 14),
-          ],
+      trigger: (open) => InkWell(
+        onTap: open,
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(StudioIcons.vibeLibrary, size: 16),
+              const SizedBox(width: 4),
+              Text(
+                l10n.drop_vibeTransfer,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+              const Icon(Icons.keyboard_arrow_down, size: 14),
+            ],
+          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import '../../../prompt_assistant/models/prompt_assistant_models.dart';
 import '../../../prompt_assistant/models/prompt_task_definitions.dart';
 import '../../../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../../prompt_assistant/services/prompt_assistant_service.dart';
+import '../../../ui/kit/ui_studio_controls.dart';
 import 'model_management_widgets.dart';
 import 'model_reasoning_button.dart';
 import 'model_draft_save_controller.dart';
@@ -640,22 +641,17 @@ class _ModelTaskEditorState extends ConsumerState<ModelTaskEditor> {
                       style: theme.textTheme.bodyMedium?.copyWith(height: 1.65),
                     ),
                     const SizedBox(height: 24),
-                    ExpansionTile(
-                      tilePadding: EdgeInsets.zero,
-                      title: Text(context.l10n.modelSettings_outputContract),
-                      subtitle: Text(
-                        context.l10n.modelSettings_outputContractHint,
-                      ),
+                    StudioDisclosure(
+                      bordered: true,
+                      title: context.l10n.modelSettings_outputContract,
+                      subtitle: context.l10n.modelSettings_outputContractHint,
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: SelectableText(
-                            PromptAssistantService.outputContractFor(
-                              widget.task,
-                            ),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              height: 1.6,
-                            ),
+                        SelectableText(
+                          PromptAssistantService.outputContractFor(
+                            widget.task,
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            height: 1.6,
                           ),
                         ),
                       ],

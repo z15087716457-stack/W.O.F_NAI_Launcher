@@ -18,6 +18,7 @@ typedef BoardAgentExecutor =
 class TextStoryGmTools {
   TextStoryGmTools({
     required this.storyId,
+    this.panelTurnActive,
     this.proposePicture,
     this.proposeEnding,
     this.gameAction,
@@ -1514,10 +1515,97 @@ class TextStoryGmTools {
     );
   }
 
+  final bool Function()? panelTurnActive;
+
+  Map<String, dynamic> _changePanel(
+    TextStory story,
+    Map<String, dynamic> args,
+  ) {
+    Never deny() => throw const NaiAgentToolError(
+      'invalid_args',
+      'Not an approved panel value for the active turn.',
+    );
+    final edit = args['panel'];
+    if (!story.stageRp ||
+        panelTurnActive?.call() != true ||
+        args.length != 1 ||
+        edit is! Map ||
+        edit.length != 3) {
+      deny();
+    }
+    final card = story.boardCards.where((v) => v.id == edit['id']).firstOrNull;
+    final key = edit['field'], v = edit['value'];
+    if (card == null ||
+        !card.pinToContext ||
+        key is! String ||
+        !card.rpFields.contains(key) ||
+        !card.editableRpFields.contains(key)) {
+      deny();
+    }
+    String shortText() {
+      if (v is! String || v.length > 1200) deny();
+      return v;
+    }
+
+    var updated = card.copyWith(updatedAt: DateTime.now());
+    switch (card.kind) {
+      case TextStoryBoardCardKind.text:
+        updated = updated.copyWith(text: shortText());
+      case TextStoryBoardCardKind.kv:
+        updated = updated.copyWith(
+          entries: {...card.entries, key: shortText()},
+        );
+      case TextStoryBoardCardKind.meters:
+        final meter = card.meters.where((m) => m.label == key).singleOrNull;
+        if (meter == null ||
+            v is! num ||
+            !v.isFinite ||
+            v < 0 ||
+            v > meter.max) {
+          deny();
+        }
+        updated = updated.copyWith(
+          meters: [
+            for (final m in card.meters)
+              m == meter ? m.copyWith(value: v.toDouble()) : m,
+          ],
+        );
+      case TextStoryBoardCardKind.list:
+      case TextStoryBoardCardKind.tags:
+        if (v is! List ||
+            v.length > 80 ||
+            v.any((e) => e is! String || e.length > 240)) {
+          deny();
+        }
+        final items = v.cast<String>().toSet().toList();
+        final done = {
+          for (final (i, name) in card.items.indexed)
+            if (i < card.checked.length && card.checked[i]) name,
+        };
+        updated = updated.copyWith(
+          items: items,
+          checked: items.map(done.contains).toList(),
+        );
+      case TextStoryBoardCardKind.scene:
+        final old = card.sceneState[key];
+        if (!(old is bool && v is bool ||
+            old is String && v is String && v.length <= 1200 ||
+            old is num && v is num && v.isFinite && v.abs() <= 1e9)) {
+          deny();
+        }
+        updated = updated.copyWith(sceneState: {...card.sceneState, key: v});
+      case TextStoryBoardCardKind.svg:
+        deny();
+    }
+    _upsertBoardCard(story.id, updated);
+    return naiAgentTextResult({'ok': true, 'id': card.id, 'field': key});
+  }
+
   Map<String, dynamic> _handleStoryStage(
     TextStory story,
     Map<String, dynamic> params,
   ) {
+    if (params.containsKey('panel')) return _changePanel(story, params);
     if (params['picture'] case final String subject) {
       if (params.length != 1) {
         throw const NaiAgentToolError(

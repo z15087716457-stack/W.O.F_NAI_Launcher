@@ -17,6 +17,7 @@ import 'package:nai_launcher/presentation/providers/gallery_trash_provider.dart'
 import 'package:nai_launcher/presentation/router/gallery_navigation_request.dart';
 import 'package:flutter/material.dart';
 import 'package:nai_launcher/presentation/widgets/common/text_editing_shortcuts.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:nai_launcher/presentation/providers/bulk_operation_provider.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -609,20 +610,20 @@ void main() {
       );
       await tester.tap(_cardFor(record), buttons: kSecondaryMouseButton);
       await _settle(tester);
-      final prompt = tester.widget<MenuItemButton>(
+      final prompt = tester.widget<UiPressable>(
         find.ancestor(
           of: find.text('Copy Prompt'),
-          matching: find.byType(MenuItemButton),
+          matching: find.byType(UiPressable),
         ),
       );
-      expect(prompt.onPressed, isNotNull);
-      final button = tester.widget<MenuItemButton>(
+      expect(prompt.onTap, isNotNull);
+      final button = tester.widget<UiPressable>(
         find.ancestor(
           of: find.text('Copy image'),
-          matching: find.byType(MenuItemButton),
+          matching: find.byType(UiPressable),
         ),
       );
-      button.onPressed!();
+      button.onTap!();
       await tester.pump();
       for (var i = 0; i < 10 && copies.isEmpty; i++) {
         await tester.runAsync(
@@ -1016,7 +1017,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('存入积木'), findsOneWidget);
       expect(find.byIcon(StudioIcons.promptBlockPalette), findsOneWidget);
-      expect(tester.getSize(find.byType(MenuItemButton)).width, lessThan(190));
+      expect(
+        tester
+            .getSize(
+              find.descendant(
+                of: find.byKey(const Key('image-action-menu')),
+                matching: find.byType(UiPressable),
+              ),
+            )
+            .width,
+        lessThan(190),
+      );
       await _capture(tester, 'feedback-gallery-store');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
