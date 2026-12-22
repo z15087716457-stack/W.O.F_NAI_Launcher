@@ -80,6 +80,8 @@ class TextStudioStorageService {
 
   final Future<Directory> Function()? _rootDirProvider;
   Future<void> _writeQueue = Future.value();
+  final _writeRevisions = <String, int>{};
+  final _beforeReadFailure = <String, String>{};
   final Map<String, String> _knownJsonHashes = {};
   Set<String> _unreadable = {};
   final _failedWrites = <String, ({Object Function() encode, String base})>{};
@@ -159,7 +161,8 @@ class TextStudioStorageService {
     final root = await _resolveDir();
     final backup = await root.createTemp('recovery-');
     for (final name in files) {
-      await File(p.join(root.path, name)).copy(p.join(backup.path, name));
+      final file = File(p.join(root.path, name));
+      if (await file.exists()) await file.copy(p.join(backup.path, name));
     }
     return backup;
   }
@@ -179,28 +182,15 @@ class TextStudioStorageService {
     await flush();
   }
 
-  Future<void> _enqueueWrite(String name, Object Function() encode) {
+  Future<void> _queueWrite(Future<void> Function() write) {
     _pending++;
     _publishStatus();
-    final next = _writeQueue.then((_) async {
-      if (_unreadable.contains(name)) {
-        throw FileSystemException('Cannot overwrite an unreadable store', name);
-      }
-      await _writeJsonAtomic(name, encode());
-    });
+    final next = _writeQueue.then((_) => write());
     _writeQueue = next
         .then<void>(
-          (_) {
-            _failedWrites.remove(name);
-          },
+          (_) {},
           onError: (Object error, StackTrace stack) {
-            if (!_unreadable.contains(name)) {
-              _failedWrites[name] = (
-                encode: encode,
-                base: _knownJsonHashes[name] ?? '',
-              );
-            }
-            AppLogger.e('TextStudio storage write error: $name', error, stack);
+            AppLogger.e('TextStudio storage write error', error, stack);
           },
         )
         .whenComplete(() {
@@ -208,6 +198,32 @@ class TextStudioStorageService {
           _publishStatus();
         });
     return next;
+  }
+
+  Future<void> _enqueueWrite(String name, Object Function() encode) {
+    _writeRevisions[name] = (_writeRevisions[name] ?? 0) + 1;
+    return _queueWrite(() async {
+      final dirty = _failedWrites[name];
+      if (_unreadable.contains(name)) {
+        final base = dirty?.base ?? _beforeReadFailure[name];
+        if (base != null) {
+          _failedWrites[name] = (encode: encode, base: base);
+        }
+        throw FileSystemException('Cannot overwrite an unreadable store', name);
+      }
+      final base = dirty?.base ?? _knownJsonHashes[name] ?? '';
+      try {
+        if (dirty != null &&
+            await _hashFileIfPresent(await _file(name)) != base) {
+          throw FileSystemException('File changed since failed save', name);
+        }
+        await _writeJsonAtomic(name, encode());
+        _failedWrites.remove(name);
+      } catch (_) {
+        _failedWrites[name] = (encode: encode, base: base);
+        rethrow;
+      }
+    });
   }
 
   Future<void> _writeJsonAtomic(String fileName, Object data) async {
@@ -792,6 +808,9 @@ class TextStudioStorageService {
     final failedStores = <String>{};
     final failedFiles = <String>{};
     final missing = <String>{};
+    final revisions = Map.of(_writeRevisions);
+    final hashes = <String, String>{};
+    final slots = <String, String>{};
 
     Future<T> load<T>(
       String name,
@@ -800,16 +819,22 @@ class TextStudioStorageService {
       String? store,
     }) async {
       final fileName = '$name.json';
+      slots[fileName] = store ?? name;
       final file = File(p.join(dir.path, fileName));
       try {
         if (!await file.exists()) {
-          _knownJsonHashes[fileName] = '';
+          hashes[fileName] = '';
           missing.add(name);
-          if (name != 'stories' || allowSeedStarterStories) return fallback;
+          // A previously loaded store may be between two external renames.
+          final expected =
+              name == 'stories' ||
+              (_knownJsonHashes[fileName] ?? '').isNotEmpty ||
+              _unreadable.contains(fileName);
+          if (allowSeedStarterStories || !expected) return fallback;
         } else {
           // 记录实际读到的字节，包括损坏的版本。恢复为上次好稿也能触发重载。
           final bytes = await file.readAsBytes();
-          _knownJsonHashes[fileName] = sha256.convert(bytes).toString();
+          hashes[fileName] = sha256.convert(bytes).toString();
           return decode(jsonDecode(utf8.decode(bytes)));
         }
       } catch (e, stack) {
@@ -935,6 +960,25 @@ class TextStudioStorageService {
       store: 'macros',
     );
 
+    // Never replace an unsaved edit with an older, readable disk snapshot.
+    for (final entry in slots.entries) {
+      final name = entry.key;
+      if (_writeRevisions[name] != revisions[name]) {
+        failedStores.add(entry.value);
+        failedFiles.remove(name);
+        if (_unreadable.contains(name)) failedFiles.add(name);
+        continue;
+      }
+      // A user can still edit the last good snapshot during a failed reload.
+      // Allow those writes to retry only against the exact original bytes.
+      if (!failedFiles.contains(name)) {
+        _beforeReadFailure.remove(name);
+      } else if (!allowSeedStarterStories && !_unreadable.contains(name)) {
+        _beforeReadFailure[name] = _knownJsonHashes[name] ?? '';
+      }
+      if (hashes.containsKey(name)) _knownJsonHashes[name] = hashes[name]!;
+      if (_failedWrites.containsKey(name)) failedStores.add(entry.value);
+    }
     _unreadable = failedFiles;
     _publishStatus();
     if (allowSeedStarterStories && missing.contains('scenarios')) {
@@ -972,7 +1016,7 @@ class TextStudioStorageService {
         ] else
           entry,
     ];
-    if (migratedLore) {
+    if (migratedLore && !failedStores.contains('lorebooks')) {
       await saveLorebooks(lorebooks);
     }
 
@@ -1009,19 +1053,110 @@ class TextStudioStorageService {
         : [for (final s in stories) s.id == previous.id ? previous : s];
     return _enqueueWrite(
       'stories.json',
-      () => {
+      () => _storiesJson(committed, lastActiveStoryId),
+    );
+  }
+
+  Map<String, dynamic> _storiesJson(List<TextStory> stories, String? active) =>
+      {
         'version': 2,
-        'lastActiveStoryId': lastActiveStoryId,
+        'lastActiveStoryId': active,
         'stories': [
-          for (final s in committed)
+          for (final s in stories)
             {
               ...s.toJson(),
               if (!s.timeline.isEmpty) 'worldline': s.timeline.toJson(),
             },
         ],
-      },
-    );
-  }
+      };
+
+  /// A failed open/delete must never be retried as independent file writes.
+  /// Stage every store first. Publish the index last, then allow media cleanup.
+  Future<void> commitStoryChange({
+    required List<TextStory> stories,
+    required String? active,
+    required bool Function() isCurrent,
+    List<TextLorebookEntry>? lore,
+    List<TextRegexRule>? rules,
+  }) => _queueWrite(() async {
+    final data = {
+      if (lore != null) 'lorebooks.json': lore.map((e) => e.toJson()).toList(),
+      if (rules != null)
+        'regex_rules.json': rules.map((e) => e.toJson()).toList(),
+      'stories.json': _storiesJson(stories, active),
+    };
+    final files = <String, File>{};
+    final previous = <String, Uint8List?>{};
+    final hashes = <String, String>{};
+    final installed = <String>[];
+    try {
+      for (final entry in data.entries) {
+        final name = entry.key;
+        if (_unreadable.contains(name) || _failedWrites.containsKey(name)) {
+          throw FileSystemException('Resolve pending saves first', name);
+        }
+        final file = await _file(name);
+        final bytes = utf8.encode(
+          const JsonEncoder.withIndent('  ').convert(entry.value),
+        );
+        final stage = File('${file.path}.tmp');
+        await stage.writeAsBytes(bytes, flush: true);
+        files[name] = file;
+        hashes[name] = sha256.convert(bytes).toString();
+      }
+      for (final entry in files.entries) {
+        final file = entry.value;
+        final old = await file.exists() ? await file.readAsBytes() : null;
+        final hash = old == null ? '' : sha256.convert(old).toString();
+        if ((_knownJsonHashes[entry.key] ?? '') != hash) {
+          throw FileSystemException('File changed on disk', file.path);
+        }
+        if (entry.key != 'stories.json') previous[entry.key] = old;
+      }
+      if (pendingWorldTurn != null || !isCurrent()) {
+        throw StateError('Story changed while preparing the save');
+      }
+      // No await between the state check and these same-directory renames.
+      for (final entry in files.entries) {
+        final path = entry.value.path;
+        File('$path.tmp').renameSync(path);
+        installed.add(entry.key);
+      }
+      _knownJsonHashes.addAll(hashes);
+      for (final name in files.keys) {
+        _writeRevisions[name] = (_writeRevisions[name] ?? 0) + 1;
+      }
+    } catch (_) {
+      for (final name in installed.reversed) {
+        final file = files[name]!;
+        final old = previous[name];
+        try {
+          if (old == null) {
+            file.deleteSync();
+          } else {
+            File('${file.path}.tmp')
+              ..writeAsBytesSync(old, flush: true)
+              ..renameSync(file.path);
+          }
+        } on FileSystemException catch (error, stack) {
+          _unreadable.add(name);
+          AppLogger.e('Failed to restore $name', error, stack);
+        }
+      }
+      rethrow;
+    } finally {
+      for (final entry in files.entries) {
+        if (installed.contains(entry.key)) continue;
+        final tmp = File('${entry.value.path}.tmp');
+        try {
+          if (tmp.existsSync()) tmp.deleteSync();
+        } on FileSystemException catch (error, stack) {
+          AppLogger.w('Cannot clean up staged store: $error', 'TEXT_STUDIO');
+          AppLogger.d('$stack');
+        }
+      }
+    }
+  });
 
   Future<void> saveFolders(List<TextStoryFolder> folders) => _enqueueWrite(
     'story_folders.json',

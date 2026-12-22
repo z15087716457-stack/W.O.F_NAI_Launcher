@@ -12,43 +12,13 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/release_notes.dart';
 import '../../../data/models/version/version_info.dart';
 import '../../providers/update_provider.dart';
-import '../../providers/image_generation_provider.dart';
-import '../../providers/style_explore/explore_run_runner.dart';
-import '../../providers/nav_activity_provider.dart';
-import '../../providers/nai_agent/nai_agent_workspace_provider.dart';
+import '../../providers/update_task_busy_provider.dart';
 import '../../ui/kit/ui_colors.dart';
 import '../../ui/kit/ui_studio_dialog.dart';
 import '../../ui/kit/ui_text.dart';
 import 'app_toast.dart';
 
-/// 安装前等待生成、探索、放大／批量任务及所有已创建的 Agent 会话。
-/// 关闭的 Agent 不因打开更新详情而初始化。
-final updateTaskBusyProvider = Provider.autoDispose<bool>((ref) {
-  final generation = ref.watch(
-    imageGenerationNotifierProvider.select((s) => s.isGenerating),
-  );
-  final explore = ref.watch(
-    exploreRunRunnerProvider.select((s) => s.isRunning),
-  );
-  final background = ref.watch(
-    navActivityProvider.select((s) => s.tasks.any((task) => !task.finished)),
-  );
-  final agent =
-      ref.exists(naiAgentControllerProvider) &&
-      ref.watch(
-        naiAgentControllerProvider.select(
-          (c) => c.heldRuntimes.any(
-            (r) =>
-                r.running ||
-                r.starting ||
-                r.waitingForSlot ||
-                r.compacting ||
-                r.pendingSends > 0,
-          ),
-        ),
-      );
-  return generation || explore || background || agent;
-});
+export '../../providers/update_task_busy_provider.dart';
 
 /// Release notes and update actions share one dialog throughout the download.
 class UpdateCheckDialog extends ConsumerWidget {

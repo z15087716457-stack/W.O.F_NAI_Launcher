@@ -1,4 +1,6 @@
 import '../../helpers/grouped_canvas_batches.dart';
+import 'package:nai_launcher/core/utils/inpaint_focus_region.dart';
+import 'package:nai_launcher/presentation/providers/cost_estimate_provider.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -161,6 +163,92 @@ void main() {
       container.dispose();
       await Hive.box(StorageKeys.settingsBox).clear();
     });
+
+    for (final (mode, expected, quote) in [
+      ('regular', 6, 60),
+      ('focus', 4, 90),
+      ('max', 1, 45),
+    ]) {
+      test(
+        '$mode uses the quoted batch size for generation and retry',
+        () async {
+          final api = MockNAIImageGenerationApiService();
+          final captured = <ImageParams>[];
+          final progress = <int>[];
+          when(() => api.cancelGeneration()).thenReturn(null);
+          when(() => api.generateImageStream(any())).thenAnswer((invocation) {
+            captured.add(invocation.positionalArguments.single as ImageParams);
+            progress.add(
+              container.read(imageGenerationNotifierProvider).totalImages,
+            );
+            return const Stream<ImageStreamChunk>.empty();
+          });
+          final rolls = _RecordingRollCoordinator();
+          when(() => rolls.rollAllLanesAndSync()).thenAnswer((_) => {});
+          container.dispose();
+          container = ProviderContainer(
+            overrides: [
+              groupedCanvasBatchesOverride,
+              naiImageGenerationApiServiceProvider.overrideWithValue(api),
+              subscriptionNotifierProvider.overrideWith(
+                TestSubscriptionNotifier.new,
+              ),
+              pillRollCoordinatorProvider.overrideWithValue(rolls),
+            ],
+          );
+          await container
+              .read(imageSaveSettingsNotifierProvider.notifier)
+              .setAutoSave(false);
+          await container
+              .read(notificationSettingsNotifierProvider.notifier)
+              .setSoundEnabled(false);
+          final editor = container.read(
+            generationParamsNotifierProvider.notifier,
+          );
+          editor.updateModel(ImageModels.animeDiffusionV5Full);
+          editor.updatePromptImmediately('synthetic-test');
+          final wf = container.read(imageWorkflowControllerProvider.notifier);
+          final size = (mode == 'max' ? 1024 : 640);
+          editor.updateSize(size, size);
+          final png = Uint8List.fromList(
+            img.encodePng(img.Image(width: size, height: size)),
+          );
+          if (mode == 'focus') {
+            wf.applyInpaintEditorResult(
+              sourceImage: png,
+              sourceWidth: size,
+              sourceHeight: size,
+              sourceIsOutpaint: false,
+              maskImage: png,
+              focusRegion: const InpaintFocusRegion(
+                x: 0,
+                y: 0,
+                width: 512,
+                height: 512,
+                context: 32,
+              ),
+            );
+          }
+          if (mode == 'max') {
+            wf.openTemporaryTool(png, ImageWorkflowMode.enhance);
+            wf.setEnhanceMaxUpscale(true);
+          }
+          final gen = container.read(imageGenerationNotifierProvider.notifier);
+          final requested = mode == 'max' ? 4 : 6;
+          container.read(imagesPerRequestProvider.notifier).set(requested);
+          final params = container.read(generationRequestParamsProvider);
+          expect(container.read(estimatedCostProvider), quote);
+          await gen.generate(params, imagesPerRequestOverride: requested);
+          expect(captured.single.nSamples, expected);
+          expect(gen.lastRequest?.count, expected);
+          expect(progress.single, expected);
+          container.read(imagesPerRequestProvider.notifier).set(2);
+          await gen.retry(gen.lastRequest!);
+          expect(captured.map((p) => p.nSamples), [expected, expected]);
+          expect(progress, [expected, expected]);
+        },
+      );
+    }
 
     test(
       'late Vibe encoding belongs to the submitted reference, not its replacement',

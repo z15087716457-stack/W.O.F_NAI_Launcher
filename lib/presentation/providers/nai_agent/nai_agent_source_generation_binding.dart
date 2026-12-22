@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/nai_agent/agent_tool.dart';
+import '../../../core/services/anlas_calculator.dart';
 import '../../../core/nai_agent/generation_snapshot.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/nai_agent/studio_tools.dart';
@@ -217,13 +218,14 @@ class NaiAgentSourceGenerationBinding {
       'sampler': image.sampler,
       'seed': image.seed,
     });
+    final batchSize = request.operation == 'variations'
+        ? AnlasCalculator.batchSizeFor(image, OfficialImageVariations.count)
+        : 1;
     final billing = readBridgeBilling(
       ref,
       image,
       batchCount: 1,
-      batchSize: request.operation == 'variations'
-          ? OfficialImageVariations.count
-          : 1,
+      batchSize: batchSize,
     );
     final auth = ref.read(authNotifierProvider);
     final balance = billing['balance_anlas'] as int?;
@@ -243,9 +245,7 @@ class NaiAgentSourceGenerationBinding {
       raw: image,
       effective: image,
       draftVersion: request.id,
-      batchSize: request.operation == 'variations'
-          ? OfficialImageVariations.count
-          : 1,
+      batchSize: batchSize,
       billing: billing,
       accountId: auth.accountId,
       accountName: auth.displayName ?? '',

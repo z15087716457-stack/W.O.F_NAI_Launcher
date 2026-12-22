@@ -679,6 +679,9 @@ final _generationImageViewProvider = Provider.autoDispose<GenImageData>((ref) {
   return generationImageView(
     ref.read(generationParamsNotifierProvider),
     imagesPerRequest: count,
+    requestLimit: ref.watch(
+      generationRequestParamsProvider.select(AnlasCalculator.maxImagesFor),
+    ),
   );
 });
 
@@ -756,14 +759,10 @@ final _generationGenerateViewProvider = Provider.autoDispose
       final promptEmpty = ref.watch(
         generationRequestParamsProvider.select((r) => r.prompt.trim().isEmpty),
       );
-      final size = ref.watch(
-        generationParamsNotifierProvider.select((p) => (p.width, p.height)),
+      final limit = ref.watch(
+        generationRequestParamsProvider.select(AnlasCalculator.maxImagesFor),
       );
-      final rawCount = ref.watch(imagesPerRequestProvider);
-      final count = rawCount.clamp(
-        1,
-        AnlasCalculator.maxImagesPerRequest(size.$1, size.$2),
-      );
+      final count = ref.watch(imagesPerRequestProvider).clamp(1, limit);
       final cost = ref.watch(estimatedCostProvider);
       final isThirdParty = ref.watch(
         naiApiEndpointServiceProvider.select((s) => s.current.isThirdParty),

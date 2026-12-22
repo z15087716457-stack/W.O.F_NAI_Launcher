@@ -67,10 +67,7 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
       );
     }
     const requests = 1;
-    final maxSize = AnlasCalculator.maxImagesPerRequest(
-      current.width,
-      current.height,
-    );
+    final maxSize = AnlasCalculator.maxImagesFor(current);
     if (params['images_per_request'] is int &&
         (params['images_per_request'] as int) > maxSize) {
       throw NaiAgentToolError(

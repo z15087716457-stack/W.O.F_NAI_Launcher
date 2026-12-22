@@ -1,14 +1,26 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
+import 'package:nai_launcher/presentation/providers/rag_provider.dart';
+import 'package:nai_launcher/presentation/wiring/settings/settings_system.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/nai_text_agent_provider.dart';
+import 'package:nai_launcher/presentation/wiring/nai_agent/game_designer_wiring.dart';
+import 'package:nai_launcher/presentation/wiring/nai_agent/rp_designer_wiring.dart';
 import 'package:nai_launcher/presentation/providers/nav_activity_provider.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_controller.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_provider.dart';
 import 'package:nai_launcher/presentation/providers/style_explore/explore_run_runner.dart';
 import 'package:nai_launcher/presentation/widgets/common/update_check_dialog.dart';
+
+class _Rag extends RagController {
+  @override
+  RagStatus build() => const RagStatus();
+}
 
 class _Generation extends ImageGenerationNotifier {
   @override
@@ -50,10 +62,20 @@ class _Agent extends NaiAgentWorkspaceController {
 
 void main() {
   late ProviderContainer container;
+  var restarts = 0;
   setUp(() {
+    restarts = 0;
     container = ProviderContainer(
       overrides: [
+        ragControllerProvider.overrideWith(_Rag.new),
+        settingsRestartProvider.overrideWithValue(() async {
+          restarts++;
+        }),
         imageGenerationNotifierProvider.overrideWith(_Generation.new),
+        styleGenerationProvider.overrideWith(_Generation.new),
+        textAgentControllerProvider.overrideWith((ref) => _Agent()),
+        rpDesignerControllerProvider('rp').overrideWith((ref) => _Agent()),
+        gameDesignerControllerProvider('game').overrideWith((ref) => _Agent()),
         exploreRunRunnerProvider.overrideWith(_Explore.new),
         navActivityProvider.overrideWith(_Activity.new),
         naiAgentControllerProvider.overrideWith((ref) => _Agent()),
@@ -64,6 +86,82 @@ void main() {
   void observe() {
     container.listen(updateTaskBusyProvider, (_, __) {});
   }
+
+  test('late agents and both designers block until the last task stops', () {
+    observe();
+    final agents = [
+      naiAgentControllerProvider,
+      textAgentControllerProvider,
+      rpDesignerControllerProvider('rp'),
+      gameDesignerControllerProvider('game'),
+    ];
+    for (final provider in agents) {
+      expect(container.exists(provider), isFalse);
+    }
+    final running = <_Agent>[];
+    for (final provider in agents) {
+      final agent = container.read(provider) as _Agent;
+      running.add(agent);
+      final runtime = AgentChatRuntime(
+        AgentWorkspace(
+          id: 'w',
+          name: 'w',
+          directory: Directory('unused'),
+          createdAt: DateTime(2026),
+        ),
+        AgentChat(
+          id: 'chat',
+          workspaceId: 'w',
+          title: 'test',
+          createdAt: DateTime(2026),
+        ),
+        const AgentComposerState(),
+      );
+      agent.runtimes.add(runtime);
+      runtime.running = true;
+      agent.changed();
+      expect(container.read(updateTaskBusyProvider), isTrue);
+      runtime.running = false;
+      agent.changed();
+      expect(container.read(updateTaskBusyProvider), isFalse);
+    }
+    for (final agent in running) {
+      agent.runtimes.single.pendingSends = 1;
+      agent.changed();
+    }
+    for (final agent in running) {
+      expect(container.read(updateTaskBusyProvider), isTrue);
+      agent.runtimes.single.pendingSends = 0;
+      agent.changed();
+    }
+    expect(container.read(updateTaskBusyProvider), isFalse);
+  });
+
+  testWidgets('restart checks again after pending settings writes', (
+    tester,
+  ) async {
+    late SettingsSystemActions actions;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: Consumer(
+          builder: (context, ref, _) {
+            actions = SettingsSystemActions(context, ref);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    final style =
+        container.read(styleGenerationProvider.notifier) as _Generation;
+    final restart = actions.restart();
+    style.emit(true);
+    await expectLater(restart, throwsStateError);
+    expect(restarts, 0);
+    style.emit(false);
+    await actions.restart();
+    expect(restarts, 1);
+  });
 
   test('opening update protection never initializes a closed Agent', () {
     observe();
@@ -80,6 +178,12 @@ void main() {
       generation.emit(true);
       expect(container.read(updateTaskBusyProvider), isTrue);
       generation.emit(false);
+      expect(container.read(updateTaskBusyProvider), isFalse);
+      final style =
+          container.read(styleGenerationProvider.notifier) as _Generation;
+      style.emit(true);
+      expect(container.read(updateTaskBusyProvider), isTrue);
+      style.emit(false);
       expect(container.read(updateTaskBusyProvider), isFalse);
       final explore =
           container.read(exploreRunRunnerProvider.notifier) as _Explore;

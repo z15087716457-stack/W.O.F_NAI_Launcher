@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/services/anlas_calculator.dart';
-import '../../core/utils/max_enhance_utils.dart';
 import '../../data/models/image/image_params.dart';
 import '../../data/models/user/user_subscription.dart';
 import 'image_generation_provider.dart';
@@ -10,54 +9,6 @@ import 'generation/image_workflow_controller.dart';
 import 'subscription_provider.dart';
 
 part 'cost_estimate_provider.g.dart';
-
-class _GenerationCostInput {
-  const _GenerationCostInput({
-    required this.width,
-    required this.height,
-    required this.strength,
-  });
-
-  final int width;
-  final int height;
-  final double strength;
-}
-
-_GenerationCostInput _resolveGenerationCostInput(
-  ImageParams params,
-  ImageWorkflowState workflow,
-) {
-  final enhanceWidth = workflow.enhanceUsesGenerationSize
-      ? params.width
-      : workflow.sourceWidth;
-  final enhanceHeight = workflow.enhanceUsesGenerationSize
-      ? params.height
-      : workflow.sourceHeight;
-  // 增强 Max✨：请求宽高是源图尺寸，但服务端按端到端放大目标尺寸计费。
-  if (workflow.isEnhance &&
-      workflow.enhance.maxUpscale &&
-      MaxEnhanceMath.isEligible(params.model, enhanceWidth, enhanceHeight)) {
-    final target = MaxEnhanceMath.targetSize(
-      enhanceWidth ?? params.width,
-      enhanceHeight ?? params.height,
-    );
-    return _GenerationCostInput(
-      width: target.width,
-      height: target.height,
-      strength: params.strength,
-    );
-  }
-
-  return _GenerationCostInput(
-    width: params.effectiveInpaintRequestSize.width,
-    height: params.effectiveInpaintRequestSize.height,
-    strength: switch (params.action) {
-      ImageGenerationAction.img2img => params.strength,
-      ImageGenerationAction.infill => params.inpaintStrength,
-      ImageGenerationAction.generate => 1.0,
-    },
-  );
-}
 
 int _calculateEstimatedCost(
   Ref ref, {
@@ -112,14 +63,8 @@ int generationRequestCost(
     return 0;
   }
 
-  final requestInput = _resolveGenerationCostInput(params, workflow);
-  final effectiveBatchSize = batchSize.clamp(
-    1,
-    AnlasCalculator.maxImagesPerRequest(
-      requestInput.width,
-      requestInput.height,
-    ),
-  );
+  final requestInput = AnlasCalculator.billingSize(params);
+  final effectiveBatchSize = AnlasCalculator.batchSizeFor(params, batchSize);
   return AnlasCalculator.calculateRequestCost(
     width: requestInput.width,
     height: requestInput.height,
@@ -130,7 +75,11 @@ int generationRequestCost(
     smeaDyn: params.effectiveSmeaDyn,
     model: params.withCompatiblePreciseReferenceModel.model,
     subscriptionTier: subscriptionTier,
-    strength: requestInput.strength,
+    strength: switch (params.action) {
+      ImageGenerationAction.img2img => params.strength,
+      ImageGenerationAction.infill => params.inpaintStrength,
+      ImageGenerationAction.generate => 1.0,
+    },
     extraPerSampleCost:
         AnlasCalculator.resolvePreciseReferenceExtraCost(params) +
         AnlasCalculator.resolveVibeReferenceExtraCost(params),

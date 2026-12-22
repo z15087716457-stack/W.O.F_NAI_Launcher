@@ -202,6 +202,42 @@ void main() {
       expect(custom.ending.containsKey('id'), false);
     },
   );
+  group('clock consistency', () {
+    RpRun start() => RpRun.start(
+      {
+        'start': 1430,
+        'clock': 'action',
+        'schedule': [
+          {
+            'id': 'leave',
+            'at': 1435,
+            'actor': 'Ada',
+            'location': 'station',
+            'prompt': 'left',
+          },
+          {
+            'id': 'arrive',
+            'at': 5,
+            'actor': 'Ada',
+            'location': 'harbor',
+            'prompt': 'arrived',
+          },
+        ],
+      },
+      [],
+      null,
+    );
+    test('one interval across midnight vs split steps', () {
+      final once = start().advance(20, tick: false);
+      final split = start().advance(10, tick: false).advance(10, tick: false);
+      expect(once.minutes, split.minutes);
+      expect(split.data['locations']['Ada'], 'harbor');
+      expect(once.data['locations'], split.data['locations']);
+      expect(once.data['notices'], ['left', 'arrived']);
+      expect(once.data['notices'], split.data['notices']);
+      expect(once.advance(0).data['notices'], isEmpty);
+    });
+  });
   test('off-stage schedules honor time, location, witnesses and cooldown', () {
     final run = RpRun.start(
       {

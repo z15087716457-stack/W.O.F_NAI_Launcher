@@ -33,6 +33,7 @@ import '../../data/models/image/image_params.dart';
 import '../../data/models/image/image_stream_chunk.dart';
 import '../../data/repositories/gallery_folder_repository.dart';
 import '../../data/services/statistics_cache_service.dart';
+import '../utils/official_image_variations.dart';
 import 'alias_resolver_service.dart';
 import 'character_prompt_provider.dart';
 import '../../data/providers/auth_provider.dart';
@@ -747,7 +748,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   }) => _withPostBillingRefresh(
     () => _generate(
       params.copyWith(nSamples: 1),
-      imagesPerRequestOverride: 3,
+      imagesPerRequestOverride: OfficialImageVariations.count,
       operation: ImageOperation.variations,
       variationOriginal: original,
     ),
@@ -762,7 +763,9 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   }) => _withPostBillingRefresh(
     () => _generate(
       params.copyWith(nSamples: 1),
-      imagesPerRequestOverride: operation == ImageOperation.variations ? 3 : 1,
+      imagesPerRequestOverride: operation == ImageOperation.variations
+          ? OfficialImageVariations.count
+          : 1,
       operation: operation,
       variationOriginal: operation == ImageOperation.variations
           ? original
@@ -978,11 +981,10 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
 
     final configuredBatchSize =
         imagesPerRequestOverride ?? ref.read(imagesPerRequestProvider) ?? 1;
-    final maxBatchSize = AnlasCalculator.maxImagesPerRequest(
-      effectiveParams.width,
-      effectiveParams.height,
+    final batchSize = AnlasCalculator.batchSizeFor(
+      effectiveParams,
+      configuredBatchSize,
     );
-    final batchSize = configuredBatchSize.clamp(1, maxBatchSize).toInt();
     _lastRequest = GenerationRetryRequest(
       params: effectiveParams,
       count: batchSize,

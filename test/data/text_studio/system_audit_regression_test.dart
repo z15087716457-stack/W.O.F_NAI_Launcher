@@ -89,7 +89,7 @@ void main() {
         throwsStateError,
       );
       expect(await cold.importStoryBundleJson('{}'), isNull);
-      cold.deleteStory('old');
+      await cold.deleteStory('old');
       await storage.flush();
       expect(await file.readAsString(), damaged);
       await file.writeAsString(original);
@@ -503,7 +503,7 @@ void main() {
 
     test(
       'cascade deletes clean linkedPersonaIds, attachedGroupExclusions, story regexRules, and invalid OOC composerMode',
-      () {
+      () async {
         final persona = controller.createPersona(name: '林夜');
         final group = controller.addLorebookGroup(name: '测试设定包');
         controller.toggleWorldGroupPersona(group.id, persona.id);
@@ -569,7 +569,7 @@ void main() {
         );
 
         // deleteStory deletes story-scoped regex rules and resets invalid OOC mode when falling back to official story
-        controller.deleteStory(tp.id);
+        await controller.deleteStory(tp.id);
         expect(
           controller.state.regexRules.any((r) => r.id == 'rx_story_only'),
           isFalse,

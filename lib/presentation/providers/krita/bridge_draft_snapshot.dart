@@ -8,7 +8,6 @@ import '../../../core/krita/bridge_draft_guard.dart';
 import '../../../core/services/anlas_calculator.dart';
 import '../../../core/storage/generation_draft_backup.dart';
 import '../../../core/utils/pill_document_editor.dart';
-import '../../../core/utils/max_enhance_utils.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/models/prompt_block/pill_document.dart';
 import '../../../data/models/user/user_subscription.dart';
@@ -268,10 +267,7 @@ Map<String, dynamic> readBridgeBilling(
       : null;
   final subscription =
       loaded ?? (raw == null ? null : UserSubscription.fromJson(raw));
-  final requestSize =
-      p.upscaledEnhance && MaxEnhanceMath.isEligible(p.model, p.width, p.height)
-      ? MaxEnhanceMath.targetSize(p.width, p.height)
-      : p.effectiveInpaintRequestSize;
+  final requestSize = AnlasCalculator.billingSize(p);
   int estimate(int count, {required int encoding}) =>
       AnlasCalculator.calculateRequestCost(
         width: requestSize.width,

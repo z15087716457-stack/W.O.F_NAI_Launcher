@@ -201,7 +201,8 @@ class GenerationBackend {
       final version = ref.read(bridgeDraftVersionProvider);
       final workflow = ref.read(imageWorkflowControllerProvider);
       final auth = ref.read(authNotifierProvider);
-      final count = ref.read(imagesPerRequestProvider);
+      final requested = ref.read(imagesPerRequestProvider);
+      final count = AnlasCalculator.batchSizeFor(request, requested);
       int quote() => generationRequestCost(
         request,
         workflow,
@@ -223,7 +224,7 @@ class GenerationBackend {
           identical(workflow, ref.read(imageWorkflowControllerProvider)) &&
           auth.accountId == ref.read(authNotifierProvider).accountId &&
           auth.status == ref.read(authNotifierProvider).status &&
-          count == ref.read(imagesPerRequestProvider) &&
+          requested == ref.read(imagesPerRequestProvider) &&
           cost == quote();
       if (!await confirm(cost) ||
           cost == AnlasCalculator.invalidCost ||

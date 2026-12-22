@@ -11,6 +11,7 @@ import 'package:nai_launcher/core/services/update_installer_service.dart';
 import 'package:nai_launcher/data/models/version/release_asset_info.dart';
 import 'package:nai_launcher/data/models/version/version_info.dart';
 import 'package:nai_launcher/presentation/providers/update_provider.dart';
+import 'package:nai_launcher/presentation/providers/update_task_busy_provider.dart';
 
 import '../../helpers/app_logger_test_isolation.dart';
 
@@ -68,6 +69,7 @@ void main() {
   late Completer<void> manualStarted;
   late List<Future<void>> tasks;
   var disposed = false;
+  final busy = StateProvider<bool>((_) => false);
   var automaticCalls = 0;
   var manualCalls = 0;
   setUp(() async {
@@ -106,6 +108,7 @@ void main() {
     });
     container = ProviderContainer(
       overrides: [
+        updateTaskBusyProvider.overrideWith((ref) => ref.watch(busy)),
         updateCheckServiceProvider.overrideWithValue(check),
         updateInstallerServiceProvider.overrideWithValue(
           installer = _Installer(downloaded),
@@ -142,6 +145,11 @@ void main() {
       await Future.wait([notifier.downloadUpdate(), notifier.downloadUpdate()]);
       expect(installer.downloads, 1);
       expect(current().status, UpdateStatus.downloaded);
+      container.read(busy.notifier).state = true;
+      await notifier.installDownloadedUpdate();
+      expect(installer.installs, 0);
+      expect(current().status, UpdateStatus.downloaded);
+      container.read(busy.notifier).state = false;
       await Future.wait([
         notifier.installAndRestart(),
         notifier.installAndRestart(),

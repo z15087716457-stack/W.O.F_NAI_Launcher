@@ -11,6 +11,7 @@ import '../../data/models/character/character_prompt.dart';
 import '../../data/models/image/image_params.dart' show ImageParamsExtension;
 import '../providers/character_position_canvas_provider.dart';
 import '../providers/character_prompt_provider.dart';
+import '../providers/generation/image_workflow_controller.dart';
 import '../providers/image_generation_provider.dart';
 import '../providers/layout_state_provider.dart';
 import '../providers/prompt_block_library_provider.dart';
@@ -96,16 +97,19 @@ class GenerationSettings {
     final w = aligned(width);
     final h = aligned(height);
     _params.updateSize(w, h);
-    final maxCount = AnlasCalculator.maxImagesPerRequest(w, h);
+    final maxCount = AnlasCalculator.maxImagesFor(
+      ref.read(generationRequestParamsProvider),
+    );
     final currentCount = ref.read(imagesPerRequestProvider);
     if (currentCount > maxCount) {
       ref.read(imagesPerRequestProvider.notifier).set(maxCount);
     }
   });
   Future<void> count(int value) => _editDraft(() {
-    final p = ref.read(generationParamsNotifierProvider);
-    final maxCount = AnlasCalculator.maxImagesPerRequest(p.width, p.height);
-    ref.read(imagesPerRequestProvider.notifier).set(value.clamp(1, maxCount));
+    final request = ref.read(generationRequestParamsProvider);
+    ref
+        .read(imagesPerRequestProvider.notifier)
+        .set(AnlasCalculator.batchSizeFor(request, value));
   });
   Future<void> repeat(int value) => _editDraft(() {
     // 禁用重复请求循环，固定单次请求。

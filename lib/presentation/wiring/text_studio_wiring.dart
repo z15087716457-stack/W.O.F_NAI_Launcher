@@ -1156,7 +1156,11 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                   );
                   openStoryWorkbench(ref, created.engine, created.mode);
                 },
-                onDeleteStory: controller.deleteStory,
+                onDeleteStory: (id) async {
+                  if (!await controller.deleteStory(id) && mounted) {
+                    _showSnack(messages.textStudio_writeFailed);
+                  }
+                },
                 onRenameStory: controller.renameActiveStory,
                 onUpdateSubtitle: controller.updateActiveStorySubtitle,
                 onToggleStoryMode: controller.toggleActiveStoryMode,

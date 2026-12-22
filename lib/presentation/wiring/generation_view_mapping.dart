@@ -118,11 +118,9 @@ GenParamsData generationParamsView(ImageParams params, {int? lastSeed}) {
 GenImageData generationImageView(
   ImageParams params, {
   required int imagesPerRequest,
+  int? requestLimit,
 }) {
-  final maxCount = AnlasCalculator.maxImagesPerRequest(
-    params.width,
-    params.height,
-  );
+  final maxCount = requestLimit ?? AnlasCalculator.maxImagesFor(params);
   return GenImageData(
     width: params.width,
     height: params.height,

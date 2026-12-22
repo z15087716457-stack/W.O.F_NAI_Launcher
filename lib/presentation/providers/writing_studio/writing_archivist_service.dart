@@ -250,8 +250,14 @@ $writingToolInstruction''';
         };
       case 'novel_index_patch':
         final path = (params['path'] as String?)?.trim() ?? '';
-        final start = (params['start_line'] as num?)?.toInt() ?? 1;
-        final end = (params['end_line'] as num?)?.toInt() ?? start;
+        final start = params['start_line'];
+        final end = params['end_line'];
+        if (start is! int || end is! int) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'start_line and end_line must both be integers.',
+          );
+        }
         final replacement = (params['replacement'] as String?) ?? '';
         final snap = await _storage.inspectWorkspace(project, world: world);
         // 先物理校验路径为允许写入的索引文件（正文严格只读）

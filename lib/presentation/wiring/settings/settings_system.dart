@@ -10,7 +10,6 @@ import '../../../core/services/desktop_app_shutdown_service.dart';
 import '../../../core/services/update_check_service.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/release_notes.dart';
-import '../../providers/image_generation_provider.dart';
 import '../../providers/rag_provider.dart';
 import '../../providers/update_provider.dart';
 import '../../ui/settings/settings_contract.dart';
@@ -136,12 +135,16 @@ class SettingsSystemActions {
         'https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/releases',
   );
   Future<void> restart() async {
-    if (ref.read(imageGenerationNotifierProvider).isGenerating ||
-        ref.read(updateTaskBusyProvider) ||
-        ref.read(ragControllerProvider).anyBusy) {
-      throw StateError('A task is running');
+    void checkIdle() {
+      if (ref.read(updateTaskBusyProvider) ||
+          ref.read(ragControllerProvider).anyBusy) {
+        throw StateError('A task is running');
+      }
     }
+
+    checkIdle();
     await ref.read(settingsEditsProvider.notifier).settled;
+    checkIdle();
     await ref.read(settingsRestartProvider)();
   }
 

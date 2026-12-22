@@ -692,6 +692,33 @@ void main() {
     expect(patch['status'], 'written');
     expect(patch['note_over_limit'], true);
     expect(patch['chars'], 15004);
+    final before = await service.readTextFile(a, snap.noteTarget);
+    for (final (start, end) in [
+      (4, 4),
+      (3, 2),
+      (90, 100),
+      (0, 1),
+      (2, 4),
+      (1.5, 2),
+      (1, null),
+    ]) {
+      await expectLater(
+        tool('novel_edit_lines', {
+          'path': snap.noteTarget,
+          'start_line': start,
+          'end_line': end,
+          'replacement': 'EDIT',
+        }),
+        throwsA(
+          isA<NaiAgentToolError>().having(
+            (e) => e.code,
+            'code',
+            'invalid_args',
+          ),
+        ),
+      );
+      expect(await service.readTextFile(a, snap.noteTarget), before);
+    }
     expect(jsonEncode(patch), isNot(contains('甲')));
     final check = await tool('novel_check', {});
     expect(check['ok'], isTrue);

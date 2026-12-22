@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
@@ -487,6 +488,28 @@ void main() {
     expect(zero.quota.anlas, 0);
     expect(zero.generate.insufficient, isFalse);
     expect(zero.generate.cost, 12);
+  });
+
+  test('Max enhancement constrains both the picker and the generate button', () {
+    final params = container.read(generationParamsNotifierProvider.notifier);
+    params.updateModel(ImageModels.animeDiffusionV5Full);
+    params.updateSize(1024, 1024);
+    container.read(imagesPerRequestProvider.notifier).set(4);
+    final workflow = container.read(imageWorkflowControllerProvider.notifier);
+    workflow.openTemporaryTool(
+      img.encodePng(img.Image(width: 1024, height: 1024)),
+      ImageWorkflowMode.enhance,
+    );
+    workflow.setEnhanceMaxUpscale(true);
+    final max = container.read(provider);
+    expect(max.image.count, 1);
+    expect(max.image.maxCount, 1);
+    expect(max.generate.total, 1);
+    workflow.setEnhanceMaxUpscale(false);
+    final normal = container.read(provider);
+    expect(normal.image.count, 4);
+    expect(normal.image.maxCount, 4);
+    expect(normal.generate.total, 4);
   });
 
   test('整页绑定真实 provider 值而非假数据默认值', () {

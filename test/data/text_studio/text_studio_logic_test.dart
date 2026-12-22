@@ -1725,7 +1725,7 @@ void main() {
       );
 
       // 删除故事 B：级联删除故事 B 专属词条，保留共享组与故事 A 的词条
-      controller.deleteStory(storyB.id);
+      await controller.deleteStory(storyB.id);
       final remainingNames = controller.state.lorebooks
           .map((e) => e.name)
           .toList();

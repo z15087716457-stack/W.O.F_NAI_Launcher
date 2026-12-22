@@ -877,6 +877,15 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     if (mounted) _syncSoundscapeForActiveStory(forceRestore: true);
   }
 
+  bool _storyChangeCurrent(TextStudioState before) =>
+      mounted &&
+      identical(state.stories, before.stories) &&
+      identical(state.lorebooks, before.lorebooks) &&
+      identical(state.regexRules, before.regexRules) &&
+      state.activeStoryId == before.activeStoryId &&
+      state.generating == before.generating &&
+      state.compacting == before.compacting;
+
   Future<void> installRpSession(
     TextStory story,
     List<TextLorebookEntry> lore,
@@ -889,12 +898,21 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         lore.any((e) => e.storyId != story.id)) {
       throw StateError(currentL10n.wlWorldlineBusy);
     }
+    final before = state;
+    final entries = [...before.lorebooks, ...lore];
+    final stories = [story, ...before.stories];
+    await _storage.commitStoryChange(
+      stories: stories,
+      active: story.id,
+      lore: lore.isEmpty ? null : entries,
+      isCurrent: () => _storyChangeCurrent(before),
+    );
+    if (!mounted) return;
     _freeOpening = null;
     _cancelSuggestionsRefresh();
     _lastFailedRequest = null;
-    final entries = [...state.lorebooks, ...lore];
     state = state.copyWith(
-      stories: [story, ...state.stories],
+      stories: stories,
       activeStoryId: story.id,
       lorebooks: entries,
       composerMode: TextComposerMode.doAction,
@@ -903,14 +921,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       clearError: true,
       clearGenerationError: true,
     );
-    if (lore.isNotEmpty) await _storage.saveLorebooks(entries);
-    await _storage.saveStories(state.stories, lastActiveStoryId: story.id);
     if (mounted && state.activeStoryId == story.id) {
       armRpOpening(story);
       _syncSoundscapeForActiveStory(forceRestore: true);
-    }
-    if (_storage.saveStatus.value.failed.isNotEmpty) {
-      throw StateError(_storage.saveStatus.value.failed);
     }
   }
 
@@ -975,16 +988,13 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     return created;
   }
 
-  void deleteStory(String storyId) {
-    if (!state.stories.any((story) => story.id == storyId)) return;
+  Future<bool> deleteStory(String storyId) async {
+    if (!state.stories.any((story) => story.id == storyId)) return false;
     if (state.generating && state.activeStoryId == storyId) {
       stopGeneration();
     }
     final wasActive = state.activeStoryId == storyId;
-    if (wasActive) {
-      _cancelSuggestionsRefresh();
-      _lastFailedRequest = null;
-    }
+    final before = state;
     final next = state.stories.where((s) => s.id != storyId).toList();
     final nextActive = wasActive
         ? (next.isNotEmpty ? next.first.id : null)
@@ -1001,6 +1011,26 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         .where((r) => r.storyId != storyId)
         .toList();
     final regexChanged = nextRegex.length != state.regexRules.length;
+    try {
+      await _storage.commitStoryChange(
+        stories: next,
+        active: nextActive,
+        lore: loreChanged ? nextLore : null,
+        rules: regexChanged ? nextRegex : null,
+        isCurrent: () => _storyChangeCurrent(before),
+      );
+    } catch (error, stack) {
+      AppLogger.e('Failed to commit story deletion', error, stack);
+      return false;
+    }
+    if (!mounted) {
+      await _storage.deleteStoryLocalDir(storyId);
+      return true;
+    }
+    if (wasActive) {
+      _cancelSuggestionsRefresh();
+      _lastFailedRequest = null;
+    }
     _turnAutoRolls.remove(storyId);
     _turnCuratedChoicesStories.remove(storyId);
     _turnBackdropUpdatedByToolStories.remove(storyId);
@@ -1047,17 +1077,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       _syncVisualStageForActiveStory();
       _syncProactiveTicker();
     }
-    unawaited(_storage.saveStories(next, lastActiveStoryId: nextActive));
-    unawaited(_storage.deleteStoryLocalDir(storyId));
-    if (loreChanged) {
-      unawaited(_storage.saveLorebooks(nextLore));
-    }
-    if (regexChanged) {
-      unawaited(_storage.saveRegexRules(nextRegex));
-    }
-    if (_piBridge != null) {
-      unawaited(_piBridge.closeStorySession(storyId));
-    }
+    await _piBridge?.closeStorySession(storyId);
+    await _storage.deleteStoryLocalDir(storyId);
+    return true;
   }
 
   void renameActiveStory(String title) {
@@ -2992,11 +3014,18 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       clonedBoardSession = cloned.boardAgentSessionFile;
     }
 
-    // 克隆原故事专属世界书到新故事
+    // Story-local player profiles are resolved by the same scoped ID as lore.
+    final prefix = 'game@${source.id}/';
+    String rebind(String id) => id.startsWith(prefix)
+        ? 'game@$newStoryId/${id.substring(prefix.length)}'
+        : id;
     final clonedLore = <TextLorebookEntry>[
       for (final e in state.lorebooks)
         if (e.storyId == source.id)
-          e.copyWith(id: 'lore_${_uuid.v4()}', storyId: newStoryId),
+          e.copyWith(
+            id: e.id.startsWith(prefix) ? rebind(e.id) : 'lore_${_uuid.v4()}',
+            storyId: newStoryId,
+          ),
     ];
 
     final resolvedTitle = (title != null && title.trim().isNotEmpty)
@@ -3039,8 +3068,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       defaultBackdropId: source.defaultBackdropId,
       lorebookCategories: List.unmodifiable(source.lorebookCategories),
       lorebookCategoryIcons: Map.unmodifiable(source.lorebookCategoryIcons),
-      personaId: source.personaId,
-      mountedPersonaIds: List.unmodifiable(source.mountedPersonaIds),
+      personaId: source.personaId == null ? null : rebind(source.personaId!),
+      mountedPersonaIds: List.unmodifiable(
+        source.mountedPersonaIds.map(rebind),
+      ),
       characterName: source.characterName,
       loreTokenBudget: source.loreTokenBudget,
       loreScanDepth: source.loreScanDepth,

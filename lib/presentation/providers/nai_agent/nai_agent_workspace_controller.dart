@@ -338,7 +338,24 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
     this.createMeter,
     int Function()? readModelRevision,
     this.hostIdleTimeout = const Duration(minutes: 30),
-  }) : readModelRevision = readModelRevision ?? (() => 0);
+  }) : readModelRevision = readModelRevision ?? (() => 0) {
+    addListener(_syncActivity);
+  }
+
+  // Restart affects every workspace in this process, including lazy project
+  // controllers created after the update dialog opened. Retain no controllers.
+  static final _activeCount = ValueNotifier<int>(0);
+  static ValueListenable<int> get activeCount => _activeCount;
+  bool get hasActiveTasks => heldRuntimes.any(_busy);
+  bool _counted = false;
+
+  void _syncActivity() {
+    final active = !_disposed && hasActiveTasks;
+    if (_counted == active) return;
+    _counted = active;
+    _activeCount.value += active ? 1 : -1;
+  }
+
   final AgentWorkspaceStore store;
   final AgentClientFactory startClient;
   final void Function(Map<String, dynamic>) Function()? createMeter;
@@ -2748,6 +2765,7 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
   Future<void> close() => _closeFuture ??= _close();
   Future<void> _close() async {
     _disposed = true;
+    _syncActivity();
     for (final timer in _composerPersistTimers.values) {
       timer.cancel();
     }
@@ -2775,6 +2793,8 @@ class NaiAgentWorkspaceController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _syncActivity();
     unawaited(close());
     super.dispose();
   }

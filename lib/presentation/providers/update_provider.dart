@@ -11,6 +11,8 @@ import '../../core/utils/app_logger.dart';
 import '../../data/models/version/version_info.dart';
 import '../../core/utils/localization_extension.dart';
 
+import 'update_task_busy_provider.dart';
+
 part 'update_provider.g.dart';
 
 enum UpdateStatus {
@@ -385,7 +387,11 @@ class UpdateStateNotifier extends _$UpdateStateNotifier {
 
   Future<void> installAndRestart() async {
     final downloaded = state.downloadedUpdate;
-    if (downloaded == null || state.status == UpdateStatus.installing) return;
+    if (downloaded == null ||
+        state.status == UpdateStatus.installing ||
+        ref.read(updateTaskBusyProvider)) {
+      return;
+    }
     _invalidateCheck();
 
     state = state.copyWith(

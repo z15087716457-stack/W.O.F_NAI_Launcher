@@ -5,6 +5,7 @@ import 'effective_vibe_references.dart';
 import '../../data/models/image/image_params.dart';
 import '../constants/api_constants.dart';
 import '../constants/model_spec.dart';
+import '../utils/max_enhance_utils.dart';
 
 /// Anlas 消耗计算器
 ///
@@ -333,6 +334,26 @@ class AnlasCalculator {
     if (pixels <= 1536 * 1536) return 'Large';
     return 'Wallpaper';
   }
+
+  /// Use the finalized request, including the focus crop or Max target.
+  /// Max still sends source dimensions on the wire.
+  static ({int width, int height}) billingSize(ImageParams params) {
+    final size = params.effectiveInpaintRequestSize;
+    if (params.action == ImageGenerationAction.img2img &&
+        params.upscaledEnhance &&
+        MaxEnhanceMath.isEligible(params.model, size.width, size.height)) {
+      return MaxEnhanceMath.targetSize(size.width, size.height);
+    }
+    return size;
+  }
+
+  static int maxImagesFor(ImageParams params) {
+    final size = billingSize(params);
+    return maxImagesPerRequest(size.width, size.height);
+  }
+
+  static int batchSizeFor(ImageParams params, int requested) =>
+      requested.clamp(1, maxImagesFor(params));
 
   /// 对齐 NovelAI 官网单次请求最大张数（`n_samples`）上限：
   /// - Small（≤ 640×640 = 409,600 px，含 512×768 / 768×512 / 640×640）：最多 6 张

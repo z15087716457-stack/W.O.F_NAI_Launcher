@@ -2150,7 +2150,12 @@ class NaiTextAgentTools {
         if (params.containsKey('expected_version')) {
           _assertVersion(target, params['expected_version'] as String?);
         }
-        ctrl.deleteStory(target.id);
+        if (!await ctrl.deleteStory(target.id)) {
+          throw const NaiAgentToolError(
+            'delete_failed',
+            'Could not save story deletion.',
+          );
+        }
         return naiAgentTextResult({
           'ok': true,
           'deleted_story_id': target.id,

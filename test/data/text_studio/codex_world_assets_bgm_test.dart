@@ -836,7 +836,7 @@ void main() {
         expect(loreEntry.appliesToStory(restoredStory), isTrue);
 
         // Deleting story session NEVER deletes independent Codex packs (#10)
-        controller.deleteStory(story.id);
+        await controller.deleteStory(story.id);
         expect(
           controller.state.lorebookGroups.any((g) => g.id == fullPack.id),
           isTrue,

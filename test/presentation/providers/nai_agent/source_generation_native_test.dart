@@ -187,6 +187,22 @@ void main() {
     );
   }
 
+  for (final (height, expected) in [(1152, 3), (1280, 1)]) {
+    test('variation quote and results match for 2048 x $height', () async {
+      final q = await quote(
+        {'operation': 'variations'},
+        width: 2048,
+        height: height,
+        metadata: true,
+      );
+      expect(q['samples'], expected);
+      final result = await run(q);
+      expect(requests.single.nSamples, expected);
+      expect(result['status'], 'completed');
+      expect(result['artifacts'], hasLength(expected));
+    });
+  }
+
   test('source generation always requires explicit user confirmation even in bypass mode', () async {
     container
         .read(naiAgentUiPreferencesProvider)

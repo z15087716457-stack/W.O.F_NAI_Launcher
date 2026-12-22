@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:synchronized/synchronized.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/nai_agent/agent_tool.dart';
 import '../../core/utils/localization_extension.dart';
 import '../models/creation_statistics.dart';
 import '../models/writing_studio/writing_studio_models.dart';
@@ -1589,18 +1590,21 @@ class WritingStudioService {
   }) async {
     final oldContent = await readTextFile(project, relativePath);
     final lines = _splitLines(oldContent);
-    if (lines.isEmpty) {
-      return (oldContent: oldContent, newContent: _normalizeLf(replacement));
+    if (startLine < 1 || endLine < startLine || endLine > lines.length) {
+      throw NaiAgentToolError(
+        'invalid_args',
+        'Cannot replace lines $startLine..$endLine in a ${lines.length}-line file. '
+            'Read the file again. Use a whole-file write for an empty file.',
+        {'line_count': lines.length},
+      );
     }
-    final s = startLine.clamp(1, lines.length);
-    final e = endLine.clamp(s, lines.length);
     final repLines = replacement.isEmpty
         ? const <String>[]
         : _splitLines(_normalizeLf(replacement));
     final nextLines = [
-      ...lines.sublist(0, s - 1),
+      ...lines.sublist(0, startLine - 1),
       ...repLines,
-      ...lines.sublist(e),
+      ...lines.sublist(endLine),
     ];
     final nextContent = '${nextLines.join('\n')}\n';
     return (oldContent: oldContent, newContent: nextContent);

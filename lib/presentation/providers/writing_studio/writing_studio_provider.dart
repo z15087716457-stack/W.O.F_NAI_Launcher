@@ -2098,8 +2098,14 @@ class WritingStudioController extends StateNotifier<WritingStudioState> {
         );
       case 'novel_edit_lines':
         final path = (params['path'] as String?)?.trim() ?? '';
-        final start = (params['start_line'] as num?)?.toInt() ?? 1;
-        final end = (params['end_line'] as num?)?.toInt() ?? start;
+        final start = params['start_line'];
+        final end = params['end_line'];
+        if (start is! int || end is! int) {
+          throw const NaiAgentToolError(
+            'invalid_args',
+            'start_line and end_line must both be integers.',
+          );
+        }
         final replacement = (params['replacement'] as String?) ?? '';
         final preview = await _storage.previewEditLines(
           project,

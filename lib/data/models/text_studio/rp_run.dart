@@ -354,18 +354,25 @@ class RpRun {
       'minutes': minutes + delta,
       'turn': turn + (tick ? 1 : 0),
     });
+    // Sort daily rows by the actual occurrence, not the minute of day.
+    int dueAt(RpMap event) {
+      final at = event['at'] as int? ?? 0;
+      return event['daily'] == true
+          ? next.minutes - ((next.minutes - at) % 1440)
+          : at;
+    }
+
     final events =
         [
-          ...rpRows(rules['events']),
-          for (final row in rpRows(rules['schedule']))
-            {...row, 'daily': true, 'id': '@schedule/${row['id']}'},
-        ].indexed.toList()..sort((a, b) {
-          final time = (a.$2['at'] as int? ?? 0).compareTo(
-            b.$2['at'] as int? ?? 0,
-          );
-          return time == 0 ? a.$1.compareTo(b.$1) : time;
-        });
-    for (final (_, e) in events) {
+            ...rpRows(rules['events']),
+            for (final row in rpRows(rules['schedule']))
+              {...row, 'daily': true, 'id': '@schedule/${row['id']}'},
+          ].indexed.map((row) => (dueAt(row.$2), row.$1, row.$2)).toList()
+          ..sort((a, b) {
+            final time = a.$1.compareTo(b.$1);
+            return time == 0 ? a.$2.compareTo(b.$2) : time;
+          });
+    for (final (due, _, e) in events) {
       final id = e['id'] as String;
       final previous = rpMap(history[id]);
       if (e['disabled'] == true || !next.allows(e)) {
@@ -375,9 +382,7 @@ class RpRun {
         }
         continue;
       }
-      final at = e['at'] as int? ?? 0;
       final daily = e['daily'] == true;
-      final due = daily ? next.minutes - ((next.minutes - at) % 1440) : at;
       if (next.minutes < due || due < 0) continue;
       if (daily && previous.isEmpty && minutes > due) continue;
       final last = previous['last'] as int?;
