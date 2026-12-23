@@ -135,26 +135,29 @@ extension TextStudioWorldline on TextStudioController {
 
   void _resumeWorld(WorldRestore result) {
     final story = result.story;
-    _lastFailedRequest = null;
     _pendingBlockEdits.remove(story.id);
     _clearComposerDeckTransient(story.id);
-    _idleElapsedSeconds = 0;
-    _idleFiredSinceLastInput = false;
-    _lastDeadlineTickSecond.clear();
+    if (story.id == _current.activeStoryId) {
+      _lastFailedRequest = null;
+      _idleElapsedSeconds = 0;
+      _idleFiredSinceLastInput = false;
+      _lastDeadlineTickSecond.clear();
+    }
     _applyWorld(result);
   }
 
   void _applyWorld(WorldRestore result) {
     final story = result.story;
+    final active = story.id == _current.activeStoryId;
     final lore = result.withLocalLore(_current.lorebooks);
     _current = _current.copyWith(
       stories: List.unmodifiable([
         for (final s in _current.stories) s.id == story.id ? story : s,
       ]),
       lorebooks: List.unmodifiable(lore),
-      activeToolSteps: const [],
-      clearPiContextUsage: true,
-      clearGenerationError: true,
+      activeToolSteps: active ? const [] : null,
+      clearPiContextUsage: active,
+      clearGenerationError: active,
     );
     unawaited(
       _storage.saveStories(
@@ -163,6 +166,7 @@ extension TextStudioWorldline on TextStudioController {
       ),
     );
     unawaited(_storage.saveLorebooks(lore));
+    if (!active) return;
     _syncSoundscapeForActiveStory(forceRestore: true);
     _syncVisualStageForActiveStory();
     _syncProactiveTicker();

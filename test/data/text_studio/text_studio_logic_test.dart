@@ -365,6 +365,133 @@ void main() {
       }
     });
 
+    Future<TextStory> reload(String id) async {
+      await storage.flush();
+      final reader = TextStudioStorageService(
+        rootDirProvider: () async => tempDir,
+      );
+      final snap = await reader.loadAll(allowSeedStarterStories: false);
+      return snap.stories.singleWhere((s) => s.id == id);
+    }
+
+    Future<TextStudioController> openStream(
+      _ControllableTextApi api, {
+      Future<String?> Function(String)? readKey,
+    }) async {
+      final controller = TextStudioController(
+        storage: storage,
+        api: api,
+        readExternalApiKey: readKey ?? (_) async => null,
+        readAvailableModels: () => const [
+          TextModelOption(
+            modelId: TextModels.xialongV1,
+            displayName: 'NAI',
+            badge: '',
+            subtitle: '',
+          ),
+          TextModelOption(
+            modelId: 'other',
+            displayName: 'Other',
+            badge: '',
+            subtitle: '',
+            providerId: 'local',
+            isOfficialNai: false,
+          ),
+        ],
+      );
+      addTearDown(controller.dispose);
+      await controller.ensureLoaded();
+      return controller;
+    }
+
+    test(
+      'stop settles the official send and commits visible prose exactly once',
+      () async {
+        final api = _ControllableTextApi();
+        final controller = await openStream(api);
+        final id = controller.state.activeStory!.id;
+        final first = controller.submitAndGenerate(rawInput: '向前');
+        await Future<void>.delayed(Duration.zero);
+        await storage.flush();
+        api.emit(
+          const TextStreamChunk(
+            delta: '灯亮了。',
+            tokensGenerated: 3,
+            tokensPerSecond: 5,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(controller.state.activeStory!.blocks.last.activeText, '灯亮了。');
+        final source = api._activeStream!;
+        controller.stopGeneration();
+        await first.timeout(const Duration(seconds: 2));
+        expect(controller.state.generating, isFalse);
+        expect(source.hasListener, isFalse);
+        source.add(
+          const TextStreamChunk(
+            delta: '迟到',
+            tokensGenerated: 5,
+            tokensPerSecond: 5,
+          ),
+        );
+        await source.close();
+        expect((await reload(id)).blocks.last.activeText, '灯亮了。');
+        api.autoReply = '又暗了。';
+        await controller.submitAndGenerate(rawInput: '停下');
+        final lines = (await reload(id)).blocks.map((b) => b.activeText);
+        expect(lines.where((t) => t == '灯亮了。'), hasLength(1));
+        expect(lines.last, '又暗了。');
+      },
+    );
+
+    test(
+      'stop while loading configuration cannot start a stale stream',
+      () async {
+        final api = _ControllableTextApi();
+        final key = Completer<String?>();
+        final controller = await openStream(api, readKey: (_) => key.future);
+        controller.createStory(
+          mode: TextStoryMode.adventure,
+          title: 'A',
+          engine: TextStoryEngine.thirdParty,
+        );
+        final first = controller.submitAndGenerate(rawInput: 'wait');
+        controller.stopGeneration();
+        await first.timeout(const Duration(seconds: 2));
+        expect(controller.state.generating, isFalse);
+        key.complete(null);
+        await Future<void>.delayed(Duration.zero);
+        expect(api.capturedRequests, isEmpty);
+      },
+    );
+
+    for (final cancel in [true, false]) {
+      test(
+        'empty retry restores the selected earlier variant (cancel=$cancel)',
+        () async {
+          final api = _ControllableTextApi()..autoReply = 'A';
+          final controller = await openStream(api);
+          await controller.submitAndGenerate(rawInput: 'go');
+          api.autoReply = 'B';
+          await controller.retryLastBlock();
+          final story = controller.state.activeStory!;
+          controller.cycleBlockBranch(story.blocks.last.id, -1);
+          expect(controller.state.activeStory!.blocks.last.activeText, 'A');
+
+          api.autoReply = null;
+          if (!cancel) api.failNextWith = StateError('offline');
+          final run = controller.retryLastBlock();
+          await Future<void>.delayed(Duration.zero);
+          if (cancel) controller.stopGeneration();
+          await run.timeout(const Duration(seconds: 2));
+          expect(controller.state.activeStory!.blocks.last.activeText, 'A');
+          final persisted = (await reload(story.id)).blocks.last;
+          expect(persisted.branches, ['A', 'B']);
+          expect(persisted.branchIndex, 0);
+        },
+      );
+    }
+
     for (final seed in [false, true]) {
       test(
         'protects damaged lorebooks during load and edit (seed=$seed)',
@@ -1382,10 +1509,7 @@ void main() {
       expect(controller.state.thinkingCompleted, isFalse);
 
       controller.stopGeneration();
-      await run1.timeout(
-        const Duration(milliseconds: 200),
-        onTimeout: () {},
-      );
+      await run1.timeout(const Duration(seconds: 2));
       // 只新增了 1 条玩家行动块，空 AI 块已清理
       expect(controller.state.activeStory!.blocks.length, initialBlocks + 1);
       expect(

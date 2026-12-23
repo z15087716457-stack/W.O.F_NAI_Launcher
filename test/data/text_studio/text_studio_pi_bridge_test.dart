@@ -17,6 +17,7 @@ import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
 import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/data/services/text_studio_storage_service.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/nai_text_agent_tools.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_story_gm_tools.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_story_pi_bridge.dart';
 import 'package:nai_launcher/presentation/providers/text_studio/text_studio_provider.dart';
@@ -36,6 +37,7 @@ class _FakeTextStoryPiBridge implements TextStoryPiEngineBridge {
     })
   >
   turnCalls = [];
+  String? lastBranchStoryId;
   final List<String?> branchToCalls = [];
   bool rejectLeaf = false;
   TextStory? lastContext;
@@ -133,6 +135,7 @@ class _FakeTextStoryPiBridge implements TextStoryPiEngineBridge {
     required TextModelOption model,
     required String? entryId,
   }) async {
+    lastBranchStoryId = story.id;
     branchToCalls.add(entryId);
     if (rejectLeaf) throw StateError('Missing leaf');
   }
@@ -618,6 +621,275 @@ void main() {
         await tmpDir.delete(recursive: true);
       }
     });
+
+    TextStory startRp(String title) {
+      controller.updateReadingPrefs(
+        controller.state.readingPrefs.copyWith(showSuggestions: false),
+      );
+      return controller.createStory(
+        title: title,
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+      );
+    }
+
+    Future<Map<String, dynamic>> sideTool(
+      String name,
+      TextStory target,
+      Map<String, dynamic> args,
+    ) async {
+      final agent = NaiTextAgentTools(
+        readController: () => controller,
+        readState: () => controller.state,
+      );
+      final result = await agent.execute(name, {
+        'story_id': target.id,
+        'expected_version': NaiTextAgentTools.storyVersionOf(target),
+        ...args,
+      }, NaiAgentCancellation());
+      return result['details'] as Map<String, dynamic>;
+    }
+
+    for (final mode in [TextStoryMode.adventure, TextStoryMode.story]) {
+      test(
+        'stopping a later Pi turn in $mode preserves its commit boundary',
+        () async {
+          final story = controller.createStory(
+            title: 'Later',
+            mode: mode,
+            engine: TextStoryEngine.thirdParty,
+          );
+          await controller.submitAndGenerate(rawInput: 'first');
+          final before = controller.state.activeStory!;
+          final provisional = mode == TextStoryMode.adventure;
+          if (provisional) expect(before.rp.data, isNotEmpty);
+          final gate = Completer<TextStoryPiTurnResult>();
+          fakeBridge.onRunTurn = (emit) {
+            emit(const TextStoryPiTurnEvent(textDelta: 'Partial'));
+            return gate.future;
+          };
+          final run = controller.submitAndGenerate(rawInput: 'next');
+          expect(controller.provisionalStoryId, provisional ? story.id : null);
+          expect(
+            controller.state.activeStory!.blocks.last.activeText,
+            'Partial',
+          );
+          controller.stopGeneration();
+          gate.complete(const TextStoryPiTurnResult(text: 'Late'));
+          await run;
+          final saved = (await storage.loadAll()).stories.singleWhere(
+            (s) => s.id == story.id,
+          );
+          final expected = [
+            for (final block in before.blocks) block.activeText,
+            if (!provisional) ...['next', 'Partial'],
+          ];
+          expect(saved.blocks.map((b) => b.activeText), expected);
+          expect(
+            controller.state.activeStory!.blocks.map((b) => b.activeText),
+            expected,
+          );
+        },
+      );
+    }
+
+    for (final outcome in ['stop', 'error', 'commit']) {
+      test(
+        'independent setup survives provisional RP $outcome without leaking the draft',
+        () async {
+          final story = startRp('Before');
+          final gate = Completer<TextStoryPiTurnResult>();
+          fakeBridge.onRunTurn = (emit) {
+            emit(const TextStoryPiTurnEvent(textDelta: 'Draft'));
+            return gate.future;
+          };
+          final run = controller.submitAndGenerate(rawInput: 'go');
+          final active = controller.state.activeStory!;
+          expect(controller.state.generating, isTrue);
+          expect(active.blocks.last.activeText, 'Draft');
+          final patch = await sideTool('story_setup_update', active, {
+            'title': 'After',
+            'memory': 'Keep',
+          });
+          expect(patch['ok'], isTrue);
+          Future<TextStory> fromDisk() async => (await storage.loadAll())
+              .stories
+              .singleWhere((s) => s.id == story.id);
+          final pending = await fromDisk();
+          expect(pending.title, 'After');
+          expect(pending.blocks, isEmpty);
+          if (outcome == 'stop') controller.stopGeneration();
+          if (outcome == 'error') {
+            gate.completeError(StateError('offline'));
+          } else {
+            gate.complete(const TextStoryPiTurnResult(text: 'Done'));
+          }
+          await run;
+          final saved = await fromDisk();
+          expect(saved.title, 'After');
+          expect(saved.memory, 'Keep');
+          expect(
+            saved.blocks.map((b) => b.activeText),
+            outcome == 'commit' ? ['go', 'Done'] : isEmpty,
+          );
+          expect(controller.state.activeStory!.title, 'After');
+        },
+      );
+    }
+
+    test(
+      'provisional content rejects conflicting side edits before a batch writes',
+      () async {
+        startRp('RP');
+        final gate = Completer<TextStoryPiTurnResult>();
+        fakeBridge.onRunTurn = (_) => gate.future;
+        final run = controller.submitAndGenerate(rawInput: 'play');
+        final active = controller.state.activeStory!;
+        final busy = throwsA(
+          isA<NaiAgentToolError>().having((e) => e.code, 'code', 'busy'),
+        );
+        await expectLater(
+          sideTool('story_blocks_manage', active, {
+            'action': 'append_block',
+            'text': 'Conflict',
+          }),
+          busy,
+        );
+        final before = controller.state.lorebooks.length;
+        await expectLater(
+          sideTool('lorebook_manage', active, {
+            'action': 'batch_create',
+            'entries': [
+              {'name': 'Shared', 'content': 'one', 'story_id': null},
+              {'name': 'Local', 'content': 'two'},
+            ],
+          }),
+          busy,
+        );
+        expect(controller.state.lorebooks, hasLength(before));
+        final read = await sideTool('story_blocks_manage', active, {
+          'action': 'read_blocks',
+        });
+        expect(read['total_blocks'], active.blocks.length);
+        controller.stopGeneration();
+        gate.complete(const TextStoryPiTurnResult(text: 'late'));
+        await run;
+        final result = await sideTool(
+          'story_blocks_manage',
+          controller.state.activeStory!,
+          {'action': 'append_block', 'text': 'Safe'},
+        );
+        expect(result['ok'], true);
+        expect(controller.state.activeStory!.blocks.single.activeText, 'Safe');
+      },
+    );
+
+    for (final mode in [TextComposerMode.sayAction, TextComposerMode.ooc]) {
+      test(
+        'retry after rollback keeps $mode, not the new composer selection',
+        () async {
+          startRp('RP');
+          controller.setComposerMode(mode);
+          fakeBridge.onRunTurn = (_) async => throw StateError('offline');
+          await controller.submitAndGenerate(
+            rawInput: 'line',
+            attachmentId: 'file',
+          );
+          expect(controller.state.activeStory!.blocks, isEmpty);
+          expect(controller.state.generationError, isNotNull);
+          final draftMode = mode == TextComposerMode.ooc
+              ? TextComposerMode.doAction
+              : TextComposerMode.ooc;
+          controller.setComposerMode(draftMode);
+          fakeBridge.onRunTurn = null;
+          await controller.retryLastBlock();
+          final last = fakeBridge.turnCalls.last;
+          expect(last.inputMode, mode);
+          expect(last.isOocChat, mode == TextComposerMode.ooc);
+          expect(last.userInputText, 'line');
+          final player = controller.state.activeStory!.blocks.first;
+          expect(player.attachmentId, 'file');
+          expect(
+            player.source,
+            mode == TextComposerMode.ooc
+                ? TextBlockSource.oocUser
+                : TextBlockSource.sayAction,
+          );
+          expect(controller.state.composerMode, draftMode);
+        },
+      );
+    }
+
+    test(
+      'sidebar rewind only moves the other worldline and its Pi cursor',
+      () async {
+        startRp('B');
+        await controller.submitAndGenerate(rawInput: 'first');
+        final target = controller.state.activeStory!.blocks.last;
+        await controller.submitAndGenerate(rawInput: 'second');
+        final b = controller.state.activeStory!;
+        expect(b.timeline.frames, isNotEmpty);
+        final a = startRp('A');
+        final gate = Completer<TextStoryPiTurnResult>();
+        fakeBridge.onRunTurn = (emit) {
+          emit(const TextStoryPiTurnEvent(thinkingDelta: 'Still running'));
+          return gate.future;
+        };
+        final run = controller.submitAndGenerate(rawInput: 'go');
+        final result = await sideTool('story_blocks_manage', b, {
+          'action': 'rewind',
+          'block_id': target.id,
+        });
+        expect(result['dropped_blocks'], 2);
+        expect(controller.state.activeStoryId, a.id);
+        expect(controller.state.generating, isTrue);
+        expect(controller.state.thinkingText, 'Still running');
+        expect(fakeBridge.abortCount, 0);
+        expect(fakeBridge.lastBranchStoryId, b.id);
+        expect(fakeBridge.branchToCalls.last, target.activePiEntryId);
+        gate.complete(const TextStoryPiTurnResult(text: 'Done'));
+        await run;
+        expect(controller.state.activeStory!.blocks.last.activeText, 'Done');
+        final shelf = await storage.loadAll();
+        expect(
+          shelf.stories.singleWhere((s) => s.id == b.id).blocks.last.id,
+          target.id,
+        );
+      },
+    );
+
+    test(
+      'sidebar edits own no neighbour thinking, tool steps or Pi leaf after reload',
+      () async {
+        startRp('Branches');
+        await controller.submitAndGenerate(rawInput: 'hello');
+        final story = controller.state.activeStory!;
+        final original = story.blocks.last;
+        expect(original.activeThinking, isNotEmpty);
+        expect(original.activeToolSteps, isNotEmpty);
+        await sideTool('story_blocks_manage', story, {
+          'action': 'edit_block',
+          'block_id': original.id,
+          'text': 'Edited',
+        });
+        final saved = (await storage.loadAll()).stories.singleWhere(
+          (s) => s.id == story.id,
+        );
+        final changed = saved.blocks.last;
+        expect(changed.activeText, 'Edited');
+        expect(changed.activeThinking, isEmpty);
+        expect(changed.activeToolSteps, isEmpty);
+        expect(changed.activePiEntryId, isNull);
+        final first = changed.copyWith(branchIndex: 0);
+        expect(first.activeText, original.activeText);
+        expect(first.activeThinking, original.activeThinking);
+        expect(
+          first.activeToolSteps.single.id,
+          original.activeToolSteps.single.id,
+        );
+        expect(first.activePiEntryId, original.activePiEntryId);
+      },
+    );
 
     test(
       'station simulation matches controller item consumption and GM-selected ending across reload',

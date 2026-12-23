@@ -143,6 +143,16 @@ enum TextComposerMode {
   }
 }
 
+extension TextStoryComposerMode on TextStory {
+  TextComposerMode composerModeFor(TextComposerMode selected) {
+    final modes = TextComposerMode.forStoryMode(
+      mode,
+      isThirdParty: isThirdPartyEngine,
+    );
+    return modes.contains(selected) ? selected : modes.first;
+  }
+}
+
 /// 挂接在剧情段落下的场景插图。
 @immutable
 class TextSceneIllustration {
@@ -1580,17 +1590,11 @@ class TextStoryBlock {
     return branches[idx];
   }
 
-  String get activeThinking {
-    if (branchThinkings.isEmpty) return '';
-    final idx = branchIndex.clamp(0, branchThinkings.length - 1);
-    return idx < branchThinkings.length ? branchThinkings[idx] : '';
-  }
+  String get activeThinking =>
+      branchThinkings.elementAtOrNull(branchIndex) ?? '';
 
-  List<TextStoryToolStep> get activeToolSteps {
-    if (branchToolSteps.isEmpty) return const [];
-    final idx = branchIndex.clamp(0, branchToolSteps.length - 1);
-    return idx < branchToolSteps.length ? branchToolSteps[idx] : const [];
-  }
+  List<TextStoryToolStep> get activeToolSteps =>
+      branchToolSteps.elementAtOrNull(branchIndex) ?? const [];
 
   String? get activePiEntryId {
     // An unfinished or legacy alternative cannot borrow a neighbour's Pi leaf.

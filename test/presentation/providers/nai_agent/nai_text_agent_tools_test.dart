@@ -94,6 +94,69 @@ void main() {
       }
     });
 
+    for (final template in [false, true]) {
+      test(
+        'invalid implicit-engine model never creates a story (template=$template)',
+        () async {
+          final active = controller.state.activeStory!;
+          final ids = controller.state.stories.map((s) => s.id).toList();
+          final scenario = template
+              ? await tools.execute('scenario_manage', {
+                  'action': 'create',
+                  'title': 'Start',
+                  'opening': 'Opening',
+                }, token)
+              : null;
+          await expectLater(
+            tools
+                .execute(template ? 'scenario_manage' : 'story_blocks_manage', {
+                  'action': template ? 'start_story' : 'create_story',
+                  if (scenario != null)
+                    'id': scenario['details']['scenario']['id'],
+                  if (!template) 'title': 'Start',
+                  'model_id': 'no-such-model',
+                }, token),
+            throwsA(
+              isA<NaiAgentToolError>().having(
+                (e) => e.code,
+                'code',
+                'model_not_found',
+              ),
+            ),
+          );
+          expect(controller.state.activeStoryId, active.id);
+          expect(controller.state.stories.map((s) => s.id), ids);
+          final disk = await storage.loadAll(allowSeedStarterStories: false);
+          expect(disk.stories.map((s) => s.id), unorderedEquals(ids));
+        },
+      );
+    }
+
+    test(
+      'implicit third-party model and story mode use the same engine and input mode',
+      () async {
+        controller.createStory(
+          title: 'RP',
+          mode: TextStoryMode.adventure,
+          engine: TextStoryEngine.thirdParty,
+        );
+        final response = await tools.execute('story_blocks_manage', {
+          'action': 'create_story',
+          'mode': 'adventure',
+          'title': 'Next',
+          'model_id': tpModelB.modelId,
+        }, token);
+        expect(controller.state.activeStory!.modelId, tpModelB.modelId);
+        controller.setComposerMode(TextComposerMode.sayAction);
+        await tools.execute('story_setup_update', {
+          'expected_version': response['details']['story_version'],
+          'mode': 'story',
+        }, token);
+        expect(controller.state.activeStory!.mode, TextStoryMode.story);
+        expect(controller.state.composerMode, TextComposerMode.story);
+      },
+    );
+
     test('six-layer isolation: data directory and dual-engine system prompt stay separate from image agent', () {
       expect(
         AppBundlePaths.textAgentDataDirectory,

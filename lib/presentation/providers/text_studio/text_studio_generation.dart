@@ -5,6 +5,12 @@ extension TextStudioGeneration on TextStudioController {
   Future<void> submitAndGenerate({
     String rawInput = '',
     String? attachmentId,
+  }) => _submitTurn(rawInput, attachmentId);
+
+  Future<void> _submitTurn(
+    String rawInput,
+    String? attachmentId, {
+    _FailedTextRequest? retry,
   }) async {
     if (_current.generating) {
       stopGeneration();
@@ -15,7 +21,9 @@ extension TextStudioGeneration on TextStudioController {
     if (story == null) return;
 
     final trimmed = rawInput.trim();
-    final mode = _current.composerMode;
+    // A retry belongs to the original channel, not the current draft.
+    final mode =
+        retry?.inputMode ?? story.composerModeFor(_current.composerMode);
     final isThirdPartyOoc =
         story.isThirdPartyEngine && mode == TextComposerMode.ooc;
 
@@ -36,14 +44,16 @@ extension TextStudioGeneration on TextStudioController {
     _beginWorldTurn(story);
     final stagedActions = isThirdPartyOoc
         ? const <TextInvokedActionRef>[]
-        : List<TextInvokedActionRef>.unmodifiable(
-            _current.activeStagedDeckActions,
-          );
+        : retry?.invokedActions ??
+              List<TextInvokedActionRef>.unmodifiable(
+                _current.activeStagedDeckActions,
+              );
     final discardedActions = isThirdPartyOoc
         ? const <TextDiscardedActionRef>[]
-        : List<TextDiscardedActionRef>.unmodifiable(
-            _current.activePendingDeckDiscards,
-          );
+        : retry?.discardedActions ??
+              List<TextDiscardedActionRef>.unmodifiable(
+                _current.activePendingDeckDiscards,
+              );
     final hasDeckActions =
         stagedActions.isNotEmpty || discardedActions.isNotEmpty;
 
@@ -70,7 +80,7 @@ extension TextStudioGeneration on TextStudioController {
       } else if (story.pendingRollCheck != null) {
         _updateActiveStory((s) => s.copyWith(clearPendingRollCheck: true));
       }
-      if (hasDeckActions) {
+      if (hasDeckActions && retry == null) {
         _clearComposerDeckTransient(story.id);
       }
     }
@@ -216,9 +226,10 @@ extension TextStudioGeneration on TextStudioController {
       _current = _current.copyWith(clearGenerationError: true);
       if (failed.playerBlockId != null &&
           !story.blocks.any((b) => b.id == failed.playerBlockId)) {
-        await submitAndGenerate(
-          rawInput: failed.userInputText,
-          attachmentId: failed.attachmentId,
+        await _submitTurn(
+          failed.userInputText,
+          failed.attachmentId,
+          retry: failed,
         );
         return;
       }
@@ -267,6 +278,7 @@ extension TextStudioGeneration on TextStudioController {
         }
         await _runStreamingIntoBlock(
           targetBlockId: updatedLast.id,
+          previousBranchIndex: last.branchIndex,
           branchIndex: nextBranchIdx,
           steeringInstruction: failed.steeringInstruction,
           excludeBlockId: updatedLast.id,
@@ -351,6 +363,7 @@ extension TextStudioGeneration on TextStudioController {
     }
     await _runStreamingIntoBlock(
       targetBlockId: updatedLast.id,
+      previousBranchIndex: last.branchIndex,
       branchIndex: nextBranchIdx,
       excludeBlockId: updatedLast.id,
       isRetry: true,
@@ -418,6 +431,7 @@ extension TextStudioGeneration on TextStudioController {
   Future<void> _runStreamingIntoBlock({
     required String targetBlockId,
     required int branchIndex,
+    int? previousBranchIndex,
     String? steeringInstruction,
     String? excludeBlockId,
     bool isRetry = false,
@@ -437,6 +451,7 @@ extension TextStudioGeneration on TextStudioController {
         story: story,
         targetBlockId: targetBlockId,
         branchIndex: branchIndex,
+        previousBranchIndex: previousBranchIndex,
         steeringInstruction: steeringInstruction,
         isRetry: isRetry,
         userInputText: userInputText,
@@ -503,35 +518,17 @@ extension TextStudioGeneration on TextStudioController {
       );
     }
 
-    final externalConfig = await loadExternalConfig(model);
-
     final cancelToken = CancelToken();
-    _activeCancelToken = cancelToken;
-    _activeTargetBlockId = targetBlockId;
-    _activeTargetBranchIndex = branchIndex;
-    _activeHasWrittenContent = false;
-    _cancelSuggestionsRefresh();
-    _current = _current.copyWith(
-      generating: true,
-      clearRetryProgress: true,
-      tokensPerSecond: 0,
-      thinkingText: '',
-      thinkingCompleted: false,
-      clearGenerationError: true,
-      clearError: true,
-    );
-
+    StreamSubscription<TextStreamChunk>? subscription;
+    var hasContent = false;
     final buffer = StringBuffer();
     final thinkingBuffer = StringBuffer();
     final completer = Completer<void>();
 
-    void finish({String? error}) {
-      if (!completer.isCompleted) completer.complete();
-      _activeSubscription = null;
-      _activeCancelToken = null;
-      _activeTargetBlockId = null;
-      _activeTargetBranchIndex = null;
-      _activeHasWrittenContent = false;
+    void finish({String? error, bool stopped = false}) {
+      if (completer.isCompleted) return;
+      completer.complete();
+      _stopTextStream = null;
       final rawGenerated = buffer.toString().trim();
       final cleanedGenerated = story.isThirdPartyEngine
           ? TextRegexApplier.apply(
@@ -546,7 +543,7 @@ extension TextStudioGeneration on TextStudioController {
           : rawGenerated;
       // 如果未生成任何内容就报错或取消，清理空白占位分支
       if (generatedText.isEmpty) {
-        _cleanupEmptyBranch(targetBlockId, branchIndex);
+        _cleanupEmptyBranch(targetBlockId, branchIndex, previousBranchIndex);
       } else {
         final finalThinking = thinkingBuffer.toString().trim();
         if (finalThinking.isNotEmpty) {
@@ -575,7 +572,7 @@ extension TextStudioGeneration on TextStudioController {
           hadPartialContent: generatedText.isNotEmpty,
           userInputText: userInputText,
           playerBlockId: playerBlockId,
-          isOocChat: false,
+          isOocChat: isOocChat,
           inputMode: inputMode,
           invokedActions: invokedActions,
           discardedActions: discardedActions,
@@ -594,7 +591,8 @@ extension TextStudioGeneration on TextStudioController {
           clearGenerationError: error == null,
         );
         final latest = _current.activeStory;
-        if (error == null &&
+        if (!stopped &&
+            error == null &&
             generatedText.trim().isNotEmpty &&
             latest != null &&
             latest.isThirdPartyEngine &&
@@ -605,67 +603,90 @@ extension TextStudioGeneration on TextStudioController {
       }
     }
 
-    try {
-      final stream = _api.generateStream(
-        TextGenerationRequest(
-          model: model,
-          assembly: assembly,
-          params: story.params,
-          externalApiKey: externalConfig.apiKey,
-          sessionId: 'text-studio-${story.id}',
-          externalHeaders: externalConfig.headers,
-          externalBodyOverrides: externalConfig.bodyOverrides,
-        ),
-        cancelToken: cancelToken,
-      );
-      _activeSubscription = stream.listen(
-        (chunk) {
-          if (chunk.reasoningDelta.isNotEmpty) {
-            thinkingBuffer.write(chunk.reasoningDelta);
-          }
-          if (chunk.delta.isNotEmpty) {
-            buffer.write(chunk.delta);
-            final display = buffer.toString().replaceFirst(
-              RegExp(r'^[\r\n]+'),
-              '',
-            );
-            if (display.trim().isNotEmpty) {
-              _activeHasWrittenContent = true;
+    // Cancelling a subscription skips onDone. Settle the same buffers on
+    // stop, even while credentials are loading or before the first token.
+    _stopTextStream = () {
+      cancelToken.cancel('user_stopped');
+      unawaited(subscription?.cancel());
+      finish(stopped: true);
+    };
+    _cancelSuggestionsRefresh();
+    _current = _current.copyWith(
+      generating: true,
+      clearRetryProgress: true,
+      tokensPerSecond: 0,
+      thinkingText: '',
+      thinkingCompleted: false,
+      clearGenerationError: true,
+      clearError: true,
+    );
+
+    Future<void> start() async {
+      try {
+        final externalConfig = await loadExternalConfig(model);
+        if (completer.isCompleted) return;
+        final stream = _api.generateStream(
+          TextGenerationRequest(
+            model: model,
+            assembly: assembly,
+            params: story.params,
+            externalApiKey: externalConfig.apiKey,
+            sessionId: 'text-studio-${story.id}',
+            externalHeaders: externalConfig.headers,
+            externalBodyOverrides: externalConfig.bodyOverrides,
+          ),
+          cancelToken: cancelToken,
+        );
+        subscription = stream.listen(
+          (chunk) {
+            if (completer.isCompleted) return;
+            if (chunk.reasoningDelta.isNotEmpty) {
+              thinkingBuffer.write(chunk.reasoningDelta);
             }
-            _writeBlockBranchText(
-              targetBlockId,
-              branchIndex,
-              display,
-              persist: false,
-            );
-          }
-          if (mounted) {
-            _current = _current.copyWith(
-              tokensPerSecond: chunk.tokensPerSecond,
-              thinkingText: chunk.reasoningDelta.isNotEmpty
-                  ? thinkingBuffer.toString()
-                  : _current.thinkingText,
-              thinkingCompleted:
-                  _current.thinkingCompleted || _activeHasWrittenContent,
-            );
-          }
-        },
-        onError: (Object err, StackTrace st) {
-          if (err is DioException && CancelToken.isCancel(err)) {
-            finish();
-            return;
-          }
-          AppLogger.e('TextStudio stream failed', err, st);
-          finish(error: _formatError(err));
-        },
-        onDone: () => finish(),
-        cancelOnError: true,
-      );
-    } catch (e, s) {
-      AppLogger.e('TextStudio start stream failed', e, s);
-      finish(error: _formatError(e));
+            if (chunk.delta.isNotEmpty) {
+              buffer.write(chunk.delta);
+              final display = buffer.toString().replaceFirst(
+                RegExp(r'^[\r\n]+'),
+                '',
+              );
+              if (display.trim().isNotEmpty) {
+                hasContent = true;
+              }
+              _writeBlockBranchText(
+                targetBlockId,
+                branchIndex,
+                display,
+                persist: false,
+              );
+            }
+            if (mounted) {
+              _current = _current.copyWith(
+                tokensPerSecond: chunk.tokensPerSecond,
+                thinkingText: chunk.reasoningDelta.isNotEmpty
+                    ? thinkingBuffer.toString()
+                    : _current.thinkingText,
+                thinkingCompleted: _current.thinkingCompleted || hasContent,
+              );
+            }
+          },
+          onError: (Object err, StackTrace st) {
+            if (err is DioException && CancelToken.isCancel(err)) {
+              finish();
+              return;
+            }
+            AppLogger.e('TextStudio stream failed', err, st);
+            finish(error: _formatError(err));
+          },
+          onDone: () => finish(),
+          cancelOnError: true,
+        );
+      } catch (e, s) {
+        AppLogger.e('TextStudio start stream failed', e, s);
+        finish(error: _formatError(e));
+      }
     }
 
+    unawaited(start());
     return completer.future;
   }
 
@@ -673,6 +694,7 @@ extension TextStudioGeneration on TextStudioController {
     required TextStory story,
     required String targetBlockId,
     required int branchIndex,
+    int? previousBranchIndex,
     String? steeringInstruction,
     required bool isRetry,
     required String userInputText,
@@ -776,6 +798,7 @@ extension TextStudioGeneration on TextStudioController {
 
     _activeTargetBlockId = targetBlockId;
     _activeTargetBranchIndex = branchIndex;
+    _activePreviousBranchIndex = previousBranchIndex;
     _activeHasWrittenContent = false;
     _activePiStoryId = latestStory.id;
     // Retrying a stopped reply can reuse both block id and variant index.
@@ -921,7 +944,7 @@ extension TextStudioGeneration on TextStudioController {
 
       if (finalText.isEmpty) {
         _clearPiTurn();
-        _cleanupEmptyBranch(targetBlockId, branchIndex);
+        _cleanupEmptyBranch(targetBlockId, branchIndex, previousBranchIndex);
         _rollbackWorldTurn();
         if (proactiveTrigger != null) {
           _rollbackProactiveBurst(latestStory.id);
@@ -1039,7 +1062,7 @@ extension TextStudioGeneration on TextStudioController {
 
       final partial = RpReply.visible(textBuffer.toString()).trim();
       if (partial.isEmpty) {
-        _cleanupEmptyBranch(targetBlockId, branchIndex);
+        _cleanupEmptyBranch(targetBlockId, branchIndex, previousBranchIndex);
         if (proactiveTrigger != null) {
           _rollbackProactiveBurst(latestStory.id);
         }
@@ -1294,7 +1317,11 @@ extension TextStudioGeneration on TextStudioController {
     }
   }
 
-  void _cleanupEmptyBranch(String blockId, int branchIndex) {
+  void _cleanupEmptyBranch(
+    String blockId,
+    int branchIndex,
+    int? previousBranchIndex,
+  ) {
     final current = _current.activeStory;
     if (current == null) return;
     final nextBlocks = <TextStoryBlock>[];
@@ -1329,7 +1356,10 @@ extension TextStudioGeneration on TextStudioController {
           branchThinkings: List.unmodifiable(keptThinkings),
           branchToolSteps: List.unmodifiable(keptToolSteps),
           branchPiEntryIds: List.unmodifiable(keptPiIds),
-          branchIndex: (kept.length - 1).clamp(0, kept.length - 1),
+          branchIndex: (previousBranchIndex ?? kept.length - 1).clamp(
+            0,
+            kept.length - 1,
+          ),
         ),
       );
     }
@@ -1516,6 +1546,7 @@ extension TextStudioGeneration on TextStudioController {
     _acceptGameBrief = false;
     _activeTargetBlockId = null;
     _activeTargetBranchIndex = null;
+    _activePreviousBranchIndex = null;
     _activeHasWrittenContent = false;
     _activePiStoryId = null;
     _piTurn = null;
@@ -1541,6 +1572,12 @@ extension TextStudioGeneration on TextStudioController {
   }
 
   void stopGeneration() {
+    final stopStream = _stopTextStream;
+    if (stopStream != null) {
+      stopStream();
+      return;
+    }
+    final previousBranchIndex = _activePreviousBranchIndex;
     final targetBlockId = _activeTargetBlockId;
     final targetBranchIndex = _activeTargetBranchIndex;
     final hasContent = _activeHasWrittenContent;
@@ -1549,12 +1586,20 @@ extension TextStudioGeneration on TextStudioController {
     if (piStoryId != null && _piBridge != null) {
       unawaited(_piBridge.abort(piStoryId));
     }
-    _activeCancelToken?.cancel('user_stopped');
-    _activeSubscription?.cancel();
-    _activeCancelToken = null;
-    _activeSubscription = null;
     if (!hasContent && targetBlockId != null && targetBranchIndex != null) {
-      _cleanupEmptyBranch(targetBlockId, targetBranchIndex);
+      _cleanupEmptyBranch(
+        targetBlockId,
+        targetBranchIndex,
+        previousBranchIndex,
+      );
+    } else if (mounted && hasContent && _storage.pendingWorldTurn == null) {
+      // Ordinary Pi turns retain partial prose. Provisional turns roll back.
+      unawaited(
+        _storage.saveStories(
+          _current.stories,
+          lastActiveStoryId: _current.activeStoryId,
+        ),
+      );
     }
     if (mounted) _rollbackWorldTurn();
     if (mounted && _current.generating) {

@@ -205,20 +205,28 @@ class NaiTextAgentTools {
     );
   }
 
-  void _applyOptionalInitialModel(
+  ({TextStoryEngine engine, TextModelOption? model}) _prepareStory(
     TextStudioController ctrl,
-    TextStory story,
-    Map<String, dynamic> params,
-  ) {
-    final modelId = (params['model_id'] as String? ?? '').trim();
-    if (modelId.isEmpty) return;
-    final option = _resolveRequestedModel(
-      ctrl,
-      requiredEngine: story.engine,
-      modelId: modelId,
-      providerId: params['provider_id'] as String?,
+    Map<String, dynamic> params, {
+    TextScenarioTemplate? template,
+  }) {
+    final provider = (params['provider_id'] as String? ?? '').trim();
+    final engine = ctrl.resolveNewStoryEngine(
+      engine:
+          _parseEngineParam(params['engine']) ??
+          (provider.isEmpty ? null : TextStoryEngine.thirdParty),
+      template: template,
     );
-    ctrl.selectModelForStory(story.id, option);
+    final id = (params['model_id'] as String? ?? '').trim();
+    final model = id.isEmpty
+        ? null
+        : _resolveRequestedModel(
+            ctrl,
+            requiredEngine: engine,
+            modelId: id,
+            providerId: provider,
+          );
+    return (engine: engine, model: model);
   }
 
   Future<Map<String, dynamic>> _handleStoryBoard(
@@ -232,6 +240,10 @@ class NaiTextAgentTools {
         'unsupported_engine',
         'Dynamic Story Board is only available for thirdParty stories.',
       );
+    }
+    if (name == 'board_agent' ||
+        !const {'list', 'get'}.contains(params['action'])) {
+      _checkCommitted(story.id);
     }
     final ctrl = _readController();
     final gm = TextStoryGmTools(
@@ -285,6 +297,17 @@ class NaiTextAgentTools {
       );
     }
     return story;
+  }
+
+  // GM writes are part of the turn. The side Agent must not acknowledge
+  // edits to provisional content that a stop or a failed turn can discard.
+  void _checkCommitted(String? storyId) {
+    if (storyId != null && storyId == _readController().provisionalStoryId) {
+      throw const NaiAgentToolError(
+        'busy',
+        'This story has a pending turn. Refresh text_context after it ends before editing.',
+      );
+    }
   }
 
   void _assertVersion(TextStory story, String? expectedVersion) {
@@ -1026,6 +1049,7 @@ class NaiTextAgentTools {
       case 'mount_story':
       case 'unmount_story':
         final story = _requireStory(params['story_id'] as String?);
+        _checkCommitted(story.id);
         final pid = ((params['persona_id'] ?? params['id']) as String? ?? '')
             .trim();
         if (pid.isEmpty || !state.personas.any((p) => p.id == pid)) {
@@ -1131,6 +1155,7 @@ class NaiTextAgentTools {
             : (hasExplicitStory
                   ? params['story_id'] as String?
                   : state.activeStory?.id);
+        _checkCommitted(targetStoryId);
         final created = ctrl.addLorebook(
           name: name,
           keys: keys,
@@ -1177,7 +1202,8 @@ class NaiTextAgentTools {
         final defaultStoryId = hasDefaultStory
             ? params['story_id'] as String?
             : state.activeStory?.id;
-        final created = <TextLorebookEntry>[];
+        // Check the entire batch before writing even the first entry.
+        final inserts = <TextLorebookEntry Function()>[];
         for (final item in rawEntries) {
           if (item is! Map) continue;
           final map = Map<String, dynamic>.from(item);
@@ -1194,8 +1220,9 @@ class NaiTextAgentTools {
               : (map.containsKey('story_id')
                     ? map['story_id'] as String?
                     : defaultStoryId);
-          created.add(
-            ctrl.addLorebook(
+          _checkCommitted(itemStory);
+          inserts.add(
+            () => ctrl.addLorebook(
               name: name,
               keys: keys,
               content: content,
@@ -1227,6 +1254,7 @@ class NaiTextAgentTools {
             ),
           );
         }
+        final created = [for (final insert in inserts) insert()];
         return naiAgentTextResult({
           'ok': true,
           'created_count': created.length,
@@ -1275,6 +1303,8 @@ class NaiTextAgentTools {
           ),
           params,
         );
+        _checkCommitted(existing.storyId);
+        _checkCommitted(updated.storyId);
         ctrl.updateLorebook(updated);
         return naiAgentTextResult({
           'ok': true,
@@ -1301,6 +1331,13 @@ class NaiTextAgentTools {
         }
         final targetGroup = (params['group_id'] as String?)?.trim();
         final targetStory = (params['story_id'] as String?)?.trim();
+        if (targetGroup == null || targetGroup.isEmpty) {
+          _checkCommitted(targetStory);
+        }
+        final moving = ids.toSet();
+        for (final entry in state.lorebooks) {
+          if (moving.contains(entry.id)) _checkCommitted(entry.storyId);
+        }
         ctrl.batchMoveLorebooks(
           ids,
           storyId: targetStory,
@@ -1321,6 +1358,7 @@ class NaiTextAgentTools {
         if (existing == null) {
           throw NaiAgentToolError('not_found', 'Lorebook entry not found: $id');
         }
+        _checkCommitted(existing.storyId);
         ctrl.toggleLorebook(id);
         return naiAgentTextResult({
           'ok': true,
@@ -1330,10 +1368,11 @@ class NaiTextAgentTools {
 
       case 'delete':
         final id = (params['id'] as String? ?? '').trim();
-        final exists = state.lorebooks.any((e) => e.id == id);
-        if (!exists) {
+        final existing = state.lorebooks.where((e) => e.id == id).firstOrNull;
+        if (existing == null) {
           throw NaiAgentToolError('not_found', 'Lorebook entry not found: $id');
         }
+        _checkCommitted(existing.storyId);
         ctrl.deleteLorebook(id);
         return naiAgentTextResult({'ok': true, 'deleted_id': id});
 
@@ -1356,6 +1395,7 @@ class NaiTextAgentTools {
                         ? rawStoryId
                         : null)
                   : state.activeStory?.id);
+        _checkCommitted(targetStoryId);
         final nextCats = LorebookCategories.normalizeList(
           rawCats.map((e) => e.toString()),
         );
@@ -1552,6 +1592,7 @@ class NaiTextAgentTools {
           throw NaiAgentToolError('not_found', 'Lorebook group not found: $id');
         }
         final story = _requireStory(params['story_id'] as String?);
+        _checkCommitted(story.id);
         final currentlyAttached = story.attachedLoreGroupIds.contains(id);
         final wantAttached = action == 'attach_story';
         if (currentlyAttached != wantAttached) {
@@ -1710,34 +1751,22 @@ class NaiTextAgentTools {
         if (found == null) {
           throw NaiAgentToolError('not_found', 'Scenario not found: $id');
         }
-        var targetEngine = _parseEngineParam(params['engine']);
-        final reqProvider = (params['provider_id'] as String? ?? '').trim();
-        final reqModel = (params['model_id'] as String? ?? '').trim();
-        if (targetEngine == null && reqProvider.isNotEmpty) {
-          targetEngine = TextStoryEngine.thirdParty;
-        }
-        if (targetEngine != null && reqModel.isNotEmpty) {
-          // 预检模型是否与引擎匹配，避免创建后再抛错留下半成品故事
-          _resolveRequestedModel(
-            ctrl,
-            requiredEngine: targetEngine,
-            modelId: reqModel,
-            providerId: reqProvider,
-          );
-        }
+        final initial = _prepareStory(ctrl, params, template: found);
         final targetFolderId = params.containsKey('folder_id')
             ? _resolveOptionalFolderId(params['folder_id'])
             : null;
         final created = ctrl.createFromScenario(
           found,
-          engine: targetEngine,
+          engine: initial.engine,
           personaId: params.containsKey('persona_id')
               ? ((params['persona_id'] as String?) ?? '')
               : null,
           folderId: targetFolderId,
           openingIndex: (params['opening_index'] as num?)?.toInt() ?? 0,
         );
-        _applyOptionalInitialModel(ctrl, created, params);
+        if (initial.model case final model?) {
+          ctrl.selectModelForStory(created.id, model);
+        }
         final latest = _requireStory(created.id);
         return naiAgentTextResult({
           'ok': true,
@@ -1765,6 +1794,9 @@ class NaiTextAgentTools {
     final story = _requireStory(params['story_id'] as String?);
     _assertVersion(story, params['expected_version'] as String?);
 
+    if (params.containsKey('mode') && params['mode'] != story.mode.name) {
+      _checkCommitted(story.id);
+    }
     // 校验同引擎切模型（严格拒绝跨引擎修改）
     TextModelOption? nextModel;
     final reqModel = (params['model_id'] as String? ?? '').trim();
@@ -1785,7 +1817,6 @@ class NaiTextAgentTools {
     final ignoredNaiFields = <String>[];
     final ignoredThirdPartyFields = <String>[];
     final notesPatch = params['adventure_notes'];
-    final nextNotes = story.adventureNotes;
     if (story.isThirdPartyEngine) {
       if (params.containsKey('genre')) ignoredNaiFields.add('genre');
       if (params.containsKey('tags')) ignoredNaiFields.add('tags');
@@ -1808,7 +1839,7 @@ class NaiTextAgentTools {
     final nextSuggestions =
         story.isThirdPartyEngine && params.containsKey('suggestions')
         ? _parseSuggestionsParam(params['suggestions'])
-        : story.suggestions;
+        : null;
 
     final hasParamChange =
         params.containsKey('system_prompt') ||
@@ -1897,11 +1928,10 @@ class NaiTextAgentTools {
           30,
         ),
         loreRecursiveScanning: params['lore_recursive_scanning'] as bool?,
-        adventureNotes: nextNotes,
         suggestions: nextSuggestions,
         params: nextParams,
       );
-    });
+    }, independentOfTurn: true);
 
     if (nextModel != null) {
       ctrl.selectModelForStory(story.id, nextModel);
@@ -1943,27 +1973,14 @@ class NaiTextAgentTools {
         final mode = TextStoryMode.fromName(params['mode'] as String?);
         final title = (params['title'] as String? ?? '').trim();
         final opening = (params['opening'] as String? ?? '').trim();
-        var targetEngine = _parseEngineParam(params['engine']);
-        final reqProvider = (params['provider_id'] as String? ?? '').trim();
-        final reqModel = (params['model_id'] as String? ?? '').trim();
-        if (targetEngine == null && reqProvider.isNotEmpty) {
-          targetEngine = TextStoryEngine.thirdParty;
-        }
-        if (targetEngine != null && reqModel.isNotEmpty) {
-          _resolveRequestedModel(
-            ctrl,
-            requiredEngine: targetEngine,
-            modelId: reqModel,
-            providerId: reqProvider,
-          );
-        }
+        final initial = _prepareStory(ctrl, params);
         final targetFolderId = params.containsKey('folder_id')
             ? _resolveOptionalFolderId(params['folder_id'])
             : null;
         final created = ctrl.createStory(
           mode: mode,
           title: title,
-          engine: targetEngine,
+          engine: initial.engine,
           opening: opening,
           folder: (params['folder'] as String? ?? '').trim(),
           folderId: targetFolderId,
@@ -1975,7 +1992,9 @@ class NaiTextAgentTools {
               ? ((params['persona_id'] as String?) ?? '')
               : null,
         );
-        _applyOptionalInitialModel(ctrl, created, params);
+        if (initial.model case final model?) {
+          ctrl.selectModelForStory(created.id, model);
+        }
         final latest = _requireStory(created.id);
         return naiAgentTextResult({
           'ok': true,
@@ -2185,6 +2204,7 @@ class NaiTextAgentTools {
 
       case 'append_block':
         final story = _requireStory(params['story_id'] as String?);
+        _checkCommitted(story.id);
         _assertVersion(story, params['expected_version'] as String?);
         final text = (params['text'] as String? ?? '')
             .replaceFirst(RegExp(r'^[\r\n]+'), '')
@@ -2222,6 +2242,7 @@ class NaiTextAgentTools {
       case 'edit_block':
       case 'add_branch':
         final story = _requireStory(params['story_id'] as String?);
+        _checkCommitted(story.id);
         _assertVersion(story, params['expected_version'] as String?);
         final blockId = (params['block_id'] as String? ?? '').trim();
         final text = (params['text'] as String? ?? '')
@@ -2279,6 +2300,7 @@ class NaiTextAgentTools {
 
       case 'rewind':
         final story = _requireStory(params['story_id'] as String?);
+        _checkCommitted(story.id);
         _assertVersion(story, params['expected_version'] as String?);
         final blockId = (params['block_id'] as String? ?? '').trim();
         final idx = story.blocks.indexWhere((b) => b.id == blockId);
@@ -2286,17 +2308,7 @@ class NaiTextAgentTools {
           throw NaiAgentToolError('not_found', 'Block not found: $blockId');
         }
         final dropped = story.blocks.length - (idx + 1);
-        final prevActiveId = _readState().activeStoryId;
-        if (story.id == prevActiveId) {
-          ctrl.rewindToBlock(blockId);
-        } else {
-          // 若操作非活跃故事，先切过去用原生 rewindToBlock 同步清理 Pi 会话树与压缩检查点，再切回原活跃故事
-          ctrl.selectStory(story.id);
-          ctrl.rewindToBlock(blockId);
-          if (prevActiveId != null && prevActiveId != story.id) {
-            ctrl.selectStory(prevActiveId);
-          }
-        }
+        ctrl.rewindToBlock(blockId, storyId: story.id);
         final updated = _requireStory(story.id);
         return naiAgentTextResult({
           'ok': true,
@@ -2441,6 +2453,7 @@ class NaiTextAgentTools {
       case 'apply':
         final id = (params['id'] as String? ?? '').trim();
         final story = _requireStory(null);
+        _checkCommitted(story.id);
         TextGenerationParams? target;
         TextStoryEngine? presetEngine;
         if (id == 'default' || id == 'balanced') {

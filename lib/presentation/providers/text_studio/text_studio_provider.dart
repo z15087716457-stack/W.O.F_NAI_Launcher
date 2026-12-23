@@ -336,6 +336,20 @@ class TextStudioState {
   );
 }
 
+typedef _FailedTextRequest = ({
+  String storyId,
+  String? steeringInstruction,
+  bool hadPartialContent,
+  String userInputText,
+  String? playerBlockId,
+  String? attachmentId,
+  bool isOocChat,
+  TextComposerMode? inputMode,
+  List<TextInvokedActionRef> invokedActions,
+  List<TextDiscardedActionRef> discardedActions,
+  TextRollCheckResult? rollResultTrigger,
+});
+
 /// 文本工作区状态控制器（首次进入文本工作区时惰性初始化）。
 class TextStudioController extends StateNotifier<TextStudioState> {
   TextStudioController({
@@ -414,8 +428,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     }
   }
 
-  CancelToken? _activeCancelToken;
-  StreamSubscription<TextStreamChunk>? _activeSubscription;
+  void Function()? _stopTextStream;
   CancelToken? _suggestionsCancelToken;
   Timer? _proactiveTickTimer;
   bool _proactiveForegroundActive = false;
@@ -429,6 +442,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   final Map<String, int> _lastDeadlineTickSecond = {};
   String? _activeTargetBlockId;
   int? _activeTargetBranchIndex;
+  int? _activePreviousBranchIndex;
   bool _activeHasWrittenContent = false;
   String? _activePiStoryId;
   final GameTaskRunner Function(String)? _gameTask;
@@ -446,22 +460,11 @@ class TextStudioController extends StateNotifier<TextStudioState> {
   final Set<String> _turnBackdropUpdatedByToolStories = <String>{};
   final Set<String> _turnBgmClearedByToolStories = <String>{};
   int _visualFxSeq = 0;
-  ({
-    String storyId,
-    String? steeringInstruction,
-    bool hadPartialContent,
-    String userInputText,
-    String? playerBlockId,
-    String? attachmentId,
-    bool isOocChat,
-    TextComposerMode? inputMode,
-    List<TextInvokedActionRef> invokedActions,
-    List<TextDiscardedActionRef> discardedActions,
-    TextRollCheckResult? rollResultTrigger,
-  })?
-  _lastFailedRequest;
+  _FailedTextRequest? _lastFailedRequest;
 
   List<TextModelOption> get availableModels => _readAvailableModels();
+
+  String? get provisionalStoryId => _storage.pendingWorldTurn?.story.id;
 
   TextModelOption resolveModelOption(TextStory story) {
     final models = _readAvailableModels();
@@ -571,13 +574,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _flushProactiveRemainingToDisk();
     final target = state.stories.where((s) => s.id == storyId).firstOrNull;
     if (target == null) return;
-    final allowed = TextComposerMode.forStoryMode(
-      target.mode,
-      isThirdParty: target.isThirdPartyEngine,
-    );
-    final nextMode = allowed.contains(state.composerMode)
-        ? state.composerMode
-        : allowed.first;
+    final nextMode = target.composerModeFor(state.composerMode);
     _lastFailedRequest = null;
     _idleElapsedSeconds = 0;
     _idleFiredSinceLastInput = false;
@@ -625,6 +622,17 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     );
   }
 
+  TextStoryEngine resolveNewStoryEngine({
+    TextStoryEngine? engine,
+    TextScenarioTemplate? template,
+  }) {
+    if (engine != null) return engine;
+    if (template != null && template.supportedEngines.length == 1) {
+      return template.supportedEngines.first;
+    }
+    return state.activeStory?.engine ?? TextStoryEngine.officialNai;
+  }
+
   TextStory createStory({
     bool replaceFreeOpening = false,
     StoryEdition? origin,
@@ -656,8 +664,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     _cancelSuggestionsRefresh();
     final now = DateTime.now();
     final id = 'story_${_uuid.v4()}';
-    final targetEngine =
-        engine ?? state.activeStory?.engine ?? TextStoryEngine.officialNai;
+    final targetEngine = resolveNewStoryEngine(engine: engine);
     final available = _readAvailableModels();
     final sameEngineModels = available
         .where((m) => m.engine == targetEngine)
@@ -937,11 +944,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     int openingIndex = 0,
     bool bindDefaultPersona = true,
   }) {
-    final targetEngine =
-        engine ??
-        (template.supportedEngines.length == 1
-            ? template.supportedEngines.first
-            : null);
+    final targetEngine = resolveNewStoryEngine(
+      engine: engine,
+      template: template,
+    );
     final effectiveAuthorsNote = template.authorsNote.trim();
     final initialBlueprint = template.boardBlueprint.trim();
     final allOpenings = template.allOpenings;
@@ -1265,7 +1271,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         clearProviderId: option.isOfficialNai,
         params: nextParams,
       );
-    });
+    }, independentOfTurn: true);
     if (storyId == state.activeStoryId) {
       _syncPiOptionsForActiveStory();
     }
@@ -1830,6 +1836,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           ? s.copyWith(clearFolderId: true)
           : s.copyWith(folderId: effective),
       touchUpdatedAt: false,
+      independentOfTurn: true,
     );
   }
 
@@ -1852,15 +1859,20 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     );
   }
 
-  void rewindToBlock(String blockId) {
-    if (state.generating) stopGeneration();
-    _cancelSuggestionsRefresh();
-    _lastFailedRequest = null;
-    state = state.copyWith(clearGenerationError: true);
-    final story = state.activeStory;
+  void rewindToBlock(String blockId, {String? storyId}) {
+    final targetId = storyId ?? state.activeStory?.id;
+    if (targetId == null) return;
+    final active = state.activeStoryId == targetId;
+    if (active && state.generating) stopGeneration();
+    final story = state.stories.where((s) => s.id == targetId).firstOrNull;
     if (story == null) return;
     final idx = story.blocks.indexWhere((b) => b.id == blockId);
     if (idx < 0 || idx >= story.blocks.length - 1) return;
+    if (active) {
+      _cancelSuggestionsRefresh();
+      _lastFailedRequest = null;
+      state = state.copyWith(clearGenerationError: true);
+    }
     final history = TextStoryHistory.take(story, idx + 1);
     final target = story.blocks[idx];
     if (story.timeline.frames.containsKey(TextWorldline.key(target))) {
@@ -1869,42 +1881,47 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           .restore(story, target);
       if (restored != null) {
         _resumeWorld(restored);
-        _syncPiLeafAfterRewind(history.piLeaf);
+        _syncPiLeafAfterRewind(history.piLeaf, story: restored.story);
         return;
       }
     }
-    _idleElapsedSeconds = 0;
-    _idleFiredSinceLastInput = false;
+    if (active) {
+      _idleElapsedSeconds = 0;
+      _idleFiredSinceLastInput = false;
+      _lastDeadlineTickSecond.clear();
+    }
     final checkpoint = story.rpAt(history.blocks);
     final restoredDeck = _restoreDeckSnapshot(
       history.blocks,
       story.initialActionDeck,
     );
-    _lastDeadlineTickSecond.clear();
     _clearComposerDeckTransient(story.id);
-    _updateActiveStory(
-      (s) => s.copyWith(
-        blocks: history.blocks,
-        rp: checkpoint.rp,
-        boardCards: checkpoint.boardCards,
-        compactions: history.compactions,
-        piSentContextDigests: const {},
-        scheduledEvents: const [],
-        proactiveBurstCount: 0,
-        stageState: _stageAt(story, idx),
-        actionDeck: restoredDeck,
-        clearActionDeck: restoredDeck == null,
-        clearPendingRollCheck: true,
-      ),
+    _pendingBlockEdits.remove(story.id);
+    final rewound = story.copyWith(
+      blocks: history.blocks,
+      rp: checkpoint.rp,
+      boardCards: checkpoint.boardCards,
+      compactions: history.compactions,
+      piSentContextDigests: const {},
+      scheduledEvents: const [],
+      proactiveBurstCount: 0,
+      stageState: _stageAt(story, idx),
+      actionDeck: restoredDeck,
+      clearActionDeck: restoredDeck == null,
+      clearPendingRollCheck: true,
+      updatedAt: DateTime.now(),
     );
-    _syncSoundscapeForActiveStory(forceRestore: true);
-    _syncVisualStageForActiveStory();
-    _syncProactiveTicker();
-    _syncPiLeafAfterRewind(history.piLeaf);
+    _storeStory(rewound);
+    if (active) {
+      _syncSoundscapeForActiveStory(forceRestore: true);
+      _syncVisualStageForActiveStory();
+      _syncProactiveTicker();
+    }
+    _syncPiLeafAfterRewind(history.piLeaf, story: rewound);
   }
 
-  void _syncPiLeafAfterRewind(String? targetEntryId) {
-    final story = state.activeStory;
+  void _syncPiLeafAfterRewind(String? targetEntryId, {TextStory? story}) {
+    story ??= state.activeStory;
     if (story == null ||
         !story.isThirdPartyEngine ||
         _piBridge == null ||
@@ -2937,6 +2954,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
             : s.mountedPersonaIds,
       ),
       touchUpdatedAt: false,
+      independentOfTurn: true,
     );
     if (storyId == state.activeStoryId) {
       _syncPiOptionsForActiveStory();

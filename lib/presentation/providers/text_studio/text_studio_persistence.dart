@@ -327,18 +327,38 @@ extension TextStudioPersistence on TextStudioController {
     String storyId,
     TextStory Function(TextStory current) transform, {
     bool touchUpdatedAt = true,
+    bool independentOfTurn = false,
   }) {
     final target = _current.stories.where((s) => s.id == storyId).firstOrNull;
     if (target == null) return;
-    final updated = transform(target).copyWith(
-      updatedAt: touchUpdatedAt ? DateTime.now() : target.updatedAt,
-    );
+    final updated = transform(
+      target,
+    ).copyWith(updatedAt: touchUpdatedAt ? DateTime.now() : target.updatedAt);
+    // Apply an independent, pure settings patch to both versions. Never copy
+    // uncommitted blocks, GM state or lore into the rollback snapshot.
+    final pending = _storage.pendingWorldTurn;
+    if (independentOfTurn && pending != null && pending.story.id == storyId) {
+      _storage.pendingWorldTurn = (
+        story: transform(pending.story).copyWith(updatedAt: updated.updatedAt),
+        lore: pending.lore,
+      );
+    }
     final nextStories = [
       for (final s in _current.stories) s.id == storyId ? updated : s,
     ];
-    _current = _current.copyWith(stories: List.unmodifiable(nextStories));
+    final modeChanged =
+        storyId == _current.activeStoryId && target.mode != updated.mode;
+    _current = _current.copyWith(
+      stories: List.unmodifiable(nextStories),
+      composerMode: modeChanged
+          ? updated.composerModeFor(_current.composerMode)
+          : null,
+    );
     unawaited(
-      _storage.saveStories(nextStories, lastActiveStoryId: _current.activeStoryId),
+      _storage.saveStories(
+        nextStories,
+        lastActiveStoryId: _current.activeStoryId,
+      ),
     );
   }
 }
