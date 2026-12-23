@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -223,31 +224,80 @@ void main() {
       expect(key('size-popover'), findsNothing);
     },
   );
-  testWidgets('drag along a single side, toggle snapping and dismiss outside', (
-    t,
-  ) async {
-    final rec = await open(
-      t,
-      left: 352,
-      height: 685,
-      dark: false,
-      locale: 'en',
-    );
-    await capture(t, 'narrow');
-    await t.tap(key('arc-snap'));
-    await t.pumpAndSettle();
-    expect(t.widget<Semantics>(key('arc-snap')).properties.selected, isFalse);
-    final rect = t.getRect(key('arc-board')), side = rect.width - 26;
-    final g = await t.startGesture(rect.topLeft + Offset(.8 * side, .3 * side));
-    await g.moveBy(const Offset(-70, 24));
-    await t.pumpAndSettle();
-    await g.up();
-    await t.pumpAndSettle();
-    expect(rec.last('onSizeChanged'), endsWith(', 1536)'));
-    await t.tapAt(const Offset(5, 5));
-    await t.pumpAndSettle();
-    expect(key('size-popover'), findsNothing);
-  });
+  testWidgets(
+    'only corner handle responds to hover and drag; blank board clicks do nothing',
+    (t) async {
+      final rec = await open(
+        t,
+        left: 352,
+        height: 685,
+        dark: false,
+        locale: 'en',
+      );
+      await capture(t, 'narrow');
+      final rect = t.getRect(key('arc-board')), side = rect.width - 26;
+      final corner = rect.topLeft + Offset(.8 * side, .6 * side);
+      final blank = rect.topLeft + Offset(.25 * side, .82 * side);
+      final sideMid = rect.topLeft + Offset(.8 * side, .3 * side);
+
+      // 悬停在空白区与原侧边中点时均为普通箭头，悬停在右下角圆点才切为抓取光标。
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: blank);
+      await t.pump();
+      expect(
+        t.widget<MouseRegion>(key('arc-cursor')).cursor,
+        SystemMouseCursors.basic,
+      );
+      await mouse.moveTo(sideMid);
+      await t.pump();
+      expect(
+        t.widget<MouseRegion>(key('arc-cursor')).cursor,
+        SystemMouseCursors.basic,
+      );
+      await mouse.moveTo(corner);
+      await t.pump();
+      expect(
+        t.widget<MouseRegion>(key('arc-cursor')).cursor,
+        SystemMouseCursors.grab,
+      );
+
+      // 点击或拖动空白画板与原侧边位置均不改尺寸、不提交。
+      final blankDrag = await t.startGesture(blank);
+      await blankDrag.moveBy(const Offset(45, -35));
+      await t.pumpAndSettle();
+      await blankDrag.up();
+      await t.pumpAndSettle();
+      expect(rec.called('onSizeChanged'), isFalse);
+
+      final sideDrag = await t.startGesture(sideMid);
+      await sideDrag.moveBy(const Offset(-70, 24));
+      await t.pumpAndSettle();
+      await sideDrag.up();
+      await t.pumpAndSettle();
+      expect(rec.called('onSizeChanged'), isFalse);
+
+      // 关闭吸附后按住右下角控制点拖拽可正常修改并隐藏系统光标避免遮挡。
+      await t.tap(key('arc-snap'));
+      await t.pumpAndSettle();
+      expect(t.widget<Semantics>(key('arc-snap')).properties.selected, isFalse);
+      final cornerDrag = await t.startGesture(corner);
+      await t.pump();
+      expect(
+        t.widget<MouseRegion>(key('arc-cursor')).cursor,
+        SystemMouseCursors.none,
+      );
+      await cornerDrag.moveBy(const Offset(-50, -30));
+      await t.pumpAndSettle();
+      await cornerDrag.up();
+      await t.pumpAndSettle();
+      expect(rec.called('onSizeChanged'), isTrue);
+      await mouse.removePointer();
+
+      await t.tapAt(const Offset(5, 5));
+      await t.pumpAndSettle();
+      expect(key('size-popover'), findsNothing);
+    },
+  );
   testWidgets(
     'manual width keeps focus and request data can refresh with the panel open',
     (t) async {
@@ -296,7 +346,11 @@ void main() {
       expect(pricing.quote(1536, 2304, 1), isNegative);
       final calls = rec.calls.length;
       final rect = t.getRect(key('arc-board'));
-      final g = await t.startGesture(rect.topLeft + const Offset(125, 65));
+      final currentCorner = GenSizeArcs(
+        pricing,
+        1,
+      ).corner((width: 1024, height: 1536, cap: null), rect.width - 26);
+      final g = await t.startGesture(rect.topLeft + currentCorner);
       await g.moveBy(const Offset(12, 20));
       await t.pumpAndSettle();
       expect(rec.calls.length, calls, reason: rec.calls.toString());

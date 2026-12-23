@@ -43,10 +43,10 @@ class _GenSizePopoverState extends State<GenSizePopover>
   final _focus = FocusNode();
   late final Ticker _ticker;
   int? _pointer;
-  ArcHandle _handle = ArcHandle.corner;
   Offset _delta = Offset.zero, _start = Offset.zero, _last = Offset.zero;
   ArcSize? _pending;
   bool _alt = false;
+  bool _hoverCorner = false;
   double _side = 0;
 
   // 方案 A 丝滑跟手与柔和落格状态（极坐标渲染，按需运行 Ticker，静止时 0 开销）
@@ -213,6 +213,17 @@ class _GenSizePopoverState extends State<GenSizePopover>
     return widget.arcs.corner(widget.display, _side);
   }
 
+  double _cornerHitRadius(ui.PointerDeviceKind kind) =>
+      kind == ui.PointerDeviceKind.touch ? 24.0 : 18.0;
+
+  void _updateHover(Offset position, ui.PointerDeviceKind kind) {
+    final hit =
+        (position - _currentCorner()).distance <= _cornerHitRadius(kind);
+    if (hit != _hoverCorner) {
+      setState(() => _hoverCorner = hit);
+    }
+  }
+
   void _update(Offset position) {
     _last = position;
     if (_pending == null &&
@@ -224,7 +235,7 @@ class _GenSizePopoverState extends State<GenSizePopover>
       _pending ?? widget.current,
       position - _delta,
       _side,
-      _handle,
+      ArcHandle.corner,
       snap: widget.snap && !_alt,
       lockedBandIndex: _bandIdx,
       lockedRatioIndex: _ratioIdx,
@@ -268,31 +279,24 @@ class _GenSizePopoverState extends State<GenSizePopover>
 
   void _down(PointerDownEvent e) {
     if (_pointer != null || e.buttons != kPrimaryButton) return;
+    final p = e.localPosition;
+    final corner = _currentCorner();
+    final d = p - corner;
+    // 仅允许按住右下角控制点拖拽，画板空白区域点击不触发跳点或修改尺寸。
+    if (d.distance > _cornerHitRadius(e.kind)) return;
     _focus.requestFocus();
     _pointer = e.pointer;
     _alt = HardwareKeyboard.instance.isAltPressed;
-    final p = _start = _last = e.localPosition;
-    final corner = _currentCorner();
+    _start = _last = p;
     _visR = corner.distance;
     _visAngle = corner.direction;
     _settleFromR = null;
     _settleToR = null;
     _settleStart = null;
-
-    final d = p - corner;
-    final r = e.kind == ui.PointerDeviceKind.touch ? 12.0 : 6.0;
-    final grip = d.distance < r + 9;
-    _handle = grip
-        ? ArcHandle.corner
-        : d.dx.abs() < r && (p.dy - corner.dy / 2).abs() < r * 2
-        ? ArcHandle.width
-        : d.dy.abs() < r && (p.dx - corner.dx / 2).abs() < r * 2
-        ? ArcHandle.height
-        : ArcHandle.corner;
-    _delta = grip || _handle != ArcHandle.corner ? d : Offset.zero;
-    _bandIdx = grip ? widget.arcs.bandIndexFor(widget.current) : null;
+    _delta = d;
+    _bandIdx = widget.arcs.bandIndexFor(widget.current);
     _ratioIdx = null;
-    if (!grip && _handle == ArcHandle.corner) _update(p);
+    setState(() => _hoverCorner = true);
   }
 
   void _finish({bool cancel = false}) {
@@ -306,10 +310,12 @@ class _GenSizePopoverState extends State<GenSizePopover>
       final goal = widget.arcs.corner(widget.current, _side);
       _animateSettleTo(goal.distance, goal.direction);
       widget.onPreview(null);
+      setState(() {});
     } else {
       final goal = widget.arcs.corner(next, _side);
       _animateSettleTo(goal.distance, goal.direction);
       widget.onCommit(next);
+      setState(() {});
     }
   }
 
@@ -554,7 +560,22 @@ class _GenSizePopoverState extends State<GenSizePopover>
                           label: l.gen_sizeArcTip,
                           value: '${s.width} × ${s.height}',
                           child: MouseRegion(
-                            cursor: SystemMouseCursors.move,
+                            key: const Key('gen-arc-cursor'),
+                            cursor: _pointer != null
+                                ? SystemMouseCursors.none
+                                : _hoverCorner
+                                ? SystemMouseCursors.grab
+                                : SystemMouseCursors.basic,
+                            onHover: (e) {
+                              if (_pointer == null) {
+                                _updateHover(e.localPosition, e.kind);
+                              }
+                            },
+                            onExit: (_) {
+                              if (_hoverCorner) {
+                                setState(() => _hoverCorner = false);
+                              }
+                            },
                             child: Listener(
                               key: const Key('gen-arc-board'),
                               behavior: HitTestBehavior.opaque,
@@ -566,11 +587,18 @@ class _GenSizePopoverState extends State<GenSizePopover>
                               },
                               onPointerCancel: (e) {
                                 if (_pointer == e.pointer) {
+                                  _hoverCorner = false;
                                   _finish(cancel: true);
                                 }
                               },
                               onPointerUp: (e) {
-                                if (_pointer == e.pointer) _finish();
+                                if (_pointer == e.pointer) {
+                                  _hoverCorner =
+                                      (e.localPosition - _currentCorner())
+                                          .distance <=
+                                      _cornerHitRadius(e.kind);
+                                  _finish();
+                                }
                               },
                               child: RepaintBoundary(
                                 child: CustomPaint(
@@ -582,7 +610,8 @@ class _GenSizePopoverState extends State<GenSizePopover>
                                     colors: c,
                                     frosted: frosted,
                                     active: current,
-                                    dragging: _pending != null,
+                                    hovering: _hoverCorner,
+                                    dragging: _pointer != null,
                                     side: side,
                                   ),
                                 ),
@@ -652,6 +681,7 @@ class _ArcPainter extends CustomPainter {
     required this.frosted,
     required this.side,
     required this.active,
+    required this.hovering,
     required this.dragging,
   });
   final GenSizeArcs arcs;
@@ -661,6 +691,7 @@ class _ArcPainter extends CustomPainter {
   final UiColors colors;
   final bool frosted;
   final ArcBand? active;
+  final bool hovering;
   final bool dragging;
   final double side;
 
@@ -797,13 +828,6 @@ class _ArcPainter extends CustomPainter {
         );
       }
     }
-    stroke
-      ..color = c.accent
-      ..strokeWidth = 3;
-    final hx = Offset(math.min(6.0, rect.width * .24), 0),
-        hy = Offset(0, math.min(6.0, rect.height * .24));
-    canvas.drawLine(rect.bottomCenter - hx, rect.bottomCenter + hx, stroke);
-    canvas.drawLine(rect.centerRight - hy, rect.centerRight + hy, stroke);
     final ink = Color.lerp(c.accent, c.ink, c.dark ? .48 : .24)!;
     void label(String value, double dy, double font, Color color) {
       final painter = TextPainter(
@@ -827,10 +851,18 @@ class _ArcPainter extends CustomPainter {
     }
     canvas.drawCircle(
       corner,
-      dragging ? 14.5 : 12,
+      dragging
+          ? 14.5
+          : hovering
+          ? 13.5
+          : 12,
       Paint()
         ..color = c.accent.withValues(
-          alpha: snappedRatioIndex != null ? .34 : .24,
+          alpha: snappedRatioIndex != null || dragging
+              ? .34
+              : hovering
+              ? .30
+              : .22,
         ),
     );
     canvas.drawCircle(corner, 6.5, Paint()..color = c.accent);
@@ -850,6 +882,7 @@ class _ArcPainter extends CustomPainter {
       old.visualCorner != visualCorner ||
       old.snappedRatioIndex != snappedRatioIndex ||
       old.frosted != frosted ||
+      old.hovering != hovering ||
       old.dragging != dragging ||
       old.side != side ||
       old.colors != colors;
