@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>Download 3.2</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#320---2026-12-20"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
+<p align="center"><a href="#install"><b>Download 3.3</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#330---2026-12-23"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
 
 **W.O.F NAI Studio** is a third-party NovelAI image generator for Windows and macOS. Write prompts and choose models and references on the left, compare results on the infinite canvas in the middle and revisit your history on the right. Save characters and styles as reusable blocks.
 
@@ -41,9 +41,9 @@ Choose the package for your computer on the [Releases page](https://github.com/z
 
 | File | Who it's for |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.2.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
-| `WOF_NAI_Studio_Windows_3.2.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
-| `WOF_NAI_Studio_macOS_3.2.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
+| `WOF_NAI_Studio_Windows_3.3.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
+| `WOF_NAI_Studio_Windows_3.3.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
+| `WOF_NAI_Studio_macOS_3.3.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
 
 Both Windows editions support in-app updates. On Mac, move the extracted app to Applications. Quit and replace it in Finder to update. [Back up app data, external galleries and manuscripts](docs/guide/en/faq.md) before upgrading.
 
@@ -51,11 +51,11 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 <a id="new"></a>
 
-## What’s new in 3.2
+## What’s new in 3.3
 
-**HD canvas**　Switch viewpoints in 7 of the 18 animated backgrounds. Light up the harbor or watch the dam release water. Turn off HD backgrounds in the canvas display settings to reduce GPU load.
+**[RP Stage & Game Workshop](docs/guide/en/games.md)**　Game Workshop now centers on the RP stage with a local rule simulator, a docked RP Game Designer sidebar, and gallery, music and script replay. Text Studio adds line-by-line stage performance alongside classic chat mode.
 
-**[Game workshop](docs/guide/en/games.md)**　Connect story beats, conditions and actions on a node graph. Try the visual novel, tactical, mystery or tabletop RPG sample. In **[Style exploration](docs/guide/en/style-explore.md)**, zoom in, browse images and hide the recipe panel in the larger viewer.
+**Prompts, Size Arcs & Canvas**　Organize positive and negative prompts into collapsible sections with section-only rewrites, read local tag labels by default, and pick dimensions on frosted budget arcs. The Agent menu pins thinking effort levels at the bottom, and three dual-view backdrops bring the canvas to 21 animated scenes.
 
 <a id="stories"></a>
 
@@ -82,7 +82,7 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 **Test and share**　Playtesting uses a separate copy, so buying out a shop leaves the inventory in your save untouched. Prewritten branches work offline. Share a game package with players and keep the editable project for yourself. Windows supports importing and exporting [wof-game/1 projects](tool/game_workshop/README.md). Only open projects you trust.
 
-[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#320---2026-12-20)
+[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#330---2026-12-23)
 
 <a id="start"></a>
 
@@ -108,9 +108,9 @@ See [Quick start](docs/guide/en/quick-start.md) for a walkthrough.
 
 **Models and cost.** Choose V5, V4.5 or another available model. Estimates reflect dimensions, image count and steps. Studio warns when the V5 battery runs low and asks before switching to Anlas. Final charges come from the service.
 
-### Infinite canvas, collapsible panels and 20 animated backgrounds
+### Infinite canvas, collapsible panels and 21 animated backgrounds
 
-<img src="docs/images/readme/en/channel-themes.webp" alt="20 Canvas Backdrop Themes" width="100%">
+<img src="docs/images/readme/en/channel-themes.webp" alt="21 Canvas Backdrop Themes" width="100%">
 
 <table>
   <tr>
@@ -122,7 +122,7 @@ See [Quick start](docs/guide/en/quick-start.md) for a walkthrough.
       <b>Collapsible panels</b><br>Drag the panels to the edges to make room for your art. Switch models, lock the seed and generate on the left. Preview your last four images on the right.
     </td>
     <td>
-      <b>20 animated backgrounds</b><br>Choose from 15 real-time scenes and five text-art themes, or get a random one at launch. You can adjust panel opacity too.
+      <b>21 animated backgrounds</b><br>Choose from 16 real-time scenes and five text-art themes, or get a random one at launch. You can adjust panel opacity too.
     </td>
   </tr>
 </table>
@@ -202,7 +202,7 @@ Keep a favorite artist mix for a whole series, or see how the same character loo
   </tr>
   <tr>
     <td>
-      <b>Prompt translation</b><br>Read translations under the original text. Change “warm light” to “cold light” and update only the edited words. Translation blocks also let you translate edits back. Generation uses the original prompt. → <a href="docs/guide/en/translation.md">Guide</a>
+      <b>Prompt translation</b><br>Lightweight translation is on by default. Click the translation icon to show or hide exact local matches below each tag. Translation blocks still support model translation and two-way editing. → <a href="docs/guide/en/translation.md">Guide</a>
     </td>
     <td>
       <b>Autocomplete and related tags</b><br>See definitions and spelling suggestions as you type. <code>Ctrl+click</code> to look up a tag and <code>Ctrl+drag</code> to find tags often used together. On Mac use <code>⌘</code>. → <a href="docs/guide/en/tags-wiki.md">Guide</a>
@@ -319,7 +319,7 @@ See [FAQ](docs/guide/en/faq.md) for more details.
 | [Generation settings and characters](docs/guide/en/generation.md) | Separate scene and character prompts, place subjects and test seeds |
 | [Canvas and history](docs/guide/en/canvas.md) | Compare batches, pin a baseline, hide panels and review edits |
 | [Autocomplete and Tag Wiki](docs/guide/en/tags-wiki.md) | Find aliases, related tags and visual examples |
-| [Prompt translation](docs/guide/en/translation.md) | Assign a model, compare the original and refresh edits |
+| [Prompt translation](docs/guide/en/translation.md) | Local tag labels and translation blocks |
 | [Prompt blocks](docs/guide/en/blocks.md) | Keep a character, cycle outfits, sample backgrounds and save presets |
 | [Codex Atlas and online galleries](docs/guide/en/codex.md) | Compare artist samples, mix weighted tags and send them to the editor |
 | [Style exploration](docs/guide/en/style-explore.md) | Compare styles, guide the next image and save your favorites |

@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>3.2 をダウンロード</b></a>　·　<a href="#start"><b>初めての生成</b></a>　·　<a href="#ideas"><b>できること</b></a>　·　<a href="#guide"><b>ガイド一覧</b></a>　·　<a href="CHANGELOG.md#320---2026-12-20"><b>更新履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
+<p align="center"><a href="#install"><b>3.3 をダウンロード</b></a>　·　<a href="#start"><b>初めての生成</b></a>　·　<a href="#ideas"><b>できること</b></a>　·　<a href="#guide"><b>ガイド一覧</b></a>　·　<a href="CHANGELOG.md#330---2026-12-23"><b>更新履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
 
 **W.O.F NAI Studio** は Windows と macOS で NovelAI の画像生成を使える非公式アプリです。左でプロンプトやモデル、参照画像を設定し、中央の無限キャンバスで結果を比較。右で履歴をたどれます。よく使うキャラや画風はブロックにして次回も使えます。
 
@@ -41,9 +41,9 @@
 
 | ファイル | 向いている方 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.2.0_Setup.exe` | **ほとんどの Windows ユーザーにおすすめ。** 管理者権限不要でユーザーフォルダにインストールされ、スタートメニューとデスクトップのショートカットを作成します。 |
-| `WOF_NAI_Studio_Windows_3.2.0_Portable.zip` | 任意のフォルダや USB メモリで持ち運びたい場合。展開して `nai_launcher.exe` を実行します。 |
-| `WOF_NAI_Studio_macOS_3.2.0_Portable.zip` | macOS 13.5 以降の Apple シリコン / Intel Mac 対応ユニバーサル版。 |
+| `WOF_NAI_Studio_Windows_3.3.0_Setup.exe` | **ほとんどの Windows ユーザーにおすすめ。** 管理者権限不要でユーザーフォルダにインストールされ、スタートメニューとデスクトップのショートカットを作成します。 |
+| `WOF_NAI_Studio_Windows_3.3.0_Portable.zip` | 任意のフォルダや USB メモリで持ち運びたい場合。展開して `nai_launcher.exe` を実行します。 |
+| `WOF_NAI_Studio_macOS_3.3.0_Portable.zip` | macOS 13.5 以降の Apple シリコン / Intel Mac 対応ユニバーサル版。 |
 
 Windows はどちらもアプリ内で更新できます。Mac は解凍後に「アプリケーション」へ移し、更新時は終了して Finder で置き換えます。事前に[アプリのデータ、外部の画像や原稿をバックアップ](docs/guide/ja/faq.md)してください。
 
@@ -51,11 +51,11 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 
 <a id="new"></a>
 
-## 3.2 の新機能
+## 3.3 の新機能
 
-**高画質キャンバス**　18 種類の動く背景のうち、7 種類で視点を切り替えられます。港の明かりを灯したり、ダムの放流を眺めたりできます。GPU の負荷を抑えたいときは、キャンバスの表示設定で高画質背景をオフにしてください。
+**[ゲーム工房と舞台演出](docs/guide/ja/games.md)**　ゲーム工房が RP 舞台中心の構成へ刷新され、ローカルルールシミュレーター、RP デザイナー欄、図鑑・音楽・台本再生を搭載しました。テキスト作業場では一行ずつ進む「舞台演出」と従来の会話形式を切り替えられます。
 
-**[ゲーム工房](docs/guide/ja/games.md)**　ノードで物語、条件、アクションをつなぎます。ビジュアルノベル、戦術シミュレーション、推理、TRPG のサンプルを試せます。**[画風探索](docs/guide/ja/style-explore.md)** の拡大表示では、ズーム、画像の切り替え、レシピ欄の折りたたみができます。
+**プロンプト整理・予算アーク・新背景**　ポジティブ／ネガティブのセクション分割と部分リライト、ローカル辞書の軽量タグ訳、すりガラスの解像度予算アークを追加。サイドバー Agent に思考レベル選択を固定表示し、2 視点の動く背景を 3 種類追加しました。
 
 <a id="stories"></a>
 
@@ -82,7 +82,7 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 
 **テストと共有**　複製で試遊でき、作成済みの分岐はオフラインでも遊べます。配布用パッケージと編集用プロジェクトは別です。Windows では [wof-game/1 形式](tool/game_workshop/README.md)の入出力に対応。信頼できるものだけを開いてください。
 
-[執筆と読書](docs/guide/ja/writing.md) · [ゲーム制作とテスト](docs/guide/ja/games.md) · [更新履歴](CHANGELOG.md#320---2026-12-20)
+[執筆と読書](docs/guide/ja/writing.md) · [ゲーム制作とテスト](docs/guide/ja/games.md) · [更新履歴](CHANGELOG.md#330---2026-12-23)
 
 <a id="start"></a>
 
@@ -108,9 +108,9 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 
 **モデルと消費量**　V5 や V4.5 などに対応。サイズ、枚数、ステップ数に応じて見積もりが変わります。V5 のバッテリー残量が少なくなると通知し、Anlas に切り替える前に確認できます。実際の請求はサービス側で決まります。
 
-### 無限キャンバス、折りたためるサイドバー、20 種類の動く背景
+### 無限キャンバス、折りたためるサイドバー、21 種類の動く背景
 
-<img src="docs/images/readme/en/channel-themes.webp" alt="20 種のキャンバス背景テーマ一覧" width="100%">
+<img src="docs/images/readme/en/channel-themes.webp" alt="21 種のキャンバス背景テーマ一覧" width="100%">
 
 <table>
   <tr>
@@ -122,7 +122,7 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
       <b>サイドバーを畳む</b><br>左右のパネルを端までドラッグすると絵を広く見渡せます。左でモデル変更、シード固定、生成ができ、右には直近の 4 枚が並びます。
     </td>
     <td>
-      <b>20 種類の動く背景</b><br>リアルタイム描画の風景 15 種と文字アート 5 種から選べます。起動時にランダムに切り替えたり、パネルの透明度を変えたりできます。
+      <b>21 種類の動く背景</b><br>リアルタイム描画の風景 16 種と文字アート 5 種から選べます。起動時にランダムに切り替えたり、パネルの透明度を変えたりできます。
     </td>
   </tr>
 </table>
@@ -202,7 +202,7 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
   </tr>
   <tr>
     <td>
-      <b>プロンプト翻訳</b><br>原文の下に訳を表示。「暖かい光」を「冷たい光」に変えたら、変更箇所だけ再翻訳できます。翻訳ブロックで訳文から英語に戻すこともできます。生成には原文を使います。 → <a href="docs/guide/ja/translation.md">ガイド</a>
+      <b>プロンプト翻訳</b><br>軽量翻訳は初期設定でオンです。タグに完全一致したローカルの訳語を下に表示します。翻訳アイコンで表示を切り替えられます。翻訳ブロックでは引き続きモデル翻訳と双方向編集が使えます。 → <a href="docs/guide/ja/translation.md">ガイド</a>
     </td>
     <td>
       <b>入力補完と関連タグ</b><br>入力中に意味や綴りの候補が出ます。<code>Ctrl+クリック</code>で検索、<code>Ctrl+ドラッグ</code>でよく一緒に使われるタグを確認。Mac では <code>⌘</code> を使います。 → <a href="docs/guide/ja/tags-wiki.md">ガイド</a>
@@ -319,7 +319,7 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 | [生成設定と複数のキャラクター](docs/guide/ja/generation.md) | 背景と人物の書き分け、配置、サイズ、ステップ数、シードの比較 |
 | [無限キャンバスと履歴](docs/guide/ja/canvas.md) | バッチの比較、基準画像の固定、パネルの折りたたみ、修正前後の確認 |
 | [入力補完とタグ百科](docs/guide/ja/tags-wiki.md) | 別名、共起タグ、用例画像から単語を選ぶ |
-| [プロンプト翻訳](docs/guide/ja/translation.md) | モデルの割り当て、原文との照合、変更箇所の再翻訳 |
+| [プロンプト翻訳](docs/guide/ja/translation.md) | ローカルのタグ訳と翻訳ブロック |
 | [プロンプトブロック](docs/guide/ja/blocks.md) | 人物を固定し、衣装を順に替え、背景を抽選して画風を保存 |
 | [法典図鑑とオンラインギャラリー](docs/guide/ja/codex.md) | 作家の作例を比較し、タグの重みを調整して生成画面へ送る |
 | [画風探索](docs/guide/ja/style-explore.md) | 画風の比較、好みに合わせた調整、画像の保存 |

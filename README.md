@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>下载 3.2</b></a>　·　<a href="#start"><b>生图三步上手</b></a>　·　<a href="#ideas"><b>能做什么</b></a>　·　<a href="#guide"><b>教程目录</b></a>　·　<a href="CHANGELOG.md#320---2026-12-20"><b>更新日志</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反馈问题</b></a></p>
+<p align="center"><a href="#install"><b>下载 3.3</b></a>　·　<a href="#start"><b>生图三步上手</b></a>　·　<a href="#ideas"><b>能做什么</b></a>　·　<a href="#guide"><b>教程目录</b></a>　·　<a href="CHANGELOG.md#330---2026-12-23"><b>更新日志</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反馈问题</b></a></p>
 
 **W.O.F NAI Studio** 是 Windows 与 macOS 上的第三方 NovelAI 生图启动器。左边写提示词、选模型和参考图，中间在无限画布上对比新图，右边翻看历史记录。常用的角色和画风可以存成积木，下次直接取用。
 
@@ -41,9 +41,9 @@
 
 | 文件 | 适合谁 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.2.0_Setup.exe` | **大多数 Windows 用户选这个。** 装到当前用户目录，不需要管理员权限，带开始菜单和桌面快捷方式。 |
-| `WOF_NAI_Studio_Windows_3.2.0_Portable.zip` | 想放在指定文件夹、U 盘或多台电脑之间随身携带，解压后运行 `nai_launcher.exe`。 |
-| `WOF_NAI_Studio_macOS_3.2.0_Portable.zip` | macOS 13.5 及以上的 Apple 芯片和 Intel Mac 通用包。 |
+| `WOF_NAI_Studio_Windows_3.3.0_Setup.exe` | **大多数 Windows 用户选这个。** 装到当前用户目录，不需要管理员权限，带开始菜单和桌面快捷方式。 |
+| `WOF_NAI_Studio_Windows_3.3.0_Portable.zip` | 想放在指定文件夹、U 盘或多台电脑之间随身携带，解压后运行 `nai_launcher.exe`。 |
+| `WOF_NAI_Studio_macOS_3.3.0_Portable.zip` | macOS 13.5 及以上的 Apple 芯片和 Intel Mac 通用包。 |
 
 两种 Windows 版本都支持应用内更新。Mac 版解压后移入「应用程序」，更新时退出并用 Finder 替换。升级前请备份应用数据、自定义图库与外部书稿，详见[备份与迁移](docs/guide/zh-CN/faq.md)。
 
@@ -51,11 +51,11 @@
 
 <a id="new"></a>
 
-## 3.2 新增了什么
+## 3.3 新增了什么
 
-**高清画布**　18 种动态背景中有 7 种可以切换视角。点击《千瀑水都》点亮港灯，或从《砼巨坝》坝顶看泄洪。画布显示设置里可以关闭高清背景，降低显卡负载。
+**[游戏工坊与舞台演出](docs/guide/zh-CN/games.md)**　游戏工坊升级为自研 RP 舞台，内置本地规则模拟器、RP 游戏设计师右侧栏与图鉴/音乐/回放。文字工作台新增逐句「舞台演出」，可与「传统对话」随时切换。
 
-**[游戏工坊](docs/guide/zh-CN/games.md)**　用节点连接剧情、条件和动作，从视觉小说、战棋、推理或跑团示例开始试玩。**[画风探索](docs/guide/zh-CN/style-explore.md)** 的大图详情窗支持缩放、翻页和收起配方栏。
+**生图与提示词体验**　正向与负面提示词支持分区折叠与局部改写，默认开启本地 Tag 轻量翻译，点击宽高即可展开磨砂玻璃尺寸预算圆弧。侧栏 Agent 菜单底部固定显示英文思考档位，画布新增《沉眠之城》《星期八的午后》《退潮之后》三套双视角背景。
 
 <a id="stories"></a>
 
@@ -82,7 +82,7 @@
 
 **试玩和分享**　试玩用的是副本，试着把商店买空也不会影响正式存档。预先写好的分支可以离线玩。游戏包交给玩家，项目文件留着继续制作。Windows 版可导入和导出 [wof-game/1 项目](tool/game_workshop/README.md)，请只打开来源可信的项目。
 
-[写作与阅读](docs/guide/zh-CN/writing.md) · [游戏制作与试玩](docs/guide/zh-CN/games.md) · [完整更新日志](CHANGELOG.md#320---2026-12-20)
+[写作与阅读](docs/guide/zh-CN/writing.md) · [游戏制作与试玩](docs/guide/zh-CN/games.md) · [完整更新日志](CHANGELOG.md#330---2026-12-23)
 
 <a id="start"></a>
 
@@ -108,9 +108,9 @@
 
 **费用估算**　尺寸、张数或步数变了，预计消耗也会更新。V5 电池电量快用完时会提醒你，切换到 Anlas 前可以先确认。实际扣费以服务端为准。
 
-### 无限画布、折叠侧栏和 20 种动态背景
+### 无限画布、折叠侧栏和 21 种动态背景
 
-<img src="docs/images/readme/zh/channel-themes.webp" alt="20 景画布背景主题全景" width="100%">
+<img src="docs/images/readme/zh/channel-themes.webp" alt="21 景画布背景主题全景" width="100%">
 
 <table>
   <tr>
@@ -122,7 +122,7 @@
       <b>折叠侧栏</b><br>把左右栏拖到屏幕边缘，给画布腾出空间。左边的小工具栏能换模型、锁种子和生成，右边能看最近 4 张图。
     </td>
     <td>
-      <b>20 种动态背景</b><br>有 15 种实时渲染的场景和 5 种字符画。可以每次打开都随机换一景，也能单独调侧栏的透明度。
+      <b>21 种动态背景</b><br>有 16 种实时渲染的场景和 5 种字符画。可以每次打开都随机换一景，也能单独调侧栏的透明度。
     </td>
   </tr>
 </table>
@@ -202,7 +202,7 @@
   </tr>
   <tr>
     <td>
-      <b>提示词翻译</b><br>英文下面直接看译文。把「暖光」换成「冷光」，可以只更新改动的几个词。翻译块也能从译文改回英文，生成用的始终是你确认的原文。 → <a href="docs/guide/zh-CN/translation.md">教程</a>
+      <b>提示词翻译</b><br>轻量翻译默认开启，在 Tag 下方显示本地精确匹配的译名。点击翻译图标可隐藏或显示。翻译块保留模型翻译和双向编辑。 → <a href="docs/guide/zh-CN/translation.md">教程</a>
     </td>
     <td>
       <b>自动补全与关联标签</b><br>边打字边看释义和拼写建议。<code>Ctrl+单击</code> 查词，<code>Ctrl+拖选</code> 看经常一起出现的标签。Mac 上用 <code>⌘</code>。 → <a href="docs/guide/zh-CN/tags-wiki.md">教程</a>
@@ -319,7 +319,7 @@
 | [生图参数与多角色构图](docs/guide/zh-CN/generation.md) | 分开写场景和人物，调整位置、尺寸、步数、种子与负面词 |
 | [无限画布与历史记录](docs/guide/zh-CN/canvas.md) | 并排看不同批次，固定样片，收起侧栏，对比重绘前后 |
 | [自动补全与标签百科](docs/guide/zh-CN/tags-wiki.md) | 从一个词查别名、常用搭配和例图，整理成词组 |
-| [提示词翻译](docs/guide/zh-CN/translation.md) | 配置翻译模型，对照原文，只更新改动过的词 |
+| [提示词翻译](docs/guide/zh-CN/translation.md) | 本地 Tag 译名与翻译块 |
 | [提示词积木](docs/guide/zh-CN/blocks.md) | 固定角色、按顺序换装、随机抽取背景，保存整套画风 |
 | [法典图鉴与在线画廊](docs/guide/zh-CN/codex.md) | 看画师样图，在 Tag 中转站拼串、调权重、送回生图页 |
 | [画风探索](docs/guide/zh-CN/style-explore.md) | 用偏好库比较画风、调整方向和保存图片 |

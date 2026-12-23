@@ -1,7 +1,7 @@
 name: nai_launcher
 description: W.O.F NAI Studio - NovelAI Windows 与 macOS 桌面客户端（Aaalice_NAI_Launcher 分支）
 publish_to: "none"
-version: 3.2.5+235
+version: 3.3.0+238
 
 environment:
   sdk: ">=3.10.7 <4.0.0"
@@ -181,6 +181,7 @@ flutter:
     - assets/channel_worlds/tide_bells.webp
     - assets/channel_worlds/sleeping_harbor.webp
     - assets/channel_worlds/eighth_afternoon.webp
+    - assets/channel_worlds/after_the_ebb.webp
     - assets/works/
     - assets/icons/
     - assets/icons/providers/
@@ -213,6 +214,7 @@ flutter:
     - shaders/channel/tide_bells.frag
     - shaders/channel/sleeping_harbor.frag
     - shaders/channel/eighth_afternoon.frag
+    - shaders/channel/after_the_ebb.frag
     - shaders/channel/post_pixel.frag
     - shaders/channel/post_anime.frag
     - shaders/text_studio/canvas_ambient_fx.frag

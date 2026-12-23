@@ -91,7 +91,7 @@ class _GenImageModuleState extends State<GenImageModule> {
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n, c = context.ui;
+    final l = context.l10n;
     final img = GenScope.of(context, GenAspect.image).data.image;
     final price = img.pricing;
     final visible = _portal.isShowing && price != null;
@@ -103,41 +103,12 @@ class _GenImageModuleState extends State<GenImageModule> {
           : null,
     );
     final display = _preview ?? current;
-    final cost = price?.quote(display.width, display.height, img.count);
     final module = GenModule(
       key: const Key('gen-image'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GenModuleHeader(
-            children: [
-              Text(l.gen_image),
-              if (cost != null && cost != 0) ...[
-                const Spacer(),
-                Text(
-                  GenScope.of(
-                        context,
-                        GenAspect.generate,
-                      ).data.generate.officialEstimate
-                      ? l.gen_officialEstimate
-                      : l.gen_sizeEstimate,
-                  style: UiText.sans(11.5, color: c.muted),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Text(
-                    cost < 0 ? '—' : '$cost Anlas',
-                    key: const Key('gen-size-estimate'),
-                    style: UiText.sans(
-                      13,
-                      weight: FontWeight.w600,
-                      color: c.ink,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          GenModuleHeader(children: [Text(l.gen_image)]),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
             child: _SizeRow(

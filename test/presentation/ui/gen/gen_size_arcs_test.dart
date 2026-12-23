@@ -193,7 +193,8 @@ void main() {
       await g.moveTo(xy(.7, .7));
       await t.pumpAndSettle();
       expect(find.text('1728'), findsNWidgets(2));
-      expect(t.widget<Text>(key('size-estimate')).data, '86 Anlas');
+      expect(key('size-estimate'), findsNothing);
+      expect(pricing.quote(1728, 1728, 1), 86);
       expect(rec.called('onSizeChanged'), isFalse);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await g.up();
@@ -285,7 +286,8 @@ void main() {
       }
 
       await sync(base.copyWith(width: 1024), pricing);
-      expect(t.widget<Text>(key('size-estimate')).data, '45 Anlas');
+      expect(key('size-estimate'), findsNothing);
+      expect(pricing.quote(1024, 1536, 1), 45);
       await t.tap(key('arc-budget-90'));
       await t.pumpAndSettle();
       // 当前宽高为 2:3，22 × 33 格是预算内最大的精确 2:3。
@@ -469,65 +471,64 @@ void main() {
     },
   );
 
-  testWidgets('zero Anlas hides header estimate and restores it when billed', (
-    t,
-  ) async {
-    final rec = GenRecorder();
-    var currentParams = base.copyWith(width: 832, height: 1216);
-    Future<void> pumpCurrent() async {
-      final data = GenFixture.view(layout: const GenLayout(leftWidth: 420))
-          .copyWith(
-            image: generationImageView(
-              currentParams,
-              imagesPerRequest: 1,
-              pricing: pricing,
-            ),
-          );
-      await pumpGen(
-        t,
-        data: data,
-        actions: rec.actions,
-        window: 1250,
-        dark: true,
+  testWidgets(
+    'image module header omits Anlas estimate for both free and billed sizes',
+    (t) async {
+      final rec = GenRecorder();
+      var currentParams = base.copyWith(width: 832, height: 1216);
+      Future<void> pumpCurrent() async {
+        final data = GenFixture.view(layout: const GenLayout(leftWidth: 420))
+            .copyWith(
+              image: generationImageView(
+                currentParams,
+                imagesPerRequest: 1,
+                pricing: pricing,
+              ),
+            );
+        await pumpGen(
+          t,
+          data: data,
+          actions: rec.actions,
+          window: 1250,
+          dark: true,
+        );
+      }
+
+      await pumpCurrent();
+      expect(key('size-estimate'), findsNothing);
+
+      await tapKey(t, 'gen-size-arcs');
+      expect(key('size-popover'), findsOneWidget);
+      expect(key('size-estimate'), findsNothing);
+      await capture(t, 'free');
+
+      // 切到收费预算（75 Anlas），右上角同样不显示预估价格
+      await t.tap(key('arc-budget-75'));
+      await t.pumpAndSettle();
+      final billed = rec.last('onSizeChanged')!;
+      final match = RegExp(r'onSizeChanged\((\d+), (\d+)\)').firstMatch(billed)!;
+      currentParams = currentParams.copyWith(
+        width: int.parse(match.group(1)!),
+        height: int.parse(match.group(2)!),
       );
-    }
+      await pumpCurrent();
+      expect(key('size-estimate'), findsNothing);
 
-    await pumpCurrent();
-    // 0 Anlas 时卡片右上角不显示预估价格
-    expect(key('size-estimate'), findsNothing);
-
-    await tapKey(t, 'gen-size-arcs');
-    expect(key('size-popover'), findsOneWidget);
-    expect(key('size-estimate'), findsNothing);
-    await capture(t, 'free');
-
-    // 切到收费预算（75 Anlas），右上角恢复显示
-    await t.tap(key('arc-budget-75'));
-    await t.pumpAndSettle();
-    final billed = rec.last('onSizeChanged')!;
-    final match = RegExp(r'onSizeChanged\((\d+), (\d+)\)').firstMatch(billed)!;
-    currentParams = currentParams.copyWith(
-      width: int.parse(match.group(1)!),
-      height: int.parse(match.group(2)!),
-    );
-    await pumpCurrent();
-    expect(key('size-estimate'), findsOneWidget);
-    expect(t.widget<Text>(key('size-estimate')).data, endsWith('Anlas'));
-
-    // 切回 0 Anlas，右上角再次隐藏
-    await t.tap(key('arc-budget-0'));
-    await t.pumpAndSettle();
-    final freeCall = rec.last('onSizeChanged')!;
-    final freeMatch = RegExp(
-      r'onSizeChanged\((\d+), (\d+)\)',
-    ).firstMatch(freeCall)!;
-    currentParams = currentParams.copyWith(
-      width: int.parse(freeMatch.group(1)!),
-      height: int.parse(freeMatch.group(2)!),
-    );
-    await pumpCurrent();
-    expect(key('size-estimate'), findsNothing);
-  });
+      // 切回 0 Anlas，右上角保持隐藏
+      await t.tap(key('arc-budget-0'));
+      await t.pumpAndSettle();
+      final freeCall = rec.last('onSizeChanged')!;
+      final freeMatch = RegExp(
+        r'onSizeChanged\((\d+), (\d+)\)',
+      ).firstMatch(freeCall)!;
+      currentParams = currentParams.copyWith(
+        width: int.parse(freeMatch.group(1)!),
+        height: int.parse(freeMatch.group(2)!),
+      );
+      await pumpCurrent();
+      expect(key('size-estimate'), findsNothing);
+    },
+  );
 
   testWidgets(
     'frosted popover mounts BackdropFilter over translucent panel and unmounts in high contrast',
