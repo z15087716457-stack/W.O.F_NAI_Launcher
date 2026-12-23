@@ -17295,7 +17295,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gen_count => '张数';
 
   @override
-  String get gen_countTip => '一次请求出几张（1–4）';
+  String get gen_sizeCost => '尺寸与费用';
+
+  @override
+  String get gen_sizeBudget => '预算上限';
+
+  @override
+  String get gen_sizeSnap => '吸附';
+
+  @override
+  String get gen_sizeArcTip => '沿圆弧拖动调整画幅，向外拖增加预算。按住 Alt 暂停吸附。';
+
+  @override
+  String get gen_sizeEstimate => '预估';
+
+  @override
+  String get gen_countTip => '一次请求的张数上限随总像素数变化。';
 
   @override
   String get gen_steps => '步数';
@@ -44083,7 +44098,22 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get gen_count => '張數';
 
   @override
-  String get gen_countTip => '一次請求出幾張（1–4）';
+  String get gen_sizeCost => '尺寸與費用';
+
+  @override
+  String get gen_sizeBudget => '預算上限';
+
+  @override
+  String get gen_sizeSnap => '吸附';
+
+  @override
+  String get gen_sizeArcTip => '沿圓弧拖動調整畫幅，向外拖增加預算。按住 Alt 暫停吸附。';
+
+  @override
+  String get gen_sizeEstimate => '預估';
+
+  @override
+  String get gen_countTip => '一次請求的張數上限隨總像素數變化。';
 
   @override
   String get gen_steps => '步數';

@@ -17506,7 +17506,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get gen_count => '장수';
 
   @override
-  String get gen_countTip => '요청 1회당 장수 (1–4)';
+  String get gen_sizeCost => '크기와 비용';
+
+  @override
+  String get gen_sizeBudget => '예산 한도';
+
+  @override
+  String get gen_sizeSnap => '스냅';
+
+  @override
+  String get gen_sizeArcTip =>
+      '호를 따라 드래그하면 비율이 바뀌고 바깥쪽으로 드래그하면 예산이 늘어납니다. Alt 키를 누르면 스냅이 잠시 꺼집니다.';
+
+  @override
+  String get gen_sizeEstimate => '예상';
+
+  @override
+  String get gen_countTip => '요청당 최대 이미지 수는 픽셀 수에 따라 달라집니다.';
 
   @override
   String get gen_steps => '스텝';

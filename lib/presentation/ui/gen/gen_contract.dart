@@ -825,6 +825,24 @@ class GenSizePreset with _GenValue {
   List<Object?> get _values => [group, orientation, width, height];
 }
 
+/// 报价只使用当前请求快照，不改草稿。负数表示尺寸或张数不可用。
+@immutable
+class GenSizePricing {
+  const GenSizePricing({
+    required this.model,
+    required this.steps,
+    required this.opus,
+    required this.maxPixels,
+    required this.quote,
+  });
+
+  final String model;
+  final int steps;
+  final bool opus;
+  final int maxPixels;
+  final int Function(int width, int height, int count) quote;
+}
+
 @immutable
 class GenImageData with _GenValue {
   const GenImageData({
@@ -835,6 +853,7 @@ class GenImageData with _GenValue {
     this.maxCount = 4,
     this.repeat = 1,
     this.maxRepeat = 99,
+    this.pricing,
   });
 
   final int width;
@@ -848,6 +867,7 @@ class GenImageData with _GenValue {
   /// 重复请求次数（`requestCount`）1–[maxRepeat]。
   final int repeat;
   final int maxRepeat;
+  final GenSizePricing? pricing;
   @override
   List<Object?> get _values => [
     width,

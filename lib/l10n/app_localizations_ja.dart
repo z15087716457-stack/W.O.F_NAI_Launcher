@@ -17467,7 +17467,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gen_count => '枚数';
 
   @override
-  String get gen_countTip => '1 回のリクエストの枚数（1–4）';
+  String get gen_sizeCost => 'サイズと料金';
+
+  @override
+  String get gen_sizeBudget => '予算上限';
+
+  @override
+  String get gen_sizeSnap => '吸着';
+
+  @override
+  String get gen_sizeArcTip =>
+      '円弧に沿ってドラッグすると縦横比が変わり、外側へドラッグすると予算が上がります。Alt を押している間は吸着を解除します。';
+
+  @override
+  String get gen_sizeEstimate => '見積もり';
+
+  @override
+  String get gen_countTip => '1 回のリクエストで生成できる枚数は画素数によって変わります。';
 
   @override
   String get gen_steps => 'ステップ';

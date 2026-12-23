@@ -119,6 +119,7 @@ GenImageData generationImageView(
   ImageParams params, {
   required int imagesPerRequest,
   int? requestLimit,
+  GenSizePricing? pricing,
 }) {
   final maxCount = requestLimit ?? AnlasCalculator.maxImagesFor(params);
   return GenImageData(
@@ -129,6 +130,7 @@ GenImageData generationImageView(
     repeat: 1,
     maxRepeat: 1,
     presets: _sizePresets,
+    pricing: pricing,
   );
 }
 

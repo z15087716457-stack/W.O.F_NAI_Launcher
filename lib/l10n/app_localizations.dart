@@ -32052,6 +32052,36 @@ abstract class AppLocalizations {
   /// **'Images'**
   String get gen_count;
 
+  /// No description provided for @gen_sizeCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Size and cost'**
+  String get gen_sizeCost;
+
+  /// No description provided for @gen_sizeBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget'**
+  String get gen_sizeBudget;
+
+  /// No description provided for @gen_sizeSnap.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap'**
+  String get gen_sizeSnap;
+
+  /// No description provided for @gen_sizeArcTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag along an arc to change the aspect ratio, or outward to raise the budget. Hold Alt to pause snapping.'**
+  String get gen_sizeArcTip;
+
+  /// No description provided for @gen_sizeEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get gen_sizeEstimate;
+
   /// No description provided for @gen_countTip.
   ///
   /// In en, this message translates to:

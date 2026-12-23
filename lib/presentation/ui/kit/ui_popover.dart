@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -206,6 +207,9 @@ class UiPopoverLayout extends SingleChildLayoutDelegate {
 /// 原型只有 `0 18px 48px` 一层大散影，压在图片上只剩一团灰雾、边缘发飘；
 /// 这里改成：外圈 1px 半透明黑线（图片上也能看出边）、贴边影和中距影撑出利落的下沿，
 /// 远影只保留一点抬起感。Flutter 的 blurRadius ≈ CSS 模糊 × 0.85。
+///
+/// [frosted] 为 true 且未开启高对比度模式时，切换为烟熏磨砂玻璃外观（实时模糊与轻度提饱和 +
+/// 细边框与顶部微亮边）；高对比度或关闭磨砂时彻底卸载 `BackdropFilter` 回退实底。
 class UiPopoverSurface extends StatelessWidget {
   const UiPopoverSurface({
     super.key,
@@ -214,6 +218,7 @@ class UiPopoverSurface extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.radius = 12,
     this.color,
+    this.frosted = false,
   });
 
   final Widget child;
@@ -221,47 +226,169 @@ class UiPopoverSurface extends StatelessWidget {
   final EdgeInsets padding;
   final double radius;
   final Color? color;
+  final bool frosted;
+
+  static ui.ImageFilter _frostedFilter({required bool dark}) {
+    final saturation = dark ? 1.44 : 1.32;
+    final inv = 1.0 - saturation;
+    final r = 0.2126 * inv;
+    final g = 0.7152 * inv;
+    final b = 0.0722 * inv;
+    return ui.ImageFilter.compose(
+      outer: ui.ColorFilter.matrix(<double>[
+        r + saturation,
+        g,
+        b,
+        0,
+        0,
+        r,
+        g + saturation,
+        b,
+        0,
+        0,
+        r,
+        g,
+        b + saturation,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+      ]),
+      inner: ui.ImageFilter.blur(
+        sigmaX: 18,
+        sigmaY: 18,
+        tileMode: ui.TileMode.clamp,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
-    // 内容按圆角裁剪（底栏等自带底色的子组件不会在角上露出直角），描边画在内容上面。
-    return Container(
-      width: width,
-      padding: padding + const EdgeInsets.all(1),
-      clipBehavior: Clip.antiAlias,
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: c.line),
+    final borderRadius = BorderRadius.circular(radius);
+    final useFrosted = frosted && !MediaQuery.highContrastOf(context);
+    final shadowStyle = useFrosted ? BlurStyle.outer : BlurStyle.normal;
+    final shadows = [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: c.dark ? .32 : .07),
+        blurRadius: 40,
+        offset: const Offset(0, 18),
+        blurStyle: shadowStyle,
       ),
-      decoration: BoxDecoration(
-        color: color ?? c.raised,
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: c.dark ? .32 : .07),
-            blurRadius: 40,
-            offset: const Offset(0, 18),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: c.dark ? .36 : .12),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: c.dark ? .4 : .14),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: c.dark ? .5 : .08),
-            spreadRadius: 1,
-          ),
-        ],
+      BoxShadow(
+        color: Colors.black.withValues(alpha: c.dark ? .36 : .12),
+        blurRadius: 18,
+        offset: const Offset(0, 8),
+        blurStyle: shadowStyle,
       ),
-      child: Material(type: MaterialType.transparency, child: child),
+      BoxShadow(
+        color: Colors.black.withValues(alpha: c.dark ? .4 : .14),
+        blurRadius: 5,
+        offset: const Offset(0, 2),
+        blurStyle: shadowStyle,
+      ),
+      BoxShadow(
+        color: Colors.black.withValues(alpha: c.dark ? .5 : .08),
+        spreadRadius: 1,
+        blurStyle: shadowStyle,
+      ),
+    ];
+
+    if (!useFrosted) {
+      // 内容按圆角裁剪（底栏等自带底色的子组件不会在角上露出直角），描边画在内容上面。
+      return Container(
+        width: width,
+        padding: padding + const EdgeInsets.all(1),
+        clipBehavior: Clip.antiAlias,
+        foregroundDecoration: BoxDecoration(
+          borderRadius: borderRadius,
+          border: Border.all(color: c.line),
+        ),
+        decoration: BoxDecoration(
+          color: color ?? c.raised,
+          borderRadius: borderRadius,
+          boxShadow: shadows,
+        ),
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+    }
+
+    final fill = color ?? c.raised.withValues(alpha: c.dark ? .58 : .66);
+    final borderColor = c.dark
+        ? Colors.white.withValues(alpha: .15)
+        : Colors.black.withValues(alpha: .11);
+    final topHighlight = Colors.white.withValues(alpha: c.dark ? .18 : .92);
+
+    // 外层绘投影，内层 ClipRRect 裁切 BackdropFilter 与内容，顶部微亮高光与描边画在前景层。
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: shadows),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: BackdropFilter(
+          filter: _frostedFilter(dark: c.dark),
+          child: CustomPaint(
+            foregroundPainter: _FrostedEdgePainter(
+              radius: borderRadius,
+              borderColor: borderColor,
+              topHighlight: topHighlight,
+            ),
+            child: Container(
+              width: width,
+              padding: padding + const EdgeInsets.all(1),
+              color: fill,
+              child: Material(type: MaterialType.transparency, child: child),
+            ),
+          ),
+        ),
+      ),
     );
   }
+}
+
+class _FrostedEdgePainter extends CustomPainter {
+  const _FrostedEdgePainter({
+    required this.radius,
+    required this.borderColor,
+    required this.topHighlight,
+  });
+
+  final BorderRadius radius;
+  final Color borderColor;
+  final Color topHighlight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    // 顶部微亮高光边，营造磨砂玻璃的微弱折射层次
+    final hl = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: const [0, 0.22],
+        colors: [topHighlight, topHighlight.withValues(alpha: 0)],
+      ).createShader(rect);
+    canvas.drawRRect(radius.toRRect(rect.deflate(1.2)), hl);
+
+    // 外圈 1px 细边框
+    canvas.drawRRect(
+      radius.toRRect(rect.deflate(.5)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = borderColor,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FrostedEdgePainter old) =>
+      old.radius != radius ||
+      old.borderColor != borderColor ||
+      old.topHighlight != topHighlight;
 }
 
 /// 替代 Material `MenuController`，控制 [StudioAnchoredPopover] 的显隐。
@@ -311,11 +438,7 @@ class StudioAnchoredPopover extends StatefulWidget {
     this.onOpenChanged,
   });
 
-  final Widget Function(
-    BuildContext context,
-    VoidCallback toggle,
-    bool isOpen,
-  )
+  final Widget Function(BuildContext context, VoidCallback toggle, bool isOpen)
   trigger;
   final Widget Function(BuildContext context, VoidCallback close)
   popoverBuilder;
@@ -381,7 +504,8 @@ class _StudioAnchoredPopoverState extends State<StudioAnchoredPopover> {
     final topGlobal = ro.localToGlobal(Offset.zero).dy;
     final bottomGlobal = topGlobal + ro.size.height;
     final spaceBelow = screenH - bottomGlobal;
-    final flipAbove = widget.above || (spaceBelow < 140 && topGlobal > spaceBelow);
+    final flipAbove =
+        widget.above || (spaceBelow < 140 && topGlobal > spaceBelow);
     final corner = widget.right
         ? ro.size.bottomRight(Offset.zero)
         : ro.size.bottomLeft(Offset.zero);
@@ -410,10 +534,8 @@ class _StudioAnchoredPopoverState extends State<StudioAnchoredPopover> {
   Widget build(BuildContext context) => UiPopover(
     anchor: _anchor,
     onDismiss: _close,
-    builder: (ctx) => Focus(
-      focusNode: _focus,
-      child: widget.popoverBuilder(ctx, _close),
-    ),
+    builder: (ctx) =>
+        Focus(focusNode: _focus, child: widget.popoverBuilder(ctx, _close)),
     child: widget.trigger(context, _toggle, _anchor != null),
   );
 }

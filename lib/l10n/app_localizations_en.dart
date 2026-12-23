@@ -17980,7 +17980,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gen_count => 'Images';
 
   @override
-  String get gen_countTip => 'Images per request (1–4)';
+  String get gen_sizeCost => 'Size and cost';
+
+  @override
+  String get gen_sizeBudget => 'Budget';
+
+  @override
+  String get gen_sizeSnap => 'Snap';
+
+  @override
+  String get gen_sizeArcTip =>
+      'Drag along an arc to change the aspect ratio, or outward to raise the budget. Hold Alt to pause snapping.';
+
+  @override
+  String get gen_sizeEstimate => 'Estimate';
+
+  @override
+  String get gen_countTip =>
+      'The image limit per request depends on the pixel count.';
 
   @override
   String get gen_steps => 'Steps';

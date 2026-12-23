@@ -12,8 +12,11 @@ import '../providers/shortcuts_provider.dart';
 import '../../data/models/character/character_prompt.dart';
 import '../../data/models/prompt_block/pill_document.dart';
 import '../../core/services/anlas_calculator.dart';
+import '../../core/utils/nai_resolution_adapter.dart';
 import '../../core/services/prompt_token_counter_service.dart';
-import '../../data/models/image/image_params.dart' show ImageParamsExtension;
+import '../../data/models/image/image_params.dart'
+    show ImageParams, ImageParamsExtension;
+import '../../data/models/user/user_subscription.dart' show UserSubscription;
 import '../providers/alias_resolver_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../prompt_assistant/providers/prompt_assistant_config_provider.dart';
@@ -669,6 +672,77 @@ final _generationFocusedImageProvider = Provider.autoDispose<GeneratedImage?>((
   return images[focusTile?.id];
 });
 
+// 与生成条共用 generationRequestCost。仅计费条件变化时更换报价快照，
+// 不为提示词输入、流式刷新或尺寸微调重建整张弧线表。
+final _sizePricingProvider = Provider.autoDispose<GenSizePricing?>((ref) {
+  final fixed = ref.watch(
+    imageWorkflowControllerProvider.select(
+      (w) => w.isUpscale || w.isEnhance && !w.enhanceUsesGenerationSize,
+    ),
+  );
+  if (fixed) return null;
+  ref.watch(
+    generationRequestParamsProvider.select(
+      (p) => (
+        p.withCompatiblePreciseReferenceModel.model,
+        p.effectiveSteps,
+        p.action,
+        p.strength,
+        p.inpaintStrength,
+        p.sampler,
+        p.smea,
+        p.smeaDyn,
+        p.smeaAuto,
+        p.effectiveInpaintFocusRegion != null,
+        p.upscaledEnhance,
+        AnlasCalculator.resolvePreciseReferenceExtraCost(p),
+        AnlasCalculator.resolveVibeReferenceExtraCost(p),
+        AnlasCalculator.resolveVibeEncodingCost(p),
+      ),
+    ),
+  );
+  final params = ref.read(generationRequestParamsProvider);
+  if (params.effectiveInpaintFocusRegion != null || params.upscaledEnhance) {
+    return null;
+  }
+  ref.watch(
+    subscriptionNotifierProvider.select(
+      (s) => (s.subscription?.isOpus, s.subscription?.isOpusUsageExhausted),
+    ),
+  );
+  final sub = ref.read(subscriptionNotifierProvider).subscription;
+  final workflow = ref.read(imageWorkflowControllerProvider);
+  return generationSizePricing(params, workflow, sub);
+});
+
+GenSizePricing generationSizePricing(
+  ImageParams params,
+  ImageWorkflowState workflow,
+  UserSubscription? sub,
+) {
+  final model = params.withCompatiblePreciseReferenceModel.model;
+  return GenSizePricing(
+    model: ModelDisplay.shortNameOf(ImageModels.resolveBaseModel(model)),
+    steps: params.effectiveSteps,
+    opus:
+        sub?.isOpus == true &&
+        !(sub!.isOpusUsageExhausted && ModelSpecs.of(model).opusUsageLimit),
+    maxPixels: NaiResolutionAdapter.officialMaxPixels,
+    quote: (width, height, count) {
+      if (!NaiResolutionAdapter.isOfficialImportCompatible(width, height) ||
+          count > AnlasCalculator.maxImagesPerRequest(width, height)) {
+        return AnlasCalculator.invalidCost;
+      }
+      return generationRequestCost(
+        params.copyWith(width: width, height: height),
+        workflow,
+        sub,
+        count,
+      );
+    },
+  );
+}
+
 final _generationImageViewProvider = Provider.autoDispose<GenImageData>((ref) {
   ref.watch(
     generationParamsNotifierProvider.select(
@@ -679,6 +753,7 @@ final _generationImageViewProvider = Provider.autoDispose<GenImageData>((ref) {
   return generationImageView(
     ref.read(generationParamsNotifierProvider),
     imagesPerRequest: count,
+    pricing: ref.watch(_sizePricingProvider),
     requestLimit: ref.watch(
       generationRequestParamsProvider.select(AnlasCalculator.maxImagesFor),
     ),
