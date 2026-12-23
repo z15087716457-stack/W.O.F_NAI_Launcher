@@ -887,6 +887,8 @@ class TextStageBackdropAsset {
   const TextStageBackdropAsset({
     required this.id,
     required this.name,
+    this.world = '',
+    this.cg = false,
     this.note = '',
     required this.fileName,
   });
@@ -894,6 +896,8 @@ class TextStageBackdropAsset {
   final String id;
   final String name;
   final String note;
+  final String world;
+  final bool cg;
   final String fileName;
 
   bool matchesToken(String raw) {
@@ -909,12 +913,16 @@ class TextStageBackdropAsset {
   TextStageBackdropAsset copyWith({
     String? id,
     String? name,
+    String? world,
+    bool? cg,
     String? note,
     String? fileName,
   }) => TextStageBackdropAsset(
     id: id ?? this.id,
     name: name ?? this.name,
     note: note ?? this.note,
+    world: world ?? this.world,
+    cg: cg ?? this.cg,
     fileName: fileName ?? this.fileName,
   );
 
@@ -922,6 +930,8 @@ class TextStageBackdropAsset {
     'id': id,
     'name': name,
     if (note.isNotEmpty) 'note': note,
+    if (world.isNotEmpty) 'world': world,
+    if (cg) 'cg': true,
     'fileName': fileName,
   };
 
@@ -934,6 +944,8 @@ class TextStageBackdropAsset {
       id: id,
       name: name.isEmpty ? id : name,
       note: (json['note'] as String? ?? '').trim(),
+      cg: json['cg'] == true,
+      world: json['world'] is String ? json['world'] as String : '',
       fileName: fileName,
     );
   }
@@ -943,11 +955,13 @@ class TextStageBackdropAsset {
       other is TextStageBackdropAsset &&
       other.id == id &&
       other.name == name &&
+      other.world == world &&
+      other.cg == cg &&
       other.note == note &&
       other.fileName == fileName;
 
   @override
-  int get hashCode => Object.hash(id, name, note, fileName);
+  int get hashCode => Object.hash(id, name, note, fileName, world, cg);
 }
 
 /// 单个正在台上的实体位置与演出姿态。

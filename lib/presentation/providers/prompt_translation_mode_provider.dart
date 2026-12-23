@@ -3,18 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/storage/local_storage_service.dart';
 import '../../data/models/prompt_reading.dart';
 
-final promptAutoTranslationEnabledProvider =
-    NotifierProvider<PromptAutoTranslationEnabled, bool>(
-      PromptAutoTranslationEnabled.new,
+final promptLocalReadingsEnabledProvider =
+    NotifierProvider<PromptLocalReadingsEnabled, bool>(
+      PromptLocalReadingsEnabled.new,
     );
 
-class PromptAutoTranslationEnabled extends Notifier<bool> {
-  static const storageKey = 'prompt_auto_translation_enabled';
+class PromptLocalReadingsEnabled extends Notifier<bool> {
+  // The former opt-in controlled paid model calls. Never inherit that switch.
+  static const storageKey = 'prompt_local_readings_enabled';
 
   @override
   bool build() =>
       ref.watch(localStorageServiceProvider).getSetting<bool>(storageKey) ??
-      false;
+      true;
 
   Future<void> setEnabled(bool enabled) async {
     await ref.read(localStorageServiceProvider).setSetting(storageKey, enabled);

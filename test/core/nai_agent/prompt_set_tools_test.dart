@@ -289,6 +289,34 @@ void main() {
     },
   );
   test(
+    'new cards reject incompatible dimensions before saving the set',
+    () async {
+      for (final size in [1000, 2048]) {
+        final input = promptSetInput()..remove('shared');
+        input['items'] = [
+          {
+            'card_id': 'a',
+            'icon': 'rain',
+            'title': 'Rain',
+            'generation': {'width': size, 'height': size},
+          },
+        ];
+        await expectLater(
+          sets.execute(input, NaiAgentCancellation()),
+          throwsA(
+            isA<NaiAgentToolError>().having(
+              (e) => e.code,
+              'code',
+              'invalid_prompt_set',
+            ),
+          ),
+        );
+      }
+      expect(dir.listSync(recursive: true).whereType<File>(), isEmpty);
+    },
+  );
+
+  test(
     'invalid icons, sizes, every string bound and character alignment rejected',
     () async {
       final invalid = <Map<String, dynamic>>[

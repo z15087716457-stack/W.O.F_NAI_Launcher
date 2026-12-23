@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/utils/localization_extension.dart';
 import '../kit/ui_colors.dart';
+import '../kit/ui_controls.dart';
 import '../kit/ui_context_usage.dart';
 import '../kit/ui_popover.dart';
 import '../kit/ui_svg_icon.dart';
@@ -655,6 +656,10 @@ class AgentUsagePopover extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AgentScope.of(context);
     final u = s.data.usage;
+    final usageUrl = s.data.models
+        .where((m) => m.selected)
+        .firstOrNull
+        ?.chatGptUsageUrl;
     final c = context.ui;
     final l = context.l10n;
     final session = [
@@ -707,6 +712,18 @@ class AgentUsagePopover extends StatelessWidget {
             if (session.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(l.ag_usageCost, style: UiText.sans(11, color: c.faint)),
+            ],
+            if (usageUrl != null) ...[
+              const SizedBox(height: 12),
+              AgentEyebrow(l.naiAgent_chatGptUsingPlan),
+              AgentButton(
+                label: l.naiAgent_chatGptManageUsage,
+                style: AgentButtonStyle.ghost,
+                onPressed: () {
+                  onClose();
+                  s.actions.onOpenLink(usageUrl);
+                },
+              ),
             ],
             const SizedBox(height: 12),
             AgentButton(
@@ -866,158 +883,363 @@ class _AgentCacheWarmingSectionState extends State<AgentCacheWarmingSection> {
   }
 }
 
-/// 模型 + 思考档位弹层。
-class AgentModelPopover extends StatelessWidget {
-  const AgentModelPopover({super.key, required this.onClose});
-  final VoidCallback onClose;
+/// 模型列表单独滚动。档位始终从当前模型的实际配置读取。
+class AgentModelPopover extends StatefulWidget {
+  const AgentModelPopover({super.key});
+
+  @override
+  State<AgentModelPopover> createState() => _AgentModelPopoverState();
+}
+
+class _AgentModelPopoverState extends State<AgentModelPopover> {
+  final _current = GlobalKey();
+  bool _saving = false;
+  (String, String, bool, double)? _last;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final data = AgentScope.of(context).data;
+    final model = data.models.where((m) => m.selected).firstOrNull;
+    if (model == null) {
+      _last = null;
+      return;
+    }
+    // 切出底栏或缩短窗口后，选中行仍需完整可见。普通滚动不回拉。
+    final next = (
+      model.providerId,
+      model.modelId,
+      data.thinking.options.isNotEmpty,
+      MediaQuery.sizeOf(context).height,
+    );
+    if (next == _last) return;
+    final changed = _last?.$1 != next.$1 || _last?.$2 != next.$2;
+    _last = next;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _current.currentContext;
+      if (row == null || _last != next) return;
+      if (changed) Focus.of(row).requestFocus();
+      Scrollable.ensureVisible(
+        row,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
+  // 焦点顺序与视觉顺序一致。上下只移动焦点，按回车才切换模型。
+  KeyEventResult _move(FocusNode group, KeyEvent event, bool hasEfforts) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final rows = group.traversalChildren.toList();
+    final efforts = hasEfforts && rows.isNotEmpty ? rows.removeLast() : null;
+    if (rows.isEmpty) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowRight && efforts != null) {
+      efforts.requestFocus();
+      return KeyEventResult.handled;
+    }
+    final index = rows.indexWhere((row) => row.hasFocus);
+    final row = _current.currentContext;
+    final FocusNode target;
+    if (key == LogicalKeyboardKey.arrowUp && efforts?.hasFocus == true) {
+      target = row == null ? rows.first : Focus.of(row);
+    } else if (key == LogicalKeyboardKey.arrowDown) {
+      target = rows[(index + 1) % rows.length];
+    } else if (key == LogicalKeyboardKey.arrowUp) {
+      target = rows[(index - 1) % rows.length];
+    } else if (key == LogicalKeyboardKey.home) {
+      target = rows.first;
+    } else if (key == LogicalKeyboardKey.end) {
+      target = rows.last;
+    } else {
+      return KeyEventResult.ignored;
+    }
+    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+      target,
+      alignmentPolicy: rows.indexOf(target) < index
+          ? ScrollPositionAlignmentPolicy.keepVisibleAtStart
+          : ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    return KeyEventResult.handled;
+  }
+
+  // 切换完成前拦住连点，避免把旧模型的档位写给新模型。
+  Future<void> _save(Future<bool> Function() action) async {
+    if (_saving) return;
+    final scope = AgentScope.of(context);
+    setState(() => _saving = true);
+    try {
+      await scope.run(action);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = AgentScope.of(context);
-    final d = s.data, a = s.actions;
-    final c = context.ui;
-    final l = context.l10n;
     final groups = <String, List<AgentModelOption>>{};
-    for (final m in d.models) {
+    for (final m in s.data.models) {
       groups.putIfAbsent(m.provider, () => []).add(m);
     }
-    final t = d.thinking;
-    final usageUrl = d.models
-        .where((m) => m.selected)
-        .firstOrNull
-        ?.chatGptUsageUrl;
-    return UiPopoverSurface(
-      key: const Key('agent-model-popover'),
-      width: 260,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 480),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final MapEntry(key: provider, value: models)
-                  in groups.entries) ...[
-                _GroupLabel(
-                  provider,
-                  leading:
-                      models.first.logoAsset == null &&
-                          models.first.mark == null
-                      ? null
-                      : AgentProviderLogo(
-                          key: Key('agent-model-logo-$provider'),
-                          logoAsset: models.first.logoAsset,
-                          mark: models.first.mark,
-                        ),
-                ),
-                for (final m in models)
-                  AgentPopRow(
-                    key: Key('agent-model-${m.providerId}-${m.modelId}'),
-                    onTap: () {
-                      onClose();
-                      if (!m.selected) {
-                        s.run(() => a.onSelectModel(m.providerId, m.modelId));
-                      }
-                    },
-                    child: Row(
-                      spacing: 8,
+    final thinking = s.data.thinking;
+    final count = thinking.options.length;
+    final c = context.ui;
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (node, event) => _move(node, event, count > 0),
+      child: UiPopoverSurface(
+        key: const Key('agent-model-popover'),
+        width: count <= 5 ? 260 : 26 + 47.0 * count,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: (MediaQuery.sizeOf(context).height - 60).clamp(100, 480),
+          ),
+          child: AbsorbPointer(
+            absorbing: _saving,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: SingleChildScrollView(
+                    key: const Key('agent-model-list'),
+                    primary: false,
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: Text(
-                            m.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        for (final MapEntry(key: provider, value: models)
+                            in groups.entries) ...[
+                          _GroupLabel(
+                            provider,
+                            leading:
+                                models.first.logoAsset == null &&
+                                    models.first.mark == null
+                                ? null
+                                : AgentProviderLogo(
+                                    key: Key('agent-model-logo-$provider'),
+                                    logoAsset: models.first.logoAsset,
+                                    mark: models.first.mark,
+                                  ),
                           ),
-                        ),
-                        if (m.selected)
-                          AgentIcon(
-                            AgentGlyphs.check,
-                            size: 14,
-                            color: c.accent,
-                          ),
+                          for (final model in models)
+                            _modelRow(model, s.actions, c),
+                        ],
                       ],
                     ),
                   ),
-              ],
-              if (usageUrl != null) ...[
-                _GroupLabel(l.naiAgent_chatGptUsingPlan),
-                AgentPopRow(
-                  onTap: () {
-                    onClose();
-                    a.onOpenLink(usageUrl);
-                  },
-                  child: Text(l.naiAgent_chatGptManageUsage),
                 ),
+                if (count > 0)
+                  _EffortRow(
+                    data: thinking,
+                    onSelect: (id) => _save(() => s.actions.onThinking(id)),
+                  ),
               ],
-              AgentPopRow(
-                onTap: () {
-                  onClose();
-                  a.onOpenModelSettings();
-                },
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    AgentIcon(AgentGlyphs.sliders, size: 14, color: c.muted),
-                    Text(
-                      l.ag_modelSettings,
-                      style: UiText.sans(12.5, color: c.muted),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _modelRow(AgentModelOption model, AgentActions actions, UiColors c) {
+    void select() {
+      if (!model.selected) {
+        _save(() => actions.onSelectModel(model.providerId, model.modelId));
+      }
+    }
+
+    return Semantics(
+      key: Key('agent-model-${model.providerId}-${model.modelId}'),
+      selected: model.selected,
+      button: true,
+      child: Focus(
+        onKeyEvent: (_, event) => _activate(event, select),
+        child: Builder(
+          builder: (context) => AgentPopRow(
+            key: model.selected ? _current : null,
+            selected: model.selected || Focus.of(context).hasFocus,
+            onTap: select,
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Text(
+                    model.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (model.selected)
+                  AgentIcon(AgentGlyphs.check, size: 14, color: c.accent),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+KeyEventResult _activate(KeyEvent event, VoidCallback action) {
+  if (event is KeyDownEvent &&
+      (event.logicalKey == LogicalKeyboardKey.enter ||
+          event.logicalKey == LogicalKeyboardKey.space)) {
+    action();
+    return KeyEventResult.handled;
+  }
+  return KeyEventResult.ignored;
+}
+
+class _EffortRow extends StatelessWidget {
+  const _EffortRow({required this.data, required this.onSelect});
+  final AgentThinkingData data;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final options = data.options;
+    final index = options.indexWhere((o) => o.$1 == data.selected);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final accent = Color.lerp(c.accent, c.ink, c.dark ? .21 : .24)!;
+    return DecoratedBox(
+      key: const Key('agent-effort-row'),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(9, 10, 9, 10),
+        child: Container(
+          padding: const EdgeInsets.all(3),
+          height: 33,
+          decoration: BoxDecoration(
+            color: c.dark ? c.panel : c.control,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (index >= 0)
+                AnimatedAlign(
+                  key: ValueKey(options.length),
+                  duration: reduce
+                      ? Duration.zero
+                      : const Duration(milliseconds: 190),
+                  curve: Curves.easeOutCubic,
+                  alignment: AlignmentDirectional(
+                    options.length == 1
+                        ? 0
+                        : 2 * index / (options.length - 1) - 1,
+                    0,
+                  ),
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / options.length,
+                    heightFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(6),
+                        color: c.accent.withValues(alpha: c.dark ? .24 : .13),
+                        border: Border.all(
+                          color: c.accent.withValues(alpha: .18),
+                        ),
+                      ),
                     ),
+                  ),
+                ),
+              Focus(
+                onKeyEvent: (_, event) => _navigate(event, index),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, option) in options.indexed)
+                      Expanded(child: _button(option, i == index, accent)),
                   ],
                 ),
               ),
-              Container(
-                height: 1,
-                color: c.line,
-                margin: const EdgeInsets.symmetric(vertical: 4),
-              ),
-              _GroupLabel(l.ag_thinkingTitle),
-              if (t.options.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
-                  child: Text(
-                    l.ag_thinkingUnsupported,
-                    style: UiText.sans(12, color: c.faint),
-                  ),
-                )
-              else ...[
-                AgentPopRow(
-                  key: const Key('agent-thinking-default'),
-                  onTap: () {
-                    onClose();
-                    s.run(() => a.onThinking(null));
-                  },
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(l.ag_thinkingFollow)),
-                      if (t.followsModel)
-                        AgentIcon(AgentGlyphs.check, size: 14, color: c.accent),
-                    ],
-                  ),
-                ),
-                for (final (id, label) in t.options)
-                  AgentPopRow(
-                    key: Key('agent-thinking-$id'),
-                    onTap: () {
-                      onClose();
-                      s.run(() => a.onThinking(id));
-                    },
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(label)),
-                        if (!t.followsModel && t.selected == id)
-                          AgentIcon(
-                            AgentGlyphs.check,
-                            size: 14,
-                            color: c.accent,
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  KeyEventResult _navigate(KeyEvent event, int index) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final count = data.options.length;
+    final int next;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      next = index < 0 ? count - 1 : (index - 1) % count;
+    } else if (key == LogicalKeyboardKey.arrowRight) {
+      next = (index + 1) % count;
+    } else if (key == LogicalKeyboardKey.home) {
+      next = 0;
+    } else if (key == LogicalKeyboardKey.end) {
+      next = count - 1;
+    } else {
+      return _activate(event, () {
+        if (index < 0 || data.followsModel) {
+          onSelect(data.options[index < 0 ? 0 : index].$1);
+        }
+      });
+    }
+    if (next != index) onSelect(data.options[next].$1);
+    return KeyEventResult.handled;
+  }
+
+  Widget _button((String, String) option, bool selected, Color accent) {
+    final (id, label) = option;
+    final dense = data.options.length >= 5;
+    return Semantics(
+      key: Key('agent-thinking-$id'),
+      selected: selected,
+      button: true,
+      child: UiPressable(
+        onTap: () {
+          if (!selected || data.followsModel) onSelect(id);
+        },
+        onSecondaryTap: selected && !data.followsModel
+            ? () => onSelect(null)
+            : null,
+        builder: (context, hover) {
+          final c = context.ui;
+          final focus = Focus.of(context);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              color: hover && !selected ? c.hover : null,
+              border:
+                  focus.hasPrimaryFocus &&
+                      (selected ||
+                          (data.selected == null &&
+                              option == data.options.first))
+                  ? Border.all(color: c.accent)
+                  : null,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: UiText.sans(
+                    dense ? 11.5 : 12,
+                    height: 1.2,
+                    letterSpacing: dense ? -.18 : 0,
+                    weight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected
+                        ? accent
+                        : hover
+                        ? c.ink
+                        : c.muted,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

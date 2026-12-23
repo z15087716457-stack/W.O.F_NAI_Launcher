@@ -827,6 +827,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     state = state.copyWith(
       stories: List.unmodifiable(next),
       activeStoryId: id,
+      readingPrefs: _prefsForNewStory(story),
       composerMode: mode == TextStoryMode.adventure
           ? TextComposerMode.doAction
           : TextComposerMode.story,
@@ -914,6 +915,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     state = state.copyWith(
       stories: stories,
       activeStoryId: story.id,
+      readingPrefs: _prefsForNewStory(story),
       lorebooks: entries,
       composerMode: TextComposerMode.doAction,
       visualStageLive: resolveStoryVisualSnapshot(story),
@@ -966,7 +968,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       authorsNote: effectiveAuthorsNote,
       initialBoardBlueprint: initialBlueprint,
       adventureNotes: template.adventureNotes,
-      suggestions: template.initialSuggestions,
+      suggestions: [
+        for (final item in template.initialSuggestions)
+          item.copyWith(curated: true),
+      ],
       personaId: personaId,
       bindDefaultPersona: bindDefaultPersona,
       characterName: template.characterName,
@@ -1077,6 +1082,14 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       _syncVisualStageForActiveStory();
       _syncProactiveTicker();
     }
+    if (state.readingPrefs.stagePlaces.containsKey(storyId)) {
+      final remaining = {...state.readingPrefs.stagePlaces}..remove(storyId);
+      final prefs = state.readingPrefs.copyWith(
+        stagePlaces: Map.unmodifiable(remaining),
+      );
+      state = state.copyWith(readingPrefs: prefs);
+      unawaited(_storage.saveReadingPrefs(prefs));
+    }
     await _piBridge?.closeStorySession(storyId);
     await _storage.deleteStoryLocalDir(storyId);
     return true;
@@ -1170,7 +1183,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
           subtitle: subtitle ?? s.subtitle,
           stageState: nextStage,
           suggestions: choices != null
-              ? List.unmodifiable(choices)
+              ? List.unmodifiable(choices.map((c) => c.copyWith(curated: true)))
               : s.suggestions,
         );
       });
@@ -1181,7 +1194,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         visualStageRewinding: false,
       );
     }
-    if (resolvedAmb != null && storyId == state.activeStoryId) {
+    // A tool may prepare the next mix while the host is still writing.
+    // The stage reader applies it from the committed branch on handoff.
+    final deferMix = state.generating && state.readingPrefs.plays(state.activeStory);
+    if (!deferMix && resolvedAmb != null && storyId == state.activeStoryId) {
       final sc = _soundscape;
       if (sc != null) {
         if (resolvedAmb!.isEmpty) {
@@ -1191,7 +1207,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
         }
       }
     }
-    if (bgmChanged && storyId == state.activeStoryId) {
+    if (!deferMix && bgmChanged && storyId == state.activeStoryId) {
       final sc = _soundscape;
       if (sc != null) {
         unawaited(sc.applyBgmSnapshot(resolvedBgm, fadeMs: 1000));
@@ -1626,8 +1642,77 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     await submitAndGenerate(rawInput: trimmed);
   }
 
-  void updateReadingPrefs(TextReadingPrefs prefs) {
+  TextReadingPrefs _prefsForNewStory(TextStory story) {
+    final prefs = state.readingPrefs.newSession(story);
+    if (!identical(prefs, state.readingPrefs)) {
+      unawaited(_storage.saveReadingPrefs(prefs));
+    }
+    return prefs;
+  }
+
+  // A preference alone cannot pause the world. Only the mounted reader can
+  // claim playback, and an old route must not release another route's claim.
+  Object? _readingOwner;
+  String? _readingStory;
+  void setStageReading(String id, Object owner, bool reading) {
+    if (!mounted) return;
+    if (reading &&
+        id == state.activeStoryId &&
+        state.readingPrefs.plays(state.activeStory)) {
+      _readingOwner = owner;
+      _readingStory = id;
+    } else if (identical(_readingOwner, owner)) {
+      _readingStory = null;
+      _readingOwner = null;
+    }
+  }
+
+  void rememberStage(String storyId, StagePlace place) {
+    final story = state.activeStory;
+    if (story == null ||
+        story.id != storyId ||
+        state.generating ||
+        !state.readingPrefs.plays(story)) {
+      return;
+    }
+    final last = StageScore.latest(story);
+    if (place.resolve(story, last) == null) return;
+    final prefs = state.readingPrefs.withPlace(
+      storyId,
+      place.settings(world: state.readingPrefs.place(storyId).world),
+    );
     state = state.copyWith(readingPrefs: prefs);
+    unawaited(_storage.saveReadingPrefs(prefs));
+  }
+
+  void restoreStageMix(
+    String storyId,
+    List<TextSoundAmbLayer> amb,
+    TextSoundBgmState? bgm,
+  ) {
+    final sc = _soundscape;
+    if (sc == null ||
+        _viewingWorldline ||
+        state.activeStoryId != storyId ||
+        !state.readingPrefs.plays(state.activeStory)) {
+      return;
+    }
+    if (!listEquals(sc.state.activeLayers, amb)) {
+      unawaited(sc.applyAmbSnapshot(amb, fadeMs: 400));
+    }
+    if (sc.state.activeBgm != bgm) {
+      unawaited(sc.applyBgmSnapshot(bgm, fadeMs: 550));
+    }
+  }
+
+  void updateReadingPrefs(TextReadingPrefs prefs) {
+    final before = state.readingPrefs.plays(state.activeStory);
+    state = state.copyWith(readingPrefs: prefs);
+    if (before != prefs.plays(state.activeStory)) {
+      _freshStageBlock = null;
+      _syncSoundscapeForActiveStory(forceRestore: true);
+      _syncVisualStageForActiveStory();
+    }
     _soundscape?.applyPreferences(
       muted: prefs.soundscapeMuted,
       bgmVolume: prefs.bgmVolume,
@@ -1953,6 +2038,12 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       return s.copyWith(
         blocks: List.unmodifiable(next),
         piSentContextDigests: const {},
+        suggestions:
+            s.isThirdPartyEngine &&
+                last?.id == blockId &&
+                (last?.branches.length ?? 0) > 1
+            ? const []
+            : s.suggestions,
         stageState: s.stageState.copyWith(
           ambLayers: updatedStageAmb ?? s.stageState.ambLayers,
           activeBgm: updatedStageBgmSet
@@ -2207,6 +2298,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       return s.copyWith(
         blocks: List.unmodifiable(next),
         rp: s.rp.withoutSource(blockId),
+        suggestions: previousText != null && targetIdx == StageScore.latest(s)
+            ? const []
+            : s.suggestions,
         stageState: updatedTailVisual != null
             ? s.stageState.copyWith(visualStage: updatedTailVisual)
             : s.stageState,
@@ -3105,6 +3199,10 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     );
 
     final nextStories = [forkedStory, ...state.stories];
+    final inheritedPrefs = state.readingPrefs.withPlace(
+      newStoryId,
+      state.readingPrefs.place(source.id),
+    );
     final nextLore = clonedLore.isEmpty
         ? state.lorebooks
         : List<TextLorebookEntry>.unmodifiable([
@@ -3119,6 +3217,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       stories: List.unmodifiable(nextStories),
       lorebooks: nextLore,
       activeStoryId: forkedStory.id,
+      readingPrefs: inheritedPrefs,
       composerMode: forkedStory.mode == TextStoryMode.adventure
           ? TextComposerMode.doAction
           : TextComposerMode.story,
@@ -3130,6 +3229,7 @@ class TextStudioController extends StateNotifier<TextStudioState> {
     unawaited(
       _storage.saveStories(nextStories, lastActiveStoryId: forkedStory.id),
     );
+    unawaited(_storage.saveReadingPrefs(inheritedPrefs));
     if (clonedLore.isNotEmpty) {
       unawaited(_storage.saveLorebooks(nextLore));
     }
@@ -3655,6 +3755,9 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       return;
     }
 
+    if (_readingStory == story.id && state.readingPrefs.plays(story)) {
+      return;
+    }
     final isOocMode = state.composerMode == TextComposerMode.ooc;
     final recentlyTyped =
         _lastComposerTypedAt != null &&
@@ -4275,8 +4378,34 @@ class TextStudioController extends StateNotifier<TextStudioState> {
       );
       return;
     }
-    final layers = resolveStorySoundscapeLayers(story);
-    final bgm = resolveStoryBgmState(story);
+    final place = state.readingPrefs.place(story.id);
+    final latest = state.readingPrefs.plays(story)
+        ? StageScore.latest(story)
+        : -1;
+    final savedAt = place.resolve(story, latest);
+    final index = savedAt ?? latest;
+    StageFrame? reading;
+    if (index >= 0) {
+      final source = story.blocks[index];
+      final saved = savedAt != null;
+      if (!saved || !place.player) {
+        reading = StageFrame.before(story, index, const [], const []);
+        if (saved) {
+          final score = StageScore(source);
+          if (score.lines.isNotEmpty) {
+            final page = score.locate(place.offset);
+            for (final op in score.through(
+              page,
+              place.offset + place.revealed - score.lines[page].start,
+            )) {
+              reading.apply(op, const [], const []);
+            }
+          }
+        }
+      }
+    }
+    final layers = reading?.amb ?? resolveStorySoundscapeLayers(story);
+    final bgm = reading == null ? resolveStoryBgmState(story) : reading.bgm;
     unawaited(
       sc.syncStoryContext(
         storyId: story.id,

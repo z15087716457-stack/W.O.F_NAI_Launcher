@@ -965,7 +965,10 @@ extension TextStudioGeneration on TextStudioController {
               '— ${finale['name']} —',
             ].join('\n\n');
           }
-          return next.project(s);
+          final projected = next.project(s);
+          return _turnCuratedChoicesStories.contains(s.id)
+              ? projected
+              : projected.copyWith(suggestions: const []);
         }, touchUpdatedAt: false);
       }
       _writeBlockBranchOutcome(
@@ -1229,6 +1232,9 @@ extension TextStudioGeneration on TextStudioController {
             : current.piSessionFile,
       );
     });
+    // The stage player owns the displayed frame. Keep the committed outcome
+    // above for storage without jumping ahead of unread dialogue.
+    if (_current.readingPrefs.plays(_current.activeStory)) return;
     if (storyId == _current.activeStoryId && _soundscape != null) {
       if (committedAmbLayers != null) {
         unawaited(
@@ -1365,7 +1371,8 @@ extension TextStudioGeneration on TextStudioController {
     final story = _current.activeStory;
     if (story == null ||
         !story.isThirdPartyEngine ||
-        story.mode != TextStoryMode.adventure) {
+        story.mode != TextStoryMode.adventure ||
+        story.suggestions.any((s) => s.curated)) {
       return;
     }
     final scopedMode =
@@ -1430,6 +1437,17 @@ extension TextStudioGeneration on TextStudioController {
         cancelToken: token,
       );
       if (!mounted || token.isCancelled) return;
+      final active = _current.activeStory;
+      final tail = story.blocks.lastOrNull;
+      final now = active?.blocks.lastOrNull;
+      if (active?.id != story.id ||
+          active!.suggestions.any((s) => s.curated) ||
+          tail?.id != now?.id ||
+          tail?.branchIndex != now?.branchIndex ||
+          tail?.activeText != now?.activeText) {
+        _current = _current.copyWith(refreshingSuggestions: false);
+        return;
+      }
       if (next.isNotEmpty) {
         final nextStories = [
           for (final s in _current.stories)

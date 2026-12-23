@@ -377,12 +377,27 @@ class NaiAgentGenerationTools {
   /// All readiness, backup, rechecks, native ownership and collection stay in
   /// the shared pipeline. No model parameter can select this authorization.
   Future<Map<String, dynamic>> requestUserGeneration(
-    NaiAgentCancellation token,
-  ) async => _run(
-    await _prepareFreshQuote({'requests': 1, 'images_per_request': 1}, token),
-    token,
-    userButton: true,
-  );
+    NaiAgentCancellation token, {
+    ({int estimate, String? accountId, String endpoint, String draftVersion})?
+    expected,
+  }) async {
+    final quote = await _prepareFreshQuote({
+      'requests': 1,
+      'images_per_request': 1,
+    }, token);
+    final input = quote.input;
+    if (expected != null &&
+        (input.estimate != expected.estimate ||
+            input.accountId != expected.accountId ||
+            input.endpoint != expected.endpoint ||
+            input.draftVersion != expected.draftVersion)) {
+      throw const NaiAgentToolError(
+        'quote_changed',
+        'Review the refreshed card before generating',
+      );
+    }
+    return _run(quote, token, userButton: true);
+  }
 
   Future<Map<String, dynamic>> cancel(
     Map<String, dynamic> params,

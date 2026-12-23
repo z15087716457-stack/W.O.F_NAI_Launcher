@@ -142,6 +142,10 @@ class NaiAgentImageActions {
 
   void _validQuote(_ImageQuote q, NaiAgentCancellation token) {
     _admit(token);
+    _checkTerms(q);
+  }
+
+  void _checkTerms(_ImageQuote q) {
     final auth = ref.read(authNotifierProvider), subscription = _subscription;
     if (!_quotes.containsKey(q.id) || !q.expires.isAfter(DateTime.now())) {
       throw const NaiAgentToolError(
@@ -302,7 +306,7 @@ class NaiAgentImageActions {
           token,
           cost: q.cost,
           backup: backup,
-          onStarted: () => _quotes.remove(q.id),
+          quote: q,
         );
       } finally {
         q.reserved = false;
@@ -432,7 +436,7 @@ class NaiAgentImageActions {
     NaiAgentCancellation token, {
     required int cost,
     String? backup,
-    void Function()? onStarted,
+    _ImageQuote? quote,
   }) async {
     _admit(token);
     final nativeToken = CancelToken();
@@ -444,12 +448,25 @@ class NaiAgentImageActions {
     var admitted = false;
     void started() {
       admitted = true;
-      onStarted?.call();
+      if (quote != null) _quotes.remove(quote.id);
     }
 
     try {
       await token.recordProgress?.call({'job_id': activeId});
       _check(token);
+      // Registration awaits disk I/O. This job owns activeId, but the account,
+      // endpoint, price and native task occupancy can all change meanwhile.
+      try {
+        if (isBusy()) {
+          throw const NaiAgentToolError('busy', 'Studio image task is active');
+        }
+        if (quote != null) _checkTerms(quote);
+      } on NaiAgentToolError catch (error) {
+        throw NaiAgentToolError(error.code, error.message, {
+          'outcome': 'blocked',
+          if (backup != null) 'backup_created': true,
+        });
+      }
       final tool = request['tool'] as String;
       final List<Uint8List>? results;
       if (tool == 'cloud_upscale') {

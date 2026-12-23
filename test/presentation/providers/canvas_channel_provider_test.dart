@@ -102,7 +102,7 @@ void main() {
       final saved =
           jsonDecode(box.get(StorageKeys.canvasChannelPreferences) as String)
               as Map;
-      expect(saved['version'], 10);
+      expect(saved['version'], 11);
       expect(saved['sideTransparency'], 0.25);
       expect(saved['altView'], isTrue);
       expect(saved['highDefinition'], isFalse);
@@ -234,7 +234,8 @@ void main() {
             t != ChannelTheme.whiteFoundry &&
             t != ChannelTheme.tideBells &&
             t != ChannelTheme.sleepingHarbor &&
-            t != ChannelTheme.eighthAfternoon,
+            t != ChannelTheme.eighthAfternoon &&
+            t != ChannelTheme.afterTheEbb,
       );
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -268,7 +269,8 @@ void main() {
       ..remove(ChannelTheme.whiteFoundry)
       ..remove(ChannelTheme.tideBells)
       ..remove(ChannelTheme.sleepingHarbor)
-      ..remove(ChannelTheme.eighthAfternoon);
+      ..remove(ChannelTheme.eighthAfternoon)
+      ..remove(ChannelTheme.afterTheEbb);
     storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
       'version': 5,
       'mode': 'fixed',
@@ -296,10 +298,51 @@ void main() {
   });
 
   test(
-    'v9 full pools gain the meadow, v10 keeps exclusions and camera',
+    'v10 select-all gains After the Ebb, v11 saves the view and exclusions',
     () async {
       final old = {...ChannelSettings.allThemes}
-        ..remove(ChannelTheme.eighthAfternoon);
+        ..remove(ChannelTheme.afterTheEbb);
+      expect(old.length, 20);
+      for (final all in [true, false]) {
+        final storage = MemoryDraftSettings();
+        final previous = {...old};
+        if (!all) previous.remove(ChannelTheme.eighthAfternoon);
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 10,
+          'mode': 'fixed',
+          'fixed': 'eighthAfternoon',
+          'pool': previous.map((t) => t.name).toList(),
+        });
+        final first = _container(storage, 71);
+        addTearDown(first.dispose);
+        final restored = first.read(canvasChannelNotifierProvider);
+        expect(restored.fixed, ChannelTheme.eighthAfternoon);
+        expect(restored.pool, all ? ChannelSettings.allThemes : previous);
+        await first
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(
+              restored.copyWith(
+                fixed: ChannelTheme.afterTheEbb,
+                altView: true,
+                pool: previous,
+              ),
+            );
+        final second = _container(storage, 72);
+        addTearDown(second.dispose);
+        final saved = second.read(canvasChannelNotifierProvider);
+        expect(saved.fixed, ChannelTheme.afterTheEbb);
+        expect(saved.altView, isTrue);
+        expect(saved.pool, previous);
+      }
+    },
+  );
+
+  test(
+    'v9 full pools gain the meadow, and custom exclusions survive restart',
+    () async {
+      final old = {...ChannelSettings.allThemes}
+        ..remove(ChannelTheme.eighthAfternoon)
+        ..remove(ChannelTheme.afterTheEbb);
       expect(old.length, 19);
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -340,7 +383,8 @@ void main() {
     () async {
       final old = {...ChannelSettings.allThemes}
         ..remove(ChannelTheme.sleepingHarbor)
-        ..remove(ChannelTheme.eighthAfternoon);
+        ..remove(ChannelTheme.eighthAfternoon)
+        ..remove(ChannelTheme.afterTheEbb);
       expect(old.length, 18);
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -382,7 +426,8 @@ void main() {
       final v7 = {...ChannelSettings.allThemes}
         ..remove(ChannelTheme.tideBells)
         ..remove(ChannelTheme.sleepingHarbor)
-        ..remove(ChannelTheme.eighthAfternoon);
+        ..remove(ChannelTheme.eighthAfternoon)
+        ..remove(ChannelTheme.afterTheEbb);
       expect(v7.length, 17);
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -429,7 +474,8 @@ void main() {
         ..remove(ChannelTheme.whiteFoundry)
         ..remove(ChannelTheme.tideBells)
         ..remove(ChannelTheme.sleepingHarbor)
-        ..remove(ChannelTheme.eighthAfternoon);
+        ..remove(ChannelTheme.eighthAfternoon)
+        ..remove(ChannelTheme.afterTheEbb);
       for (final all in [true, false]) {
         final choice = {...previous};
         if (!all) choice.remove(ChannelTheme.districtZero);

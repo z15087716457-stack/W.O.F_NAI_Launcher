@@ -38,7 +38,7 @@ extension _RpRehearsal on _RpWorkshopWiringState {
           origin: (work: 'rp_trial_${draft.id}', edition: 0),
         );
         storyId = data.story.id;
-        await temp.saveReadingPrefs(state.readingPrefs);
+        await temp.saveReadingPrefs(state.readingPrefs.newSession(data.story));
         await temp.saveStories([data.story], lastActiveStoryId: storyId);
         await temp.saveLorebooks(data.lore);
         if (temp.saveStatus.value.failed.isNotEmpty) {

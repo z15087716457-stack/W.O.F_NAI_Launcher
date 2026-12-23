@@ -4973,6 +4973,88 @@ class AppLocalizationsEn extends AppLocalizations {
   String get app_subtitle => 'NovelAI Third-party Client';
 
   @override
+  String get promptSection_add => 'Section';
+
+  @override
+  String get promptSection_new => 'New section';
+
+  @override
+  String get promptSection_organize => 'Organize with Agent';
+
+  @override
+  String get promptSection_local => 'Edit only this section';
+
+  @override
+  String get promptSection_instruction => 'How should this section change?';
+
+  @override
+  String get promptSection_request => 'Get preview';
+
+  @override
+  String get promptSection_busy => 'Waiting for Agent…';
+
+  @override
+  String get promptSection_failed =>
+      'No valid suggestion. Check the Agent model or retry.';
+
+  @override
+  String get promptSection_stale => 'Draft changed. Request a new preview.';
+
+  @override
+  String get promptSection_same => 'No changes suggested';
+
+  @override
+  String get promptSection_split => 'Split at cursor';
+
+  @override
+  String get promptSection_invalid =>
+      'Move the cursor outside a weighted group or tag';
+
+  @override
+  String get promptSection_below => 'Insert section below';
+
+  @override
+  String get promptSection_on => 'Enable section';
+
+  @override
+  String get promptSection_off => 'Disable section';
+
+  @override
+  String get promptSection_up => 'Move up';
+
+  @override
+  String get promptSection_down => 'Move down';
+
+  @override
+  String get promptSection_remove => 'Remove divider';
+
+  @override
+  String get promptSection_keep => 'Keep text';
+
+  @override
+  String get promptSection_clear => 'Remove all dividers';
+
+  @override
+  String get promptSection_disabled =>
+      'Enable sections first to preserve the prompt';
+
+  @override
+  String get promptSection_fold => 'Collapse all';
+
+  @override
+  String get promptSection_unfold => 'Expand all';
+
+  @override
+  String get promptSection_preview => 'Prompt preview';
+
+  @override
+  String get promptSection_proof =>
+      'Blocks expanded. Titles and disabled sections omitted.';
+
+  @override
+  String get promptSection_empty => 'Enter a prompt…';
+
+  @override
   String get common_cancel => 'Cancel';
 
   @override
@@ -11267,28 +11349,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promptReading_mode => 'Lightweight translation';
 
   @override
-  String get promptReading_automatic => 'Auto-translate changes';
-
-  @override
-  String get promptReading_automaticSubtitle =>
-      'Translate changes after typing pauses';
-
-  @override
-  String get promptReading_automaticInlineOnly =>
-      'Available in lightweight mode only';
-
-  @override
-  String get promptReading_automaticFailed =>
-      'Translation failed; retry manually';
-
-  @override
-  String get promptReading_automaticPaused => 'Paused';
-
-  @override
-  String get promptReading_automaticOff => 'Off';
-
-  @override
-  String get promptReading_modeSubtitle => 'Read translations below the source';
+  String get promptReading_modeSubtitle => 'Show local matches below each tag';
 
   @override
   String get promptReading_blocks => 'Translation blocks';
@@ -11297,26 +11358,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promptReading_blocksSubtitle => 'Read and edit bilingual blocks';
 
   @override
-  String get promptReading_update => 'Translate new / changed text';
-
-  @override
   String get promptReading_hide => 'Hide translations';
 
   @override
   String get promptReading_show => 'Show translations';
 
   @override
-  String get promptReading_clear => 'Clear translations';
-
-  @override
-  String get promptReading_cleared => 'Translations cleared';
-
-  @override
   String get promptReading_pending => 'Needs update';
 
   @override
   String get promptReading_guide =>
-      'Read-only translations align with comma-delimited source segments and omit weight syntax. Edit the source directly while readings stay visible. Changed segments are marked pending; deleting a segment removes its reading. Use the menu to update, hide or clear readings. Copy and generation use the source.';
+      'Exact tag matches appear below the original text. Unmatched tags stay unchanged. Click the translation icon to toggle labels. Weights, copied text and generation prompts stay intact.';
 
   @override
   String get promptTranslation_guideBack => 'Back to actions';
@@ -19478,6 +19530,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channel_viewZenith => 'View: Zenith Dome (click for Overlook)';
+
+  @override
+  String get channel_themeAfterTheEbb => 'After the Ebb';
+
+  @override
+  String get channel_descAfterTheEbb =>
+      'The Aurelia lies stranded among the dunes. Red buoys still ride the waves. In the first-class salon, sand has reached the piano keys.';
+
+  @override
+  String get channel_viewVanishedSea =>
+      'The Vanished Sea (switch to First Class)';
+
+  @override
+  String get channel_viewFirstClass =>
+      'First Class (switch to The Vanished Sea)';
 
   @override
   String get channel_themeEighthAfternoon => 'The Eighth Afternoon';
@@ -28034,4 +28101,70 @@ class AppLocalizationsEn extends AppLocalizations {
   String textStudio_traceFailedBadge(int count) {
     return '$count failed';
   }
+
+  @override
+  String get stageReadMode => 'Play style';
+
+  @override
+  String get stageReadChat => 'Dialogue';
+
+  @override
+  String get stageReadNovel => 'Visual novel';
+
+  @override
+  String get stageReadDefault => 'Use visual novel for new games';
+
+  @override
+  String get stageReadPrevious => 'Read previous line';
+
+  @override
+  String get stageReadCurrent => 'Return to current line';
+
+  @override
+  String get stageReadSkip => 'Skip to decision';
+
+  @override
+  String get stageReadNext => 'Advance';
+
+  @override
+  String get stageReadWaiting => 'Waiting for a reply…';
+
+  @override
+  String get stageReadWorld => 'Animated scene';
+
+  @override
+  String get stageReadChoices => 'Choices';
+
+  @override
+  String get stageReadAppend => 'Add to draft';
+
+  @override
+  String get stageReadPending => 'Keep your draft and review before sending';
+
+  @override
+  String get stageReadOpening => 'Opening choices (one per line)';
+
+  @override
+  String get stageReadBackdrop => 'Use story backdrop';
+
+  @override
+  String get stageHistory => 'Dialogue history · L';
+
+  @override
+  String get stageAuto => 'Auto-play · A';
+
+  @override
+  String get stageManual => 'Stop auto-play · A';
+
+  @override
+  String get stageHide => 'Hide interface · Right-click / H';
+
+  @override
+  String get stageCg => 'Hide character sprites for this CG';
+
+  @override
+  String get stagePicture => 'Cycle scene illustrations';
+
+  @override
+  String get stageEmptyLog => 'No dialogue read yet';
 }

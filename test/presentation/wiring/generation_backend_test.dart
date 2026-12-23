@@ -536,6 +536,39 @@ void main() {
     expect(notifier.requests, isEmpty);
   });
 
+  test('手动输入超面积时两处报价都拒绝并且不提交，改回上限后可生成', () async {
+    final generation =
+        container.read(imageGenerationNotifierProvider.notifier)
+            as RecordingGeneration;
+    final settings = container.read(generationSettingsProvider);
+    final params = container.read(generationParamsNotifierProvider.notifier);
+    params.updateSteps(28);
+    await settings.size(2048, 1216);
+    await settings.size(2048, 2048);
+    final before = platform.backups.length;
+    expect(container.read(estimatedCostProvider), AnlasCalculator.invalidCost);
+    int? quoted;
+    Future<bool> confirm(int value) async {
+      quoted = value;
+      return true;
+    }
+
+    await backend.generate(confirm: confirm);
+    expect(quoted, AnlasCalculator.invalidCost);
+    expect(generation.requests, isEmpty);
+    generation.fail(container.read(generationParamsNotifierProvider));
+    quoted = null;
+    await backend.retry(confirm: confirm);
+    expect(quoted, AnlasCalculator.invalidCost);
+    expect(generation.retried, isEmpty);
+    expect(platform.backups, hasLength(before));
+
+    await settings.size(2048, 1536);
+    await backend.generate(confirm: confirm);
+    expect(quoted, greaterThanOrEqualTo(0));
+    expect(generation.requests.single.height, 1536);
+  });
+
   test('a quote change invalidates ordinary generation confirmation', () async {
     final confirm = Completer<bool>();
     final initial = container.read(estimatedCostProvider);
@@ -617,6 +650,85 @@ void main() {
       );
     });
   }
+  for (final failedV5 in [true, false]) {
+    testWidgets('重试耗尽提醒跟随原请求，不受当前草稿模型影响 V5=$failedV5', (tester) async {
+      const v5 = ImageModels.animeDiffusionV5Full,
+          v45 = ImageModels.animeDiffusionV45Full;
+      final generation =
+          container.read(imageGenerationNotifierProvider.notifier)
+              as RecordingGeneration;
+      generation.fail(
+        container
+            .read(generationParamsNotifierProvider)
+            .copyWith(model: failedV5 ? v5 : v45, steps: 40),
+      );
+      container
+          .read(generationParamsNotifierProvider.notifier)
+          .updateModel(failedV5 ? v45 : v5);
+      late GenerationOperations operations;
+      late AppLocalizations l;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  l = AppLocalizations.of(context)!;
+                  operations = GenerationOperations(
+                    ref,
+                    context,
+                    () => context.mounted,
+                  );
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      (container.read(subscriptionNotifierProvider.notifier)
+              as DataSubscription)
+          .publish(
+            const SubscriptionState.loaded(
+              UserSubscription(
+                tier: 3,
+                active: true,
+                trainingStepsLeft: TrainingStepsInfo(
+                  fixedTrainingStepsLeft: 5000,
+                ),
+                usage: OpusUsage(percent: -1, isNegative: true),
+              ),
+            ),
+          );
+      expect(
+        container
+            .read(subscriptionNotifierProvider)
+            .subscription!
+            .isOpusUsageExhausted,
+        isTrue,
+      );
+      final retry = operations.retry();
+      await tester.pumpAndSettle();
+      final prompted = find
+          .text(l.battery_exhaustConfirm)
+          .evaluate()
+          .isNotEmpty;
+      if (prompted) {
+        await tester.tap(find.text(l.common_cancel));
+        await tester.pumpAndSettle();
+      }
+      await retry;
+      await tester.pumpWidget(const SizedBox());
+      expect(prompted, failedV5);
+      expect(generation.retried, hasLength(failedV5 ? 0 : 1));
+      expect(platform.backups, hasLength(failedV5 ? 0 : 1));
+    });
+  }
+
   test('重试保留上次请求和张数，不把当前新草稿当成失败请求', () async {
     final generation =
         container.read(imageGenerationNotifierProvider.notifier)
@@ -725,35 +837,40 @@ void main() {
       isEmpty,
     );
   });
-  test('页面切走（alive 变 false）若发生在确认后的异步备份期，不取消本次生成或重试', () async {
-    final generation =
-        container.read(imageGenerationNotifierProvider.notifier)
-            as RecordingGeneration;
-    platform.pending = Completer<void>();
-    var alive = true;
-    final running = backend.generate(
-      confirm: (_) async => true,
-      alive: () => alive,
-    );
-    await Future<void>.delayed(Duration.zero);
-    // Simulate switching away from the generation page while backupDraft runs.
-    alive = false;
-    platform.pending!.complete();
-    await running;
-    expect(generation.requests, hasLength(1));
+  for (final leave in [true, false]) {
+    test('确认后备份期间离页时停止尚未提交的生成和重试 leave=$leave', () async {
+      final generation =
+          container.read(imageGenerationNotifierProvider.notifier)
+              as RecordingGeneration;
+      platform.pending = Completer<void>();
+      var alive = true;
+      var started = false;
+      final running = backend.generate(
+        confirm: (_) async => true,
+        alive: () => alive,
+        onStarted: () => started = true,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(platform.backups, hasLength(1));
+      alive = !leave;
+      platform.pending!.complete();
+      await running;
+      expect(started, !leave);
+      expect(generation.requests, hasLength(leave ? 0 : 1));
 
-    // Same guarantee for retry after confirmation.
-    generation.fail(container.read(generationParamsNotifierProvider));
-    platform.pending = Completer<void>();
-    alive = true;
-    final retrying = backend.retry(
-      confirm: (_) async => true,
-      alive: () => alive,
-    );
-    await Future<void>.delayed(Duration.zero);
-    alive = false;
-    platform.pending!.complete();
-    await retrying;
-    expect(generation.retried, hasLength(1));
-  });
+      generation.fail(container.read(generationParamsNotifierProvider));
+      platform.pending = Completer<void>();
+      alive = true;
+      final retrying = backend.retry(
+        confirm: (_) async => true,
+        alive: () => alive,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(platform.backups, hasLength(2));
+      alive = !leave;
+      platform.pending!.complete();
+      await retrying;
+      expect(generation.retried, hasLength(leave ? 0 : 1));
+    });
+  }
 }

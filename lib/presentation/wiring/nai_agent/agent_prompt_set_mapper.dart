@@ -10,7 +10,7 @@ AgentPromptSet agentPromptSetData(
   AgentResources resources,
   Map<String, AgentImage> registry, {
   int? unitAnlas,
-  int Function(Map<String, dynamic>)? estimateCard,
+  int? Function(Map<String, dynamic>)? estimateCard,
   int? importedIndex,
   bool canUndoImport = false,
   int? busyIndex,

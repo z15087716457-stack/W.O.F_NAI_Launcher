@@ -36,6 +36,10 @@ abstract final class TranslationBlockEdit {
         if (markers.length < 2 || markers.toSet().length != markers.length) {
           throw const FormatException('Merge needs distinct markers');
         }
+        if (doc.sections.isNotEmpty &&
+            !doc.bodies.any((b) => markers.every((m) => b.text.contains(m)))) {
+          throw const FormatException('Cannot merge across prompt sections');
+        }
         final values = markers.map(instance).toList();
         if (values.any((value) => value.enabled != values.first.enabled)) {
           throw const FormatException(

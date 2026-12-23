@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 /// 画布视觉通道：全窗口动态实时世界与字符艺术舞台。
 ///
 /// 界面只吃这份契约：
-/// - [ChannelBackdrop]（`channel_layer.dart`）画在图块**下面**：支持 15 景 GPU 实时世界与
+/// - [ChannelBackdrop]（`channel_layer.dart`）画在图块**下面**：支持 16 景 GPU 实时世界与
 ///   5 景字符艺术主题，固定恒定开销、支持柔和鼠标视差与画布点击互动；
 /// - [ChannelSettingsSection]（`channel_settings.dart`）是显示设置弹层里的一节（生图页已接好，见
 ///   `GenCanvasData.channel` / `GenActions.onChannelChanged`）。
@@ -11,9 +11,9 @@ import 'package:flutter/widgets.dart';
 /// 坐标：世界坐标与现有画布引擎一致（`canvas_feed_layout.dart`：组水平居中于 x = 0、组间距 340、
 /// 新组插在最上面），屏幕 = 世界 × scale + offset（同 `CanvasCamera`）。
 
-/// 画布视觉通道主题（15 景实时世界 + 5 景字符艺术）；顺序 = 设置里卡片的顺序。
+/// 画布视觉通道主题（16 景实时世界 + 5 景字符艺术）；顺序 = 设置里卡片的顺序。
 enum ChannelTheme {
-  // ── 实时世界 · 15 景（GPU Fragment Shader）──
+  // ── 实时世界 · 16 景（GPU Fragment Shader）──
 
   /// 01 · 后室黄廊 · 无人值守（零号层与无底中庭，断电时红椅换位）
   level0,
@@ -60,21 +60,24 @@ enum ChannelTheme {
   /// 15 · 星期八的午后（没有人在家与夏天没有尽头）
   eighthAfternoon,
 
+  /// 16 · 退潮之后（消失的海与一等舱）
+  afterTheEbb,
+
   // ── 字符艺术 · 5 景（ASCII Glyph Atlas）──
 
-  /// 16 · 深海浮游（生物荧光水母 + 3D 振翅蝠鲼 + 盲文微雾）
+  /// 17 · 深海浮游（生物荧光水母 + 3D 振翅蝠鲼 + 盲文微雾）
   pelagic,
 
-  /// 17 · 暮光云海（体积积雨云 + 暮光紫金前向散射银边）
+  /// 18 · 暮光云海（体积积雨云 + 暮光紫金前向散射银边）
   nimbus,
 
-  /// 18 · 晴空云海（湛蓝晴空 + 雕塑雪白积雨云）
+  /// 19 · 晴空云海（湛蓝晴空 + 雕塑雪白积雨云）
   cumulus,
 
-  /// 19 · 极光雪原（双幕丝带极光 + 雕塑雪山谷 + 侧翼松林 + 视差斜雪）
+  /// 20 · 极光雪原（双幕丝带极光 + 雕塑雪山谷 + 侧翼松林 + 视差斜雪）
   aurora,
 
-  /// 20 · 声纹潮汐（真隐藏面消除 3D 声纹山脊 + 等高线切面）
+  /// 21 · 声纹潮汐（真隐藏面消除 3D 声纹山脊 + 等高线切面）
   strata;
 
   /// 是否属于 GPU 实时着色器世界（其余 5 个为字符艺术主题）。
@@ -90,7 +93,8 @@ enum ChannelTheme {
       this == ChannelTheme.whiteFoundry ||
       this == ChannelTheme.tideBells ||
       this == ChannelTheme.sleepingHarbor ||
-      this == ChannelTheme.eighthAfternoon;
+      this == ChannelTheme.eighthAfternoon ||
+      this == ChannelTheme.afterTheEbb;
 }
 
 /// 关闭（保留现有底纹，本层什么都不画）／固定一个主题／每次启动随机抽取一个。
@@ -125,7 +129,7 @@ class ChannelSettings {
   /// 默认侧栏透光度（0.0 = 完全不透明实底，1.0 = 最大玻璃通透）。
   static const double defaultSideTransparency = 0.45;
 
-  /// 15 景实时着色器世界。
+  /// 16 景实时着色器世界。
   static const Set<ChannelTheme> shaderWorlds = {
     ChannelTheme.level0,
     ChannelTheme.leviathanWall,
@@ -142,6 +146,7 @@ class ChannelSettings {
     ChannelTheme.tideBells,
     ChannelTheme.sleepingHarbor,
     ChannelTheme.eighthAfternoon,
+    ChannelTheme.afterTheEbb,
   };
 
   /// 5 景字符艺术主题。
@@ -153,7 +158,7 @@ class ChannelSettings {
     ChannelTheme.strata,
   };
 
-  /// 全部 20 景主题。
+  /// 全部 21 景主题。
   static const Set<ChannelTheme> allThemes = {...shaderWorlds, ...asciiThemes};
 
   final ChannelMode mode;

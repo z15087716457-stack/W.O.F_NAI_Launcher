@@ -327,6 +327,9 @@ class TextStudioActions {
     this.onDiscardDeckItem,
     this.onUndoDiscardDeckItem,
     this.onStageAudioCue,
+    this.onStageReading,
+    this.onStageBookmark,
+    this.onStageMix,
     this.onBeginBlockReplay,
     this.takeOpeningReplay,
     this.onSoundscapeSetMuted,
@@ -647,6 +650,10 @@ class TextStudioActions {
     required bool isReplay,
   })?
   onStageAudioCue;
+  final void Function(String, Object, bool)? onStageReading;
+  final void Function(String, StagePlace)? onStageBookmark;
+  final void Function(String, List<TextSoundAmbLayer>, TextSoundBgmState?)?
+  onStageMix;
   final ValueChanged<String>? onBeginBlockReplay;
   final bool Function(String)? takeOpeningReplay;
   final ValueChanged<bool>? onSoundscapeSetMuted;

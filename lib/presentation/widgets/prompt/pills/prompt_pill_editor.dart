@@ -22,7 +22,7 @@ import '../../../../data/models/prompt_block/prompt_block.dart';
 import '../../../providers/pill_workspace_provider.dart';
 import '../../common/text_editing_shortcuts.dart';
 import '../../../providers/prompt_translation_provider.dart';
-import '../../../providers/prompt_translation_mode_provider.dart';
+import '../../../../core/utils/prompt_translation_language.dart';
 import '../../../providers/prompt_auto_translation_provider.dart';
 import '../../../../data/models/prompt_reading.dart';
 import '../../../providers/translation_adjustment_provider.dart';
@@ -58,6 +58,7 @@ class PromptPillEditor extends ConsumerStatefulWidget {
     required this.config,
     this.pillScope = PillScopes.main,
     this.initialPlainText,
+    this.sectionId,
     this.decoration,
     this.compact = false,
     this.autoGrow = false,
@@ -65,7 +66,7 @@ class PromptPillEditor extends ConsumerStatefulWidget {
     this.maxLines,
     this.allowEvolutionToggle = false,
     this.enableBlurredUndo = false,
-    this.enableAutomaticTranslation = false,
+    this.localReadings,
     this.onChanged,
     this.onComfyuiImport,
     this.beginComfyuiImport,
@@ -88,6 +89,9 @@ class PromptPillEditor extends ConsumerStatefulWidget {
   /// 投影——否则挂载期的空投影会经 onChanged 回写把外部存量文本抹掉
   /// （实测：build 期捕获的陈旧投影与播种赛跑，互相覆盖振荡）。
   final String? initialPlainText;
+
+  /// null edits the full lane, '' edits the unheaded prefix.
+  final String? sectionId;
   final InputDecoration? decoration;
   final bool compact;
   final bool autoGrow;
@@ -102,8 +106,8 @@ class PromptPillEditor extends ConsumerStatefulWidget {
   /// Only generation-page editors register for application-level fallback.
   final bool enableBlurredUndo;
 
-  /// Opt in only for the live generation/exploration prompt editors.
-  final bool enableAutomaticTranslation;
+  /// Live editors use only local names. Unbound viewers retain saved annotations.
+  final bool? localReadings;
 
   /// 投影（块已展开的完整提示词）变化回调，接旧生成参数链路。
   final ValueChanged<String>? onChanged;
@@ -125,9 +129,6 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   bool _applyingExternal = false;
   bool _applyingUserEdit = false;
   bool _caretSyncScheduled = false;
-  PromptAutoTranslation? _autoTranslation;
-  late TextEditingValue _lastAutoValue;
-  bool _autoVisible = true;
   int _lastValidOffset = 0;
   String? _lastEmittedProjection;
 
@@ -140,15 +141,38 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   int _instanceCardOccurrence = 0;
   TranslationPillEditHandle? _translationEditor;
 
+  String _text(PillDocument doc) => widget.sectionId == null
+      ? doc.text
+      : doc.body(widget.sectionId!)?.text ?? '';
+  int _start(PillDocument doc) =>
+      widget.sectionId == null ? 0 : doc.body(widget.sectionId!)?.start ?? 0;
+
+  void _write(String value, {bool userEdit = false, bool composing = false}) {
+    final lane = ref.read(_workspace.notifier);
+    final id = widget.sectionId;
+    if (id == null) {
+      lane.setText(value, userEdit: userEdit, composing: composing);
+      return;
+    }
+    final doc = ref.read(_workspace).document;
+    if (doc.body(id) == null) return;
+    final next = doc.editBody(id, value);
+    lane.setText(
+      next.text,
+      sections: next.sections,
+      userEdit: userEdit,
+      composing: composing,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     final document = ref.read(_workspace).document;
-    _controller = TextEditingController(text: document.text)
+    _controller = TextEditingController(text: _text(document))
       ..addListener(_handleControllerChanged);
     _focusNode = FocusNode()..addListener(_handleFocusChanged);
-    _lastAutoValue = _controller.value;
-    _lastValidOffset = document.text.length;
+    _lastValidOffset = _controller.text.length;
     _armSeedIfFresh(document);
     // 挂载即对齐一次投影（库内容可能在停机构间被编辑过）；
     // 有播种时先播种再发射，保证发射的是物化后的投影。
@@ -163,8 +187,6 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _undoRouter = TextEditingShortcuts.maybeOf(context);
-    _autoVisible = TickerMode.valuesOf(context).enabled;
-    if (!_autoVisible) _autoTranslation?.forget(this);
   }
 
   void _restoreHistory({required bool redo}) {
@@ -174,7 +196,7 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     } else {
       notifier.undo();
     }
-    final text = ref.read(_workspace).document.text;
+    final text = _text(ref.read(_workspace).document);
     _applyingExternal = true;
     try {
       _controller.value = TextEditingValue(
@@ -191,16 +213,11 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   @override
   void didUpdateWidget(PromptPillEditor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.enableAutomaticTranslation &&
-        !widget.enableAutomaticTranslation) {
-      _autoTranslation?.forget(this);
-    }
     // scope 切换（角色编辑面板 State 复用、切换编辑目标）：重绑文档
     if (oldWidget.enableBlurredUndo && !widget.enableBlurredUndo) {
       _undoRouter?.forgetPrompt(context);
     }
     if (oldWidget.pillScope != widget.pillScope) {
-      _autoTranslation?.forget(this);
       _ownedAutocomplete?.dismiss();
       widget.autocomplete?.dismiss();
       ref
@@ -213,13 +230,13 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
       final workspace = ref.read(_workspace);
       _applyingExternal = true;
       _controller.value = TextEditingValue(
-        text: workspace.document.text,
+        text: _text(workspace.document),
         selection: TextSelection.collapsed(
-          offset: workspace.document.text.length,
+          offset: _text(workspace.document).length,
         ),
       );
       _applyingExternal = false;
-      _lastValidOffset = workspace.document.text.length;
+      _lastValidOffset = _text(workspace.document).length;
       _lastEmittedProjection = null;
       _armSeedIfFresh(workspace.document);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -239,6 +256,7 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     final initial = widget.initialPlainText;
     if (initial == null ||
         initial.isEmpty ||
+        document.sections.isNotEmpty ||
         document.text.isNotEmpty ||
         document.instances.isNotEmpty) {
       return;
@@ -257,15 +275,12 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
 
   @override
   void deactivate() {
-    _autoVisible = false;
-    _autoTranslation?.forget(this);
     ref.read(_workspace.notifier).closeTypingGroup();
     super.deactivate();
   }
 
   @override
   void dispose() {
-    _autoTranslation?.forget(this);
     _ownedAutocomplete?.dispose();
     _undoRouter?.forgetPrompt(context);
     _dismissInstanceCard(refresh: false);
@@ -283,6 +298,7 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     if (!_focusNode.hasFocus) {
       ref.read(_workspace.notifier).closeTypingGroup();
     }
+    if (_focusNode.hasPrimaryFocus) _syncCaretOffset(_lastValidOffset);
     if (_focusNode.hasPrimaryFocus && widget.enableBlurredUndo) {
       _rememberForBlurredUndo();
     }
@@ -360,17 +376,18 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     // Sync external document updates and emit projection changes via listener
     // so plain text typing does not rebuild PromptPillEditor / UnifiedPromptInput.
     ref.listen(_workspace, (_, next) {
+      final localText = _text(next.document);
       if (!_applyingUserEdit &&
           !_applyingExternal &&
-          _controller.text != next.document.text) {
+          _controller.text != localText) {
         final oldSelection = _controller.selection;
         final offset = oldSelection.isValid
-            ? oldSelection.extentOffset.clamp(0, next.document.text.length)
-            : next.document.text.length;
+            ? oldSelection.extentOffset.clamp(0, localText.length)
+            : localText.length;
         _applyingExternal = true;
         try {
           _controller.value = TextEditingValue(
-            text: next.document.text,
+            text: localText,
             selection: TextSelection.collapsed(offset: offset),
           );
         } finally {
@@ -384,13 +401,28 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
       _workspace.select(
         (w) => _PillEditorVisuals(
           instances: w.document.instances,
-          readings: w.document.readings,
+          readings: widget.localReadings != null
+              ? const []
+              : widget.sectionId == null
+              ? w.document.readings
+              : w.document.body(widget.sectionId!)?.readingsIn(w.document) ??
+                    const [],
           readingsVisible: w.document.readingsVisible,
         ),
       ),
     );
     final library = ref.watch(promptBlockLibraryNotifierProvider).valueOrNull;
 
+    final dictionary =
+        widget.localReadings == true && TickerMode.valuesOf(context).enabled
+        ? ref.watch(
+            promptTagDictionaryProvider(
+              PromptTranslationLanguage.forLocale(
+                Localizations.localeOf(context),
+              ),
+            ),
+          )
+        : null;
     final effectiveConfig = widget.config.copyWith(
       pillBuilder: _buildPillSpan,
       pillVisualsSignature: _pillSignature(visuals.instances, library),
@@ -436,13 +468,12 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
                 child: UnifiedPromptInput(
                   textStyle: widget.textStyle,
                   controller: _controller,
-                  readings:
-                      ref.watch(promptTranslationModeProvider) !=
-                              PromptTranslationMode.blocks &&
-                          visuals.readingsVisible
+                  readings: visuals.readingsVisible
                       ? visuals.readings
                       : const [],
+                  localDictionary: dictionary,
                   pillScope: widget.pillScope,
+                  sectionId: widget.sectionId,
                   focusNode: _focusNode,
                   onUserEdit: (value) {
                     autocomplete?.update(
@@ -451,15 +482,13 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
                     );
                     _applyingUserEdit = true;
                     try {
-                      ref
-                          .read(_workspace.notifier)
-                          .setText(
-                            value.text,
-                            userEdit: true,
-                            composing:
-                                value.composing.isValid &&
-                                !value.composing.isCollapsed,
-                          );
+                      _write(
+                        value.text,
+                        userEdit: true,
+                        composing:
+                            value.composing.isValid &&
+                            !value.composing.isCollapsed,
+                      );
                     } finally {
                       _applyingUserEdit = false;
                     }
@@ -533,6 +562,13 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     final workspace = ref.read(_workspace);
     final library = ref.read(promptBlockLibraryNotifierProvider).valueOrNull;
     final instance = workspace.document.instances[marker];
+    if (widget.sectionId != null) {
+      occurrence += marker
+          .allMatches(
+            workspace.document.text.substring(0, _start(workspace.document)),
+          )
+          .length;
+    }
 
     if (instance == null) {
       // 未知标记（外来粘贴的私用区字符）：点击清除
@@ -865,7 +901,9 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   // ==================== 拖放 ====================
 
   void _handleDrop(PromptBlockDragData data, Offset globalPosition) {
-    final offset = _offsetForGlobalPosition(globalPosition);
+    final offset =
+        _start(ref.read(_workspace).document) +
+        _offsetForGlobalPosition(globalPosition);
     final dragRef = data.instanceMarker;
     final sameLane =
         dragRef != null &&
@@ -967,12 +1005,13 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _focusNode.requestFocus();
-      final clamped = offset.clamp(0, _controller.text.length);
+      final start = _start(ref.read(_workspace).document);
+      final clamped = (offset - start).clamp(0, _controller.text.length);
       _controller.selection = TextSelection.collapsed(offset: clamped);
       _lastValidOffset = clamped;
       ref.read(pillActiveEditorTargetProvider.notifier).state = (
         scope: widget.pillScope,
-        caret: clamped,
+        caret: start + clamped,
       );
     });
   }
@@ -980,41 +1019,18 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   // ==================== 文本与投影同步 ====================
 
   void _handleControllerChanged() {
-    final previous = _lastAutoValue;
-    _lastAutoValue = _controller.value;
     final selection = _controller.selection;
     if (selection.isValid && selection.extentOffset >= 0) {
       _lastValidOffset = selection.extentOffset.clamp(
         0,
         _controller.text.length,
       );
-      _syncCaretOffset(_lastValidOffset);
+      if (widget.sectionId == null || _focusNode.hasPrimaryFocus) {
+        _syncCaretOffset(_lastValidOffset);
+      }
     }
     if (_applyingExternal) return;
-    ref.read(_workspace.notifier).setText(_controller.text);
-    if (widget.enableAutomaticTranslation &&
-        !widget.config.readOnly &&
-        _focusNode.hasPrimaryFocus &&
-        _autoVisible &&
-        (previous.text != _controller.text ||
-            previous.composing != _controller.value.composing) &&
-        ref.read(promptAutoTranslationEnabledProvider)) {
-      final scope = widget.pillScope;
-      final PromptAutoTranslation automatic =
-          _autoTranslation ?? ref.read(promptAutoTranslationProvider);
-      _autoTranslation = automatic;
-      automatic.edited(
-        editor: this,
-        scope: scope,
-        value: _controller.value,
-        isActive: () =>
-            mounted &&
-            _autoVisible &&
-            widget.enableAutomaticTranslation &&
-            widget.pillScope == scope &&
-            !widget.config.readOnly,
-      );
-    }
+    _write(_controller.text);
   }
 
   /// 把本框的 scope+最近光标位置同步为块库面板的点击插入目标。
@@ -1029,7 +1045,7 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
       if (!mounted) return;
       ref.read(pillActiveEditorTargetProvider.notifier).state = (
         scope: widget.pillScope,
-        caret: _lastValidOffset,
+        caret: _start(ref.read(_workspace).document) + _lastValidOffset,
       );
     });
   }

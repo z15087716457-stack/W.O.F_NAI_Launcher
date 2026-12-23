@@ -1674,7 +1674,10 @@ class _TextStudioWiringState extends ConsumerState<TextStudioWiring>
                   }
                 });
               },
-                onBeginBlockReplay: controller.beginBlockReplay,
+              onStageReading: controller.setStageReading,
+              onStageBookmark: controller.rememberStage,
+              onStageMix: controller.restoreStageMix,
+              onBeginBlockReplay: controller.beginBlockReplay,
               takeOpeningReplay: controller.takeRpOpening,
                 onSoundscapeSetMuted: controller.setSoundscapeMuted,
                 onSoundscapeSetBgmVolume: controller.setSoundscapeBgmVolume,

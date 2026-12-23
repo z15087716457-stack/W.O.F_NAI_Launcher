@@ -88,6 +88,7 @@ class GenScope extends InheritedModel<GenAspect> {
     required this.actions,
     required this.slots,
     required this.controller,
+    this.sectionMenus,
     this.drawerSnapshot,
     this.popoverSnapshot,
     this.selectionRevision = 0,
@@ -98,6 +99,7 @@ class GenScope extends InheritedModel<GenAspect> {
   final GenActions actions;
   final GenSlots slots;
   final GenController controller;
+  final Map<GenEditorTarget, ValueChanged<UiPopoverAnchor>>? sectionMenus;
   final int selectionRevision;
 
   static GenScope of(BuildContext context, [GenAspect? aspect]) =>
@@ -385,7 +387,10 @@ class _GenHostState extends State<GenHost> implements GenController {
   void openFullscreen(GenEditorTarget target) =>
       openDialog((_) => GenFullscreenEditor(target: target));
 
+  final _sectionMenus = <GenEditorTarget, ValueChanged<UiPopoverAnchor>>{};
+
   GenScope _scope(Widget child) => GenScope(
+    sectionMenus: _sectionMenus,
     data: widget.data,
     actions: widget.actions,
     slots: widget.slots,
@@ -649,9 +654,7 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
                           enabled: canvasVisible,
                           child: Offstage(
                             offstage: !canvasVisible,
-                            child: GenCanvas(
-                              reserveCaption: !historyOpen,
-                            ),
+                            child: GenCanvas(reserveCaption: !historyOpen),
                           ),
                         ),
                       );

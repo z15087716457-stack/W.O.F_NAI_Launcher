@@ -172,7 +172,9 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       retry: true,
     ),
   );
-  List<GeneratedImage> _pendingLocalEnhanceImages = [];
+  // Completed slots belong to this run until published or handed to local
+  // enhancement. Preview frames never enter this map.
+  final _pendingFinalImages = <int, GeneratedImage>{};
   final Map<String, _RememberedStreamPreview> _streamPreviewsForSnapshots =
       <String, _RememberedStreamPreview>{};
   final Set<String> _failedStreamSnapshotKeys = <String>{};
@@ -180,7 +182,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   int _startGenerationRun({ImageOperation? operation}) {
     _activeImageOperation = operation;
     _activeLocalEnhance = null;
-    _pendingLocalEnhanceImages = [];
+    _pendingFinalImages.clear();
     _isCancelled = false;
     _lastRequest = null;
     _activeGenerationRunId = ++_generationRunCounter;
@@ -1046,15 +1048,18 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     final ImageParams request;
     if (batchSize == 1) {
       request = _materializeRandomSeed(preparedParams.copyWith(nSamples: 1));
-    } else if (retry && preparedParams.seed != -1) {
-      request = preparedParams.copyWith(nSamples: batchSize);
-    } else {
+    } else if (operation == ImageOperation.variations &&
+        (!retry || preparedParams.seed == -1)) {
+      // Official variations pair the noise seed with its successor.
       final noiseSeed = Random().nextInt(_randomSeedExclusiveUpperBound);
-      final variations = operation == ImageOperation.variations;
       request = preparedParams.copyWith(
         nSamples: batchSize,
-        seed: variations ? noiseSeed + 1 : noiseSeed,
-        extraNoiseSeed: variations ? noiseSeed : null,
+        seed: noiseSeed + 1,
+        extraNoiseSeed: noiseSeed,
+      );
+    } else {
+      request = _materializeRandomSeed(
+        preparedParams.copyWith(nSamples: batchSize),
       );
     }
     _lastRequest = _lastRequest!.withParams(request);
@@ -1123,7 +1128,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     ImageParams? actualParams;
     var retryable = false;
     try {
-      final (bytes, interruption, actual) = await _generateBatchWithStream(
+      final (originals, interruption, actual) = await _generateBatchWithStream(
         request,
         1,
         batchSize,
@@ -1134,15 +1139,15 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         return;
       }
       final generated = await _completeGeneratedImages(
-        bytes,
+        originals,
         actual,
         generationRunId,
-        offset: 0,
       );
       if (_shouldAbortGenerationRun(generationRunId)) {
         await emit(complete, error: 'cancelled');
         return;
       }
+      _pendingFinalImages.clear();
       if (generated.isNotEmpty) {
         state = state.copyWith(
           currentImages: withOriginal(generated),
@@ -1236,26 +1241,12 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   /// Only publish the final enhanced image. Raw bytes stay temporary during
   /// inference and are recovered only when enhancement fails or is cancelled.
   Future<List<GeneratedImage>> _completeGeneratedImages(
-    Map<int, Uint8List> bytes,
+    List<GeneratedImage> originals,
     ImageParams params,
-    int runId, {
-    int offset = 0,
-  }) async {
+    int runId,
+  ) async {
     final settings = _activeLocalEnhance;
     final result = <GeneratedImage>[];
-    final originals = [
-      for (final entry in bytes.entries)
-        GeneratedImage.create(
-          entry.value,
-          width: params.width,
-          height: params.height,
-          sourceParams: params,
-          operation: _activeImageOperation,
-          generationRunId: runId,
-          batchIndex: offset + entry.key,
-        ),
-    ];
-    if (settings != null) _pendingLocalEnhanceImages = List.of(originals);
     for (final raw in originals) {
       if (_shouldAbortGenerationRun(runId)) break;
       if (settings == null) {
@@ -1294,7 +1285,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         );
       } finally {
         if (_isCurrentGenerationRun(runId)) {
-          _pendingLocalEnhanceImages.removeWhere((image) => image.id == raw.id);
+          _pendingFinalImages.remove(raw.batchIndex);
         }
       }
       if (_shouldAbortGenerationRun(runId)) break;
@@ -1707,7 +1698,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   /// [params] 生成参数（nSamples 表示本次请求要生成的图片数量）
   /// [currentStart] 当前批次起始图像编号
   /// [total] 总图像数量
-  Future<(Map<int, Uint8List>, GenerationFailure?, ImageParams)>
+  Future<(List<GeneratedImage>, GenerationFailure?, ImageParams)>
   _generateBatchWithStream(
     ImageParams params,
     int currentStart,
@@ -1724,14 +1715,19 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       return currentStart + sampleOffset;
     }
 
-    double progressForBatch({
-      required int completedSamples,
-      double inFlightProgress = 0.0,
-    }) {
-      final batchProgress = (completedSamples + inFlightProgress)
-          .clamp(0.0, batchSize.toDouble())
-          .toDouble();
-      return ((currentStart - 1) + batchProgress) / total;
+    // Each sample reports its own step. Count each slot exactly once even
+    // when previews for several samples arrive interleaved.
+    void publishSlot(StreamPreviewSlot slot) {
+      final slots = _replaceStreamPreviewSlot(state.streamPreviewSlots, slot);
+      final work = slots.fold<double>(0, (sum, s) => sum + s.progress);
+      state = state.copyWith(
+        currentImage: slot.imageNumber,
+        progress: ((currentStart - 1 + work) / total).clamp(0.0, 1.0),
+        streamPreview: slot.previewBytes,
+        inpaintPreviewPlacement: slot.inpaintPreviewPlacement,
+        clearInpaintPreviewPlacement: slot.inpaintPreviewPlacement == null,
+        streamPreviewSlots: slots,
+      );
     }
 
     final initialSlots = [
@@ -1744,30 +1740,38 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     ];
     state = state.copyWith(
       currentImage: currentStart,
-      progress: progressForBatch(completedSamples: 0),
+      progress: (currentStart - 1) / total,
       streamPreviewSlots: initialSlots,
       clearStreamPreview: true,
     );
 
-    final finalImages = <int, Uint8List>{};
-
+    final finalImages = _pendingFinalImages;
     var resultParams = requestParams;
-    (Map<int, Uint8List>, GenerationFailure?, ImageParams) finish(
+    void acceptFinal(int index, Uint8List bytes) {
+      finalImages[index] = GeneratedImage.create(
+        bytes,
+        width: resultParams.width,
+        height: resultParams.height,
+        sourceParams: resultParams,
+        operation: _activeImageOperation,
+        generationRunId: generationRunId,
+        batchIndex: index,
+      );
+      _clearRememberedStreamPreview(
+        generationRunId: generationRunId,
+        imageNumber: imageNumberForSample(index),
+      );
+    }
+
+    (List<GeneratedImage>, GenerationFailure?, ImageParams) finish(
       GenerationFailure? interruption,
     ) {
-      final indices = finalImages.keys.toList()..sort();
-      for (final index in indices) {
-        _clearRememberedStreamPreview(
-          generationRunId: generationRunId,
-          imageNumber: imageNumberForSample(index),
-        );
-      }
       final partial = finalImages.length < batchSize;
       if (partial) {
         _appendFailedStreamSnapshotsForCurrentSlots(generationRunId);
       }
       return (
-        {for (final index in indices) index: finalImages[index]!},
+        _orderedFinalImages(),
         partial || interruption?.stopsRun == true
             ? interruption ?? GenerationFailure.missingImages
             : null,
@@ -1778,7 +1782,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     try {
       await for (final chunk in apiService.generateImageStream(requestParams)) {
         if (_shouldAbortGenerationRun(generationRunId)) {
-          return (const <int, Uint8List>{}, null, requestParams);
+          return (const <GeneratedImage>[], null, requestParams);
         }
         if (chunk.hasError) {
           throw chunk.failure ?? GenerationFailure.stream(chunk.error!);
@@ -1786,7 +1790,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
 
         receivedProgress = true;
         final imageNumber = imageNumberForSample(chunk.sampleIndex);
-        if (chunk.hasPreview) {
+        if (chunk.hasPreview && !finalImages.containsKey(chunk.sampleIndex)) {
           _rememberStreamPreview(
             bytes: chunk.previewImage!,
             params: requestParams,
@@ -1801,62 +1805,35 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
             previewBytes: chunk.previewImage,
             inpaintPreviewPlacement: chunk.inpaintPreviewPlacement,
           );
-          state = state.copyWith(
-            currentImage: imageNumber,
-            progress: progressForBatch(
-              completedSamples: finalImages.length,
-              inFlightProgress: slot.progress,
-            ),
-            streamPreview: chunk.previewImage,
-            inpaintPreviewPlacement: chunk.inpaintPreviewPlacement,
-            streamPreviewSlots: _replaceStreamPreviewSlot(
-              state.streamPreviewSlots,
-              slot,
-            ),
-          );
+          publishSlot(slot);
         }
 
         if (chunk.isComplete && chunk.hasFinalImage) {
-          finalImages[chunk.sampleIndex] = chunk.finalImage!;
           if (chunk.vibeEncodings?.isNotEmpty == true) {
             resultParams = _applyVibeEncodings(
               resultParams,
               chunk.vibeEncodings!,
             );
           }
-          _rememberStreamPreview(
-            bytes: chunk.finalImage!,
-            params: requestParams,
-            generationRunId: generationRunId,
-            imageNumber: imageNumber,
-          );
+          acceptFinal(chunk.sampleIndex, chunk.finalImage!);
           final slot = StreamPreviewSlot(
             imageNumber: imageNumber,
             totalImages: total,
             progress: 1.0,
             previewBytes: chunk.finalImage,
           );
-          state = state.copyWith(
-            currentImage: imageNumber,
-            progress: progressForBatch(completedSamples: finalImages.length),
-            streamPreview: chunk.finalImage,
-            clearInpaintPreviewPlacement: true,
-            streamPreviewSlots: _replaceStreamPreviewSlot(
-              state.streamPreviewSlots,
-              slot,
-            ),
-          );
+          publishSlot(slot);
         }
       }
 
       if (_shouldAbortGenerationRun(generationRunId)) {
-        return (const <int, Uint8List>{}, null, requestParams);
+        return (const <GeneratedImage>[], null, requestParams);
       }
       if (finalImages.isEmpty) throw GenerationFailure.missingImages;
       return finish(null);
     } catch (error) {
       if (_shouldAbortGenerationRun(generationRunId)) {
-        return (const <int, Uint8List>{}, null, requestParams);
+        return (const <GeneratedImage>[], null, requestParams);
       }
       final failure = GenerationFailure.from(error);
       if (finalImages.isNotEmpty) return finish(failure);
@@ -1876,17 +1853,23 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
             const <int, String>{},
           );
     if (_shouldAbortGenerationRun(generationRunId)) {
-      return (const <int, Uint8List>{}, null, requestParams);
+      return (const <GeneratedImage>[], null, requestParams);
     }
-    finalImages.addAll(images.$1.asMap());
-    if (finalImages.isEmpty) {
+    if (images.$1.isEmpty) {
       throw const GenerationFailure('No images returned from generation');
     }
     if (images.$2.isNotEmpty) {
       resultParams = _applyVibeEncodings(resultParams, images.$2);
     }
+    for (final (index, bytes) in images.$1.indexed) {
+      acceptFinal(index, bytes);
+    }
     return finish(null);
   }
+
+  List<GeneratedImage> _orderedFinalImages() =>
+      _pendingFinalImages.values.toList()
+        ..sort((a, b) => a.batchIndex!.compareTo(b.batchIndex!));
 
   Future<GenerationFailure?> _generateSingle(
     ImageParams params,
@@ -1910,6 +1893,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         generationRunId,
       );
       if (_shouldAbortGenerationRun(generationRunId)) return null;
+      _pendingFinalImages.clear();
       // A response may carry new Vibe encodings. Keep them on this canvas.
       onPrepared?.call(actualParams);
       _lastRequest = null;
@@ -1954,13 +1938,22 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         ? ref.read(naiImageGenerationApiServiceProvider)
         : null;
 
-    final pendingImages = _pendingLocalEnhanceImages;
-    _pendingLocalEnhanceImages = [];
+    final pendingImages = _orderedFinalImages();
+    _pendingFinalImages.clear();
     if (pendingImages.isNotEmpty) {
+      final retained = [...state.currentImages, ...pendingImages];
       state = state.copyWith(
-        currentImages: [...state.currentImages, ...pendingImages],
-        history: _prependCompletedHistory(pendingImages),
+        currentImages: retained,
+        displayImages: retained,
+        displayWidth: retained.first.width,
+        displayHeight: retained.first.height,
+        history: _style ? const [] : _prependCompletedHistory(pendingImages),
       );
+      _retainSharePreparationCacheForCurrentHistory();
+      final submitted = _lastRequest?.params;
+      if (!_style && submitted != null && _activeLocalEnhance == null) {
+        unawaited(_autoSaveIfEnabled(pendingImages, submitted));
+      }
     }
 
     _appendFailedStreamSnapshotsForCurrentSlots(generationRunId);

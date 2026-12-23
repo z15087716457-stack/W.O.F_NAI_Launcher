@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -10,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/network/nai_api_endpoint_service.dart';
 import '../../../core/nai_agent/agent_block_text.dart';
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/attachment_image.dart';
@@ -129,6 +131,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     int index,
     AgentPromptSetAction action, [
     String? cardId,
+    AgentPromptSet? displayed,
   ]) async {
     final key = _promptKey(r, id);
     final service = ref.read(agentPromptSetActionsProvider);
@@ -150,6 +153,20 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     }
     final busyNotifier = ref.read(agentPromptSetBusyProvider.notifier);
     if (busyNotifier.state.containsKey(key)) return false;
+    final generating = action == AgentPromptSetAction.generate;
+    final account = generating
+        ? ref.read(authNotifierProvider).accountId
+        : null;
+    String endpoint() =>
+        jsonEncode(ref.read(naiApiEndpointServiceProvider).current.toJson());
+    final target = generating ? endpoint() : '';
+    final shownPrice = displayed?.items.elementAtOrNull(index)?.estimatedAnlas;
+    Future<bool> refreshCard() async {
+      if (mounted) await _resources.reloadPromptSet(r.workspace, id);
+      if (mounted) setState(() => _revision++);
+      return true;
+    }
+
     final set = await NaiAgentPromptSets(r.workspace.agentDirectory).read(id);
     if (set != null && cardId != null) {
       index = (set['items'] as List).indexWhere(
@@ -164,6 +181,28 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
       return false;
     }
     if (busyNotifier.state.containsKey(key)) return false;
+    int? estimate;
+    if (generating) {
+      final settings = set['items'][index]['generation'] as Map?;
+      try {
+        estimate = service.estimateCard(
+          settings?.cast<String, dynamic>() ?? const {},
+        );
+      } on NaiAgentToolError {
+        estimate = null;
+      }
+      if (estimate == null || estimate < 0) {
+        toast(context.l10n.ag_gateChanged);
+        return refreshCard();
+      }
+      if (account != ref.read(authNotifierProvider).accountId ||
+          target != endpoint() ||
+          displayed != null &&
+              (displayed.revision != set['revision'] ||
+                  shownPrice != estimate)) {
+        return refreshCard();
+      }
+    }
     switch (action) {
       case AgentPromptSetAction.import:
       case AgentPromptSetAction.importWithParams:
@@ -200,7 +239,15 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
           if (generation != null) {
             token.check();
             await blockLibraryFuture;
-            final response = await generation.requestUserGeneration(token);
+            final response = await generation.requestUserGeneration(
+              token,
+              expected: (
+                estimate: estimate!,
+                accountId: account,
+                endpoint: target,
+                draftVersion: imported.version,
+              ),
+            );
             if (agentMap(response['details'])['status'] == 'cancelled' &&
                 mounted) {
               toast(context.l10n.ag_cancel);
@@ -219,6 +266,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
           }
           return true;
         } on NaiAgentToolError catch (error) {
+          if (generating && error.code == 'quote_changed') return refreshCard();
           if (mounted) AppToast.error(context, error.message);
           return true; // Already presented the native generation error.
         } finally {
@@ -607,27 +655,25 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         ),
       ),
     );
+    // The unit price and per-card overrides use the same draft projection,
+    // including when a card repairs an invalid value in the current draft.
+    int? previewPrice(Map<String, dynamic> settings) {
+      try {
+        final price = ref
+            .read(agentPromptSetActionsProvider)
+            .estimateCard(settings);
+        return price < 0 ? null : price;
+      } on NaiAgentToolError {
+        return null;
+      }
+    }
+
     int? readPromptPrice() {
-      if (r == null || !hasDraft) return null;
       if (ref.exists(authNotifierProvider)) ref.watch(authNotifierProvider);
       if (ref.exists(subscriptionNotifierProvider)) {
         ref.watch(subscriptionNotifierProvider);
       }
-      final generation = ref.watch(
-        agentPromptSetGenerationProvider((
-          r.workspace.directory.path,
-          r.workspace.id,
-          r.chat.id,
-        )),
-      );
-      try {
-        return generation.readInput({
-          'requests': 1,
-          'images_per_request': 1,
-        }).estimate;
-      } catch (_) {
-        return null;
-      }
+      return previewPrice(const {});
     }
 
     late final promptPrice = readPromptPrice();
@@ -708,7 +754,11 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
             waitingUser: pending.isNotEmpty,
             preferences: ref.watch(agentPreferencesProvider),
             promptSetView: (value, images) {
-              final params = hasDraft ? pricingParams : null;
+              final params = pricingParams;
+              // A Full card can inherit a hidden step count while Turbo is active.
+              ref.watch(
+                generationParamsNotifierProvider.select((p) => p.steps),
+              );
               final id = value['set_id'] as String;
               final key = _promptKey(r, id);
               final imported = _promptImports[key];
@@ -723,12 +773,8 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
                 _resources,
                 images,
                 unitAnlas: promptPrice,
-                estimateCard: promptPrice == null
-                    ? null
-                    : ref.read(agentPromptSetActionsProvider).estimateCard,
-                aspect: params != null && params.height > 0
-                    ? params.width / params.height
-                    : null,
+                estimateCard: previewPrice,
+                aspect: params.height > 0 ? params.width / params.height : null,
                 importedIndex: cardIndex(imported?.cardId) ?? imported?.index,
                 canUndoImport: imported != null && imported.version == version,
                 busyIndex: cardIndex(promptBusy[key]),
@@ -1131,8 +1177,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
               await c.showExternal(unreadExternal);
               await ref.read(naiAgentWindowControllerProvider).open();
             }),
-      onPromptSetAction: (id, index, action, [cardId]) async =>
-          r != null && await _promptAction(r, id, index, action, cardId),
+      onPromptSetAction: (id, index, action, [cardId, displayed]) async =>
+          r != null &&
+          await _promptAction(r, id, index, action, cardId, displayed),
       onClose: () =>
           _background(ref.read(naiAgentWindowControllerProvider).close),
       onNewChat: () => _run(c.createChat),

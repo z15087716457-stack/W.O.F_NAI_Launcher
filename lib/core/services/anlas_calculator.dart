@@ -339,9 +339,7 @@ class AnlasCalculator {
   /// Max still sends source dimensions on the wire.
   static ({int width, int height}) billingSize(ImageParams params) {
     final size = params.effectiveInpaintRequestSize;
-    if (params.action == ImageGenerationAction.img2img &&
-        params.upscaledEnhance &&
-        MaxEnhanceMath.isEligible(params.model, size.width, size.height)) {
+    if (params.usesMaxEnhance) {
       return MaxEnhanceMath.targetSize(size.width, size.height);
     }
     return size;

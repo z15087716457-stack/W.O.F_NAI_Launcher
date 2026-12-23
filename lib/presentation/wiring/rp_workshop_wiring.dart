@@ -6,6 +6,9 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import '../ui/channel/channel_shader_worlds.dart';
+import '../ui/text_studio/stage_world.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -457,6 +460,18 @@ class _RpWorkshopWiringState extends ConsumerState<RpWorkshopWiring> {
       fromTemplate: template,
       prefs: state.readingPrefs,
       image: (name) => LazyBytesImage.file(library.rpMedia(name)),
+      importWorld: (world) async {
+        final theme = StageWorld.theme(world);
+        if (theme == null) throw const FormatException('Unknown world');
+        final data = await rootBundle.load(
+          ChannelShaderWorldSpec.thumbnailAsset(theme),
+        );
+        final bytes = await compute(
+          gameArtworkPixels,
+          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        );
+        return '${await library.storeArtwork(bytes)}.png';
+      },
       pickImage: (label) async {
         final path = await pickArtworkPath(context, label, contain: true);
         if (path == null) return null;

@@ -9631,6 +9631,162 @@ abstract class AppLocalizations {
   /// **'NovelAI Third-party Client'**
   String get app_subtitle;
 
+  /// No description provided for @promptSection_add.
+  ///
+  /// In en, this message translates to:
+  /// **'Section'**
+  String get promptSection_add;
+
+  /// No description provided for @promptSection_new.
+  ///
+  /// In en, this message translates to:
+  /// **'New section'**
+  String get promptSection_new;
+
+  /// No description provided for @promptSection_organize.
+  ///
+  /// In en, this message translates to:
+  /// **'Organize with Agent'**
+  String get promptSection_organize;
+
+  /// No description provided for @promptSection_local.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit only this section'**
+  String get promptSection_local;
+
+  /// No description provided for @promptSection_instruction.
+  ///
+  /// In en, this message translates to:
+  /// **'How should this section change?'**
+  String get promptSection_instruction;
+
+  /// No description provided for @promptSection_request.
+  ///
+  /// In en, this message translates to:
+  /// **'Get preview'**
+  String get promptSection_request;
+
+  /// No description provided for @promptSection_busy.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Agent…'**
+  String get promptSection_busy;
+
+  /// No description provided for @promptSection_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'No valid suggestion. Check the Agent model or retry.'**
+  String get promptSection_failed;
+
+  /// No description provided for @promptSection_stale.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft changed. Request a new preview.'**
+  String get promptSection_stale;
+
+  /// No description provided for @promptSection_same.
+  ///
+  /// In en, this message translates to:
+  /// **'No changes suggested'**
+  String get promptSection_same;
+
+  /// No description provided for @promptSection_split.
+  ///
+  /// In en, this message translates to:
+  /// **'Split at cursor'**
+  String get promptSection_split;
+
+  /// No description provided for @promptSection_invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the cursor outside a weighted group or tag'**
+  String get promptSection_invalid;
+
+  /// No description provided for @promptSection_below.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert section below'**
+  String get promptSection_below;
+
+  /// No description provided for @promptSection_on.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable section'**
+  String get promptSection_on;
+
+  /// No description provided for @promptSection_off.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable section'**
+  String get promptSection_off;
+
+  /// No description provided for @promptSection_up.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get promptSection_up;
+
+  /// No description provided for @promptSection_down.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get promptSection_down;
+
+  /// No description provided for @promptSection_remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove divider'**
+  String get promptSection_remove;
+
+  /// No description provided for @promptSection_keep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep text'**
+  String get promptSection_keep;
+
+  /// No description provided for @promptSection_clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all dividers'**
+  String get promptSection_clear;
+
+  /// No description provided for @promptSection_disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable sections first to preserve the prompt'**
+  String get promptSection_disabled;
+
+  /// No description provided for @promptSection_fold.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse all'**
+  String get promptSection_fold;
+
+  /// No description provided for @promptSection_unfold.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand all'**
+  String get promptSection_unfold;
+
+  /// No description provided for @promptSection_preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt preview'**
+  String get promptSection_preview;
+
+  /// No description provided for @promptSection_proof.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks expanded. Titles and disabled sections omitted.'**
+  String get promptSection_proof;
+
+  /// No description provided for @promptSection_empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a prompt…'**
+  String get promptSection_empty;
+
   /// No description provided for @common_cancel.
   ///
   /// In en, this message translates to:
@@ -20487,46 +20643,10 @@ abstract class AppLocalizations {
   /// **'Lightweight translation'**
   String get promptReading_mode;
 
-  /// No description provided for @promptReading_automatic.
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-translate changes'**
-  String get promptReading_automatic;
-
-  /// No description provided for @promptReading_automaticSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Translate changes after typing pauses'**
-  String get promptReading_automaticSubtitle;
-
-  /// No description provided for @promptReading_automaticInlineOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Available in lightweight mode only'**
-  String get promptReading_automaticInlineOnly;
-
-  /// No description provided for @promptReading_automaticFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Translation failed; retry manually'**
-  String get promptReading_automaticFailed;
-
-  /// No description provided for @promptReading_automaticPaused.
-  ///
-  /// In en, this message translates to:
-  /// **'Paused'**
-  String get promptReading_automaticPaused;
-
-  /// No description provided for @promptReading_automaticOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get promptReading_automaticOff;
-
   /// No description provided for @promptReading_modeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Read translations below the source'**
+  /// **'Show local matches below each tag'**
   String get promptReading_modeSubtitle;
 
   /// No description provided for @promptReading_blocks.
@@ -20541,12 +20661,6 @@ abstract class AppLocalizations {
   /// **'Read and edit bilingual blocks'**
   String get promptReading_blocksSubtitle;
 
-  /// No description provided for @promptReading_update.
-  ///
-  /// In en, this message translates to:
-  /// **'Translate new / changed text'**
-  String get promptReading_update;
-
   /// No description provided for @promptReading_hide.
   ///
   /// In en, this message translates to:
@@ -20559,18 +20673,6 @@ abstract class AppLocalizations {
   /// **'Show translations'**
   String get promptReading_show;
 
-  /// No description provided for @promptReading_clear.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear translations'**
-  String get promptReading_clear;
-
-  /// No description provided for @promptReading_cleared.
-  ///
-  /// In en, this message translates to:
-  /// **'Translations cleared'**
-  String get promptReading_cleared;
-
   /// No description provided for @promptReading_pending.
   ///
   /// In en, this message translates to:
@@ -20580,7 +20682,7 @@ abstract class AppLocalizations {
   /// No description provided for @promptReading_guide.
   ///
   /// In en, this message translates to:
-  /// **'Read-only translations align with comma-delimited source segments and omit weight syntax. Edit the source directly while readings stay visible. Changed segments are marked pending; deleting a segment removes its reading. Use the menu to update, hide or clear readings. Copy and generation use the source.'**
+  /// **'Exact tag matches appear below the original text. Unmatched tags stay unchanged. Click the translation icon to toggle labels. Weights, copied text and generation prompts stay intact.'**
   String get promptReading_guide;
 
   /// No description provided for @promptTranslation_guideBack.
@@ -32085,7 +32187,7 @@ abstract class AppLocalizations {
   /// No description provided for @gen_countTip.
   ///
   /// In en, this message translates to:
-  /// **'Images per request (1–4)'**
+  /// **'The image limit per request depends on the pixel count.'**
   String get gen_countTip;
 
   /// No description provided for @gen_steps.
@@ -34781,6 +34883,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View: Zenith Dome (click for Overlook)'**
   String get channel_viewZenith;
+
+  /// No description provided for @channel_themeAfterTheEbb.
+  ///
+  /// In en, this message translates to:
+  /// **'After the Ebb'**
+  String get channel_themeAfterTheEbb;
+
+  /// No description provided for @channel_descAfterTheEbb.
+  ///
+  /// In en, this message translates to:
+  /// **'The Aurelia lies stranded among the dunes. Red buoys still ride the waves. In the first-class salon, sand has reached the piano keys.'**
+  String get channel_descAfterTheEbb;
+
+  /// No description provided for @channel_viewVanishedSea.
+  ///
+  /// In en, this message translates to:
+  /// **'The Vanished Sea (switch to First Class)'**
+  String get channel_viewVanishedSea;
+
+  /// No description provided for @channel_viewFirstClass.
+  ///
+  /// In en, this message translates to:
+  /// **'First Class (switch to The Vanished Sea)'**
+  String get channel_viewFirstClass;
 
   /// No description provided for @channel_themeEighthAfternoon.
   ///
@@ -49637,6 +49763,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} failed'**
   String textStudio_traceFailedBadge(int count);
+
+  /// No description provided for @stageReadMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Play style'**
+  String get stageReadMode;
+
+  /// No description provided for @stageReadChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialogue'**
+  String get stageReadChat;
+
+  /// No description provided for @stageReadNovel.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual novel'**
+  String get stageReadNovel;
+
+  /// No description provided for @stageReadDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Use visual novel for new games'**
+  String get stageReadDefault;
+
+  /// No description provided for @stageReadPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Read previous line'**
+  String get stageReadPrevious;
+
+  /// No description provided for @stageReadCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to current line'**
+  String get stageReadCurrent;
+
+  /// No description provided for @stageReadSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip to decision'**
+  String get stageReadSkip;
+
+  /// No description provided for @stageReadNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Advance'**
+  String get stageReadNext;
+
+  /// No description provided for @stageReadWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a reply…'**
+  String get stageReadWaiting;
+
+  /// No description provided for @stageReadWorld.
+  ///
+  /// In en, this message translates to:
+  /// **'Animated scene'**
+  String get stageReadWorld;
+
+  /// No description provided for @stageReadChoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Choices'**
+  String get stageReadChoices;
+
+  /// No description provided for @stageReadAppend.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to draft'**
+  String get stageReadAppend;
+
+  /// No description provided for @stageReadPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your draft and review before sending'**
+  String get stageReadPending;
+
+  /// No description provided for @stageReadOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening choices (one per line)'**
+  String get stageReadOpening;
+
+  /// No description provided for @stageReadBackdrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Use story backdrop'**
+  String get stageReadBackdrop;
+
+  /// No description provided for @stageHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialogue history · L'**
+  String get stageHistory;
+
+  /// No description provided for @stageAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-play · A'**
+  String get stageAuto;
+
+  /// No description provided for @stageManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop auto-play · A'**
+  String get stageManual;
+
+  /// No description provided for @stageHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide interface · Right-click / H'**
+  String get stageHide;
+
+  /// No description provided for @stageCg.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide character sprites for this CG'**
+  String get stageCg;
+
+  /// No description provided for @stagePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle scene illustrations'**
+  String get stagePicture;
+
+  /// No description provided for @stageEmptyLog.
+  ///
+  /// In en, this message translates to:
+  /// **'No dialogue read yet'**
+  String get stageEmptyLog;
 }
 
 class _AppLocalizationsDelegate

@@ -135,15 +135,26 @@ class GenerationOperations {
 
   Future<void> openPalette(Rect rect) =>
       PromptBlockPaletteButton.showAt(context, rect);
-  Future<bool> confirm(int cost) => AssetProtectionGuard.confirmHighAnlasCost(
-    context: context,
-    ref: ref,
-    cost: cost,
-    model: ref.read(generationParamsNotifierProvider).model,
-  );
+  Future<bool> confirm(int cost, {String? model}) =>
+      AssetProtectionGuard.confirmHighAnlasCost(
+        context: context,
+        ref: ref,
+        cost: cost,
+        model: model ?? ref.read(generationRequestParamsProvider).model,
+      );
   Future<void> generate() =>
       backend.generate(confirm: confirm, alive: () => mounted);
-  Future<void> retry() => backend.retry(confirm: confirm, alive: () => mounted);
+  Future<void> retry() async {
+    final failed = ref
+        .read(imageGenerationNotifierProvider.notifier)
+        .lastRequest;
+    if (failed == null) return;
+    await backend.retry(
+      confirm: (cost) => confirm(cost, model: failed.params.model),
+      alive: () => mounted,
+    );
+  }
+
   Future<void> files(GenDropTarget target) =>
       ref.read(generationReferenceImportsProvider).files(target, () async {
         final picked = await FilePicker.platform.pickFiles(

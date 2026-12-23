@@ -29,6 +29,8 @@ import '../text_studio/text_studio_canvas_fx.dart';
 import '../text_studio/text_studio_visual_stage.dart';
 import '../text_studio/text_studio_stage_ui.dart';
 import '../text_studio/sound_labels.dart';
+import '../text_studio/stage_world.dart';
+import '../text_studio/stage_player.dart';
 
 part 'rp_direction.dart';
 part 'rp_equipment.dart';
@@ -61,6 +63,7 @@ class RpWorkshop extends StatefulWidget {
     required this.publish,
     required this.image,
     required this.pickImage,
+    this.importWorld,
     required this.pickAudio,
     this.pickComponent,
     required this.sources,
@@ -95,6 +98,7 @@ class RpWorkshop extends StatefulWidget {
   final Future<int> Function(RpProject, int) publish;
   final ImageProvider Function(String) image;
   final Future<String?> Function(String label) pickImage;
+  final Future<String> Function(String world)? importWorld;
   final Future<TextCustomAudioEntry?> Function() pickAudio;
   final Future<List<int>?> Function(String mime)? pickComponent;
   final List<RpSource> sources;

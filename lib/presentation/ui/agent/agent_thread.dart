@@ -1324,6 +1324,7 @@ Widget _promptSetView(BuildContext context, AgentPromptSetBlock block) =>
               index,
               action,
               block.data?.items[index].cardId,
+              block.data,
             ),
           );
         }

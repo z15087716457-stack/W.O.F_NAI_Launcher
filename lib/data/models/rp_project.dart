@@ -771,6 +771,7 @@ class RpProject {
         o['options'] = opts;
       }
       strings(opts, [
+        'stageChoices',
         'title',
         'description',
         'tags',

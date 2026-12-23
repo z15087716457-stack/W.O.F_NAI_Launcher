@@ -206,6 +206,15 @@ void main() {
       expect(calls.last, contains('altView: true'));
       expect(find.text('无人规格（切换到白色工业海）'), findsOneWidget);
 
+      await _tapCard(t, ChannelTheme.afterTheEbb);
+      expect(calls.last, contains('fixed: afterTheEbb'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('奥蕾莉亚号'), findsOneWidget);
+      expect(find.text('消失的海（切换到一等舱）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('一等舱（切换到消失的海）'), findsOneWidget);
+
       await _tapCard(t, ChannelTheme.eighthAfternoon);
       expect(calls.last, contains('fixed: eighthAfternoon'));
       expect(calls.last, contains('altView: false'));
@@ -425,7 +434,7 @@ void main() {
       expect(painter.time.value, greaterThan(time));
     });
 
-    testWidgets('全部 20 个主题在各种缩放、明暗、钉板下都能画', (t) async {
+    testWidgets('全部 21 个主题在各种缩放、明暗、钉板下都能画', (t) async {
       for (final dark in [false, true]) {
         for (final th in ChannelTheme.values) {
           await t.pumpWidget(

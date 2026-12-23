@@ -28,20 +28,47 @@ class CachedVisibleTagTranslation {
   final String? definitionLanguage;
 }
 
-final visibleTagTranslationCacheProvider = Provider<VisibleTagTranslationCache>(
-  (ref) {
-    final cache = VisibleTagTranslationCache();
-    ref.onDispose(() => unawaited(cache.close()));
-    return cache;
-  },
-);
+final Provider<VisibleTagTranslationCache> visibleTagTranslationCacheProvider =
+    Provider<VisibleTagTranslationCache>((ref) {
+      final cache = VisibleTagTranslationCache(
+        onNamesChanged: (language) =>
+            ref.invalidate(savedTagNamesProvider(language)),
+      );
+      ref.onDispose(() => unawaited(cache.close()));
+      return cache;
+    });
+
+final savedTagNamesProvider = FutureProvider.autoDispose
+    .family<Map<String, String>, String>(
+      (ref, language) =>
+          ref.watch(visibleTagTranslationCacheProvider).shortNames(language),
+    );
 
 /// User-owned sidecar cache. The bundled catalog and wiki remain read-only.
 class VisibleTagTranslationCache {
-  VisibleTagTranslationCache({Future<String> Function()? databasePath})
-    : _databasePath = databasePath ?? _defaultPath;
+  VisibleTagTranslationCache({
+    Future<String> Function()? databasePath,
+    this.onNamesChanged,
+  }) : _databasePath = databasePath ?? _defaultPath;
 
+  final void Function(String language)? onNamesChanged;
   final Future<String> Function() _databasePath;
+
+  /// Existing tag labels only. No wiki bodies, model configuration or requests.
+  Future<Map<String, String>> shortNames(String language) async {
+    final rows = await (await _open()).query(
+      'tag_translations',
+      columns: ['tag', 'name_zh'],
+      where: "name_language = ? AND name_zh <> ''",
+      whereArgs: [language],
+      orderBy: 'updated_at, prompt_version',
+    );
+    return {
+      for (final row in rows)
+        row['tag'] as String: (row['name_zh'] as String).trim(),
+    };
+  }
+
   Database? _database;
   Future<Database>? _opening;
   int _generation = 0;
@@ -212,6 +239,7 @@ class VisibleTagTranslationCache {
       'definition_language': definitionLanguage,
       'updated_at': DateTime.now().toUtc().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+    onNamesChanged?.call(nameLanguage);
   }
 
   Future<CacheFootprint> footprint() async {
@@ -234,6 +262,9 @@ class VisibleTagTranslationCache {
     _generation++;
     final db = await _open();
     await db.delete('tag_translations');
+    for (final language in const ['zh', 'zh-TW', 'ja', 'ko', 'en']) {
+      onNamesChanged?.call(language);
+    }
   }
 
   /// Chinese terminology is reference data across interfaces and providers.

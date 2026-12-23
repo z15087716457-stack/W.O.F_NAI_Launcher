@@ -68,7 +68,9 @@ class _PromptAutocompletePopupState
   final _childKey = GlobalKey();
   final _meaningScroll = ScrollController();
   late final String _surface = 'prompt-autocomplete-${identityHashCode(this)}';
-  late final AutoTagTranslationController _translation;
+  // Mounting an editor with local readings must not start a translation
+  // service. Only a visible completion surface may observe candidate labels.
+  AutoTagTranslationController? _observedTranslation;
   Set<String> _observed = const {};
   CompletionCandidate? _hoveredMeaning;
   int _readingRevision = 0;
@@ -76,7 +78,6 @@ class _PromptAutocompletePopupState
   @override
   void initState() {
     super.initState();
-    _translation = ref.read(autoTagTranslationProvider);
     widget.controller.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _changed());
   }
@@ -94,7 +95,7 @@ class _PromptAutocompletePopupState
   @override
   void dispose() {
     widget.controller.removeListener(_changed);
-    _translation.clearSurface(_surface);
+    _observedTranslation?.clearSurface(_surface);
     _meaningScroll.dispose();
     super.dispose();
   }
@@ -136,7 +137,8 @@ class _PromptAutocompletePopupState
         ? state.visibleTags.toSet()
         : const <String>{};
     if (next.isEmpty && _observed.isEmpty) return;
-    final t = _translation;
+    final t = ref.read(autoTagTranslationProvider);
+    _observedTranslation = t;
     for (final tag in _observed.difference(next)) {
       t.observe(surface: _surface, tag: tag, visible: false);
     }
@@ -213,7 +215,8 @@ class _PromptAutocompletePopupState
 
   String? _zh(CompletionCandidate cand, {required bool showTranslations}) {
     if (!showTranslations) return null;
-    final tr = _translation.nameFor(cand.canonicalTag) ?? cand.translation;
+    final tr =
+        _observedTranslation?.nameFor(cand.canonicalTag) ?? cand.translation;
     return tr == null || tr.trim().isEmpty ? null : tr;
   }
 
@@ -321,10 +324,10 @@ class _PromptAutocompletePopupState
       ],
     );
 
-      final showTranslations = ref.watch(
-        autocompleteSettingsProvider.select((s) => s.showTranslations),
-      );
-      final main = _CandidateList(
+    final showTranslations = ref.watch(
+      autocompleteSettingsProvider.select((s) => s.showTranslations),
+    );
+    final main = _CandidateList(
       key: const Key('prompt-autocomplete-list'),
       count: state.candidates.length,
       selected: state.selectedIndex,

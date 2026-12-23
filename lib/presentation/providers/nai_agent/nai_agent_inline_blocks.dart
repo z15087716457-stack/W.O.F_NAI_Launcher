@@ -101,7 +101,7 @@ TranslationPill _translation(
   );
 }
 
-String _replaceText(Map<String, dynamic> params, PillDocument document) {
+PillDocument _replaceText(Map<String, dynamic> params, PillDocument document) {
   final text = params['text'];
   if (text is! String ||
       text.length > 100000 ||
@@ -122,7 +122,24 @@ String _replaceText(Map<String, dynamic> params, PillDocument document) {
     );
   }
   final range = _anchor(params['anchor'], document, replace: true);
-  return document.text.replaceRange(range.start, range.end, text);
+  // Preserve the exact owner of this range. A whole-text diff can mistake
+  // a newly typed comma and space for the start of the next section.
+  for (final body in document.bodies) {
+    if (range.start >= body.start && range.end <= body.end) {
+      return document.editBody(
+        body.id,
+        body.text.replaceRange(
+          range.start - body.start,
+          range.end - body.start,
+          text,
+        ),
+      );
+    }
+  }
+  throw const NaiAgentToolError(
+    'invalid_position',
+    'Edit one section at a time.',
+  );
 }
 
 PillAnchorRange _anchor(
@@ -325,6 +342,15 @@ List<PillInlineEdit> _inlinePlan(
       } else {
         final offset = _insertionPosition(part, document);
         range = (start: offset, end: offset);
+      }
+      if (document.sections.isNotEmpty &&
+          !document.bodies.any(
+            (b) => range.start >= b.start && range.end <= b.end,
+          )) {
+        throw const NaiAgentToolError(
+          'invalid_position',
+          'Keep each converted block in one section.',
+        );
       }
       final selected = convert
           ? selectedContent ?? document.text.substring(range.start, range.end)
@@ -621,16 +647,26 @@ Map<String, dynamic> _readback(
           .read(pillRollCoordinatorProvider)
           .syncLaneProjection(key, actual.projection);
     }
+    final old = priorMarkers[key] ?? actual.document.instances.keys.toSet();
+    final inserted = actual.document.instances.keys
+        .where((m) => !old.contains(m))
+        .toList();
+    final excluded = [
+      if (inserted.isNotEmpty &&
+          actual.document.sections.any((s) => !s.enabled))
+        for (final body in actual.document.bodies)
+          if (body.header?.enabled == false && inserted.any(body.text.contains))
+            body.id,
+    ];
     result[key] = {
       'document': actual.document.toJson(),
       'projection': actual.projection,
-      'inserted_markers': actual.document.instances.keys
-          .where(
-            (m) =>
-                !(priorMarkers[key] ?? actual.document.instances.keys.toSet())
-                    .contains(m),
-          )
-          .toList(),
+      'inserted_markers': inserted,
+      if (excluded.isNotEmpty) ...{
+        'disabled_section_ids': excluded,
+        'hint':
+            'Inserted into a disabled section. Its text is excluded from generation.',
+      },
     };
   }
   return result;

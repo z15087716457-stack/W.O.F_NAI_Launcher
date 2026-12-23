@@ -18,6 +18,8 @@ import 'package:nai_launcher/presentation/providers/text_studio/text_studio_prov
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/game_workshop/rp_workshop.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/stage_player.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/text_studio_canvas_fx.dart';
 import 'package:nai_launcher/presentation/ui/text_studio/text_studio_visual_stage.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
 import 'package:nai_launcher/presentation/wiring/text_studio_wiring.dart';
@@ -107,6 +109,21 @@ void main() {
     await t.ensureVisible(f);
     await t.tap(f);
     await advance(t);
+  }
+
+  void optInToStage() {
+    controller.updateReadingPrefs(
+      controller.state.readingPrefs.copyWith(stageForNew: true),
+    );
+  }
+
+  Future<void> reachKeeper(WidgetTester t) async {
+    await waitFor(t, () => key('stage-skip').evaluate().isNotEmpty);
+    final actor = key('stage-entity-keeper');
+    expect(actor, findsNothing, reason: 'the first line has only the corridor');
+    await tap(t, key('stage-skip'));
+    await waitFor(t, () => actor.evaluate().isNotEmpty);
+    expect(key('text-studio-composer-input'), findsOneWidget);
   }
 
   Future<void> show(
@@ -338,10 +355,209 @@ void main() {
   );
 
   testWidgets(
+    'New RP keeps traditional text effects until the player opts in',
+    (t) async {
+      TextStory create(String title) => controller.createStory(
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        title: title,
+        opening: '港口起雾了。<say name="守灯人">「船还没靠岸。」</say>',
+      );
+      final first = create('港口');
+      providers.read(textStudioSubPageProvider.notifier).state =
+          TextStudioSubPage.stories;
+      await show(t);
+      void expectChat() {
+        expect(find.byType(StagePlayer), findsNothing);
+        expect(key('text-studio-composer-input'), findsOneWidget);
+        expect(key('text-studio-say-block-守灯人'), findsOneWidget);
+        final fx = find.byType(TextStoryCanvasFxStage);
+        expect(t.widget<TextStoryCanvasFxStage>(fx).enabled, isTrue);
+      }
+
+      expectChat();
+      await shot(t, 'plain-rp');
+      await tap(t, find.text('Aa'));
+      await tap(t, find.text('舞台演出'));
+      expect(find.byType(StagePlayer), findsOneWidget);
+      expect(controller.state.readingPrefs.stageForNew, isFalse);
+      await t.tapAt(const Offset(100, 300));
+      await advance(t);
+      final second = create('栈桥');
+      await advance(t);
+      expectChat();
+      expect(controller.state.readingPrefs.plays(first), isTrue);
+      await tap(t, find.text('Aa'));
+      await tap(t, find.text('新局默认舞台演出'));
+      expect(controller.state.readingPrefs.stageForNew, isTrue);
+      expectChat();
+      await t.tapAt(const Offset(100, 300));
+      await advance(t);
+      final third = create('海堤');
+      await advance(t);
+      expect(find.byType(StagePlayer), findsOneWidget);
+      await waitFor(t, () => !storage.saveStatus.value.saving);
+      expect(storage.saveStatus.value.failed, isEmpty);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.runAsync(() async {
+        await storage.flush();
+        final prefs = (await storage.loadAll()).readingPrefs;
+        expect(prefs.stageForNew, isTrue);
+        expect(prefs.plays(first), isTrue);
+        expect(prefs.plays(second), isFalse);
+        expect(prefs.plays(third), isTrue);
+      });
+    },
+  );
+
+  testWidgets(
+    'Stage navigation persists the player line across a cold workbench restart',
+    (t) async {
+      optInToStage();
+      final original = controller.createStory(
+        mode: TextStoryMode.adventure,
+        engine: TextStoryEngine.thirdParty,
+        title: '港口旅馆',
+        opening: '<bg id="hall"/>走廊尽头有一部电梯。',
+        stageBackdrops: const [
+          TextStageBackdropAsset(
+            id: 'hall',
+            name: '十三楼走廊',
+            fileName: 'hall.png',
+          ),
+          TextStageBackdropAsset(id: 'lift', name: '旧电梯', fileName: 'lift.png'),
+        ],
+      );
+      await t.runAsync(() async {
+        final dir = await storage.resolveStoryStageAssetsDir(original.id);
+        for (final name in ['hall', 'lift']) {
+          await File('assets/works/$name.png').copy('${dir.path}/$name.png');
+        }
+      });
+      Future<void> verifyScene(String id) async {
+        final layer = find.byKey(Key('text-studio-visual-backdrop-$id'));
+        await waitFor(
+          t,
+          () => t
+              .widgetList<RawImage>(
+                find.descendant(of: layer, matching: find.byType(RawImage)),
+              )
+              .any((image) => image.image != null),
+        );
+        expect(
+          t
+              .widget<StageIllustration>(find.byType(StageIllustration))
+              .visual
+              .bgId,
+          id,
+        );
+      }
+
+      providers.read(textStudioSubPageProvider.notifier).state =
+          TextStudioSubPage.stories;
+      await show(t);
+      await tap(t, key('stage-skip'));
+      final now = DateTime(2026);
+      final input = TextStoryBlock(
+        id: 'player-letter',
+        source: TextBlockSource.doAction,
+        createdAt: now,
+        branches: const ['把信交给她。推开电梯门。'],
+      );
+      final answer = TextStoryBlock(
+        id: 'reply-letter',
+        source: TextBlockSource.ai,
+        createdAt: now,
+        branches: const ['<bg id="lift"/><say name="管理员">欢迎回来。</say>'],
+      );
+      controller.updateStoryById(
+        original.id,
+        (s) => s.copyWith(
+          blocks: [...s.blocks, input, answer],
+          suggestions: const [
+            TextAdventureSuggestion(
+              mode: TextComposerMode.doAction,
+              text: '按下一楼的按钮',
+              curated: true,
+            ),
+          ],
+        ),
+      );
+      StageCaption line() => t.widget<StageCaption>(find.byType(StageCaption));
+      await advance(t);
+      expect(line().line.text, '把信交给她。');
+      await tap(t, key('stage-advance'));
+      expect(line().line.text, '推开电梯门。');
+      final saved = controller.state.readingPrefs.place(original.id);
+      expect(saved.matches(input), isTrue);
+      expect(saved.offset, greaterThan(0));
+      final count = controller.state.activeStory!.timeline.frames.length;
+      await waitFor(t, () => !storage.saveStatus.value.saving);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.runAsync(storage.flush);
+      expect(storage.saveStatus.value.failed, isEmpty);
+      providers.dispose();
+      storage = TextStudioStorageService(rootDirProvider: () async => temp);
+      final writing = WritingStudioService(
+        dataRoot: Directory('${temp.path}/writing'),
+      );
+      providers = ProviderContainer(
+        overrides: offlineTextServices(library, storage, writing),
+      );
+      controller = providers.read(textStudioControllerProvider.notifier);
+      await t.runAsync(controller.ensureLoaded);
+      expect(controller.state.activeStoryId, original.id);
+      expect(
+        controller.state.readingPrefs.place(original.id).toJson(),
+        saved.toJson(),
+      );
+      providers.read(studioWorkspaceModeProvider.notifier).state =
+          StudioWorkspaceMode.text;
+      providers.read(textStudioSubPageProvider.notifier).state =
+          TextStudioSubPage.stories;
+      await show(t);
+      expect(line().line.text, '推开电梯门。');
+      expect(key('stage-choice-0'), findsNothing);
+      await verifyScene('hall');
+      await shot(t, 'edge-resume');
+      await tap(t, key('stage-skip'));
+      await advance(t);
+      expect(key('stage-choice-0').hitTestable(), findsOneWidget);
+      await verifyScene('lift');
+      await shot(t, 'edge-skip');
+      expect(controller.state.activeStory!.timeline.frames.length, count);
+      expect(controller.state.activeStory!.blocks.map((b) => b.id), [
+        ...original.blocks.map((b) => b.id),
+        input.id,
+        answer.id,
+      ]);
+      final end = controller.state.readingPrefs.place(original.id);
+      expect(end.matches(answer), isTrue);
+      expect(end.player, isTrue);
+      await waitFor(t, () => !storage.saveStatus.value.saving);
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
     'new workshop starts with the stage, edits and restores text without a model turn',
     (t) async {
       await show(t);
       expect(find.byType(RpWorkshop), findsOneWidget);
+      final editor = t.widget<RpWorkshop>(find.byType(RpWorkshop));
+      final fallback = await t.runAsync(
+        () => editor.importWorld!('afterTheEbb/alt'),
+      );
+      expect(library.rpMedia(fallback!).readAsBytesSync().take(8), [
+        137,
+        80,
+        78,
+        71,
+        13,
+        10,
+        26,
+        10,
+      ]);
       await shot(t, '01-empty');
       final input = find.byType(EditableText).first;
       await t.enterText(input, '雨一直没有停。');
@@ -371,6 +587,7 @@ void main() {
   testWidgets(
     'Choose a second opening, act on its hotspot and collect an unlock without leaking the hidden third start',
     (t) async {
+      optInToStage();
       final doc = (await t.runAsync(sample))!;
       doc.rules.addAll({
         'startMode': 'pick',
@@ -434,6 +651,9 @@ void main() {
       expect(find.text('绝密开场'), findsNothing);
       await shot(t, 'starts');
       await tap(t, key('rp-begin-1'));
+      await waitFor(t, () => key('stage-skip').evaluate().isNotEmpty);
+      expect(key('rp-action-door'), findsNothing);
+      await tap(t, key('stage-skip'));
       await waitFor(
         t,
         () =>
@@ -620,9 +840,28 @@ void main() {
     },
   );
 
+  testWidgets('a static scene can become a CG, preview and undo', (t) async {
+    optInToStage();
+    final doc = (await t.runAsync(sample))!;
+    await show(t);
+    await tap(t, key('stage-tab-stage'));
+    await tap(t, key('rp-cg'));
+    expect(library.rpDraft(doc.id)!.project.backgrounds.single.cg, isTrue);
+    await tap(t, key('stage-next'));
+    expect(find.byType(TextStudioVisualSpritesLayer), findsNothing);
+    await tap(t, key('stage-player'));
+    await waitFor(t, () => key('stage-cg-image').evaluate().isNotEmpty);
+    expect(key('stage-cg-image'), findsOneWidget);
+    await tap(t, key('stage-player'));
+    await tap(t, key('stage-undo'));
+    expect(library.rpDraft(doc.id)!.project.backgrounds.single.cg, isFalse);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'stage, edit face, undo, trial, publish and start two independent plays',
     (t) async {
+      optInToStage();
       final doc = (await t.runAsync(sample))!;
       final before = controller.state.stories.map((v) => v.id).toList();
       await show(t);
@@ -657,6 +896,7 @@ void main() {
       expect(library.rpDraft(doc.id)!.project.panels.length, 2);
       await tap(t, key('stage-trial'));
       await waitFor(t, () => key('stage-exit-trial').evaluate().isNotEmpty);
+      await reachKeeper(t);
       await shot(t, '04-trial');
       // Item #3: trial window has distinct tinted header decoration
       expect(key('stage-trial-header'), findsOneWidget);
@@ -725,6 +965,7 @@ void main() {
                 TextStudioSubPage.stories &&
             controller.state.activeStory?.stageRp == true,
       );
+      await reachKeeper(t);
       await shot(t, '06-in-play');
       final first = controller.state.activeStory!;
       expect(first.timeline.origin, (work: work.id, edition: 1));
@@ -769,6 +1010,7 @@ void main() {
             .value,
         54,
       );
+      await reachKeeper(t);
       await waitFor(t, () => !storage.saveStatus.value.saving);
       expect(storage.saveStatus.value.failed, isEmpty);
       await waitFor(
@@ -786,6 +1028,13 @@ void main() {
         ).loadAll(),
       );
       expect(disk!.stories.where((v) => v.stageRp).length, 2);
+      for (final saved in disk.stories.where((v) => v.stageRp)) {
+        expect(disk.readingPrefs.plays(saved), isTrue);
+        final mark = disk.readingPrefs.place(saved.id);
+        expect(mark.matches(saved.blocks.first), isTrue);
+        expect(mark.player, isTrue);
+      }
+      expect(disk.readingPrefs.stagePlaces.containsKey(trialId), isFalse);
       expect(
         disk.stories
             .firstWhere((s) => s.id == first.id)

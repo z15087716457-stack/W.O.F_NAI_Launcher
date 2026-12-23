@@ -29,6 +29,10 @@ extension _RpStage on _RpWorkshopState {
       final snap = preview == null
           ? currentVisual
           : doc.visual(doc.script(opening: entry, through: beat));
+      final cg =
+          prefs.stageForNew &&
+          prefs.showIllustrations &&
+          doc.backgrounds.any((bg) => bg.id == snap.bgId && bg.cg);
       final narrow = size.maxWidth < 600;
       final playing = preview == null && replaying != null;
       final small = size.maxHeight < 440;
@@ -49,6 +53,7 @@ extension _RpStage on _RpWorkshopState {
       final bg = TextStudioVisualBackdropLayer(
         storyId: doc.id,
         snapshot: snap,
+        motion: prefs.enableStageFx && prefs.visualLivingMotion,
         backdrops: doc.backgrounds,
         displayMode: prefs.visualStageMode,
         bgDim: prefs.visualBgDim,
@@ -78,6 +83,26 @@ extension _RpStage on _RpWorkshopState {
                 ),
               ),
             ),
+            if (playerView && prefs.stageForNew)
+              StageIllustration(
+                storyId: doc.id,
+                visual: snap,
+                entities: doc.actors,
+                backdrops: doc.backgrounds,
+                prefs: prefs,
+                resolver: resolve,
+                state: run.overlay(
+                  TextStoryStageState(
+                    visualStage: snap,
+                    bgFx: TextStageBgFx.fromName(doc.atmosphere),
+                  ),
+                ),
+                child: StagePreviewCaption(
+                  markup: line.markup(doc.actors),
+                  prefs: prefs,
+                ),
+              )
+            else
             TextStoryCanvasFxStage(
               storyId: doc.id,
               stageState: run.overlay(
@@ -95,25 +120,29 @@ extension _RpStage on _RpWorkshopState {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  TextStudioVisualSpritesLayer(
-                    storyId: doc.id,
-                    snapshot: snap,
-                    entities: doc.actors,
-                    backdrops: doc.backgrounds,
-                    displayMode: prefs.visualStageMode,
-                    livingMotion: prefs.visualLivingMotion,
-                    envTintStrength: prefs.visualEnvTint,
-                    composerHeight: lower,
-                    imageResolver: resolve,
-                    onSelectActor: playerView
-                        ? null
-                        : (id) {
-                            actorId = id;
-                            showPage(
-                              line['actor'] == id ? _Page.lines : _Page.cast,
-                            );
-                          },
-                  ),
+                  if (!cg)
+                    TextStudioVisualSpritesLayer(
+                      storyId: doc.id,
+                      snapshot: snap,
+                      entities: doc.actors,
+                      cinematic: prefs.stageForNew,
+                      backdrops: doc.backgrounds,
+                      displayMode: prefs.visualStageMode,
+                      livingMotion: prefs.visualLivingMotion,
+                      envTintStrength: prefs.visualEnvTint,
+                      composerHeight: lower,
+                      imageResolver: resolve,
+                      onSelectActor: playerView
+                          ? null
+                          : (id) {
+                              actorId = id;
+                              showPage(
+                                line['actor'] == id
+                                    ? _Page.lines
+                                    : _Page.cast,
+                              );
+                            },
+                    ),
                   if (!snap.hasBg &&
                       snap.placements.isEmpty &&
                       empty &&

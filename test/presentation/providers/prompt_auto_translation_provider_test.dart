@@ -1,498 +1,234 @@
 import 'dart:async';
-import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mocktail/mocktail.dart';
-import 'package:nai_launcher/core/autocomplete/completion_models.dart';
-import 'package:nai_launcher/core/autocomplete/tag_catalog_repository.dart';
-import 'package:nai_launcher/core/autocomplete/unified_tag_repository.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
-import 'package:nai_launcher/core/tag_expansion/tag_expansion_providers.dart';
-import 'package:nai_launcher/core/wiki/tag_translation_glossary.dart';
+import 'package:nai_launcher/core/tag_expansion/prompt_tag_dictionary.dart';
+import 'package:nai_launcher/core/tag_expansion/tag_semantics_store.dart';
+import 'package:nai_launcher/core/utils/prompt_translation_language.dart';
 import 'package:nai_launcher/core/wiki/visible_tag_translation_cache.dart';
-import 'package:nai_launcher/data/models/character/character_prompt.dart';
+import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
 import 'package:nai_launcher/data/models/prompt_reading.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/models/prompt_assistant_models.dart';
-import 'package:nai_launcher/presentation/prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import 'package:nai_launcher/presentation/prompt_assistant/services/prompt_assistant_service.dart';
-import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
-import 'package:nai_launcher/data/providers/locale_provider.dart';
 import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_auto_translation_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_translation_mode_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_translation_provider.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/pills/prompt_pill_editor.dart';
+import 'package:nai_launcher/presentation/widgets/prompt/unified/inline_prompt_readings.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
 
 import '../../helpers/empty_tag_expansion.dart';
-import '../../helpers/fake_tag_translation_glossary.dart';
+import '../../helpers/studio_capture_fonts.dart';
+import '../providers/krita/agent_bridge_draft_test.dart'
+    show EmptyBlocks, MemoryDraftSettings;
 
 void main() {
-  late ProviderContainer container;
-  late _Service service;
-  late _Memory memory;
-  late List<Map<String, dynamic>> requests;
-  late Future<String> Function(Map<String, dynamic>) respond;
-  final editor = Object();
-  var active = true;
-
-  setUp(() {
-    memory = _Memory();
-    service = _Service();
-    requests = [];
-    active = true;
-    respond = (request) async => _reply(request);
-    when(
-      () => service.cancelCurrentTask(sessionId: any(named: 'sessionId')),
-    ).thenAnswer((_) async {});
-    when(
-      () => service.translatePromptGroup(
-        any(),
-        sessionId: any(named: 'sessionId'),
-        validateOutput: any(named: 'validateOutput'),
-      ),
-    ).thenAnswer((call) async {
-      final request =
-          jsonDecode(call.positionalArguments.single as String)
-              as Map<String, dynamic>;
-      requests.add(request);
-      final raw = await respond(request);
-      (call.namedArguments[#validateOutput] as void Function(String)?)?.call(
-        raw,
-      );
-      return raw;
-    });
-    container = ProviderContainer(
-      overrides: [
-        localStorageServiceProvider.overrideWithValue(memory),
-        promptAssistantConfigProvider.overrideWith((ref) => _Config()),
-        promptAssistantServiceProvider.overrideWithValue(service),
-        unifiedTagRepositoryProvider.overrideWith((ref) => _Tags()),
-        tagTranslationGlossaryProvider.overrideWith((ref) => _Glossary()),
-        promptBlockLibraryNotifierProvider.overrideWith(_Library.new),
-        characterPromptNotifierProvider.overrideWith(_Characters.new),
-        emptyTagExpansionOverride,
-      ],
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Map<String, String> bundled;
+  late PromptTagDictionary dictionary;
+  setUpAll(() async {
+    await loadStudioCaptureFonts();
+    bundled = await PromptTagDictionary.loadBundled(
+      File('assets/databases/tag_semantics.db').absolute.path,
     );
-  });
-  tearDown(() => container.dispose());
-
-  Future<void> enable() => container
-      .read(promptAutoTranslationEnabledProvider.notifier)
-      .setEnabled(true);
-  void edit(
-    String text, {
-    String scope = PillScopes.main,
-    TextRange composing = TextRange.empty,
-  }) {
-    final value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-      composing: composing,
-    );
-    container
-        .read(pillWorkspaceProvider(scope).notifier)
-        .setText(text, userEdit: true);
-    container
-        .read(promptAutoTranslationProvider)
-        .edited(
-          editor: editor,
-          scope: scope,
-          value: value,
-          isActive: () => active,
-        );
-  }
-
-  testWidgets('default off persists a deliberate choice', (t) async {
-    expect(container.read(promptAutoTranslationEnabledProvider), isFalse);
-    edit('soft light');
-    await t.pump(const Duration(seconds: 2));
-    expect(requests, isEmpty);
-    await enable();
-    expect(memory.values[PromptAutoTranslationEnabled.storageKey], isTrue);
-    final reopened = ProviderContainer(
-      overrides: [localStorageServiceProvider.overrideWithValue(memory)],
-    );
-    expect(reopened.read(promptAutoTranslationEnabledProvider), isTrue);
-    reopened.dispose();
+    dictionary = PromptTagDictionary(bundled);
   });
 
-  testWidgets('debounces and translates only the changed field and ranges', (
-    t,
-  ) async {
-    await enable();
-    edit('soft');
-    await t.pump(const Duration(milliseconds: 500));
-    edit('soft light');
-    await t.pump(const Duration(milliseconds: 799));
-    expect(requests, isEmpty);
-    await t.pump(const Duration(milliseconds: 1));
-    expect(requests, hasLength(1));
-    expect(requests.single['fields'], hasLength(1));
-    expect(
-      container.read(pillWorkspaceNotifierProvider).document.readings,
-      hasLength(1),
-    );
-    edit('soft light, silver hair');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(requests, hasLength(2));
-    expect(_sources(requests.last).join(), contains('silver hair'));
-    expect(_sources(requests.last).join(), isNot(contains('soft light')));
-    await t.pump(const Duration(seconds: 5));
-    expect(requests, hasLength(2));
-  });
-
-  testWidgets('one in flight keeps just the latest pending edit', (t) async {
-    await enable();
-    final first = Completer<String>();
-    respond = (request) =>
-        requests.length == 1 ? first.future : Future.value(_reply(request));
-    edit('old text');
-    await t.pump(const Duration(milliseconds: 800));
-    edit('intermediate text');
-    await t.pump(const Duration(milliseconds: 800));
-    edit('latest text');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(requests, hasLength(1));
-    first.complete(_reply(requests.first));
-    await t.pump();
-    expect(requests, hasLength(2));
-    expect(_sources(requests.last).join(), 'latest text');
-    final document = container.read(pillWorkspaceNotifierProvider).document;
-    expect(document.text, 'latest text');
-    expect(document.readings.single.source, 'latest text');
-  });
-
-  testWidgets('waits for manual translation before sending the latest edit', (
-    t,
-  ) async {
-    await enable();
-    container.read(promptTranslationBusyProvider.notifier).state = true;
-    edit('old text');
-    await t.pump(const Duration(milliseconds: 800));
-    edit('latest text');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(requests, isEmpty);
-    container.read(promptTranslationBusyProvider.notifier).state = false;
-    await t.pump();
-    expect(requests, hasLength(1));
-    expect(_sources(requests.single).join(), 'latest text');
-  });
-
-  testWidgets(
-    'IME waits for composition commit even when text stays the same',
-    (t) async {
-      await enable();
-      edit('soft light', composing: const TextRange(start: 0, end: 4));
-      await t.pump(const Duration(seconds: 2));
-      expect(requests, isEmpty);
-      edit('soft light');
-      await t.pump(const Duration(milliseconds: 800));
-      expect(requests, hasLength(1));
-    },
-  );
-
-  testWidgets('valid empty IME ranges also wait for composition end', (
-    t,
-  ) async {
-    await enable();
-    edit('soft light', composing: const TextRange(start: 10, end: 10));
-    await t.pump(const Duration(seconds: 2));
-    expect(requests, isEmpty);
-    edit('soft light');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(requests, hasLength(1));
-  });
-
-  for (final stop in [
-    'off',
-    'blocks',
-    'hidden',
-    'cleared',
-    'inactive',
-    'unmounted',
-    'route',
-  ]) {
-    testWidgets('$stop discards pending automatic work', (t) async {
-      await enable();
-      edit('soft light');
-      switch (stop) {
-        case 'off':
-          await container
-              .read(promptAutoTranslationEnabledProvider.notifier)
-              .setEnabled(false);
-        case 'blocks':
-          await container
-              .read(promptTranslationModeProvider.notifier)
-              .select(PromptTranslationMode.blocks);
-        case 'hidden':
-          final before = container.read(pillWorkspaceNotifierProvider).document;
-          container
-              .read(pillWorkspaceNotifierProvider.notifier)
-              .replaceIfCurrent(
-                before,
-                before.copyWith(readingsVisible: false),
-              );
-        case 'cleared':
-          container.read(promptAutoTranslationProvider).suspend();
-        case 'inactive':
-          active = false;
-        case 'unmounted':
-          container.read(promptAutoTranslationProvider).forget(editor);
-        case 'route':
-          (container.read(promptAssistantConfigProvider.notifier) as _Config)
-              .removeRoute();
+  test(
+    'shipped dictionary matches only entire normalized tags, preserving syntax and UTF-16 offsets',
+    () {
+      const text =
+          '😀, 1.3::Blue  Eyes, long_hair::, {red ribbon}， [sunset], \nsolo, blue eyes in a room, unknown term, blue_eyes';
+      final results = dictionary.readings(text);
+      expect(results.map((r) => r.translation), [
+        '碧眼',
+        '长发',
+        '红丝带',
+        '日落',
+        '单人',
+        '碧眼',
+      ]);
+      expect(results.map((r) => r.source), [
+        'Blue  Eyes',
+        'long_hair',
+        'red ribbon',
+        'sunset',
+        'solo',
+        'blue_eyes',
+      ]);
+      for (final r in results) {
+        expect(text.substring(r.start, r.end), r.source);
+        expect(r.needsReview, isFalse);
+        expect(r.perSegment, isTrue);
       }
-      await t.pump(const Duration(seconds: 3));
-      expect(requests, isEmpty);
-    });
-  }
-
-  testWidgets('disabling cancels the session and rejects a late response', (
-    t,
-  ) async {
-    await enable();
-    final pending = Completer<String>();
-    respond = (_) => pending.future;
-    edit('soft light');
-    await t.pump(const Duration(milliseconds: 800));
-    await container
-        .read(promptAutoTranslationEnabledProvider.notifier)
-        .setEnabled(false);
-    verify(
-      () => service.cancelCurrentTask(sessionId: 'prompt-auto-main'),
-    ).called(1);
-    pending.complete(_reply(requests.single));
-    await t.pump();
-    expect(
-      container.read(pillWorkspaceNotifierProvider).document.readings,
-      isEmpty,
-    );
-    expect(container.read(promptAutoTranslationFailuresProvider), isEmpty);
-  });
-
-  testWidgets('automatic annotations never add a source undo step', (t) async {
-    await enable();
-    final workspace = container.read(pillWorkspaceNotifierProvider.notifier);
-    workspace.replaceWithPlainText('previous text');
-    workspace.closeTypingGroup();
-    edit('next text');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(
-      container.read(pillWorkspaceNotifierProvider).document.readings,
-      hasLength(1),
-    );
-    workspace.undo();
-    expect(
-      container.read(pillWorkspaceNotifierProvider).document.text,
-      'previous text',
-    );
-    workspace.redo();
-    expect(
-      container.read(pillWorkspaceNotifierProvider).document.text,
-      'next text',
-    );
-    expect(
-      container.read(pillWorkspaceNotifierProvider).document.readings,
-      hasLength(1),
-    );
-    expect(
-      container.read(promptTranslationCoordinatorProvider).canUndoLast,
-      isFalse,
-    );
-  });
-
-  testWidgets('same-language tag cache avoids a model request', (t) async {
-    await enable();
-    edit('1.3::blue_eyes::,');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(requests, isEmpty);
-    final document = container.read(pillWorkspaceNotifierProvider).document;
-    expect(document.text, '1.3::blue_eyes::,');
-    expect(document.readings.single.translation, '蓝眼睛');
-    expect(document.readings.single.languageCode, 'zh');
-  });
-
-  testWidgets('mixed cached tags and sentences request only missing readings', (
-    t,
-  ) async {
-    await enable();
-    edit('blue_eyes, soft light');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(requests, hasLength(1));
-    expect(_sources(requests.single).join().trim(), 'soft light');
-    final document = container.read(pillWorkspaceNotifierProvider).document;
-    expect(document.text, 'blue_eyes, soft light');
-    expect(document.readings.map((item) => item.translation), ['蓝眼睛', '译文']);
-  });
-
-  testWidgets('failure is quiet and cannot retry forever', (t) async {
-    await enable();
-    respond = (_) async => '{"fields":[]}';
-    edit('soft light');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(container.read(promptAutoTranslationFailuresProvider), {
-      PillScopes.main,
-    });
-    await t.pump(const Duration(seconds: 20));
-    expect(requests, hasLength(1));
-    respond = (request) async => _reply(request);
-    edit('soft light, smiling');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(requests, hasLength(2));
-    expect(container.read(promptAutoTranslationFailuresProvider), isEmpty);
-  });
-
-  testWidgets('character and negative scopes do not request other fields', (
-    t,
-  ) async {
-    await enable();
-    edit('soft light', scope: PillScopes.charNeg('active'));
-    await t.pump(const Duration(milliseconds: 800));
-    expect(
-      (requests.single['fields'] as List).single['id'],
-      PillScopes.charNeg('active'),
-    );
-    expect(
-      container.read(pillWorkspaceNotifierProvider).document.readings,
-      isEmpty,
-    );
-  });
-
-  testWidgets(
-    'real editor typing schedules once; selection and readings do not',
-    (t) async {
-      await enable();
-      await t.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(
-            locale: Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: SizedBox(
-                width: 360,
-                child: PromptPillEditor(
-                  config: UnifiedPromptConfig(embedded: true),
-                  enableAutomaticTranslation: true,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await t.pump();
-      final field = find.byType(EditableText).first;
-      await t.enterText(field, 'soft light');
-      await t.pump(const Duration(milliseconds: 799));
-      expect(requests, isEmpty);
-      await t.pump(const Duration(milliseconds: 1));
-      expect(requests, hasLength(1));
-      t.widget<EditableText>(field).controller.selection =
-          const TextSelection.collapsed(offset: 2);
-      await t.pump(const Duration(seconds: 3));
-      expect(requests, hasLength(1));
       expect(
-        container.read(pillWorkspaceNotifierProvider).document.text,
-        'soft light',
+        dictionary.readings(
+          'unknownblue_eyes, blue ey, "blue eyes", face with blue eyes',
+        ),
+        isEmpty,
       );
-      await t.pumpWidget(const SizedBox.shrink());
-      await t.pump();
-      expect(t.takeException(), isNull);
+      expect(
+        dictionary.readings('solo\uE000blue eyes').map((r) => r.translation),
+        ['单人', '碧眼'],
+      );
+      expect(
+        dictionary
+            .readings('<scene>\nblue eyes, smile\n</scene>')
+            .map((r) => r.translation),
+        ['碧眼', '微笑'],
+      );
     },
   );
 
-  testWidgets('translation finishing during IME never rewrites its buffer', (
-    t,
-  ) async {
-    await enable();
-    final response = Completer<String>();
-    respond = (request) =>
-        requests.length == 1 ? response.future : Future.value(_reply(request));
-    await t.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(
-          locale: Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: SizedBox(
-              width: 360,
-              child: PromptPillEditor(
-                config: UnifiedPromptConfig(embedded: true),
-                enableAutomaticTranslation: true,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    final field = find.byType(EditableText).first;
-    await t.enterText(field, 'soft light');
-    await t.pump(const Duration(milliseconds: 800));
-    expect(requests, hasLength(1));
-    final view = t.widget<EditableText>(field).controller;
-    view.selection = const TextSelection.collapsed(offset: 5);
-    await t.pump();
-    t.testTextInput.log.clear();
-    final begin = view.value.copyWith(
-      composing: const TextRange(start: 5, end: 5),
-    );
-    t.testTextInput.updateEditingValue(begin);
-    await t.pump();
-    response.complete(_reply(requests.single));
-    await t.pump();
-    expect(
-      container.read(pillWorkspaceNotifierProvider).document.readings,
-      hasLength(1),
-    );
-    expect(view.value, begin);
-    for (final letters in ['a', 'as', "a's'd", '阿斯顿']) {
-      final next = TextEditingValue(
-        text: 'soft ${letters}light',
-        selection: TextSelection.collapsed(offset: 5 + letters.length),
-        composing: TextRange(start: 5, end: 5 + letters.length),
-      );
-      t.testTextInput.updateEditingValue(next);
-      await t.pump(const Duration(seconds: 1));
-      expect(view.value, next);
-      expect(requests, hasLength(1));
-    }
-    expect(
-      t.testTextInput.log.where(
-        (call) => call.method == 'TextInput.setEditingState',
-      ),
-      isEmpty,
-    );
-    t.testTextInput.updateEditingValue(
-      view.value.copyWith(composing: TextRange.empty),
-    );
-    await t.pump(const Duration(milliseconds: 800));
-    expect(requests, hasLength(2));
-    expect(
-      container.read(pillWorkspaceNotifierProvider).document.text,
-      'soft 阿斯顿light',
-    );
-    await t.pumpWidget(const SizedBox.shrink());
-    await t.pump();
-    expect(t.takeException(), isNull);
+  test('long prompt has no model glossary cap and keeps duplicate offsets', () {
+    final source = List.filled(512, 'long hair').join(', ');
+    final matches = dictionary.readings(source);
+    expect(matches, hasLength(512));
+    expect(matches.last.end, source.length);
+    expect(matches.map((m) => m.start).toSet(), hasLength(512));
   });
 
-  for (final started in [false, true]) {
-    testWidgets('disabling the editor cancels work started=$started', (
-      t,
-    ) async {
-      await enable();
-      final response = Completer<String>();
-      respond = (_) => response.future;
-      var enabled = true;
-      late StateSetter rebuild;
+  test(
+    'supplements and cached exact labels are local and locale specific',
+    () async {
+      final folder = await Directory.systemTemp.createTemp('prompt-local-');
+      final store = TagSemanticsStore(
+        databasePath: () async => '${folder.path}/supplement.db',
+      );
+      final cache = VisibleTagTranslationCache(
+        databasePath: () async => '${folder.path}/labels.db',
+      );
+      addTearDown(() async {
+        await store.close();
+        await cache.close();
+        await folder.delete(recursive: true);
+      });
+      await store.put(
+        tag: 'local_tag',
+        coreZh: '补充名称',
+        synonymsZh: const ['别名'],
+        summaryZh: '',
+        wikiHash: '',
+        promptVersion: 1,
+        provenance: 'test',
+      );
+      await cache.put(
+        tag: 'blue_eyes',
+        route: 'local',
+        promptVersion: 1,
+        wikiHash: '',
+        nameZh: '青い目',
+        nameLanguage: 'ja',
+      );
+      await cache.put(
+        tag: 'rare_name',
+        route: 'local',
+        promptVersion: 1,
+        wikiHash: '',
+        nameZh: '缓存名',
+        nameLanguage: 'zh',
+      );
+      final container = ProviderContainer(
+        overrides: [
+          bundledPromptTagNamesProvider.overrideWith((_) async => bundled),
+          visibleTagTranslationCacheProvider.overrideWithValue(cache),
+          tagSemanticsStoreProvider.overrideWithValue(store),
+        ],
+      );
+      addTearDown(container.dispose);
+      for (final language in [
+        PromptTranslationLanguage.chinese,
+        PromptTranslationLanguage.japanese,
+      ]) {
+        final subscription = container.listen(
+          promptTagDictionaryProvider(language),
+          (_, __) {},
+        );
+        addTearDown(subscription.close);
+      }
+      await container.read(bundledPromptTagNamesProvider.future);
+      await container.read(supplementalTagNamesProvider.future);
+      for (final language in ['zh', 'ja']) {
+        await container.read(savedTagNamesProvider(language).future);
+      }
+      const input = 'blue eyes, local_tag, rare name, 别名';
+      final zh = container.read(
+        promptTagDictionaryProvider(PromptTranslationLanguage.chinese),
+      );
+      final ja = container.read(
+        promptTagDictionaryProvider(PromptTranslationLanguage.japanese),
+      );
+      expect(zh.readings(input).map((m) => m.translation), [
+        '碧眼',
+        '补充名称',
+        '缓存名',
+      ]);
+      expect(ja.readings(input).map((m) => m.translation), ['青い目']);
+    },
+  );
+
+  test(
+    'default is visible independently of the retired paid opt-in, off survives restart',
+    () async {
+      final settings = MemoryDraftSettings();
+      settings.values['prompt_auto_translation_enabled'] = false;
+      ProviderContainer create() => ProviderContainer(
+        overrides: [localStorageServiceProvider.overrideWithValue(settings)],
+      );
+      final first = create();
+      expect(first.read(promptLocalReadingsEnabledProvider), isTrue);
+      await first
+          .read(promptLocalReadingsEnabledProvider.notifier)
+          .setEnabled(false);
+      first.dispose();
+      final second = create();
+      addTearDown(second.dispose);
+      expect(second.read(promptLocalReadingsEnabledProvider), isFalse);
+      expect(settings.values['prompt_auto_translation_enabled'], isFalse);
+    },
+  );
+
+  group('live local readings', () {
+    late ProviderContainer container;
+    Completer<Map<String, String>>? pending;
+    Completer<Map<String, String>> loadNames() =>
+        pending ??= Completer<Map<String, String>>();
+    late int modelReads;
+    setUp(() {
+      pending = null;
+      modelReads = 0;
+      container = ProviderContainer(
+        overrides: [
+          emptyTagExpansionOverride,
+          localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
+          promptBlockLibraryNotifierProvider.overrideWith(EmptyBlocks.new),
+          bundledPromptTagNamesProvider.overrideWith((_) => loadNames().future),
+          supplementalTagNamesProvider.overrideWith((_) async => const {}),
+          savedTagNamesProvider.overrideWith((_, __) async => const {}),
+          promptAssistantServiceProvider.overrideWith((_) {
+            modelReads++;
+            throw StateError('Lightweight display must work offline');
+          }),
+        ],
+      );
+    });
+    tearDown(() {
+      expect(modelReads, 0);
+      expect(container.exists(promptTranslationCoordinatorProvider), false);
+      expect(container.exists(promptTranslationBusyProvider), false);
+      container.dispose();
+    });
+    Future<void> mount(
+      WidgetTester t, {
+      String scope = 'main',
+      bool enabled = true,
+    }) async {
       await t.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -500,160 +236,198 @@ void main() {
             locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: StatefulBuilder(
-              builder: (context, setState) {
-                rebuild = setState;
-                return Scaffold(
-                  body: PromptPillEditor(
-                    config: const UnifiedPromptConfig(embedded: true),
-                    enableAutomaticTranslation: enabled,
-                  ),
-                );
-              },
+            home: Scaffold(
+              body: SizedBox(
+                width: 430,
+                child: PromptPillEditor(
+                  config: const UnifiedPromptConfig(embedded: true),
+                  pillScope: scope,
+                  localReadings: enabled,
+                ),
+              ),
             ),
           ),
         ),
       );
-      await t.enterText(find.byType(EditableText).first, 'soft light');
-      if (started) await t.pump(const Duration(milliseconds: 800));
-      rebuild(() => enabled = false);
       await t.pump();
-      if (started) response.complete(_reply(requests.single));
-      await t.pump(const Duration(seconds: 2));
-      expect(requests, hasLength(started ? 1 : 0));
-      expect(
-        container.read(pillWorkspaceNotifierProvider).document.readings,
-        isEmpty,
-      );
-      await t.pumpWidget(const SizedBox.shrink());
-      await t.pump();
-      expect(t.takeException(), isNull);
-    });
-  }
+    }
 
-  testWidgets('skips automatic translation when target language resolves to English', (t) async {
-    await enable();
-    await container.read(localeNotifierProvider.notifier).setLocale('en');
-    edit('soft lighting, blue eyes');
-    await t.pump(const Duration(seconds: 2));
-    expect(requests, isEmpty);
-  });
-}
+    ReadingEditingController view(WidgetTester t) =>
+        t.widget<EditableText>(find.byType(EditableText).first).controller
+            as ReadingEditingController;
 
-List<String> _sources(Map<String, dynamic> request) => [
-  for (final field in request['fields'] as List)
-    for (final item in field['segments'] as List) item['source'] as String,
-];
-
-String _reply(Map<String, dynamic> request) => jsonEncode({
-  'fields': [
-    for (final field in request['fields'] as List)
-      {
-        'id': field['id'],
-        'groups': [
-          for (final item in field['segments'] as List)
-            {
-              'ids': [item['id']],
-              'readings': [
-                {'source': item['source'], 'zh': '译文'},
-              ],
-            },
-        ],
-      },
-  ],
-});
-
-class _Memory extends LocalStorageService {
-  final values = <String, Object?>{};
-  @override
-  T? getSetting<T>(String key, {T? defaultValue}) =>
-      values[key] as T? ?? defaultValue;
-  @override
-  Future<void> setSetting<T>(String key, T value) async {
-    values[key] = value;
-  }
-}
-
-class _Service extends Mock implements PromptAssistantService {}
-
-class _Config extends StateNotifier<PromptAssistantConfigState>
-    implements PromptAssistantConfigNotifier {
-  _Config()
-    : super(
-        const PromptAssistantConfigState(
-          providers: [
-            ProviderConfig(
-              id: 'test',
-              name: 'Test',
-              baseUrl: 'https://example.test/v1',
-            ),
-          ],
-          models: [
-            ModelConfig(
-              providerId: 'test',
-              name: 'test-model',
-              displayName: 'Test model',
-            ),
-          ],
-          interfaces: {
-            LauncherInterface.translate: InterfaceSlotConfig(
-              providerId: 'test',
-              model: 'test-model',
-            ),
+    testWidgets(
+      'immediate typing, misses, selection, undo, redo and plain-text copy',
+      (t) async {
+        loadNames().complete(bundled);
+        await mount(t);
+        final lane = container.read(pillWorkspaceNotifierProvider.notifier);
+        final field = find.byType(EditableText).first;
+        await t.enterText(field, 'solo, blue eyes');
+        await t.pump();
+        expect(find.text('碧眼'), findsOneWidget);
+        expect(find.text('单人'), findsOneWidget);
+        final before = container.read(pillWorkspaceNotifierProvider);
+        expect(before.document.readings, isEmpty);
+        expect(before.projection, 'solo, blue eyes');
+        final controller = view(t);
+        controller.source.selection = const TextSelection(
+          baseOffset: 0,
+          extentOffset: 15,
+        );
+        String? copied;
+        t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = call.arguments['text'] as String;
+            }
+            return null;
           },
-          providerHasApiKey: {},
-        ),
-      );
-  void removeRoute() => state = state.copyWith(interfaces: {});
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+        );
+        await controller.copySource();
+        expect(copied, before.projection);
+        lane.closeTypingGroup();
+        await t.enterText(field, 'solo, blue eyes in the sun');
+        await t.pump();
+        expect(find.text('碧眼'), findsNothing);
+        expect(find.text('待更新'), findsNothing);
+        expect(find.text('单人'), findsOneWidget);
+        lane.undo();
+        await t.pump();
+        expect(
+          container.read(pillWorkspaceNotifierProvider).document,
+          before.document,
+        );
+        expect(find.text('碧眼'), findsOneWidget);
+        lane.redo();
+        await t.pump();
+        expect(find.text('碧眼'), findsNothing);
+        expect(view(t).source.text, 'solo, blue eyes in the sun');
+        await t.pumpWidget(const SizedBox());
+      },
+    );
 
-class _Tags extends UnifiedTagRepository {
-  _Tags()
-    : super(
-        catalog: TagCatalogRepository(),
-        runtime: () async => throw StateError('not used'),
-      );
-  @override
-  Future<List<CompletionCandidate>> byNames(Iterable<String> names) async => [
-    if (names.contains('blue_eyes'))
-      const CompletionCandidate(
-        canonicalTag: 'blue_eyes',
-        category: TagCategory.general,
-        postCount: 1,
-        matchKind: CompletionMatchKind.englishExact,
-        sources: {CompletionSourceKind.base},
-      ),
-  ];
-}
+    testWidgets(
+      'late dictionary applies only to live text and cannot restore a hidden reading',
+      (t) async {
+        await mount(t);
+        final lane = container.read(pillWorkspaceNotifierProvider.notifier);
+        lane.setText('blue eyes');
+        lane.setText('red eyes');
+        await t.pump();
+        await mount(t, enabled: false);
+        loadNames().complete(bundled);
+        await t.pump();
+        expect(find.text('红眼睛'), findsNothing);
+        await mount(t);
+        expect(find.text('红眼睛'), findsOneWidget);
+        expect(find.text('碧眼'), findsNothing);
+        expect(
+          container.read(pillWorkspaceNotifierProvider).projection,
+          'red eyes',
+        );
+        await t.pumpWidget(const SizedBox());
+      },
+    );
 
-class _Cache extends VisibleTagTranslationCache {
-  @override
-  Future<Map<String, CachedVisibleTagTranslation>> chineseTerms(
-    Iterable<String> tags,
-  ) async => {
-    if (tags.contains('blue_eyes'))
-      'blue_eyes': const CachedVisibleTagTranslation(
-        nameZh: '蓝眼睛',
-        nameLanguage: 'zh',
-      ),
-  };
-}
+    testWidgets(
+      'old readings stay in the draft but never masquerade as exact hits',
+      (t) async {
+        loadNames().complete(bundled);
+        const existing = PillDocument(
+          text: 'solo, old sentence',
+          instances: {},
+          readings: [
+            PromptReading(
+              start: 6,
+              end: 18,
+              source: 'old sentence',
+              translation: '旧模型译文',
+              perSegment: true,
+            ),
+          ],
+        );
+        container
+            .read(pillWorkspaceNotifierProvider.notifier)
+            .restoreDocument(existing);
+        await mount(t);
+        expect(find.text('单人'), findsOneWidget);
+        expect(find.text('旧模型译文'), findsNothing);
+        await mount(t, enabled: false);
+        expect(find.text('单人'), findsNothing);
+        expect(
+          container.read(pillWorkspaceNotifierProvider).document,
+          existing,
+        );
+        container.read(pillWorkspaceNotifierProvider.notifier).undo();
+        expect(
+          container.read(pillWorkspaceNotifierProvider).document.text,
+          isEmpty,
+        );
+        await t.pumpWidget(const SizedBox());
+      },
+    );
 
-class _Glossary extends FakeTagTranslationGlossary {
-  @override
-  VisibleTagTranslationCache get cache => _Cache();
-}
+    testWidgets(
+      'composition remains native, exact label appears after commit',
+      (t) async {
+        loadNames().complete(bundled);
+        await mount(t);
+        final field = find.byType(EditableText).first;
+        await t.showKeyboard(field);
+        const input = TextEditingValue(
+          text: 'blue eyes',
+          selection: TextSelection.collapsed(offset: 9),
+          composing: TextRange(start: 0, end: 9),
+        );
+        t.testTextInput.updateEditingValue(input);
+        await t.pump();
+        expect(view(t).source.value, input);
+        expect(find.text('碧眼'), findsNothing);
+        t.testTextInput.updateEditingValue(
+          input.copyWith(composing: TextRange.empty),
+        );
+        await t.pump();
+        expect(find.text('碧眼'), findsOneWidget);
+        expect(view(t).source.text, input.text);
+        await t.pumpWidget(const SizedBox());
+      },
+    );
 
-class _Characters extends CharacterPromptNotifier {
-  @override
-  CharacterPromptConfig build() =>
-      const CharacterPromptConfig(characters: [CharacterPrompt(id: 'active')]);
-}
+    testWidgets(
+      'missing dictionary causes no task, error badge or persistence',
+      (t) async {
+        await mount(t);
+        loadNames().completeError(StateError('no db'));
+        await t.enterText(find.byType(EditableText).first, 'solo, blue eyes');
+        await t.pump(const Duration(seconds: 2));
+        expect(find.text('待更新'), findsNothing);
+        expect(find.text('碧眼'), findsNothing);
+        expect(
+          container.read(pillWorkspaceNotifierProvider).document.readings,
+          isEmpty,
+        );
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      },
+    );
 
-class _Library extends PromptBlockLibraryNotifier {
-  @override
-  Future<PromptBlockLibraryState> build() async =>
-      PromptBlockLibraryState(blocks: [], folders: []);
+    for (final scope in ['negative', 'char:active:pos', 'char:active:neg']) {
+      testWidgets('initial text and scope changes on $scope', (t) async {
+        loadNames().complete(bundled);
+        container.read(pillWorkspaceProvider(scope).notifier).setText('solo');
+        await mount(t, scope: scope);
+        expect(find.text('单人'), findsOneWidget);
+        container
+            .read(pillWorkspaceNotifierProvider.notifier)
+            .setText('sunset');
+        await mount(t);
+        expect(find.text('单人'), findsNothing);
+        expect(find.text('日落'), findsOneWidget);
+        expect(container.read(pillWorkspaceProvider(scope)).projection, 'solo');
+        await t.pumpWidget(const SizedBox());
+      });
+    }
+  });
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 
 import '../game_project.dart';
 import 'text_narrative_stage_parser.dart';
@@ -23,6 +24,7 @@ export 'text_soundscape_models.dart';
 export 'text_stage_visual_models.dart';
 
 part 'text_worldline.dart';
+part 'stage_reading.dart';
 part 'rp_run.dart';
 part 'rp_recall.dart';
 part 'text_story_art.dart';
@@ -1932,6 +1934,7 @@ class TextAdventureSuggestion {
     this.shape = TextChoiceShape.clean,
     this.fx = TextChoiceFx.none,
     this.hint = '',
+    this.curated = false,
   });
 
   final TextComposerMode mode;
@@ -1942,6 +1945,9 @@ class TextAdventureSuggestion {
   final TextChoiceShape shape;
   final TextChoiceFx fx;
   final String hint;
+
+  /// Authored opening or an explicit GM decision. Never auto-generated advice.
+  final bool curated;
 
   /// 胶囊上展示的简短方向标签；旧存档未带 [label] 时自动从 [text] 截短兜底。
   String get displayLabel {
@@ -1969,6 +1975,7 @@ class TextAdventureSuggestion {
     TextChoiceShape? shape,
     TextChoiceFx? fx,
     String? hint,
+    bool? curated,
   }) => TextAdventureSuggestion(
     mode: mode ?? this.mode,
     label: label ?? this.label,
@@ -1978,12 +1985,14 @@ class TextAdventureSuggestion {
     shape: shape ?? this.shape,
     fx: fx ?? this.fx,
     hint: hint ?? this.hint,
+    curated: curated ?? this.curated,
   );
 
   Map<String, dynamic> toJson() => {
     'mode': mode == TextComposerMode.sayAction ? 'say' : 'do',
     if (label.trim().isNotEmpty) 'label': label.trim(),
     'text': text,
+    if (curated) 'curated': true,
     if (icon.trim().isNotEmpty) 'icon': icon.trim(),
     if (tone.trim().isNotEmpty) 'tone': tone.trim(),
     if (shape != TextChoiceShape.clean) 'shape': shape.name,
@@ -1998,6 +2007,7 @@ class TextAdventureSuggestion {
         : TextComposerMode.doAction;
     return TextAdventureSuggestion(
       mode: mode,
+      curated: json['curated'] == true,
       label: (json['label'] as String? ?? '').trim(),
       text: (json['text'] as String? ?? '').trim(),
       icon: (json['icon'] as String? ?? '').trim(),
@@ -2018,11 +2028,12 @@ class TextAdventureSuggestion {
       other.tone == tone &&
       other.shape == shape &&
       other.fx == fx &&
-      other.hint == hint;
+      other.hint == hint &&
+      other.curated == curated;
 
   @override
   int get hashCode =>
-      Object.hash(mode, label, text, icon, tone, shape, fx, hint);
+      Object.hash(mode, label, text, icon, tone, shape, fx, hint, curated);
 }
 
 /// 新一代文本模型采样与提示词编排参数。
@@ -3037,6 +3048,13 @@ class TextStory {
   final TextWorldline timeline;
   final List<TextStoryBlock> blocks;
   final List<TextAdventureSuggestion> suggestions;
+
+  /// A decision belongs to the current turn and takes precedence over advice.
+  List<TextAdventureSuggestion> visibleChoices(bool includeSuggestions) {
+    final fixed = suggestions.where((s) => s.curated).toList(growable: false);
+    if (fixed.isNotEmpty) return fixed;
+    return includeSuggestions ? suggestions : const [];
+  }
   final List<String> attachedLoreGroupIds;
 
   /// 本会话针对各已挂载设定包的局部排除/微调记录（仅影响本会话，不污染设定库母包）。
@@ -3807,7 +3825,11 @@ class TextStory {
 /// 阅读与全局文本工坊偏好。
 @immutable
 class TextReadingPrefs {
+  final bool stageForNew;
+  final Map<String, StagePlace> stagePlaces;
   const TextReadingPrefs({
+    this.stageForNew = false,
+    this.stagePlaces = const {},
     this.serifFont = false,
     this.fontSize = 15.5,
     this.columnWidth = 700,
@@ -3871,6 +3893,8 @@ class TextReadingPrefs {
   final String sceneForgeModelKey;
 
   TextReadingPrefs copyWith({
+    bool? stageForNew,
+    Map<String, StagePlace>? stagePlaces,
     bool? serifFont,
     double? fontSize,
     double? columnWidth,
@@ -3894,6 +3918,8 @@ class TextReadingPrefs {
     String? suggestionsReasoningEffort,
     String? sceneForgeModelKey,
   }) => TextReadingPrefs(
+    stageForNew: stageForNew ?? this.stageForNew,
+    stagePlaces: stagePlaces ?? this.stagePlaces,
     serifFont: serifFont ?? this.serifFont,
     fontSize: fontSize ?? this.fontSize,
     columnWidth: columnWidth ?? this.columnWidth,
@@ -3926,6 +3952,12 @@ class TextReadingPrefs {
   );
 
   Map<String, dynamic> toJson() => {
+    // Older clients treat a missing key as enabled. Persist both choices.
+    'stageForNew': stageForNew,
+    if (stagePlaces.isNotEmpty)
+      'stagePlaces': stagePlaces.map(
+        (id, place) => MapEntry(id, place.toJson()),
+      ),
     'serifFont': serifFont,
     'fontSize': fontSize,
     'columnWidth': columnWidth,
@@ -3964,6 +3996,13 @@ class TextReadingPrefs {
 
   factory TextReadingPrefs.fromJson(Map<String, dynamic> json) =>
       TextReadingPrefs(
+        stageForNew: json['stageForNew'] == true,
+        stagePlaces: {
+          if (json['stagePlaces'] is Map)
+            for (final e in (json['stagePlaces'] as Map).entries)
+              if (e.key is String && e.value is Map)
+                e.key as String: StagePlace.read(e.value as Map),
+        },
         serifFont: json['serifFont'] == true,
         fontSize: (json['fontSize'] as num?)?.toDouble() ?? 15.5,
         columnWidth: (json['columnWidth'] as num?)?.toDouble() ?? 700,

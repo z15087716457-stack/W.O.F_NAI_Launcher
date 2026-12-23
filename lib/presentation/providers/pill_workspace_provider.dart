@@ -188,7 +188,12 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
   }
 
   /// 用户直接编辑文本后的入口：复活无主标记、对账实例并重算投影。
-  void setText(String text, {bool userEdit = false, bool composing = false}) {
+  void setText(
+    String text, {
+    bool userEdit = false,
+    bool composing = false,
+    List<PromptSection>? sections,
+  }) {
     var document = state.document;
     if (text == document.text) {
       if (userEdit && !composing) _history.record(document, merge: true);
@@ -206,7 +211,8 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
           ),
     ];
     document = _resurrectMarkers(document, text);
-    final reconciled = PillDocumentEditor.reconcile(document, text);
+    var reconciled = PillDocumentEditor.reconcile(document, text);
+    if (sections != null) reconciled = reconciled.copyWith(sections: sections);
     final plainTyping =
         userEdit && mapEquals(state.document.instances, reconciled.instances);
     _apply(
@@ -401,17 +407,22 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     }
     final order = List<int>.generate(edits.length, (i) => i)
       ..sort((a, b) => edits[b].start.compareTo(edits[a].start));
-    var text = before.text;
+    var edited = before;
     for (final i in order) {
-      text = text.replaceRange(
-        edits[i].start,
-        edits[i].end,
-        '$prefix${markers[i]}',
+      edited = edited.copyWith(
+        text: edited.text.replaceRange(
+          edits[i].start,
+          edits[i].end,
+          '$prefix${markers[i]}',
+        ),
       );
     }
     _history.closeGroup();
     _apply(
-      PillDocumentEditor.reconcile(before.copyWith(instances: instances), text),
+      PillDocumentEditor.reconcile(
+        before.copyWith(instances: instances),
+        edited.text,
+      ).copyWith(sections: edited.sections),
       recordHistory: false,
     );
     try {
@@ -654,8 +665,12 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
   bool rollAllRandom() {
     var changed = false;
     final instances = Map<String, PillInstance>.of(state.document.instances);
+    final enabled = state.document.sections.any((s) => !s.enabled)
+        ? state.document.enabledText
+        : null;
     for (final entry in instances.entries) {
       final instance = entry.value;
+      if (enabled != null && !enabled.contains(entry.key)) continue;
       if (instance.temporary ||
           !instance.settings.hasRoll ||
           instance.locked ||
@@ -1054,15 +1069,6 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     return true;
   }
 
-  /// Automatic readings decorate the current source without adding an undo step.
-  bool updateReadingsIfCurrent(PillDocument expected, PillDocument translated) {
-    if (state.document != expected) return false;
-    final replacement = expected.copyWith(readings: translated.readings);
-    _history.updateCurrent(replacement);
-    _apply(replacement, recordHistory: false);
-    return true;
-  }
-
   void showAllTranslations({required bool original}) {
     final instances = Map<String, PillInstance>.of(state.document.instances);
     var changed = false;
@@ -1123,6 +1129,19 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     return ref
         .read(deepRoundRollGuardControllerProvider)
         .effectiveRoll(arg, marker, instance);
+  }
+
+  void setFolded(String? id, bool collapsed) {
+    final doc = state.document;
+    final next = doc.copyWith(
+      sections: [
+        for (final s in doc.sections)
+          id == null || s.id == id ? s.copyWith(collapsed: collapsed) : s,
+      ],
+    );
+    if (doc == next) return;
+    _history.updateCurrent(next);
+    _apply(next, recordHistory: false);
   }
 
   String _project(PillDocument document) {

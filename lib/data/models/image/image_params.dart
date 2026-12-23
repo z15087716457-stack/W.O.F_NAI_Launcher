@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import '../../../core/utils/inpaint_focus_region.dart';
+import '../../../core/utils/max_enhance_utils.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -338,6 +339,22 @@ extension ImageParamsExtension on ImageParams {
   ({int width, int height}) get effectiveInpaintRequestSize =>
       effectiveInpaintFocusRegion?.requestSize ??
       (width: width, height: height);
+
+  /// Max Enhance sends the original dimensions for server-side scaling.
+  bool get usesMaxEnhance =>
+      action == ImageGenerationAction.img2img &&
+      upscaledEnhance &&
+      MaxEnhanceMath.isEligible(model, width, height);
+
+  /// Validate the dimensions actually sent, including a focused inpaint crop.
+  bool get hasValidRequestSize {
+    if (usesMaxEnhance) return true;
+    final size = effectiveInpaintRequestSize;
+    return NaiResolutionAdapter.isOfficialImportCompatible(
+      size.width,
+      size.height,
+    );
+  }
 
   /// 检查是否为 V3 模型
   bool get isV3Model =>

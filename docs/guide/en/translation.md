@@ -6,7 +6,13 @@
 
 Prompt translation adds a reading layer to the English prompt. Copying and generation use the original. For a single tag, you can also use the offline wiki.
 
-## Set up translation
+## Lightweight translation
+
+Lightweight translation is on by default. Click the translation icon to show or hide exact local matches below each tag. Translation blocks still support model translation and two-way editing.
+
+Try `1girl, 1.2::blue eyes::, long hair`. The editor treats `blue eyes` and `blue_eyes` as the same tag. It leaves unmatched phrases as typed and makes no model requests. The bundled dictionary supplies Chinese labels. Other languages use locally saved tag names.
+
+## Set up a model for translation blocks
 
 **1.** In model and API settings, add your provider, endpoint and credentials and choose a text model. A running local Ollama instance also works.
 
@@ -14,19 +20,13 @@ Prompt translation adds a reading layer to the English prompt. Copying and gener
 
 <a href="../../../docs/images/readme/en/settings-models.webp"><img src="../../../docs/images/readme/en/settings-models.webp" alt="Model assignments" width="100%"></a>
 
-## Try both modes
-
-- **Inline** · Choose lightweight translation in the toolbar. Translate `rain, warm light, wet pavement`. Change `warm` to `cold` and refresh only new or changed text. Unchanged translations stay in place.
+## Using translation blocks
 
 - **Translation blocks** · Switch via the menu beside Translate. Click the translation to edit both directions. Convert a description into English, check names, numbers and weights, then apply. Middle-click toggles the two views.
 
 <a href="../../../docs/images/readme/en/translation.webp"><img src="../../../docs/images/readme/en/translation.webp" alt="Prompt translation" width="100%"></a>
 
-Automatic updates start off. When enabled they check the cache and translate edits after a pause. For a misread artist name, check category, aliases and matched glossary terms. For an empty result, check assignment and provider errors.
-
-## Read a weighted prompt without losing its syntax
-
-Translate `1.2::warm light, window light::`. Compare the number, double colons and group boundaries with the source. Change the second term and refresh. For an artist name that resembles a common word, verify its category in the wiki and keep its spelling.
+The screenshot shows an earlier interface. To translate whole sentences in context, switch to translation blocks.
 
 **Next**　[Autocomplete and Tag Wiki](tags-wiki.md) · [Prompt blocks](blocks.md) · [NAI Agent for images](nai-agent.md)
 

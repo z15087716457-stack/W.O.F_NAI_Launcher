@@ -1680,6 +1680,9 @@ void main() {
     (tester) async {
       final ctrl = providers.read(textStudioControllerProvider.notifier);
       await tester.runAsync(ctrl.ensureLoaded);
+      ctrl.updateReadingPrefs(
+        ctrl.state.readingPrefs.copyWith(stageForNew: true),
+      );
       final story = ctrl.createStory(
         mode: TextStoryMode.adventure,
         title: '雾港 · 第十三层',
@@ -1757,6 +1760,7 @@ void main() {
         child: TextStudioWiring(onOpenImageGeneration: () {}),
         animated: true,
       );
+      expect(find.byKey(const Key('stage-skip')), findsOneWidget);
       await shot(tester, 'rp-live');
       Future<void> advance() async {
         await tester.pump();
@@ -1783,6 +1787,7 @@ void main() {
       await tab('角色');
       await press(key('rp-cue-watch'));
       expect(ctrl.state.visualStageLive.placements.single.entityId, 'watch');
+      expect(key('stage-entity-watch'), findsOneWidget);
       await press(key('text-studio-visual-style-silhouette'));
       expect(
         ctrl.state.visualStageLive.placements.single.style,
@@ -1860,6 +1865,15 @@ void main() {
       await press(key('rp-cue-watch'));
       tester.view.physicalSize = const Size(385, 672);
       await advance();
+      expect(key('stage-entity-watch'), findsOneWidget);
+      expect(key('stage-corner-watch'), findsNothing);
+      await shot(tester, 'rp-gal-385');
+      final prefs = ctrl.state.readingPrefs;
+      ctrl.updateReadingPrefs(
+        prefs.withPlace(story.id, prefs.place(story.id).settings(enabled: false)),
+      );
+      await advance();
+      expect(key('stage-skip'), findsNothing);
       final prose = find.textContaining('门外', findRichText: true).first;
       expect(
         tester.getRect(prose).right,
@@ -3107,6 +3121,9 @@ void main() {
       );
       final ctrl = providers.read(textStudioControllerProvider.notifier);
       await tester.runAsync(ctrl.ensureLoaded);
+      ctrl.updateReadingPrefs(
+        ctrl.state.readingPrefs.copyWith(stageForNew: true),
+      );
       final home = ctrl.createStory(
         mode: TextStoryMode.adventure,
         engine: TextStoryEngine.thirdParty,
@@ -3157,6 +3174,10 @@ void main() {
       );
       Future<void> press(String key) => click(tester, find.byKey(Key(key)));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rp-offer')), findsNothing);
+      await press('stage-skip');
+      expect(calls, 0);
+      expect(now().blocks, hasLength(depth));
       await shot(tester, 'branch-offer');
       await press('rp-offer');
       await press('commission-decline');

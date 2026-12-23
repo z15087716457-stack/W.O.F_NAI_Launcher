@@ -147,16 +147,14 @@ abstract final class PillDocumentEditor {
     var target = newOffset;
     if (index < newOffset) target -= 1;
     target = target.clamp(0, text.length);
+    final removed = document.copyWith(text: text);
     text = text.substring(0, target) + marker + text.substring(target);
-    return document.copyWith(text: text);
+    return removed.copyWith(text: text);
   }
 
   /// 删除 [marker] 的全部出现并移除实例。未知标记（无实例）同样删字符。
   static PillDocument removeMarker(PillDocument document, String marker) {
-    final text = document.text.replaceAll(marker, '');
-    final instances = Map<String, PillInstance>.of(document.instances)
-      ..remove(marker);
-    return document.copyWith(text: text, instances: instances);
+    return _replaceMarkers(document, {marker: ''});
   }
 
   /// 将一个翻译块的所有出现位置还原为普通原文，并移除其翻译实例。
@@ -173,12 +171,7 @@ abstract final class PillDocumentEditor {
     final plain = instance.enabled
         ? stripMarkers(instance.temporary ? instance.tempProjection! : source)
         : '';
-    final instances = Map<String, PillInstance>.of(document.instances)
-      ..remove(marker);
-    return document.copyWith(
-      text: document.text.replaceAll(marker, plain),
-      instances: instances,
-    );
+    return _replaceMarkers(document, {marker: plain});
   }
 
   /// 将文档内全部翻译块展开为其当前原文，保留普通文字及库块标记。
@@ -190,28 +183,41 @@ abstract final class PillDocumentEditor {
     };
     if (translations.isEmpty) return document;
 
-    final text = StringBuffer();
-    for (var i = 0; i < document.text.length; i++) {
-      final codeUnit = document.text.codeUnitAt(i);
-      final translation = translations[String.fromCharCode(codeUnit)];
-      if (translation == null) {
-        text.writeCharCode(codeUnit);
-      } else {
-        if (document.instances[String.fromCharCode(codeUnit)]!.enabled) {
-          final instance = document.instances[String.fromCharCode(codeUnit)]!;
-          text.write(
-            stripMarkers(
-              instance.temporary
-                  ? instance.tempProjection!
-                  : translation.source,
-            ),
-          );
-        }
+    return _replaceMarkers(document, {
+      for (final e in translations.entries)
+        e.key: document.instances[e.key]!.enabled
+            ? stripMarkers(
+                document.instances[e.key]!.tempProjection ?? e.value.source,
+              )
+            : '',
+    });
+  }
+
+  // A shared marker can occur on both sides of a heading. A single common
+  // prefix/suffix diff cannot recover each intermediate offset.
+  static PillDocument _replaceMarkers(
+    PillDocument doc,
+    Map<String, String> replacements,
+  ) {
+    final instances = Map<String, PillInstance>.of(doc.instances)
+      ..removeWhere((k, _) => replacements.containsKey(k));
+    final headers = <PromptSection>[];
+    final out = StringBuffer();
+    for (final part in doc.bodies) {
+      out.write(part.separator);
+      if (part.header case final header?) {
+        headers.add(header.copyWith(offset: out.length));
+      }
+      for (var i = 0; i < part.text.length; i++) {
+        final c = part.text[i];
+        out.write(replacements[c] ?? c);
       }
     }
-    final instances = Map<String, PillInstance>.of(document.instances)
-      ..removeWhere((marker, _) => translations.containsKey(marker));
-    return document.copyWith(text: text.toString(), instances: instances);
+    return doc.copyWith(
+      text: out.toString(),
+      sections: headers,
+      instances: instances,
+    );
   }
 
   /// Expand just the selected occurrence using the same projection as sending.
@@ -293,9 +299,9 @@ abstract final class PillDocumentEditor {
     String? Function(PillInstance instance) resolveInstance, {
     String? Function(String marker, PillInstance instance)? resolveMarker,
   }) {
-    if (document.instances.isEmpty) return stripMarkers(document.text);
+    final text = document.enabledText;
+    if (document.instances.isEmpty) return stripMarkers(text);
     final buffer = StringBuffer();
-    final text = document.text;
     for (var i = 0; i < text.length; i++) {
       final codeUnit = text.codeUnitAt(i);
       if (!isPillMarkerCodeUnit(codeUnit)) {

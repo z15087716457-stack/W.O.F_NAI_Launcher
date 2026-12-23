@@ -4831,6 +4831,84 @@ class AppLocalizationsZh extends AppLocalizations {
   String get app_subtitle => 'NovelAI 第三方客户端';
 
   @override
+  String get promptSection_add => '分区';
+
+  @override
+  String get promptSection_new => '新分区';
+
+  @override
+  String get promptSection_organize => 'Agent 整理';
+
+  @override
+  String get promptSection_local => 'Agent 只改本区';
+
+  @override
+  String get promptSection_instruction => '想怎样改这个分区？';
+
+  @override
+  String get promptSection_request => '请求预览';
+
+  @override
+  String get promptSection_busy => 'Agent 正在整理…';
+
+  @override
+  String get promptSection_failed => '未收到有效建议，请检查 Agent 模型或重试';
+
+  @override
+  String get promptSection_stale => '草稿已变化，请重新预览';
+
+  @override
+  String get promptSection_same => '没有新的修改';
+
+  @override
+  String get promptSection_split => '从光标处分区';
+
+  @override
+  String get promptSection_invalid => '请将光标移到完整的权重或标签之外';
+
+  @override
+  String get promptSection_below => '在下方插入分区';
+
+  @override
+  String get promptSection_on => '启用分区';
+
+  @override
+  String get promptSection_off => '停用分区';
+
+  @override
+  String get promptSection_up => '上移';
+
+  @override
+  String get promptSection_down => '下移';
+
+  @override
+  String get promptSection_remove => '移除分隔';
+
+  @override
+  String get promptSection_keep => '保留内容';
+
+  @override
+  String get promptSection_clear => '移除全部分隔';
+
+  @override
+  String get promptSection_disabled => '先启用相邻分区，避免改变发送内容';
+
+  @override
+  String get promptSection_fold => '全部折叠';
+
+  @override
+  String get promptSection_unfold => '全部展开';
+
+  @override
+  String get promptSection_preview => '正文预览';
+
+  @override
+  String get promptSection_proof => '块已展开，标题和停用分区已略过';
+
+  @override
+  String get promptSection_empty => '输入提示词…';
+
+  @override
   String get common_cancel => '取消';
 
   @override
@@ -10793,25 +10871,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get promptReading_mode => '轻量翻译';
 
   @override
-  String get promptReading_automatic => '自动补译';
-
-  @override
-  String get promptReading_automaticSubtitle => '停笔后补译新增或改动内容';
-
-  @override
-  String get promptReading_automaticInlineOnly => '仅轻量翻译模式可用';
-
-  @override
-  String get promptReading_automaticFailed => '补译失败，可手动重试';
-
-  @override
-  String get promptReading_automaticPaused => '已暂停';
-
-  @override
-  String get promptReading_automaticOff => '关闭';
-
-  @override
-  String get promptReading_modeSubtitle => '原文下方显示译文';
+  String get promptReading_modeSubtitle => '本地匹配，译文显示在 Tag 下方';
 
   @override
   String get promptReading_blocks => '翻译块';
@@ -10820,26 +10880,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get promptReading_blocksSubtitle => '以翻译块阅读和编辑';
 
   @override
-  String get promptReading_update => '翻译新增／改动内容';
-
-  @override
   String get promptReading_hide => '隐藏译文';
 
   @override
   String get promptReading_show => '显示译文';
 
   @override
-  String get promptReading_clear => '清除译文';
-
-  @override
-  String get promptReading_cleared => '已清除译文';
-
-  @override
   String get promptReading_pending => '待更新';
 
   @override
   String get promptReading_guide =>
-      '按逗号逐项显示只读译文，译文不含权重语法。原文可直接编辑，译文保持显示；修改项标记待更新，整段删除后对应译文消失。菜单可更新、隐藏或清除译文。复制与生成使用原文。';
+      '按完整 Tag 在本地词库查找译名，没匹配的只显示原文。点击翻译图标可隐藏或显示译文。权重、复制和生成内容不受影响。';
 
   @override
   String get promptTranslation_guideBack => '返回操作';
@@ -18719,6 +18770,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get channel_viewZenith => '视角：仰望穹顶（点击切回展望台）';
+
+  @override
+  String get channel_themeAfterTheEbb => '退潮之后';
+
+  @override
+  String get channel_descAfterTheEbb =>
+      '奥蕾莉亚号搁浅在沙丘间，红色航标依旧随浪起伏。走进一等舱，黄沙已经漫到琴键边。';
+
+  @override
+  String get channel_viewVanishedSea => '消失的海（切换到一等舱）';
+
+  @override
+  String get channel_viewFirstClass => '一等舱（切换到消失的海）';
 
   @override
   String get channel_themeEighthAfternoon => '星期八的午后';
@@ -26805,6 +26869,72 @@ class AppLocalizationsZh extends AppLocalizations {
   String textStudio_traceFailedBadge(int count) {
     return '含 $count 条失败';
   }
+
+  @override
+  String get stageReadMode => '游玩方式';
+
+  @override
+  String get stageReadChat => '传统对话';
+
+  @override
+  String get stageReadNovel => '舞台演出';
+
+  @override
+  String get stageReadDefault => '新局默认舞台演出';
+
+  @override
+  String get stageReadPrevious => '回看上一句';
+
+  @override
+  String get stageReadCurrent => '回到当前';
+
+  @override
+  String get stageReadSkip => '跳至抉择';
+
+  @override
+  String get stageReadNext => '继续剧情';
+
+  @override
+  String get stageReadWaiting => '等待回应…';
+
+  @override
+  String get stageReadWorld => '动态场景';
+
+  @override
+  String get stageReadChoices => '抉择';
+
+  @override
+  String get stageReadAppend => '加入草稿';
+
+  @override
+  String get stageReadPending => '保留草稿并核对后发送';
+
+  @override
+  String get stageReadOpening => '开场抉择（每行一个）';
+
+  @override
+  String get stageReadBackdrop => '沿用作品背景';
+
+  @override
+  String get stageHistory => '对话记录 · L';
+
+  @override
+  String get stageAuto => '自动播放 · A';
+
+  @override
+  String get stageManual => '停止自动播放 · A';
+
+  @override
+  String get stageHide => '隐藏界面 · 右键 / H';
+
+  @override
+  String get stageCg => '作为剧情 CG 隐藏立绘';
+
+  @override
+  String get stagePicture => '切换剧情插画';
+
+  @override
+  String get stageEmptyLog => '还没有读过的台词';
 }
 
 /// The translations for Chinese, as used in Taiwan (`zh_TW`).
@@ -31632,6 +31762,84 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get app_subtitle => 'NovelAI 第三方客戶端';
+
+  @override
+  String get promptSection_add => '分割槽';
+
+  @override
+  String get promptSection_new => '新分割槽';
+
+  @override
+  String get promptSection_organize => 'Agent 整理';
+
+  @override
+  String get promptSection_local => 'Agent 只改本區';
+
+  @override
+  String get promptSection_instruction => '想怎樣改這個分割槽？';
+
+  @override
+  String get promptSection_request => '請求預覽';
+
+  @override
+  String get promptSection_busy => 'Agent 正在整理…';
+
+  @override
+  String get promptSection_failed => '未收到有效建議，請檢查 Agent 模型或重試';
+
+  @override
+  String get promptSection_stale => '草稿已變化，請重新預覽';
+
+  @override
+  String get promptSection_same => '沒有新的修改';
+
+  @override
+  String get promptSection_split => '從游標處分割槽';
+
+  @override
+  String get promptSection_invalid => '請將游標移到完整的權重或標籤之外';
+
+  @override
+  String get promptSection_below => '在下方插入分割槽';
+
+  @override
+  String get promptSection_on => '啟用分割槽';
+
+  @override
+  String get promptSection_off => '停用分割槽';
+
+  @override
+  String get promptSection_up => '上移';
+
+  @override
+  String get promptSection_down => '下移';
+
+  @override
+  String get promptSection_remove => '移除分隔';
+
+  @override
+  String get promptSection_keep => '保留內容';
+
+  @override
+  String get promptSection_clear => '移除全部分隔';
+
+  @override
+  String get promptSection_disabled => '先啟用相鄰分割槽，避免改變傳送內容';
+
+  @override
+  String get promptSection_fold => '全部摺疊';
+
+  @override
+  String get promptSection_unfold => '全部展開';
+
+  @override
+  String get promptSection_preview => '正文預覽';
+
+  @override
+  String get promptSection_proof => '塊已展開，標題和停用分割槽已略過';
+
+  @override
+  String get promptSection_empty => '輸入提示詞…';
 
   @override
   String get common_cancel => '取消';
@@ -37596,25 +37804,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get promptReading_mode => '輕量翻譯';
 
   @override
-  String get promptReading_automatic => '自動補譯';
-
-  @override
-  String get promptReading_automaticSubtitle => '停筆後補譯新增或改動內容';
-
-  @override
-  String get promptReading_automaticInlineOnly => '僅輕量翻譯模式可用';
-
-  @override
-  String get promptReading_automaticFailed => '補譯失敗，可手動重試';
-
-  @override
-  String get promptReading_automaticPaused => '已暫停';
-
-  @override
-  String get promptReading_automaticOff => '關閉';
-
-  @override
-  String get promptReading_modeSubtitle => '原文下方顯示譯文';
+  String get promptReading_modeSubtitle => '本地匹配，譯文顯示在 Tag 下方';
 
   @override
   String get promptReading_blocks => '翻譯塊';
@@ -37623,26 +37813,17 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get promptReading_blocksSubtitle => '以翻譯塊閱讀和編輯';
 
   @override
-  String get promptReading_update => '翻譯新增／改動內容';
-
-  @override
   String get promptReading_hide => '隱藏譯文';
 
   @override
   String get promptReading_show => '顯示譯文';
 
   @override
-  String get promptReading_clear => '清除譯文';
-
-  @override
-  String get promptReading_cleared => '已清除譯文';
-
-  @override
   String get promptReading_pending => '待更新';
 
   @override
   String get promptReading_guide =>
-      '按逗號逐項顯示只讀譯文，譯文不含權重語法。原文可直接編輯，譯文保持顯示；修改項標記待更新，整段刪除後對應譯文消失。選單可更新、隱藏或清除譯文。複製與生成使用原文。';
+      '按完整 Tag 在本地詞庫查詢譯名，沒匹配的只顯示原文。點選翻譯圖示可隱藏或顯示譯文。權重、複製和生成內容不受影響。';
 
   @override
   String get promptTranslation_guideBack => '返回操作';
@@ -45522,6 +45703,19 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get channel_viewZenith => '視角：仰望穹頂（點選切回展望臺）';
+
+  @override
+  String get channel_themeAfterTheEbb => '退潮之後';
+
+  @override
+  String get channel_descAfterTheEbb =>
+      '奧蕾莉亞號擱淺在沙丘間，紅色航標依舊隨浪起伏。走進一等艙，黃沙已經漫到琴鍵邊。';
+
+  @override
+  String get channel_viewVanishedSea => '消失的海（切換到一等艙）';
+
+  @override
+  String get channel_viewFirstClass => '一等艙（切換到消失的海）';
 
   @override
   String get channel_themeEighthAfternoon => '星期八的午後';
@@ -53608,4 +53802,70 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String textStudio_traceFailedBadge(int count) {
     return '含 $count 條失敗';
   }
+
+  @override
+  String get stageReadMode => '遊玩方式';
+
+  @override
+  String get stageReadChat => '傳統對話';
+
+  @override
+  String get stageReadNovel => '舞臺演出';
+
+  @override
+  String get stageReadDefault => '新局預設舞臺演出';
+
+  @override
+  String get stageReadPrevious => '回看上一句';
+
+  @override
+  String get stageReadCurrent => '回到當前';
+
+  @override
+  String get stageReadSkip => '跳至抉擇';
+
+  @override
+  String get stageReadNext => '繼續劇情';
+
+  @override
+  String get stageReadWaiting => '等待回應…';
+
+  @override
+  String get stageReadWorld => '動態場景';
+
+  @override
+  String get stageReadChoices => '抉擇';
+
+  @override
+  String get stageReadAppend => '加入草稿';
+
+  @override
+  String get stageReadPending => '保留草稿並核對後傳送';
+
+  @override
+  String get stageReadOpening => '開場抉擇（每行一個）';
+
+  @override
+  String get stageReadBackdrop => '沿用作品背景';
+
+  @override
+  String get stageHistory => '對話記錄 · L';
+
+  @override
+  String get stageAuto => '自動播放 · A';
+
+  @override
+  String get stageManual => '停止自動播放 · A';
+
+  @override
+  String get stageHide => '隱藏介面 · 右鍵 / H';
+
+  @override
+  String get stageCg => '作為劇情 CG 隱藏立繪';
+
+  @override
+  String get stagePicture => '切換劇情插畫';
+
+  @override
+  String get stageEmptyLog => '還沒有讀過的臺詞';
 }

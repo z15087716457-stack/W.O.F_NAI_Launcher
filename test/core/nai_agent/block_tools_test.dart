@@ -128,6 +128,9 @@ void main() {
         naiAgentBlockInstanceActions,
         unorderedEquals([
           'insert',
+          'section_add',
+          'section_update',
+          'section_remove',
           'text_replace',
           'instance_create',
           'instance_update',
@@ -137,7 +140,7 @@ void main() {
           'instance_promote',
         ]),
       );
-      expect(instanceEdits, 7);
+      expect(instanceEdits, 10);
       await expectLater(
         tools.manage({'action': 'not_an_action'}, NaiAgentCancellation()),
         throwsA(error('invalid_action')),

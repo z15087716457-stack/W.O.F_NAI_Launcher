@@ -6,6 +6,7 @@ import '../krita/bridge_draft_guard.dart';
 import '../utils/nai_resolution_adapter.dart';
 import '../network/prompt_image_upload.dart';
 import 'agent_tool.dart';
+import 'generation_validation.dart';
 import 'studio_result.dart';
 import 'studio_operations.dart';
 import 'tool_catalog.dart';
@@ -294,11 +295,6 @@ class NaiAgentStudioTools {
     if (changes.isEmpty) {
       throw const NaiAgentToolError('invalid_patch', 'Empty draft patch');
     }
-    try {
-      validateBridgePatch(changes);
-    } on FormatException catch (error) {
-      throw NaiAgentToolError('invalid_patch', error.message);
-    }
     final affected = {
       ...changes.keys.map(BridgeDraftSnapshot.fieldFor),
       if (changes.containsKey('model')) 'sampler',
@@ -314,6 +310,7 @@ class NaiAgentStudioTools {
           'Generation is active; draft was not changed',
         );
       }
+      validateAgentPatch(changes, current: draft.fields);
       if (!draft.matches(changes, expected)) {
         final missing = affected
             .where((key) => !expected.containsKey(key))
@@ -400,12 +397,13 @@ class NaiAgentStudioTools {
   ) {
     void lane(Object? raw, Object? value, Object? projection, String scope) {
       if (raw is Map &&
-          raw['instances'] is Map &&
-          (raw['instances'] as Map).isNotEmpty &&
+          ((raw['instances'] is Map && (raw['instances'] as Map).isNotEmpty) ||
+              (raw['sections'] is List &&
+                  (raw['sections'] as List).isNotEmpty)) &&
           value != projection) {
         throw NaiAgentToolError(
           'pill_conflict',
-          'prompt_update would discard instances in $scope; use block_manage instance_* operations',
+          'prompt_update would discard instances or sections in $scope; use block_manage',
         );
       }
     }

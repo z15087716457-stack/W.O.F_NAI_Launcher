@@ -9,7 +9,7 @@ import '../../../core/nai_agent/generation_snapshot.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/nai_agent/studio_tools.dart';
 import '../../../core/network/nai_api_endpoint_service.dart';
-import '../../../core/krita/bridge_draft_guard.dart';
+import '../../../core/nai_agent/generation_validation.dart';
 import '../../../core/utils/max_enhance_utils.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
 import '../../../data/models/image/image_operation.dart';
@@ -209,15 +209,7 @@ class NaiAgentSourceGenerationBinding {
       );
     }
     final image = request.params;
-    validateBridgePatch({
-      'model': image.model,
-      'width': image.width,
-      'height': image.height,
-      'steps': image.steps,
-      'cfg_scale': image.scale,
-      'sampler': image.sampler,
-      'seed': image.seed,
-    });
+    validateAgentRequest(image);
     final batchSize = request.operation == 'variations'
         ? AnlasCalculator.batchSizeFor(image, OfficialImageVariations.count)
         : 1;

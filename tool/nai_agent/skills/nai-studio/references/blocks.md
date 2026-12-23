@@ -2,6 +2,14 @@
 
 用 `studio_context(scope=draft)` 查看草稿文档和实例，`block_query` 查积木库，`block_manage` 修改草稿实例与周围文字，`block_library` 管理原件，`block_organize` 管理目录、收藏集与排序。
 
+## 提示词分区
+
+正向 `main` 和负面 `negative` 可用分区整理。标题、折叠状态不会发给生图模型，停用分区会跳过整段。先读当前草稿及 `documents` 里的正文、分区和实例。每次调用 `block_manage` 都带上 `scope` 和最新的 `expected_draft_version`。
+
+- 用户只要求整理时用 `section_add`。按原顺序一次提交 `sections`，每项写 `title` 和 `anchor` 或 `offset`。如 `{"title":"环境","anchor":{"text":"sand dunes","mode":"before"}}`。从头开始用 `offset: 0`。偏移量按包含块标记的原始正文计算 UTF-16 单元。避开权重内部和已有分隔。
+- 改一个区用 `section_update`，填 `section_id` 和需要变更的字段。支持 `title`、`enabled`、从零开始的 `position` 和本区 `text`。保留全部块标记及顺序，区间分隔符由编辑器管理。
+- `section_remove` 仅去掉指定 `section_id` 的分隔。与前一段启用状态不一致时，先确认用户希望保留哪些生成内容。
+
 ## 积木与实例
 
 库里的积木是可复用的原件。每次用 `insert` 插入，都会在草稿中创建实例。同一原件的不同实例可以各自调整设置和内容。

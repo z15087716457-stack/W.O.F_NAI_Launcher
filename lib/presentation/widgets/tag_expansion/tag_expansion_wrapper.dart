@@ -129,7 +129,8 @@ class _TagExpansionWrapperState extends ConsumerState<TagExpansionWrapper>
   Object? _wikiMeasurementKey;
   double? _wikiMeasuredHeight;
   final _history = <_ExpansionVisit>[];
-  late final AutoTagTranslationController _autoTranslation;
+  AutoTagTranslationController? _observedTranslation;
+  AutoTagTranslationController get _autoTranslation => _observedTranslation!;
   bool _visibilityScheduled = false;
   Set<String> _searchVisible = {};
   Set<String> _relatedVisible = {};
@@ -195,10 +196,8 @@ class _TagExpansionWrapperState extends ConsumerState<TagExpansionWrapper>
   @override
   void initState() {
     super.initState();
-    _autoTranslation = ref.read(autoTagTranslationProvider);
     WidgetsBinding.instance.addObserver(this);
     widget.controller.addListener(_onEditorChanged);
-    _autoTranslation.addListener(_markNeedsBuild);
     _searchScroll.addListener(_scheduleVisibleUpdate);
     _relatedScroll.addListener(_scheduleVisibleUpdate);
     _searchFocus.onKeyEvent = _onSearchKey;
@@ -360,6 +359,9 @@ class _TagExpansionWrapperState extends ConsumerState<TagExpansionWrapper>
   }) {
     _close();
     _surfaceEpoch++;
+    _observedTranslation ??= (ref.read<AutoTagTranslationController>(
+      autoTagTranslationProvider,
+    )..addListener(_markNeedsBuild));
     _openedText = widget.controller.text;
     _insertionOffset = offset;
     final parsed = PromptTokenParser.parse(
@@ -502,9 +504,9 @@ class _TagExpansionWrapperState extends ConsumerState<TagExpansionWrapper>
     _relatedSequence++;
     _wikiSequence++;
     _surfaceEpoch++;
-    _autoTranslation.clearSurface(_searchSurface);
-    _autoTranslation.clearSurface(_relatedSurface);
-    _autoTranslation.clearSurface(_wikiSurface);
+    _observedTranslation?.clearSurface(_searchSurface);
+    _observedTranslation?.clearSurface(_relatedSurface);
+    _observedTranslation?.clearSurface(_wikiSurface);
     _searchVisible.clear();
     _relatedVisible.clear();
     _searchController.value = visit.query;
@@ -660,7 +662,7 @@ class _TagExpansionWrapperState extends ConsumerState<TagExpansionWrapper>
     _ragLoading = false;
     _selectionFrozen = false;
     _hoveredId = _focusedId = null;
-    _autoTranslation.clearSurface(_searchSurface);
+    _observedTranslation?.clearSurface(_searchSurface);
     _searchVisible.clear();
     _debounce?.cancel();
     final sequence = ++_searchSequence;
@@ -821,7 +823,7 @@ class _TagExpansionWrapperState extends ConsumerState<TagExpansionWrapper>
   }
 
   void _loadRelated(String tag) {
-    _autoTranslation.clearSurface(_relatedSurface);
+    _observedTranslation?.clearSurface(_relatedSurface);
     _relatedVisible.clear();
     if (_relatedScroll.hasClients) _relatedScroll.jumpTo(0);
     _relatedTag = tag;
@@ -1050,9 +1052,9 @@ class _TagExpansionWrapperState extends ConsumerState<TagExpansionWrapper>
     _ragLoading = false;
     _surfaceEpoch++;
     _visibilityScheduled = false;
-    _autoTranslation.clearSurface(_searchSurface);
-    _autoTranslation.clearSurface(_relatedSurface);
-    _autoTranslation.clearSurface(_wikiSurface);
+    _observedTranslation?.clearSurface(_searchSurface);
+    _observedTranslation?.clearSurface(_relatedSurface);
+    _observedTranslation?.clearSurface(_wikiSurface);
     _searchVisible.clear();
     _relatedVisible.clear();
     _debounce?.cancel();
@@ -1513,7 +1515,7 @@ class _TagExpansionWrapperState extends ConsumerState<TagExpansionWrapper>
                             _relatedSequence++;
                             _relatedTag = null;
                             _relatedResults = const [];
-                            _autoTranslation.clearSurface(_relatedSurface);
+                            _observedTranslation?.clearSurface(_relatedSurface);
                             _relatedVisible.clear();
                             _markNeedsBuild();
                           },
@@ -2446,7 +2448,7 @@ class _TagExpansionWrapperState extends ConsumerState<TagExpansionWrapper>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.controller.removeListener(_onEditorChanged);
-    _autoTranslation.removeListener(_markNeedsBuild);
+    _observedTranslation?.removeListener(_markNeedsBuild);
     _close(notify: false);
     _searchScroll.dispose();
     _relatedScroll.dispose();

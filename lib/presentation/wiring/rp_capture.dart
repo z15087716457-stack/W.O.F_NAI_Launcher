@@ -86,7 +86,7 @@ Widget rpCaptureFrame(
         availableModels: const [model],
         activeModel: model,
         contextAssembly: null,
-        readingPrefs: prefs,
+        readingPrefs: prefs.newSession(story),
         composerMode: TextComposerMode.doAction,
         scenarios: const [],
         visualStageLive: story.stageState.visualStage,

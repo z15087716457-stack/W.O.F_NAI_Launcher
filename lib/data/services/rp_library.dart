@@ -392,6 +392,19 @@ RpSession buildRpSession(
     personaId: playerId,
     characterName: doc.actors.firstOrNull?.name ?? '',
     timeline: TextWorldline(origin: origin),
+    suggestions: [
+      for (final raw in (entry.options['stageChoices'] as String? ?? '').split(
+        '\n',
+      ))
+        if (raw.trim().isNotEmpty)
+          TextAdventureSuggestion(
+            mode: raw.trim().startsWith('「') || raw.trim().startsWith('“')
+                ? TextComposerMode.sayAction
+                : TextComposerMode.doAction,
+            text: raw.trim(),
+            curated: true,
+          ),
+    ],
     stageEntities: doc.actors.where((a) => a.hasAnyAssets).toList(),
     stageBackdrops: doc.backgrounds,
     customAudioEntries: doc.audio,

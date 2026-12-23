@@ -214,6 +214,7 @@ class GenerationBackend {
       final encodingRevision = _encodingRevision;
       bool validState() =>
           !_disposed &&
+          alive?.call() != false &&
           encodingRevision == _encodingRevision &&
           ref.read(generationEncodingReferencesProvider).isEmpty &&
           intent == _intentRevision &&
@@ -228,7 +229,6 @@ class GenerationBackend {
           cost == quote();
       if (!await confirm(cost) ||
           cost == AnlasCalculator.invalidCost ||
-          alive?.call() == false ||
           !validState()) {
         return;
       }
@@ -276,6 +276,7 @@ class GenerationBackend {
     final quoted = cost();
     bool validState() =>
         !_disposed &&
+        alive?.call() != false &&
         !busy &&
         !_styleBusy &&
         account == _accountRevision &&
@@ -289,7 +290,6 @@ class GenerationBackend {
     try {
       if (!await confirm(quoted) ||
           quoted == AnlasCalculator.invalidCost ||
-          alive?.call() == false ||
           !validState()) {
         return;
       }
@@ -324,7 +324,10 @@ class GenerationBackend {
         ? character.negativePrompt
         : character.prompt;
     final before = _document(scope, raw);
-    if (before.text.isEmpty && before.instances.isEmpty && raw.isEmpty) {
+    if (before.text.isEmpty &&
+        before.instances.isEmpty &&
+        before.sections.isEmpty &&
+        raw.isEmpty) {
       return null;
     }
     final write = captureDraft(alive: alive, nextRequest: true);

@@ -1,3 +1,4 @@
+import '../../../../core/tag_expansion/prompt_tag_dictionary.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ class InlinePromptReadings extends StatefulWidget {
     required this.controller,
     required this.focusNode,
     required this.readings,
+    this.localDictionary,
     required this.style,
     required this.builder,
     this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -30,6 +32,7 @@ class InlinePromptReadings extends StatefulWidget {
   final NaiSyntaxController controller;
   final FocusNode focusNode;
   final List<PromptReading> readings;
+  final PromptTagDictionary? localDictionary;
   final TextStyle style;
   final EdgeInsetsGeometry padding;
   final Widget Function(BuildContext, ReadingEditingController) builder;
@@ -71,6 +74,7 @@ class _InlinePromptReadingsState extends State<InlinePromptReadings> {
         widget.style,
         width,
         widget.enabled,
+        localDictionary: widget.localDictionary,
       );
       return UndoHistory<TextEditingValue>(
         controller: history,
@@ -177,6 +181,7 @@ class ReadingEditingController extends TextEditingController {
   String? _externalText;
   String? _layoutText;
   TextRange _layoutComposing = TextRange.empty;
+  PromptTagDictionary? _localDictionary;
   List<PromptReading> _readings = const [], _externalReadings = const [];
   List<_ReadingPlan> _plans = const [];
   TextStyle _style = const TextStyle(fontSize: 14, height: 1.5);
@@ -234,10 +239,13 @@ class ReadingEditingController extends TextEditingController {
     List<PromptReading> readings,
     TextStyle style,
     double width,
-    bool enabled,
-  ) {
-    if (!_sameReadings(readings, _externalReadings)) {
-      _readings = readings;
+    bool enabled, {
+    PromptTagDictionary? localDictionary,
+  }) {
+    if (!identical(_localDictionary, localDictionary) ||
+        !_sameReadings(readings, _externalReadings)) {
+      _localDictionary = localDictionary;
+      _readings = localDictionary?.readings(source.text) ?? readings;
       _externalReadings = readings;
       _externalText = source.text;
       _layoutText = null;
@@ -283,9 +291,13 @@ class ReadingEditingController extends TextEditingController {
 
   void _sourceChanged() {
     if (_sourceText != source.text) {
-      _readings = source.text == _externalText
-          ? _externalReadings
-          : PromptReading.rebase(_readings, _sourceText, source.text);
+      // The local view is derived anew even for undo, paste and model-free
+      // external document changes. Never create pending translation marks.
+      _readings =
+          _localDictionary?.readings(source.text) ??
+          (source.text == _externalText
+              ? _externalReadings
+              : PromptReading.rebase(_readings, _sourceText, source.text));
       _sourceText = source.text;
     }
     if (!_updating) {
@@ -322,8 +334,14 @@ class ReadingEditingController extends TextEditingController {
     }
     _layoutText = text;
     _layoutComposing = source.value.composing;
-    final current = _enabled
+    // Local matches are already complete units with exact source offsets.
+    // Avoid rescanning their syntax for every label on every keystroke.
+    final local = _localDictionary != null;
+    final current = !_enabled
+        ? const <PromptReading>[]
+        : local
         ? _readings
+        : _readings
               .where(
                 (r) =>
                     r.end <= text.length &&
@@ -347,8 +365,7 @@ class ReadingEditingController extends TextEditingController {
                   );
                 });
               })
-              .toList()
-        : <PromptReading>[];
+              .toList();
     final plans = <_ReadingPlan>[];
     var previous = 0;
     for (var i = 0; i < current.length; i++) {
@@ -359,13 +376,15 @@ class ReadingEditingController extends TextEditingController {
           reading.end > composing.start) {
         continue;
       }
-      final clean = PromptReadingUnit.cover(reading.source);
-      if (clean == null) continue;
+      final clean = local ? null : PromptReadingUnit.cover(reading.source);
+      if (!local && clean == null) continue;
+      final labelSource = clean?.text ?? reading.source;
       final pending =
-          reading.needsReview ||
-          !reading.perSegment ||
-          !PromptReadingUnit.isSingleSection(reading.source);
-      if (!pending && reading.translation == clean.text) continue;
+          !local &&
+          (reading.needsReview ||
+              !reading.perSegment ||
+              !PromptReadingUnit.isSingleSection(reading.source));
+      if (!pending && reading.translation == labelSource) continue;
       var start = reading.start;
       while (start < reading.end && text[start].trim().isEmpty) {
         start++;
@@ -392,7 +411,7 @@ class ReadingEditingController extends TextEditingController {
       final original = text.substring(start, atomicEnd);
       final atomic = original.characters.map((c) => c + joiner).join();
       final sourceMeasure = _measure(atomic, _style);
-      final prefixEnd = reading.start + clean.textStart;
+      final prefixEnd = reading.start + (clean?.textStart ?? 0);
       final prefixMeasure = _measure(
         text.substring(start, prefixEnd.clamp(start, atomicEnd)),
         _style,
@@ -404,9 +423,9 @@ class ReadingEditingController extends TextEditingController {
         prefixMeasure.width + labelWidth,
       );
       final block =
-          clean.text.split(RegExp(r'\s+')).length > 5 ||
-          (!clean.text.startsWith('artist:') &&
-              RegExp(r'[,，;；:.!?。！？]').hasMatch(clean.text)) ||
+          labelSource.split(RegExp(r'\s+')).length > 5 ||
+          (!labelSource.startsWith('artist:') &&
+              RegExp(r'[,，;；:.!?。！？]').hasMatch(labelSource)) ||
           pairWidth > _width ||
           original.contains('\n');
       final contentMeasure = _measure(

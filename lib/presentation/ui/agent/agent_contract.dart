@@ -1336,10 +1336,10 @@ class AgentThinkingData {
   /// (id, 显示名)，例如 ('high', 'High')；档位名统一用英文，和实际传参一致。
   final List<(String, String)> options;
 
-  /// 当前档位 id；null = 跟随模型设置。
+  /// 实际生效的档位 id，包含已知的模型默认值。未知时留空。
   final String? selected;
 
-  /// 用的是模型设置里的默认档（选择器里「使用模型设置」打勾）。
+  /// 当前没有单独指定 Agent 档位，沿用模型设置。
   final bool followsModel;
 }
 
@@ -1571,6 +1571,7 @@ class AgentActions {
     int index,
     AgentPromptSetAction action, [
     String? cardId,
+    AgentPromptSet? displayed,
   ])?
   onPromptSetAction;
 

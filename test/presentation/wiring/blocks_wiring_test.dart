@@ -1,3 +1,4 @@
+import 'package:nai_launcher/presentation/ui/kit/ui_studio_dialog.dart';
 import 'dart:io';
 
 import '../../helpers/app_logger_test_isolation.dart';
@@ -727,11 +728,13 @@ void main() {
       final dialog = find.byType(Dialog);
       Finder inDialog(Finder matching) =>
           find.descendant(of: dialog, matching: matching);
-      final confirm = inDialog(find.widgetWithText(FilledButton, '移动块并删除文件夹'));
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      final confirm = inDialog(
+        find.widgetWithText(StudioDialogBtn, '移动块并删除文件夹'),
+      );
+      expect(tester.widget<StudioDialogBtn>(confirm).onPressed, isNotNull);
       await tester.tap(inDialog(find.text('将块移到其他文件夹')));
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(tester.widget<StudioDialogBtn>(confirm).onPressed, isNull);
 
       final search = inDialog(find.byType(TextField));
       await tester.enterText(search, '保留内容');
@@ -746,7 +749,7 @@ void main() {
       expect(inDialog(find.text('素材 / 角色')), findsNothing);
       await tester.tap(inDialog(find.text('归档 / 角色')));
       await tester.pumpAndSettle();
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      expect(tester.widget<StudioDialogBtn>(confirm).onPressed, isNotNull);
       await tester.tap(confirm);
       await flush(tester);
 
@@ -777,14 +780,14 @@ void main() {
       expect(find.text('没有可选的其他文件夹'), findsOneWidget);
       await tester.tap(find.text('永久删除块'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(FilledButton, '删除文件夹和块'), findsOneWidget);
+      expect(find.widgetWithText(StudioDialogBtn, '删除文件夹和块'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await flush(tester);
       expect(find.byType(Dialog), findsNothing);
       expect(backend.requireBlock(blockId).folderId, source.id);
 
       await show(source.id);
-      await tester.tap(find.widgetWithText(FilledButton, '移动块并删除文件夹'));
+      await tester.tap(find.widgetWithText(StudioDialogBtn, '移动块并删除文件夹'));
       await flush(tester);
       expect(backend.library.folderById(source.id), isNull);
       expect(backend.requireBlock(blockId).folderId, isNull);
@@ -810,7 +813,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('永久删除块'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '删除文件夹和块'));
+    await tester.tap(find.widgetWithText(StudioDialogBtn, '删除文件夹和块'));
     await flush(tester);
     expect(backend.library.folders, isEmpty);
     expect(backend.library.blockById(blockId), isNull);
@@ -1213,6 +1216,51 @@ void main() {
     expect(pill, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'quick save in a section uses global offsets without copying neighbors into the field',
+    (tester) async {
+      final controller = TextEditingController.fromValue(
+        const TextEditingValue(
+          text: 'left selected right',
+          selection: TextSelection(baseOffset: 5, extentOffset: 13),
+        ),
+      );
+      addTearDown(controller.dispose);
+      final provider = pillWorkspaceProvider(PillScopes.main);
+      final doc = const PillDocument(
+        text: 'start, left selected right, end',
+        instances: {},
+      ).addSection(7, 'center').addSection(28, 'tail');
+      container.read(provider.notifier).restoreDocument(doc);
+      await mount(
+        tester,
+        Consumer(
+          builder: (context, ref, _) => TextButton(
+            onPressed: () => showBlockQuickSave(
+              context,
+              ref,
+              controller,
+              scope: PillScopes.main,
+              sectionId: doc.sections.first.id,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('block-edit-save')));
+      await flush(tester);
+      expect(controller.text, 'left \uE000 right');
+      expect(container.read(provider).projection, doc.text);
+      expect(container.read(provider).document.bodies.last.text, 'end');
+      container.read(provider.notifier).undo();
+      expect(container.read(provider).document, doc);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final stale in [false, true]) {
     testWidgets(

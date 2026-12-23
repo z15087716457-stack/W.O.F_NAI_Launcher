@@ -7,7 +7,7 @@ description: 在 NAI Studio 中调整参数、操作积木和卡组、检索素�
 
 直接调用 `studio_context` 和 `ask_user`。Studio 业务工具默认通过 `codemode` 调用 `mcp__nai_studio`。
 
-用 `prompt_update` 修改普通草稿字段和生图参数，用 `settings_update` 修改应用偏好。只改草稿中的积木时，编辑当前实例，保留库中原件。
+用 `prompt_update` 修改普通草稿字段和生图参数。宽高取 64 的倍数，总面积最多 3,145,728 像素。单次多图用 `generation_prepare` 的 `images_per_request`，保留 `n_samples=1`。用 `settings_update` 修改应用偏好。只改草稿中的积木时，编辑当前实例，保留库中原件。
 
 修改草稿前确保有备份。写入时核对最新版本，冲突时重读。区分保存的值和实际生效的值。操作中断或部分成功时，先回读核实，避免重复执行。
 

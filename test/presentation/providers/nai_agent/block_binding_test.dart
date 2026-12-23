@@ -279,6 +279,205 @@ void main() {
   int backupCount() =>
       workspace.listSync(recursive: true).whereType<File>().length;
 
+  for (final scope in ['main', 'negative']) {
+    for (final disabled in [0, 1]) {
+      test(
+        'text_replace keeps appended tags in $scope section with disabled index $disabled',
+        () async {
+          editor(scope).setText('sun, ocean');
+          await instance('section_add', {
+            'scope': scope,
+            'sections': [
+              {'title': 'light', 'offset': 0},
+              {'title': 'sea', 'offset': 5},
+            ],
+          });
+          final sections = lane(scope).document.sections;
+          await instance('section_update', {
+            'scope': scope,
+            'section_id': sections[disabled].id,
+            'enabled': false,
+          });
+          final before = lane(scope).document;
+          await instance('text_replace', {
+            'scope': scope,
+            'anchor': {'mode': 'replace', 'text': 'sun'},
+            'text': 'sun, clouds',
+          });
+          expect(lane(scope).document.bodies.map((b) => b.text), [
+            'sun, clouds',
+            'ocean',
+          ]);
+          expect(
+            draft().fields[scope == 'main' ? 'prompt' : 'negative_prompt'],
+            disabled == 0 ? 'ocean' : 'sun, clouds',
+          );
+          editor(scope).undo();
+          expect(lane(scope).document, before);
+        },
+      );
+    }
+  }
+
+  test(
+    'append to a disabled section identifies the exclusion without enabling it',
+    () async {
+      editor().setText('sun, ocean');
+      await instance('section_add', {
+        'scope': 'main',
+        'sections': [
+          {'title': 'sea', 'offset': 5},
+        ],
+      });
+      final id = lane().document.sections.single.id;
+      await instance('section_update', {
+        'scope': 'main',
+        'section_id': id,
+        'enabled': false,
+      });
+      final result = await instance('instance_create', {
+        'scope': 'main',
+        'kind': 'temporary',
+        'instance': {'title': 'clouds', 'content': 'clouds'},
+      });
+      expect(result['lanes']['main']['disabled_section_ids'], [id]);
+      expect(result['lanes']['main']['projection'], 'sun');
+      expect(lane().document.sections.single.enabled, isFalse);
+    },
+  );
+
+  test('block creation rejects incompatible generation settings', () async {
+    await expectLater(
+      create({
+        'title': 'wrong size',
+        'content': 'sky',
+        'generationSettings': {'width': 2048, 'height': 2048},
+      }),
+      throwsA(toolError('invalid_changes')),
+    );
+    expect((await repository.load()).blocks, isEmpty);
+  });
+
+  test(
+    'sections use fresh snapshots, preserve markers and persist in one undo step',
+    () async {
+      await Hive.openBox<String>(PillWorkspaceStorage.boxName);
+      final marker =
+          (await instance('instance_create', {
+                'kind': 'temporary',
+                'instance': {'title': 'sky', 'content': 'blue sky'},
+              }))['marker']
+              as String;
+      editor().setText('solo, sea, $marker');
+      final original = lane();
+      final stale = draft().acknowledgementVersion;
+      final backups = backupCount();
+      final result = await instance('section_add', {
+        'scope': 'main',
+        'sections': [
+          {'title': 'person', 'offset': 0},
+          {
+            'title': 'view',
+            'anchor': {'mode': 'before', 'text': 'sea'},
+          },
+        ],
+      });
+      expect(backupCount(), backups + 1);
+      expect(lane().projection, original.projection);
+      final split = lane().document;
+      expect(split.sections.map((s) => s.title), ['person', 'view']);
+      expect(
+        (result['lanes'] as Map)['main']['document']['sections'],
+        hasLength(2),
+      );
+      expect(draft().acknowledgementVersion, isNot(stale));
+      expect(PillWorkspaceStorage().tryLoadSync('main'), split);
+      editor().undo();
+      expect(lane().document, original.document);
+      editor().redo();
+      final id = split.sections.last.id;
+      await expectLater(
+        instance('section_remove', {
+          'section_id': id,
+          'expected_draft_version': stale,
+        }),
+        throwsA(toolError('draft_conflict')),
+      );
+      await expectLater(
+        instance('section_update', {
+          'section_id': id,
+          'text': 'discard marker',
+        }),
+        throwsA(toolError('invalid_arguments')),
+      );
+      await expectLater(
+        instance('section_add', {
+          'sections': [
+            {'offset': 2, 'title': 'x'},
+            {'offset': 900, 'title': 'bad'},
+          ],
+        }),
+        throwsA(toolError('invalid_offset')),
+      );
+      expect(backupCount(), backups + 1);
+      expect(lane().document, split);
+      await instance('section_update', {
+        'section_id': id,
+        'title': 'background',
+        'text': 'trees, $marker',
+      });
+      expect(lane().projection, 'solo, trees, blue sky');
+      expect(lane().document.instances, original.document.instances);
+      await instance('section_update', {'section_id': id, 'enabled': false});
+      expect(lane().projection, 'solo');
+      expect(container.read(generationParamsNotifierProvider).prompt, 'solo');
+      await instance('section_update', {
+        'section_id': id,
+        'enabled': true,
+        'position': 0,
+      });
+      expect(lane().projection, 'trees, blue sky, solo');
+      await instance('section_remove', {'section_id': id});
+      expect(lane().projection, 'trees, blue sky, solo');
+      expect(lane().document.sections.single.title, 'person');
+    },
+  );
+
+  test(
+    'sections in negative survive equivalent updates and reject plain overwrite',
+    () async {
+      editor('negative').setText('bad, lowres');
+      await instance('section_add', {
+        'scope': 'negative',
+        'sections': [
+          {'title': 'defects', 'offset': 0},
+        ],
+      });
+      final before = lane('negative').document;
+      expect(before.sections.single.title, 'defects');
+      await expectLater(
+        run('prompt_update', {
+          'changes': {'negative_prompt': 'different'},
+          'expected': draft().fieldVersions,
+        }),
+        throwsA(toolError('pill_conflict')),
+      );
+      await run('prompt_update', {
+        'changes': {'negative_prompt': 'bad, lowres'},
+        'expected': draft().fieldVersions,
+      });
+      expect(lane('negative').document, before);
+      expect(lane().document.sections, isEmpty);
+      await instance('section_update', {
+        'scope': 'negative',
+        'section_id': before.sections.first.id,
+        'enabled': false,
+      });
+      expect(draft().fields['negative_prompt'], '');
+      expect(lane('negative').document.text, before.text);
+    },
+  );
+
   test(
     'replace only hand-written text by anchor, without changing instances',
     () async {

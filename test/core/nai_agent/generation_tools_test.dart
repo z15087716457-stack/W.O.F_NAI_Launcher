@@ -467,6 +467,28 @@ void main() {
   );
 
   group('trusted prompt-set card click', () {
+    for (final field in ['price', 'account', 'endpoint', 'draft']) {
+      test(
+        'refuses a stale $field before backing up the card request',
+        () async {
+          input = generationInput(batchSize: 1);
+          completion.complete({'status': 'completed'});
+          await expectLater(
+            tools.requestUserGeneration(
+              NaiAgentCancellation(),
+              expected: (
+                estimate: field == 'price' ? 0 : input.estimate,
+                accountId: field == 'account' ? 'another' : input.accountId,
+                endpoint: field == 'endpoint' ? 'another' : input.endpoint,
+                draftVersion: field == 'draft' ? 'another' : input.draftVersion,
+              ),
+            ),
+            throwsA(error('quote_changed')),
+          );
+          expect([approvals, backups, starts], [0, 0, 0]);
+        },
+      );
+    }
     for (final cost in [0, 12]) {
       test('authorizes one image at $cost Anlas without approve', () async {
         input = generationInput(batchSize: 1, estimate: cost);

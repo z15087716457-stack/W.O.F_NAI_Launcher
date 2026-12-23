@@ -9,19 +9,42 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../utils/app_support_directory.dart';
 import '../utils/tag_normalizer.dart';
 
-final tagSemanticsStoreProvider = Provider<TagSemanticsStore>((ref) {
-  final store = TagSemanticsStore();
-  ref.onDispose(() => unawaited(store.close()));
-  return store;
-});
+final Provider<TagSemanticsStore> tagSemanticsStoreProvider =
+    Provider<TagSemanticsStore>((ref) {
+      final store = TagSemanticsStore(
+        onNamesChanged: () => ref.invalidate(supplementalTagNamesProvider),
+      );
+      ref.onDispose(() => unawaited(store.close()));
+      return store;
+    });
+
+final supplementalTagNamesProvider = FutureProvider<Map<String, String>>(
+  (ref) => ref.watch(tagSemanticsStoreProvider).shortNames(),
+);
 
 /// Durable reference data, deliberately outside the disposable translation cache.
 /// Only field-level supplements are stored; bundled profiles stay read-only.
 class TagSemanticsStore {
-  TagSemanticsStore({Future<String> Function()? databasePath})
-    : databasePath = databasePath ?? defaultPath;
+  TagSemanticsStore({
+    Future<String> Function()? databasePath,
+    this.onNamesChanged,
+  }) : databasePath = databasePath ?? defaultPath;
 
+  final void Function()? onNamesChanged;
   final Future<String> Function() databasePath;
+
+  Future<Map<String, String>> shortNames() async {
+    final rows = await (await _open()).query(
+      'tag_semantics',
+      columns: ['tag', 'core_zh'],
+      where: "core_zh <> ''",
+    );
+    return {
+      for (final row in rows)
+        row['tag'] as String: (row['core_zh'] as String).trim(),
+    };
+  }
+
   Database? _db;
   Future<Database>? _opening;
 
@@ -212,6 +235,7 @@ class TagSemanticsStore {
         'updated_at': DateTime.now().toUtc().millisecondsSinceEpoch,
       });
     });
+    if (coreZh.isNotEmpty) onNamesChanged?.call();
   }
 
   Future<bool> attempted(String tag, String wikiHash, int promptVersion) async {
@@ -309,6 +333,7 @@ class TagSemanticsStore {
         });
       }
     });
+    onNamesChanged?.call();
   }
 
   Future<void> close() async {

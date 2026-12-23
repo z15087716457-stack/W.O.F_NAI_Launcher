@@ -146,9 +146,15 @@ export const domainTools = [
     }),
   },
   { name: 'block_manage',
-    description: 'Edit draft blocks with expected_draft_version. Use main, negative or char:<id>:pos/neg. insert also needs id and expected_version, instance_promote needs expected_library_version. Target repeated markers by zero-based occurrence. text_replace needs scope, anchor and text (empty deletes), within plain text only. Translation generates source.',
+    description: 'Edit draft blocks with expected_draft_version. Main/negative: section_add uses ordered sections [{title,offset or anchor}]. section_update uses section_id and title, enabled, position or text retaining markers. section_remove keeps text. Use main, negative or char:<id>:pos/neg. insert also needs id and expected_version, instance_promote needs expected_library_version. Target repeated markers by zero-based occurrence. text_replace needs scope, anchor and text (empty deletes), within plain text only. Translation generates source.',
     parameters: Type.Object({
-      action: E(['insert', 'instance_create', 'instance_convert', 'instance_update', 'instance_unwrap', 'instance_delete', 'instance_promote', 'text_replace']),
+      action: E(['insert', 'instance_create', 'instance_convert', 'instance_update', 'instance_unwrap', 'instance_delete', 'instance_promote', 'text_replace', 'section_add', 'section_update', 'section_remove']),
+      sections: Type.Optional(Type.Array(Type.Object({
+        title: Type.String({minLength:1,maxLength:40}), offset:Type.Optional(Type.Integer({minimum:0})),
+        anchor:Type.Optional(blockAnchor),
+      }, {additionalProperties:false}), {minItems:1,maxItems:64})),
+      section_id: Type.Optional(Type.String()), title: Type.Optional(Type.String({minLength:1,maxLength:40})),
+      enabled: Type.Optional(Type.Boolean()), position: Type.Optional(Type.Integer({minimum:0})),
       id: Type.Optional(Type.String()), expected_version: Type.Optional(Type.String()),
       expected_library_version: Type.Optional(Type.String()), expected_draft_version: Type.Optional(Type.String()),
       scope: Type.Optional(Type.String()), marker: Type.Optional(Type.String()),

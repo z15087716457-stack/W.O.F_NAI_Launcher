@@ -5,11 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/model_spec.dart';
 import '../../../core/nai_agent/agent_tool.dart';
-import '../../../core/krita/bridge_draft_guard.dart';
+import '../../../core/nai_agent/generation_validation.dart';
 import '../../../data/models/character/character_prompt.dart';
-import '../../../data/models/image/image_params.dart' hide CharacterPrompt;
 import '../../providers/character_prompt_provider.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/nai_agent/prompt_set_tools.dart';
@@ -43,20 +43,41 @@ class AgentPromptSetActions {
   final Ref ref;
 
   int estimateCard(Map<String, dynamic> settings) {
-    final current = ref.read(generationRequestParamsProvider);
-    // These are the card fields used by the native single-image quote.
-    final effective = current
-        .copyWith(
-          model: settings['model'] ?? current.model,
-          width: settings['width'] ?? current.width,
-          height: settings['height'] ?? current.height,
-          steps: settings['steps'] ?? current.steps,
-          smea: settings['smea'] ?? current.smea,
-          smeaDyn: settings['smea_dyn'] ?? current.smeaDyn,
-          smeaAuto: settings['smea_auto'] ?? current.smeaAuto,
-          nSamples: 1,
-        )
-        .constrainedForModel;
+    // Start from stored Full settings. Turbo's fixed 14 steps belong to the
+    // request, never to the draft inherited by a card that changes models.
+    final current = ref.read(generationParamsNotifierProvider);
+    final model = settings['model'] as String? ?? current.model;
+    final samplers = Samplers.samplersForModel(
+      ImageModels.baseModelForTurboModel(model) ?? model,
+    );
+    final draft = current.copyWith(
+      model: model,
+      sampler:
+          settings['sampler'] ??
+          (samplers.contains(current.sampler)
+              ? current.sampler
+              : Samplers.kEulerAncestral),
+      scale: (settings['cfg_scale'] as num?)?.toDouble() ?? current.scale,
+      cfgRescale:
+          (settings['cfg_rescale'] as num?)?.toDouble() ?? current.cfgRescale,
+      noiseSchedule: settings['noise_schedule'] ?? current.noiseSchedule,
+      ucPreset: settings['uc_preset'] ?? current.ucPreset,
+      width: settings['width'] ?? current.width,
+      height: settings['height'] ?? current.height,
+      steps: settings['steps'] ?? current.steps,
+      smea: settings['smea'] ?? current.smea,
+      smeaDyn: settings['smea_dyn'] ?? current.smeaDyn,
+      smeaAuto: settings['smea_auto'] ?? current.smeaAuto,
+      nSamples: 1,
+    );
+    final effective = projectGenerationRequest(
+      ref
+          .read(imageWorkflowControllerProvider.notifier)
+          .paramsForGeneration(draft),
+      ref.read(imageWorkflowControllerProvider),
+      enabled: ref.read(generationImg2ImgEnabledProvider),
+    );
+    validateAgentRequest(effective);
     return readBridgeBilling(ref, effective)['estimated_anlas'] as int;
   }
 
@@ -194,7 +215,7 @@ class AgentPromptSetActions {
         }
       }
     }
-    validateBridgePatch(patch);
+    validateAgentPatch(patch, current: before.fields);
     final ok = await guardedAgentUndo(
       expected: before.acknowledgementVersion,
       version: () {
@@ -333,8 +354,11 @@ final agentPromptSetBusyProvider = StateProvider<Map<String, String>>(
 /// Separate binding for idle UI actions, still owned by the current chat.
 /// Approval has no dependency on a running Pi turn, and stays alive across
 /// sidebar/route rebuilds so in-flight card generations finish and persist.
-final agentPromptSetGenerationProvider = Provider
-    .family<NaiAgentGenerationTools, (String, String, String)>((ref, key) {
+final agentPromptSetGenerationProvider =
+    Provider.family<NaiAgentGenerationTools, (String, String, String)>((
+      ref,
+      key,
+    ) {
       var alive = true;
       ref.onDispose(() => alive = false);
       return bindNaiAgentGeneration(

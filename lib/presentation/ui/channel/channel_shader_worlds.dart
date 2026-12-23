@@ -16,6 +16,7 @@ import 'channel_oneill.dart';
 import 'channel_palette.dart';
 import 'channel_searail.dart';
 
+part 'channel_after_the_ebb.dart';
 part 'channel_eighth_afternoon.dart';
 part 'channel_lantern.dart';
 part 'channel_sleeping_harbor.dart';
@@ -194,6 +195,19 @@ class ChannelShaderWorldSpec {
       pulseSpeed: 0.0,
       heroTime: 0.0,
       followsCanvasScroll: false,
+    ),
+    ChannelTheme.afterTheEbb: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/after_the_ebb.frag',
+      atlas: 'assets/channel_worlds/after_the_ebb.webp',
+      framesCanvas: true,
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualView,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
     ),
     ChannelTheme.eighthAfternoon: ChannelShaderWorldSpec(
       asset: 'shaders/channel/eighth_afternoon.frag',
@@ -853,6 +867,10 @@ class ChannelShaderEngine extends ChangeNotifier {
           ChannelHangingCity.paintRain,
         ),
         ChannelTheme.brutalistDam => (ChannelDam.lens, ChannelDam.paintTraffic),
+        ChannelTheme.afterTheEbb => (
+          _AfterTheEbb.lens,
+          _AfterTheEbb.paint,
+        ),
         ChannelTheme.eighthAfternoon => (
           _EighthAfternoon.lens,
           _EighthAfternoon.paint,

@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import '../constants/api_constants.dart';
 import '../krita/bridge_draft_guard.dart';
 import 'agent_tool.dart';
+import 'generation_validation.dart';
 import 'prompt_set_icons.dart';
 
 String mergeAgentPrompt(String shared, String item) => [shared, item]
@@ -472,6 +473,22 @@ class NaiAgentPromptSets {
               ))
             i,
     ];
+    // Keep older sets readable. Only new or edited cards need to satisfy the
+    // current request limits, and partial sizes are rechecked at import.
+    for (final index
+        in old == null ? List.generate(items.length, (i) => i) : changed) {
+      final settings = items[index]['generation'];
+      if (settings is! Map) continue;
+      try {
+        validateAgentPatch(Map<String, dynamic>.from(settings));
+      } on NaiAgentToolError catch (error) {
+        throw NaiAgentToolError(
+          'invalid_prompt_set',
+          error.message,
+          error.details,
+        );
+      }
+    }
     String id;
     if (old != null) {
       id = old['set_id'] as String;

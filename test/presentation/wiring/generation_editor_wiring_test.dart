@@ -1,4 +1,18 @@
+import 'package:nai_launcher/presentation/widgets/prompt/unified/inline_prompt_readings.dart';
+import 'package:nai_launcher/core/tag_expansion/prompt_tag_dictionary.dart';
+import 'package:nai_launcher/core/tag_expansion/tag_semantics_store.dart';
+import 'package:nai_launcher/core/wiki/visible_tag_translation_cache.dart';
+import 'package:nai_launcher/presentation/providers/prompt_auto_translation_provider.dart';
 import '../../helpers/empty_tag_expansion.dart';
+import '../../helpers/uiux_frontend_capture.dart';
+import '../../helpers/generation_drop_platform.dart';
+import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
+import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
+import 'package:nai_launcher/core/services/prompt_token_counter_service.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/prompt_section_agent.dart';
+import 'package:nai_launcher/presentation/providers/prompt_token_counter_provider.dart';
+import 'package:nai_launcher/presentation/ui/kit/ui_inputs.dart';
+import 'package:dart_sentencepiece_tokenizer/dart_sentencepiece_tokenizer.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -32,6 +46,8 @@ import '../providers/krita/agent_bridge_draft_test.dart'
     show MemoryCharacters, MemoryDraftSettings, EmptyBlocks, IdleGeneration;
 import '../../helpers/studio_capture_fonts.dart';
 
+part 'generation_section_cases.dart';
+
 class _EditorGeneration extends IdleGeneration {
   void start() =>
       state = const ImageGenerationState(status: GenerationStatus.generating);
@@ -44,7 +60,14 @@ void main() {
   late StreamController<int> epochs;
   final boundary = GlobalKey();
   setUpAll(loadStudioCaptureFonts);
+  late Map<String, String> localNames;
+  setUpAll(() async {
+    localNames = await PromptTagDictionary.loadBundled(
+      File('assets/databases/tag_semantics.db').absolute.path,
+    );
+  });
   setUp(() async {
+    prepareGenerationDropTestPlatform();
     SharedPreferences.setMockInitialValues({});
     directory = await Directory.systemTemp.createTemp('generation-editor-');
     Hive.init(directory.path);
@@ -53,10 +76,19 @@ void main() {
     container = ProviderContainer(
       overrides: [
         emptyTagExpansionOverride,
+        bundledPromptTagNamesProvider.overrideWith((_) async => localNames),
+        supplementalTagNamesProvider.overrideWith((_) async => const {}),
+        savedTagNamesProvider.overrideWith((_, __) async => const {}),
+        promptTokenCounterServiceProvider.overrideWith(
+          (_) async => _sectionService,
+        ),
+        promptSectionAgentProvider.overrideWithValue(
+          (plan, stop) => _sectionAnswer(plan, stop),
+        ),
         imageGenerationNotifierProvider.overrideWith(_EditorGeneration.new),
         localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
         characterPromptRepositoryProvider.overrideWithValue(MemoryCharacters()),
-        promptBlockLibraryNotifierProvider.overrideWith(EmptyBlocks.new),
+        promptBlockLibraryNotifierProvider.overrideWith(_EditorBlocks.new),
         tipDeckProvider.overrideWithValue(TipDeck(seed: 19)),
         tipEpochProvider.overrideWith((ref) async* {
           yield 0;
@@ -89,6 +121,7 @@ void main() {
     double scale = 1,
     Locale locale = const Locale('zh'),
     bool dark = false,
+    GenPromptData? promptData,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1600, 1100);
@@ -98,7 +131,9 @@ void main() {
         container: container,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: dark ? GeistTheme.dark : GeistTheme.light,
+          theme: (dark ? GeistTheme.dark : GeistTheme.light).copyWith(
+            platform: promptData == null ? null : TargetPlatform.windows,
+          ),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               disableAnimations: true,
@@ -118,7 +153,7 @@ void main() {
                       child: SizedBox(
                         width: width - 24,
                         child: GenHost(
-                          data: GenFixture.empty(),
+                          data: GenFixture.empty().copyWith(prompt: promptData),
                           actions: GenActions.logging((_) {}),
                           slots: GenSlots(
                             editor: (_, value) => GenerationEditorWiring(
@@ -162,6 +197,58 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  for (final dark in [true, false]) {
+    testWidgets('offline exact readings on real editor and sections dark=$dark', (
+      tester,
+    ) async {
+      const source =
+          '1girl, solo, long hair, 1.2::blue eyes::, white dress, straw hat, red ribbon, looking back, beach, ocean, seagull, ship, a very distant lighthouse, sunset, golden hour, backlighting';
+      final doc = const PillDocument(
+        text: source,
+        instances: {},
+      ).addSection(0, '人物设定').addSection(source.indexOf('beach'), '场景与光线');
+      final lane = container.read(pillWorkspaceNotifierProvider.notifier);
+      lane.restoreDocument(doc);
+      final service = PromptTokenCounterService(encoder: _encoder);
+      final used = await service.countTokensForTexts([source]);
+      await pump(
+        tester,
+        const GenEditorTarget.base(),
+        promptOnly: true,
+        dark: dark,
+        width: dark ? 514 : 375,
+        promptData: GenPromptData(
+          positiveTokens: GenTokens(used, 512),
+          translate: const GenTranslate(
+            mode: PromptTranslationMode.inline,
+            showing: true,
+          ),
+          tools: const GenPromptTools(translatePinned: true),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('碧眼'), findsOneWidget);
+      expect(find.text('海鸥'), findsOneWidget);
+      expect(find.text('待更新'), findsNothing);
+      expect(container.read(pillWorkspaceNotifierProvider).document, doc);
+      expect(container.read(generationParamsNotifierProvider).prompt, source);
+      await captureUiuxRegion(
+        tester,
+        find.byKey(boundary),
+        dark ? 'readings-dark' : 'readings-light',
+        tester.getRect(find.byKey(const Key('gen-prompt'))),
+      );
+      lane.setFolded(doc.sections.first.id, true);
+      await tester.pumpAndSettle();
+      expect(find.text('碧眼'), findsNothing);
+      expect(find.text('海鸥'), findsOneWidget);
+      expect(container.read(pillWorkspaceNotifierProvider).projection, source);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  _sectionCases(() => container, boundary, pump);
 
   Finder mainEditor() => find.byWidgetPredicate(
     (widget) =>

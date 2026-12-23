@@ -104,6 +104,79 @@ void main() {
     await Hive.close();
     await root.delete(recursive: true);
   });
+  for (final stop in [true, false]) {
+    test(
+      'completed slots survive stop=$stop while an unfinished preview stays unsavable',
+      () async {
+        final service = container.read(naiAgentStudioFactoryProvider)(
+          root,
+          root,
+          true,
+          owner: const NaiAgentConversationOwner('workspace', 'chat'),
+        );
+        final stream = StreamController<ImageStreamChunk>();
+        final started = Completer<void>();
+        when(() => api.generateImageStream(any())).thenAnswer((call) {
+          requests.add(call.positionalArguments.single as ImageParams);
+          started.complete();
+          return stream.stream;
+        });
+        final q = (await service.execute('generation_prepare', {
+          'requests': 1,
+          'images_per_request': 3,
+        }, NaiAgentCancellation()))['details']['quote'];
+        final run = service.execute('generation_run', {
+          'quote_id': q['quote_id'],
+        }, NaiAgentCancellation());
+        final broker = container.read(naiAgentGenerationApprovalsProvider);
+        broker.decide(broker.forChat('chat').single.id, generate: true);
+        await started.future.timeout(const Duration(seconds: 3));
+
+        stream.add(
+          ImageStreamChunk.progress(
+            progress: 0.5,
+            sampleIndex: 1,
+            currentStep: 14,
+            totalSteps: 28,
+            previewImage: bytes,
+          ),
+        );
+        stream.add(ImageStreamChunk.complete(bytes, sampleIndex: 2));
+        stream.add(ImageStreamChunk.complete(bytes, sampleIndex: 0));
+        await Future<void>.delayed(Duration.zero);
+        final before = container.read(imageGenerationNotifierProvider);
+        expect(before.streamPreviewSlots.map((slot) => slot.progress), [
+          1.0,
+          .5,
+          1.0,
+        ]);
+        if (stop) {
+          final cancel = await service.execute(
+            'generation_cancel',
+            {},
+            NaiAgentCancellation(),
+          );
+          expect(cancel['details']['status'], 'cancelling');
+        }
+        await stream.close();
+        final result = (await run)['details'];
+        final state = container.read(imageGenerationNotifierProvider);
+        expect(result['status'], stop ? 'cancelled' : 'error');
+        expect(result['outcome'], 'partial');
+        expect(state.currentImages.map((i) => i.batchIndex), [0, 2]);
+        expect(state.currentImages.every((i) => i.canSave), isTrue);
+        expect(
+          (result['images'] as List).map((e) => e['image_id']),
+          state.currentImages.map((i) => i.id),
+        );
+        expect(state.history.where((i) => i.canSave), hasLength(2));
+        expect(state.history.singleWhere((i) => !i.canSave).batchIndex, 1);
+        expect(requests, hasLength(1));
+        expect(requests.single.nSamples, 3);
+      },
+    );
+  }
+
   test(
     'visible authorization runs the actual native batch/preset/history pipeline with synthetic stream bytes',
     () async {

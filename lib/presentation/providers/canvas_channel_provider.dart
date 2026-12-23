@@ -104,13 +104,15 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
                   t == ChannelTheme.tideBells ||
                   t == ChannelTheme.sleepingHarbor ||
                   t == ChannelTheme.eighthAfternoon ||
+                  t == ChannelTheme.afterTheEbb ||
                   parsedPool.contains(t),
             )) {
           parsedPool.addAll(ChannelSettings.allThemes);
-        } else if (ver < 10 &&
+        } else if (ver < 11 &&
             ChannelSettings.allThemes.every(
               (t) =>
-                  t == ChannelTheme.eighthAfternoon ||
+                  t == ChannelTheme.afterTheEbb ||
+                  (ver < 10 && t == ChannelTheme.eighthAfternoon) ||
                   (ver < 9 && t == ChannelTheme.sleepingHarbor) ||
                   (ver < 8 && t == ChannelTheme.tideBells) ||
                   (ver < 7 && t == ChannelTheme.whiteFoundry) ||
@@ -251,7 +253,7 @@ const _retiredThemes = {
 };
 
 const _randomDefaultVersion = 5;
-const _version = 10;
+const _version = 11;
 
 ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'level0' => ChannelTheme.level0,
@@ -266,6 +268,7 @@ ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'tidalAtrium' || 'tidal_atrium' => ChannelTheme.tidalAtrium,
   'hangingCity' || 'hanging_city' => ChannelTheme.hangingCity,
   'districtZero' || 'district_zero' => ChannelTheme.districtZero,
+  'afterTheEbb' || 'after_the_ebb' => ChannelTheme.afterTheEbb,
   'eighthAfternoon' || 'eighth_afternoon' => ChannelTheme.eighthAfternoon,
   'sleepingHarbor' || 'sleeping_harbor' => ChannelTheme.sleepingHarbor,
   'tideBells' || 'tide_bells' => ChannelTheme.tideBells,

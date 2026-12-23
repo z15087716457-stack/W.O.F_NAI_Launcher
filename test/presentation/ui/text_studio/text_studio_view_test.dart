@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/text_studio/text_studio_models.dart';
+import 'package:nai_launcher/data/models/text_studio/text_narrative_stage_parser.dart';
+import 'package:nai_launcher/presentation/ui/text_studio/stage_player.dart';
 import 'package:nai_launcher/data/models/writing_studio/writing_studio_models.dart';
 import 'package:nai_launcher/data/services/text_studio_storage_service.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
@@ -31,6 +33,9 @@ void main() {
   setUpAll(loadStudioCaptureFonts);
 
   TextStudioActions noopActions({
+    void Function(String, StagePlace)? bookmark,
+    void Function(String, TextStageAudioOp, {required bool isReplay})? audioCue,
+    void Function(String, List<TextSoundAmbLayer>, TextSoundBgmState?)? mix,
     StoryWorldlineActions? worldline,
     StoryAttachmentActions? attachments,
     void Function(String, String)? onToggleStoryMountedPersona,
@@ -94,6 +99,9 @@ void main() {
     VoidCallback? onSwitchToWritingPi,
   }) => TextStudioActions(
     worldline: worldline,
+    onStageBookmark: bookmark,
+    onStageAudioCue: audioCue,
+    onStageMix: mix,
     onOpenWorkshop: () {},
     onOpenGames: () {},
     attachments: attachments,
@@ -162,6 +170,878 @@ void main() {
     onMoveStoryToFolder: onMoveStoryToFolder,
     onToggleStoryLoreGroup: onToggleStoryLoreGroup,
     onSwitchToWritingPi: onSwitchToWritingPi,
+  );
+
+  group('Stage navigation', () {
+    final now = DateTime(2026);
+    TextStoryBlock beat(String id, TextBlockSource source, String line) =>
+        TextStoryBlock(
+          id: id,
+          source: source,
+          branches: [line],
+          createdAt: now,
+        );
+    final start = beat('deck', TextBlockSource.prompt, '<bgm id="wind"/>风又起了。');
+    final mine = beat('player', TextBlockSource.doAction, '把信交给她。推开舱门。');
+    final reply = beat(
+      'salon',
+      TextBlockSource.ai,
+      '<bgm id="keys"/><sfx id="bell"/><say name="艾莉西亚">欢迎回来。</say>'
+          '<bgm id="nocturne"/><sfx id="knock"/>琴声停了。',
+    );
+    final cue = beat(
+      'lights',
+      TextBlockSource.prompt,
+      '<bgm id="wind"/><sfx id="bell"/>',
+    );
+    const model = TextModelOption(
+      modelId: 'test',
+      displayName: 'Pi',
+      badge: '',
+      subtitle: '',
+      isOfficialNai: false,
+    );
+    const choose = TextAdventureSuggestion(
+      curated: true,
+      mode: TextComposerMode.doAction,
+      text: '翻开琴谱',
+    );
+    late TextReadingPrefs prefs;
+    late TextStory story;
+    int mount = 0;
+    final sent = <String>[], sounds = <String>[], music = <String?>[];
+    Finder key(String s) => find.byKey(Key(s));
+    StageCaption line(WidgetTester t) =>
+        t.widget<StageCaption>(find.byType(StageCaption));
+    setUp(() {
+      sent.clear();
+      sounds.clear();
+      music.clear();
+      story = TextStudioStorageService.buildDefaultStarterStories().first
+          .copyWith(
+            id: 'stage-nav',
+            mode: TextStoryMode.adventure,
+            engine: TextStoryEngine.thirdParty,
+            blocks: [start],
+            suggestions: const [choose],
+          );
+      prefs = const TextReadingPrefs(
+        stageForNew: true,
+        textRevealSpeed: TextRevealSpeed.instant,
+      ).newSession(story);
+    });
+    Future<void> draw(
+      WidgetTester t,
+      List<TextStoryBlock> blocks, {
+      bool busy = false,
+      bool reopen = false,
+      String? error,
+    }) async {
+      if (reopen) {
+        mount++;
+        prefs = TextReadingPrefs.fromJson(prefs.toJson());
+      }
+      story = story.copyWith(blocks: blocks);
+      await t.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(AppStyle.geist, Brightness.dark),
+          home: Scaffold(
+            body: TextStudioView(
+              key: ValueKey(mount),
+              data: TextStudioViewData(
+                workbenchScope: TextStudioWorkbenchScope.adventureOnly,
+                subPage: NavTextPage.stories,
+                activeStory: story,
+                stories: [story],
+                lorebooks: const [],
+                availableModels: const [model],
+                activeModel: model,
+                contextAssembly: null,
+                readingPrefs: prefs,
+                composerMode: TextComposerMode.doAction,
+                scenarios: const [],
+                generating: busy,
+                generationError: error,
+              ),
+              actions: noopActions(
+                bookmark: (id, value) => prefs = prefs.withPlace(id, value),
+                onSubmit: sent.add,
+                onSendSceneAction: (text, mode) => sent.add(text),
+                audioCue: (_, op, {required isReplay}) {
+                  if (op is TextStageSfxOp) sounds.add(op.id);
+                },
+                mix: (_, layers, track) => music.add(track?.id),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pump();
+      expect(t.takeException(), isNull);
+    }
+
+    Future<void> tap(WidgetTester t, String k) async {
+      await t.tap(key(k));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 1000));
+    }
+
+    Future<void> done(WidgetTester t) async {
+      await t.pumpWidget(const SizedBox.shrink());
+      expect(sent, isEmpty);
+      expect(t.takeException(), isNull);
+    }
+
+    testWidgets(
+      'restore a player page after the host commits without leaking its scene',
+      (t) async {
+        await draw(t, [start]);
+        final route = [start, mine, reply];
+        await draw(t, route, busy: true);
+        expect(line(t).line.text, '把信交给她。');
+        await tap(t, 'stage-advance');
+        expect(line(t).line.text, '推开舱门。');
+        expect(prefs.place(story.id).block, start.id);
+        await draw(t, route);
+        await draw(t, route, reopen: true);
+        expect(line(t).line.text, '推开舱门。');
+        expect(line(t).line.name, '你');
+        expect(music.last, 'wind');
+        expect(sounds, isEmpty);
+        await tap(t, 'stage-advance');
+        expect(line(t).line.text, '欢迎回来。');
+        expect(sounds, ['bell_chime']);
+        await draw(t, route, reopen: true);
+        expect(line(t).line.text, '欢迎回来。');
+        expect(sounds, ['bell_chime']);
+        await done(t);
+      },
+    );
+    testWidgets(
+      'skip from player lands on choices without triggering the reply',
+      (t) async {
+        await draw(t, [start]);
+        await draw(t, [start, mine, reply]);
+        expect(line(t).line.text, '把信交给她。');
+        await tap(t, 'stage-skip');
+        expect(key('stage-choice-0').hitTestable(), findsOneWidget);
+        expect(key('text-studio-composer-input'), findsOneWidget);
+        expect(sounds, isEmpty);
+        expect(music.last, 'nocturne');
+        expect(prefs.place(story.id).player, isTrue);
+        await draw(t, [start, mine, reply], reopen: true);
+        expect(key('stage-choice-0').hitTestable(), findsOneWidget);
+        expect(sounds, isEmpty);
+        await done(t);
+      },
+    );
+    testWidgets('one skip survives streaming text and waits for the decision', (
+      t,
+    ) async {
+      await draw(t, [start]);
+      await draw(t, [
+        start,
+        mine,
+        reply.copyWith(branches: const ['']),
+      ], busy: true);
+      await tap(t, 'stage-skip');
+      await draw(t, [
+        start,
+        mine,
+        reply.copyWith(
+          branches: const ['<sfx id="bell"/><say name="艾莉西亚">欢迎回来。</say>'],
+        ),
+      ], busy: true);
+      expect(key('stage-choice-0'), findsNothing);
+      expect(key('text-studio-composer-input'), findsNothing);
+      expect(sounds, isEmpty);
+      await draw(t, [start, mine, reply], busy: true);
+      expect(key('stage-choice-0'), findsNothing);
+      await draw(t, [start, mine, reply]);
+      await t.pump(const Duration(seconds: 1));
+      expect(key('stage-choice-0').hitTestable(), findsOneWidget);
+      expect(sounds, isEmpty);
+      expect(music.last, 'nocturne');
+      await done(t);
+    });
+
+    testWidgets('reply edit or retry invalidates a saved player page', (
+      t,
+    ) async {
+      await draw(t, [start]);
+      await draw(t, [start, mine, reply]);
+      final saved = prefs;
+      expect(saved.place(story.id).block, mine.id);
+      final revision = reply.copyWith(branches: const ['换一条航线。']);
+      await draw(t, [start, mine, revision], reopen: true);
+      expect(line(t).line.text, '换一条航线。');
+      prefs = saved;
+      await draw(t, [
+        start,
+        mine,
+        reply.copyWith(
+          branches: [reply.activeText, reply.activeText],
+          branchIndex: 1,
+        ),
+      ], reopen: true);
+      expect(line(t).line.text, '欢迎回来。');
+      prefs = saved;
+      await draw(t, [
+        start,
+        mine.copyWith(branches: const ['被改写的行动。']),
+        reply,
+      ], reopen: true);
+      expect(line(t).line.text, '欢迎回来。');
+      await done(t);
+    });
+    testWidgets(
+      'skip while reading a partial host response consumes only this answer',
+      (t) async {
+        await draw(t, [start]);
+        final partial = reply.copyWith(
+          branches: const ['<say name="A">潮声。</say>'],
+        );
+        await draw(t, [start, partial], busy: true);
+        expect(line(t).line.text, '潮声。');
+        await tap(t, 'stage-skip');
+        await draw(t, [start, reply], busy: true);
+        expect(sounds, isEmpty);
+        await draw(t, [start, reply]);
+        await t.pump(const Duration(seconds: 1));
+        expect(key('stage-choice-0').hitTestable(), findsOneWidget);
+        expect(sounds, isEmpty);
+        expect(music.last, 'nocturne');
+        await done(t);
+      },
+    );
+    testWidgets(
+      'stop and rollback disarm a pending skip before the next action',
+      (t) async {
+        await draw(t, [start]);
+        await tap(t, 'stage-skip');
+        await draw(t, [
+          start,
+          mine,
+          reply.copyWith(branches: const ['']),
+        ], busy: true);
+        await tap(t, 'stage-skip');
+        await draw(t, [start]);
+        expect(key('stage-choice-0').hitTestable(), findsOneWidget);
+        await draw(t, [start, mine, reply]);
+        expect(line(t).line.text, '把信交给她。');
+        expect(sounds, isEmpty);
+        await done(t);
+      },
+    );
+    testWidgets('a failed skip never bypasses a rewritten response', (t) async {
+      await draw(t, [start]);
+      await draw(t, [start, mine, reply], busy: true);
+      await tap(t, 'stage-skip');
+      await draw(t, [start], error: 'Interrupted');
+      expect(key('stage-choice-0'), findsNothing);
+      await draw(t, [start, mine, reply], busy: true);
+      await draw(t, [start, mine, reply]);
+      expect(line(t).line.text, '把信交给她。');
+      expect(sounds, isEmpty);
+      await done(t);
+    });
+    testWidgets('review never enters an opening made only of cues', (t) async {
+      await draw(t, [cue, reply]);
+      expect(line(t).line.text, '欢迎回来。');
+      expect(key('stage-previous'), findsNothing);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await t.pump();
+      expect(line(t).line.text, '欢迎回来。');
+      await tap(t, 'stage-advance');
+      expect(line(t).line.text, '琴声停了。');
+      await done(t);
+    });
+    testWidgets(
+      'review crosses silent blocks and can return from a silent tail',
+      (t) async {
+        await draw(t, [start, cue, reply]);
+        await tap(t, 'stage-previous');
+        expect(line(t).line.text, '风又起了。');
+        expect(key('stage-previous'), findsNothing);
+        await tap(t, 'stage-resume');
+        expect(line(t).line.text, '欢迎回来。');
+        await draw(t, [start, reply, cue], reopen: true);
+        expect(key('stage-choice-0'), findsOneWidget);
+        await tap(t, 'stage-previous');
+        expect(line(t).line.text, '琴声停了。');
+        await tap(t, 'stage-resume');
+        expect(key('stage-choice-0').hitTestable(), findsOneWidget);
+        expect(music.last, 'wind');
+        expect(sounds, ['bell_chime']);
+        await done(t);
+      },
+    );
+  });
+
+  testWidgets(
+    'Gal stage full workbench: camera, sound, input and presentation roundtrip',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1160, 710);
+      addTearDown(t.view.reset);
+      for (final e in {
+        'Noto Serif SC': 'NotoSerifSC',
+        'Cormorant Garamond': 'CormorantGaramond',
+      }.entries) {
+        await (FontLoader(
+          e.key,
+        )..addFont(rootBundle.load('assets/fonts/${e.value}.ttf'))).load();
+      }
+      const model = TextModelOption(
+        modelId: 'test',
+        displayName: 'Pi',
+        badge: '',
+        subtitle: '',
+        isOfficialNai: false,
+      );
+      const locations = [
+        TextStageBackdropAsset(id: 'sea', name: '消失的海', fileName: 'outside'),
+        TextStageBackdropAsset(id: 'cabin', name: '一等舱', fileName: 'inside'),
+      ];
+      const cast = [
+        TextStageEntity(
+          id: 'a',
+          name: '艾莉西亚',
+          defaultSlot: TextStageSlot.rb,
+          variants: [TextStageSpriteVariant(id: 'calm', fileName: 'character')],
+        ),
+      ];
+      final now = DateTime(2026);
+      final b = TextStoryBlock(
+        id: 'opening',
+        source: TextBlockSource.prompt,
+        createdAt: now,
+        branches: const [
+          '<bg id="sea"/><bgm id="wind"/><say name="艾莉西亚" id="a" slot="rb">「你看那盏红色的航标。海都干了一百年了，它还在随潮起伏。」</say>'
+              '<sfx id="bell"/><say name="艾莉西亚" id="a">「听，船上又有人弹琴了。」</say>',
+        ],
+      );
+      var story = TextStudioStorageService.buildDefaultStarterStories().first
+          .copyWith(
+            id: 'demo',
+            title: '退潮之后',
+            mode: TextStoryMode.adventure,
+            engine: TextStoryEngine.thirdParty,
+            stageEntities: cast,
+            stageBackdrops: locations,
+            blocks: [b],
+            suggestions: const [
+              TextAdventureSuggestion(
+                mode: TextComposerMode.doAction,
+                text: '循着琴声登船',
+              ),
+              TextAdventureSuggestion(
+                mode: TextComposerMode.doAction,
+                text: '走近那盏红色航标',
+              ),
+              TextAdventureSuggestion(
+                mode: TextComposerMode.sayAction,
+                text: '问她在这里等谁',
+              ),
+            ],
+          );
+      final music = <String?>[], sfx = <String>[], sent = <String>[];
+      var prefs = const TextReadingPrefs(
+        stageForNew: true,
+        visualLivingMotion: false,
+        textRevealSpeed: TextRevealSpeed.instant,
+      ).newSession(story);
+      var mode = TextComposerMode.doAction;
+      late StateSetter paint;
+      const boundary = Key('gal-capture');
+      final images = <String, ImageProvider>{};
+      final folder = Platform.environment['STAGE_CAPTURE_ASSETS'];
+      if (folder != null) {
+        for (final scene in ['outside', 'inside', 'character']) {
+          images[scene] = MemoryImage(
+            File('$folder/$scene.png').readAsBytesSync(),
+          );
+        }
+      }
+      var busy = false;
+      var epoch = 0;
+      final app = RepaintBoundary(
+        key: boundary,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.getTheme(
+            AppStyle.geist,
+            Brightness.dark,
+          ).copyWith(platform: TargetPlatform.windows),
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, update) {
+                paint = update;
+                return TextStudioView(
+                  key: ValueKey(epoch),
+                  data: TextStudioViewData(
+                    workbenchScope: TextStudioWorkbenchScope.adventureOnly,
+                    subPage: NavTextPage.stories,
+                    activeStory: story,
+                    stories: [story],
+                    lorebooks: const [],
+                    availableModels: const [model],
+                    activeModel: model,
+                    contextAssembly: null,
+                    readingPrefs: prefs,
+                    composerMode: mode,
+                    scenarios: const [],
+                    generating: busy,
+                    visualImageResolver: (_, name) =>
+                        images[name] ??
+                        const AssetImage('assets/works/radio.png'),
+                  ),
+                  actions: noopActions(
+                    onUpdateReadingPrefs: (v) => update(() => prefs = v),
+                    onSetComposer: (v) => update(() => mode = v),
+                    onSubmit: (text) => sent.add(text),
+                    onSendSceneAction: (text, mode) =>
+                        sent.add('${mode.name}:$text'),
+                    bookmark: (id, place) =>
+                        update(() => prefs = prefs.withPlace(id, place)),
+                    mix: (_, layers, bgm) => music.add(bgm?.id),
+                    audioCue: (_, op, {required isReplay}) {
+                      if (op is TextStageSfxOp) sfx.add(op.id);
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      Finder k(String s) => find.byKey(Key(s));
+      StageIllustration scene() =>
+          t.widget<StageIllustration>(find.byType(StageIllustration));
+      Future<void> pump([int ms = 0]) async {
+        await t.pump();
+        await t.pump(Duration(milliseconds: ms));
+        await t.pump();
+        expect(t.takeException(), isNull);
+      }
+
+      Future<void> shot(String name) async {
+        if (folder == null) return;
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 190)),
+        );
+        await pump();
+        await captureUiuxRegion(
+          t,
+          find.byKey(boundary),
+          name,
+          Offset.zero & t.view.physicalSize,
+        );
+      }
+
+      Future<void> advance() async {
+        await t.tapAt(t.getCenter(k('stage-advance')));
+        await pump(410);
+      }
+
+      await t.pumpWidget(app);
+      await pump(800);
+      expect(scene().visual.bgId, 'sea');
+      expect(scene().visual.placements.single.slot, TextStageSlot.rb);
+      expect(music.last, 'wind');
+      expect(sfx, isEmpty);
+      expect(k('text-studio-composer-input'), findsNothing);
+      await shot('gal-read');
+      final pointer = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await pointer.addPointer();
+      final autoAt = t.getCenter(k('stage-auto'));
+      expect(k('stage-clean').hitTestable(), findsNothing);
+      await pointer.moveTo(autoAt);
+      await pump(180);
+      expect(k('stage-clean').hitTestable(), findsOneWidget);
+      expect(autoAt, t.getCenter(k('stage-auto')));
+      await shot('gal-tools');
+      await pointer.removePointer();
+      await pump(200);
+      StageCaption current() =>
+          t.widget<StageCaption>(find.byType(StageCaption));
+      final book = k('stage-log');
+      Future<void> openLog() async {
+        await t.sendEventToBinding(
+          PointerScrollEvent(
+            position: t.getCenter(k('stage-advance')),
+            scrollDelta: const Offset(0, -48),
+          ),
+        );
+        await pump(300);
+        expect(book, findsOneWidget);
+      }
+
+      await t.tap(k('stage-auto'));
+      await pump();
+      await openLog();
+      await pump(10000);
+      expect(find.textContaining('那盏红色的航标'), findsOneWidget);
+      expect(find.textContaining('又有人弹琴'), findsNothing);
+      expect(sfx, isEmpty);
+      await t.tap(k('stage-log-close'));
+      await pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await pump(10000);
+      expect(sfx, isEmpty);
+      await t.tapAt(
+        t.getCenter(k('stage-advance')),
+        buttons: kSecondaryMouseButton,
+      );
+      await pump(460);
+      expect(k('stage-restore'), findsOneWidget);
+      expect(find.byType(StageCaption), findsNothing);
+      expect(find.text('Aa'), findsNothing);
+      expect(find.text('消失的海'), findsNothing);
+      await shot('gal-clean');
+      await t.tap(k('stage-restore'));
+      await pump(250);
+      expect(find.byType(StageCaption), findsOneWidget);
+      expect(sfx, isEmpty);
+      await advance();
+      expect(sfx, ['bell_chime']);
+      expect(prefs.place('demo').offset, greaterThan(0));
+      paint(() => epoch++);
+      await pump(700);
+      expect(sfx, ['bell_chime']);
+      expect(
+        t.widget<StageCaption>(find.byType(StageCaption)).line.text,
+        contains('弹琴'),
+      );
+      await advance();
+      expect(k('stage-choice-1').hitTestable(), findsNothing);
+      expect(k('text-studio-composer-input').hitTestable(), findsNothing);
+      await t.sendKeyEvent(LogicalKeyboardKey.digit2);
+      expect(sent, isEmpty);
+      await shot('gal-switch');
+      await pump(650);
+      expect(k('stage-choice-1'), findsOneWidget);
+      expect(k('text-studio-composer-input'), findsOneWidget);
+      expect(k('text-studio-suggestions-header'), findsNothing);
+      await shot('gal-choice');
+      await t.tap(k('stage-previous'));
+      await pump(440);
+      expect(sfx, ['bell_chime']);
+      expect(k('stage-choice-1'), findsNothing);
+      await t.tap(k('stage-resume'));
+      await pump(980);
+      for (final width in [700.0, 392.0, 320.0]) {
+        t.view.physicalSize = Size(width, 635);
+        await pump(780);
+        expect(scene().visual.bgId, 'sea');
+        expect(scene().visual.placements.single.entityId, 'a');
+        expect(k('stage-choice-1'), findsOneWidget);
+        await shot('gal-${width.toInt()}');
+      }
+      t.view.physicalSize = const Size(1160, 710);
+      await pump(810);
+      final input = k('text-studio-composer-input');
+      paint(
+        () => story = story.copyWith(
+          pendingRollCheck: TextPendingRollCheck(
+            id: 'r1',
+            label: '听辨',
+            expr: '1d20',
+            dc: 10,
+            createdAt: now,
+          ),
+        ),
+      );
+      await pump(500);
+      expect(k('stage-choice-1'), findsNothing);
+      expect(find.textContaining('听辨'), findsWidgets);
+      await shot('gal-roll');
+      paint(() {
+        story = story.copyWith(clearPendingRollCheck: true);
+        prefs = prefs.copyWith(showSuggestions: false);
+      });
+      await pump();
+      expect(k('stage-choice-1'), findsNothing);
+      expect(input, findsOneWidget);
+      final original = story.suggestions;
+      paint(
+        () => story = story.copyWith(
+          suggestions: [
+            ...original,
+            const TextAdventureSuggestion(
+              mode: TextComposerMode.sayAction,
+              text: '「你在等谁？」',
+              curated: true,
+            ),
+          ],
+        ),
+      );
+      await pump();
+      expect(find.text('「你在等谁？」'), findsOneWidget);
+      expect(k('stage-choice-1'), findsNothing);
+      paint(() => prefs = prefs.copyWith(showSuggestions: true));
+      await pump();
+      expect(find.text('「你在等谁？」'), findsOneWidget);
+      expect(k('stage-choice-1'), findsNothing);
+      paint(() => story = story.copyWith(suggestions: original));
+      await pump();
+      await t.enterText(input, '把船票交给她');
+      await pump(320);
+      await pump(300);
+      expect(k('stage-choice-1').hitTestable(), findsNothing);
+      await shot('gal-edit');
+      for (final key in [
+        LogicalKeyboardKey.keyH,
+        LogicalKeyboardKey.keyL,
+        LogicalKeyboardKey.keyA,
+      ]) {
+        await t.sendKeyEvent(key);
+      }
+      await pump();
+      expect(book, findsNothing);
+      expect(k('stage-restore'), findsNothing);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await pump(340);
+      expect(k('stage-choice-1').hitTestable(), findsOneWidget);
+      await t.tap(find.text('Aa'));
+      await pump(400);
+      await t.tap(find.text('传统对话'));
+      await pump(450);
+      expect(find.byType(StagePlayer), findsNothing);
+      expect(t.widget<TextField>(input).controller!.text, '把船票交给她');
+      await t.tap(find.text('舞台演出'));
+      await pump(450);
+      await t.tapAt(const Offset(100, 300));
+      await pump(350);
+      expect(find.byType(StagePlayer), findsOneWidget);
+      expect(t.widget<TextField>(input).controller!.text, '把船票交给她');
+      await t.tap(k('stage-choice-2'));
+      await pump();
+      expect(sent, isEmpty);
+      expect(find.text('加入草稿'), findsOneWidget);
+      await t.tap(find.text('取消'));
+      await pump(350);
+      await t.enterText(input, '');
+      await pump(350);
+      await t.tap(k('stage-choice-1'));
+      await t.tap(k('stage-choice-1'));
+      await pump(350);
+      expect(sent, ['doAction:走近那盏红色航标']);
+      final reply = TextStoryBlock(
+        id: 'reply',
+        source: TextBlockSource.ai,
+        createdAt: now,
+        branches: const [
+          '<bg id="cabin"/><bgm id="nocturne"/><say name="艾莉西亚" id="a" slot="lb" flip="true">还差最后一个音。</say>',
+        ],
+      );
+      paint(() {
+        busy = true;
+        story = story.copyWith(
+          blocks: [
+            b,
+            reply.copyWith(
+              branches: ['<bg id="cabin"/><say name="艾莉西亚">还差最后一个'],
+            ),
+          ],
+        );
+      });
+      await pump(260);
+      expect(k('stage-choice-0'), findsNothing);
+      expect(
+        scene().visual.bgId,
+        'sea',
+        reason: 'an incomplete stream must not replace the previous scene',
+      );
+      paint(() {
+        story = story.copyWith(blocks: [b, reply]);
+        busy = false;
+      });
+      await pump(950);
+      expect(scene().visual.bgId, 'cabin');
+      expect(music.last, 'nocturne');
+      await shot('gal-cabin');
+      await advance();
+      await pump(900);
+      await t.enterText(input, '把失落的琴谱放在琴架上');
+      await pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await pump();
+      expect(sent.last, '把失落的琴谱放在琴架上');
+      expect(sent, hasLength(2));
+
+      // A fast answer may arrive with the user's turn. Never skip the player
+      // or show the new camera before the player's line is read.
+      final mine = TextStoryBlock(
+        id: 'player',
+        source: TextBlockSource.doAction,
+        createdAt: now,
+        branches: [sent.last],
+      );
+      final private = TextStoryBlock(
+        id: 'private',
+        source: TextBlockSource.oocAi,
+        createdAt: now,
+        branches: const ['幕后保密信息'],
+      );
+      final next = TextStoryBlock(
+        id: 'reply2',
+        source: TextBlockSource.ai,
+        createdAt: now,
+        branches: const [
+          '<bg id="sea"/><say name="艾莉西亚" id="a">琴声回来了。你听到了吗？</say>',
+        ],
+      );
+      final cgPath = folder == null
+          ? 'assets/works/hall.png'
+          : '$folder/outside.png';
+      await t.runAsync(
+        () => precacheImage(
+          FileImage(File(cgPath)),
+          t.element(find.byType(StagePlayer)),
+        ),
+      );
+      paint(() {
+        busy = true;
+        story = story.copyWith(blocks: [b, reply, private, mine, next]);
+        story = story.copyWith(
+          timeline: story.timeline.withAlbum(
+            story.timeline.album.write(
+              story.artPoint(next),
+              StoryArtPage(adopted: [cgPath], title: '海市蜃楼'),
+            ),
+          ),
+        );
+      });
+      await pump(510);
+      expect(current().line.text, sent.last);
+      expect(current().line.name, '你');
+      expect(scene().visual.bgId, 'cabin');
+      expect(k('stage-cg-image'), findsNothing);
+      await shot('gal-player');
+      paint(() => busy = false);
+      await pump(180);
+      expect(current().line.text, sent.last);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await pump(1500);
+      expect(current().line.text, sent.last);
+      await pump(800);
+      expect(current().line.text, '琴声回来了。');
+      expect(scene().visual.bgId, 'sea');
+      await pump(470);
+      expect(k('stage-cg-image'), findsOneWidget);
+      bool runningBehindCg() => TickerMode.valuesOf(
+        t.element(find.byType(TextStudioVisualSpritesLayer)),
+      ).enabled;
+      expect(runningBehindCg(), isFalse);
+      await shot('gal-cg');
+      await openLog();
+      expect(find.text(sent.last), findsOneWidget);
+      expect(find.text('琴声回来了。'), findsOneWidget);
+      expect(find.textContaining('你听到了吗'), findsNothing);
+      expect(find.textContaining('幕后保密信息'), findsNothing);
+      await shot('gal-log');
+      await pump(8000);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await pump(40);
+      expect(book, findsNothing);
+      expect(current().line.text, '琴声回来了。');
+      await t.tap(k('stage-picture'));
+      await pump(600);
+      expect(k('stage-cg-image'), findsNothing);
+      expect(runningBehindCg(), isTrue);
+      await pump(2100);
+      expect(current().line.text, '你听到了吗？');
+      await pump(3000);
+      await pump(950);
+      expect(input, findsOneWidget);
+      expect(k('stage-choice-0').hitTestable(), findsOneWidget);
+      await pump(10000);
+      expect(sent, hasLength(2));
+      await t.tap(k('stage-previous'));
+      await pump();
+      await t.tap(k('stage-previous'));
+      await pump();
+      await t.tap(k('stage-previous'));
+      await pump();
+      expect(current().line.text, sent.last);
+      expect(current().line.name, '你');
+      await t.tap(k('stage-resume'));
+      await pump(1000);
+      expect(input, findsOneWidget);
+      expect(sfx, ['bell_chime']);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyH);
+      await pump();
+      expect(k('stage-restore'), findsOneWidget);
+      expect(input, findsNothing);
+      expect(k('stage-choice-0'), findsNothing);
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await pump();
+      expect(input, findsOneWidget);
+      expect(sent, hasLength(2));
+
+      // A new blank story begins at the composer. An incomplete or stopped
+      // first turn must never pick a choice or show an empty caption.
+      paint(() {
+        prefs = prefs.copyWith(textRevealSpeed: TextRevealSpeed.slow);
+        story = story.copyWith(
+          blocks: const [],
+          suggestions: const [],
+          stageEntities: const [],
+          stageBackdrops: const [],
+        );
+        busy = true;
+      });
+      await pump(80);
+      expect(find.byType(StageCaption), findsNothing);
+      expect(input, findsNothing);
+      paint(() => busy = false);
+      await pump(200);
+      expect(input, findsOneWidget);
+      paint(
+        () => story = story.copyWith(
+          blocks: [
+            b.copyWith(branches: const ['甲板上还有一张被风吹干的船票。有人在等你。']),
+          ],
+        ),
+      );
+      await pump(5);
+      expect(current().shown, lessThan(current().line.length));
+      final visible = current().shown;
+      await openLog();
+      expect(find.textContaining('被风吹干的船票'), findsNothing);
+      await t.tap(k('stage-log-close'));
+      await pump();
+      expect(current().shown, visible);
+      await advance();
+      expect(current().shown, current().line.length);
+      expect(current().line.text, contains('甲板'));
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await pump(10);
+      expect(current().line.text, '有人在等你。');
+      await t.tap(k('stage-auto'));
+      await pump(50);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyH);
+      await pump(15000);
+      expect(k('stage-restore'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyH);
+      await pump();
+      expect(current().line.text, '有人在等你。');
+      await t.tap(k('stage-skip'));
+      await pump(980);
+      expect(input, findsOneWidget);
+      expect(k('stage-choice-0'), findsNothing);
+      expect(sent, hasLength(2));
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
+    },
   );
 
   testWidgets(

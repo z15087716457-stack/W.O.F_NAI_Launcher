@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -386,6 +387,85 @@ void main() {
     expect(h.c.selected!.composer.text, 'latest pasted');
   });
 
+  testWidgets('model change refreshes the fixed effort row in place', (
+    t,
+  ) async {
+    await h.pump(t, width: 320, height: 530);
+    final config = h.container.read(promptAssistantConfigProvider.notifier);
+    final original = h.container
+        .read(promptAssistantConfigProvider)
+        .models
+        .first;
+    await config.replaceProviderModels('local', [
+      original,
+      original.copyWith(
+        name: 'five',
+        displayName: 'Five',
+        reasoningEfforts: ['none', 'low', 'medium', 'high', 'xhigh'],
+      ),
+      original.copyWith(
+        name: 'plain',
+        displayName: 'Plain',
+        clearReasoningEffort: true,
+        reasoningEfforts: [],
+      ),
+    ]);
+    await t.pumpAndSettle();
+    Finder key(String id) => find.byKey(Key('agent-$id'));
+    Future<void> tap(String id) async {
+      await t.tap(key(id));
+      await t.pumpAndSettle();
+    }
+
+    await tap('model');
+    final menu = key('model-popover');
+    final row = key('effort-row');
+    expect(menu, findsOneWidget);
+    expect(row, findsOneWidget);
+    expect(key('thinking-xhigh'), findsNothing);
+    expect(h.c.settings.reasoningEffort, isNull);
+    await tap('model-local-five');
+    expect(menu, findsOneWidget);
+    expect(h.c.settings.modelId, 'five');
+    expect(key('thinking-xhigh').hitTestable(), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pumpAndSettle();
+    expect(Focus.of(t.element(key('thinking-medium'))).hasPrimaryFocus, isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await t.pumpAndSettle();
+    expect(h.c.settings.reasoningEffortFor('local', 'five'), 'high');
+    await t.sendKeyEvent(LogicalKeyboardKey.home);
+    await t.pumpAndSettle();
+    expect(h.c.settings.reasoningEffortFor('local', 'five'), 'none');
+    await tap('thinking-xhigh');
+    expect(h.c.settings.reasoningEffortFor('local', 'five'), 'xhigh');
+    expect(h.c.settings.reasoningEffortFor('local', 'model'), isNull);
+    expect(
+      find.descendant(of: key('model'), matching: find.text('XHigh')),
+      findsOneWidget,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pumpAndSettle();
+    expect(h.c.settings.modelId, 'five');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(h.c.settings.modelId, 'plain');
+    expect(menu, findsOneWidget);
+    expect(row, findsNothing);
+    expect(h.c.settings.reasoningEffort, isNull);
+    await tap('model-local-five');
+    expect(h.panel(t).data.thinking.selected, 'xhigh');
+    await tap('model-local-model');
+    expect(h.panel(t).data.thinking.selected, 'medium');
+    expect(h.c.settings.reasoningEffort, isNull);
+    expect(key('thinking-xhigh'), findsNothing);
+    await t.tapAt(const Offset(3, 3));
+    await t.pumpAndSettle();
+    expect(menu, findsNothing);
+  });
+
   testWidgets(
     'usage separates current context from cumulative; thinking/permission persist',
     (tester) async {
@@ -414,11 +494,18 @@ void main() {
             .reasoningEffort,
         'medium',
       );
-      await tester.tap(find.byKey(const Key('agent-model')));
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('agent-thinking-default')));
+      expect(find.byKey(const Key('agent-model-popover')), findsOneWidget);
+      expect(find.byKey(const Key('agent-thinking-default')), findsNothing);
+      await tester.tap(
+        find.byKey(const Key('agent-thinking-high')),
+        buttons: kSecondaryMouseButton,
+      );
       await tester.pump();
       expect(h.c.settings.reasoningEffort, isNull);
+      expect(h.panel(tester).data.thinking.selected, 'medium');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byKey(const Key('agent-model-popover')), findsNothing);
       await tester.tap(find.byKey(const Key('agent-permission')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('agent-permission-readonly')));

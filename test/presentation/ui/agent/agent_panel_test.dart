@@ -18,6 +18,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_fixture_image.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/blocks/prompt_block_drag_data.dart';
 
 import '../../../helpers/studio_capture_fonts.dart';
+import '../../../helpers/uiux_frontend_capture.dart';
 import 'agent_test_harness.dart';
 
 void main() {
@@ -945,11 +946,313 @@ void main() {
       await tester.tap(find.byKey(const Key('agent-model-openai-gpt-5')));
       await tester.pump();
       expect(rec.last('selectModel'), ('openai', 'gpt-5'));
-      await tester.tap(find.byKey(const Key('agent-model')));
-      await tester.pump();
+      expect(find.byKey(const Key('agent-model-popover')), findsOneWidget);
+      expect(find.byKey(const Key('agent-thinking-default')), findsNothing);
+      expect(find.text('管理模型与接口…'), findsNothing);
+      expect(find.text('使用模型设置'), findsNothing);
+      expect(find.text('思考强度 · 下次任务生效'), findsNothing);
       await tester.tap(find.byKey(const Key('agent-thinking-high')));
       await tester.pump();
       expect(rec.last('thinking'), 'high');
+    });
+
+    testWidgets(
+      'effort selector stays pinned and divides real choices evenly',
+      (t) async {
+        const providers = {
+          'DeepSeek': ['DeepSeek V4.1 Flash', 'DeepSeek V4.1 Pro'],
+          'OpenCode': [
+            'GLM-5.3',
+            'GLM-5.3-Flash',
+            'Kimi K3',
+            'MiniMax-M3',
+            'DeepSeek V4.1 Flash',
+            'deepseek-v4.1-flash-free',
+          ],
+          'OpenCode Go': [
+            'DeepSeek V4.1 Flash',
+            'GLM-5.3',
+            'GLM-5.3-Flash',
+            'Kimi K3',
+            'MiniMax-M3',
+          ],
+        };
+        const three = [('none', 'Off'), ('high', 'High'), ('max', 'Max')];
+        const five = [
+          ('none', 'Off'),
+          ('low', 'Low'),
+          ('medium', 'Medium'),
+          ('high', 'High'),
+          ('xhigh', 'XHigh'),
+        ];
+        const seven = [
+          ('none', 'Off'),
+          ('minimal', 'Minimal'),
+          ('low', 'Low'),
+          ('medium', 'Medium'),
+          ('high', 'High'),
+          ('xhigh', 'XHigh'),
+          ('max', 'Max'),
+        ];
+        Finder key(String id) => find.byKey(Key('agent-$id'));
+        final row = key('effort-row');
+        final menu = key('model-popover');
+        Future<void> frame(
+          int item,
+          List<(String, String)> options,
+          String? choice, {
+          double width = 360,
+          double height = 620,
+          bool dark = true,
+          String locale = 'zh',
+          double scale = 1,
+        }) async {
+          final data = _copy(
+            AgentFixture.view(AgentScene.welcome),
+            permission: AgentPermissionMode.bypass,
+            models: [
+              for (final g in providers.entries)
+                for (final (index, name) in g.value.indexed)
+                  AgentModelOption(
+                    provider: g.key,
+                    providerId: g.key,
+                    modelId: name,
+                    label: name,
+                    logoAsset: g.key == 'DeepSeek'
+                        ? 'deepseek-color'
+                        : g.key == 'OpenCode Go'
+                        ? 'opencode'
+                        : null,
+                    mark: g.key == 'OpenCode' ? 'OP' : null,
+                    selected: g.key == 'OpenCode Go' && index == item,
+                  ),
+            ],
+            thinking: AgentThinkingData(options: options, selected: choice),
+          );
+          await pumpAgent(
+            t,
+            data: data,
+            width: width,
+            height: height,
+            dark: dark,
+            locale: locale,
+            uiScale: scale,
+          );
+          if (menu.evaluate().isEmpty) {
+            await t.tap(key('model'));
+            await t.pump();
+          }
+          await t.pump(const Duration(milliseconds: 350));
+          expect(menu, findsOneWidget);
+          expect(t.getRect(menu).bottom, lessThanOrEqualTo(height * scale));
+          expect(
+            t.getRect(menu).bottom,
+            closeTo(t.getRect(key('model')).top - 6 * scale, scale),
+          );
+          if (options.isEmpty) {
+            expect(row, findsNothing);
+          } else {
+            final cells = find.descendant(of: row, matching: find.byType(Text));
+            expect(
+              t.widgetList<Text>(cells).map((w) => w.data),
+              options.map((o) => o.$2),
+            );
+            final first = t.getRect(key('thinking-${options.first.$1}'));
+            for (final (id, _) in options) {
+              final cell = key('thinking-$id');
+              expect(cell.hitTestable(), findsOneWidget);
+              final rect = t.getRect(cell);
+              expect(rect.top, closeTo(first.top, .01));
+              expect(rect.width, closeTo(first.width, .01));
+              expect(
+                t.widget<Semantics>(cell).properties.selected,
+                id == choice,
+              );
+            }
+            expect(
+              t.getRect(row).bottom,
+              closeTo(t.getRect(menu).bottom - scale, .1),
+            );
+          }
+          expect(t.takeException(), isNull);
+        }
+
+        Future<void> capture(String name) async {
+          await t.pump(const Duration(milliseconds: 200));
+          await captureUiuxRegion(
+            t,
+            key('capture'),
+            name,
+            Offset.zero & t.view.physicalSize,
+          );
+        }
+
+        await frame(0, three, 'max');
+        await capture('three');
+        final before = t.getRect(row);
+        final list = key('model-list');
+        final offset = t.getTopLeft(key('model-DeepSeek-DeepSeek V4.1 Flash'));
+        await t.drag(list, const Offset(0, -280));
+        await t.pumpAndSettle();
+        expect(
+          t.getTopLeft(key('model-DeepSeek-DeepSeek V4.1 Flash')).dy,
+          lessThan(offset.dy),
+        );
+        expect(t.getRect(row), before);
+        await frame(1, five, 'medium');
+        expect(t.getRect(row), before);
+        await capture('five');
+        final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer();
+        await mouse.moveTo(t.getCenter(key('thinking-high')));
+        await capture('hover');
+        await mouse.removePointer();
+        await frame(4, const [], null);
+        await capture('none');
+        await frame(3, three, 'high');
+        expect(
+          t.getRect(key('model-OpenCode Go-Kimi K3')).bottom,
+          lessThanOrEqualTo(t.getRect(row).top),
+        );
+        await t.tapAt(const Offset(3, 4));
+        await t.pump();
+        await frame(
+          3,
+          const [('off', 'Off'), ('on', 'On')],
+          'on',
+          width: 320,
+          height: 420,
+          locale: 'ja',
+          dark: false,
+        );
+        expect(key('model-OpenCode Go-Kimi K3').hitTestable(), findsOneWidget);
+        await capture('two-light');
+        await frame(
+          0,
+          seven,
+          'xhigh',
+          width: 320,
+          height: 420,
+          locale: 'en',
+          scale: 1.25,
+        );
+        await capture('seven');
+        await frame(
+          1,
+          five,
+          null,
+          width: 320,
+          height: 420,
+          locale: 'ko',
+          scale: 1.25,
+        );
+        await frame(
+          1,
+          five,
+          'low',
+          width: 320,
+          height: 420,
+          locale: 'zh_TW',
+          scale: 1.25,
+        );
+        await frame(0, const [('high', 'High')], 'high');
+        await capture('one');
+      },
+    );
+
+    testWidgets('effort selector slides only when motion is enabled', (
+      t,
+    ) async {
+      final base = AgentFixture.view(AgentScene.welcome);
+      Future<void> select(String id, {bool animate = true}) async {
+        await pumpAgent(
+          t,
+          animate: animate,
+          data: _copy(
+            base,
+            thinking: AgentThinkingData(
+              options: AgentFixture.thinking.options,
+              selected: id,
+            ),
+          ),
+        );
+      }
+
+      await select('low');
+      await t.pump();
+      await t.tap(find.byKey(const Key('agent-model')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      final highlight = find.descendant(
+        of: find.byKey(const Key('agent-effort-row')),
+        matching: find.byType(FractionallySizedBox),
+      );
+      double x() => t
+          .getCenter(
+            find.descendant(of: highlight, matching: find.byType(DecoratedBox)),
+          )
+          .dx;
+      final left = t.getCenter(find.byKey(const Key('agent-thinking-low'))).dx;
+      final right = t
+          .getCenter(find.byKey(const Key('agent-thinking-high')))
+          .dx;
+      expect(x(), closeTo(left, .1));
+      await select('high');
+      await t.pump(const Duration(milliseconds: 60));
+      expect(x(), inExclusiveRange(left, right));
+      await t.pump(const Duration(milliseconds: 180));
+      expect(x(), closeTo(right, .1));
+      await select('low', animate: false);
+      expect(x(), closeTo(left, .1));
+    });
+
+    testWidgets(
+      'effort selector keeps the usage shortcut outside the model list',
+      (t) async {
+        final rec = await pumpAgent(
+          t,
+          data: _copy(
+            AgentFixture.view(AgentScene.welcome),
+            models: const [
+              AgentModelOption(
+                providerId: 'chat',
+                modelId: 'test',
+                label: 'Test',
+                provider: 'ChatGPT',
+                selected: true,
+                chatGptUsageUrl: 'https://chatgpt.com/settings/usage',
+              ),
+            ],
+          ),
+        );
+        await t.tap(find.byKey(const Key('agent-model')));
+        await t.pump();
+        expect(find.text('管理用量'), findsNothing);
+        await t.tapAt(const Offset(4, 4));
+        await t.pump();
+        await t.tap(find.byKey(const Key('agent-usage')));
+        await t.pump();
+        await t.tap(find.text('管理用量'));
+        await t.pump();
+        expect(rec.last('openLink'), 'https://chatgpt.com/settings/usage');
+      },
+    );
+
+    testWidgets('effort selector with no models opens existing settings', (
+      t,
+    ) async {
+      final rec = await pumpAgent(
+        t,
+        data: _copy(
+          AgentFixture.view(AgentScene.welcome),
+          models: const [],
+          thinking: const AgentThinkingData(),
+        ),
+      );
+      await t.tap(find.byKey(const Key('agent-model')));
+      await t.pump();
+      expect(find.byKey(const Key('agent-model-popover')), findsNothing);
+      expect(rec.names, contains('modelSettings'));
     });
 
     testWidgets('聊天列表：切换聊天、搜索、工作区', (tester) async {

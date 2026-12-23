@@ -1,3 +1,4 @@
+import '../../../../core/tag_expansion/prompt_tag_dictionary.dart';
 import 'dart:async';
 
 import 'package:nai_launcher/core/utils/primary_activator.dart';
@@ -55,7 +56,9 @@ class UnifiedPromptInput extends ConsumerStatefulWidget {
   final FocusNode? focusNode;
   final bool? showCursor;
   final String? pillScope;
+  final String? sectionId;
   final List<PromptReading> readings;
+  final PromptTagDictionary? localDictionary;
 
   /// 输入装饰
   final InputDecoration? decoration;
@@ -104,7 +107,9 @@ class UnifiedPromptInput extends ConsumerStatefulWidget {
     this.focusNode,
     this.showCursor,
     this.pillScope,
+    this.sectionId,
     this.readings = const [],
+    this.localDictionary,
     this.decoration,
     this.onChanged,
     this.onUserEdit,
@@ -870,6 +875,7 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
       ref,
       _effectiveController,
       scope: widget.pillScope,
+      sectionId: widget.sectionId,
       onChanged: widget.onChanged,
     );
   }
@@ -880,6 +886,7 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
       controller: _syntaxController!,
       focusNode: _effectiveFocusNode,
       readings: widget.readings,
+      localDictionary: widget.localDictionary,
       enabled: !_searchVisible,
       readOnly: widget.config.readOnly,
       style: _sourceStyle,
@@ -1183,7 +1190,9 @@ class _UnifiedPromptInputState extends ConsumerState<UnifiedPromptInput> {
       style: _sourceStyle,
       // A translated pill may span several lines. The default forced strut
       // only reserves a text line and lets the pill paint over its neighbors.
-      strutStyle: widget.readings.isNotEmpty && !_searchVisible
+      strutStyle:
+          (widget.readings.isNotEmpty || widget.localDictionary != null) &&
+              !_searchVisible
           ? StrutStyle.fromTextStyle(_sourceStyle)
           : widget.config.pillBuilder == null
           ? null

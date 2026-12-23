@@ -1,12 +1,12 @@
 # 开发与发布参考
 
-本机版本、实际载荷、有效源码、最新公开发布核验（v2.8.0）与恢复边界统一见[工作区接手说明](../../../04_工具/启动器接手说明.md)。用户完成应用内更新后的运行状态另行核对，历史直装收据不自动代表当前安装。
+本机版本、实际载荷、有效源码、最新公开发布核验与恢复边界统一见[工作区接手说明](../../../04_工具/启动器接手说明.md)。用户完成应用内更新后的运行状态另行核对，历史直装收据不自动代表当前安装。
 
 命令在当前有效源码执行。通用约束见 [AGENTS.md](AGENTS.md)，功能不变量见 [OPERATIONAL_NOTES.md](OPERATIONAL_NOTES.md)，当前待修与暂缓项见[活跃待办](../../../04_工具/开发计划/待办清单.md)。
 
 ## 构建、测试与开发命令
 
-当前整合分支使用登记的 `E:/A.I/NovelAI/.devin/sdk/flutter-3.47.7/`（Flutter 3.47.7 / Dart 3.13.5），最低约束以 `pubspec.yaml` 为准。执行前核对登记 SDK，不使用 PATH 中的旧版。Shell 优先 Bash；使用 PowerShell 且输出含中文时设 UTF-8，原生 `.ps1` 用 PowerShell 执行。以下按实际修改选用，不是每次必跑清单：
+当前整合分支使用登记的 `E:/A.I/NovelAI/.devin/sdk/flutter-3.47.7/`（Flutter 3.47.7 / Dart 3.13.5），最低约束以 `pubspec.yaml` 为准。执行前核对登记 SDK，不使用 PATH 中的旧版。本机常规命令用 Git Bash。运行既有 `.ps1` 用 PowerShell 7.7（`pwsh`），中文输出使用 UTF-8。按实际修改选择以下命令。
 
 ```bash
 studio_sdk="/e/A.I/NovelAI/.devin/sdk/flutter-3.47.7"
@@ -53,15 +53,15 @@ bash scripts/package_macos_release.sh
 
 ## 当前 Glass 包交付
 
-本机桌面实际使用 `E:/A.I/NovelAI/nai-launcher-src/build/windows-glass-preview/runner/Release/`，不是标准 Release 或 Debug 目录。完整交付状态以该源码根 `.dart_tool/glass-rollout-delivery.json` 与安装文件为准；当前有效源码位置从工作区接手说明读取。
+本机桌面实际使用 `E:/A.I/NovelAI/nai-launcher-src/build/windows-glass-preview/runner/Release/`，不是标准 Release 或 Debug 目录。完整交付状态以安装侧 `E:/A.I/NovelAI/nai-launcher-src/.dart_tool/glass-rollout-delivery.json` 与安装文件为准；当前有效源码位置从工作区接手说明读取。
 
 每批交付从接手说明读取当前脚本与收据，重新冻结本次输入、核对真实安装基线，再执行构建、组包、安装与核验。可以复用上一批脚本，不能重跑旧批次的载荷或版本常量。安装器沿用已有备份、失败恢复与退役文件删除；Agent 运行资源变化时，`tools/nai-agent` 按源码整树同步。本机交付脚本不作为所有 clone 的前置依赖。
 
-仅 Dart 代码／文案变化，且原生依赖、Agent、RAG 与资源未变时，沿用完整收据构造差量载荷，不复制完整 `program/`。重编 Release 并核对源码、资源和原生库哈希；源码与产物均未变的模块复用原验证，不重复跑无关的 Node／RAG 冒烟。差量 `prepare.py` 已包含包核验，流程为 `snapshot` → `run_build` → `prepare` → `install` → `finalize`；原生、资源或运行依赖变化时，按实际影响组包和验证。正式分发包仍走发布流程。
+仅 Dart 代码／文案变化，且原生依赖、Agent、RAG 与资源未变时，沿用完整收据构造差量载荷，不复制完整 `program/`。重编 Release 并核对源码、资源和原生库哈希；源码与产物均未变的模块复用原验证，不重复跑无关的 Node／RAG 冒烟。各批脚本名和子命令可能不同，先核对当批实现，再按快照、构建、组包核验、安装、复验的顺序执行。原生、资源或运行依赖变化时，按实际影响组包和验证。正式分发包仍走发布流程。
 
 覆盖前现场检查 `nai_launcher` 进程路径，等用户从托盘完全退出，备份当前程序 `data/` 与记录；安装后逐项复验并保存单步回退，不自动启动。不要用标准 `build/windows/x64/runner/Release/` 整目录覆盖既有 Glass 包，尤其不能移除其原生插件。Release 发布流程另按下方规范执行。
 
-安装和回退核验通过后，通常按当批清单清理已用 `payload` 与空暂存目录，保留 `rollback`、当前编译缓存和核验记录。当前本机安装暂存清理已有自动审批拦截并暂停的记录，适用[接手说明](../../../04_工具/启动器接手说明.md)的具体边界，不据本节重试或改道清理。其他获准清理前仍核对绝对路径、清单和当前用途，不把回退材料当作暂存删除。
+清理范围以当次授权和[接手说明](../../../04_工具/启动器接手说明.md)为准。先核对绝对路径、联接、清单和当前用途，保护 `rollback`、当前编译缓存、用户数据与核验记录。旧批次的自动审批拦截只代表当时的处置。
 
 ## 代码风格与输入组件
 
@@ -108,7 +108,7 @@ flutter gen-l10n
 
 ## Changelog、README 与发布
 
-`CHANGELOG.md` 记录用户可见结果；当前开发变化放 Unreleased，真正发布时核对上一 tag 至当前代码、版本号、LFS、Windows 构建、release notes 和资产清单，再整理对应版本段落。交付到本机和发布 GitHub Release 是不同状态，不能把本地安装当新 Release 已发布。
+`CHANGELOG.md` 记录用户可见结果；当前开发变化放 Unreleased，发布前按[接手说明](../../../04_工具/启动器接手说明.md)核对上一正式版引用（本机 `refs/wof/releases/` 下的附注标签须解引用，勿误用本地同名旧项目标签），检查从该提交到当前代码的变更、版本号、LFS、Windows 构建、release notes 和资产清单，再整理对应版本段落。交付到本机和发布 GitHub Release 是不同状态，不能把本地安装当新 Release 已发布。
 
 README 中英文同批同步，保留相互切换和上游归属链接。截图须说明是否为历史界面或合成数据的部件实绘，不能把旧图包装成当前窗口。保留原创项目归属、许可和本分支更新仓库；观察上游后自主实现需要的变化，不 merge / cherry-pick 上游。
 
@@ -118,6 +118,6 @@ README 中英文同批同步，保留相互切换和上游归属链接。截图�
 
 ## NAI Agent 当前能力
 
-Agent、MCP／CodeMode、Skill 管理、提示词框内块操作、完整历史与检索等已交付能力及验证统一见[Agent 进度](../../../04_工具/NAI_Agent_开发/06_实施进度.md)。运行时说明读取 `tool/nai_agent/skills/`，详细流程按需读取 `references/`。
+Agent、MCP／CodeMode、Skill 管理、提示词框内块操作、完整历史与检索等已交付能力及验证统一见[Agent 进度](../../../04_工具/NAI_Agent_开发/06_实施进度.md)。图像和文字内置技能分别来自 `tool/nai_agent/skills/` 与 `tool/nai_agent/skills-text/`。起步技能模板在 `tool/nai_agent/starter-skills/`，用户副本可编辑、停用或删除。[手册及分角色工具索引](../../../04_工具/NAI_Agent_开发/手册/README.md)
 
 工作区收纳与迁移见[布局说明](docs/agent-workspace-layout-2026-10-31.md)，Skill／声明精简见[实现记录](docs/agent-skill-declaration-polish-2026-10-31.md)。现行待修与实机反馈按工作区入口维护；带日期的交付报告保留当时的安装、测试与恢复边界。

@@ -266,6 +266,11 @@ class AgentComposerState extends State<AgentComposer> {
   void openModelPicker() {
     final ctx = _modelKey.currentContext;
     if (ctx == null) return;
+    final scope = AgentScope.of(ctx);
+    if (scope.data.models.isEmpty) {
+      scope.actions.onOpenModelSettings();
+      return;
+    }
     setState(() => _model = _above(ctx, right: true));
   }
 
@@ -765,15 +770,23 @@ class AgentComposerState extends State<AgentComposer> {
     final running = d.status != AgentRunStatus.idle;
     final compacting = d.status == AgentRunStatus.compacting;
     final model = d.models.where((m) => m.selected).firstOrNull;
-    final thinking = d.thinking.followsModel
-        ? null
-        : d.thinking.options
-              .where((o) => o.$1 == d.thinking.selected)
-              .firstOrNull
-              ?.$2;
+    final thinking = d.thinking.options
+        .where((o) => o.$1 == d.thinking.selected)
+        .firstOrNull
+        ?.$2;
     return LayoutBuilder(
       builder: (context, box) {
         final narrow = box.maxWidth < 340;
+        if (_model != null) {
+          // 宽度随侧栏布局变化，窗口只改高度时也要在布局完成后重读按钮位置。
+          MediaQuery.sizeOf(context);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final trigger = _modelKey.currentContext;
+            if (!mounted || _model == null || trigger == null) return;
+            final next = _above(trigger, right: true);
+            if (next != _model) setState(() => _model = next);
+          });
+        }
         return Padding(
           padding: const EdgeInsets.fromLTRB(4, 6, 6, 6),
           child: Row(
@@ -823,9 +836,7 @@ class AgentComposerState extends State<AgentComposer> {
                     key: _modelKey,
                     anchor: _model,
                     onDismiss: () => setState(() => _model = null),
-                    builder: (_) => AgentModelPopover(
-                      onClose: () => setState(() => _model = null),
-                    ),
+                    builder: (_) => const AgentModelPopover(),
                     child: _ComposerPicker(
                       key: const Key('agent-model'),
                       open: _model != null,

@@ -248,6 +248,14 @@ extension _RpDirection on _RpWorkshopState {
           height: 3,
           hint: l.stageRpStart,
         ),
+        if (index == lines.length - 1)
+          field(
+            'stageChoices-${doc.openings[opening].id}',
+            l.stageReadOpening,
+            doc.openings[opening].options['stageChoices'] as String? ?? '',
+            (v) => doc.openings[opening].options['stageChoices'] = v,
+            height: 2,
+          ),
         Row(
           spacing: 6,
           children: [
@@ -942,6 +950,48 @@ extension _RpDirection on _RpWorkshopState {
           'off': l.rpStageHide,
           for (final b in doc.backgrounds) b.id: b.name,
         }),
+        if (widget.importWorld != null) ...[
+          label(l.stageReadWorld),
+          StageWorld.picker(
+            context,
+            doc.backgrounds
+                    .where((b) => b.id == line['bg'])
+                    .firstOrNull
+                    ?.world ??
+                '',
+            (world) {
+              final source = line;
+              if (world.isEmpty) {
+                cue('bg', '');
+                return;
+              }
+              final existing = doc.backgrounds
+                  .where((b) => b.world == world)
+                  .firstOrNull;
+              if (existing != null) {
+                cue('bg', existing.id);
+                return;
+              }
+              final name = StageWorld.label(context, world);
+              run(() async {
+                final file = await widget.importWorld!(world);
+                if (!mounted || source != line) return;
+                change(() {
+                  final id = rpId();
+                  doc.backgrounds.add(
+                    TextStageBackdropAsset(
+                      id: id,
+                      name: name,
+                      fileName: file,
+                      world: world,
+                    ),
+                  );
+                  line['bg'] = id;
+                });
+              });
+            },
+          ),
+        ],
         for (final (i, bg) in doc.backgrounds.indexed)
           Row(
             spacing: 8,
@@ -992,6 +1042,18 @@ extension _RpDirection on _RpWorkshopState {
           ],
         ),
         bank('bg', l.stageRpLibrary),
+        for (final (i, bg) in doc.backgrounds.indexed)
+          if (bg.id == line['bg'] && bg.world.isEmpty)
+            KeyedSubtree(
+              key: const Key('rp-cg'),
+              child: toggle(
+                l.stageCg,
+                bg.cg,
+                () => change(() {
+                  doc.backgrounds[i] = bg.copyWith(cg: !bg.cg);
+                }),
+              ),
+            ),
         option(l.rpStageLook, 'transition', {
           '': l.rpStageFade,
           'black': l.rpStageBlack,

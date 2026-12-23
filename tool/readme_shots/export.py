@@ -36,6 +36,7 @@ SHADER_WORLDS = [
     ('tideBells', '千瀑水都', 'City of Cascades'),
     ('sleepingHarbor', '沉眠之城', 'The Sleeping City'),
     ('eighthAfternoon', '星期八的午后', 'The Eighth Afternoon'),
+    ('afterTheEbb', '退潮之后', 'After the Ebb'),
 ]
 AGENT_CARDS = [
     'agent-card-diff', 'agent-card-position', 'agent-card-settings',

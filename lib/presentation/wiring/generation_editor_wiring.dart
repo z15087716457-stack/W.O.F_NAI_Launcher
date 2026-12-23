@@ -11,6 +11,7 @@ import '../providers/tips_provider.dart';
 import '../ui/gen/gen_contract.dart';
 import '../widgets/prompt/comfyui_import_wrapper.dart';
 import '../widgets/prompt/pills/prompt_pill_editor.dart';
+import '../widgets/prompt/pills/prompt_section_editor.dart';
 import '../widgets/prompt/unified/unified_prompt_config.dart';
 import 'generation_backend.dart';
 import 'resource_block_drop_target.dart';
@@ -42,12 +43,14 @@ class GenerationEditorWiring extends ConsumerWidget {
     required this.target,
     this.characterId,
     this.explore = false,
+    this.localReadings = true,
   });
   final GenEditorTarget target;
   final String? characterId;
 
   /// 画风探索：正向基础提示词可以切换随机块的进化标记，空白提示用探索的提示语。
   final bool explore;
+  final bool localReadings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) =>
@@ -123,42 +126,61 @@ class GenerationEditorWiring extends ConsumerWidget {
     final textStyle = DefaultTextStyle.of(
       context,
     ).style.copyWith(fontSize: target.fullscreen ? 14 : 13, height: 1.5);
-    Widget editor(int minLines) => ResourceBlockDropTarget(
-      scope: scope,
-      child: PromptPillEditor(
-        key: ValueKey('generation-editor-$scope-${target.fullscreen}'),
-        pillScope: scope,
-        enableBlurredUndo: true,
-        enableAutomaticTranslation: characterMeta?.enabled ?? true,
-        initialPlainText: plain,
-        minLines: minLines,
-        autoGrow: true,
-        allowEvolutionToggle: explorePrompt,
-        textStyle: textStyle,
-        decoration: const InputDecoration(
-          contentPadding: EdgeInsets.zero,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          filled: false,
-        ),
-        config: editorConfig,
-        beginComfyuiImport:
-            target.isBase && !target.negative && spec.characterPrompts
-            ? () => ref.read(generationEditorImportProvider)(
-                () => context.mounted,
-              )
-            : null,
-        onChanged: (value) {
-          if (!context.mounted ||
-              ref.read(pillWorkspaceProvider(scope)).projection != value) {
-            return;
-          }
-          ref
-              .read(pillRollCoordinatorProvider)
-              .syncLaneProjection(scope, value);
-        },
+    Widget field(int minLines, String? sectionId) => PromptPillEditor(
+      key: ValueKey(
+        sectionId == null
+            ? 'generation-editor-$scope-${target.fullscreen}'
+            : 'section-field-$scope-$sectionId',
       ),
+      sectionId: sectionId,
+      pillScope: scope,
+      enableBlurredUndo: true,
+      localReadings: localReadings && (characterMeta?.enabled ?? true),
+      initialPlainText: plain,
+      minLines: sectionId == null ? minLines : 1,
+      autoGrow: true,
+      allowEvolutionToggle: explorePrompt,
+      textStyle: textStyle,
+      decoration: const InputDecoration(
+        contentPadding: EdgeInsets.zero,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        filled: false,
+      ),
+      config: sectionId == null
+          ? editorConfig
+          : editorConfig.copyWith(
+              hintText: context.l10n.promptSection_empty,
+              enableComfyuiImport: false,
+            ),
+      beginComfyuiImport:
+          target.isBase && !target.negative && spec.characterPrompts
+          ? () =>
+                ref.read(generationEditorImportProvider)(() => context.mounted)
+          : null,
+      onChanged: sectionId != null
+          ? null
+          : (value) {
+              if (!context.mounted ||
+                  ref.read(pillWorkspaceProvider(scope)).projection != value) {
+                return;
+              }
+              ref
+                  .read(pillRollCoordinatorProvider)
+                  .syncLaneProjection(scope, value);
+            },
+    );
+    Widget editor(int lines) => ResourceBlockDropTarget(
+      scope: scope,
+      child: !target.isBase
+          ? field(lines, null)
+          : PromptSectionEditor(
+              key: ValueKey('sections-$scope-${target.fullscreen}'),
+              scope: scope,
+              target: target,
+              field: (id) => field(lines, id),
+            ),
     );
     if (target.fullscreen) {
       // 全屏：最少行数撑满面板，点空白处也能落光标；长文在面板里滚动。

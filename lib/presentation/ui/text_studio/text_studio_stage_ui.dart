@@ -626,6 +626,12 @@ class _TextStudioStageProseViewState extends State<TextStudioStageProseView> {
 
 /// 渲染一组带局部染色 / 字号 / 字体 / 震颤 / 故障 / 柔光微效的段落，
 /// 并在存在视觉舞台资产时为关联分镜句提供极轻中性单色 hover 回看（默认零蓝框零胶囊零痕迹）。
+Widget stageLineText(
+  List<TextStageTextOp> ops,
+  TextStyle style,
+  bool effects,
+) => _StageOpsParagraphs(ops: ops, baseStyle: style, fxEnabled: effects);
+
 class _StageOpsParagraphs extends StatefulWidget {
   const _StageOpsParagraphs({
     required this.ops,

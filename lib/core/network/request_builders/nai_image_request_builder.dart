@@ -7,7 +7,6 @@ import '../../services/effective_vibe_references.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/inpaint_mask_utils.dart';
 import '../../utils/inpaint_focus_region.dart';
-import '../../utils/max_enhance_utils.dart';
 import '../../utils/nai_resolution_adapter.dart';
 import '../../utils/nai_api_utils.dart';
 import '../../utils/nai_weight_syntax.dart';
@@ -71,18 +70,7 @@ class NAIImageRequestBuilder {
     required bool isStream,
   }) {
     final size = params.effectiveInpaintRequestSize;
-    // Max Enhance sends source dimensions for server-side scaling. Ordinary
-    // source requests must never silently change a previously quoted size.
-    final maxEnhance =
-        params.action == ImageGenerationAction.img2img &&
-        params.upscaledEnhance &&
-        MaxEnhanceMath.isEligible(params.model, size.width, size.height);
-    if (params.action != ImageGenerationAction.generate &&
-        !maxEnhance &&
-        !NaiResolutionAdapter.isOfficialImportCompatible(
-          size.width,
-          size.height,
-        )) {
+    if (!params.hasValidRequestSize) {
       throw ArgumentError(
         'Invalid image request size ${size.width}x${size.height}. '
         'Use multiples of 64 up to ${NaiResolutionAdapter.officialMaxPixels} pixels.',

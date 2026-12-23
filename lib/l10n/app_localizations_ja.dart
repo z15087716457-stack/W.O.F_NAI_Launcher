@@ -4842,6 +4842,84 @@ class AppLocalizationsJa extends AppLocalizations {
   String get app_subtitle => 'NovelAI サードパーティ クライアント';
 
   @override
+  String get promptSection_add => '区切り';
+
+  @override
+  String get promptSection_new => '新しい区切り';
+
+  @override
+  String get promptSection_organize => 'Agent で整理';
+
+  @override
+  String get promptSection_local => 'この区切りだけを編集';
+
+  @override
+  String get promptSection_instruction => 'この部分をどう変えますか？';
+
+  @override
+  String get promptSection_request => 'プレビューを取得';
+
+  @override
+  String get promptSection_busy => 'Agent が整理中…';
+
+  @override
+  String get promptSection_failed => '有効な提案がありません。Agent モデルを確認してください';
+
+  @override
+  String get promptSection_stale => '下書きが変わりました。再度確認してください';
+
+  @override
+  String get promptSection_same => '変更はありません';
+
+  @override
+  String get promptSection_split => 'カーソルで区切る';
+
+  @override
+  String get promptSection_invalid => '重みやタグの外にカーソルを移動してください';
+
+  @override
+  String get promptSection_below => '下に区切りを追加';
+
+  @override
+  String get promptSection_on => '有効にする';
+
+  @override
+  String get promptSection_off => '無効にする';
+
+  @override
+  String get promptSection_up => '上へ';
+
+  @override
+  String get promptSection_down => '下へ';
+
+  @override
+  String get promptSection_remove => '区切りを解除';
+
+  @override
+  String get promptSection_keep => '本文を残す';
+
+  @override
+  String get promptSection_clear => 'すべての区切りを解除';
+
+  @override
+  String get promptSection_disabled => '送信内容を保つため先に有効にしてください';
+
+  @override
+  String get promptSection_fold => 'すべて閉じる';
+
+  @override
+  String get promptSection_unfold => 'すべて開く';
+
+  @override
+  String get promptSection_preview => '本文プレビュー';
+
+  @override
+  String get promptSection_proof => 'ブロックを展開し見出しと無効な部分を除外';
+
+  @override
+  String get promptSection_empty => 'プロンプトを入力…';
+
+  @override
   String get common_cancel => 'キャンセル';
 
   @override
@@ -10923,25 +11001,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get promptReading_mode => '軽量翻訳';
 
   @override
-  String get promptReading_automatic => '自動で補訳';
-
-  @override
-  String get promptReading_automaticSubtitle => '入力停止後に追加・変更部分を翻訳';
-
-  @override
-  String get promptReading_automaticInlineOnly => '軽量翻訳モードでのみ利用可能';
-
-  @override
-  String get promptReading_automaticFailed => '補訳に失敗。手動で再試行';
-
-  @override
-  String get promptReading_automaticPaused => '一時停止中';
-
-  @override
-  String get promptReading_automaticOff => 'オフ';
-
-  @override
-  String get promptReading_modeSubtitle => '原文の下に訳文を表示';
+  String get promptReading_modeSubtitle => 'ローカルの訳語をタグの下に表示';
 
   @override
   String get promptReading_blocks => '翻訳ブロック';
@@ -10950,26 +11010,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get promptReading_blocksSubtitle => '対訳ブロックで閲覧・編集';
 
   @override
-  String get promptReading_update => '追加・変更部分を翻訳';
-
-  @override
   String get promptReading_hide => '訳文を隠す';
 
   @override
   String get promptReading_show => '訳文を表示';
 
   @override
-  String get promptReading_clear => '訳文を消去';
-
-  @override
-  String get promptReading_cleared => '訳文を消去しました';
-
-  @override
   String get promptReading_pending => '要更新';
 
   @override
   String get promptReading_guide =>
-      'カンマで区切った原文の下に、重み構文を除いた読み取り専用の訳文を表示します。訳文を表示したまま原文を直接編集できます。変更した項目は更新待ちになり、項目を削除すると訳文も消えます。メニューから更新・非表示・消去ができます。コピーと生成には原文を使います。';
+      'ローカル辞書に完全一致するタグだけに訳語を表示します。翻訳アイコンで表示を切り替えます。重み、コピー、生成に使う原文は変わりません。';
 
   @override
   String get promptTranslation_guideBack => '操作に戻る';
@@ -18905,6 +18956,19 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get channel_viewZenith => '視点：天頂ドーム（クリックで展望台へ）';
+
+  @override
+  String get channel_themeAfterTheEbb => '潮が引いたあと';
+
+  @override
+  String get channel_descAfterTheEbb =>
+      '砂丘に座礁したアウレリア号のそばで、赤いブイが今も波に揺れる。一等船室では砂がピアノの鍵盤まで迫っている。';
+
+  @override
+  String get channel_viewVanishedSea => '消えた海（一等船室に切り替え）';
+
+  @override
+  String get channel_viewFirstClass => '一等船室（消えた海に切り替え）';
 
   @override
   String get channel_themeEighthAfternoon => '八日目の午後';
@@ -27055,4 +27119,70 @@ class AppLocalizationsJa extends AppLocalizations {
   String textStudio_traceFailedBadge(int count) {
     return '$count 件失敗';
   }
+
+  @override
+  String get stageReadMode => 'プレイ形式';
+
+  @override
+  String get stageReadChat => '通常の会話';
+
+  @override
+  String get stageReadNovel => '舞台演出';
+
+  @override
+  String get stageReadDefault => '新規プレイは舞台演出';
+
+  @override
+  String get stageReadPrevious => '前の台詞を読む';
+
+  @override
+  String get stageReadCurrent => '現在の台詞に戻る';
+
+  @override
+  String get stageReadSkip => '選択肢まで進む';
+
+  @override
+  String get stageReadNext => '読み進める';
+
+  @override
+  String get stageReadWaiting => '返答を待っています…';
+
+  @override
+  String get stageReadWorld => '動く背景';
+
+  @override
+  String get stageReadChoices => '選択肢';
+
+  @override
+  String get stageReadAppend => '下書きに追加';
+
+  @override
+  String get stageReadPending => '下書きを残し、内容を確認して送信します';
+
+  @override
+  String get stageReadOpening => '冒頭の選択肢（1 行に 1 件）';
+
+  @override
+  String get stageReadBackdrop => '作品の背景を使う';
+
+  @override
+  String get stageHistory => '会話履歴 · L';
+
+  @override
+  String get stageAuto => 'オート再生 · A';
+
+  @override
+  String get stageManual => 'オート再生を停止 · A';
+
+  @override
+  String get stageHide => '画面を隠す · 右クリック / H';
+
+  @override
+  String get stageCg => 'イベントCGとして立ち絵を隠す';
+
+  @override
+  String get stagePicture => 'イベントCGを切り替える';
+
+  @override
+  String get stageEmptyLog => 'まだ履歴はありません';
 }

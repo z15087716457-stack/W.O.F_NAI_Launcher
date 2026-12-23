@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/localization_extension.dart';
 import '../../core/utils/pill_roll_engine.dart';
+import '../../data/models/prompt_block/pill_document.dart';
 import '../providers/pill_roll_coordinator.dart';
 import '../providers/pill_workspace_provider.dart';
 import '../providers/prompt_block_library_provider.dart';
@@ -19,6 +20,7 @@ Future<void> showBlockQuickSave(
   WidgetRef ref,
   TextEditingController controller, {
   String? scope,
+  String? sectionId,
   ValueChanged<String>? onChanged,
 }) async {
   final before = controller.value;
@@ -38,6 +40,9 @@ Future<void> showBlockQuickSave(
       ? null
       : ref.read(pillWorkspaceProvider(scope)).document;
 
+  final part = sectionId == null ? null : laneBefore?.body(sectionId);
+  if (sectionId != null && part?.text != before.text) return;
+  final base = part?.start ?? 0;
   var replaceSelection = scope != null && prefs.replaceSelection;
   final host = BlocksActions(ref, context, () => context.mounted);
   final block = await host.edit(
@@ -69,16 +74,23 @@ Future<void> showBlockQuickSave(
           late int added;
           notifier.editAsSingleStep(() {
             notifier.setText(
-              before.text.replaceRange(selection.start, selection.end, ''),
+              laneBefore!.text.replaceRange(
+                base + selection.start,
+                base + selection.end,
+                '',
+              ),
             );
             added = insertPromptBlockBundle(
               ref,
               scope: scope,
-              offset: selection.start,
+              offset: base + selection.start,
               blockId: block.id,
             );
           });
-          final next = ref.read(pillWorkspaceProvider(scope)).document.text;
+          final updated = ref.read(pillWorkspaceProvider(scope)).document;
+          final next = sectionId == null
+              ? updated.text
+              : updated.body(sectionId)?.text ?? '';
           controller.value = TextEditingValue(
             text: next,
             selection: TextSelection.collapsed(offset: selection.start + added),
@@ -86,7 +98,7 @@ Future<void> showBlockQuickSave(
           onChanged?.call(next);
           ref.read(pillActiveEditorTargetProvider.notifier).state = (
             scope: scope,
-            caret: selection.start + added,
+            caret: base + selection.start + added,
           );
           for (final lane in PillWorkspaceNotifier.activeScopes.toList()) {
             ref

@@ -6,8 +6,12 @@
 library;
 
 import '../../../core/utils/prompt_translation_language.dart';
+import '../../../core/utils/nai_prompt_syntax.dart';
 import '../prompt_reading.dart';
 import 'package:collection/collection.dart';
+import 'package:uuid/uuid.dart';
+
+part 'prompt_sections.dart';
 
 /// 实例随机模式（P2.5）：固定 = 投影恒为块内容；随机抽取 = 投影为物化的
 /// `currentRoll`（未锁定实例可在参数变更/手动骰子/生成入队后重抽）；
@@ -704,6 +708,7 @@ class PillDocument {
   const PillDocument({
     required this.text,
     required this.instances,
+    this.sections = const [],
     this.readings = const [],
     this.readingsVisible = true,
   });
@@ -715,18 +720,23 @@ class PillDocument {
 
   /// 标记字符 → 实例。键恒为单个字符（字符串）。
   final Map<String, PillInstance> instances;
+  final List<PromptSection> sections;
   final List<PromptReading> readings;
   final bool readingsVisible;
 
   PillDocument copyWith({
     String? text,
     Map<String, PillInstance>? instances,
+    List<PromptSection>? sections,
     List<PromptReading>? readings,
     bool? readingsVisible,
   }) {
     return PillDocument(
       text: text ?? this.text,
       instances: instances ?? this.instances,
+      sections:
+          sections ??
+          PromptSection.rebase(this.sections, this.text, text ?? this.text),
       readings:
           readings ??
           PromptReading.rebase(this.readings, this.text, text ?? this.text),
@@ -737,6 +747,8 @@ class PillDocument {
   Map<String, dynamic> toJson() => {
     'text': text,
     'instances': instances.map((key, value) => MapEntry(key, value.toJson())),
+    if (sections.isNotEmpty)
+      'sections': sections.map((s) => s.toJson()).toList(),
     if (readings.isNotEmpty)
       'readings': readings.map((r) => r.toJson()).toList(),
     if (!readingsVisible) 'readingsVisible': false,
@@ -770,6 +782,7 @@ class PillDocument {
     return PillDocument(
       text: text,
       instances: instances,
+      sections: PromptSection.decode(json['sections'], text),
       readings: List.unmodifiable(readings),
       readingsVisible: json['readingsVisible'] != false,
     );
@@ -779,6 +792,7 @@ class PillDocument {
   bool operator ==(Object other) {
     if (other is! PillDocument ||
         other.text != text ||
+        !const ListEquality<PromptSection>().equals(other.sections, sections) ||
         other.readingsVisible != readingsVisible ||
         !const ListEquality<PromptReading>().equals(other.readings, readings)) {
       return false;
@@ -794,6 +808,7 @@ class PillDocument {
   int get hashCode => Object.hash(
     text,
     readingsVisible,
+    Object.hashAll(sections),
     Object.hashAll(readings),
     Object.hashAll(
       instances.entries.map((entry) => Object.hash(entry.key, entry.value)),

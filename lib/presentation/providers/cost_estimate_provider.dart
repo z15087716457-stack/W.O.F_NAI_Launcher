@@ -63,6 +63,7 @@ int generationRequestCost(
     return 0;
   }
 
+  if (!params.hasValidRequestSize) return AnlasCalculator.invalidCost;
   final requestInput = AnlasCalculator.billingSize(params);
   final effectiveBatchSize = AnlasCalculator.batchSizeFor(params, batchSize);
   return AnlasCalculator.calculateRequestCost(

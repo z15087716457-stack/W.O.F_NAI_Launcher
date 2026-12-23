@@ -127,6 +127,7 @@ test('inline block schema stays one flat object with enums; per-action rules liv
   const promptDescription = studioTools(()=>{}).find(t=>t.name==='prompt_update').description;
   assert.match(promptDescription,/block_overwrite_risk/);
   assert.match(promptDescription,/field_version/);
+  assert.match(promptDescription,/generation_prepare\.images_per_request/);
   assert.ok(promptDescription.length <= 400);
   const skill = await readFile(new URL('../skills/nai-studio/references/blocks.md',import.meta.url),'utf8');
   for (const phrase of [/`source` 参与生成/, /`occurrence=1`/, /匹配范围不能跨过积木/, /拆分与合并/]) assert.match(skill,phrase);
@@ -199,6 +200,10 @@ test('source and action constraints fail at discovery boundaries', () => {
   assert.ok(!valid('image_cloud',{action:'pixel_snap'}));
   assert.ok(valid('studio_context',{scope:'continuation',cursor:'snapshot-2'}));
   assert.ok(valid('studio_context',{scope:'draft',fields:['model']}));
+  assert.ok(valid('block_manage',{action:'section_add',scope:'main',sections:[{title:'Style',offset:0}],expected_draft_version:'x'}));
+  assert.ok(!valid('block_manage',{action:'section_add',sections:[{offset:0}]}));
+  assert.ok(valid('block_manage',{action:'section_update',section_id:'first',enabled:false,position:1}));
+  assert.ok(valid('block_manage',{action:'section_remove',section_id:'first'}));
   assert.ok(valid('block_manage',{action:'text_replace',scope:'main',anchor:{text:'blue',mode:'replace'},text:'',expected_draft_version:'x'}));
   for(const name of ['block_query','gallery_files','gallery_collections','reference_manage','reference_library'])
     assert.equal(schema[name].properties.for_action.type,'string');

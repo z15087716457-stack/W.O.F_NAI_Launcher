@@ -880,6 +880,7 @@ void main() {
               theme == ChannelTheme.tideBells ||
               theme == ChannelTheme.sleepingHarbor ||
               theme == ChannelTheme.eighthAfternoon ||
+              theme == ChannelTheme.afterTheEbb ||
               theme == ChannelTheme.districtZero ||
               theme == ChannelTheme.leviathanWall;
           if (mixed) {

@@ -8,7 +8,7 @@ import '../../../core/nai_agent/block_tools.dart';
 import '../../../core/utils/alias_parser.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/nai_agent/generation_snapshot.dart';
-import '../../../core/krita/bridge_draft_guard.dart';
+import '../../../core/nai_agent/generation_validation.dart';
 import '../../../core/network/nai_api_endpoint_service.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/services/nai_agent/agent_snapshot_files.dart';
@@ -82,15 +82,7 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
                 1)
             .clamp(1, maxSize);
     final raw = current.copyWith(nSamples: requests);
-    validateBridgePatch({
-      'model': raw.model,
-      'width': raw.width,
-      'height': raw.height,
-      'steps': raw.steps,
-      'cfg_scale': raw.scale,
-      'sampler': raw.sampler,
-      'seed': raw.seed,
-    });
+    validateAgentRequest(raw);
     if (raw.action != ImageGenerationAction.generate &&
             raw.sourceImage == null ||
         raw.action == ImageGenerationAction.infill && raw.maskImage == null) {

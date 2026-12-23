@@ -20,6 +20,7 @@ class TextActionDeckControlButton extends StatefulWidget {
     required this.pendingDiscards,
     required this.onToggleStageItem,
     required this.onDiscardItem,
+    this.onOpenChanged,
     this.maxStagedCount = 3,
   });
 
@@ -29,6 +30,7 @@ class TextActionDeckControlButton extends StatefulWidget {
   final void Function(String tabId, String itemId) onToggleStageItem;
   final void Function(String tabId, String itemId) onDiscardItem;
   final int maxStagedCount;
+  final ValueChanged<bool>? onOpenChanged;
 
   @override
   State<TextActionDeckControlButton> createState() =>
@@ -70,6 +72,7 @@ class _TextActionDeckControlButtonState
   }
 
   void _close({bool notify = true}) {
+    if (_open) widget.onOpenChanged?.call(false);
     _entry?.remove();
     _entry = null;
     if (notify && mounted) setState(() {});
@@ -157,6 +160,7 @@ class _TextActionDeckControlButtonState
       },
     );
     overlay.insert(_entry!);
+    widget.onOpenChanged?.call(true);
     setState(() {});
   }
 

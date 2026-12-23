@@ -385,6 +385,76 @@ void main() {
       } catch (_) {}
     });
 
+    test(
+      'GM choices survive disabling advice, refresh and disk reload',
+      () async {
+        final id = controller.state.activeStoryId!;
+        controller.updateReadingPrefs(
+          controller.state.readingPrefs.copyWith(showSuggestions: false),
+        );
+        controller.updateStoryStage(
+          id,
+          choices: const [
+            TextAdventureSuggestion(
+              mode: TextComposerMode.doAction,
+              text: '登船',
+            ),
+          ],
+        );
+        expect(
+          controller.state.activeStory!.visibleChoices(false).single.text,
+          '登船',
+        );
+        await controller.refreshSuggestions(avoidCurrent: true);
+        expect(fakeBridge.calls, isEmpty);
+        expect(controller.state.refreshingSuggestions, isFalse);
+        await storage.flush();
+        final disk = await storage.loadAll();
+        final saved = disk.stories.singleWhere((s) => s.id == id);
+        expect(saved.visibleChoices(false).single.text, '登船');
+        expect(saved.visibleChoices(true).single.curated, isTrue);
+        expect(disk.readingPrefs.showSuggestions, isFalse);
+        controller.updateStoryStage(id, choices: const []);
+        expect(controller.state.activeStory!.visibleChoices(false), isEmpty);
+      },
+    );
+
+    test('only the current mounted stage can defer a pending event', () async {
+      final story = controller.state.activeStory!;
+      final prefs = controller.state.readingPrefs;
+      expect(prefs.plays(story), isFalse);
+      controller.updateReadingPrefs(
+        prefs.withPlace(story.id, const StagePlace()),
+      );
+      expect(controller.state.readingPrefs.plays(story), isTrue);
+      controller.upsertScheduledEvent(
+        story.id,
+        TextScheduledEvent(
+          id: 'dock',
+          kind: TextProactiveEventKind.event,
+          delaySeconds: 20,
+          remainingSeconds: 20,
+          prompt: 'Bell rings.',
+          createdAt: fakeNow,
+        ),
+      );
+      controller.setProactiveForegroundActive(true);
+      double remaining() =>
+          controller.state.activeStory!.scheduledEvents.single.remainingSeconds;
+      final a = Object(), b = Object();
+      await controller.tickProactiveForTest(2);
+      expect(remaining(), 18);
+      controller.setStageReading(story.id, a, true);
+      controller.setStageReading(story.id, b, true);
+      controller.setStageReading(story.id, a, false);
+      await controller.tickProactiveForTest(8);
+      expect(remaining(), 18);
+      controller.setStageReading(story.id, b, false);
+      await controller.tickProactiveForTest(2);
+      expect(remaining(), 16);
+      expect(fakeBridge.calls, isEmpty);
+    });
+
     test('foreground freeze, hidden typing protection, deadline pause/timeout, and 5-turn breaker', () async {
       final storyId = controller.state.activeStory!.id;
       controller.upsertScheduledEvent(

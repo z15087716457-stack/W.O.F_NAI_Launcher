@@ -222,6 +222,91 @@ void main() {
       isA<NaiAgentToolError>().having((e) => e.code, 'code', code);
 
   test(
+    'invalid draft edits are atomic and n_samples redirects to single-request sizing',
+    () async {
+      final service = tools();
+      Future<Map> read() async => (await service.execute('studio_context', {
+        'scope': 'draft',
+      }, NaiAgentCancellation()))['details']['draft'];
+      final before = await read();
+      for (final edit in <Map<String, dynamic>>[
+        {'model': 'nai-diffusion-v55-typo'},
+        {'steps': 60},
+        {'seed': 4294967296},
+        {'cfg_rescale': 1.1},
+        {'cfg_scale': -0.1},
+        {'sampler': 'typo'},
+        {'noise_schedule': 'typo'},
+        {'uc_preset': 123},
+        {'width': 1000},
+        {'width': 2048, 'height': 2048},
+        {'width': 4096},
+        {'n_samples': 0},
+        {'n_samples': 3},
+      ]) {
+        await expectLater(
+          service.execute('prompt_update', {
+            'changes': {'prompt': 'should not be applied', ...edit},
+            'expected': before['field_versions'],
+          }, NaiAgentCancellation()),
+          throwsA(
+            isA<NaiAgentToolError>()
+                .having((e) => e.code, 'code', 'invalid_patch')
+                .having((e) => e.details['field'], 'field', edit.keys.first)
+                .having(
+                  (e) => e.message,
+                  'hint',
+                  edit.containsKey('n_samples')
+                      ? contains('images_per_request')
+                      : isNotEmpty,
+                ),
+          ),
+        );
+        expect((await read())['draft_version'], before['draft_version']);
+      }
+      final result = await service.execute('prompt_update', {
+        'changes': {
+          'width': 2048,
+          'height': 1536,
+          'steps': 50,
+          'seed': 4294967295,
+          'n_samples': 1,
+        },
+        'expected': before['field_versions'],
+      }, NaiAgentCancellation());
+      expect(result['structuredContent']['outcome'], 'ok');
+      expect((await quote(service))['can_generate'], isTrue);
+      expect(native().requests, isEmpty);
+    },
+  );
+
+  test(
+    'legacy invalid sizes are refused at quote time for text and source requests',
+    () async {
+      final service = tools();
+      final params = container.read(generationParamsNotifierProvider.notifier);
+      for (final source in [false, true]) {
+        if (source) {
+          container
+              .read(imageWorkflowControllerProvider.notifier)
+              .replaceSourceImage(
+                ControlledAgentGeneration.pixels,
+                autoAdapt: false,
+              );
+          container.read(generationImg2ImgEnabledProvider.notifier).set(true);
+        }
+        for (final size in [1000, 2048]) {
+          params.updateSize(size, size, persist: false);
+          await expectLater(quote(service), throwsA(error('invalid_patch')));
+        }
+        params.updateSize(1024, 1024, persist: false);
+        expect((await quote(service, {'images_per_request': 3}))['samples'], 3);
+      }
+      expect(native().requests, isEmpty);
+    },
+  );
+
+  test(
     'size limits are checked before any submission, without silently reducing an explicit count',
     () async {
       final service = tools();

@@ -507,9 +507,21 @@ final generationRequestParamsProvider = Provider<ImageParams>((ref) {
   final params = ref.watch(generationParamsNotifierProvider);
   final workflow = ref.watch(imageWorkflowControllerProvider);
   final enabled = ref.watch(generationImg2ImgEnabledProvider);
-  final request = ref
-      .read(imageWorkflowControllerProvider.notifier)
-      .paramsForGeneration(params);
+  return projectGenerationRequest(
+    ref
+        .read(imageWorkflowControllerProvider.notifier)
+        .paramsForGeneration(params),
+    workflow,
+    enabled: enabled,
+  );
+});
+
+/// Apply workflow visibility and model limits only after merging draft edits.
+ImageParams projectGenerationRequest(
+  ImageParams request,
+  ImageWorkflowState workflow, {
+  required bool enabled,
+}) {
   if (enabled ||
       workflow.isEnhance && !workflow.enhance.localUpscale ||
       workflow.isUpscale) {
@@ -527,7 +539,7 @@ final generationRequestParamsProvider = Provider<ImageParams>((ref) {
         upscaledEnhance: false,
       )
       .constrainedForModel;
-});
+}
 
 /// The sidebar continues to show its own workflow while a canvas tool is open.
 final draftImageWorkflowProvider = Provider<ImageWorkflowState>((ref) {

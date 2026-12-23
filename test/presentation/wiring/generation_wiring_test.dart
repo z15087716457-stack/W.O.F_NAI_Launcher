@@ -1,3 +1,8 @@
+import 'package:nai_launcher/core/tag_expansion/prompt_tag_dictionary.dart';
+import 'package:nai_launcher/core/tag_expansion/tag_semantics_store.dart';
+import 'package:nai_launcher/core/wiki/visible_tag_translation_cache.dart';
+import 'package:nai_launcher/presentation/providers/prompt_auto_translation_provider.dart';
+import 'package:nai_launcher/presentation/providers/prompt_translation_mode_provider.dart';
 import 'package:nai_launcher/presentation/router/app_router.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/integrated_title_bar.dart';
 import 'dart:async';
@@ -75,6 +80,12 @@ class MemoryViewerTranslation extends PromptTranslationCoordinator {
 void main() {
   prepareGenerationDropTestPlatform();
   setUpAll(loadStudioCaptureFonts);
+  late Map<String, String> names;
+  setUpAll(() async {
+    names = await PromptTagDictionary.loadBundled(
+      File('assets/databases/tag_semantics.db').absolute.path,
+    );
+  });
   late Directory directory;
   late ProviderContainer container;
   late MemoryViewerWindow viewerPlatform;
@@ -87,6 +98,9 @@ void main() {
     container = ProviderContainer(
       overrides: [
         localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
+        bundledPromptTagNamesProvider.overrideWith((_) async => names),
+        supplementalTagNamesProvider.overrideWith((_) async => const {}),
+        savedTagNamesProvider.overrideWith((_, __) async => const {}),
         characterPromptRepositoryProvider.overrideWithValue(MemoryCharacters()),
         promptBlockStorageProvider.overrideWithValue(MemoryBlockStorage()),
         promptBlockLibraryNotifierProvider.overrideWith(EmptyBlocks.new),
@@ -186,6 +200,64 @@ void main() {
     final params = container.read(generationParamsNotifierProvider);
     return target.negative ? params.negativePrompt : params.prompt;
   }
+
+  testWidgets(
+    'live toolbar toggles local names, modes and negative without editing the draft',
+    (tester) async {
+      final params = container.read(generationParamsNotifierProvider.notifier);
+      params.updatePromptImmediately('solo, blue eyes, no local entry here');
+      params.updateNegativePromptImmediately('bad anatomy');
+      await pump(tester);
+      await tester.pumpAndSettle();
+      final initial = container.read(pillWorkspaceNotifierProvider).document;
+      final revision = container.read(bridgeDraftVersionProvider);
+      Future<void> tap(String key) async {
+        final button = find.byKey(Key(key));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('碧眼'), findsOneWidget);
+      await tap('gen-translate-run');
+      expect(find.text('碧眼'), findsNothing);
+      expect(container.read(promptLocalReadingsEnabledProvider), false);
+      expect(
+        container.read(pillWorkspaceNotifierProvider).document,
+        same(initial),
+      );
+      expect(container.read(bridgeDraftVersionProvider), revision);
+      await tap('gen-translate-run');
+      expect(find.text('碧眼'), findsOneWidget);
+      await tap('gen-translate-menu');
+      expect(find.byKey(const Key('gen-translate-auto')), findsNothing);
+      expect(find.byKey(const Key('gen-translate-new')), findsNothing);
+      await tap('gen-translate-mode-blocks');
+      expect(find.text('碧眼'), findsNothing);
+      expect(
+        container.read(promptTranslationModeProvider),
+        PromptTranslationMode.blocks,
+      );
+      await tap('gen-translate-menu');
+      expect(find.byKey(const Key('gen-translate-new')), findsOneWidget);
+      expect(find.byKey(const Key('gen-translate-adjust')), findsOneWidget);
+      await tap('gen-translate-mode-inline');
+      expect(find.text('碧眼'), findsOneWidget);
+      await tap('gen-tab-negative');
+      expect(find.text('身体结构崩坏'), findsOneWidget);
+      await tap('gen-tab-positive');
+      expect(find.text('碧眼'), findsOneWidget);
+      expect(
+        container.read(pillWorkspaceNotifierProvider).document,
+        same(initial),
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).prompt,
+        initial.text,
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('character save opens the block editor and keeps the draft', (
     tester,

@@ -8,6 +8,7 @@ import '../../../core/nai_agent/block_tools.dart';
 import '../../../core/nai_agent/studio_tools.dart';
 import '../../../core/utils/prompt_block_thumbnails.dart';
 import '../../../core/utils/pill_document_editor.dart';
+import '../../../core/utils/prompt_section_plan.dart';
 import '../../../core/utils/prompt_translation_language.dart';
 import '../../widgets/prompt/blocks/prompt_block_icons.dart';
 import '../../../data/models/prompt_block/pill_document.dart';
@@ -24,6 +25,7 @@ import '../pill_workspace_provider.dart';
 import '../prompt_block_library_provider.dart';
 
 part 'nai_agent_inline_blocks.dart';
+part 'nai_agent_sections.dart';
 
 const _instanceKeys = {
   'settings',
@@ -194,6 +196,10 @@ NaiAgentBlockTools bindNaiAgentBlocks(
   ) {
     final scope = _scope(params, draft);
     final doc = _document(draft, scope);
+    if (_sectionActions.contains(params['action'])) {
+      _editSections(params, doc, scope);
+      return;
+    }
     if (params['action'] == 'text_replace') {
       _replaceText(params, doc);
       return;
@@ -387,11 +393,16 @@ NaiAgentBlockTools bindNaiAgentBlocks(
       String? createdMarker;
       List<String>? convertedMarkers;
       void edit() {
-        if (params['action'] == 'text_replace') {
+        if (_sectionActions.contains(params['action']) ||
+            params['action'] == 'text_replace') {
           final provider = pillWorkspaceProvider(scope);
-          ref
-              .read(provider.notifier)
-              .setText(_replaceText(params, ref.read(provider).document));
+          final before = ref.read(provider).document;
+          final next = params['action'] == 'text_replace'
+              ? _replaceText(params, before)
+              : _editSections(params, before, scope);
+          if (!ref.read(provider.notifier).replaceIfCurrent(before, next)) {
+            throw const NaiAgentToolError('draft_conflict', 'Draft changed');
+          }
         } else if (params['action'] == 'instance_create' ||
             params['action'] == 'instance_convert') {
           final markers = _applyInline(

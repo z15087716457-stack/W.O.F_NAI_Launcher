@@ -128,7 +128,7 @@ void paintChannelScene(Canvas canvas, Size size, ChannelSceneSpec o) {
     return;
   }
 
-  // 2. 实时着色器世界（15 景）：恒定 O(1) GPU 双通道渲染，不随生图张数膨胀
+  // 2. 实时着色器世界（16 景）：恒定 O(1) GPU 双通道渲染，不随生图张数膨胀
   if (theme.isShaderWorld) {
     final spec = ChannelShaderWorldSpec.of(theme);
     final heroBase = spec?.heroTime ?? 4.2;

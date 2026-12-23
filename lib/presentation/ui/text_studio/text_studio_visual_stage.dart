@@ -8,6 +8,7 @@ import '../../../data/models/text_studio/text_studio_models.dart';
 import '../kit/app_visibility_scope.dart';
 import '../kit/ui_colors.dart';
 import 'text_studio_stage_ui.dart';
+import 'stage_world.dart';
 
 /// 解析故事视觉舞台本地图片资产的纯 Flutter 回调类型（隔离 `dart:io` 与存储服务，保持 `lib/presentation/ui` 零后端依赖）。
 typedef TextStageImageResolver =
@@ -26,6 +27,8 @@ class TextStudioVisualBackdropLayer extends StatefulWidget {
     required this.backdrops,
     required this.displayMode,
     required this.bgDim,
+    this.cinematic = false,
+    this.motion = true,
     this.mediaRevision = 0,
     this.imageResolver,
   });
@@ -35,6 +38,7 @@ class TextStudioVisualBackdropLayer extends StatefulWidget {
   final List<TextStageBackdropAsset> backdrops;
   final TextStageVisualDisplayMode displayMode;
   final double bgDim;
+  final bool cinematic, motion;
   final int mediaRevision;
   final TextStageImageResolver? imageResolver;
 
@@ -122,8 +126,7 @@ class _TextStudioVisualBackdropLayerState
 
   @override
   Widget build(BuildContext context) {
-    if (widget.displayMode == TextStageVisualDisplayMode.off ||
-        widget.imageResolver == null) {
+    if (widget.displayMode == TextStageVisualDisplayMode.off) {
       return const SizedBox.shrink();
     }
     final activeId = _displayedBgId;
@@ -132,10 +135,13 @@ class _TextStudioVisualBackdropLayerState
         : widget.backdrops.where((b) => b.id == activeId).firstOrNull;
     final provider = asset == null
         ? null
-        : widget.imageResolver!(widget.storyId, asset.fileName);
+        : widget.imageResolver?.call(widget.storyId, asset.fileName);
+    final present =
+        provider != null ||
+        asset != null && StageWorld.theme(asset.world) != null;
 
     final blackAnimating = _blackCutCtrl?.isAnimating == true;
-    if (provider == null && !blackAnimating) {
+    if (!present && !blackAnimating) {
       return const SizedBox.shrink();
     }
 
@@ -169,18 +175,26 @@ class _TextStudioVisualBackdropLayerState
             if (currentChild != null) currentChild,
           ],
         ),
-        child: provider == null
+        child: !present
             ? const SizedBox.expand(key: ValueKey('stage-bg-none'))
-            : Image(
+            : KeyedSubtree(
                 key: ValueKey(
-                  'stage-bg-${widget.storyId}-${asset!.id}-r${widget.mediaRevision}',
+                  'stage-bg-${widget.storyId}-${asset!.id}-${asset.world}-r${widget.mediaRevision}',
                 ),
-                image: provider,
-                fit: BoxFit.cover,
-                alignment: Alignment.center,
-                filterQuality: FilterQuality.medium,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => const SizedBox.expand(),
+                child: StageWorld.background(
+                  asset.world,
+                  motion: widget.motion,
+                  fallback: provider == null
+                      ? const SizedBox.expand()
+                      : Image(
+                          image: provider,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.center,
+                          filterQuality: FilterQuality.medium,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => const SizedBox.expand(),
+                        ),
+                ),
               ),
       ),
     );
@@ -197,7 +211,13 @@ class _TextStudioVisualBackdropLayerState
           fit: StackFit.expand,
           children: [
             imageLayer,
-            if (provider != null) ...[
+            if (present && widget.cinematic)
+              ColoredBox(
+                color: Colors.black.withValues(
+                  alpha: (dim - .54).clamp(0.0, .52),
+                ),
+              ),
+            if (present && !widget.cinematic) ...[
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -391,6 +411,8 @@ class TextStudioVisualSpritesLayer extends StatefulWidget {
     this.envTintStrength = 0.12,
     this.mediaRevision = 0,
     required this.composerHeight,
+    this.cinematic = false,
+    this.deciding = false,
     this.onSelectActor,
     this.imageResolver,
   });
@@ -404,6 +426,7 @@ class TextStudioVisualSpritesLayer extends StatefulWidget {
   final double envTintStrength;
   final int mediaRevision;
   final double composerHeight;
+  final bool cinematic, deciding;
   final ValueChanged<String>? onSelectActor;
   final TextStageImageResolver? imageResolver;
 
@@ -656,10 +679,11 @@ class _TextStudioVisualSpritesLayerState
           if (w <= 0 || h <= 0) return const SizedBox.shrink();
 
           final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-          final boxSize = TextStudioVisualSpritesLayer.cornerSize(
-            w,
-            widget.displayMode,
-          );
+          final boxSize =
+              widget.cinematic &&
+                  widget.displayMode == TextStageVisualDisplayMode.sixSlot
+              ? 0.0
+              : TextStudioVisualSpritesLayer.cornerSize(w, widget.displayMode);
           if (boxSize > 0) {
             final bottomOffset = math.max(16.0, widget.composerHeight + 12.0);
             if (validPlacements.isEmpty) {
@@ -918,6 +942,31 @@ class _TextStudioVisualSpritesLayerState
   }) {
     final safeScale = scale.clamp(0.45, 2.2).toDouble();
 
+    if (widget.cinematic &&
+        kind == TextStageEntityKind.person &&
+        !slot.isUpperOrMidSide) {
+      final center = slot == TextStageSlot.center;
+      final portrait = canvasWidth < canvasHeight * 1.12;
+      final focus = widget.deciding;
+      // Broad hair or clothing can extend past a portrait viewport. Fitting
+      // the entire texture to its width would put the face under the choices.
+      final high = canvasHeight * .97 * safeScale * (isPrimaryInWing ? 1 : .87);
+      final wide = portrait
+          ? high * 1.04
+          : math.min(high * .92, canvasWidth * .76);
+      final distance = portrait ? (focus ? .23 : .17) : (focus ? .32 : .24);
+      final anchor = center
+          ? (focus && !portrait ? .82 : .50)
+          : .5 +
+                (slot.isLeft ? -1 : 1) *
+                    (isPrimaryInWing ? distance : distance + .12);
+      return Rect.fromLTWH(
+        canvasWidth * anchor - wide / 2,
+        canvasHeight - high,
+        wide,
+        high,
+      );
+    }
     // 中央通用演出位：居中锚定底边，向后贯通正文与底部磨砂输入框
     if (slot == TextStageSlot.center) {
       final baseH =

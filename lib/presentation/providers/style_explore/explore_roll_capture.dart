@@ -30,7 +30,7 @@ Iterable<MapEntry<String, PillInstance>> exploreGeneticInstances(
     return;
   }
   final yielded = <String>{};
-  for (final unit in document.text.codeUnits) {
+  for (final unit in document.enabledText.codeUnits) {
     final marker = String.fromCharCode(unit);
     final instance = document.instances[marker];
     if (instance == null || !yielded.add(marker)) continue;

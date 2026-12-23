@@ -171,7 +171,17 @@ class PromptTranslationBatch {
         }
       }
 
+      final breaks = {for (final s in document.sections) s.boundary: s.offset};
       for (var i = 0; i < text.length; i++) {
+        if (breaks[i] case final bodyStart?) {
+          collect(i);
+          start = bodyStart;
+          run++;
+          if (bodyStart > i) {
+            i = bodyStart - 1;
+            continue;
+          }
+        }
         if (translated[i] case final end?) {
           collect(i);
           start = end;
@@ -542,6 +552,7 @@ class PromptTranslationBatch {
         );
         continue;
       }
+      var edited = original;
       var text = original.text;
       final instances = Map<String, PillInstance>.of(original.instances);
       for (final group in entry.value.reversed) {
@@ -563,8 +574,9 @@ class PromptTranslationBatch {
           ),
         );
         text = text.replaceRange(group.start, group.end, marker);
+        if (original.sections.isNotEmpty) edited = edited.copyWith(text: text);
       }
-      result[entry.key] = original.copyWith(text: text, instances: instances);
+      result[entry.key] = edited.copyWith(text: text, instances: instances);
     }
     return result;
   }

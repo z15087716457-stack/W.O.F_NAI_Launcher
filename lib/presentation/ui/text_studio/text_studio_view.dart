@@ -44,6 +44,8 @@ import 'text_studio_v2_dialogs.dart';
 import 'text_studio_visual_stage.dart';
 import 'text_studio_widgets.dart';
 import 'text_worldline_dialog.dart';
+import 'stage_player.dart';
+import 'stage_world.dart';
 
 part 'adventure_header.dart';
 part 'session_choices.dart';
@@ -83,6 +85,13 @@ class _TextStudioViewState extends State<TextStudioView>
   final _titleController = TextEditingController();
   final _titleFocus = FocusNode();
   final _scrollController = ScrollController();
+  final _readerAnchor = GlobalKey();
+  final _dockKey = GlobalKey<TextStudioComposerDockState>();
+  final _stageEditing = ValueNotifier(false);
+  bool _stageReview = false;
+  bool _stageClean = false;
+  bool get _stage =>
+      _standard && widget.data.readingPrefs.plays(widget.data.activeStory);
   final _composerFillNotifier =
       ValueNotifier<({String text, TextComposerMode mode})?>(null);
   String? _syncedTitleStoryId;
@@ -111,6 +120,7 @@ class _TextStudioViewState extends State<TextStudioView>
   void initState() {
     super.initState();
     _rightOpen = !_standard;
+    if (_stage) _leftOpen = false;
     if (widget.data.activeStory?.stageRp == true) {
       _leftOpen = false;
       _rightOpen = widget.data.activeStory!.boardCards.isNotEmpty;
@@ -149,7 +159,8 @@ class _TextStudioViewState extends State<TextStudioView>
         return;
       }
     }
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if ((!widget.data.readingPrefs.enableStageFx && widget.data.generating) ||
+        MediaQuery.disableAnimationsOf(context)) {
       _jumpToBottomNow();
       return;
     }
@@ -351,7 +362,31 @@ class _TextStudioViewState extends State<TextStudioView>
       _zenMode = false;
     }
     final switchedStory = nextStory?.id != _syncedTitleStoryId;
+    if (switchedStory || !_stage) {
+      _stageReview = false;
+      _stageClean = false;
+    }
+    final wasStage = oldWidget.data.readingPrefs.plays(oldStory);
+    if (!_stage && wasStage && !switchedStory && nextStory != null) {
+      final anchor = oldWidget.data.readingPrefs.place(nextStory.id).block;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _stage || widget.data.activeStory?.id != nextStory.id) {
+          return;
+        }
+        final ctx = _readerAnchor.currentContext;
+        if (ctx != null && anchor.isNotEmpty) {
+          Scrollable.ensureVisible(ctx, alignment: .35);
+        } else {
+          _jumpToBottomNow();
+        }
+      });
+    }
+    if (_stage && !wasStage) {
+      _detachFollowBottom();
+      _leftOpen = false;
+    }
     if (switchedStory) {
+      if (_stage) _leftOpen = false;
       if (nextStory?.stageRp == true) {
         _leftOpen = false;
         _rightOpen = nextStory!.boardCards.isNotEmpty;
@@ -384,7 +419,7 @@ class _TextStudioViewState extends State<TextStudioView>
       }
     }
 
-    if (switchedStory || nextStory == null) return;
+    if (switchedStory || nextStory == null || _stage) return;
 
     final oldBlocks = oldStory?.blocks ?? const <TextStoryBlock>[];
     final nextBlocks = nextStory.blocks;
@@ -491,6 +526,7 @@ class _TextStudioViewState extends State<TextStudioView>
     _titleController.dispose();
     _titleFocus.dispose();
     _scrollController.dispose();
+    _stageEditing.dispose();
     _composerFillNotifier.dispose();
     super.dispose();
   }
@@ -1389,6 +1425,51 @@ class _TextStudioViewState extends State<TextStudioView>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
+              if (_standard && story != null) ...[
+                Text(
+                  l.stageReadMode,
+                  style: UiText.sans(
+                    11,
+                    weight: FontWeight.w500,
+                    color: c.muted,
+                  ),
+                ),
+                _FullWidthChoiceBar<bool>(
+                  key: const Key('stage-presentation'),
+                  values: const [false, true],
+                  selected: _stage,
+                  labelOf: (v) => v ? l.stageReadNovel : l.stageReadChat,
+                  onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                    prefs.withPlace(
+                      story.id,
+                      prefs.place(story.id).settings(enabled: v),
+                    ),
+                  ),
+                ),
+                _SwitchRow(
+                  label: l.stageReadDefault,
+                  value: prefs.stageForNew,
+                  onChanged: (v) => widget.actions.onUpdateReadingPrefs(
+                    prefs.copyWith(stageForNew: v),
+                  ),
+                ),
+                if (_stage) ...[
+                  Text(
+                    l.stageReadWorld,
+                    style: UiText.sans(11, color: c.muted),
+                  ),
+                  StageWorld.picker(
+                    context,
+                    prefs.place(story.id).world,
+                    (value) => widget.actions.onUpdateReadingPrefs(
+                      prefs.withPlace(
+                        story.id,
+                        prefs.place(story.id).settings(world: value),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 6,
@@ -1782,8 +1863,10 @@ class _TextStudioViewState extends State<TextStudioView>
         widget.data.activeStageBackdrops.isEmpty &&
         !widget.data.generating &&
         widget.data.generationError == null;
-    final illustrated = story?.illustratedBlocks;
-    final shots = story?.recommendedPictures ?? const <String>{};
+    final illustrated = _stage && !welcome ? null : story?.illustratedBlocks;
+    final shots = _stage && !welcome
+        ? const <String>{}
+        : story?.recommendedPictures ?? const <String>{};
     final hasWorldline =
         story != null &&
         story.isThirdPartyEngine &&
@@ -1797,7 +1880,22 @@ class _TextStudioViewState extends State<TextStudioView>
     final chromeReserve = WindowChromeScope.activeOf(context)
         ? WindowChromeScope.reservedWidthOf(context)
         : 0.0;
-    final sceneCards = story != null && story.isThirdPartyEngine
+    // A committed reply can already have changed the board while its first
+    // line is still on screen. Reveal the new panel only on the player's turn.
+    final index = _stage && story != null ? StageScore.latest(story) : -1;
+    final tail = index < 0 ? null : story!.blocks[index];
+    final mark = story == null
+        ? null
+        : widget.data.readingPrefs.place(story.id);
+    final hidePanel =
+        _stage &&
+        (_stageReview || _stageClean ||
+            widget.data.generating ||
+            tail != null &&
+                tail.source != TextBlockSource.prompt &&
+                widget.data.generationError == null &&
+                (mark == null || !mark.player || !mark.matches(tail)));
+    final sceneCards = !hidePanel && story != null && story.isThirdPartyEngine
         ? story.boardCards.where((card) => card.isScene).toList()
         : const <TextStoryBoardCard>[];
     final activeScene = sceneCards.isEmpty
@@ -1824,9 +1922,9 @@ class _TextStudioViewState extends State<TextStudioView>
             minCenter +
                 TextReadingPrefs.minLeftSidebarWidth +
                 TextReadingPrefs.minRightInspectorWidth;
-        final wantsRight = _rightOpen && story != null;
+        final wantsRight = _rightOpen && story != null && !hidePanel;
         final showLeft =
-            !floating &&
+            !_stageClean && !floating &&
             _leftOpen &&
             !(singlePanel && wantsRight && _preferRight);
         final showRight = !floating && wantsRight && !(singlePanel && showLeft);
@@ -1908,6 +2006,26 @@ class _TextStudioViewState extends State<TextStudioView>
             : stageGutter;
 
         final toolbarWidth = canvasWidth - (showRight ? 0.0 : chromeReserve);
+        Widget composer(TextStory story) => TextStudioComposerDock(
+          key: _dockKey,
+          stageEditing: _stage && !welcome ? _stageEditing : null,
+          intro: welcome ? _OpeningTitle(story) : null,
+          attachmentsBar: _filesBar(story.id),
+          submitFiles: _pendingFiles[story.id]?.isNotEmpty == true
+              ? (text) => _submitFiles(story.id, text)
+              : null,
+          openingTools: _openingTools(story, toolbarWidth),
+          data: widget.data,
+          actions: widget.actions,
+          onOpenContextModal: _openContextDialog,
+          onOpenContextWithRect: _toggleContextPopover,
+          externalFillNotifier: _composerFillNotifier,
+          showScrollToBottom: !_stage && _showScrollToBottom,
+          onScrollToBottom: _scrollToBottom,
+          onUserSubmit: _stage
+              ? null
+              : () => _engageFollowBottom(animate: true),
+        );
         final compact = toolbarWidth < 580;
 
         final maxLeftForDrag = math.min(
@@ -1966,30 +2084,32 @@ class _TextStudioViewState extends State<TextStudioView>
               ? math.min(totalWidth - 44, prefs.leftSidebarWidth)
               : effectiveLeft,
         );
-        Widget inspectorPanel() => TextStudioInspector(
-          presetChooser: _presetChooser,
-          data: widget.data,
-          actions: widget.actions,
-          width: floating
-              ? math.min(totalWidth - 44, prefs.rightInspectorWidth)
-              : effectiveRight,
-          highlightedLoreId: _highlightedLoreId,
-          topChromeHeight: chromeReserve > 0
-              ? WindowChromeScope.heightOf(context)
-              : 0,
-          sceneViewportBuilder: widget.sceneViewportBuilder,
-          activeSceneId: activeScene?.id,
-          scenePoppedOut: _scenePoppedOut,
-          scenePaused: _scenePaused,
-          hiddenForModal: hiddenForModal,
-          onSelectScene: (id) => setState(() => _activeSceneId = id),
-          onToggleScenePopout: (popped) =>
-              setState(() => _scenePoppedOut = popped),
-          onToggleScenePaused: () =>
-              setState(() => _scenePaused = !_scenePaused),
-          onFillComposer: _fillComposerFromScene,
-          onModalOverlayChanged: _setModalOpen,
-        );
+        Widget inspectorPanel() => hidePanel
+            ? const SizedBox.shrink()
+            : TextStudioInspector(
+                presetChooser: _presetChooser,
+                data: widget.data,
+                actions: widget.actions,
+                width: floating
+                    ? math.min(totalWidth - 44, prefs.rightInspectorWidth)
+                    : effectiveRight,
+                highlightedLoreId: _highlightedLoreId,
+                topChromeHeight: chromeReserve > 0
+                    ? WindowChromeScope.heightOf(context)
+                    : 0,
+                sceneViewportBuilder: widget.sceneViewportBuilder,
+                activeSceneId: activeScene?.id,
+                scenePoppedOut: _scenePoppedOut,
+                scenePaused: _scenePaused,
+                hiddenForModal: hiddenForModal,
+                onSelectScene: (id) => setState(() => _activeSceneId = id),
+                onToggleScenePopout: (popped) =>
+                    setState(() => _scenePoppedOut = popped),
+                onToggleScenePaused: () =>
+                    setState(() => _scenePaused = !_scenePaused),
+                onFillComposer: _fillComposerFromScene,
+                onModalOverlayChanged: _setModalOpen,
+              );
         return ColoredBox(
           key: const Key('text-studio-workbench'),
           color: c.bg,
@@ -2000,9 +2120,12 @@ class _TextStudioViewState extends State<TextStudioView>
                 children: [
                   if (showLeft) storyPanel(),
                   Expanded(
+                    key: const ValueKey('studio-reader-column'),
                     child: Column(
                       children: [
-                        if (_standard && story != null)
+                        if (_stageClean && !welcome)
+                          const SizedBox.shrink()
+                        else if (_standard && story != null)
                           _adventureHeader(
                             story,
                             showLeft: showLeft,
@@ -2520,6 +2643,39 @@ class _TextStudioViewState extends State<TextStudioView>
                                     ],
                                   ),
                                 )
+                              : _stage && !welcome
+                              ? StagePlayer(
+                                  key: ValueKey('stage-${story.id}'),
+                                  data: widget.data,
+                                  actions: widget.actions,
+                                  dockKey: _dockKey,
+                                  editing: _stageEditing,
+                                  dock: composer(story),
+                                  onCleanView: (v) =>
+                                      setState(() => _stageClean = v),
+                                  onReview: (v) {
+                                    if (_stageReview != v) {
+                                      setState(() => _stageReview = v);
+                                    }
+                                  },
+                                  modal:
+                                      _openPopover != null ||
+                                      _modalDepth > 0 ||
+                                      _floatingPanel != null,
+                                  brief: _gameBrief(story),
+                                  error: widget.data.generationError == null
+                                      ? null
+                                      : _buildGenerationErrorCard(
+                                          context,
+                                          widget.data.generationError!,
+                                        ),
+                                  progress: widget.data.retryProgress == null
+                                      ? null
+                                      : _buildRetryProgressRow(
+                                          context,
+                                          widget.data.retryProgress!,
+                                        ),
+                                )
                               : TextStoryCanvasFxStage(
                                   storyId: story.id,
                                   stageState: story.rp.overlay(
@@ -2705,11 +2861,13 @@ class _TextStudioViewState extends State<TextStudioView>
                                                                   )
                                                                 else
                                                                   TextStudioStoryBlockCard(
-                                                                    key: ValueKey(
-                                                                      story
-                                                                          .blocks[i]
-                                                                          .id,
-                                                                    ),
+                                                                    key:
+                                                                        story.blocks[i].id ==
+                                                                            prefs.place(story.id).block
+                                                                        ? _readerAnchor
+                                                                        : ValueKey(
+                                                                            story.blocks[i].id,
+                                                                          ),
                                                                     block:
                                                                         illustrated![i],
                                                                     recommended:
@@ -3233,42 +3391,7 @@ class _TextStudioViewState extends State<TextStudioView>
                                                 }
                                               }
                                             },
-                                            child: TextStudioComposerDock(
-                                              intro: welcome
-                                                  ? _OpeningTitle(story)
-                                                  : null,
-                                              attachmentsBar: _filesBar(
-                                                story.id,
-                                              ),
-                                              submitFiles:
-                                                  _pendingFiles[story.id]
-                                                          ?.isNotEmpty ==
-                                                      true
-                                                  ? (text) => _submitFiles(
-                                                      story.id,
-                                                      text,
-                                                    )
-                                                  : null,
-                                              openingTools: _openingTools(
-                                                story,
-                                                toolbarWidth,
-                                              ),
-                                              data: widget.data,
-                                              actions: widget.actions,
-                                              onOpenContextModal:
-                                                  _openContextDialog,
-                                              onOpenContextWithRect:
-                                                  _toggleContextPopover,
-                                              externalFillNotifier:
-                                                  _composerFillNotifier,
-                                              showScrollToBottom:
-                                                  _showScrollToBottom,
-                                              onScrollToBottom: _scrollToBottom,
-                                              onUserSubmit: () =>
-                                                  _engageFollowBottom(
-                                                    animate: true,
-                                                  ),
-                                            ),
+                                            child: composer(story),
                                           ),
                                         ),
                                       ),
@@ -4293,6 +4416,7 @@ class _ModelCapsuleTriggerState extends State<_ModelCapsuleTrigger> {
 
 class _FullWidthChoiceBar<T> extends StatelessWidget {
   const _FullWidthChoiceBar({
+    super.key,
     required this.values,
     required this.selected,
     required this.labelOf,

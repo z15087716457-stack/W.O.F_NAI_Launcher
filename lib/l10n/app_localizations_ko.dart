@@ -4853,6 +4853,84 @@ class AppLocalizationsKo extends AppLocalizations {
   String get app_subtitle => 'NovelAI 서드파티 클라이언트';
 
   @override
+  String get promptSection_add => '섹션';
+
+  @override
+  String get promptSection_new => '새 섹션';
+
+  @override
+  String get promptSection_organize => 'Agent 정리';
+
+  @override
+  String get promptSection_local => '이 섹션만 편집';
+
+  @override
+  String get promptSection_instruction => '이 섹션을 어떻게 바꿀까요?';
+
+  @override
+  String get promptSection_request => '미리 보기 요청';
+
+  @override
+  String get promptSection_busy => 'Agent 정리 중…';
+
+  @override
+  String get promptSection_failed => '유효한 제안이 없습니다. Agent 모델을 확인하세요';
+
+  @override
+  String get promptSection_stale => '초안이 변경되었습니다. 다시 확인하세요';
+
+  @override
+  String get promptSection_same => '변경 사항 없음';
+
+  @override
+  String get promptSection_split => '커서에서 나누기';
+
+  @override
+  String get promptSection_invalid => '가중치나 태그 바깥으로 커서를 옮기세요';
+
+  @override
+  String get promptSection_below => '아래에 섹션 삽입';
+
+  @override
+  String get promptSection_on => '섹션 활성화';
+
+  @override
+  String get promptSection_off => '섹션 비활성화';
+
+  @override
+  String get promptSection_up => '위로';
+
+  @override
+  String get promptSection_down => '아래로';
+
+  @override
+  String get promptSection_remove => '구분선 제거';
+
+  @override
+  String get promptSection_keep => '내용 유지';
+
+  @override
+  String get promptSection_clear => '모든 구분선 제거';
+
+  @override
+  String get promptSection_disabled => '전송 내용을 유지하려면 먼저 활성화하세요';
+
+  @override
+  String get promptSection_fold => '모두 접기';
+
+  @override
+  String get promptSection_unfold => '모두 펼치기';
+
+  @override
+  String get promptSection_preview => '본문 미리 보기';
+
+  @override
+  String get promptSection_proof => '블록을 펼치고 제목과 비활성 섹션은 제외';
+
+  @override
+  String get promptSection_empty => '프롬프트 입력…';
+
+  @override
   String get common_cancel => '취소';
 
   @override
@@ -10948,25 +11026,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get promptReading_mode => '간편 번역';
 
   @override
-  String get promptReading_automatic => '변경 내용 자동 번역';
-
-  @override
-  String get promptReading_automaticSubtitle => '입력 후 추가·수정 부분 자동 번역';
-
-  @override
-  String get promptReading_automaticInlineOnly => '간편 번역 모드에서만 사용 가능';
-
-  @override
-  String get promptReading_automaticFailed => '번역 실패 · 수동으로 재시도';
-
-  @override
-  String get promptReading_automaticPaused => '일시 중지';
-
-  @override
-  String get promptReading_automaticOff => '꺼짐';
-
-  @override
-  String get promptReading_modeSubtitle => '원문 아래에 번역 표시';
+  String get promptReading_modeSubtitle => '일치하는 로컬 번역을 태그 아래 표시';
 
   @override
   String get promptReading_blocks => '번역 블록';
@@ -10975,26 +11035,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get promptReading_blocksSubtitle => '이중 언어 블록으로 읽고 편집';
 
   @override
-  String get promptReading_update => '추가·수정된 내용 번역';
-
-  @override
   String get promptReading_hide => '번역 숨기기';
 
   @override
   String get promptReading_show => '번역 표시';
 
   @override
-  String get promptReading_clear => '번역 지우기';
-
-  @override
-  String get promptReading_cleared => '번역을 지웠습니다';
-
-  @override
   String get promptReading_pending => '업데이트 필요';
 
   @override
   String get promptReading_guide =>
-      '쉼표로 구분된 원문 아래에 가중치 구문을 뺀 읽기 전용 번역을 표시합니다. 번역을 보면서 원문을 직접 편집할 수 있습니다. 수정한 항목은 갱신 대기로 표시되며, 항목 전체를 삭제하면 번역도 사라집니다. 메뉴에서 번역을 갱신하거나 숨기거나 지울 수 있습니다. 복사와 생성에는 원문을 사용합니다.';
+      '로컬 사전과 정확히 일치하는 태그 아래에만 번역을 표시합니다. 번역 아이콘으로 표시를 전환하세요. 가중치, 복사 및 생성에 사용하는 원문은 그대로 유지됩니다.';
 
   @override
   String get promptTranslation_guideBack => '작업으로 돌아가기';
@@ -18953,6 +19004,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get channel_viewZenith => '시점: 천정 돔 (클릭하여 전망대 복귀)';
+
+  @override
+  String get channel_themeAfterTheEbb => '썰물이 지나간 뒤';
+
+  @override
+  String get channel_descAfterTheEbb =>
+      '모래 언덕에 좌초된 아우렐리아호 곁에서 붉은 부표가 여전히 파도를 탄다. 일등실에는 모래가 피아노 건반까지 차올랐다.';
+
+  @override
+  String get channel_viewVanishedSea => '사라진 바다 (일등실로 전환)';
+
+  @override
+  String get channel_viewFirstClass => '일등실 (사라진 바다로 전환)';
 
   @override
   String get channel_themeEighthAfternoon => '여덟 번째 오후';
@@ -27144,4 +27208,70 @@ class AppLocalizationsKo extends AppLocalizations {
   String textStudio_traceFailedBadge(int count) {
     return '$count건 실패';
   }
+
+  @override
+  String get stageReadMode => '플레이 방식';
+
+  @override
+  String get stageReadChat => '일반 대화';
+
+  @override
+  String get stageReadNovel => '무대 연출';
+
+  @override
+  String get stageReadDefault => '새 게임은 무대 연출로 시작';
+
+  @override
+  String get stageReadPrevious => '이전 대사 보기';
+
+  @override
+  String get stageReadCurrent => '현재 대사로 돌아가기';
+
+  @override
+  String get stageReadSkip => '선택지로 건너뛰기';
+
+  @override
+  String get stageReadNext => '계속 읽기';
+
+  @override
+  String get stageReadWaiting => '응답 기다리는 중…';
+
+  @override
+  String get stageReadWorld => '동적 장면';
+
+  @override
+  String get stageReadChoices => '선택지';
+
+  @override
+  String get stageReadAppend => '초안에 추가';
+
+  @override
+  String get stageReadPending => '초안을 유지하고 내용을 확인한 후 전송하세요';
+
+  @override
+  String get stageReadOpening => '시작 선택지 (한 줄에 하나씩)';
+
+  @override
+  String get stageReadBackdrop => '작품 배경 사용';
+
+  @override
+  String get stageHistory => '대화 기록 · L';
+
+  @override
+  String get stageAuto => '자동 재생 · A';
+
+  @override
+  String get stageManual => '자동 재생 중지 · A';
+
+  @override
+  String get stageHide => '화면 숨기기 · 우클릭 / H';
+
+  @override
+  String get stageCg => '이벤트 CG에서 캐릭터 숨기기';
+
+  @override
+  String get stagePicture => '장면 일러스트 전환';
+
+  @override
+  String get stageEmptyLog => '아직 읽은 대사가 없습니다';
 }

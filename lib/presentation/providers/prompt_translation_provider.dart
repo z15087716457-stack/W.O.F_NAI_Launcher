@@ -13,7 +13,6 @@ import '../../core/utils/tag_normalizer.dart';
 import '../../core/wiki/tag_translation_glossary.dart';
 import '../../core/utils/nai_prompt_syntax.dart';
 import '../../data/models/prompt_block/pill_document.dart';
-import '../../data/models/prompt_reading.dart';
 import '../prompt_assistant/services/prompt_assistant_service.dart';
 import 'character_prompt_provider.dart';
 import 'image_generation_provider.dart';
@@ -211,7 +210,11 @@ class PromptTranslationCoordinator {
   void _seedIfNeeded(String scope) {
     final provider = pillWorkspaceProvider(scope);
     final document = _ref.read(provider).document;
-    if (document.text.isNotEmpty || document.instances.isNotEmpty) return;
+    if (document.text.isNotEmpty ||
+        document.instances.isNotEmpty ||
+        document.sections.isNotEmpty) {
+      return;
+    }
     String plain;
     if (scope == PillScopes.main || scope == PillScopes.negative) {
       final params = _ref.read(generationParamsNotifierProvider);
@@ -328,10 +331,7 @@ class PromptTranslationCoordinator {
             .any((instance) => instance.translation != null);
       });
 
-  int clearTranslations(
-    bool negative, {
-    PromptTranslationMode mode = PromptTranslationMode.blocks,
-  }) {
+  int clearTranslations(bool negative) {
     if (_ref.read(promptTranslationBusyProvider)) return 0;
     var cleared = 0;
     final undo = <String, ({PillDocument before, PillDocument after})>{};
@@ -339,15 +339,8 @@ class PromptTranslationCoordinator {
     for (final scope in scopes) {
       final lane = pillWorkspaceProvider(scope);
       final before = _ref.read(lane).document;
-      final count = mode == PromptTranslationMode.inline
-          ? before.readings.length
-          : _ref.read(lane.notifier).unwrapAllTranslations();
+      final count = _ref.read(lane.notifier).unwrapAllTranslations();
       if (count == 0) continue;
-      if (mode == PromptTranslationMode.inline) {
-        _ref
-            .read(lane.notifier)
-            .replaceIfCurrent(before, before.copyWith(readings: const []));
-      }
       undo[scope] = (before: before, after: _ref.read(lane).document);
       cleared += count;
     }
@@ -385,30 +378,8 @@ class PromptTranslationCoordinator {
     return restored;
   }
 
-  void toggleAll(
-    bool negative, {
-    PromptTranslationMode mode = PromptTranslationMode.blocks,
-  }) {
+  void toggleAll(bool negative) {
     final scopes = _scopes(negative, includeDisabled: true);
-    if (mode == PromptTranslationMode.inline) {
-      final documents = {
-        for (final scope in scopes)
-          scope: _ref.read(pillWorkspaceProvider(scope)).document,
-      };
-      final visible = !documents.values.any(
-        (doc) => doc.readings.isNotEmpty && doc.readingsVisible,
-      );
-      for (final entry in documents.entries) {
-        if (entry.value.readings.isEmpty) continue;
-        _ref
-            .read(pillWorkspaceProvider(entry.key).notifier)
-            .replaceIfCurrent(
-              entry.value,
-              entry.value.copyWith(readingsVisible: visible),
-            );
-      }
-      return;
-    }
     final translations = [
       for (final scope in scopes)
         ..._ref
@@ -430,10 +401,7 @@ class PromptTranslationCoordinator {
     }
   }
 
-  Future<PromptTranslationResult> translate(
-    bool negative, {
-    PromptTranslationMode mode = PromptTranslationMode.blocks,
-  }) async {
+  Future<PromptTranslationResult> translate(bool negative) async {
     if (_ref.read(promptTranslationBusyProvider)) {
       return const PromptTranslationResult(0, 0);
     }
@@ -442,65 +410,16 @@ class PromptTranslationCoordinator {
       _seedIfNeeded(scope);
       snapshots[scope] = _ref.read(pillWorkspaceProvider(scope)).document;
     }
-    return _translateSnapshots(
-      negative,
-      snapshots,
-      mode: mode,
-      sessionId: 'prompt-translation-${negative ? 'neg' : 'pos'}',
-    );
-  }
-
-  Future<PromptTranslationResult> translateInlineScope(
-    String scope, {
-    required bool Function() canApply,
-  }) => _translateSnapshots(
-    scope == PillScopes.negative || scope.endsWith(':neg'),
-    {scope: _ref.read(pillWorkspaceProvider(scope)).document},
-    mode: PromptTranslationMode.inline,
-    sessionId: 'prompt-auto-$scope',
-    automatic: true,
-    canApply: canApply,
-  );
-
-  Future<PromptTranslationResult> _translateSnapshots(
-    bool negative,
-    Map<String, PillDocument> snapshots, {
-    required PromptTranslationMode mode,
-    required String sessionId,
-    bool automatic = false,
-    bool Function()? canApply,
-  }) async {
-    if (_ref.read(promptTranslationBusyProvider) || canApply?.call() == false) {
-      return const PromptTranslationResult(0, 0);
-    }
+    final sessionId = 'prompt-translation-${negative ? 'neg' : 'pos'}';
     _ref.read(promptTranslationBusyProvider.notifier).state = true;
     try {
-      var batch = PromptTranslationBatch.prepare(
-        snapshots,
-        skipReadings: mode == PromptTranslationMode.inline,
-        mode: mode,
-      );
+      final batch = PromptTranslationBatch.prepare(snapshots);
       if (batch.isEmpty) return const PromptTranslationResult(0, 0);
-      final language = _interfaceReadingLanguage();
-      final languageCode = language.code;
-      final cached = automatic
-          ? await _cachedInlineReadings(batch, languageCode)
-          : const <String, PillDocument>{};
-      if (cached.isNotEmpty) {
-        batch = PromptTranslationBatch.prepare(
-          {...snapshots, ...cached},
-          skipReadings: true,
-          mode: mode,
-        );
-      }
-
+      final languageCode = _interfaceReadingLanguage().code;
       final groups = <String, List<PromptTranslationGroup>>{};
       final exchanges = <TranslationExchange>[];
       for (final part in batch.partitions()) {
         final glossary = await _glossaryFor(part);
-        if (canApply?.call() == false) {
-          return const PromptTranslationResult(0, 0);
-        }
         final raw = await _ref
             .read(promptAssistantServiceProvider)
             .translatePromptGroup(
@@ -522,16 +441,11 @@ class PromptTranslationCoordinator {
           groups.putIfAbsent(entry.key, () => []).addAll(entry.value);
         }
       }
-      if (canApply?.call() == false) return const PromptTranslationResult(0, 0);
-      final replacements = {
-        ...cached,
-        ...batch.buildFromGroups(
-          groups,
-          autoFormat: _ref.read(autoFormatPromptSettingsProvider),
-          languageCode: languageCode,
-          mode: mode,
-        ),
-      };
+      final replacements = batch.buildFromGroups(
+        groups,
+        autoFormat: _ref.read(autoFormatPromptSettingsProvider),
+        languageCode: languageCode,
+      );
       var converted = 0;
       var changed = 0;
       final undo = <String, ({PillDocument before, PillDocument after})>{};
@@ -544,19 +458,15 @@ class PromptTranslationCoordinator {
         }
         final before = snapshots[scope]!;
         final notifier = _ref.read(pillWorkspaceProvider(scope).notifier);
-        if (automatic
-            ? notifier.updateReadingsIfCurrent(before, entry.value)
-            : notifier.replaceIfCurrent(before, entry.value)) {
+        if (notifier.replaceIfCurrent(before, entry.value)) {
           undo[scope] = (before: before, after: entry.value);
           converted++;
         } else {
           changed++;
         }
       }
-      if (!automatic) _lastUndo = undo;
-      if (mode == PromptTranslationMode.blocks &&
-          converted > 0 &&
-          exchanges.isNotEmpty) {
+      _lastUndo = undo;
+      if (converted > 0 && exchanges.isNotEmpty) {
         _ref.read(promptTranslationContextsProvider.notifier).state = {
           ..._ref.read(promptTranslationContextsProvider),
           negative: TranslationContext(
@@ -568,46 +478,6 @@ class PromptTranslationCoordinator {
       return PromptTranslationResult(converted, changed);
     } finally {
       _ref.read(promptTranslationBusyProvider.notifier).state = false;
-    }
-  }
-
-  /// Reuse exact, verified tag readings only in their saved language. Sentences
-  /// and unknown names still use the shared prompt translation service.
-  Future<Map<String, PillDocument>> _cachedInlineReadings(
-    PromptTranslationBatch batch,
-    String language,
-  ) async {
-    if (language != 'zh' && language != 'zh-TW') return const {};
-    final glossary = await _glossaryFor(batch);
-    final names = {for (final term in glossary) term['tag']!};
-    if (names.isEmpty) return const {};
-    try {
-      final saved = await _ref
-          .read(tagTranslationGlossaryProvider)
-          .cache
-          .chineseTerms(names);
-      return batch.buildFromGroups(
-        {
-          for (final entry in batch.segments.entries)
-            entry.key: [
-              for (final item in entry.value)
-                if (saved[item.tagCandidate] case final reading?)
-                  if (reading.nameLanguage == language &&
-                      reading.nameZh.trim().isNotEmpty)
-                    (
-                      start: item.start,
-                      end: item.end,
-                      zh: reading.nameZh,
-                      marks: const <TranslationTagMark>[],
-                    ),
-            ],
-        },
-        languageCode: language,
-        mode: PromptTranslationMode.inline,
-      );
-    } catch (_) {
-      // A missing optional cache must not prevent ordinary translation.
-      return const {};
     }
   }
 

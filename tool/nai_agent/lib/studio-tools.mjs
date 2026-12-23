@@ -19,7 +19,7 @@ export function studioTools(execute, extraToolNames = []) {
         mode: Type.Optional(Type.Unsafe({type:'string',enum:['visual','metadata','both']})),
         metadata_only: Type.Optional(Type.Boolean()),
       }, {oneOf:[{required:['image_id']},{required:['path']}], not:{required:['mode','metadata_only']}})),
-    tool('prompt_update', 'Patch original draft fields. expected maps changed keys to field_versions from studio_context(scope=draft). Include sampler version when switching model. Version aliases clear_characters→characters, seed_lock→seed, quality_toggle→quality_preset. Backs up and rechecks. For block_overwrite_risk use block_manage. include=["draft"] adds full readback.',
+    tool('prompt_update', 'Patch draft fields with expected field_versions from studio_context(scope=draft). Model changes need sampler too. Map clear_characters→characters, seed_lock→seed, quality_toggle→quality_preset. Use generation_prepare.images_per_request for counts, not n_samples. Backup and recheck before write. For block_overwrite_risk use block_manage. include=["draft"] adds full readback.',
       Type.Object({ changes: Type.Record(Type.String(), Type.Unknown()),
         expected: Type.Record(Type.String(), Type.String()),
         include: Type.Optional(Type.Array(Type.Literal('draft'), {minItems:1,maxItems:1})) })),

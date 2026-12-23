@@ -283,6 +283,109 @@ void main() {
   );
 
   testWidgets(
+    'Full card inherits stored steps and requires a new click after repricing',
+    (tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final native = (await tester.runAsync(() async {
+        final params = container.read(
+          generationParamsNotifierProvider.notifier,
+        );
+        params.updateSize(1024, 1024);
+        params.updateSteps(28);
+        params.updateModel(ImageModels.animeDiffusionV5FullMedium);
+        final input = promptSetInput()..remove('shared');
+        input['items'] = [
+          {
+            'card_id': 'scene',
+            'title': 'Scene',
+            'icon': 'rain',
+            'main': 'sea',
+            'generation': {'model': ImageModels.animeDiffusionV5Full},
+          },
+        ];
+        final result = await sets.execute(input, NaiAgentCancellation());
+        harness.c.selected!.messages = [
+          {'role': 'user', 'content': 'Create deck'},
+          {
+            'role': 'assistant',
+            'content': [
+              {
+                'type': 'toolCall',
+                'id': 'ps-call',
+                'name': 'prompt_set',
+                'arguments': {'action': 'create'},
+              },
+            ],
+          },
+          {
+            'role': 'toolResult',
+            'toolCallId': 'ps-call',
+            'details': result['details'],
+          },
+        ];
+        harness.c.selected!.uiRevision++;
+        return container.read(imageGenerationNotifierProvider.notifier)
+            as ControlledAgentGeneration;
+      }))!;
+      await harness.pump(tester, height: 620);
+      final button = find.byKey(const Key('agent-ps-generate'));
+      Future<void> pumpUntil(bool Function() ready) async {
+        for (var i = 0; i < 80 && !ready(); i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        expect(ready(), isTrue);
+      }
+
+      await pumpUntil(() => button.evaluate().isNotEmpty);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      final shown = tester
+          .widget<AgentPromptSetCard>(find.byType(AgentPromptSetCard))
+          .data!;
+      expect(
+        find.descendant(of: button, matching: find.text('0')),
+        findsOneWidget,
+      );
+      final action = harness.panel(tester).actions.onPromptSetAction!;
+      // Reprice after the click while the saved card is being read.
+      await tester.runAsync(() async {
+        final click = action(
+          shown.setId,
+          0,
+          AgentPromptSetAction.generate,
+          'scene',
+          shown,
+        );
+        container
+            .read(generationParamsNotifierProvider.notifier)
+            .updateSteps(40);
+        expect(await click.timeout(const Duration(seconds: 3)), isTrue);
+      });
+      await tester.pumpAndSettle();
+      expect(native.requests, isEmpty);
+      expect(
+        container.read(generationParamsNotifierProvider).model,
+        ImageModels.animeDiffusionV5FullMedium,
+      );
+      expect(
+        find.descendant(of: button, matching: find.text('42')),
+        findsOneWidget,
+      );
+      await tester.tap(button);
+      await pumpUntil(() => native.requests.isNotEmpty);
+      expect(native.requests.single.steps, 40);
+      expect(native.requests.single.model, ImageModels.animeDiffusionV5Full);
+      await tester.runAsync(() async => native.finish());
+      await pumpUntil(() => container.read(agentPromptSetBusyProvider).isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'card callback locks pending import/backup and running action; no synthetic gate',
     (tester) async {
       addTearDown(tester.view.resetPhysicalSize);

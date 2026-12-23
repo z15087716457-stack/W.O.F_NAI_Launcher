@@ -22,7 +22,6 @@ import '../../l10n/app_localizations.dart';
 import '../prompt_assistant/providers/prompt_assistant_config_provider.dart';
 import '../../data/providers/auth_provider.dart';
 import '../providers/prompt_translation_mode_provider.dart';
-import '../providers/prompt_auto_translation_provider.dart';
 import '../providers/pill_workspace_provider.dart';
 import '../providers/canvas_settings_provider.dart';
 import '../providers/canvas_channel_provider.dart';
@@ -349,10 +348,6 @@ final _generationPromptViewProvider = Provider.autoDispose
       final projectedCharacters = ref.watch(
         _generationProjectedCharactersProvider,
       );
-      final translationRoute = ref.watch(
-        generationTranslationRouteLabelProvider,
-      );
-      final translating = ref.watch(promptTranslationBusyProvider);
       final resolver = ref.read(aliasResolverServiceProvider.notifier);
       final positive = spec.v4Prompts
           ? ref.watch(
@@ -554,23 +549,15 @@ final _generationPromptViewProvider = Provider.autoDispose
         ),
         translate: GenTranslate(
           mode: translationMode,
-          automatic: ref.watch(promptAutoTranslationEnabledProvider),
-          automaticFailed: ref
-              .watch(promptAutoTranslationFailuresProvider)
-              .any(
-                (scope) => negative
-                    ? scope == PillScopes.negative || scope.endsWith(':neg')
-                    : scope == PillScopes.main || scope.endsWith(':pos'),
-              ),
-          busy: translating,
+          busy:
+              translationMode == PromptTranslationMode.blocks &&
+              ref.watch(promptTranslationBusyProvider),
           showing: translationMode == PromptTranslationMode.inline
-              ? translationDocuments.any(
-                  (doc) => doc.readings.isNotEmpty && doc.readingsVisible,
-                )
+              ? ref.watch(promptLocalReadingsEnabledProvider)
               : translations.any((pill) => !pill.showOriginal),
-          hasTranslations: translationMode == PromptTranslationMode.inline
-              ? inlineReadings.isNotEmpty
-              : translations.isNotEmpty,
+          hasTranslations:
+              translationMode == PromptTranslationMode.blocks &&
+              translations.isNotEmpty,
           canAdjust:
               translationMode == PromptTranslationMode.blocks &&
               ref.watch(
@@ -578,7 +565,9 @@ final _generationPromptViewProvider = Provider.autoDispose
                   (m) => m[negative] != null,
                 ),
               ),
-          route: translationRoute,
+          route: translationMode == PromptTranslationMode.blocks
+              ? ref.watch(generationTranslationRouteLabelProvider)
+              : null,
         ),
         bridge: feedback == null || bridge == null
             ? GenBridge(
@@ -815,13 +804,15 @@ final _generationGenerateViewProvider = Provider.autoDispose
             isGenerating: g.isGenerating,
             progress: g.progress,
             totalImages: g.totalImages,
-            done: g.currentImages
-                .where(
-                  (image) =>
-                      !image.isVariationOriginal &&
-                      !image.isFailedStreamSnapshot,
-                )
-                .length,
+            done: g.streamPreviewSlots.isNotEmpty
+                ? g.streamPreviewSlots
+                      .where((slot) => slot.progress == 1)
+                      .length
+                : g.currentImages
+                      .where(
+                        (image) => !image.isVariationOriginal && image.canSave,
+                      )
+                      .length,
           ),
         ),
       );
@@ -874,9 +865,7 @@ final _generationGenerateViewProvider = Provider.autoDispose
         insufficient: insufficient,
         done: gen.done,
         total: gen.isGenerating ? remaining : count,
-        progress: gen.isGenerating
-            ? ((gen.done + gen.progress) / remaining).clamp(0, 1)
-            : null,
+        progress: gen.isGenerating ? gen.progress.clamp(0.0, 1.0) : null,
         blocked: runState == GenRunState.blocked
             ? busy
                   ? l.kritaBridge_busyGenerating

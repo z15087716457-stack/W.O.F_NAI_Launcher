@@ -1,5 +1,5 @@
 import 'dart:convert';
-import '../constants/api_constants.dart';
+import 'generation_validation.dart';
 import '../utils/prompt_block_thumbnails.dart';
 import 'package:crypto/crypto.dart';
 import '../../data/models/prompt_block/prompt_block.dart';
@@ -251,19 +251,13 @@ Map<String, dynamic> validateNaiAgentBlockChanges(
         );
       }
     }
-    if (rawSettings['ucPreset'] != null &&
-        !UcPresetType.values
-            .map(UcPresets.toApiValue)
-            .contains(rawSettings['ucPreset'])) {
-      throw const NaiAgentToolError('invalid_changes', 'Invalid UC preset');
-    }
     try {
-      validateBridgePatch({
+      validateAgentPatch({
         for (final e in rawSettings.entries)
           if (e.value != null && mapping.containsKey(e.key))
             mapping[e.key]!: e.value,
       });
-    } on FormatException catch (error) {
+    } on NaiAgentToolError catch (error) {
       throw NaiAgentToolError('invalid_changes', error.message);
     }
   }
@@ -315,6 +309,9 @@ Map<String, dynamic> naiAgentBlockResult(
 };
 
 const naiAgentBlockInstanceActions = {
+  'section_add',
+  'section_update',
+  'section_remove',
   'text_replace',
   'insert',
   'instance_update',

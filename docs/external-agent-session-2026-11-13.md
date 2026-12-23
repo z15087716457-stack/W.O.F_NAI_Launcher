@@ -11,9 +11,9 @@
 | 设置 → 桥接与集成 → 外部 Agent → 复制全局接管说明 | [启动器工作区](../tool/nai_agent/studio/AGENTS.md) 或 `--guide` | `--target studio` 使用独立的 W.O.F Studio 会话空间。一个任务可跨生图、写作与游戏工坊，不绑定当前生图项目。 |
 | 生图页的桥接标识 | `studio_context` | `--workspace` 指定 Studio 工作区。修改前先读技能和草稿版本，实际生成由用户手动发起。 |
 | 写作侧栏「打开目录」的下拉菜单 | `novel_status` | 对应写作工作区及可选的当前作品。先 `novel_read_lines`，再把同一文件的 `version` 交给 `novel_edit_lines`。`novel_write_file` 只能新建。改稿沿用当前写入与审稿规则。 |
-| 游戏工坊项目侧栏底部 | `game_read` | 只操作指定草案。`game_edit` 带上最新 `revision`，用 `game_check` 和 `game_trial` 验证。`game_art` 提交美术需求。没有发布、玩家存档修改、委派或盲玩模型调用。 |
+| 游戏工坊 → 旧版工程 → 项目侧栏底部 | `game_read` | 只操作指定草案。`game_edit` 带上最新 `revision`，用 `game_check` 和 `game_trial` 验证。`game_art` 提交美术需求。没有发布、玩家存档修改、委派或盲玩模型调用。 |
 
-写作和游戏工坊保留说明中的完整 `--target`，它标识项目和作品范围，不能代替鉴权。切换任务时使用新的 `--session-file`。按说明中的原命令追加 `--list` 或 `--schema 工具名` 可以离线查看该项目支持的工具与参数。
+当前外部游戏接口只提供 `game_*`，内置 RP 设计师的 [`rp_*` 工具](../tool/nai_agent/lib/rp-tools.mjs)未开放给外部接管。写作和游戏工坊保留说明中的完整 `--target`，它标识项目和作品范围，不能代替鉴权。切换任务时使用新的 `--session-file`。按说明中的原命令追加 `--list` 或 `--schema 工具名` 可以离线查看该项目支持的工具与参数。
 
 ### 用一个会话从小说做出游戏
 
@@ -54,14 +54,14 @@ MCP 每个逻辑任务先调 `studio_session(action=open, summary=用户请求)`
 node external-mcp.mjs --client Codex --session-file task.json --summary "整理分镜卡" --call prompt_set --args card-arguments.json
 ```
 
-`--args` 是工具参数 JSON 文件；`--session-file` 保存会话 ID，下一次同名客户端复用该会话。每次命令结束断开，记录与产物保留。文件不含发现密钥。旧 `studio-bridge` 命令保持兼容，原有调用方式无需迁移。
+`--args` 是工具参数 JSON 文件；`--session-file` 保存会话 ID，下一次同名客户端复用该会话。每次命令结束断开，记录与产物保留。文件不含发现密钥。独立客户端支持 `status/get/set/set-json`。旧报价、生成和取消命令已停用，估价通过业务工具 `generation_prepare` 查询。[桥接客户端](agent-bridge.md)
 
 ## 交互与权限
 
 - 顶栏、会话列表和请求行明确标注外部及客户端名称；底部显示已连接／已结束，提供停止和断开。客户端名称是通过本机密钥鉴权后的自报标签，不是厂商身份认证。
 - 只读查询不抢焦点。首次写入、创建卡片或需要确认时可展开侧栏；当前内部会话正在运行、输入文字或附图时保留它，显示外部提示及「查看」。点击查看会保存未发送草稿。
 - 同一逻辑会话手动收起后，不反复自动展开（外部生成提示词卡例外，见[指引下发](external-agent-guidance-2026-11-24.md)）；画布底部提示显示约五秒，可点击「查看」，按钮角标及打开侧栏后的查看入口继续提示未读活动。新逻辑任务重新获得一次自动揭示机会。
-- 全局命令行按需执行 `--list` 可查 41 项，包含 `studio_session`、`studio_skills`、`studio_workbench` 和生图 24 项、写作 8 项、游戏工坊 6 项业务工具。MCP 按需查询同一份参数定义。各单项入口保留原有能力。
+- 全局命令行用 `--target studio --list` 枚举当前清单。核对时共 45 项，包括会话、技能、工作台三个入口，图像与提问 28 项、写作 8 项及旧版游戏工程 6 项。全局 MCP 通过四个入口按需查询并调用同一套业务工具。
 - 外部入口不代跑宿主的 `read/write/edit/bash`、自管理工具或第三方 MCP；外部 Agent 使用自身文件工具。工作区 Skill 引用可以通过上述资源读取。
 - 只读拦截写入，需要确认时使用原生确认卡，拒绝即停止。待确认期间权限变化会使该调用失效。生图可以查询报价与余额，外部入口不能直接发起生成。
 - 工具直接调用既有业务 binding，沿用草稿备份、字段版本、库版本、实际生成忙碌检查、取消及原有产物操作；没有启动第二个内置推理循环。冷初始化暂缓 MCP 宿主；打开内部会话仍主动加载，普通控制器的自动连接默认行为保留。

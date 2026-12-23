@@ -12,6 +12,22 @@ import 'package:nai_launcher/data/models/image/image_params.dart';
 import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
 
 void main() {
+  test('ordinary generation enforces the same grid and area as quoting', () {
+    Map<String, dynamic> build(int w, int h) =>
+        NAIImageRequestBuilder(
+          params: ImageParams(width: w, height: h),
+          encodeVibe: _fakeEncodeVibe,
+        ).buildBaseParameters(
+          sampler: 'k_euler',
+          seed: 0,
+          effectiveNegativePrompt: '',
+          isStream: true,
+        );
+    expect(() => build(1000, 1000), throwsArgumentError);
+    expect(() => build(2048, 2048), throwsArgumentError);
+    expect(build(2048, 1536)['height'], 1536);
+  });
+
   test(
     'V5 precise references use bucketed PNG, new captions and zero secondary strength',
     () async {

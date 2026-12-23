@@ -22,7 +22,6 @@ import '../providers/image_save_settings_provider.dart';
 import '../providers/krita/krita_bridge_notifier.dart';
 import '../providers/prompt_translation_provider.dart';
 import '../providers/prompt_translation_mode_provider.dart';
-import '../providers/prompt_auto_translation_provider.dart';
 import '../widgets/common/undo_snack_bar.dart';
 import '../providers/opus_battery_provider.dart';
 import '../providers/settings_navigation_provider.dart';
@@ -274,7 +273,11 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
     }
 
     final simpleViewer = ref.watch(simpleOutputViewerNotifierProvider);
+    final localReadings =
+        data.prompt.translate.mode == PromptTranslationMode.inline &&
+        data.prompt.translate.showing;
     final slotInputs = (
+      localReadings,
       agentAvailable,
       agentExpanded,
       simpleViewer,
@@ -304,6 +307,7 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
                 child: GenerationCanvasWiring(tileBuilder: tile),
               ),
         editor: (context, target) => GenerationEditorWiring(
+          localReadings: localReadings,
           target: target,
           explore: widget.explore,
           characterId: target.character == null
@@ -363,62 +367,43 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
               .toggle(fromPointer: pointer),
         ),
         onTranslate: () => run(() async {
-          if (ref.exists(promptAutoTranslationProvider)) {
-            ref.read(promptAutoTranslationProvider).suspend();
-          }
-          ref.read(promptAutoTranslationFailuresProvider.notifier).state = {};
+          final prompt = currentData().prompt;
+          if (prompt.translate.mode != PromptTranslationMode.blocks) return;
           await ref
               .read(promptTranslationCoordinatorProvider)
-              .translate(
-                currentData().prompt.negative,
-                mode: currentData().prompt.translate.mode,
-              );
+              .translate(prompt.negative);
         }),
-        onToggleTranslation: () => ref
-            .read(promptTranslationCoordinatorProvider)
-            .toggleAll(
-              currentData().prompt.negative,
-              mode: currentData().prompt.translate.mode,
-            ),
+        onToggleTranslation: () {
+          final prompt = currentData().prompt;
+          if (prompt.translate.mode == PromptTranslationMode.inline) {
+            run(
+              () => ref
+                  .read(promptLocalReadingsEnabledProvider.notifier)
+                  .setEnabled(!ref.read(promptLocalReadingsEnabledProvider)),
+            );
+          } else {
+            ref
+                .read(promptTranslationCoordinatorProvider)
+                .toggleAll(prompt.negative);
+          }
+        },
         onTranslationMode: (mode) => run(
           () => ref.read(promptTranslationModeProvider.notifier).select(mode),
         ),
-        onAutomaticTranslation: (enabled) => run(() async {
-          if (enabled) {
-            await ref
-                .read(promptTranslationModeProvider.notifier)
-                .select(PromptTranslationMode.inline);
-          }
-          await ref
-              .read(promptAutoTranslationEnabledProvider.notifier)
-              .setEnabled(enabled);
-        }),
         onTranslationAdjust: (rect) => _translationAdjustment.toggle(
           context,
           rect,
           currentData().prompt.negative,
         ),
         onClearTranslations: () {
-          if (ref.exists(promptAutoTranslationProvider)) {
-            ref.read(promptAutoTranslationProvider).suspend();
-          }
-          final negative = currentData().prompt.negative;
+          final prompt = currentData().prompt;
+          if (prompt.translate.mode != PromptTranslationMode.blocks) return;
+          final negative = prompt.negative;
           final coordinator = ref.read(promptTranslationCoordinatorProvider);
-          if (coordinator.clearTranslations(
-                negative,
-                mode: currentData().prompt.translate.mode,
-              ) ==
-              0) {
-            return;
-          }
+          if (coordinator.clearTranslations(negative) == 0) return;
           ScaffoldMessenger.of(context).showSnackBar(
             undoSnackBar(
-              content: Text(
-                currentData().prompt.translate.mode ==
-                        PromptTranslationMode.inline
-                    ? context.l10n.promptReading_cleared
-                    : context.l10n.gen_translateCleared,
-              ),
+              content: Text(context.l10n.gen_translateCleared),
               undoLabel: context.l10n.common_undo,
               onUndo: () => coordinator.restoreTranslations(negative),
             ),

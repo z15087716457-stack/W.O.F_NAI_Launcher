@@ -492,14 +492,15 @@ class _Translate extends StatelessWidget {
     final t = scope.data.prompt.translate;
     final l = context.l10n;
     final open = scope.controller.popoverTag == #translate;
-    final tip = t.busy
+    final local = t.mode == PromptTranslationMode.inline;
+    final tip = local
+        ? (t.showing ? l.promptReading_hide : l.promptReading_show)
+        : t.busy
         ? l.gen_translating
         : t.hasTranslations
-        ? t.mode == PromptTranslationMode.inline
-              ? (t.showing ? l.promptReading_hide : l.promptReading_show)
-              : (t.showing
-                    ? l.gen_translateTapOriginal
-                    : l.gen_translateTapTranslated)
+        ? (t.showing
+              ? l.gen_translateTapOriginal
+              : l.gen_translateTapTranslated)
         : t.route == null
         ? l.gen_translateNeedsModel
         : l.gen_translateWith(t.route!);
@@ -520,7 +521,9 @@ class _Translate extends StatelessWidget {
               message: tip,
               child: UiPressable(
                 key: const Key('gen-translate-run'),
-                onTap: t.busy
+                onTap: local
+                    ? scope.actions.onToggleTranslation
+                    : t.busy
                     ? null
                     : () {
                         if (t.hasTranslations) {
@@ -538,8 +541,8 @@ class _Translate extends StatelessWidget {
                   alignment: Alignment.center,
                   child: TranslationIcon(
                     size: 17,
-                    busy: t.busy,
-                    color: t.busy || t.showing
+                    busy: !local && t.busy,
+                    color: (!local && t.busy) || t.showing
                         ? c.accent
                         : (hover ? c.ink : c.muted),
                   ),
@@ -608,35 +611,10 @@ class _Translate extends StatelessWidget {
               ),
             ),
           ],
-          if (scope.actions.onAutomaticTranslation != null)
-            UiMenuItem(
-              key: const Key('gen-translate-auto'),
-              divider: scope.actions.onTranslationMode != null,
-              label: l.promptReading_automatic,
-              subtitle: t.mode != PromptTranslationMode.inline
-                  ? l.promptReading_automaticInlineOnly
-                  : t.automaticFailed
-                  ? l.promptReading_automaticFailed
-                  : l.promptReading_automaticSubtitle,
-              glyph: UiGlyphs.bolt,
-              checked: t.automatic,
-              keepOpen: true,
-              trailing: t.mode != PromptTranslationMode.inline && t.automatic
-                  ? l.promptReading_automaticPaused
-                  : !t.automatic
-                  ? l.promptReading_automaticOff
-                  : null,
-              enabled:
-                  t.mode == PromptTranslationMode.inline &&
-                  (t.route != null || t.automatic),
-              onTap: () => scope.actions.onAutomaticTranslation!(!t.automatic),
-            ),
-          if (t.mode == PromptTranslationMode.blocks)
+          if (t.mode == PromptTranslationMode.blocks) ...[
             UiMenuItem(
               key: const Key('gen-translate-adjust'),
-              divider:
-                  scope.actions.onTranslationMode != null &&
-                  scope.actions.onAutomaticTranslation == null,
+              divider: scope.actions.onTranslationMode != null,
               label: l.gen_translateAdjust,
               subtitle: l.gen_translateAdjustSub,
               badge: uiNewBadge(context, 'translate.adjust', l.gen_menuNew),
@@ -648,54 +626,45 @@ class _Translate extends StatelessWidget {
               onTap: () =>
                   scope.actions.onTranslationAdjust?.call(adjustmentAnchor()),
             ),
-          UiMenuItem(
-            key: const Key('gen-translate-new'),
-            label: t.mode == PromptTranslationMode.inline
-                ? l.promptReading_update
-                : l.gen_translateNew,
-            divider:
-                t.mode == PromptTranslationMode.inline &&
-                scope.actions.onTranslationMode != null &&
-                scope.actions.onAutomaticTranslation == null,
-            glyph: UiGlyphs.retry,
-            enabled: !t.busy && t.route != null,
-            onTap: scope.actions.onTranslate,
-          ),
-          UiMenuItem(
-            label: t.mode == PromptTranslationMode.inline
-                ? (t.showing ? l.promptReading_hide : l.promptReading_show)
-                : t.showing
-                ? l.gen_translateShowOriginal
-                : l.gen_translateShowTranslated,
-            glyph: UiGlyphs.swap,
-            enabled: !t.busy && t.hasTranslations,
-            onTap: scope.actions.onToggleTranslation,
-          ),
-          UiMenuItem(
-            key: const Key('gen-translate-clear'),
-            label: t.mode == PromptTranslationMode.inline
-                ? l.promptReading_clear
-                : l.gen_translateClearRestore,
-            subtitle: t.mode == PromptTranslationMode.inline
-                ? null
-                : l.gen_translateClearRestoreSub,
-            badge: t.mode == PromptTranslationMode.inline
-                ? null
-                : uiNewBadge(context, 'translate.clearRestore', l.gen_menuNew),
-            glyph: UiGlyphs.undo,
-            enabled:
-                !t.busy &&
-                t.hasTranslations &&
-                scope.actions.onClearTranslations != null,
-            onTap: () => scope.actions.onClearTranslations?.call(),
-          ),
-          UiMenuItem(
-            label: l.gen_translateSettings,
-            glyph: UiGlyphs.external,
-            divider: true,
-            trailing: t.route,
-            onTap: scope.actions.onTranslationSettings,
-          ),
+            UiMenuItem(
+              key: const Key('gen-translate-new'),
+              label: l.gen_translateNew,
+              glyph: UiGlyphs.retry,
+              enabled: !t.busy && t.route != null,
+              onTap: scope.actions.onTranslate,
+            ),
+            UiMenuItem(
+              label: t.showing
+                  ? l.gen_translateShowOriginal
+                  : l.gen_translateShowTranslated,
+              glyph: UiGlyphs.swap,
+              enabled: !t.busy && t.hasTranslations,
+              onTap: scope.actions.onToggleTranslation,
+            ),
+            UiMenuItem(
+              key: const Key('gen-translate-clear'),
+              label: l.gen_translateClearRestore,
+              subtitle: l.gen_translateClearRestoreSub,
+              badge: uiNewBadge(
+                context,
+                'translate.clearRestore',
+                l.gen_menuNew,
+              ),
+              glyph: UiGlyphs.undo,
+              enabled:
+                  !t.busy &&
+                  t.hasTranslations &&
+                  scope.actions.onClearTranslations != null,
+              onTap: () => scope.actions.onClearTranslations?.call(),
+            ),
+            UiMenuItem(
+              label: l.gen_translateSettings,
+              glyph: UiGlyphs.external,
+              divider: true,
+              trailing: t.route,
+              onTap: scope.actions.onTranslationSettings,
+            ),
+          ],
           if (scope.slots.translationGuide != null)
             UiMenuItem(
               key: const Key('gen-translation-tutorial'),
@@ -732,6 +701,10 @@ class _ToolsMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ui;
     final scope = GenScope.of(context, GenAspect.prompt);
+    final openSections =
+        scope.sectionMenus?[GenEditorTarget.base(
+          negative: scope.data.prompt.negative,
+        )];
     final t = scope.data.prompt.tools;
     final l = context.l10n;
     Widget pinRow(
@@ -842,6 +815,38 @@ class _ToolsMenu extends StatelessWidget {
               ),
             ),
           ),
+          if (openSections != null)
+            Builder(
+              builder: (button) => UiPressable(
+                key: const Key('gen-sections'),
+                onTap: () {
+                  final anchor = genBelow(button, right: true, dy: 0);
+                  scope.controller.closePopover();
+                  openSections(anchor);
+                },
+                builder: (_, hover) => Container(
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: hover ? c.control : null,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      UiGlyph(UiGlyphs.list, size: 16, color: c.muted),
+                      Expanded(
+                        child: Text(
+                          l.promptSection_add,
+                          style: UiText.sans(13, color: c.ink),
+                        ),
+                      ),
+                      UiGlyph(UiGlyphs.chevronRight, size: 14, color: c.muted),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           if (scope.actions.onToggleResourceWindow != null)
             const GenResourceWindowToggle(
               key: Key('gen-resource-windows'),
@@ -1174,6 +1179,17 @@ class GenFullscreenEditor extends StatelessWidget {
                       child: Text(
                         negative ? l.gen_negative : l.gen_positive,
                         style: UiText.sans(12, color: c.muted, height: 1.2),
+                      ),
+                    ),
+                  if (ch == null && scope.sectionMenus != null)
+                    Builder(
+                      builder: (button) => UiIconBox(
+                        key: const Key('gen-fullscreen-sections'),
+                        glyph: UiGlyphs.list,
+                        tooltip: l.promptSection_add,
+                        onTap: () => scope.sectionMenus?[t]?.call(
+                          genBelow(button, right: true),
+                        ),
                       ),
                     ),
                   UiIconBox(

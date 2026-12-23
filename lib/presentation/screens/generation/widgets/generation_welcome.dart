@@ -45,6 +45,7 @@ class _BackdropAwareGenerationWelcome extends ConsumerWidget {
           ChannelTheme.tideBells ||
           ChannelTheme.sleepingHarbor ||
           ChannelTheme.eighthAfternoon ||
+          ChannelTheme.afterTheEbb ||
           ChannelTheme.leviathanWall ||
           ChannelTheme.districtZero => TipBackdrop.mixed,
           _ => TipBackdrop.themed,

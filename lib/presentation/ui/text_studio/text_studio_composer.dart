@@ -16,6 +16,7 @@ class TextStudioComposerDock extends StatefulWidget {
     this.showScrollToBottom = false,
     this.onScrollToBottom,
     this.onUserSubmit,
+    this.stageEditing,
   });
 
   final TextStudioViewData data;
@@ -30,24 +31,72 @@ class TextStudioComposerDock extends StatefulWidget {
   final bool showScrollToBottom;
   final VoidCallback? onScrollToBottom;
   final VoidCallback? onUserSubmit;
+  final ValueNotifier<bool>? stageEditing;
 
   @override
-  State<TextStudioComposerDock> createState() => _TextStudioComposerDockState();
+  State<TextStudioComposerDock> createState() => TextStudioComposerDockState();
 }
 
-class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
+class TextStudioComposerDockState extends State<TextStudioComposerDock> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
   String _lastReportedText = '';
+  bool _dispatched = false, _deckOpen = false;
+  bool get editing => _focusNode.hasFocus;
+  bool get hasDraft => _controller.text.trim().isNotEmpty;
+  bool get needsReview =>
+      hasDraft ||
+      widget.submitFiles != null ||
+      widget.data.stagedDeckActions.isNotEmpty ||
+      widget.data.pendingDeckDiscards.isNotEmpty;
+  void leaveEditor() => _focusNode.unfocus();
+  void _editingChanged() {
+    final signal = widget.stageEditing;
+    if (signal == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.stageEditing == signal) {
+        signal.value = _deckOpen || editing && hasDraft;
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void reviewChoice(TextAdventureSuggestion choice) {
+    final old = _controller.text;
+    final next = hasDraft ? '$old\n${choice.text}' : choice.text;
+    if (!hasDraft) widget.actions.onSetComposerMode(choice.mode);
+    _controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    _focusNode.requestFocus();
+  }
+
+  bool claimSubmit() {
+    if (_dispatched ||
+        _savingFiles ||
+        widget.data.generating ||
+        widget.data.compacting) {
+      return false;
+    }
+    _dispatched = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _dispatched = false;
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+    return true;
+  }
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_onComposerTextChanged);
+    _focusNode.addListener(_editingChanged);
     widget.externalFillNotifier?.addListener(_onExternalFill);
   }
 
   void _onComposerTextChanged() {
+    _editingChanged();
     final current = _controller.text;
     if (current == _lastReportedText) return;
     _lastReportedText = current;
@@ -61,6 +110,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
   @override
   void didUpdateWidget(covariant TextStudioComposerDock oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.stageEditing != oldWidget.stageEditing) _editingChanged();
     final oldId = oldWidget.data.activeStory?.id;
     final newId = widget.data.activeStory?.id;
     if (oldId != newId) {
@@ -89,6 +139,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
 
   @override
   void dispose() {
+    _focusNode.removeListener(_editingChanged);
     _controller.removeListener(_onComposerTextChanged);
     widget.externalFillNotifier?.removeListener(_onExternalFill);
     _controller.dispose();
@@ -103,6 +154,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
       widget.actions.onStopGeneration();
       return;
     }
+    if (widget.stageEditing != null && !claimSubmit()) return;
     final story = widget.data.activeStory;
     final isThirdParty = story?.isThirdPartyEngine == true;
     final modes = story == null
@@ -192,8 +244,9 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
         : TextComposerMode.doAction;
     final suggestions = _effectiveAdventureSuggestions(story, scopedMode);
     final enableFx = widget.data.readingPrefs.enableStageFx;
-    final VoidCallback? onRefresh =
-        widget.actions.onRefreshSuggestionsForMode != null
+    final VoidCallback? onRefresh = suggestions.any((s) => s.curated)
+        ? null
+        : widget.actions.onRefreshSuggestionsForMode != null
         ? () => widget.actions.onRefreshSuggestionsForMode!(scopedMode)
         : widget.actions.onRefreshSuggestions;
     return Padding(
@@ -442,7 +495,9 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
               ),
             if (story.isThirdPartyEngine &&
                 isAdv &&
-                widget.data.readingPrefs.showSuggestions &&
+                widget.stageEditing == null &&
+                (widget.data.readingPrefs.showSuggestions ||
+                    story.suggestions.any((s) => s.curated)) &&
                 !widget.data.generating &&
                 !isThirdPartyOoc &&
                 story.pendingRollCheck == null)
@@ -454,6 +509,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
             // 居上：居中非满行的待投掷检定卡（留白透气）
             if (story.isThirdPartyEngine &&
                 !isThirdPartyOoc &&
+                widget.stageEditing == null &&
                 story.pendingRollCheck != null)
               TextPendingRollCheckCard(
                 check: story.pendingRollCheck!,
@@ -574,6 +630,16 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                     // 上层：全宽纯无框文本框（与下排完全融为单一磨砂面，零分层、零横线）
                     Focus(
                       onKeyEvent: (_, event) {
+                        if (_controller.value.composing.isValid &&
+                            !_controller.value.composing.isCollapsed) {
+                          return KeyEventResult.ignored;
+                        }
+                        if (widget.stageEditing != null &&
+                            event is KeyDownEvent &&
+                            event.logicalKey == LogicalKeyboardKey.escape) {
+                          leaveEditor();
+                          return KeyEventResult.handled;
+                        }
                         if (event is! KeyDownEvent) {
                           return KeyEventResult.ignored;
                         }
@@ -604,7 +670,7 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                           key: const Key('text-studio-composer-input'),
                           controller: _controller,
                           focusNode: _focusNode,
-                          minLines: 2,
+                          minLines: widget.stageEditing == null ? 2 : 1,
                           maxLines: 5,
                           style: UiText.sans(13.5, color: c.ink, height: 1.62),
                           decoration: uiBareDecoration(
@@ -683,6 +749,10 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
                                           !isThirdPartyOoc &&
                                           story.actionDeck?.isVisible == true)
                                         TextActionDeckControlButton(
+                                          onOpenChanged: (open) {
+                                            _deckOpen = open;
+                                            _editingChanged();
+                                          },
                                           deck: story.actionDeck,
                                           stagedActions:
                                               widget.data.stagedDeckActions,
@@ -763,7 +833,9 @@ class _TextStudioComposerDockState extends State<TextStudioComposerDock> {
     TextStory story,
     TextComposerMode scopedMode,
   ) {
-    final matched = story.suggestions
+    final choices = story.visibleChoices(widget.data.readingPrefs.showSuggestions);
+    if (choices.any((s) => s.curated)) return choices;
+    final matched = choices
         .where((s) => s.mode == scopedMode)
         .toList();
     if (matched.isNotEmpty) return matched;

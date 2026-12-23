@@ -108,6 +108,29 @@ class _Api extends NAIImageEnhancementApiService {
   }
 }
 
+class _Interleave extends NaiAgentCancellation {
+  _Interleave(this.afterFlush)
+    : super(
+        requestId: 'review-request',
+        callId: 'review-call',
+        accessScope: 'studio',
+      );
+  final void Function() afterFlush;
+  bool changed = false;
+  @override
+  set recordProgress(Future<void> Function(Map<String, dynamic>)? value) {
+    super.recordProgress = value == null
+        ? null
+        : (data) async {
+            await value(data);
+            if (!changed) {
+              changed = true;
+              afterFlush();
+            }
+          };
+  }
+}
+
 void main() {
   late Directory workspace;
   late ProviderContainer container;
@@ -203,25 +226,86 @@ void main() {
     assert(workspace.path.contains('nai-agent-image-actions-'));
     await workspace.delete(recursive: true);
   });
-  test('paid cloud actions always require explicit user confirmation even in bypass mode', () async {
-    final preferences = container.read(naiAgentUiPreferencesProvider);
-    preferences.replace(
-      const AgentSettings(permissionMode: 'bypass', skipPaidConfirmation: true),
-    );
-    final q = await quote('cloud_upscale');
-    expect(q['estimated_anlas'], greaterThan(0));
-    expect(q['authorization'], 'explicit_user_button_required');
-    final future = run({'action': 'run', 'quote_id': q['quote_id']});
-    final request = await waiting();
-    expect(api.calls, isEmpty);
-    container
-        .read(naiAgentImageApprovalsProvider)
-        .decide(request.id, run: true);
-    await called();
-    final result = await future;
-    expect(result['ok'], true);
-    expect(api.calls, hasLength(1));
-  });
+  for (final kind in ['removeBackground', 'cloud_upscale']) {
+    for (final change in ['account', 'endpoint', 'balance', 'none']) {
+      test('$kind rechecks $change after flushing its job receipt', () async {
+        final q = await quote(kind);
+        final token = _Interleave(() {
+          if (change == 'endpoint') {
+            container
+                .read(naiApiEndpointServiceProvider)
+                .setCurrent(
+                  const NaiApiEndpointConfig(
+                    mainBaseUrl: 'https://api.novelai.net',
+                    imageBaseUrl: 'https://invalid.local',
+                  ),
+                );
+          } else if (change != 'none') {
+            (container.read(authNotifierProvider.notifier)
+                    as GenerationTestAuth)
+                .setAuth(
+                  AuthState(
+                    status: AuthStatus.authenticated,
+                    accountId: change == 'account'
+                        ? 'new-account'
+                        : 'synthetic-account',
+                    subscriptionInfo: {
+                      'tier': 3,
+                      'active': true,
+                      'trainingStepsLeft': change == 'balance' ? 0 : 10000,
+                    },
+                  ),
+                );
+          }
+        });
+        final future = studio.execute('image_cloud', {
+          'action': 'run',
+          'quote_id': q['quote_id'],
+        }, token);
+        final r = await waiting();
+        container.read(naiAgentImageApprovalsProvider).decide(r.id, run: true);
+        String status;
+        try {
+          status = (await future)['details']['outcome'];
+        } on NaiAgentToolError catch (e) {
+          status = e.code;
+        }
+        expect(status, switch (change) {
+          'none' => 'ok',
+          'balance' => 'insufficient_balance',
+          _ => 'quote_changed',
+        });
+        expect(token.changed, isTrue);
+        expect(api.calls.length, change == 'none' ? 1 : 0);
+      });
+    }
+  }
+
+  test(
+    'paid cloud actions always require explicit user confirmation even in bypass mode',
+    () async {
+      final preferences = container.read(naiAgentUiPreferencesProvider);
+      preferences.replace(
+        const AgentSettings(
+          permissionMode: 'bypass',
+          skipPaidConfirmation: true,
+        ),
+      );
+      final q = await quote('cloud_upscale');
+      expect(q['estimated_anlas'], greaterThan(0));
+      expect(q['authorization'], 'explicit_user_button_required');
+      final future = run({'action': 'run', 'quote_id': q['quote_id']});
+      final request = await waiting();
+      expect(api.calls, isEmpty);
+      container
+          .read(naiAgentImageApprovalsProvider)
+          .decide(request.id, run: true);
+      await called();
+      final result = await future;
+      expect(result['ok'], true);
+      expect(api.calls, hasLength(1));
+    },
+  );
 
   test(
     'native quote is offline; model authorization flags and decline cannot spend',

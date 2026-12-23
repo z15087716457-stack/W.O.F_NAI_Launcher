@@ -1,3 +1,4 @@
+import 'package:nai_launcher/presentation/providers/prompt_translation_mode_provider.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:nai_launcher/presentation/providers/layout_state_provider.dart';
@@ -5,6 +6,13 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
+import 'package:nai_launcher/data/models/image/image_params.dart'
+    show ImageParams;
+import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
+import 'package:nai_launcher/presentation/providers/image_save_settings_provider.dart';
+import 'package:nai_launcher/presentation/providers/notification_settings_provider.dart';
 import 'package:hive/hive.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +52,8 @@ import 'package:nai_launcher/presentation/wiring/generation_backend.dart'
     show generationNegativeTabProvider;
 import '../providers/krita/agent_bridge_draft_test.dart'
     show MemoryCharacters, MemoryDraftSettings, EmptyBlocks, OfflineAuth;
+
+class _ImageApi extends Mock implements NAIImageGenerationApiService {}
 
 class DataGeneration extends ImageGenerationNotifier {
   @override
@@ -96,6 +106,8 @@ final _variationQuotes = StateProvider<Map<String, int?>>((ref) => {});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => registerFallbackValue(const ImageParams()));
+  late _ImageApi api;
   late Directory directory;
   late ProviderContainer container;
   final l = AppLocalizationsZh();
@@ -110,8 +122,10 @@ void main() {
     directory = await Directory.systemTemp.createTemp('generation-data-');
     Hive.init(directory.path);
     await Hive.openBox(StorageKeys.settingsBox);
+    api = _ImageApi();
     container = ProviderContainer(
       overrides: [
+        naiImageGenerationApiServiceProvider.overrideWithValue(api),
         localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
         pillWorkspaceStorageProvider.overrideWithValue(draftStorage),
         characterPromptRepositoryProvider.overrideWithValue(MemoryCharacters()),
@@ -231,6 +245,8 @@ void main() {
       zh: '译文',
     );
     final view = container.read(provider);
+    expect(view.prompt.translate.mode, PromptTranslationMode.blocks);
+    expect(view.prompt.translate.route, 'Local · test-model');
     expect(
       view.prompt.positivePreview.first.text,
       contains('translated source'),
@@ -490,27 +506,97 @@ void main() {
     expect(zero.generate.cost, 12);
   });
 
-  test('Max enhancement constrains both the picker and the generate button', () {
-    final params = container.read(generationParamsNotifierProvider.notifier);
-    params.updateModel(ImageModels.animeDiffusionV5Full);
-    params.updateSize(1024, 1024);
-    container.read(imagesPerRequestProvider.notifier).set(4);
-    final workflow = container.read(imageWorkflowControllerProvider.notifier);
-    workflow.openTemporaryTool(
-      img.encodePng(img.Image(width: 1024, height: 1024)),
-      ImageWorkflowMode.enhance,
-    );
-    workflow.setEnhanceMaxUpscale(true);
-    final max = container.read(provider);
-    expect(max.image.count, 1);
-    expect(max.image.maxCount, 1);
-    expect(max.generate.total, 1);
-    workflow.setEnhanceMaxUpscale(false);
-    final normal = container.read(provider);
-    expect(normal.image.count, 4);
-    expect(normal.image.maxCount, 4);
-    expect(normal.generate.total, 4);
-  });
+  test(
+    'size arcs follow effective model, billing options and Opus status without writing the draft',
+    () {
+      final params = container.read(generationParamsNotifierProvider.notifier);
+      params.updateModel(ImageModels.animeDiffusionV5Full);
+      params.updateSteps(28);
+      params.updateSize(1216, 832);
+      GenSizePricing pricing() => container.read(provider).image.pricing!;
+      final initial = pricing();
+      expect(initial.quote(1216, 832, 1), 0);
+      expect(initial.quote(2688, 1152, 1), 90);
+      expect(initial.quote(2688, 1152, 2), isNegative);
+      expect(initial.quote(4096, 1024, 1), isNegative);
+      expect(initial.quote(1024, 1024, 2), 30);
+      expect(container.read(generationParamsNotifierProvider).width, 1216);
+      params.updateSize(2688, 1152);
+      expect(identical(pricing(), initial), isTrue);
+      params.updateSteps(30);
+      expect(pricing().quote(1216, 832, 1), isPositive);
+      params.updateModel(ImageModels.animeDiffusionV5FullMedium);
+      expect(pricing().steps, 14);
+      expect(pricing().quote(1216, 832, 1), 0);
+      (container.read(subscriptionNotifierProvider.notifier)
+              as DataSubscription)
+          .publish(
+            const SubscriptionState.loaded(
+              UserSubscription(
+                tier: 3,
+                active: true,
+                usage: OpusUsage(isNegative: true),
+              ),
+            ),
+          );
+      expect(pricing().opus, isFalse);
+      expect(pricing().quote(1216, 832, 1), isPositive);
+      params.updateModel(ImageModels.animeDiffusionV45Full);
+      params.updateSteps(28);
+      expect(pricing().quote(1216, 832, 1), 0);
+    },
+  );
+
+  test(
+    'Max enhancement constrains both the picker and the generate button',
+    () {
+      final params = container.read(generationParamsNotifierProvider.notifier);
+      params.updateModel(ImageModels.animeDiffusionV5Full);
+      params.updateSize(1024, 1024);
+      container.read(imagesPerRequestProvider.notifier).set(4);
+      final workflow = container.read(imageWorkflowControllerProvider.notifier);
+      workflow.openTemporaryTool(
+        img.encodePng(img.Image(width: 1024, height: 1024)),
+        ImageWorkflowMode.enhance,
+      );
+      workflow.setEnhanceMaxUpscale(true);
+      final max = container.read(provider);
+      expect(max.image.pricing, isNull);
+      expect(max.image.count, 1);
+      expect(max.image.maxCount, 1);
+      expect(max.generate.total, 1);
+      workflow.setEnhanceMaxUpscale(false);
+      final normal = container.read(provider);
+      expect(normal.image.count, 4);
+      expect(normal.image.maxCount, 4);
+      expect(normal.generate.total, 4);
+    },
+  );
+
+  test(
+    'local display is on by default and switches without touching document versions',
+    () async {
+      final version = container.read(bridgeDraftVersionProvider);
+      final mode = container.read(promptTranslationModeProvider.notifier);
+      final display = container.read(
+        promptLocalReadingsEnabledProvider.notifier,
+      );
+      expect(container.read(provider).prompt.translate.showing, isTrue);
+      await display.setEnabled(false);
+      expect(container.read(provider).prompt.translate.showing, isFalse);
+      await mode.select(PromptTranslationMode.blocks);
+      expect(
+        container.read(provider).prompt.translate.route,
+        'Local · test-model',
+      );
+      await mode.select(PromptTranslationMode.inline);
+      expect(container.read(provider).prompt.translate.showing, isFalse);
+      expect(container.read(provider).prompt.translate.route, isNull);
+      await display.setEnabled(true);
+      expect(container.read(provider).prompt.translate.showing, isTrue);
+      expect(container.read(bridgeDraftVersionProvider), version);
+    },
+  );
 
   test('整页绑定真实 provider 值而非假数据默认值', () {
     final params = container.read(generationParamsNotifierProvider.notifier);
@@ -539,7 +625,9 @@ void main() {
     expect(data.refs.precise!.showFidelity, isFalse);
     expect(data.refs.precise!.strengthMax, 5.0);
     expect(data.turboBlockedByPrecise, isFalse);
-    expect(data.prompt.translate.route, 'Local · test-model');
+    expect(data.prompt.translate.mode, PromptTranslationMode.inline);
+    expect(data.prompt.translate.showing, isTrue);
+    expect(data.prompt.translate.route, isNull);
 
     final account = container.read(subscriptionNotifierProvider).subscription!;
     for (final (usage, expected) in <(OpusUsage?, double?)>[
@@ -765,6 +853,74 @@ void main() {
     expect(disabled, isNot(before));
     expect(container.read(bridgeDraftVersionProvider), isNot(before));
   });
+  test('四张图共用固定种子，交错预览与乱序成图按位置累计进度', () async {
+    await Hive.openBox(StorageKeys.historyBox);
+    await Hive.openBox(StorageKeys.statisticsCacheBox);
+    await container
+        .read(notificationSettingsNotifierProvider.notifier)
+        .setSoundEnabled(false);
+    await container
+        .read(imageSaveSettingsNotifierProvider.notifier)
+        .setAutoSave(false);
+    final stream = StreamController<ImageStreamChunk>();
+    addTearDown(() async {
+      if (!stream.isClosed) await stream.close();
+    });
+    final started = Completer<ImageParams>();
+    when(() => api.generateImageStream(any())).thenAnswer((call) {
+      started.complete(call.positionalArguments.single as ImageParams);
+      return stream.stream;
+    });
+    container.read(generationParamsNotifierProvider.notifier)
+      ..updateSize(832, 1216)
+      ..updateSeed(12345);
+    container.read(imagesPerRequestProvider.notifier).set(4);
+    expect(container.read(provider).params.seedPinned, isTrue);
+    final run = container
+        .read(imageGenerationNotifierProvider.notifier)
+        .generate(container.read(generationRequestParamsProvider));
+    final request = await started.future.timeout(const Duration(seconds: 3));
+    expect(request.seed, 12345);
+    expect(request.nSamples, 4);
+    final bytes = Uint8List.fromList(
+      img.encodePng(img.Image(width: 32, height: 48)),
+    );
+    Future<void> emit(ImageStreamChunk chunk, int done, double fraction) async {
+      stream.add(chunk);
+      await Future<void>.delayed(Duration.zero);
+      final bar = container.read(provider).generate;
+      expect(bar.total, 4);
+      expect(bar.done, done);
+      expect(bar.progress, closeTo(fraction, 1e-6));
+    }
+
+    await emit(
+      ImageStreamChunk.progress(
+        progress: .5,
+        sampleIndex: 2,
+        previewImage: bytes,
+      ),
+      0,
+      .125,
+    );
+    await emit(
+      ImageStreamChunk.progress(
+        progress: .5,
+        sampleIndex: 0,
+        previewImage: bytes,
+      ),
+      0,
+      .25,
+    );
+    await emit(ImageStreamChunk.complete(bytes, sampleIndex: 2), 1, .375);
+    await emit(ImageStreamChunk.complete(bytes, sampleIndex: 0), 2, .5);
+    await emit(ImageStreamChunk.complete(bytes, sampleIndex: 3), 3, .75);
+    await emit(ImageStreamChunk.complete(bytes, sampleIndex: 1), 4, 1);
+    await stream.close();
+    await run;
+    verify(() => api.generateImageStream(any())).called(1);
+  });
+
   test('流式进度与预览更新只重算生成条与画布焦点，复用提示词/参数/预设/历史实例', () {
     final sub = container.listen(provider, (_, _) {});
     addTearDown(sub.close);
@@ -790,7 +946,7 @@ void main() {
       ),
     );
     final next = container.read(provider);
-    expect(next.generate.progress, closeTo(0.35, 1e-6));
+    expect(next.generate.progress, closeTo(0.7, 1e-6));
     expect(next.canvas.focus, isNotNull);
     expect(identical(next.models, first.models), isTrue);
     expect(identical(next.quota, first.quota), isTrue);

@@ -89,7 +89,7 @@ void main() {
   });
 
   testWidgets(
-    'ChannelThemePreview renders all 15 worlds via static assets with zero shader compile',
+    'ChannelThemePreview renders all 16 worlds via static assets with zero shader compile',
     (t) async {
       await t.pumpWidget(
         MaterialApp(
@@ -129,7 +129,7 @@ void main() {
   );
 
   test(
-    'all 15 pre-baked static thumbnails decode cleanly without loading shaders',
+    'all 16 pre-baked static thumbnails decode cleanly without loading shaders',
     () async {
       for (final theme in ChannelSettings.shaderWorlds) {
         final asset = ChannelShaderWorldSpec.thumbnailAsset(theme);
@@ -166,6 +166,75 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+    'After the Ebb animates the buoy and chandelier independently of the camera',
+    () async {
+      const theme = ChannelTheme.afterTheEbb;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isTrue);
+      expect(spec.acceptsPulse, isFalse);
+      expect(spec.brightenOnPulse, isFalse);
+      final cache = ChannelShaderFrameCache();
+      addTearDown(cache.dispose);
+
+      Future<List<int>> frame(bool salon, double time) async {
+        final image = await _renderWorldOffscreen(
+          theme,
+          const Size(1000, 500),
+          altView: salon,
+          time: time,
+          frameCache: cache,
+        );
+        final bytes = (await image.toByteData())!.buffer.asUint8List();
+        image.dispose();
+        return bytes;
+      }
+
+      double markerY(List<int> pixels) {
+        int count = 0, sum = 0;
+        for (var y = 362; y < 437; y++) {
+          for (var x = 681; x < 795; x++) {
+            final k = 4 * (1000 * y + x);
+            if (pixels[k] > 109 &&
+                pixels[k + 1] * 2.1 < pixels[k] &&
+                pixels[k + 2] < 60) {
+              count++;
+              sum += y;
+            }
+          }
+        }
+        expect(count, greaterThan(370), reason: 'red buoy above the dune');
+        return sum / count;
+      }
+
+      final first = await frame(false, 0);
+      final trough = await frame(false, 3);
+      expect(markerY(trough) - markerY(first), greaterThan(3));
+      final salon = await frame(true, 0);
+      final swing = await frame(true, 3);
+      var sparkling = 0, changed = 0;
+      for (var y = 68; y < 155; y++) {
+        for (var x = 340; x < 457; x++) {
+          final k = (y * 1000 + x) * 4;
+          if (salon[k] > 204 && salon[k + 1] > 139) sparkling++;
+          if ((salon[k + 1] - swing[k + 1]).abs() > 46) changed++;
+        }
+      }
+      expect(
+        sparkling,
+        greaterThan(280),
+        reason: 'sunlight on the crystal drops',
+      );
+      expect(
+        changed,
+        greaterThan(550),
+        reason: 'chandelier swings in the salon',
+      );
+      // Returning to the same point in time must restore the exact exterior.
+      expect(listEquals(first, await frame(false, 0)), isTrue);
+    },
+  );
 
   test(
     'Eighth Afternoon keeps moonlight and a gentle breeze without a tap effect',
@@ -471,7 +540,7 @@ void main() {
   });
 
   test(
-    'all 15 GPU shader worlds load, bind uniforms, and render non-flat frames',
+    'all 16 GPU shader worlds load, bind uniforms, and render non-flat frames',
     () async {
       final captureDir = Platform.environment['CAPTURE_SHADER_VERIFY'];
       if (captureDir != null && captureDir.isNotEmpty) {
@@ -1401,6 +1470,7 @@ void main() {
     ChannelTheme.tideBells,
     ChannelTheme.sleepingHarbor,
     ChannelTheme.eighthAfternoon,
+    ChannelTheme.afterTheEbb,
   ]) {
     testWidgets(
       '${scene.name} stops offscreen, resumes at 24 Hz and releases its atlas',
@@ -1671,6 +1741,7 @@ void main() {
       ChannelTheme.tideBells,
       ChannelTheme.sleepingHarbor,
       ChannelTheme.eighthAfternoon,
+      ChannelTheme.afterTheEbb,
     ]) {
       await pumpBackdrop(
         tester,
