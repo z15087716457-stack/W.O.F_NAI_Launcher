@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>下載 3.3</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#330---2026-12-23"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
+<p align="center"><a href="#install"><b>下載 3.3</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#330---2026-12-24"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
 
 **W.O.F NAI Studio** 是 Windows 與 macOS 上的第三方 NovelAI 生圖啟動器。左邊寫提示詞、選模型和參考圖，中間在無限畫布上對比新圖，右邊翻看歷史記錄。常用的角色和畫風可以存成積木，下次直接取用。
 
@@ -82,7 +82,7 @@
 
 **試玩和分享**　試玩用的是副本，試著把商店買空也不會影響正式存檔。預先寫好的分支可以離線玩。遊戲包交給玩家，專案檔案留著繼續製作。Windows 版可匯入和匯出 [wof-game/1 專案](tool/game_workshop/README.md)，請只打開來源可信的專案。
 
-[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#330---2026-12-23)
+[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#330---2026-12-24)
 
 <a id="start"></a>
 

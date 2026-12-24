@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>3.3 다운로드</b></a>　·　<a href="#start"><b>첫 이미지</b></a>　·　<a href="#ideas"><b>주요 기능</b></a>　·　<a href="#guide"><b>튜토리얼 목차</b></a>　·　<a href="CHANGELOG.md#330---2026-12-23"><b>변경 기록</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>문제 신고</b></a></p>
+<p align="center"><a href="#install"><b>3.3 다운로드</b></a>　·　<a href="#start"><b>첫 이미지</b></a>　·　<a href="#ideas"><b>주요 기능</b></a>　·　<a href="#guide"><b>튜토리얼 목차</b></a>　·　<a href="CHANGELOG.md#330---2026-12-24"><b>변경 기록</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>문제 신고</b></a></p>
 
 **W.O.F NAI Studio**는 Windows와 macOS용 비공식 NovelAI 이미지 생성 앱입니다. 왼쪽에서 프롬프트와 모델, 참조 이미지를 정하고 가운데 무한 캔버스에서 결과를 비교하며 오른쪽에서 기록을 봅니다. 자주 쓰는 캐릭터와 화풍은 블록으로 저장해 다시 꺼내 쓸 수 있습니다.
 
@@ -82,7 +82,7 @@
 
 **테스트와 공유**　별도 사본으로 테스트하고 미리 쓴 분기는 오프라인에서도 플레이할 수 있습니다. 게임 패키지는 플레이어에게 보내고 프로젝트는 편집용으로 남깁니다. Windows에서는 [wof-game/1 프로젝트](tool/game_workshop/README.md)를 가져오거나 내보낼 수 있습니다. 신뢰하는 프로젝트만 여세요.
 
-[집필과 독서](docs/guide/ko/writing.md) · [게임 제작과 테스트](docs/guide/ko/games.md) · [전체 변경 기록](CHANGELOG.md#330---2026-12-23)
+[집필과 독서](docs/guide/ko/writing.md) · [게임 제작과 테스트](docs/guide/ko/games.md) · [전체 변경 기록](CHANGELOG.md#330---2026-12-24)
 
 <a id="start"></a>
 

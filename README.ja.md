@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>3.3 をダウンロード</b></a>　·　<a href="#start"><b>初めての生成</b></a>　·　<a href="#ideas"><b>できること</b></a>　·　<a href="#guide"><b>ガイド一覧</b></a>　·　<a href="CHANGELOG.md#330---2026-12-23"><b>更新履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
+<p align="center"><a href="#install"><b>3.3 をダウンロード</b></a>　·　<a href="#start"><b>初めての生成</b></a>　·　<a href="#ideas"><b>できること</b></a>　·　<a href="#guide"><b>ガイド一覧</b></a>　·　<a href="CHANGELOG.md#330---2026-12-24"><b>更新履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
 
 **W.O.F NAI Studio** は Windows と macOS で NovelAI の画像生成を使える非公式アプリです。左でプロンプトやモデル、参照画像を設定し、中央の無限キャンバスで結果を比較。右で履歴をたどれます。よく使うキャラや画風はブロックにして次回も使えます。
 
@@ -82,7 +82,7 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 
 **テストと共有**　複製で試遊でき、作成済みの分岐はオフラインでも遊べます。配布用パッケージと編集用プロジェクトは別です。Windows では [wof-game/1 形式](tool/game_workshop/README.md)の入出力に対応。信頼できるものだけを開いてください。
 
-[執筆と読書](docs/guide/ja/writing.md) · [ゲーム制作とテスト](docs/guide/ja/games.md) · [更新履歴](CHANGELOG.md#330---2026-12-23)
+[執筆と読書](docs/guide/ja/writing.md) · [ゲーム制作とテスト](docs/guide/ja/games.md) · [更新履歴](CHANGELOG.md#330---2026-12-24)
 
 <a id="start"></a>
 
