@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -281,7 +282,18 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
   }
 
   static const int maxCachedSources = 44;
+
+  // A minute of decoded stereo at 48 kHz costs ~22 MiB per cached source.
+  static final _streamedAssets = {
+    for (final sound in kTextBuiltinAmbSounds) sound.assetPath,
+  };
   static const double _duckMultiplier = 0.46;
+
+  // The sound board uses loadStructuredData for its waveform cache. Keep
+  // playback independent of that cache's value type.
+  late final _bundledLevels = rootBundle
+      .loadString('assets/data/sound_peaks.json')
+      .then((text) => jsonDecode(text) as Map<String, dynamic>);
 
   bool _initialized = false;
   bool _initFailed = false;
@@ -517,7 +529,12 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
         final soloud = SoLoud.instance;
         final source = isFilePath
             ? await soloud.loadFile(path)
-            : await soloud.loadAsset(path);
+            : await soloud.loadAsset(
+                path,
+                mode: _streamedAssets.contains(path)
+                    ? LoadMode.disk
+                    : LoadMode.memory,
+              );
         if (_disposed ||
             _currentFileEpoch(path, isFilePath: isFilePath) != loadEpoch) {
           try {
@@ -1008,24 +1025,22 @@ class SoLoudTextSoundscapeBackend implements TextSoundscapeBackend {
     final startEpoch = _globalNormEpoch + (_normKeyEpoch[key] ?? 0);
     final future = () async {
       try {
-        final samples = isFilePath
-            ? await SoLoud.instance.readSamplesFromFile(
-                sourcePath,
-                4096,
-                average: false,
-              )
-            : await () async {
-                final byteData = await rootBundle.load(sourcePath);
-                final bytes = byteData.buffer.asUint8List(
-                  byteData.offsetInBytes,
-                  byteData.lengthInBytes,
-                );
-                return SoLoud.instance.readSamplesFromMem(
-                  bytes,
-                  4096,
-                  average: false,
-                );
-              }();
+        if (!isFilePath) {
+          // Use full-track measurements. Sparse RMS samples can mistake
+          // transients for silence and boost them beyond the available headroom.
+          final levels = await _bundledLevels;
+          final row = levels[p.basename(sourcePath)] as Map<String, dynamic>?;
+          if (row == null) return 0.0;
+          final target = isAmb ? -23.0 : -20.0;
+          final correction = target - (row['lufs'] as num).toDouble();
+          final headroom = -1.5 - (row['truePeakDb'] as num).toDouble();
+          return math.min(headroom, correction.clamp(-3.0, 1.5).toDouble());
+        }
+        final samples = await SoLoud.instance.readSamplesFromFile(
+          sourcePath,
+          4096,
+          average: false,
+        );
         if (samples.isEmpty) return 0.0;
         // 门控活跃采样：排除首尾静音拖尾对瞬发音效/渐入曲目 RMS 的拉低干扰
         var activeSumSq = 0.0;
@@ -1238,6 +1253,7 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
   List<TextCustomAudioEntry> _activeCustomEntries = const [];
   List<TextCustomAudioEntry> _baseAudioEntries = const [];
   Map<String, TextBaseSoundOverride> _builtinOverrides = const {};
+  final _nextAlternate = <String>{};
   final Map<String, String> _storyAudioDirCache = {};
 
   final _previewAudioFiles = <String, Map<String, String>>{};
@@ -1513,13 +1529,21 @@ class TextSoundscapeController extends StateNotifier<TextSoundscapeLiveState> {
         return (path: fullPath, isFile: true, gainMultiplier: gain);
       }
     }
+    // Select only after debouncing, resolving aliases and handling overrides.
+    // Reserve this take before awaiting normalization so adjacent cues alternate.
+    var path = spec.assetPath;
+    final alternate = spec.alternatePath;
+    if (alternate != null && !_nextAlternate.add(spec.id)) {
+      _nextAlternate.remove(spec.id);
+      path = alternate;
+    }
     final gain = await combineGain(
       userGainMultiplier: userGain,
       autoNormalize: autoNorm,
-      sourcePath: spec.assetPath,
+      sourcePath: path,
       isFilePath: false,
     );
-    return (path: spec.assetPath, isFile: false, gainMultiplier: gain);
+    return (path: path, isFile: false, gainMultiplier: gain);
   }
 
   /// 播放单轨互斥背景音乐（自动交叉淡入淡出，绝不打断环境音铺底）。

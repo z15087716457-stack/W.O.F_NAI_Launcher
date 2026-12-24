@@ -258,7 +258,46 @@ class _FakeAudioPiBridge implements TextStoryPiEngineBridge {
 }
 
 void main() {
-  group('TextSoundscapeCatalog & 72-track real OGG library', () {
+  group('TextSoundscapeCatalog & 72-cue OGG library', () {
+    testWidgets('bundled takes have waveforms and peak-safe playback levels', (
+      tester,
+    ) async {
+      final backend = SoLoudTextSoundscapeBackend();
+      addTearDown(backend.dispose);
+      final index =
+          jsonDecode(File('assets/data/sound_peaks.json').readAsStringSync())
+              as Map<String, dynamic>;
+      final seen = <String>{};
+      for (final spec in [...kTextBuiltinAmbSounds, ...kTextBuiltinSfxSounds]) {
+        for (final path in [spec.assetPath, ?spec.alternatePath]) {
+          final name = path.split('/').last;
+          expect(seen.add(name), isTrue);
+          final row = index[name] as Map<String, dynamic>;
+          expect(row['levels'], hasLength(128));
+          expect(
+            row['ms'],
+            greaterThanOrEqualTo(spec.isAmbience ? 45000 : 100),
+          );
+          final gain = await backend.measureNormalizeGainDb(
+            sourcePath: path,
+            isFilePath: false,
+            isAmb: spec.isAmbience,
+          );
+          final peak = (row['truePeakDb'] as num).toDouble();
+          expect(peak + gain, lessThanOrEqualTo(-1.49), reason: name);
+          final delta =
+              (spec.isAmbience ? -23.0 : -20.0) - (row['lufs'] as num);
+          final wanted = delta.clamp(-3.0, 1.5);
+          expect(
+            gain,
+            closeTo(peak + wanted > -1.5 ? -1.5 - peak : wanted, 0.01),
+            reason: name,
+          );
+        }
+      }
+      expect(index.keys, unorderedEquals(seen));
+    });
+
     test(
       'contains 20 ambience + 52 SFX tracks and every OGG exists on disk',
       () {
@@ -424,6 +463,72 @@ void main() {
   });
 
   group('TextSoundscapeController (three-bus & guardrails)', () {
+    test(
+      'built-in takes alternate per cue, preserving overrides and aliases',
+      () async {
+        final temp = await Directory.systemTemp.createTemp('studio_takes_');
+        final storage = TextStudioStorageService(
+          rootDirProvider: () async => temp,
+        );
+        final backend = _RecordingSoundscapeBackend();
+        final ctrl = TextSoundscapeController(
+          backend: backend,
+          storage: storage,
+        );
+        addTearDown(() async {
+          ctrl.dispose();
+          await storage.flush();
+          await temp.delete(recursive: true);
+        });
+        final variants = kTextBuiltinSfxSounds.where(
+          (s) => s.alternatePath != null,
+        );
+        expect(
+          variants.map((s) => s.id),
+          unorderedEquals(['knock', 'dice', 'page_turn', 'footsteps']),
+        );
+        for (final spec in variants) {
+          final other = spec.alternatePath!;
+          expect(File(other).lengthSync(), greaterThan(1024));
+          expect(
+            File(other).readAsBytesSync(),
+            isNot(equals(File(spec.assetPath).readAsBytesSync())),
+          );
+          await ctrl.playSfx(spec.aliases.first);
+          expect(backend.sfxCalls.last.path, spec.assetPath);
+        }
+        for (final spec in variants) {
+          await ctrl.playSfx(spec.id);
+          expect(backend.sfxCalls.last.path, spec.alternatePath);
+          await ctrl.playSfx(spec.id);
+          expect(backend.sfxCalls.last.path, spec.assetPath);
+        }
+        ctrl.syncGlobalSoundLibrary(
+          TextGeneralAssetPool(
+            builtinSoundOverrides: {
+              'knock': TextBaseSoundOverride(
+                id: 'knock',
+                customFileName: TextWorldAssetRef.generalRef('mine.ogg'),
+              ),
+              'dice': const TextBaseSoundOverride(id: 'dice', hidden: true),
+            },
+          ),
+        );
+        final before = backend.sfxCalls.length;
+        await ctrl.playSfx('dice');
+        await ctrl.playSfx('knock');
+        await ctrl.playSfx('door_knock');
+        expect(backend.sfxCalls.length, before + 2);
+        for (final call in backend.sfxCalls.skip(before)) {
+          expect(call.isFilePath, isTrue);
+          expect(call.path, endsWith('mine.ogg'));
+        }
+        ctrl.syncGlobalSoundLibrary(TextGeneralAssetPool.empty);
+        await ctrl.playSfx('knock');
+        expect(backend.sfxCalls.last.path, endsWith('sfx_knock_b.ogg'));
+      },
+    );
+
     test(
       'no residual playback when target story refers to missing BGM',
       () async {

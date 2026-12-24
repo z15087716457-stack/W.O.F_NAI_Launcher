@@ -74,7 +74,7 @@ enum TextSoundCategory {
   };
 }
 
-/// 单条随包内置真实录音条目元数据（共 72 轨：20 持续声场 + 52 瞬发 SFX）。
+/// 随包内置音效条目元数据（共 72 轨：20 持续声场 + 52 瞬发 SFX）。
 @immutable
 class TextSoundAssetSpec {
   const TextSoundAssetSpec({
@@ -84,6 +84,7 @@ class TextSoundAssetSpec {
     required this.labelZh,
     required this.labelEn,
     required this.assetPath,
+    this.alternatePath,
     this.aliases = const [],
   });
 
@@ -93,10 +94,13 @@ class TextSoundAssetSpec {
   final String labelZh;
   final String labelEn;
   final String assetPath;
+
+  /// Alternate take during play. The sound board always previews the main take.
+  final String? alternatePath;
   final List<String> aliases;
 }
 
-/// 20 轨无缝循环持续声场（全部经亲耳听审与 `-18 LUFS` 2 秒首尾交叉淡化母带化）。
+/// 20 轨循环声场。播放时按需解码，避免长录音常驻内存。
 const List<TextSoundAssetSpec> kTextBuiltinAmbSounds = [
   // 自然天气 (8)
   TextSoundAssetSpec(
@@ -309,7 +313,7 @@ const List<TextSoundAssetSpec> kTextBuiltinAmbSounds = [
   ),
 ];
 
-/// 52 轨写实瞬发 SFX（全部经亲耳听审与 `-14 LUFS` 标准化，含三档检定卡与倒计时专用音）。
+/// 52 个瞬发 SFX 条目。部分高频音效共用一个 ID 与两份独立素材。
 const List<TextSoundAssetSpec> kTextBuiltinSfxSounds = [
   // 门 / 脚步 / 空间 (8)
   TextSoundAssetSpec(
@@ -319,6 +323,7 @@ const List<TextSoundAssetSpec> kTextBuiltinSfxSounds = [
     labelZh: '敲门声',
     labelEn: 'Door knock',
     assetPath: 'assets/sounds/text_studio/sfx_knock.ogg',
+    alternatePath: 'assets/sounds/text_studio/sfx_knock_b.ogg',
     aliases: ['door_knock', 'knocking', 'knock_door'],
   ),
   TextSoundAssetSpec(
@@ -355,6 +360,7 @@ const List<TextSoundAssetSpec> kTextBuiltinSfxSounds = [
     labelZh: '走廊脚步',
     labelEn: 'Footsteps',
     assetPath: 'assets/sounds/text_studio/sfx_footsteps.ogg',
+    alternatePath: 'assets/sounds/text_studio/sfx_footsteps_b.ogg',
     aliases: ['footstep', 'steps', 'walking', 'corridor_steps'],
   ),
   TextSoundAssetSpec(
@@ -393,6 +399,7 @@ const List<TextSoundAssetSpec> kTextBuiltinSfxSounds = [
     labelZh: '翻动书页',
     labelEn: 'Page turn',
     assetPath: 'assets/sounds/text_studio/sfx_page_turn.ogg',
+    alternatePath: 'assets/sounds/text_studio/sfx_page_turn_b.ogg',
     aliases: ['paper', 'book_flip', 'dossier', 'file_flip'],
   ),
   TextSoundAssetSpec(
@@ -707,6 +714,7 @@ const List<TextSoundAssetSpec> kTextBuiltinSfxSounds = [
     labelZh: '普通掷骰',
     labelEn: 'Dice roll',
     assetPath: 'assets/sounds/text_studio/sfx_dice.ogg',
+    alternatePath: 'assets/sounds/text_studio/sfx_dice_b.ogg',
     aliases: ['dice_roll', 'roll'],
   ),
   TextSoundAssetSpec(

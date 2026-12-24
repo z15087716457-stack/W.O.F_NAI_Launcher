@@ -2462,7 +2462,21 @@ void main() {
       await click(tester, k('codex-sounds'));
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
-      await waitFor(tester, () => find.text('0:13').evaluate().isNotEmpty);
+      final peaks =
+          jsonDecode(File('assets/data/sound_peaks.json').readAsStringSync())
+              as Map<String, dynamic>;
+      final rain = k('codex-audio-tile-builtin:rain');
+      final rainMeta = peaks['amb_rain.ogg'] as Map<String, dynamic>;
+      final seconds = (rainMeta['ms'] as int) ~/ 1000;
+      expect(seconds, greaterThanOrEqualTo(45));
+      final rainDuration = find.descendant(
+        of: rain,
+        matching: find.text(
+          '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+        ),
+      );
+      await waitFor(tester, () => rainDuration.evaluate().isNotEmpty);
+      expect(rainDuration, findsOneWidget);
       await shot(tester, 'world-sound');
       await checkWidths(tester, 'world-sound');
       final request = showSoundImport(
@@ -2493,7 +2507,6 @@ void main() {
       expect(await request, (name: '北岸的雨', kind: 'amb', note: '值班室关灯后使用'));
       expect(k('sound-use-builtin:rain'), findsNothing);
       expect(find.text('添加到场景'), findsNothing);
-      final rain = k('codex-audio-tile-builtin:rain');
       expect(tester.getSize(rain).height, 40);
       final draft = library.draft(game.id);
       final soundScene = draft.scenes.single;

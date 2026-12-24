@@ -153,23 +153,13 @@ intentional, documented deviations for this app's prompt-block model.
 
 ---
 
-## Text Studio Built-in Soundscape & Foley Audio Assets
+## Audio playback and asset provenance
 
-All 68 built-in OGG Vorbis audio assets under `assets/sounds/text_studio/` are
-loudness-normalized, trimmed, and seamless-loop mastered from open-licensed
-recordings (see full per-file ledger in `assets/licenses/TextStudio-Audio-LICENSES.md`):
-
-- **Meta Open Sound / Oculus Audio Pack** — Licensed under
-  [Creative Commons Attribution 4.0 International (CC-BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
-  Source: https://github.com/facebookincubator/Meta-open-sound/tree/main/corpora/oculus-audio-pack
-  Changes made: trimmed, loudness-normalized, seamless-loop crossfaded, and encoded to OGG Vorbis.
-- **Kenney RPG Audio & Casino Audio** — CC0 1.0 Universal (Public Domain).
-- **Wyzowl SFX Kit** (`wyzowl/sfx-kit`) — CC0 1.0 Universal (Public Domain).
-- **OpenGameArt CC0 Assets** — CC0 1.0 Universal (Public Domain).
-- **Blanket** (`rafaelmardojai/blanket`) — Strictly CC0 1.0 / Public Domain tracks only (`wind`, `fireplace`, `coffee-shop`, `summer-night`).
-- **Moodist** (`remvze/moodist`) — CC0 / Pixabay Content License.
-- **Better SFX** (`devhims/better-sfx`) — Better SFX License 1.0 (commercial and open-source redistribution permitted without attribution).
 - **flutter_soloud** (SoLoud audio engine wrapper) — MIT / Zlib.
+- The default completion cue and bundled sound library were generated with
+  OpenAI Sound and edited for W.O.F NAI Studio. See
+  `assets/licenses/TextStudio-Audio-LICENSES.md` for the current asset list.
+  Earlier releases retain their own recording credits and notices.
 
 ## Phosphor Icons
 
