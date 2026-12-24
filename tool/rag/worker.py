@@ -4,7 +4,7 @@ from contextlib import redirect_stdout
 import json
 import os
 import queue
-import sqlite3
+from engine import failure_code
 import sys
 import threading
 import time
@@ -104,7 +104,10 @@ class Worker:
                     engine.set_build_error(code)
                     self._event(source=job['source'],job_id=job_id,phase='error',code=code,**engine.status())
                 return
-            self._event(source=job['source'],job_id=job_id, phase='paused' if job['cancel'].is_set() else 'complete', **engine.status())
+            status = engine.status()
+            phase = ('paused' if job['cancel'].is_set() else 'error' if status.get('error')
+                     else 'pending' if status.get('sync_pending') else 'complete')
+            self._event(source=job['source'], job_id=job_id, phase=phase, **status)
         except Exception as error:
             self.jobs.pop(job_id, None)
             job['generator'].close()
@@ -112,27 +115,20 @@ class Worker:
                 self._defer_checkpoint(job)
             code = self.error_code(error)
             engine.set_build_error(code)
-            self._event(source=job['source'],job_id=job_id, phase='error', code=code, **engine.status())
+            if code == 'source_changed':
+                self._event(source=job['source'], job_id=job_id, phase='pending', **engine.status())
+            else:
+                self._event(source=job['source'],job_id=job_id, phase='error', code=code, **engine.status())
         finally:
             self.last_use = time.monotonic()
 
     @staticmethod
-    def _source_signature(engine):
-        return engine.signature() if isinstance(engine, GalleryEngine) else engine.sources.signature()
+    def _source_signature(engine, job):
+        if isinstance(engine, GalleryEngine):
+            return engine.signature(job['channels'])
+        return engine.sources.signature()
 
-    @staticmethod
-    def error_code(error):
-        if isinstance(error, (FileNotFoundError, PermissionError)):
-            return 'source_unavailable'
-        if (isinstance(error, sqlite3.OperationalError) and
-            getattr(error, 'sqlite_errorcode', 0) & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)):
-            return 'database_locked'
-        # Never expose paths, query text, URLs, or raw backend exceptions.
-        allowed = {'cancelled','source_changed','invalid_plan','index_busy','cuda_unavailable',
-                   'invalid_embeddings','disabled_source',
-                   'invalid_source','source_too_large','invalid_snapshot','job_missing'}
-        code = str(error)
-        return code if code in allowed else 'rag_runtime_error'
+    error_code = staticmethod(failure_code)
 
     def close(self):
         # Release every owner even if one cleanup fails. Shared Engine.close()
@@ -218,10 +214,19 @@ class Worker:
         if engine is None: raise ValueError('disabled_source')
         if op == 'preview':
             if source == 'gallery':
-                return engine.preview(verify=(p['verify'] is True) if 'verify' in p else None)
+                return engine.preview(verify=(p['verify'] is True) if 'verify' in p else None,
+                                      automatic=p.get('automatic') is True)
             return engine.preview()
         if op == 'start':
             # Validate before clearing, in this same serialized command.
+            if p.get('automatic'):
+                status = engine.status()
+                if source == 'gallery' and engine.plan:
+                    if not set(engine.plan['channels']) <= set(status['eligible_channels']):
+                        raise ValueError('invalid_plan')
+                if (self.suspended or p.get('rebuild') or not status['auto_update_allowed'] or
+                        (status['complete'] and not status.get('upgrade_pending'))):
+                    raise ValueError('invalid_plan')
             engine.validate_plan(p['plan_id'])
             if p.get('rebuild'):
                 if any(j['source']==source and not j['paused'] for j in self.jobs.values()): raise ValueError('index_busy')
@@ -229,6 +234,8 @@ class Worker:
                     if job['source']==source:
                         job['cancel'].set();job['generator'].close();self.jobs.pop(previous)
                 engine.clear()
+                # A destructive rebuild cannot reuse an incremental plan.
+                engine.plan.pop('incremental_names', None)
             elif any(j['source']==source for j in self.jobs.values()): raise ValueError('index_busy')
             job_id = uuid.uuid4().hex
             cancellation = threading.Event()
@@ -237,8 +244,12 @@ class Worker:
             # Validate the plan before acknowledging start; first work is queued.
             if not engine.plan or engine.plan['plan_id'] != p['plan_id']:
                 raise ValueError('invalid_plan')
+            # Persist the confirmed scope before the first queued step. A
+            # changing source between start and step must not lose consent.
+            engine.confirm()
             self.jobs[job_id] = {'id':job_id,'source':source,'generator':generator,'cancel':cancellation,'paused':False,
-                                 'signature':self._source_signature(engine),
+                                 'signature':engine.plan['source_signature'],
+                                 'channels':engine.plan.get('channels'),
                                  'verify':bool(p.get('rebuild') or engine.plan.get('verify'))}
             self.enqueue({'_step':job_id},10)
             return {'job_id':job_id}
@@ -247,13 +258,14 @@ class Worker:
             if op == 'resume' and job is None: raise ValueError('job_missing')
             if job and job['source'] != source: raise ValueError('invalid_source')
             if job and job['source'] == source:
-                if op == 'resume' and job['signature'] != self._source_signature(engine):
+                if op == 'resume' and job['signature'] != self._source_signature(engine, job):
                     job['cancel'].set();job['generator'].close()
-                    plan = engine.preview(verify=job.get('verify')) if source == 'gallery' else engine.preview()
+                    plan = (engine.preview(verify=job.get('verify'), channels=job['channels'])
+                            if source == 'gallery' else engine.preview())
                     cancellation = threading.Event()
                     job.update(generator=engine.build(plan['plan_id'],cancellation.is_set,
                         progress=lambda value: self._event(source=source,job_id=p['job_id'],phase='building',**value)),cancel=cancellation,
-                               signature=self._source_signature(engine))
+                               signature=engine.plan['source_signature'])
                 job['paused'] = op == 'pause'
                 if op == 'resume': self.enqueue({'_step':p['job_id']},10)
             engine.set_paused(op == 'pause')

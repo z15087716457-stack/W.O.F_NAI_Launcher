@@ -1580,6 +1580,15 @@ class SettingsRagSource {
     this.done = 0,
     this.total = 0,
     this.secondary,
+    this.secondaryTotal,
+    this.visualError,
+    this.parametersError,
+    this.visualComplete = false,
+    this.parametersComplete = false,
+    this.indexFailure = false,
+    this.operationFailure = false,
+    this.syncPending = false,
+    this.partial = false,
     this.known = true,
     this.searchable = false,
     this.skipped = 0,
@@ -1600,7 +1609,10 @@ class SettingsRagSource {
   final int total;
 
   /// 图库来源的第二个计数：参数文字索引段数。
-  final int? secondary;
+  final int? secondary, secondaryTotal;
+  final String? visualError, parametersError;
+  final bool visualComplete, parametersComplete;
+  final bool syncPending, partial, indexFailure, operationFailure;
 
   /// 图库来源跳过的图片数（读不出来、格式不支持）。
   final int skipped;
@@ -1610,7 +1622,30 @@ class SettingsRagSource {
 
   final bool upgradeAvailable, upgradeFailed, upgradeCleaning, cleanupOnly;
 
-  double get fraction => total == 0 ? 0 : done / total;
+  bool get syncedWithSkips =>
+      state == SettingsRagState.ready &&
+      visualComplete &&
+      parametersComplete &&
+      skipped > 0 &&
+      done + skipped == total &&
+      secondary == secondaryTotal &&
+      !syncPending &&
+      !partial;
+
+  bool get finished =>
+      state == SettingsRagState.ready &&
+      !syncPending &&
+      !partial &&
+      done >= total &&
+      (secondaryTotal == null || (secondary ?? 0) >= secondaryTotal!);
+
+  double get fraction {
+    final count = total + (secondaryTotal ?? 0);
+    if (count == 0) return 0;
+    final indexed =
+        done.clamp(0, total) + (secondary ?? 0).clamp(0, secondaryTotal ?? 0);
+    return (indexed / count).clamp(0.0, finished ? 1.0 : 0.99);
+  }
 }
 
 /// 两个模型权重（下载 / 选目录）。
@@ -1719,7 +1754,7 @@ class SettingsRagData {
     this.embedder = const SettingsRagStep(value: '', tone: SettingsTone.idle),
     this.device = const SettingsRagStep(value: ''),
     this.sources = const [],
-    this.indexBytes = 0,
+    this.indexBytes,
     this.checking = false,
     this.runtimeReady = false,
     this.runtimeCuda = false,
@@ -1748,7 +1783,7 @@ class SettingsRagData {
   final SettingsRagStep embedder;
   final SettingsRagStep device;
   final List<SettingsRagSource> sources;
-  final int indexBytes;
+  final int? indexBytes;
 
   /// 正在检测运行环境。
   final bool checking;
@@ -1806,7 +1841,9 @@ class SettingsRagData {
 
   /// 0–1，按有内容的来源平均。
   double get overall {
-    final on = sources.where((s) => s.total > 0).toList();
+    final on = sources
+        .where((s) => s.total > 0 || (s.secondaryTotal ?? 0) > 0)
+        .toList();
     if (on.isEmpty) return 0;
     return on.fold<double>(0, (s, e) => s + e.fraction) / on.length;
   }

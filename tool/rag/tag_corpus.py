@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 
-from engine import Sources
+from engine import Sources, _database_digest, file_stamp
 from tag_query import prepare_query
 
 VIEWS = {'name': -1, 'synonyms': -3, 'meaning': -4, 'core': -2}
@@ -94,19 +94,25 @@ class TagSources(Sources):
         return records
 
     def _load(self):
-        stat = self.path.stat()
+        stat = file_stamp(self.path)
         runtime = self._runtime_reader._runtime_signature() if self.paths[1] else None
-        base_stamp = (stat.st_size,stat.st_mtime_ns,self._file_stamp([self.paths[i] for i in (0,2,3)]),runtime)
+        base_paths = [self.paths[i] for i in (0,2,3)]
+        base_stamp = (stat, self._file_stamp(base_paths), runtime)
         stamp = base_stamp,self._file_stamp(self.paths[4:])
         if stamp == self._stamp and not self.degraded:
             return
         active = (*self.paths[:3],*[path if path and Path(path).is_file() else '' for path in self.paths[3:]])
         reader = Sources(*active,optional_supplements=self.optional_supplements) if self.paths[0] else None
         if base_stamp != self._base_stamp:
+            # Worker directories and mtimes change on app updates. Only
+            # content and the representation version belong in checkpoints.
+            identity = [self.representation_version, hashlib.sha256(self.path.read_bytes()).hexdigest(),
+                        *(_database_digest(p, self._file_stamp([p])) if p else '' for p in base_paths),
+                        runtime]
             self._base_records = self._base(reader)
             self._base_total = sum(len(views_for(row)) for row in self._base_records.values())
             self._base_max_log = max((math.log1p(row['post_count']) for row in self._base_records.values()),default=0)
-            self._base_signature = hashlib.sha256(json.dumps(base_stamp).encode()).hexdigest()
+            self._base_signature = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
             self._base_stamp = base_stamp
         records = self._base_records
         applied = []
@@ -162,12 +168,19 @@ class TagSources(Sources):
         self._load()
         if self._revision is None or metadata.get('source_base')!=self._base_signature or 'semantic_revision' not in metadata:
             return None
+        previous = int(metadata['semantic_revision'])
+        if previous > self._revision:
+            return None
+        if previous == self._revision:
+            return [] if metadata.get('complete_signature') == self._signature else None
         reader = Sources(*self.paths)
         db,_ = reader.connect()
         try:
             names = [row[0] for row in db.execute('SELECT tag FROM supplements.semantic_changes WHERE revision>? ORDER BY revision,tag',(int(metadata['semantic_revision']),))]
         finally:
             db.close()
+        if not names:
+            return None
         return [json.dumps([name,view],ensure_ascii=False,separators=(',',':')) for name in names for view in VIEWS]
 
     def count(self):

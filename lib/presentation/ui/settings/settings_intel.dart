@@ -2044,16 +2044,20 @@ class SettingsRagPage extends StatelessWidget {
     );
     final allDone =
         rg.sources.isNotEmpty &&
-        rg.sources.every(
-          (x) =>
-              x.searchable &&
-              x.state == SettingsRagState.ready &&
-              x.done >= x.total,
-        );
-    Widget errorNote(String code, {Key? key}) {
+        rg.sources.every((x) => x.searchable && x.finished);
+    Widget errorNote(
+      String code, {
+      Key? key,
+      bool index = false,
+      bool usable = false,
+    }) {
       final message = switch (code) {
         'initialization_timeout' => l.set_rgLoadingTimeout,
         'database_locked' || 'index_busy' => l.set_rgWaitRetry,
+        'source_changed' || 'invalid_plan' => l.set_rgPlanChanged,
+        'invalid_embeddings' => l.set_rgBadVectors,
+        'invalid_source' || 'invalid_snapshot' => l.set_rgBadSource,
+        'rag_runtime_error' when index => l.set_rgIndexFailed,
         'source_unavailable' => l.set_rgCheckSource,
         'cuda_unavailable' => l.set_rgCheckDevice,
         'model_download_failed' => l.set_rgRetryDownload,
@@ -2065,7 +2069,11 @@ class SettingsRagPage extends StatelessWidget {
         message: code,
         child: Text(
           message,
-          style: UiText.sans(12, color: c.error, height: 1.5),
+          style: UiText.sans(
+            12,
+            color: usable ? c.subWarn : c.error,
+            height: 1.5,
+          ),
         ),
       );
     }
@@ -2148,6 +2156,40 @@ class SettingsRagPage extends StatelessWidget {
       SettingsRagSourceKind.blocks => l.set_rgBlocksSub,
       SettingsRagSourceKind.gallery => l.set_rgGallerySub,
     };
+    Widget progressRow(
+      String text,
+      int done,
+      int total,
+      bool complete, {
+      String? label,
+    }) => Row(
+      spacing: 10,
+      children: [
+        if (label != null)
+          SizedBox(
+            width: 76,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: UiText.sans(11.5, color: c.muted),
+            ),
+          ),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: SettingsBar(
+              value: total == 0 ? 0 : (done / total).clamp(0.0, 1.0),
+              color: complete ? c.ok : c.accent,
+            ),
+          ),
+        ),
+        Flexible(
+          child: Text(text, style: UiText.mono(11, color: c.muted)),
+        ),
+      ],
+    );
+
     Widget? below(SettingsRagSource x) {
       final plan = rg.plan?.kind == x.kind ? rg.plan : null;
       final parts = [
@@ -2166,31 +2208,46 @@ class SettingsRagPage extends StatelessWidget {
             ],
           ),
         if (x.known && x.state != SettingsRagState.empty)
-          Row(
-            spacing: 10,
-            children: [
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: SettingsBar(
-                    value: x.fraction,
-                    color: x.fraction >= 1 ? c.ok : c.accent,
-                  ),
-                ),
+          if (x.secondaryTotal != null) ...[
+            progressRow(
+              l.set_rgCount(
+                SettingsFormat.count(x.done),
+                SettingsFormat.count(x.total),
               ),
-              Flexible(
-                child: Text(
-                  count(x),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.mono(11, color: c.muted),
-                ),
+              x.done,
+              x.total,
+              x.visualComplete,
+              label: l.set_rgVisual,
+            ),
+            if (x.visualError != null)
+              errorNote(x.visualError!, index: true, usable: x.searchable),
+            progressRow(
+              l.set_rgSegments(
+                SettingsFormat.count(x.secondary ?? 0),
+                SettingsFormat.count(x.secondaryTotal!),
               ),
-            ],
+              x.secondary ?? 0,
+              x.secondaryTotal!,
+              x.parametersComplete,
+              label: l.set_rgParameters,
+            ),
+            if (x.parametersError != null)
+              errorNote(x.parametersError!, index: true, usable: x.searchable),
+          ] else
+            progressRow(count(x), x.done, x.total, x.finished),
+        if (x.syncPending && x.state == SettingsRagState.ready)
+          Text(
+            x.searchable ? l.set_rgPendingHint : l.set_rgWaitSync,
+            key: Key('rag-pending-${x.kind.name}'),
+            style: UiText.sans(11.5, color: c.muted, height: 1.5),
           ),
         if (x.skipped > 0)
           Text(
-            l.set_rgSkipped(SettingsFormat.count(x.skipped)),
+            x.syncedWithSkips
+                ? l.localGallery_indexSynced(
+                    l.set_rgSkipped(SettingsFormat.count(x.skipped)),
+                  )
+                : l.set_rgSkipped(SettingsFormat.count(x.skipped)),
             style: UiText.sans(11.5, color: c.faint),
           ),
         if (x.upgradeAvailable)
@@ -2205,7 +2262,10 @@ class SettingsRagPage extends StatelessWidget {
             key: const Key('rag-upgrade-notice'),
             style: UiText.sans(11.5, color: c.muted, height: 1.5),
           ),
-        if (x.error != null) errorNote(x.error!),
+        if (x.error != null &&
+            x.error != x.visualError &&
+            x.error != x.parametersError)
+          errorNote(x.error!, index: x.indexFailure, usable: x.searchable),
         if (plan != null) _RagPlanCard(plan: plan),
       ];
       if (parts.isEmpty) return null;
@@ -2235,7 +2295,7 @@ class SettingsRagPage extends StatelessWidget {
                   children: [
                     Text(
                       rg.progressKnown
-                          ? SettingsFormat.percent(rg.overall)
+                          ? SettingsFormat.ragPercent(rg.overall)
                           : '—',
                       style: settingsBig(context, size: 26),
                     ),
@@ -2270,7 +2330,9 @@ class SettingsRagPage extends StatelessWidget {
                         SizedBox(
                           width: 30,
                           child: Text(
-                            x.known ? SettingsFormat.percent(x.fraction) : '—',
+                            x.known
+                                ? SettingsFormat.ragPercent(x.fraction)
+                                : '—',
                             textAlign: TextAlign.right,
                             style: UiText.mono(11, color: c.ink),
                           ),
@@ -2357,7 +2419,9 @@ class SettingsRagPage extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        SettingsFormat.bytes(rg.indexBytes),
+                        rg.indexBytes == null
+                            ? '—'
+                            : SettingsFormat.bytes(rg.indexBytes!),
                         style: UiText.mono(12, color: c.muted),
                       ),
                       SettingsBtn(
@@ -2423,9 +2487,19 @@ class SettingsRagPage extends StatelessWidget {
                     if (x.state == SettingsRagState.paused)
                       UiMini(l.set_rgPaused, tone: UiMiniTone.warn),
                     if (x.state == SettingsRagState.building)
-                      UiMini(l.set_rgBuilding, tone: UiMiniTone.accent),
+                      UiMini(
+                        x.searchable ? l.set_rgUpdating : l.set_rgBuilding,
+                        tone: UiMiniTone.accent,
+                      ),
+                    if (x.syncedWithSkips)
+                      UiMini(l.set_rgUsable, tone: UiMiniTone.warn),
+                    if (x.syncPending && x.state == SettingsRagState.ready)
+                      UiMini(l.set_rgPending, tone: UiMiniTone.accent),
                     if (x.state == SettingsRagState.error)
-                      UiMini(l.set_rgError, tone: UiMiniTone.error),
+                      UiMini(
+                        x.searchable ? l.set_rgUsable : l.set_rgError,
+                        tone: x.searchable ? UiMiniTone.warn : UiMiniTone.error,
+                      ),
                   ],
                 ],
                 below: below(x),
@@ -2464,7 +2538,8 @@ class SettingsRagPage extends StatelessWidget {
                               : () {
                                   if (!x.known ||
                                       x.error == 'initialization_timeout' ||
-                                      x.error == 'worker_closed') {
+                                      x.error == 'worker_closed' ||
+                                      x.operationFailure) {
                                     a.onRagRefresh();
                                   } else {
                                     a.onRagBuild(x.kind);
@@ -2484,15 +2559,20 @@ class SettingsRagPage extends StatelessWidget {
                               : () => a.onRagBuild(x.kind),
                         )
                       else if (x.state == SettingsRagState.empty ||
-                          (x.state == SettingsRagState.ready &&
-                              x.done < x.total))
+                          (x.state == SettingsRagState.ready && !x.finished))
                         SettingsBtn(
                           key: Key('rag-build-${x.kind.name}'),
                           label: x.state == SettingsRagState.empty
                               ? l.set_rgBuild
+                              : x.syncPending
+                              ? l.set_pvSyncNow
+                              : x.syncedWithSkips
+                              ? l.set_retry
                               : l.set_rgContinue,
                           small: true,
-                          tone: SettingsBtnTone.primary,
+                          tone: x.syncPending || x.syncedWithSkips
+                              ? SettingsBtnTone.ghost
+                              : SettingsBtnTone.primary,
                           onTap: rg.busy || !rg.runtimeReady || rg.plan != null
                               ? null
                               : () => a.onRagBuild(x.kind),

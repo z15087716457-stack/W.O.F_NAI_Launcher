@@ -224,6 +224,19 @@ class Sources:
         finally: db.close()
 
 
+def failure_code(error):
+    if isinstance(error, (FileNotFoundError, PermissionError)):
+        return 'source_unavailable'
+    if (isinstance(error, sqlite3.OperationalError) and
+            getattr(error, 'sqlite_errorcode', 0) & 255 in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)):
+        return 'database_locked'
+    # Only protocol constants may leave this process.
+    allowed = {'cancelled', 'source_changed', 'invalid_plan', 'index_busy', 'cuda_unavailable',
+               'invalid_embeddings', 'disabled_source', 'invalid_source', 'source_too_large',
+               'invalid_snapshot', 'job_missing'}
+    return str(error) if str(error) in allowed else 'rag_runtime_error'
+
+
 class Engine:
     batch_size = 32
     def __init__(self, directory, models, sources, *, pool=None, collection='tags'):
@@ -234,6 +247,14 @@ class Engine:
         self.folder = self.pool.folder
         self.db,self.ann = self.pool.collection(collection,self.root/models.fingerprint)
         self.plan = None; self.active = False; self.writing = False; self._ann_generation = 0; self._closed = False
+        self._retry_signature = None
+        self._retry_after = 0
+        self._drifts = 0
+        self._last_total = None
+        # Older clients made drift a sticky failure. A partial write can also
+        # invalidate a previously completed snapshot, even if inputs revert.
+        if self.db.execute("SELECT 1 FROM metadata WHERE key='build_error' AND value='source_changed'").fetchone():
+            self.defer_sync()
 
     def _load_ann(self):
         self.pool.reload()
@@ -243,16 +264,32 @@ class Engine:
 
     def status(self):
         count = len(self.ann)
-        total = self.sources.count()
         metadata = dict(self.db.execute('SELECT key,value FROM metadata'))
-        complete = bool(metadata.get('complete_signature') == self.sources.signature())
+        read_error = None
+        try:
+            total = self.sources.count()
+            signature = self.sources.signature()
+            self._last_total = total
+        except (OSError, ValueError, sqlite3.Error) as error:
+            # A temporarily unavailable source must not break status for
+            # unrelated collections or poison their shared worker.
+            total = count if self._last_total is None else self._last_total
+            signature = None
+            read_error = failure_code(error)
+        complete = signature is not None and metadata.get('complete_signature') == signature
+        if signature is not None and self._drifts and signature != self._retry_signature:
+            self._retry_signature = signature
+            self._retry_after = time.monotonic() + min(120, 10 * 2 ** (self._drifts - 1))
+        consented = metadata.get('consented') == '1'
+        allowed = consented and not read_error and metadata.get('paused') != '1' and not metadata.get('build_error')
         size = self.pool.collection_bytes(self.collection)
         return {'indexed': count, 'total': total, 'complete': complete,
-                'auto_update_allowed': metadata.get('consented') == '1' and metadata.get('paused') != '1' and not metadata.get('build_error'),
+                'consented': consented, 'sync_pending': bool(allowed and not complete),
+                'auto_update_allowed': bool(allowed and time.monotonic() >= self._retry_after),
                 'partial': bool(count and not complete), 'bytes': size,
                 'building': self.active and self.writing, 'checking': self.active and not self.writing,
                 'paused': metadata.get('paused') == '1', 'skipped': int(metadata.get('skipped','0')),
-                'error': metadata.get('build_error')}
+                'source_error': read_error, 'error': read_error or metadata.get('build_error')}
 
     def preview(self):
         state = self.sources.change_state() if isinstance(self.sources,Sources) else None
@@ -269,11 +306,31 @@ class Engine:
     def embed_rows(self, rows):
         return self.models.embed([item['text'] for item in rows])
 
+    def confirm(self):
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO metadata VALUES(?,?)",
+                                [('consented', '1'), ('paused', '0')])
+
     def set_paused(self, paused):
         self.db.execute("INSERT OR REPLACE INTO metadata VALUES('paused',?)", ('1' if paused else '0',))
         self.db.commit()
 
+    def defer_sync(self):
+        # Replan on a future idle heartbeat, never recursively from a build.
+        self._drifts = min(5, self._drifts + 1)
+        self._retry_signature = None
+        with self.db:
+            self.db.execute("DELETE FROM metadata WHERE key IN ('complete_signature','build_error')")
+
+    def sync_finished(self):
+        self._drifts = 0
+        self._retry_after = 0
+        self._retry_signature = None
+
     def set_build_error(self, code):
+        if code == 'source_changed':
+            self.defer_sync()
+            return
         self.db.execute("INSERT OR REPLACE INTO metadata VALUES('build_error',?)", (code,))
         self.db.commit()
 
@@ -288,10 +345,12 @@ class Engine:
         self.validate_plan(plan_id)
         signature = self.plan['source_signature']
         plan = self.plan; self.plan = None; self.active = True; self.writing = False
-        self.db.execute("INSERT OR REPLACE INTO metadata VALUES('consented','1')")
-        self.db.execute("INSERT OR REPLACE INTO metadata VALUES('paused','0')")
-        self.db.execute("DELETE FROM metadata WHERE key='build_error'")
-        self.db.commit()
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO metadata VALUES(?,?)",
+                                [('consented','1'), ('paused','0')])
+            self.db.execute("DELETE FROM metadata WHERE key IN ('complete_signature','build_error')")
+            if 'incremental_names' not in plan:
+                self.db.execute("DELETE FROM metadata WHERE key IN ('source_base','semantic_revision')")
         processed = 0; skipped = 0; closing = False
         self.pool.begin_build()
         try:
@@ -360,14 +419,19 @@ class Engine:
                     if state['revision'] is not None:
                         self.db.execute("INSERT OR REPLACE INTO metadata VALUES('semantic_revision',?)", (str(state['revision']),))
                 self.db.commit()
+                self.sync_finished()
         except GeneratorExit:
             # close() can only interrupt a suspended yield: both SQLite and
             # ANN already contain the committed batch. The pool owner saves
             # once after all builders/connections have been closed.
             closing = True
             raise
-        except BaseException:
-            self.db.rollback(); self._load_ann()
+        except BaseException as error:
+            self.db.rollback()
+            # Source checks occur between committed batches. The graph is
+            # already consistent and reloading it would stall every collection.
+            if not (isinstance(error, ValueError) and str(error) == 'source_changed'):
+                self._load_ann()
             raise
         finally:
             self.db.rollback(); self.active = False; self.writing = False
@@ -376,6 +440,7 @@ class Engine:
 
     def clear(self):
         if self.active: raise ValueError('index_busy')
+        self.sync_finished()
         self.db.execute('DELETE FROM documents'); self.db.execute('DELETE FROM metadata'); self.db.commit()
         self._load_ann(); self._checkpoint(); self.db.execute('VACUUM')
 

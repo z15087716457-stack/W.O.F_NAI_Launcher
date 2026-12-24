@@ -21051,6 +21051,39 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get set_rgPending => '동기화 대기';
+
+  @override
+  String get set_rgUpdating => '업데이트 중';
+
+  @override
+  String get set_rgUsable => '일부 사용 가능';
+
+  @override
+  String get set_rgPendingHint => '변경이 멈추면 자동으로 동기화됩니다. 기존 색인은 계속 검색할 수 있습니다.';
+
+  @override
+  String get set_rgWaitSync => '변경이 멈추면 자동으로 동기화됩니다.';
+
+  @override
+  String get set_rgVisual => '이미지';
+
+  @override
+  String get set_rgParameters => '매개변수';
+
+  @override
+  String get set_rgBadVectors => '모델이 잘못된 벡터를 반환했습니다. 모델과 장치를 확인하세요.';
+
+  @override
+  String get set_rgIndexFailed => '색인 업데이트가 중단되었습니다. 저장된 벡터를 유지한 채 다시 시도하세요.';
+
+  @override
+  String get set_rgPlanChanged => '원본이 변경되었습니다. 색인 범위를 다시 확인하세요.';
+
+  @override
+  String get set_rgBadSource => '원본 형식이 올바르지 않습니다. 데이터를 확인하고 다시 시도하세요.';
+
+  @override
   String get set_rgPaused => '일시 정지됨';
 
   @override

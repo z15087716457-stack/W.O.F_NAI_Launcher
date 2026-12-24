@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_version.dart';
+import '../../../core/rag/rag_client.dart';
 import '../../../core/rag/rag_platform.dart';
 import '../../../core/rag/rag_settings.dart';
 import '../../../core/services/app_visibility.dart';
@@ -172,6 +173,11 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
       Future<void>.sync(action).catchError((Object error) {
         if (mounted) {
           final l = context.l10n;
+          if (error is RagException &&
+              const {'source_changed', 'invalid_plan'}.contains(error.code)) {
+            AppToast.info(context, l.set_rgPlanChanged);
+            return;
+          }
           AppToast.error(
             context,
             error is LocalUpscaleException

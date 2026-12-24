@@ -257,6 +257,13 @@ abstract final class SettingsFormat {
   static String simpleViewerGroupDescription(BuildContext context) =>
       context.l10n.set_cvGroupBatchesSub;
 
+  // Reserve 100% for completed sources, including the overview and navigation.
+  static String ragPercent(double value) => value > 0 && value < 0.01
+      ? '<1%'
+      : value < 1 && value >= 0.995
+      ? '99%'
+      : percent(value);
+
   static String percent(double v) => '${(v * 100).round()}%';
 
   /// 文案里的 `{keys}` 占位换成 `\u0000`，配合 [SettingsKeyText] 画键帽。

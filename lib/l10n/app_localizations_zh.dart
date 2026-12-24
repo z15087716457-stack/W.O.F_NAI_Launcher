@@ -20789,6 +20789,39 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get set_rgPending => '待同步';
+
+  @override
+  String get set_rgUpdating => '正在更新';
+
+  @override
+  String get set_rgUsable => '部分可用';
+
+  @override
+  String get set_rgPendingHint => '来源有变化，稳定后会自动同步。已建内容仍可检索。';
+
+  @override
+  String get set_rgWaitSync => '来源稳定后会自动同步。';
+
+  @override
+  String get set_rgVisual => '画面';
+
+  @override
+  String get set_rgParameters => '参数';
+
+  @override
+  String get set_rgBadVectors => '模型返回的向量无效，请检查模型和运行设备。';
+
+  @override
+  String get set_rgIndexFailed => '索引更新中断，请重试。已保存的向量会保留。';
+
+  @override
+  String get set_rgPlanChanged => '来源已变化，请重新确认建库范围。';
+
+  @override
+  String get set_rgBadSource => '来源数据格式异常，请检查数据后重试。';
+
+  @override
   String get set_rgPaused => '已暂停';
 
   @override
@@ -47720,6 +47753,39 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String set_rgGalleryCount(Object done, Object total, Object n) {
     return '畫面 $done / $total · 參數 $n 段';
   }
+
+  @override
+  String get set_rgPending => '待同步';
+
+  @override
+  String get set_rgUpdating => '正在更新';
+
+  @override
+  String get set_rgUsable => '部分可用';
+
+  @override
+  String get set_rgPendingHint => '來源有變化，穩定後會自動同步。已建內容仍可檢索。';
+
+  @override
+  String get set_rgWaitSync => '來源穩定後會自動同步。';
+
+  @override
+  String get set_rgVisual => '畫面';
+
+  @override
+  String get set_rgParameters => '參數';
+
+  @override
+  String get set_rgBadVectors => '模型返回的向量無效，請檢查模型和執行裝置。';
+
+  @override
+  String get set_rgIndexFailed => '索引更新中斷，請重試。已儲存的向量會保留。';
+
+  @override
+  String get set_rgPlanChanged => '來源已變化，請重新確認建庫範圍。';
+
+  @override
+  String get set_rgBadSource => '來源資料格式異常，請檢查資料後重試。';
 
   @override
   String get set_rgPaused => '已暫停';

@@ -38544,6 +38544,72 @@ abstract class AppLocalizations {
   /// **'Images {done} / {total} · params {n} chunks'**
   String set_rgGalleryCount(Object done, Object total, Object n);
 
+  /// No description provided for @set_rgPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync pending'**
+  String get set_rgPending;
+
+  /// No description provided for @set_rgUpdating.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating'**
+  String get set_rgUpdating;
+
+  /// No description provided for @set_rgUsable.
+  ///
+  /// In en, this message translates to:
+  /// **'Partly available'**
+  String get set_rgUsable;
+
+  /// No description provided for @set_rgPendingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes will sync automatically once the source settles. Indexed content is still searchable.'**
+  String get set_rgPendingHint;
+
+  /// No description provided for @set_rgWaitSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync will resume when changes settle.'**
+  String get set_rgWaitSync;
+
+  /// No description provided for @set_rgVisual.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get set_rgVisual;
+
+  /// No description provided for @set_rgParameters.
+  ///
+  /// In en, this message translates to:
+  /// **'Parameters'**
+  String get set_rgParameters;
+
+  /// No description provided for @set_rgBadVectors.
+  ///
+  /// In en, this message translates to:
+  /// **'The model returned invalid vectors. Check the model and device.'**
+  String get set_rgBadVectors;
+
+  /// No description provided for @set_rgIndexFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Indexing stopped. Retry to continue with saved vectors.'**
+  String get set_rgIndexFailed;
+
+  /// No description provided for @set_rgPlanChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The source changed. Review the indexing plan again.'**
+  String get set_rgPlanChanged;
+
+  /// No description provided for @set_rgBadSource.
+  ///
+  /// In en, this message translates to:
+  /// **'The source format is invalid. Check the data and retry.'**
+  String get set_rgBadSource;
+
   /// No description provided for @set_rgPaused.
   ///
   /// In en, this message translates to:

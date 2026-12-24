@@ -232,8 +232,8 @@ SettingsViewData settingsViewData(
               ? ref.watch(settingsRagWeightsProvider).valueOrNull
               : null,
           indexBytes: page == SettingsPageId.rag
-              ? ref.watch(settingsIndexBytesProvider).valueOrNull ?? 0
-              : 0,
+              ? ref.watch(settingsIndexBytesProvider).valueOrNull
+              : null,
           preparing: ref.watch(settingsRagStartupProvider),
           downloadPartial:
               page == SettingsPageId.rag &&

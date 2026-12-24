@@ -264,6 +264,42 @@ class TagEngine(Engine):
         self._matrices.clear()
         super().close()
 
+    def _reconcile(self, cancelled):
+        # One read-only pass for legacy signatures / a replaced base corpus.
+        # Avoid rewriting a million "seen" fields and sending one IPC event
+        # per 32 unchanged rows. Use keyset pages so no reader pins the WAL
+        # between steps. The normal revision path does not visit this code.
+        signature = self.plan['source_signature']
+        remaining = set(self.sources.ordered_names())
+        changed = []
+        last_id = checked = 0
+        while not cancelled():
+            if self.sources.signature() != signature:
+                raise ValueError('source_changed')
+            rows = self.db.execute(
+                'SELECT id,name,digest,post_count FROM pool_documents NOT INDEXED '
+                'WHERE collection=? AND id>? ORDER BY id LIMIT 4096',
+                (self.collection, last_id)).fetchall()
+            if not rows:
+                break
+            for last_id, encoded, digest, count in rows:
+                if encoded not in remaining:
+                    changed.append(encoded)
+                    continue
+                remaining.remove(encoded)
+                name, view = json.loads(encoded)
+                profile = self.sources.records[name]
+                if count != profile['post_count'] or digest != view_row(profile, view)['digest']:
+                    changed.append(encoded)
+            checked += len(rows)
+            yield {**self.status(), 'checking': True, 'processed': checked}
+        if not cancelled():
+            self.plan['incremental_names'] = changed + sorted(remaining)
+            # An interruption during a base replacement cannot safely resume
+            # from the previous base's personal revision alone.
+            with self.db:
+                self.db.execute("DELETE FROM metadata WHERE key IN ('source_base','semantic_revision')")
+
     def build(self, plan_id, cancelled, progress=None):
         if self.active: raise ValueError('index_busy')
         self.validate_plan(plan_id)
@@ -278,6 +314,14 @@ class TagEngine(Engine):
                 self.db.execute("DELETE FROM metadata WHERE key='build_error'")
                 self.db.commit()
             else:
+                if len(self.ann) and 'incremental_names' not in self.plan:
+                    self.active = True
+                    try:
+                        yield from self._reconcile(cancelled)
+                    finally:
+                        self.active = False
+                    if cancelled():
+                        return
                 for event in super().build(plan_id, cancelled, progress):
                     if event['building']:
                         self._matrix_key = None

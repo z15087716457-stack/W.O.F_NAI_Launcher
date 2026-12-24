@@ -10743,6 +10743,17 @@
       "n": {}
     }
   },
+  "set_rgPending": "待同步",
+  "set_rgUpdating": "正在更新",
+  "set_rgUsable": "部分可用",
+  "set_rgPendingHint": "来源有变化，稳定后会自动同步。已建内容仍可检索。",
+  "set_rgWaitSync": "来源稳定后会自动同步。",
+  "set_rgVisual": "画面",
+  "set_rgParameters": "参数",
+  "set_rgBadVectors": "模型返回的向量无效，请检查模型和运行设备。",
+  "set_rgIndexFailed": "索引更新中断，请重试。已保存的向量会保留。",
+  "set_rgPlanChanged": "来源已变化，请重新确认建库范围。",
+  "set_rgBadSource": "来源数据格式异常，请检查数据后重试。",
   "set_rgPaused": "已暂停",
   "set_rgBuilding": "建库中",
   "set_rgError": "出错",

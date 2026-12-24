@@ -11,7 +11,7 @@ from pathlib import Path
 import time
 
 from documents import CHUNK, OVERLAP, TextEngine, TextSources, count_chunks, document, key
-from engine import Engine, file_stamp, readonly, settled_snapshot, sqlite_stamp
+from engine import Engine, failure_code, file_stamp, readonly, settled_snapshot, sqlite_stamp
 from pool import VectorPool
 
 EXTENSIONS = {'.png','.jpg','.jpeg','.webp','.bmp','.gif','.tif','.tiff','.avif'}
@@ -337,7 +337,7 @@ class GalleryIndex:
         with self.db:
             self.db.executemany('INSERT OR REPLACE INTO metadata VALUES(?,?)',
                                 [('consented', '1'), ('paused', '0')])
-            self.db.execute("DELETE FROM metadata WHERE key='build_error'")
+            self.db.execute("DELETE FROM metadata WHERE key IN ('build_error','complete_signature')")
         try:
             for plans, pending in self._batches(owners, records, stored_by_owner):
                 if cancelled():
@@ -376,6 +376,7 @@ class GalleryIndex:
             with self.db:
                 self.db.executemany('INSERT OR REPLACE INTO metadata VALUES(?,?)',
                                     [('complete_signature', signature), ('skipped', str(len(skipped)))])
+            self.sync_finished()
             self._indexed, self._indexed_roots, self._skipped = records.copy(), roots, skipped
             self._verified, self._verified_roots = records.copy(), roots
         finally:
@@ -453,11 +454,23 @@ class GalleryEngine:
     def status(self):
         visual = self.visual.status();text = self.text.status()
         complete = visual['complete'] and text['complete']
+        paused = visual['paused'] or text['paused']
+        channels = {'visual': visual, 'parameters': text}
+        # Consent historically applied to the gallery as a whole. One side
+        # may not have reached its first batch before shutdown.
+        consented = any(s['consented'] for s in channels.values())
+        pending = [name for name, s in channels.items() if consented and
+                   not paused and not s['complete'] and not s['error']]
+        eligible = [name for name in pending if channels[name]['auto_update_allowed']
+                    or not channels[name]['consented']]
+        readable = any(s['indexed'] and not s['source_error'] for s in channels.values())
         result = {'indexed':visual['indexed']+text['indexed'],'total':visual['total']+text['total'],
+            'source_error':None if readable else visual['source_error'] or text['source_error'],
             'error':visual['error'] or text['error'],
             'complete':complete,'partial':bool(visual['indexed']+text['indexed']) and not complete,
             'bytes':visual['bytes']+text['bytes'],'paused':visual['paused'] or text['paused'],
-            'auto_update_allowed':(visual['auto_update_allowed'] or text['auto_update_allowed']) and not(visual['paused'] or text['paused'] or visual['error'] or text['error']),
+            'auto_update_allowed':bool(eligible), 'sync_pending':bool(pending),
+            'channels':channels, 'eligible_channels':eligible,
             'building':visual['building'] or text['building'],'skipped':visual['skipped'],
             'images':visual['total'],'visual_indexed':visual['indexed'],'parameter_chunks':text['total'],'parameters_indexed':text['indexed']}
         if self._checked is not None:
@@ -465,12 +478,17 @@ class GalleryEngine:
             result['parameters_checked'] = self._checked[1]
         return result
 
-    def signature(self):
-        return self.visual.sources.signature(), self.text.sources.signature()
+    def signature(self, selected=('visual', 'parameters')):
+        return tuple(engine.sources.signature() if name in selected else None
+                     for name,engine in (('visual', self.visual), ('parameters', self.text)))
 
-    def preview(self, verify=None):
+    def preview(self, verify=None, automatic=False, channels=None):
         status = self.status()
-        self.plan = {'expires': time.monotonic() + 1800, 'source_signature': self.signature(),
+        selected = status['eligible_channels'] if automatic else (channels or ['visual', 'parameters'])
+        if not selected:
+            raise ValueError('invalid_plan')
+        self.plan = {'expires': time.monotonic() + 1800, 'source_signature': self.signature(selected),
+                     'channels': selected,
                      'verify': status['complete'] if verify is None else verify}
         self.plan['plan_id'] = hashlib.sha256(json.dumps(self.plan).encode()).hexdigest()
         return {'plan_id': self.plan['plan_id'], **status}
@@ -478,8 +496,15 @@ class GalleryEngine:
     def validate_plan(self, plan_id):
         if not self.plan or self.plan['plan_id'] != plan_id or self.plan['expires'] < time.monotonic():
             raise ValueError('invalid_plan')
-        if self.plan['source_signature'] != self.signature():
-            raise ValueError('source_changed')
+        for i, name in enumerate(('visual', 'parameters')):
+            if name in self.plan['channels']:
+                source = (self.visual, self.text)[i].sources
+                if self.plan['source_signature'][i] != source.signature():
+                    raise ValueError('source_changed')
+
+    def confirm(self):
+        self.visual.confirm()
+        self.text.confirm()
 
     def build(self, plan_id, cancelled, progress=None):
         if self.visual.active or self.text.active:
@@ -493,10 +518,14 @@ class GalleryEngine:
             processed[idx] = value['processed']
             if progress:
                 progress({**self.status(), 'building': True, 'processed': sum(processed)})
-        generators = [engine.build_pictures(signature, plan['verify'], cancelled,
-            (lambda value, idx=i: on_progress(idx, value)) if progress else None)
-            for i, (engine, signature) in enumerate(zip((self.visual, self.text), plan['source_signature']))]
-        active = {0, 1}
+        engines = (self.visual, self.text)
+        generators = {
+            i: engines[i].build_pictures(plan['source_signature'][i], plan['verify'], cancelled,
+                (lambda value, idx=i: on_progress(idx, value)) if progress else None)
+            for i, name in enumerate(('visual', 'parameters')) if name in plan['channels']}
+        active = set(generators)
+        for i in {0, 1} - active:
+            processed[i] = len(engines[i].ann)
         closing = False
         self.pool.begin_build()
         try:
@@ -507,11 +536,16 @@ class GalleryEngine:
                         yield {'processed': sum(processed), **self.status()}
                     except StopIteration:
                         active.remove(i)
+                    except Exception as error:
+                        # A changing photo list or a failed encoder must not
+                        # throw away work on the other channel.
+                        active.remove(i)
+                        engines[i].set_build_error(failure_code(error))
         except GeneratorExit:
             closing = True
             raise
         finally:
-            for generator in generators:
+            for generator in generators.values():
                 generator.close()
             self._checked = None
             self.pool.end_build()
@@ -522,7 +556,14 @@ class GalleryEngine:
         self.visual.set_paused(paused);self.text.set_paused(paused)
 
     def set_build_error(self,code):
-        self.visual.set_build_error(code);self.text.set_build_error(code)
+        if code == 'source_changed' and self.plan:
+            # Drift before the first step is also scoped to the changed input.
+            for engine, expected in zip((self.visual, self.text), self.plan['source_signature']):
+                if expected is not None and engine.sources.signature() != expected:
+                    engine.defer_sync()
+            return
+        self.visual.set_build_error(code)
+        self.text.set_build_error(code)
 
     def clear(self):
         self.visual.clear();self.text.clear()

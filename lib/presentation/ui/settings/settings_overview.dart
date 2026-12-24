@@ -218,12 +218,8 @@ class SettingsOverviewPage extends StatelessWidget {
     // 语义检索
     final rg = d.rag;
     final ragOn = v.flag(SettingKey.ragEnabled);
-    final done = rg.sources
-        .where((x) => x.state == SettingsRagState.ready)
-        .toList();
-    final pending = rg.sources
-        .where((x) => x.state != SettingsRagState.ready)
-        .toList();
+    final done = rg.sources.where((x) => x.finished).toList();
+    final pending = rg.sources.where((x) => !x.finished).toList();
     final rag = _Tile(
       page: SettingsPageId.rag,
       glyph: SettingsGlyphs.hub,
@@ -235,7 +231,7 @@ class SettingsOverviewPage extends StatelessWidget {
         children: [
           Text(
             ragOn && rg.progressKnown
-                ? SettingsFormat.percent(rg.overall)
+                ? SettingsFormat.ragPercent(rg.overall)
                 : '—',
             style: UiText.mono(15, weight: FontWeight.w600, color: ink),
           ),
@@ -245,6 +241,13 @@ class SettingsOverviewPage extends StatelessWidget {
                       ? l.set_rgLoading
                       : !rg.progressKnown
                       ? l.set_rgError
+                      : rg.indexBusy
+                      ? l.set_rgUpdating
+                      : rg.sources.any((s) => s.syncPending)
+                      ? l.set_rgPending
+                      : pending.isNotEmpty &&
+                            rg.sources.any((s) => s.searchable)
+                      ? l.set_rgUsable
                       : l.set_tileReady)
                 : l.set_rgOff,
             style: UiText.sans(12, weight: FontWeight.w500, color: c.muted),
@@ -271,7 +274,8 @@ class SettingsOverviewPage extends StatelessWidget {
             context,
             switch (x.state) {
               SettingsRagState.paused => SettingsTone.warn,
-              SettingsRagState.error => SettingsTone.error,
+              SettingsRagState.error =>
+                x.searchable ? SettingsTone.warn : SettingsTone.error,
               SettingsRagState.loading ||
               SettingsRagState.empty => SettingsTone.idle,
               _ => SettingsTone.ok,
@@ -280,17 +284,21 @@ class SettingsOverviewPage extends StatelessWidget {
               SettingsRagState.loading => l.set_rgLoading,
               SettingsRagState.paused => l.set_tileRagPaused(
                 SettingsFormat.ragShort(context, x.kind),
-                SettingsFormat.percent(x.fraction),
+                SettingsFormat.ragPercent(x.fraction),
               ),
               SettingsRagState.empty => l.set_tileRagEmpty(
                 SettingsFormat.ragShort(context, x.kind),
               ),
+              SettingsRagState.ready =>
+                '${SettingsFormat.ragShort(context, x.kind)} · ${x.syncPending ? l.set_rgPending : l.set_rgUsable}',
+              SettingsRagState.error when x.searchable =>
+                '${SettingsFormat.ragShort(context, x.kind)} · ${l.set_rgUsable}',
               SettingsRagState.error => l.set_tileRagError(
                 SettingsFormat.ragShort(context, x.kind),
               ),
               _ => l.set_tileRagBuilding(
                 SettingsFormat.ragShort(context, x.kind),
-                SettingsFormat.percent(x.fraction),
+                SettingsFormat.ragPercent(x.fraction),
               ),
             },
           ),

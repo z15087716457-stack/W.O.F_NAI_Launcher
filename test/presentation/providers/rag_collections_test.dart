@@ -11,6 +11,7 @@ import 'package:nai_launcher/presentation/providers/prompt_block_library_provide
 import 'package:nai_launcher/presentation/providers/rag_provider.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_contract.dart';
 import 'package:nai_launcher/presentation/wiring/settings/settings_rag.dart';
+import 'package:nai_launcher/presentation/wiring/settings/settings_inventory.dart';
 import '../../helpers/rag_test_python.dart';
 
 const _worker = r'''
@@ -40,6 +41,12 @@ for line in sys.stdin:
   sources[source].update(upgrade_available=True,cleanup_only=True,legacy_bytes=1234,
    upgrade_pending=p['pending'],upgrade_failed=p.get('failed',False),auto_update_allowed=p['consented']);result={}
  elif op=='starts':result={'total':starts}
+ elif op=='change':
+  sources[source].update(indexed=6,complete=False,partial=True,sync_pending=True,paused=p.get('paused',False),
+    auto_update_allowed=True,drift=p.get('drift',False));result={}
+ elif op=='pending':
+  sources[source].update(complete=False,sync_pending=True,auto_update_allowed=False)
+  emit({'event':'index','source':source,'job_id':'pending','phase':'pending',**sources[source]});result={}
  elif op=='source_failed':
   sources[source].update(indexed=2,complete=False,error='rag_runtime_error',auto_update_allowed=False)
   emit({'event':'index','source':source,'job_id':'failed','phase':'error','code':'rag_runtime_error',**sources[source]});result={}
@@ -48,6 +55,12 @@ for line in sys.stdin:
  elif op=='resume':emit({'id':i,'error':{'code':'job_missing'}});continue
  elif op=='preview':result={**sources[source],'plan_id':source,'documents':2,'tags':2,'total':8,'verify':p.get('verify')}
  elif op=='start':
+  if p.get('automatic'):
+   if sources[source].get('drift'):
+    emit({'id':i,'error':{'code':'source_changed'}});continue
+   if p.get('rebuild') or sources[source]['paused']:
+    emit({'id':i,'error':{'code':'invalid_source'}});continue
+   sources[source].update(complete=True,sync_pending=False,indexed=8,partial=False)
   starts+=1
   sources[source].pop('error',None)
   if source=='tags':sources[source].update(upgrade_available=False,upgrade_pending=False,upgrade_failed=False,cleanup_only=False)
@@ -153,6 +166,74 @@ void main() {
     'collection routing with a real JSON child',
     () {
       test(
+        'index folder measurement includes nested data and refreshes independently of the gallery',
+        () async {
+          final pool = await Directory(
+            '${root.path}/indices/pool-v2/fixture',
+          ).create(recursive: true);
+          final rows = File('${pool.path}/pool.sqlite');
+          await rows.writeAsBytes(List.filled(8192, 0));
+          await File(
+            '${pool.path}/vectors.usearch',
+          ).writeAsBytes(List.filled(2048, 0));
+          await File('${root.path}/other').writeAsBytes(List.filled(1024, 0));
+          expect(
+            await container.read(settingsIndexBytesProvider.future),
+            10240,
+          );
+          await rows.writeAsBytes(List.filled(4096, 0));
+          container.invalidate(settingsIndexBytesProvider);
+          expect(await container.read(settingsIndexBytesProvider.future), 6144);
+        },
+      );
+
+      test(
+        'automatic recovery yields to plans, paused sources and GPU use, then rotates after drift',
+        () async {
+          await client.request('change', {'source': 'tags', 'drift': true});
+          await client.request('change', {'source': 'wiki', 'paused': true});
+          await client.request('change', {'source': 'gallery'});
+          final manual = await controller.preview(source: RagSource.blocks);
+          await controller.refresh(autoUpdate: true);
+          expect((await client.request('starts'))['total'], 0);
+          controller.discardPlan(manual['plan_id'] as String);
+          await controller.suspendForGpu();
+          await controller.refresh(autoUpdate: true);
+          expect((await client.request('starts'))['total'], 0);
+          await controller.releaseGpu();
+          await controller.refresh(autoUpdate: true);
+          final status = container.read(ragControllerProvider);
+          expect(status.pending, isTrue);
+          expect(status.available, isTrue);
+          for (final source in RagSource.values) {
+            expect(status.forSource(source).error, isNull);
+          }
+          await controller.refresh(autoUpdate: true);
+          await Future<void>.delayed(Duration.zero);
+          expect((await client.request('starts'))['total'], 1);
+          final after = container.read(ragControllerProvider);
+          expect(after.forSource(RagSource.gallery).complete, isTrue);
+          expect(after.forSource(RagSource.wiki).phase, 'paused');
+          expect(after.anyBusy, isFalse);
+          expect(after.pending, isTrue);
+        },
+      );
+
+      test(
+        'pending terminal event releases the job and never blocks search',
+        () async {
+          await client.request('pending');
+          await Future<void>.delayed(Duration.zero);
+          final status = container.read(ragControllerProvider);
+          expect(status.pending, isTrue);
+          expect(status.error, isNull);
+          expect(status.available, isTrue);
+          expect(status.jobId, isNull);
+          expect(status.anyBusy, isFalse);
+        },
+      );
+
+      test(
         'a failed build survives heartbeats and retry keeps existing records',
         () async {
           await client.request('source_failed', {'source': 'wiki'});
@@ -163,6 +244,9 @@ void main() {
           expect(failed.error, 'rag_runtime_error');
           expect(failed.phase, 'error');
           expect(failed.indexed, 2);
+          expect(failed.indexError, 'rag_runtime_error');
+          expect(failed.operationError, isNull);
+          expect(failed.available, isTrue);
           expect((await client.request('starts'))['total'], 0);
           await controller.resume(source: RagSource.wiki);
           await Future<void>.delayed(Duration.zero);

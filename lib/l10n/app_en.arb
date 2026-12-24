@@ -10752,6 +10752,17 @@
       "n": {}
     }
   },
+  "set_rgPending": "Sync pending",
+  "set_rgUpdating": "Updating",
+  "set_rgUsable": "Partly available",
+  "set_rgPendingHint": "Changes will sync automatically once the source settles. Indexed content is still searchable.",
+  "set_rgWaitSync": "Sync will resume when changes settle.",
+  "set_rgVisual": "Images",
+  "set_rgParameters": "Parameters",
+  "set_rgBadVectors": "The model returned invalid vectors. Check the model and device.",
+  "set_rgIndexFailed": "Indexing stopped. Retry to continue with saved vectors.",
+  "set_rgPlanChanged": "The source changed. Review the indexing plan again.",
+  "set_rgBadSource": "The source format is invalid. Check the data and retry.",
   "set_rgPaused": "Paused",
   "set_rgBuilding": "Building",
   "set_rgError": "Error",

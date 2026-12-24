@@ -25,6 +25,22 @@ import '../../core/services/desktop_app_shutdown_service.dart';
 
 import '../../data/providers/proxy_settings_provider.dart';
 
+class RagChannelStatus {
+  const RagChannelStatus({
+    this.complete = false,
+    this.pending = false,
+    this.error,
+  });
+  final bool complete, pending;
+  final String? error;
+
+  factory RagChannelStatus.fromMap(Map value) => RagChannelStatus(
+    complete: value['complete'] == true,
+    pending: value['sync_pending'] == true,
+    error: value['error'] as String?,
+  );
+}
+
 class RagStatus {
   const RagStatus({
     this.phase = 'off',
@@ -33,8 +49,10 @@ class RagStatus {
     this.total = 0,
     this.bytes = 0,
     this.jobId,
-    this.error,
+    String? error,
     this.indexError,
+    this.pending = false,
+    this.channels = const {},
     this.busy = false,
     this.complete = false,
     this.partial = false,
@@ -56,10 +74,15 @@ class RagStatus {
     this.upgradeFailed = false,
     this.upgradeCleaning = false,
     this.cleanupOnly = false,
-  });
+  }) : operationError = error;
   final String phase;
   final int indexed, processed, total, bytes, searching;
-  final String? jobId, error, indexError, installPhase;
+  final String? jobId, operationError, indexError, installPhase;
+  // Keep the aggregate for existing error consumers. Search availability
+  // depends on the current operation, independently of the last index job.
+  String? get error => operationError ?? indexError;
+  final bool pending;
+  final Map<String, RagChannelStatus> channels;
   final bool busy, complete, partial, suspended;
   final bool runtimeReady;
   final int installElapsed;
@@ -77,7 +100,7 @@ class RagStatus {
       : (sources[source] ?? const RagStatus()).copyWith(suspended: suspended);
   bool get anyBusy => busy || sources.values.any((s) => s.busy);
   bool get available =>
-      indexed > 0 && error == null && !suspended && phase != 'off';
+      indexed > 0 && operationError == null && !suspended && phase != 'off';
   RagStatus copyWith({
     String? phase,
     int? indexed,
@@ -89,6 +112,8 @@ class RagStatus {
     bool clearError = false,
     String? indexError,
     bool clearIndexError = false,
+    bool? pending,
+    Map<String, RagChannelStatus>? channels,
     bool clearJob = false,
     bool? busy,
     bool? complete,
@@ -119,7 +144,9 @@ class RagStatus {
     total: total ?? this.total,
     bytes: bytes ?? this.bytes,
     jobId: clearJob ? null : jobId ?? this.jobId,
-    error: clearError ? null : error ?? this.error,
+    error: clearError ? null : error ?? operationError,
+    pending: pending ?? this.pending,
+    channels: channels ?? this.channels,
     indexError: clearIndexError ? null : indexError ?? this.indexError,
     busy: busy ?? this.busy,
     complete: complete ?? this.complete,
@@ -271,6 +298,7 @@ class RagController extends Notifier<RagStatus> {
   final _snapshots = <String, ({Object value, DateTime modified, int size})>{};
   Future<void> _retiring = Future.value();
   Object? _refreshToken;
+  int _nextSource = 0;
   final _plans = <String, ({RagSource source, int epoch, DateTime expires})>{};
 
   Future<T> _maintain<T>(Future<T> Function() action) async {
@@ -486,7 +514,12 @@ class RagController extends Notifier<RagStatus> {
               (s) => s.name == event['source'],
               orElse: () => RagSource.tags,
             );
-            if (['complete', 'error'].contains(event['phase'])) {
+            final finished = const {
+              'complete',
+              'pending',
+              'error',
+            }.contains(event['phase']);
+            if (finished) {
               _finishedJobs.add(event['job_id'] as String);
               if (_finishedJobs.length > 32) {
                 _finishedJobs.remove(_finishedJobs.first);
@@ -497,13 +530,9 @@ class RagController extends Notifier<RagStatus> {
               source,
               (s) => s.copyWith(
                 jobId: event['job_id'] as String?,
-                phase: event['phase'] == 'complete'
-                    ? (s.complete ? 'ready' : 'partial')
-                    : event['phase'] as String?,
+                phase: finished ? null : event['phase'] as String?,
                 busy: const {'building', 'checking'}.contains(event['phase']),
-                clearJob: ['complete', 'error'].contains(event['phase']),
-                error: event['code'] as String?,
-                clearError: event['phase'] != 'error',
+                clearJob: finished,
               ),
             );
           }
@@ -582,9 +611,11 @@ class RagController extends Notifier<RagStatus> {
   }
 
   void _applyIndex(Map<String, dynamic> result, RagSource source) {
-    final indexError =
-        result['error'] as String? ??
-        (result['phase'] == 'error' ? result['code'] as String? : null);
+    final sourceError = result['source_error'] as String?;
+    final indexError = sourceError != null
+        ? null
+        : result['error'] as String? ??
+              (result['phase'] == 'error' ? result['code'] as String? : null);
     _change(
       source,
       (s) => s.copyWith(
@@ -599,8 +630,14 @@ class RagController extends Notifier<RagStatus> {
         upgradeFailed: result['upgrade_failed'] == true,
         upgradeCleaning: result['upgrade_cleaning'] == true,
         cleanupOnly: result['cleanup_only'] == true,
-        error: indexError,
         indexError: indexError,
+        pending: result['sync_pending'] == true,
+        channels: {
+          if (result['channels'] case final Map channels)
+            for (final key in ['visual', 'parameters'])
+              if (channels[key] case final Map value)
+                key: RagChannelStatus.fromMap(value),
+        },
         busy: result['building'] == true || result['checking'] == true,
         details: {
           for (final key in [
@@ -615,7 +652,7 @@ class RagController extends Notifier<RagStatus> {
           ])
             if (result[key] is num) key: (result[key] as num).toInt(),
         },
-        phase: indexError != null
+        phase: indexError != null || sourceError != null
             ? 'error'
             : result['paused'] == true
             ? 'paused'
@@ -628,7 +665,8 @@ class RagController extends Notifier<RagStatus> {
             : (result['indexed'] as num? ?? 0) > 0
             ? 'partial'
             : 'empty',
-        clearError: indexError == null,
+        error: sourceError,
+        clearError: sourceError == null,
         clearIndexError: indexError == null,
       ),
     );
@@ -642,9 +680,8 @@ class RagController extends Notifier<RagStatus> {
     _change(
       source,
       (s) => s.copyWith(
-        phase: 'error',
+        phase: s.busy ? s.phase : 'error',
         error: error is RagException ? error.code : 'rag_runtime_error',
-        busy: false,
       ),
     );
   }
@@ -688,21 +725,7 @@ class RagController extends Notifier<RagStatus> {
         if (_disposed || epoch != _epoch) return;
         _apply(status);
       }
-      final sources = status['sources'] as Map? ?? {'tags': status};
-      for (final source in RagSource.values) {
-        final value = sources[source.name] as Map?;
-        if (autoUpdate &&
-            !state.anyBusy &&
-            value?['auto_update_allowed'] == true &&
-            (value?['complete'] != true || value?['upgrade_pending'] == true) &&
-            state.forSource(source).jobId == null &&
-            !state.suspended &&
-            _gpuHolds == 0 &&
-            ref.read(ragSettingsProvider).enabled) {
-          final plan = await preview(source: source, verify: false);
-          await start(plan['plan_id'] as String, source: source);
-        }
-      }
+      if (autoUpdate) await _syncNext(status, epoch);
     } catch (error) {
       // The worker serializes inference and status. A heartbeat queued behind
       // an active search timing out does not invalidate that search's results.
@@ -724,6 +747,66 @@ class RagController extends Notifier<RagStatus> {
     }
   }
 
+  // At most one automatic job per heartbeat. Rotate after every attempt
+  // so a busy gallery or a changing catalog cannot starve other sources.
+  Future<void> _syncNext(Map<String, dynamic> status, int epoch) async {
+    _plans.removeWhere((_, plan) => plan.expires.isBefore(DateTime.now()));
+    if (_plans.isNotEmpty ||
+        state.anyBusy ||
+        state.suspended ||
+        _gpuHolds > 0 ||
+        ref.read(ragMaintenanceProvider).busy ||
+        !_enabled) {
+      return;
+    }
+    final sources = status['sources'] as Map? ?? {'tags': status};
+    const order = RagSource.values;
+    for (var offset = 0; offset < order.length; offset++) {
+      final source = order[(_nextSource + offset) % order.length];
+      final item = sources[source.name] as Map?;
+      if (item == null ||
+          item['auto_update_allowed'] != true ||
+          item['paused'] == true ||
+          state.forSource(source).jobId != null ||
+          (item['complete'] == true && item['upgrade_pending'] != true)) {
+        continue;
+      }
+      _nextSource = (source.index + 1) % order.length;
+      try {
+        await _maintain(() async {
+          final plan = await _preview(source, automatic: true);
+          final id = plan['plan_id'] as String;
+          try {
+            if (_disposed ||
+                epoch != _epoch ||
+                !_enabled ||
+                _gpuHolds > 0 ||
+                state.suspended ||
+                state.anyBusy) {
+              return;
+            }
+            await _start(id, rebuild: false, source: source, automatic: true);
+          } finally {
+            _plans.remove(id);
+          }
+        });
+      } catch (error) {
+        if (_disposed || epoch != _epoch) return;
+        if (error is RagException &&
+            const {
+              'cancelled',
+              'index_busy',
+              'invalid_plan',
+              'source_changed',
+            }.contains(error.code)) {
+          return;
+        }
+        _fail(error, source: source);
+      }
+      return;
+    }
+  }
+
   Future<Map<String, dynamic>> preview({
     RagSource source = RagSource.tags,
     bool verify = true,
@@ -734,6 +817,7 @@ class RagController extends Notifier<RagStatus> {
   Future<Map<String, dynamic>> _preview(
     RagSource source, {
     bool verify = false,
+    bool automatic = false,
   }) async {
     final epoch = _epoch;
     final c = await _connect();
@@ -746,6 +830,7 @@ class RagController extends Notifier<RagStatus> {
     final plan = await c.request('preview', {
       'source': source.name,
       if (source == RagSource.gallery) 'verify': verify,
+      if (automatic) 'automatic': true,
     });
     if (_disposed || epoch != _epoch) throw const RagException('cancelled');
     _plans.removeWhere((_, value) => value.source == source);
@@ -767,6 +852,7 @@ class RagController extends Notifier<RagStatus> {
     String planId, {
     required bool rebuild,
     required RagSource source,
+    bool automatic = false,
   }) async {
     final epoch = _epoch;
     final plan = _plans[planId];
@@ -788,6 +874,7 @@ class RagController extends Notifier<RagStatus> {
         'plan_id': planId,
         'source': source.name,
         'rebuild': rebuild,
+        if (automatic) 'automatic': true,
       });
       if (!_disposed &&
           epoch == _epoch &&
@@ -800,12 +887,18 @@ class RagController extends Notifier<RagStatus> {
             phase: 'checking',
             processed: 0,
             busy: true,
+            pending: false,
+            clearIndexError: true,
             clearError: true,
           ),
         );
       }
     } catch (error) {
-      if (epoch == _epoch) _fail(error, source: source);
+      if (epoch == _epoch &&
+          !automatic &&
+          !(error is RagException && error.code == 'source_changed')) {
+        _fail(error, source: source);
+      }
       rethrow;
     }
   }
@@ -1222,9 +1315,10 @@ class RagController extends Notifier<RagStatus> {
     _change(
       source,
       (s) => s.copyWith(
-        error: s.indexError,
-        clearError: s.indexError == null,
-        phase: s.indexError != null
+        clearError: true,
+        phase: s.busy
+            ? s.phase
+            : s.indexError != null
             ? 'error'
             : s.error != null && !s.busy
             ? (s.complete ? 'ready' : 'partial')

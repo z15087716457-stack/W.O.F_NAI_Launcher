@@ -21636,6 +21636,44 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get set_rgPending => 'Sync pending';
+
+  @override
+  String get set_rgUpdating => 'Updating';
+
+  @override
+  String get set_rgUsable => 'Partly available';
+
+  @override
+  String get set_rgPendingHint =>
+      'Changes will sync automatically once the source settles. Indexed content is still searchable.';
+
+  @override
+  String get set_rgWaitSync => 'Sync will resume when changes settle.';
+
+  @override
+  String get set_rgVisual => 'Images';
+
+  @override
+  String get set_rgParameters => 'Parameters';
+
+  @override
+  String get set_rgBadVectors =>
+      'The model returned invalid vectors. Check the model and device.';
+
+  @override
+  String get set_rgIndexFailed =>
+      'Indexing stopped. Retry to continue with saved vectors.';
+
+  @override
+  String get set_rgPlanChanged =>
+      'The source changed. Review the indexing plan again.';
+
+  @override
+  String get set_rgBadSource =>
+      'The source format is invalid. Check the data and retry.';
+
+  @override
   String get set_rgPaused => 'Paused';
 
   @override

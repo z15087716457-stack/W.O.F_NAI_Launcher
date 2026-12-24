@@ -10743,6 +10743,17 @@
       "n": {}
     }
   },
+  "set_rgPending": "同期待ち",
+  "set_rgUpdating": "更新中",
+  "set_rgUsable": "一部利用可",
+  "set_rgPendingHint": "変更が落ち着くと自動で同期します。登録済みの内容は引き続き検索できます。",
+  "set_rgWaitSync": "変更が落ち着くと自動で同期します。",
+  "set_rgVisual": "画像",
+  "set_rgParameters": "パラメータ",
+  "set_rgBadVectors": "埋め込みが無効です。モデルとデバイスを確認してください。",
+  "set_rgIndexFailed": "更新が中断されました。保存済みのベクトルを使って再試行できます。",
+  "set_rgPlanChanged": "データが変わりました。対象を再確認してください。",
+  "set_rgBadSource": "データ形式が無効です。内容を確認して再試行してください。",
   "set_rgPaused": "一時停止中",
   "set_rgBuilding": "構築中",
   "set_rgError": "エラー",

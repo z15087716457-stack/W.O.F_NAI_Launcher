@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -26,13 +24,22 @@ SettingsRagData settingsRagData(
   RagModelDownloadState download,
   SettingsRagSessionState session,
   bool? weights, {
-  int indexBytes = 0,
+  int? indexBytes,
   bool downloadPartial = false,
   SettingsRagSourceKind? preparing,
 }) {
   final environment = runtime.valueOrNull;
   final ready = !runtime.isLoading && environment?.ready == true;
   final python = environment?.python ?? settings.python;
+  final sessionError =
+      status.operationError != null &&
+          (!status.runtimeReady ||
+              RagSource.values.every(
+                (s) =>
+                    status.forSource(s).operationError == status.operationError,
+              ))
+      ? status.operationError
+      : null;
   SettingsRagStep model(String name, String path, bool? available) =>
       SettingsRagStep(
         value: name,
@@ -79,47 +86,38 @@ SettingsRagData settingsRagData(
                 : status.initializing ||
                       (!item.hasIndexStatus && item.error == null)
                 ? SettingsRagState.loading
-                : item.busy && item.phase == 'building'
+                : item.busy
                 ? SettingsRagState.building
-                : item.busy && !(item.complete || item.indexed >= item.total)
-                ? SettingsRagState.loading
                 : item.phase == 'paused'
                 ? SettingsRagState.paused
                 : item.error != null
                 ? SettingsRagState.error
-                : item.indexed > 0 || item.complete
+                : item.indexed > 0 || item.complete || item.pending
                 ? SettingsRagState.ready
                 : SettingsRagState.empty,
             known: item.hasIndexStatus,
             searchable: settings.enabled && item.available,
-            done: gallery
-                ? (item.busy && item.phase == 'checking'
-                      ? math.min(
-                          item.details['images'] ??
-                              math.max(
-                                item.details['visual_indexed'] ?? 0,
-                                item.details['visual_checked'] ?? 0,
-                              ),
-                          math.max(
-                            item.details['visual_indexed'] ?? 0,
-                            item.details['visual_checked'] ?? 0,
-                          ),
-                        )
-                      : item.details['visual_indexed'] ?? 0)
-                : item.busy && item.phase == 'building'
-                ? item.processed
-                : item.indexed,
+            // A verification cursor counts inspected rows, not stored vectors.
+            done: gallery ? item.details['visual_indexed'] ?? 0 : item.indexed,
             total: gallery ? item.details['images'] ?? 0 : item.total,
-            secondary: gallery
-                ? (item.busy && item.phase == 'checking'
-                      ? math.max(
-                          item.details['parameters_indexed'] ?? 0,
-                          item.details['parameters_checked'] ?? 0,
-                        )
-                      : item.details['parameters_indexed'] ?? 0)
-                : null,
+            secondary: gallery ? item.details['parameters_indexed'] ?? 0 : null,
+            secondaryTotal: gallery ? item.details['parameter_chunks'] : null,
+            visualComplete: item.channels['visual']?.complete ?? false,
+            parametersComplete: item.channels['parameters']?.complete ?? false,
+            visualError: item.channels['visual']?.error,
+            parametersError: item.channels['parameters']?.error,
+            indexFailure: item.indexError != null,
+            operationFailure: item.operationError != null,
+            syncPending:
+                item.pending &&
+                !item.busy &&
+                settings.enabled &&
+                item.phase != 'paused',
+            partial: item.partial || item.indexError != null,
             skipped: item.details['skipped'] ?? 0,
-            error: item.error,
+            error: settings.enabled && item.error != sessionError
+                ? item.error
+                : null,
             upgradeAvailable: item.upgradeAvailable,
             upgradeFailed: item.upgradeFailed,
             upgradeCleaning: item.upgradeCleaning,
@@ -127,7 +125,11 @@ SettingsRagData settingsRagData(
           );
         }(),
     ],
-    indexBytes: indexBytes,
+    indexBytes:
+        indexBytes == 0 &&
+            RagSource.values.any((s) => status.forSource(s).indexed > 0)
+        ? null
+        : indexBytes,
     preparing: preparing,
     checking: runtime.isLoading,
     runtimeReady: ready,
@@ -170,7 +172,7 @@ SettingsRagData settingsRagData(
     setupError: download.error,
     setupErrorDetail: download.errorDetail,
     plan: session.plan,
-    error: download.error ?? status.error,
+    error: download.error ?? sessionError,
   );
 }
 

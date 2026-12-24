@@ -20983,6 +20983,39 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get set_rgPending => '同期待ち';
+
+  @override
+  String get set_rgUpdating => '更新中';
+
+  @override
+  String get set_rgUsable => '一部利用可';
+
+  @override
+  String get set_rgPendingHint => '変更が落ち着くと自動で同期します。登録済みの内容は引き続き検索できます。';
+
+  @override
+  String get set_rgWaitSync => '変更が落ち着くと自動で同期します。';
+
+  @override
+  String get set_rgVisual => '画像';
+
+  @override
+  String get set_rgParameters => 'パラメータ';
+
+  @override
+  String get set_rgBadVectors => '埋め込みが無効です。モデルとデバイスを確認してください。';
+
+  @override
+  String get set_rgIndexFailed => '更新が中断されました。保存済みのベクトルを使って再試行できます。';
+
+  @override
+  String get set_rgPlanChanged => 'データが変わりました。対象を再確認してください。';
+
+  @override
+  String get set_rgBadSource => 'データ形式が無効です。内容を確認して再試行してください。';
+
+  @override
   String get set_rgPaused => '一時停止中';
 
   @override

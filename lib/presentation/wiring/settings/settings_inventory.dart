@@ -122,13 +122,22 @@ final settingsMeasurementsProvider = Provider(
 final settingsIndexBytesProvider = FutureProvider<int>((ref) async {
   ref.watch(
     ragControllerProvider.select(
-      (s) =>
-          s.bytes +
-          s.sources.values.fold<int>(0, (sum, source) => sum + source.bytes),
+      (s) => s.anyBusy
+          ? null
+          : s.bytes +
+                s.sources.values.fold<int>(
+                  0,
+                  (sum, source) => sum + source.bytes,
+                ),
     ),
   );
   final path = p.join((await ref.read(ragDirectoryProvider)()).path, 'indices');
-  return (await ref.read(settingsMeasurementsProvider).measure(path)).bytes;
+  // The small index folder must not queue behind a full gallery scan.
+  final measured = await _backgroundMeasure(path, false);
+  if (measured.incomplete && !measured.rootMissing) {
+    throw const FileSystemException('Index size unavailable');
+  }
+  return measured.bytes;
 });
 
 final settingsFoldersProvider = FutureProvider<Map<SettingsFolder, String>>((

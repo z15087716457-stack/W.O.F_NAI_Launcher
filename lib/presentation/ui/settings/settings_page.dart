@@ -527,7 +527,7 @@ class _Sidebar extends StatelessWidget {
           return null;
         }
         final v = d.rag.overall;
-        return v >= 1 ? null : text(SettingsFormat.percent(v));
+        return v >= 1 ? null : text(SettingsFormat.ragPercent(v));
       case SettingsPageId.bridges:
         final b = d.bridges;
         final comfyDown =
