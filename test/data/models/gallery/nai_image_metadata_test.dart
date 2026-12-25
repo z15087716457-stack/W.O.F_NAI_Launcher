@@ -969,6 +969,92 @@ void main() {
       expect(metadata.model, ImageModels.animeDiffusionV5Full);
     });
 
+    for (final (family, hash, expected) in [
+      ('V5', 'DB276663', ImageModels.animeDiffusionV5Curated),
+      ('V5', '0ADF9AB7', ImageModels.animeDiffusionV5Full),
+      ('V4.5', 'B9F340FD', ImageModels.animeDiffusionV45Curated),
+      ('V4.5', 'C02D4F98', ImageModels.animeDiffusionV45Curated),
+      ('V4.5', '4BDE2A90', ImageModels.animeDiffusionV45Full),
+    ]) {
+      test('PNG Source fingerprint $family $hash survives import', () {
+        final image = img.Image(
+          width: 4,
+          height: 4,
+          textData: {
+            'Software': 'NovelAI',
+            'Source': 'NovelAI Diffusion $family $hash',
+            'Comment': jsonEncode({
+              'prompt': 'sea',
+              'model_name': 'NovelAI Diffusion $family',
+            }),
+          },
+        );
+        final parsed = UnifiedMetadataParser.parseFromPng(img.encodePng(image));
+        expect(parsed.success, isTrue);
+        final meta = parsed.metadata!;
+        expect(meta.model, expected);
+        expect(meta.effectiveModel, expected);
+        expect(MetadataImportApplier.resolveImportableModel(meta), expected);
+      });
+
+      test('params fingerprint $family $hash without Source', () {
+        final parsed = UnifiedMetadataParser.parseFromTextData({
+          'Comment': jsonEncode({
+            'software': 'NovelAI',
+            'params': {
+              'prompt': 'sea',
+              'model_name': 'NovelAI Diffusion $family',
+              'model_hash': hash.toLowerCase(),
+            },
+          }),
+        });
+        expect(parsed.metadata!.model, expected);
+      });
+    }
+
+    test('fingerprints respect family, token boundaries and Turbo', () {
+      const full = ImageModels.animeDiffusionV5Full;
+      const curated = ImageModels.animeDiffusionV5Curated;
+      const turbo = ImageModels.animeDiffusionV5FullMedium;
+      for (final (source, model, expected) in [
+        ('V5 db276663', full, curated),
+        ('V5 0ADF9AB7', curated, full),
+        ('V5 0ADF9AB7', turbo, turbo),
+        ('V5 ADB276663', full, full),
+        ('V5 DB2766630', full, full),
+        ('V5 B9F340FD', full, full),
+        ('V4.5 DB276663', full, ImageModels.animeDiffusionV45Full),
+      ]) {
+        final meta = NaiImageMetadata(
+          source: 'NovelAI Diffusion $source',
+          model: model,
+          prompt: 'DB276663',
+        ).upgradeFromRawJsonIfNeeded();
+        expect(meta.model, expected, reason: source);
+        expect(meta.effectiveModel, expected, reason: source);
+      }
+      expect(
+        NaiImageMetadata.fromNaiComment({
+          'model_name': 'NovelAI Diffusion V4.5',
+          'model_hash': 'DB276663',
+        }).model,
+        ImageModels.animeDiffusionV45Full,
+      );
+    });
+
+    test('only a structured, complete hash can identify a missing model', () {
+      for (final (raw, expected) in [
+        ('{"model_hash":"DB276663"}', ImageModels.animeDiffusionV5Curated),
+        ('{"model_hash":"DB276663A"}', null),
+        ('{"prompt":"DB276663","software":"NovelAI"}', null),
+      ]) {
+        final cached = NaiImageMetadata(prompt: 'sky', rawJson: raw);
+        expect(cached.upgradeFromRawJsonIfNeeded().model, expected);
+      }
+      const other = NaiImageMetadata(prompt: 'sky', software: 'Other app V5');
+      expect(other.upgradeFromRawJsonIfNeeded().model, isNull);
+    });
+
     test('V3 XL-hash Source fingerprint resolves V3', () {
       final metadata = NaiImageMetadata.fromNaiComment({
         'Comment': jsonEncode({'prompt': 'test'}),

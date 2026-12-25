@@ -129,6 +129,49 @@ void main() {
       },
     );
 
+    test('imports hash-only variants into the model and FTS indexes', () async {
+      final jsonlPath = p.join(tempDir.path, 'index.jsonl');
+      final path = p.join(tempDir.path, 'curated.png');
+      final stalePath = p.join(tempDir.path, 'stale.png');
+      final entry = {
+        'path': path,
+        'mtime': 1787469000,
+        'source': 'NovelAI Diffusion V5 DB276663',
+        'prompt': 'daylight',
+      };
+      await File(jsonlPath).writeAsString(
+        [
+          jsonEncode(entry),
+          jsonEncode({
+            ...entry,
+            'path': stalePath,
+            'model': 'nai-diffusion-5-full',
+          }),
+        ].join('\n'),
+      );
+      final service = TagIndexImportService(dataSource);
+      final result = await service.importFromJsonl(
+        jsonlPath,
+        rootPaths: [tempDir.path],
+      );
+      expect(result.imported, 2);
+      final again = await service.importFromJsonl(
+        jsonlPath,
+        rootPaths: [tempDir.path],
+      );
+      expect(again.updated, 2);
+      final ids = [
+        (await dataSource.getImageIdByPath(path))!,
+        (await dataSource.getImageIdByPath(stalePath))!,
+      ];
+      const curated = 'nai-diffusion-5-curated';
+      expect(
+        await dataSource.advancedSearch(models: [curated]),
+        unorderedEquals(ids),
+      );
+      expect(await dataSource.searchFullText(curated), unorderedEquals(ids));
+    });
+
     test('missing optional keys stay null and default sfw', () async {
       final pngPath = p.join(tempDir.path, 'b.png');
       final jsonlPath = p.join(tempDir.path, 'index.jsonl');

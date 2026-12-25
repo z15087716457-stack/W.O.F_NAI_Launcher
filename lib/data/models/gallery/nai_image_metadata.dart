@@ -208,7 +208,11 @@ class NaiImageMetadata with _$NaiImageMetadata {
   /// Vibe、Precise Reference 或 Variety+。读取缓存时重新按当前规则解析一次，
   /// 避免用户必须手动清缓存才能看到这些元数据。
   NaiImageMetadata upgradeFromRawJsonIfNeeded() {
-    final sourceResolvedModel = sourceModel;
+    final sourceResolvedModel =
+        sourceModel ??
+        (software?.toLowerCase().contains('diffusion') == true
+            ? _refineFullModel(model, _modelIdFromSource(software))
+            : null);
     final base = sourceResolvedModel != null && model != sourceResolvedModel
         ? copyWith(model: sourceResolvedModel)
         : this;
@@ -387,12 +391,7 @@ class NaiImageMetadata with _$NaiImageMetadata {
       );
     }
 
-    final paramsModel = _modelIdFromParams(commentData);
-    final sourceModel =
-        _modelIdFromSource(source, model: paramsModel) ??
-        paramsModel ??
-        // 部分转存件把 Source 指纹写进了 software 列（EXIF 工具链），兜底
-        _modelIdFromSource(software);
+    final sourceModel = _resolveModelId(commentData, source, software);
     final importedUcPreset = _toInt(commentData['uc_preset']);
     final importedQualityToggle = _safeGetBool(commentData, 'quality_toggle');
     final importedQualityTagHint = _toInt(commentData['tag_hint_qt']);
@@ -602,6 +601,7 @@ class NaiImageMetadata with _$NaiImageMetadata {
       'model_hash',
       'nai-diffusion-',
       '"source"',
+      '"software"',
       'quality_toggle',
       'uc_preset',
       'tag_hint_qt',
@@ -1232,13 +1232,57 @@ class NaiImageMetadata with _$NaiImageMetadata {
     _ => model ?? candidate,
   };
 
-  static String? _modelIdFromSource(String? source, {String? model}) {
+  /// 官网指纹按代际识别。旧库的候选筛选也使用这份精选版清单。
+  static const curatedModelHashes = {
+    'db276663': ImageModels.animeDiffusionV5Curated,
+    'b9f340fd': ImageModels.animeDiffusionV45Curated,
+    'c02d4f98': ImageModels.animeDiffusionV45Curated,
+  };
+  static const _modelsByHash = {
+    ...curatedModelHashes,
+    '0adf9ab7': ImageModels.animeDiffusionV5Full,
+    '4bde2a90': ImageModels.animeDiffusionV45Full,
+  };
+  static final _sourceHash = RegExp(r'\b([0-9a-f]{8})$');
+
+  /// 外部索引保留显式分类，仅补空值或细化同代 Full，避免重导写回旧判定。
+  static String? modelIdFromIndex(Map<String, dynamic> entry) {
+    final stored = entry['model'] as String?;
+    return _refineFullModel(
+      stored == '' ? null : stored,
+      _resolveModelId(
+        entry,
+        entry['source'] as String?,
+        entry['software'] as String?,
+      ),
+    );
+  }
+
+  static String? _resolveModelId(
+    Map<String, dynamic> params,
+    String? source,
+    String? software,
+  ) {
+    final candidate = _modelIdFromParams(params);
+    // 部分 EXIF 工具会把 Source 写到 Software。
+    return _modelIdFromSource(source, model: candidate) ??
+        _refineFullModel(candidate, _modelIdFromSource(software));
+  }
+
+  static String? _modelIdFromSource(
+    String? source, {
+    String? model,
+    String? modelHash,
+  }) {
     final normalized = source?.trim().toLowerCase();
     if (normalized == null || normalized.isEmpty) return null;
 
     final explicitId = _explicitModelId(normalized);
     if (explicitId != null) return explicitId;
 
+    // 仅匹配完整的末尾指纹或独立 model_hash，不能从提示词推断变体。
+    final hash = _sourceHash.firstMatch(normalized)?.group(1) ?? modelHash;
+    final hashModel = _modelsByHash[hash];
     // 通用来源只标出模型代际。只有同代的明确参数能细化变体。
     final candidate = model == null
         ? null
@@ -1247,22 +1291,28 @@ class NaiImageMetadata with _$NaiImageMetadata {
       if (normalized.contains('medium') || normalized.contains('turbo')) {
         return ImageModels.animeDiffusionV5FullMedium;
       }
-      if (normalized.contains('curated')) {
+      if (hashModel == ImageModels.animeDiffusionV5Curated ||
+          normalized.contains('curated')) {
         return ImageModels.animeDiffusionV5Curated;
       }
       // V5 Turbo 仍可能沿用 Full 的来源名。
       if (candidate == ImageModels.animeDiffusionV5FullMedium) return candidate;
-      if (normalized.contains('full')) return ImageModels.animeDiffusionV5Full;
+      if (hashModel == ImageModels.animeDiffusionV5Full ||
+          normalized.contains('full')) {
+        return ImageModels.animeDiffusionV5Full;
+      }
       return _refineFullModel(ImageModels.animeDiffusionV5Full, candidate);
     }
 
     if (normalized.contains('v4.5') ||
         normalized.contains('naiv45') ||
         normalized.startsWith('nai-diffusion-4-5')) {
-      if (normalized.contains('4bde2a90') || normalized.contains('full')) {
+      if (hashModel == ImageModels.animeDiffusionV45Full ||
+          normalized.contains('full')) {
         return ImageModels.animeDiffusionV45Full;
       }
-      if (normalized.contains('curated')) {
+      if (hashModel == ImageModels.animeDiffusionV45Curated ||
+          normalized.contains('curated')) {
         return ImageModels.animeDiffusionV45Curated;
       }
       return _refineFullModel(ImageModels.animeDiffusionV45Full, candidate);
@@ -1318,13 +1368,15 @@ class NaiImageMetadata with _$NaiImageMetadata {
       }
     }
     final version = commentData['version']?.toString().trim().toLowerCase();
+    final name = commentData['model_name']?.toString();
+    final hash = commentData['model_hash']?.toString().trim().toLowerCase();
     return _explicitModelId(commentData['model']?.toString()) ??
-        _explicitModelId(commentData['model_name']?.toString()) ??
+        _explicitModelId(name) ??
         _explicitModelId(version) ??
-        _modelIdFromSource(commentData['model_name']?.toString()) ??
+        _modelIdFromSource(name, modelHash: hash) ??
         (version?.startsWith('nai-diffusion-') == true
-            ? _modelIdFromSource(version)
-            : null);
+            ? _modelIdFromSource(version, modelHash: hash)
+            : _modelsByHash[hash]);
   }
 
   // 常见的固定前缀词

@@ -73,7 +73,7 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
 
   /// 一次性回填缺失的模型，并纠正被通用 Source 归为 Full 的精选版记录。
   Future<void> _migrateBackfillModelColumn(Database db) async {
-    const key = 'model_backfill_v4';
+    const key = 'model_backfill_v5';
     try {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS ${GalleryDataSource._galleryMetaTable} (
@@ -94,7 +94,7 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
         'value': '$updated',
       });
       AppLogger.i(
-        '[Migration] model column backfill v4 done: $updated rows updated',
+        '[Migration] model column backfill v5 done: $updated rows updated',
         'GalleryDS',
       );
     } catch (e, stack) {
@@ -115,6 +115,12 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
       ImageModels.animeDiffusionV45Full: ImageModels.animeDiffusionV45Curated,
       ImageModels.animeDiffusionV5Full: ImageModels.animeDiffusionV5Curated,
     };
+    // LIKE 只选候选。提示词也可能含有指纹，最终以结构化元数据为准。
+    final markers = ['curated', ...NaiImageMetadata.curatedModelHashes.keys];
+    final variantHints = [
+      for (final column in ['source', 'software', 'raw_json'])
+        for (final marker in markers) "$column LIKE '%$marker%'",
+    ].join(' OR ');
     final source = this as GalleryDataSource;
     var updated = 0;
     var afterId = 0;
@@ -128,9 +134,9 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
         WHERE image_id > ? AND has_metadata = 1 AND (
           ((model IS NULL OR model = '') AND
            (source LIKE '%Diffusion%' OR software LIKE '%Diffusion%'
-            OR raw_json LIKE '%model_name%' OR raw_json LIKE '%Diffusion%'))
-          OR (model IN (?, ?, ?) AND
-              (source LIKE '%curated%' OR raw_json LIKE '%curated%'))
+            OR raw_json LIKE '%model_name%' OR raw_json LIKE '%model_hash%'
+            OR raw_json LIKE '%Diffusion%'))
+          OR (model IN (?, ?, ?) AND ($variantHints))
         )
         ORDER BY image_id LIMIT 500
         ''',

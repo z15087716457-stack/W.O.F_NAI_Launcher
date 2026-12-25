@@ -10,6 +10,7 @@ import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart'
 import 'package:nai_launcher/core/utils/app_logger.dart';
 import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_filter_service.dart';
+import 'package:nai_launcher/presentation/widgets/gallery/gallery_nai_versions.dart';
 
 /// NAI-only 过滤路由测试：
 /// FilterCriteria.naiOnly → 无 searchQuery 也走 DB 候选路径，只保留有元数据的文件
@@ -285,7 +286,7 @@ void main() {
     });
 
     test(
-      'startup repairs stale Curated model and search indexes once',
+      'startup repairs stale Curated models and search indexes once after v4',
       () async {
         const v5Full = ImageModels.animeDiffusionV5Full;
         const v5Curated = ImageModels.animeDiffusionV5Curated;
@@ -318,13 +319,38 @@ void main() {
         final idsByPath = <String, int>{};
         for (final (path, model, source, rawJson) in [
           ('/n/v5_stale.png', v5Full, v5Source, v5Raw),
+          ('/n/v5_hash.png', v5Full, '$v5Source DB276663', null),
+          ('/n/v5_full.png', v5Full, '$v5Source 0ADF9AB7', v5Raw),
+          ('/n/v45_hash.png', v45Full, '$v45Source B9F340FD', '{invalid'),
+          (
+            '/n/v45_nested.png',
+            v45Full,
+            null,
+            jsonEncode({
+              'Source': '$v45Source c02d4f98',
+              'Comment': jsonEncode({'prompt': prompt}),
+            }),
+          ),
+          (
+            '/n/v5_params.png',
+            v5Full,
+            null,
+            jsonEncode({
+              'params': {
+                'model_name': v5Source,
+                'model_hash': 'DB276663',
+                'prompt': prompt,
+              },
+            }),
+          ),
+          ('/n/v45_software.png', v45Full, null, null),
           ('/n/v45_stale.png', v45Full, v45Source, v45Raw),
           ('/n/v45_official_full.png', v45Full, '$v45Source 4BDE2A90', v45Raw),
           (
             '/n/v5_unknown.png',
             v5Full,
             v5Source,
-            '{"prompt":"curated gallery"}',
+            '{"prompt":"curated gallery DB276663","model_name":"NovelAI Diffusion V5"}',
           ),
         ]) {
           await addImage(path);
@@ -336,7 +362,9 @@ void main() {
               prompt: prompt,
               negativePrompt: userNegative,
               model: model,
-              software: 'NovelAI',
+              software: path == '/n/v45_software.png'
+                  ? '$v45Source C02D4F98'
+                  : 'NovelAI',
               source: source,
               rawJson: rawJson,
             ),
@@ -347,11 +375,11 @@ void main() {
         ) async {
           await db.delete(
             'gallery_meta',
-            where: 'key = ?',
-            whereArgs: ['model_backfill_v4'],
+            where: 'key IN (?, ?)',
+            whereArgs: ['model_backfill_v4', 'model_backfill_v5'],
           );
           await db.insert('gallery_meta', {
-            'key': 'model_backfill_v3',
+            'key': 'model_backfill_v4',
             'value': '0',
           });
         });
@@ -365,24 +393,47 @@ void main() {
         await dataSource.initialize();
         filterService = GalleryFilterService(dataSource);
 
-        for (final (model, path) in [
-          (v5Curated, '/n/v5_stale.png'),
-          (v45Curated, '/n/v45_stale.png'),
-          (v45Full, '/n/v45_official_full.png'),
-          (v5Full, '/n/v5_unknown.png'),
+        const curated5 = [
+          '/n/v5_stale.png',
+          '/n/v5_hash.png',
+          '/n/v5_params.png',
+        ];
+        const curated45 = [
+          '/n/v45_stale.png',
+          '/n/v45_hash.png',
+          '/n/v45_nested.png',
+          '/n/v45_software.png',
+        ];
+        const full5 = ['/n/v5_unknown.png', '/n/v5_full.png'];
+        const full45 = ['/n/v45_official_full.png'];
+        for (final (models, paths) in [
+          (GalleryNaiVersions.curatedIds['5']!, curated5),
+          (GalleryNaiVersions.curatedIds['4.5']!, curated45),
+          (GalleryNaiVersions.fullIds['5']!, full5),
+          (GalleryNaiVersions.fullIds['4.5']!, full45),
+          (GalleryNaiVersions.modelIds['5']!, [...curated5, ...full5]),
+          (GalleryNaiVersions.modelIds['4.5']!, [...curated45, ...full45]),
         ]) {
           final result = await filterService.applyFilters(
             allFiles(idsByPath.keys.toList()),
-            FilterCriteria(naiOnly: true, filterModels: [model]),
+            FilterCriteria(naiOnly: true, filterModels: models),
           );
-          expect(result.files.map((file) => file.path), [path]);
+          expect(result.files.map((file) => file.path), unorderedEquals(paths));
         }
         final v45Id = idsByPath['/n/v45_stale.png']!;
         final rows = await dataSource.getMetadataByImageIds([v45Id]);
         expect(rows[v45Id]!.rawJson, v45Raw);
         expect(rows[v45Id]!.negativePrompt, userNegative);
         expect(rows[v45Id]!.fullPromptText, contains('green scarf'));
-        expect(await dataSource.searchFullText(v45Curated), [v45Id]);
+        for (final (id, paths) in [
+          (v45Curated, curated45),
+          (v5Curated, curated5),
+        ]) {
+          expect(
+            await dataSource.searchFullText(id),
+            unorderedEquals(paths.map((path) => idsByPath[path]!)),
+          );
+        }
         expect(await dataSource.searchFullText('green scarf'), [v45Id]);
         expect(await dataSource.searchFullText(userNegative), isEmpty);
         final marker = await dataSource.execute(
@@ -390,10 +441,10 @@ void main() {
           (db) => db.query(
             'gallery_meta',
             where: 'key = ?',
-            whereArgs: ['model_backfill_v4'],
+            whereArgs: ['model_backfill_v5'],
           ),
         );
-        expect(marker.single['value'], '2');
+        expect(marker.single['value'], '7');
         expect(await dataSource.backfillModelColumn(), 0);
       },
     );

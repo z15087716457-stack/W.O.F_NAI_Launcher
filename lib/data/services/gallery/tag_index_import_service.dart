@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/database/datasources/gallery_data_source.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/gallery_path_utils.dart';
+import '../../models/gallery/nai_image_metadata.dart';
 import '../../repositories/gallery_folder_repository.dart';
 import 'scan_state_manager.dart';
 
@@ -320,7 +321,7 @@ class TagIndexImportService {
       final seed = (json['seed'] as num?)?.toInt();
       final prompt = json['prompt'] as String?;
       final uc = json['uc'] as String?;
-      final model = json['model'] as String?;
+      final model = NaiImageMetadata.modelIdFromIndex(json);
       final sampler = json['sampler'] as String?;
       final steps = (json['steps'] as num?)?.toInt();
       final cfg =
