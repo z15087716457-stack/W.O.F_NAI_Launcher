@@ -1210,12 +1210,7 @@ class AgentThreadMapper {
             final failed =
                 event['isError'] == true ||
                 value['isError'] == true ||
-                details['ok'] == false ||
-                const {
-                  'blocked',
-                  'failed',
-                  'unknown',
-                }.contains(details['outcome']);
+                _toolFailed(details);
             if (!done && !failed) hasLiveStep = true;
             final status = failed
                 ? AgentStepStatus.failed
@@ -1296,9 +1291,11 @@ class AgentThreadMapper {
             Map<String, dynamic> nestedDetails(Map<String, dynamic> call) {
               final value =
                   call['result'] ?? runtime.tools[call['id']]?['result'];
-              return value == null
-                  ? projectionById[call['id']] ?? {}
+              final native = value == null
+                  ? null
                   : agentResultDetails(agentMap(value));
+              if (native != null && native.isNotEmpty) return native;
+              return projectionById[call['id']] ?? {};
             }
 
             // A persisted projection and its live event represent one call.
@@ -1401,7 +1398,15 @@ class AgentThreadMapper {
                   at: at,
                   tool: tool,
                   status: status,
-                  subject: _subject(args),
+                  failureCode: failed ? _failureCode(details) : null,
+                  subject: agentLookupSubject(tool, args) ?? _subject(args),
+                  lookup: agentLookup(
+                    tool,
+                    args,
+                    details,
+                    status,
+                    error: value['error'],
+                  ),
                   galleryRequested: progress.$1,
                   galleryCompleted: progress.$2,
                   duration: agentDuration(
@@ -1420,7 +1425,12 @@ class AgentThreadMapper {
             }
             for (final (ni, call) in nested.indexed) {
               final name = agentToolName(call['name'] as String? ?? '');
+              final cDetails = nestedDetails(call);
+              final childFailed =
+                  runtime.tools[call['id']]?['isError'] == true ||
+                  _toolFailed(cDetails);
               final nestedStatus = switch (call['status']) {
+                'ok' when childFailed => AgentStepStatus.failed,
                 'ok' => AgentStepStatus.done,
                 'error' => AgentStepStatus.failed,
                 _ => done ? AgentStepStatus.failed : status,
@@ -1430,7 +1440,6 @@ class AgentThreadMapper {
                 hasLiveStep = true;
               }
               final cArgs = nestedArgs(call);
-              final cDetails = nestedDetails(call);
               final progress = _galleryProgress(
                 name,
                 cArgs,
@@ -1439,14 +1448,29 @@ class AgentThreadMapper {
               );
               final rawNestedArgs =
                   call['arguments'] ?? call['args'] ?? call['argumentsBytes'];
-              final rawNestedResult = call['result'] ?? call['error'];
+              final rawNestedResult =
+                  call['result'] ??
+                  call['error'] ??
+                  (cDetails.isNotEmpty && agentLookupTools.contains(name)
+                      ? cDetails
+                      : null);
               steps.add(
                 AgentStep(
                   id: '$id/nested/$ni',
                   at: at,
                   tool: name,
                   status: nestedStatus,
-                  subject: _subject(cArgs),
+                  failureCode: nestedStatus == AgentStepStatus.failed
+                      ? _failureCode(cDetails)
+                      : null,
+                  subject: agentLookupSubject(name, cArgs) ?? _subject(cArgs),
+                  lookup: agentLookup(
+                    name,
+                    cArgs,
+                    cDetails,
+                    nestedStatus,
+                    error: call['error'],
+                  ),
                   galleryRequested: progress.$1,
                   galleryCompleted: progress.$2,
                   duration: agentDuration(call['durationMs']),
@@ -1457,10 +1481,7 @@ class AgentThreadMapper {
                       ? null
                       : () => agentPretty(rawNestedResult),
                   images: nestedImages(ni),
-                  tags:
-                      call['status'] == 'ok' &&
-                          cDetails['ok'] != false &&
-                          runtime.tools[call['id']]?['isError'] != true
+                  tags: nestedStatus == AgentStepStatus.done
                       ? agentTagHits(name, cDetails)
                       : const [],
                 ),
@@ -1888,6 +1909,24 @@ List<AgentImage> _turnImages(AgentTurn turn) => [
 ];
 String _short(String value, int length) =>
     value.length <= length ? value : '${value.substring(0, length)}…';
+bool _toolFailed(Map<String, dynamic> details) =>
+    details['ok'] == false ||
+    const {
+      'blocked',
+      'failed',
+      'unknown',
+      'cancelled',
+    }.contains(details['outcome']);
+
+String? _failureCode(Map<String, dynamic> details) {
+  if (details['outcome'] == 'cancelled') return 'cancelled';
+  final code = details['code'];
+  // Never surface raw exceptions, paths or provider messages on the collapsed row.
+  return code is String && RegExp(r'^[a-z][a-z0-9_]{0,63}$').hasMatch(code)
+      ? code
+      : null;
+}
+
 String? _subject(Map<String, dynamic> args) {
   for (final key in [
     'tag',

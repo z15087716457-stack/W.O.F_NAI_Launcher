@@ -17,9 +17,13 @@ import '../../providers/gallery_category_provider.dart'
 import '../../providers/gallery_scan_progress_provider.dart';
 import 'package:nai_launcher/presentation/widgets/common/themed_input.dart';
 import 'gallery_scan_progress_panel.dart';
+import 'gallery_stack_controls.dart';
+import '../../providers/gallery_stacks_provider.dart';
+import '../../ui/kit/ui_glyph.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../utils/gallery_category_label.dart';
-import '../../utils/internal_drag_protocol.dart' show galleryInternalDragPathsFromLocalData;
+import '../../utils/internal_drag_protocol.dart'
+    show galleryInternalDragPathsFromLocalData;
 import '../../ui/kit/ui_context_menu.dart';
 import '../common/studio_icons.dart';
 
@@ -29,6 +33,7 @@ class GalleryCategoryTreeView extends StatefulWidget {
   final int totalImageCount;
   final int favoriteCount;
   final int? trashCount;
+  final int? stackCount;
   final String? selectedCategoryId;
   final ValueChanged<String?> onCategorySelected;
   final void Function(String id, String newName)? onCategoryRename;
@@ -70,6 +75,7 @@ class GalleryCategoryTreeView extends StatefulWidget {
     required this.totalImageCount,
     this.favoriteCount = 0,
     this.trashCount,
+    this.stackCount,
     this.selectedCategoryId,
     required this.onCategorySelected,
     this.onCategoryRename,
@@ -178,6 +184,17 @@ class _GalleryCategoryTreeViewState extends State<GalleryCategoryTreeView> {
         showChevronSlot: false,
         onTap: () => widget.onCategorySelected('favorites'),
       ),
+      if (widget.stackCount != null)
+        _CategoryItem(
+          key: const Key('gallery-sidebar-stacks'),
+          icon: Icons.layers_outlined,
+          glyph: galleryStackGlyph,
+          label: l10n.galleryStackTitle,
+          count: widget.stackCount,
+          isSelected: widget.selectedCategoryId == 'stacks',
+          showChevronSlot: false,
+          onTap: () => widget.onCategorySelected('stacks'),
+        ),
       if (widget.onOpenTrash != null)
         _CategoryItem(
           key: const Key('gallery-sidebar-recent'),
@@ -254,6 +271,14 @@ class _GalleryCategoryTreeViewState extends State<GalleryCategoryTreeView> {
               galleryScanProgressProvider.select((s) => s.isScanning),
             );
             if (scanning) return const GalleryScanProgressPanel();
+            if (widget.stackCount != null &&
+                ref.watch(
+                  galleryStacksProvider.select(
+                    (s) => s.remaining > 0 || s.failed,
+                  ),
+                )) {
+              return const GalleryStackProgress();
+            }
             return _SidebarFooter(
               indexedCount: widget.indexedCount,
               isRefreshing: widget.isRefreshing,
@@ -1047,6 +1072,7 @@ class _GalleryCategoryTreeViewState extends State<GalleryCategoryTreeView> {
 }
 
 class _CategoryItem extends StatefulWidget {
+  final String? glyph;
   final IconData icon;
   final String label;
   final int? count;
@@ -1070,6 +1096,7 @@ class _CategoryItem extends StatefulWidget {
   final bool showChevronSlot;
 
   const _CategoryItem({
+    this.glyph,
     super.key,
     required this.icon,
     required this.label,
@@ -1153,13 +1180,22 @@ class _CategoryItemState extends State<_CategoryItem> {
                     : null,
               ),
             const SizedBox(width: 3),
-            Icon(
-              widget.icon,
-              size: 16,
-              color: widget.isSelected
-                  ? colors.onSurface
-                  : colors.onSurfaceVariant,
-            ),
+            if (widget.glyph != null)
+              UiGlyph(
+                widget.glyph!,
+                size: 16,
+                color: widget.isSelected
+                    ? colors.onSurface
+                    : colors.onSurfaceVariant,
+              )
+            else
+              Icon(
+                widget.icon,
+                size: 16,
+                color: widget.isSelected
+                    ? colors.onSurface
+                    : colors.onSurfaceVariant,
+              ),
             const SizedBox(width: 8),
             Expanded(
               child: _isEditing
@@ -1302,7 +1338,8 @@ class _CategoryItemState extends State<_CategoryItem> {
           icon: StudioIcons.galleryTrash,
           label: context.l10n.common_delete,
           danger: true,
-          divider: widget.onRename != null ||
+          divider:
+              widget.onRename != null ||
               widget.onAddSubCategory != null ||
               widget.onAddSubCollection != null ||
               widget.onAddSubFolder != null ||

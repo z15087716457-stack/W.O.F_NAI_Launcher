@@ -14,6 +14,7 @@ import '../../providers/local_gallery_provider.dart';
 import 'date_range_picker_dialog.dart';
 import 'gallery_nai_versions.dart';
 import 'gallery_filter_widgets.dart';
+import 'gallery_stack_controls.dart';
 import '../common/studio_icons.dart';
 
 /// 筛选条高度
@@ -29,6 +30,7 @@ class LocalGalleryFilterBar extends ConsumerWidget {
     final criteria = state.filterCriteria;
     final notifier = ref.read(localGalleryNotifierProvider.notifier);
     return GalleryFilterBar(
+      stackButton: const GalleryStackButton(),
       criteria: criteria,
       showClearFilters: state.hasSessionFilters,
       groupMode:
@@ -64,6 +66,7 @@ class GalleryFilterBar extends StatelessWidget {
     required this.onRemoveTag,
     required this.onClear,
     required this.onGroupMode,
+    this.stackButton,
     this.showClearFilters = false,
     this.groupMode,
   });
@@ -74,6 +77,7 @@ class GalleryFilterBar extends StatelessWidget {
   final ValueChanged<String> onRemoveTag;
   final VoidCallback onClear;
   final ValueChanged<GalleryGroupMode> onGroupMode;
+  final Widget? stackButton;
   final bool showClearFilters;
   final GalleryGroupMode? groupMode;
 
@@ -163,6 +167,11 @@ class GalleryFilterBar extends StatelessWidget {
               ),
             ),
           ),
+          if (stackButton != null)
+            Padding(
+              padding: EdgeInsets.only(right: groupMode == null ? 12 : 2),
+              child: stackButton,
+            ),
           if (groupMode != null)
             Padding(
               padding: const EdgeInsets.only(right: 12),

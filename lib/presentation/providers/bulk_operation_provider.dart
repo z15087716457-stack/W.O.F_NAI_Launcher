@@ -12,6 +12,7 @@ import '../../data/models/gallery/local_image_record.dart';
 import '../../data/services/bulk_operation_service.dart';
 import '../../data/services/gallery/gallery_trash_service.dart';
 import '../../core/utils/undo_redo_history.dart';
+import 'gallery_stacks_provider.dart';
 import '../../l10n/app_localizations.dart';
 import 'collection_provider.dart';
 import 'local_gallery_provider.dart';
@@ -122,6 +123,10 @@ class BulkOperationState with _$BulkOperationState {
 
   const BulkOperationState._();
 
+  // Stack edits take the same write lock but have their own in-gallery
+  // feedback and undo. Only typed bulk jobs appear in the navigation rail.
+  bool get hasRunningTask => isOperationInProgress && currentOperation != null;
+
   /// Progress percentage (0-100)
   double get progressPercentage {
     if (totalItems == 0) return 0;
@@ -161,8 +166,9 @@ class _BulkDeleteCommand extends HistoryCommand {
     if (deletable.isEmpty) return;
 
     final dataSource = await _getDataSource();
-    await GalleryTrashService(restoreIndex: dataSource.batchRestoreDeleted)
-        .delete(deletable, markDeleted: dataSource.batchMarkAsDeleted);
+    await GalleryTrashService(
+      restoreIndex: dataSource.batchRestoreDeleted,
+    ).delete(deletable, markDeleted: dataSource.batchMarkAsDeleted);
 
     // 与首次删除一致：内存列表即时移除（redo 后图同样立即消失）
     try {
@@ -181,8 +187,9 @@ class _BulkDeleteCommand extends HistoryCommand {
   Future<void> undo() async {
     // 撤销：出池 + DB 恢复 is_deleted=0（文件仍在盘上，refresh 后回列表）
     final dataSource = await _getDataSource();
-    await GalleryTrashService(restoreIndex: dataSource.batchRestoreDeleted)
-        .undoDelete(_imagePaths);
+    await GalleryTrashService(
+      restoreIndex: dataSource.batchRestoreDeleted,
+    ).undoDelete(_imagePaths);
     // 解除防复活屏，refresh 后恢复的图才能回到列表
     try {
       await _ref
@@ -429,13 +436,12 @@ BulkOperationService bulkOperationService(Ref ref) {
 @Riverpod(keepAlive: true)
 class BulkOperationNotifier extends _$BulkOperationNotifier {
   late final BulkOperationService _service;
-  late final UndoRedoHistory _history;
+  final UndoRedoHistory _history = UndoRedoHistory(maxSize: 50);
   ({Completer<void> done, void Function() cancel})? _metadataEdit;
 
   @override
   BulkOperationState build() {
     _service = ref.read(bulkOperationServiceProvider);
-    _history = UndoRedoHistory(maxSize: 50);
 
     return const BulkOperationState();
   }
@@ -448,6 +454,28 @@ class BulkOperationNotifier extends _$BulkOperationNotifier {
       throw StateError('GalleryDataSource not found');
     }
     return dataSource;
+  }
+
+  bool canUndoEdit(GalleryStackEdit command) =>
+      !state.isOperationInProgress &&
+      identical(_history.history.lastOrNull, command);
+
+  bool get undoStackEdit => _history.history.lastOrNull is GalleryStackEdit;
+  bool get redoStackEdit => _history.redoStack.lastOrNull is GalleryStackEdit;
+
+  Future<void> editStack(GalleryStackEdit command) async {
+    if (state.isOperationInProgress) throw StateError('Gallery busy');
+    // Never borrow the previous job's type, result or undo action.
+    state = const BulkOperationState(isOperationInProgress: true);
+    try {
+      await command.execute();
+      await _history.push(command);
+    } finally {
+      state = BulkOperationState(
+        canUndo: _history.canUndo,
+        canRedo: _history.canRedo,
+      );
+    }
   }
 
   /// Bulk delete images

@@ -224,6 +224,79 @@ void main() {
     });
 
     test(
+      'launch cleanup and page entry share one operation and planning replays all votes',
+      () async {
+        final store = await container.read(styleBookStoreProvider.future);
+        final previous = StyleLibrary('restored', seed: 32700001);
+        previous.add(
+          StyleBlock('1', 'Ink', true, [
+            for (var i = 0; i < 20; i++) 'artist$i',
+          ]),
+        );
+        final old = StyleBook([previous], previous);
+        StyleProposal propose(StyleLibrary lib) => StylePlanner.propose(
+          lib.blocks,
+          lib.history.map((f) => f.signal).toList(),
+          lib.mode,
+          lib.randomState,
+          librarySeed: lib.seed,
+        );
+        for (var i = 0; i < 12; i++) {
+          previous.present(
+            propose(previous),
+            old.scene,
+            StyleImage.memory(_validImageBytes(width: 8, height: 8)),
+            i,
+            'test',
+          );
+          if (i.isEven) {
+            previous.rate(
+              previous.current!,
+              i % 4 == 0 ? StyleVote.like : StyleVote.down,
+            );
+          }
+        }
+        final next = propose(previous);
+        final expected = old.scene.request(next.signal).prompt;
+        final withoutMemory = StylePlanner.propose(
+          previous.blocks,
+          [],
+          previous.mode,
+          previous.randomState,
+          librarySeed: previous.seed,
+        );
+        expect(expected, isNot(old.scene.request(withoutMemory.signal).prompt));
+        await StyleBookStore(store.directory).save(old);
+        final starting = store.beginSession();
+        final session = await openLab();
+        await starting;
+        final lib = session.book!.active;
+        expect(lib.history, isEmpty);
+        expect(lib.current, isNull);
+        expect(lib.favoritesOnly, isFalse);
+        expect(lib.liked, hasLength(3));
+        expect(lib.learningHistory, hasLength(12));
+        expect(capturedRequests, isEmpty);
+        expect(await session.generate((_, _) async => true), isNull);
+        expect(capturedRequests.single.prompt, expected);
+        next.signal.shown = previous.clock + 1;
+        expect(lib.current!.signal.toJson(), next.signal.toJson());
+        expect(lib.cursor, next.randomState);
+        await session.flush();
+        await store.beginSession();
+        await session.load();
+        expect(session.book!.active, same(lib));
+        expect((await store.load('test')).active.history, hasLength(1));
+        final second = StyleBookStore(store.directory);
+        await second.beginSession();
+        final reopened = (await second.load('test')).active;
+        expect(reopened.history, isEmpty);
+        expect(reopened.learningHistory, hasLength(13));
+        expect(reopened.liked, hasLength(3));
+      },
+    );
+
+    test(
       'weighted trial survives request preparation, cancellation and reopening',
       () async {
         final session = await openLab();

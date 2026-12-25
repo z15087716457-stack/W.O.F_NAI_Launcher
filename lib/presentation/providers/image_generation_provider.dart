@@ -66,6 +66,8 @@ export 'generation/retry_policy_notifier.dart';
 
 part 'image_generation_provider.g.dart';
 
+typedef CreatorFrame = ({GeneratedImage image, ImageParams params});
+
 class GenerationRetryRequest {
   const GenerationRetryRequest({
     required this.params,
@@ -789,6 +791,33 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     return _withPostBillingRefresh(() => _generateForExplore(params));
   }
 
+  /// Hand the exact bytes and resolved parameters to the session. A failed
+  /// disk write must be retryable without another generation request.
+  Future<CreatorFrame?> generateCreatorFrame(ImageParams snapshot) async {
+    if (_style) throw StateError('Main canvas required');
+    CreatorFrame? frame;
+    await _withPostBillingRefresh(
+      () => _generateForExplore(
+        snapshot.copyWith(seed: -1, nSamples: 1),
+        onCreatorFrame: (result) => frame = result,
+      ),
+    );
+    return frame;
+  }
+
+  Future<bool> saveCreatorFrame(CreatorFrame frame) async {
+    final path = state.findImageById(frame.image.id)?.filePath;
+    if (path != null && path.isNotEmpty && await File(path).exists()) {
+      return true;
+    }
+    final saved = await _saveImagesToGallery(
+      [frame.image],
+      frame.params,
+      saveImages: true,
+    );
+    return saved.single.filePath?.isNotEmpty == true;
+  }
+
   /// Independent style drafts own their characters, presets and references.
   /// Return the resolved snapshot so subsequent draws can reuse encoded vibes.
   Future<ExploreGenerationResult?> generateStyleSnapshot(
@@ -826,6 +855,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   Future<ExploreGenerationResult?> _generateForExplore(
     ImageParams params, {
     void Function(ImageParams)? onPrepared,
+    void Function(CreatorFrame)? onCreatorFrame,
   }) async {
     // 与 _generate 共用同一在途门禁：探索生成同样不得顶替
     // 当前 run 或把冷却计数花在注定被丢弃的调用上。
@@ -863,7 +893,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     final preparedParams = await _prepareGenerationParams(
       params.copyWith(nSamples: 1),
       generationRunId,
-      preserveSnapshot: onPrepared != null,
+      preserveSnapshot: onPrepared != null || onCreatorFrame != null,
     );
     if (preparedParams == null || _shouldAbortGenerationRun(generationRunId)) {
       return null;
@@ -877,6 +907,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       1,
       generationRunId,
       onPrepared: onPrepared,
+      onCreatorFrame: onCreatorFrame,
     );
     if (failure != null && failure.stopsRun) throw failure;
     stopwatch.stop();
@@ -1877,6 +1908,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     int total,
     int generationRunId, {
     void Function(ImageParams)? onPrepared,
+    void Function(CreatorFrame)? onCreatorFrame,
   }) async {
     if (_shouldAbortGenerationRun(generationRunId)) return null;
     try {
@@ -1910,7 +1942,11 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         clearStreamPreview: true,
       );
       _retainSharePreparationCacheForCurrentHistory();
-      await _autoSaveIfEnabled(generatedList, actualParams);
+      if (onCreatorFrame != null) {
+        onCreatorFrame((image: generatedList.single, params: actualParams));
+      } else {
+        await _autoSaveIfEnabled(generatedList, actualParams);
+      }
       _preloadMetadataInBackground(generatedList);
       return null;
     } catch (error) {

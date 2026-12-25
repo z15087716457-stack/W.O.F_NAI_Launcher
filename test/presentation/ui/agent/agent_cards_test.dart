@@ -281,7 +281,7 @@ void main() {
     expect(find.textContaining('查看图片 ·'), findsNothing);
   });
 
-  testWidgets('查询步骤下面一排标签：点一下复制，太多时折叠', (t) async {
+  testWidgets('标签结果卡：点一下复制，太多时折叠', (t) async {
     final copied = <String>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -330,6 +330,271 @@ void main() {
     await t.pump();
     expect(find.byKey(const Key('agent-tag-q-tag19')), findsOneWidget);
   });
+
+  testWidgets('共现结果独立于过程折叠，保留输入、相关度和单步明细', (t) async {
+    await t.runAsync(loadStudioCaptureFonts);
+    await pumpAgent(
+      t,
+      width: 320,
+      data: _view([
+        AgentStepsBlock([
+          for (var i = 0; i < 3; i++)
+            AgentStep(
+              id: 'read$i',
+              tool: 'studio_context',
+              status: AgentStepStatus.done,
+            ),
+          const AgentStep(
+            id: 'r',
+            tool: 'tag_related',
+            status: AgentStepStatus.done,
+            subject: 'rain · umbrella',
+            lookup: AgentLookup(total: 1),
+            arguments: '{"tags":["rain","umbrella"]}',
+            tags: [
+              AgentTagHit(
+                tag: 'raincoat',
+                count: 321,
+                translation: '雨衣',
+                score: .234,
+                support: 2,
+                sources: ['rain', 'umbrella'],
+              ),
+            ],
+          ),
+        ]),
+        const AgentTextBlock('完成'),
+      ]),
+    );
+    final fold = find.byKey(const Key('agent-fold-0'));
+    final hit = find.byKey(const Key('agent-tag-r-raincoat'));
+    expect(fold, findsOneWidget);
+    expect(hit, findsOneWidget);
+    expect(find.text('rain · umbrella', findRichText: true), findsOneWidget);
+    expect(find.text('tag_related', findRichText: true), findsNothing);
+    await t.tap(fold);
+    await t.pump();
+    expect(find.byKey(const Key('agent-step-read0')), findsOneWidget);
+    expect(hit, findsOneWidget);
+    await t.tap(fold);
+    await t.pump();
+    await t.tap(find.byKey(const Key('agent-lookup-toggle-r')));
+    await t.pump();
+    expect(hit, findsNothing);
+    await t.tap(find.byKey(const Key('agent-lookup-toggle-r')));
+    await t.pump();
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(t.getCenter(hit));
+    await t.pump(const Duration(milliseconds: 700));
+    await t.pump(const Duration(milliseconds: 200));
+    expect(
+      find.textContaining('关联分 0.234', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('来自 2 个输入标签', findRichText: true),
+      findsOneWidget,
+    );
+    await mouse.removePointer();
+    await t.tap(find.byKey(const Key('agent-lookup-details-r')));
+    await t.pump();
+    expect(find.text('{"tags":["rain","umbrella"]}'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('普通步骤出错时显示原因，取消单独标识', (t) async {
+    await t.runAsync(loadStudioCaptureFonts);
+    await pumpAgent(
+      t,
+      width: 320,
+      data: _view([
+        const AgentStepsBlock([
+          AgentStep(
+            id: 'err',
+            tool: 'prompt_update',
+            status: AgentStepStatus.failed,
+            failureCode: 'version_conflict',
+            result: 'technical details',
+          ),
+          AgentStep(
+            id: 'cancelled',
+            tool: 'generation_run',
+            status: AgentStepStatus.failed,
+            failureCode: 'cancelled',
+          ),
+        ]),
+      ]),
+    );
+    expect(
+      find.textContaining('请求与当前状态冲突', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.text('已取消'), findsOneWidget);
+    expect(find.text('technical details'), findsNothing);
+    await t.tap(find.byKey(const Key('agent-step-err')));
+    await t.pump();
+    expect(find.text('technical details'), findsOneWidget);
+  });
+
+  testWidgets('批量查词合并去重、按查询交错预览，逐步展开，保留失败明细', (t) async {
+    await t.runAsync(loadStudioCaptureFonts);
+    await pumpAgent(
+      t,
+      width: 340,
+      height: 1100,
+      data: _view([
+        AgentStepsBlock([
+          for (var i = 0; i < 34; i++)
+            AgentStep(
+              id: 'bulk$i',
+              tool: 'tag_query',
+              status: AgentStepStatus.done,
+              subject: 'term$i',
+              arguments: 'input$i',
+              lookup: const AgentLookup(total: 2),
+              tags: [
+                AgentTagHit(tag: 'term$i'),
+                const AgentTagHit(tag: 'shared'),
+              ],
+            ),
+          const AgentStep(
+            id: 'bad',
+            tool: 'tag_query',
+            status: AgentStepStatus.failed,
+            subject: 'bad',
+            lookup: AgentLookup(issue: AgentLookupIssue.invalid),
+            result: 'validation',
+          ),
+        ]),
+      ]),
+    );
+    expect(find.byKey(const Key('agent-lookup-bulk0')), findsOneWidget);
+    expect(find.byKey(const Key('agent-lookup-bulk1')), findsNothing);
+    expect(find.text('35 项'), findsOneWidget);
+    expect(find.text('term5'), findsOneWidget);
+    expect(find.text('term6'), findsNothing);
+    expect(
+      find.textContaining('查询参数有误 · bad', findRichText: true),
+      findsOneWidget,
+    );
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.byKey(const Key('agent-tags-more-bulk0')));
+      await t.pump();
+    }
+    expect(find.text('term33'), findsOneWidget);
+    expect(find.text('shared'), findsOneWidget);
+    await t.tap(find.byKey(const Key('agent-tags-less-bulk0')));
+    await t.pump();
+    expect(find.text('term33'), findsNothing);
+    await t.tap(find.byKey(const Key('agent-lookup-details-bulk0')));
+    await t.pump();
+    expect(find.byKey(const Key('agent-step-bad')), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('无共现、词库未识别、未保存和无效请求分开说明', (t) async {
+    await t.runAsync(loadStudioCaptureFonts);
+    for (final (lookup, text) in [
+      (const AgentLookup(total: 0), '没有找到关联标签'),
+      (
+        const AgentLookup(total: 0, missing: ['not_a_tag']),
+        '未识别的标签 · not_a_tag',
+      ),
+      (const AgentLookup(total: 42), '未保留结果预览'),
+      (const AgentLookup(issue: AgentLookupIssue.omitted), '未保留结果预览'),
+      (const AgentLookup(issue: AgentLookupIssue.relatedLimit), '50'),
+    ]) {
+      await pumpAgent(
+        t,
+        data: _view([
+          AgentStepsBlock([
+            AgentStep(
+              id: 'r',
+              tool: 'tag_related',
+              subject: 'input',
+              lookup: lookup,
+              status: lookup.issue == AgentLookupIssue.relatedLimit
+                  ? AgentStepStatus.failed
+                  : AgentStepStatus.done,
+            ),
+          ]),
+        ]),
+      );
+      expect(find.textContaining(text, findRichText: true), findsOneWidget);
+      expect(find.byKey(const Key('agent-step-tags-r')), findsNothing);
+    }
+  });
+
+  for (final locale in ['zh', 'en', 'zh_TW', 'ja', 'ko']) {
+    testWidgets('Wiki 摘要和语义分类在窄栏中可用 $locale', (t) async {
+      await t.runAsync(loadStudioCaptureFonts);
+      final summary = 'Rain falling across a street. ' * 8;
+      await pumpAgent(
+        t,
+        locale: locale,
+        width: 320,
+        height: 1120,
+        dark: locale != 'en',
+        data: _view([
+          AgentStepsBlock([
+            AgentStep(
+              id: 'wiki',
+              tool: 'wiki_query',
+              status: AgentStepStatus.done,
+              subject: 'rain',
+              lookup: const AgentLookup(total: 1, missing: ['unlisted']),
+              tags: [AgentTagHit(tag: 'rain', summary: summary)],
+            ),
+            AgentStep(
+              id: 'semantic',
+              tool: 'studio_search',
+              status: AgentStepStatus.done,
+              subject: 'rain on glass',
+              lookup: const AgentLookup(
+                source: 'tags',
+                total: 1,
+                issue: AgentLookupIssue.partial,
+              ),
+              tags: [AgentTagHit(tag: 'water_drop_' * 18, count: 12345678)],
+            ),
+            const AgentStep(
+              id: 'gallery',
+              tool: 'studio_search',
+              status: AgentStepStatus.done,
+              lookup: AgentLookup(
+                source: 'gallery',
+                total: 1,
+                documents: [(title: 'scene.png', summary: null)],
+              ),
+            ),
+            const AgentStep(
+              id: 'block',
+              tool: 'studio_search',
+              status: AgentStepStatus.done,
+              lookup: AgentLookup(
+                source: 'blocks',
+                total: 1,
+                documents: [(title: 'Rain', summary: 'Street after rain')],
+              ),
+            ),
+          ]),
+        ]),
+      );
+      expect(find.text('scene.png', findRichText: true), findsOneWidget);
+      expect(find.text('Street after rain'), findsOneWidget);
+      expect(find.byKey(const Key('agent-step-tags-semantic')), findsOneWidget);
+      expect(t.widget<Text>(find.text(summary)).maxLines, 2);
+      final toggle = find.byKey(const Key('agent-summary-wiki-0'));
+      await t.tap(toggle);
+      await t.pump();
+      expect(t.widget<Text>(find.text(summary)).maxLines, isNull);
+      await t.tap(toggle);
+      await t.pump();
+      expect(t.widget<Text>(find.text(summary)).maxLines, 2);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('设置改动卡：旧→新、撤销、去设置；设置页没有的项不给跳转', (t) async {
     final rec = await pumpAgent(

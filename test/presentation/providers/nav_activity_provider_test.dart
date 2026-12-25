@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/providers/bulk_operation_provider.dart';
+import 'package:nai_launcher/presentation/providers/gallery_stacks_provider.dart';
 import 'package:nai_launcher/presentation/providers/generation/cloud_upscale_provider.dart';
 import 'package:nai_launcher/presentation/providers/generation/local_upscale_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
@@ -26,6 +27,12 @@ class FakeNavCloudUpscale extends CloudUpscaleTask {
   @override
   CloudUpscaleState build() => const CloudUpscaleState();
   void emit(CloudUpscaleState value) => state = value;
+}
+
+class _PendingStackWrite extends Fake implements GalleryStackEdit {
+  final write = Completer<void>();
+  @override
+  Future<void> execute() => write.future;
 }
 
 class FakeNavBulk extends BulkOperationNotifier {
@@ -209,6 +216,73 @@ void main() {
       expect(container.read(navActivityProvider).tasks, isEmpty);
     },
   );
+
+  test(
+    'opening the rail during a stack write creates no unnamed job',
+    () async {
+      final bulk = container.read(bulkOperationNotifierProvider.notifier);
+      final edit = _PendingStackWrite();
+      final pending = bulk.editStack(edit);
+      expect(
+        container.read(bulkOperationNotifierProvider).isOperationInProgress,
+        isTrue,
+      );
+      expect(container.read(navActivityProvider).tasks, isEmpty);
+      container.invalidate(navActivityProvider);
+      expect(container.read(navActivityProvider).tasks, isEmpty);
+      await expectLater(bulk.editStack(_PendingStackWrite()), throwsStateError);
+      edit.write.complete();
+      await pending;
+      expect(container.read(navActivityProvider).tasks, isEmpty);
+      expect(bulk.canUndoEdit(edit), isTrue);
+    },
+  );
+
+  testWidgets('a previous task cannot claim or undo a new stack edit', (
+    tester,
+  ) async {
+    final bulk =
+        container.read(bulkOperationNotifierProvider.notifier) as FakeNavBulk;
+    final activity = container.read(navActivityProvider.notifier);
+    const job = BulkOperationState(
+      currentOperation: BulkOperationType.toggleFavorite,
+      isOperationInProgress: true,
+      totalItems: 3,
+    );
+    bulk.emit(job);
+    bulk.emit(
+      job.copyWith(
+        isOperationInProgress: false,
+        isCompleted: true,
+        canUndo: true,
+        currentProgress: 3,
+      ),
+    );
+    final id = container.read(navActivityProvider).tasks.single.id;
+    expect(activity.canUndoTask(id), isTrue);
+    // The history queue was created in setUp, outside the widget clock.
+    // Only the rail's expiry timer needs the simulated clock.
+    await tester.runAsync(() async {
+      final edit = _PendingStackWrite();
+      final pending = bulk.editStack(edit);
+      expect(
+        container.read(bulkOperationNotifierProvider).currentOperation,
+        isNull,
+      );
+      expect(container.read(navActivityProvider).tasks.single.id, id);
+      expect(activity.canUndoTask(id), isFalse);
+      edit.write.complete();
+      await pending;
+      expect(bulk.canUndoEdit(edit), isTrue);
+    });
+    expect(tester.takeException(), isNull);
+    expect(activity.canUndoTask(id), isFalse);
+    await activity.undoTask(id);
+    expect(bulk.undoCalls, 0);
+    expect(container.read(navActivityProvider).tasks.single.id, id);
+    await tester.pump(const Duration(seconds: 10));
+    expect(container.read(navActivityProvider).tasks, isEmpty);
+  });
 
   testWidgets('only the most recent finished bulk operation is undoable', (
     tester,

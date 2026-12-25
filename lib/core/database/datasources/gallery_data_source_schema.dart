@@ -33,6 +33,7 @@ mixin GalleryDataSourceSchema on EnhancedBaseDataSource {
       await _migratePositiveOnlySearchText(db);
       await _migrateBackfillModelColumn(db);
       await _createStatisticsRevision(db);
+      await GalleryStackIndex.initialize(db);
 
       AppLogger.i('Gallery tables initialized', 'GalleryDS');
     });

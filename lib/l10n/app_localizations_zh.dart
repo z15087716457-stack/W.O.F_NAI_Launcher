@@ -1005,7 +1005,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get styleLabHelpLead =>
-      '手动生成一张，遇到喜欢的点心，满意的作品按 S 保存到本地画廊。右侧历史按住缩略图可对照，轻点可查看配方或保存。';
+      '每次重启后，历史和画布从空白开始。未点喜欢的探索图会自动清理，偏好学习记录会保留。按 S 另存到图库的图片不受影响。按住缩略图可对比，点击可查看配方。';
 
   @override
   String get styleLabKeySpace => '空格';
@@ -6764,6 +6764,72 @@ class AppLocalizationsZh extends AppLocalizations {
   String localGallery_imageCountLabel(int count, String formatted) {
     return '$formatted 张';
   }
+
+  @override
+  String get galleryStackTitle => '图组';
+
+  @override
+  String get galleryStackExact => '精确归组';
+
+  @override
+  String get galleryStackRule => '仅种子不同的图片自动归组';
+
+  @override
+  String get galleryStackFlat => '平铺显示';
+
+  @override
+  String get galleryStackRebuild => '重新扫描全库';
+
+  @override
+  String get galleryStackPause => '暂停归组';
+
+  @override
+  String get galleryStackResume => '继续归组';
+
+  @override
+  String get galleryStackScanning => '正在归组';
+
+  @override
+  String get galleryStackEmpty => '还没有图组';
+
+  @override
+  String get galleryStackMerge => '合并为图组';
+
+  @override
+  String get galleryStackAdd => '加入图组';
+
+  @override
+  String get galleryStackDetach => '移出图组';
+
+  @override
+  String get galleryStackSplit => '解散图组';
+
+  @override
+  String get galleryStackRemoveMatches => '移出匹配的图片';
+
+  @override
+  String get galleryStackPin => '设为封面';
+
+  @override
+  String get galleryStackCover => '封面';
+
+  @override
+  String get galleryStackExpand => '展开图组';
+
+  @override
+  String get galleryStackCollapse => '收起图组';
+
+  @override
+  String get galleryStackCollapseAll => '全部收起';
+
+  @override
+  String get galleryStackPartial => '仅显示匹配项';
+
+  @override
+  String get galleryStackChanged => '图组已更新';
+
+  @override
+  String get galleryStackFailed => '图组更新失败，请重试';
 
   @override
   String get localGallery_selectGroup => '选择整组';
@@ -17424,6 +17490,82 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gen_paramsClose => '收起参数';
 
   @override
+  String get creatorTitle => '连续生成';
+
+  @override
+  String get creatorOne => '每次 1 张';
+
+  @override
+  String get creatorCount => '生成数量';
+
+  @override
+  String get creatorDelay => '生成间隔';
+
+  @override
+  String get creatorSpread => '随机浮动';
+
+  @override
+  String get creatorImageUnit => '张';
+
+  @override
+  String get creatorSeconds => '秒';
+
+  @override
+  String creatorWait(String range) {
+    return '每张完成后等待 $range 秒';
+  }
+
+  @override
+  String get creatorNoWait => '仅生成一张，无需等待';
+
+  @override
+  String get creatorInvalid => '随机浮动必须小于生成间隔';
+
+  @override
+  String get creatorStart => '开始连续生成';
+
+  @override
+  String get creatorHint => '使用随机种子，自动保存到画廊';
+
+  @override
+  String creatorProgress(int done, int total) {
+    return '已保存 $done / $total';
+  }
+
+  @override
+  String creatorNext(int time) {
+    return '$time 秒后';
+  }
+
+  @override
+  String get creatorPaused => '已暂停';
+
+  @override
+  String creatorFinished(int total) {
+    return '连续生成完成，共 $total 张';
+  }
+
+  @override
+  String get creatorCheckBilling => '余额或费用已变化或无法核实，请检查账户并重新开始。';
+
+  @override
+  String get creatorInterrupted => '本次生成中断，已暂停。';
+
+  @override
+  String get creatorSaveFailed => '图片已生成，请检查保存目录后重试保存。重试只保存原图，不会重新生成。';
+
+  @override
+  String get creatorRetrySave => '重试保存';
+
+  @override
+  String get creatorBaseOnly => '请先退出增强、重绘或超分工具。';
+
+  @override
+  String creatorBudget(int total) {
+    return '预计最多 $total Anlas';
+  }
+
+  @override
   String get gen_stop => '停止生成';
 
   @override
@@ -22681,6 +22823,74 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ag_tool_wiki_query => '查百科';
+
+  @override
+  String get ag_tool_tag_related => '查共现';
+
+  @override
+  String ag_lookupCount(int count) {
+    return '$count 项';
+  }
+
+  @override
+  String ag_lookupCalls(int count) {
+    return '$count 次查询';
+  }
+
+  @override
+  String get ag_lookupUnknown => '未识别的标签';
+
+  @override
+  String get ag_lookupNoRelated => '没有找到关联标签，试试更具体的词。';
+
+  @override
+  String get ag_lookupNoMatch => '未找到匹配项';
+
+  @override
+  String get ag_lookupOmitted => '未保留结果预览';
+
+  @override
+  String get ag_lookupTruncated => '仅保留部分预览';
+
+  @override
+  String get ag_lookupPartial => '仅搜索了部分内容';
+
+  @override
+  String get ag_lookupNoExamples => '示例图暂不可用';
+
+  @override
+  String get ag_lookupDisabled => '语义搜索未开启';
+
+  @override
+  String get ag_lookupNoIndex => '索引尚未建立';
+
+  @override
+  String get ag_lookupBusy => '索引正在加载或忙碌，请稍后重试。';
+
+  @override
+  String get ag_lookupInvalid => '查询参数有误';
+
+  @override
+  String get ag_relatedLimit => '共现查询最多返回 50 项，至少请求 1 项。';
+
+  @override
+  String get ag_lookupBlocked => '查询受限';
+
+  @override
+  String get ag_lookupFailed => '查询失败';
+
+  @override
+  String ag_relatedScore(String score) {
+    return '关联分 $score';
+  }
+
+  @override
+  String ag_relatedSupport(int count) {
+    return '来自 $count 个输入标签';
+  }
+
+  @override
+  String get ag_lookupSummary => '展开摘要';
 
   @override
   String get ag_tool_tag_query => '查标签';
@@ -27971,7 +28181,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get styleLabHelpLead =>
-      '手動生成一張，遇到喜歡的點心，滿意的作品按 S 儲存到本地畫廊。右側歷史按住縮圖可對照，輕點可檢視配方或儲存。';
+      '每次重啟後，歷史和畫布從空白開始。未點喜歡的探索圖會自動清理，偏好學習記錄會保留。按 S 另存到圖庫的圖片不受影響。按住縮圖可對比，點選可檢視配方。';
 
   @override
   String get styleLabKeySpace => '空格';
@@ -33730,6 +33940,72 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String localGallery_imageCountLabel(int count, String formatted) {
     return '$formatted 張';
   }
+
+  @override
+  String get galleryStackTitle => '圖組';
+
+  @override
+  String get galleryStackExact => '精確歸組';
+
+  @override
+  String get galleryStackRule => '僅種子不同的圖片自動歸組';
+
+  @override
+  String get galleryStackFlat => '平鋪顯示';
+
+  @override
+  String get galleryStackRebuild => '重新掃描全庫';
+
+  @override
+  String get galleryStackPause => '暫停歸組';
+
+  @override
+  String get galleryStackResume => '繼續歸組';
+
+  @override
+  String get galleryStackScanning => '正在歸組';
+
+  @override
+  String get galleryStackEmpty => '還沒有圖組';
+
+  @override
+  String get galleryStackMerge => '合併為圖組';
+
+  @override
+  String get galleryStackAdd => '加入圖組';
+
+  @override
+  String get galleryStackDetach => '移出圖組';
+
+  @override
+  String get galleryStackSplit => '解散圖組';
+
+  @override
+  String get galleryStackRemoveMatches => '移出匹配的圖片';
+
+  @override
+  String get galleryStackPin => '設為封面';
+
+  @override
+  String get galleryStackCover => '封面';
+
+  @override
+  String get galleryStackExpand => '展開圖組';
+
+  @override
+  String get galleryStackCollapse => '收起圖組';
+
+  @override
+  String get galleryStackCollapseAll => '全部收起';
+
+  @override
+  String get galleryStackPartial => '僅顯示匹配項';
+
+  @override
+  String get galleryStackChanged => '圖組已更新';
+
+  @override
+  String get galleryStackFailed => '圖組更新失敗，請重試';
 
   @override
   String get localGallery_selectGroup => '選擇整組';
@@ -44390,6 +44666,82 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get gen_paramsClose => '收起參數';
 
   @override
+  String get creatorTitle => '連續生成';
+
+  @override
+  String get creatorOne => '每次 1 張';
+
+  @override
+  String get creatorCount => '生成數量';
+
+  @override
+  String get creatorDelay => '生成間隔';
+
+  @override
+  String get creatorSpread => '隨機浮動';
+
+  @override
+  String get creatorImageUnit => '張';
+
+  @override
+  String get creatorSeconds => '秒';
+
+  @override
+  String creatorWait(String range) {
+    return '每張完成後等待 $range 秒';
+  }
+
+  @override
+  String get creatorNoWait => '僅生成一張，無需等待';
+
+  @override
+  String get creatorInvalid => '隨機浮動必須小於生成間隔';
+
+  @override
+  String get creatorStart => '開始連續生成';
+
+  @override
+  String get creatorHint => '使用隨機種子，自動儲存到畫廊';
+
+  @override
+  String creatorProgress(int done, int total) {
+    return '已儲存 $done / $total';
+  }
+
+  @override
+  String creatorNext(int time) {
+    return '$time 秒後';
+  }
+
+  @override
+  String get creatorPaused => '已暫停';
+
+  @override
+  String creatorFinished(int total) {
+    return '連續生成完成，共 $total 張';
+  }
+
+  @override
+  String get creatorCheckBilling => '餘額或費用已變化或無法核實，請檢查帳戶並重新開始。';
+
+  @override
+  String get creatorInterrupted => '本次生成中斷，已暫停。';
+
+  @override
+  String get creatorSaveFailed => '圖片已生成，請檢查儲存目錄後重試儲存。重試只儲存原圖，不會重新生成。';
+
+  @override
+  String get creatorRetrySave => '重試儲存';
+
+  @override
+  String get creatorBaseOnly => '請先退出增強、重繪或超分工具。';
+
+  @override
+  String creatorBudget(int total) {
+    return '預計最多 $total Anlas';
+  }
+
+  @override
   String get gen_stop => '停止生成';
 
   @override
@@ -49647,6 +49999,74 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get ag_tool_wiki_query => '查百科';
+
+  @override
+  String get ag_tool_tag_related => '查共現';
+
+  @override
+  String ag_lookupCount(int count) {
+    return '$count 項';
+  }
+
+  @override
+  String ag_lookupCalls(int count) {
+    return '$count 次查詢';
+  }
+
+  @override
+  String get ag_lookupUnknown => '未識別的標籤';
+
+  @override
+  String get ag_lookupNoRelated => '沒有找到關聯標籤，試試更具體的詞。';
+
+  @override
+  String get ag_lookupNoMatch => '未找到匹配項';
+
+  @override
+  String get ag_lookupOmitted => '未保留結果預覽';
+
+  @override
+  String get ag_lookupTruncated => '僅保留部分預覽';
+
+  @override
+  String get ag_lookupPartial => '僅搜尋了部分內容';
+
+  @override
+  String get ag_lookupNoExamples => '示例圖暫不可用';
+
+  @override
+  String get ag_lookupDisabled => '語義搜尋未開啟';
+
+  @override
+  String get ag_lookupNoIndex => '索引尚未建立';
+
+  @override
+  String get ag_lookupBusy => '索引正在載入或忙碌，請稍後重試。';
+
+  @override
+  String get ag_lookupInvalid => '查詢參數有誤';
+
+  @override
+  String get ag_relatedLimit => '共現查詢最多返回 50 項，至少請求 1 項。';
+
+  @override
+  String get ag_lookupBlocked => '查詢受限';
+
+  @override
+  String get ag_lookupFailed => '查詢失敗';
+
+  @override
+  String ag_relatedScore(String score) {
+    return '關聯分 $score';
+  }
+
+  @override
+  String ag_relatedSupport(int count) {
+    return '來自 $count 個輸入標籤';
+  }
+
+  @override
+  String get ag_lookupSummary => '展開摘要';
 
   @override
   String get ag_tool_tag_query => '查標籤';

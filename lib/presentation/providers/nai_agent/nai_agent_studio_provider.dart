@@ -287,8 +287,9 @@ final naiAgentStudioFactoryProvider = Provider<NaiAgentStudioFactory>((ref) {
             'search_index_errors': searchIndexErrors,
           'search_hint': [
             'Use tag_query for known English names/aliases (contains=true for name fragments); '
-                'tag_related for complementary tags or variants with a few specific seeds. '
-                'Pass existing prompt tags in exclude. Stop when resolved.',
+                'optionally use tag_related for complementary tags or variants when exploring '
+                'visual details. Use a few specific seeds in tags, limit 1–50, and pass '
+                'existing prompt tags in exclude. Skip it when the idea is already clear.',
             if (searchStatus.containsValue('ready') ||
                 searchStatus.containsValue('partial'))
               'Use studio_search only in ready/partial sources: source=tags for descriptions, '

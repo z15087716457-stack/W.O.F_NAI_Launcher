@@ -248,6 +248,61 @@ test('gallery update/file/collection projections retain only native undo and car
   }
 });
 
+test('real CodeMode preserves co-occurrence results for the sidebar, not the model', async () => {
+  const f = await fixture(`
+    await tools.mcp__nai_studio__tag_related({tags:['rain','coat']});
+    text('done');
+  `, {session:{extraToolNames:['tag_related']},execute:async () => ({
+    content:[{type:'text',text:'private raw'}],
+    details:{source:'local_cooccurrence',unknown:['coat'],items:[
+      {tag:'umbrella',category:'general',post_count:12,translation:'雨伞',score:0.15,support:1,sources:['rain']},
+    ]},
+  })});
+  try {
+    await f.session.prompt('perform test');
+    const saved = (await readFile(f.session.sessionFile,'utf8')).trim().split('\n').map(JSON.parse);
+    const data = saved.find(entry=>entry.message?.role==='toolResult').message;
+    const [hit] = data.details.studio_results;
+    assert.equal(hit.tool_call_id,(data.nestedCalls?.calls ?? data.details.calls)[0].id);
+    assert.equal(hit.items[0].tag,'umbrella');
+    assert.equal(hit.items[0].score,0.15);
+    assert.deepEqual(hit.items[0].sources,['rain']);
+    assert.deepEqual(hit.unknown,['coat']);
+    assert.doesNotMatch(JSON.stringify(data.content),/umbrella|private raw/);
+  } finally { await f.close(); }
+});
+
+test('related and semantic previews retain ranking, coverage and counts without raw paths', () => {
+  const events = new Map();
+  createNaiInteractionExtension([]).factory({on:(k,f)=>events.set(k,f),registerTool(){}});
+  const project = events.get('tool_result');
+  const emit = (tool,id,native) => project({toolName:'mcp__nai_studio__'+tool,toolCallId:id,
+    parentToolCallId:'parent', input:{source:native.source}, details:{studioNative:native}});
+  emit('tag_related','related',{unknown:['unrecognized'],items:Array.from({length:40},(_,i)=>({
+    tag:'tag'+i,post_count:i,score:0.3,support:2,sources:['rain','coat'],ignored:'private',
+  }))});
+  emit('tag_related','empty',{unknown:['seed'],items:[]});
+  emit('studio_search','library',{source:'gallery',items:[{
+    image_id:'gallery:1',file_path:'C:\\private\\file.png',prompt:'private',
+  }]});
+  emit('studio_search','blocks',{source:'blocks',partial:true,items:[{
+    title:'sky',snippet:'晴'.repeat(250),body:'private',
+  }]});
+  emit('wiki_query','wiki',{pages:[{tag:'missing',found:false},{tag:'found',body:'water'}]});
+  const projected = project({toolName:'codemode',toolCallId:'parent'}).details.studio_results;
+  const [related,empty,library,blocks,wiki] = projected;
+  assert.equal(related.result_count,40);
+  assert.equal(related.items.length,24);
+  assert.deepEqual(related.items[0],{tag:'tag0',post_count:0,score:0.3,support:2,sources:['rain','coat']});
+  assert.deepEqual(empty.unknown,['seed']);
+  assert.equal(empty.result_count,0);
+  assert.equal(library.items[0].filename,'file.png');
+  assert.equal(blocks.items[0].snippet.length,200);
+  assert.equal(blocks.partial,true);
+  assert.equal(wiki.result_count,1);
+  assert.doesNotMatch(JSON.stringify(projected),/private/);
+});
+
 test('Studio projections cap serialized UTF-8 to 64 KiB, evict chips first and never split undo snapshots', () => {
   const handlers = new Map();
   createNaiInteractionExtension([]).factory({on:(name,handler)=>handlers.set(name,handler), registerTool:()=>{}});
@@ -257,6 +312,7 @@ test('Studio projections cap serialized UTF-8 to 64 KiB, evict chips first and n
     values:{font_family:'new'},version:'v'});
   for(let i=0;i<10;i++) emit('tag_query','tag'+i,{tags:Array.from({length:24},()=>({tag:'中'.repeat(1000),
     category:'general',post_count:1,definition:'释'.repeat(300)}))});
+  emit('tag_related','related',{items:[{tag:'rain',sources:['cloudy'],support:1}]});
   emit('wiki_query','failed',{ok:false,pages:[{tag:'never',body:'private'}]});
   const details=handlers.get('tool_result')({toolName:'codemode',toolCallId:'code',details:{calls:[]}}).details;
   assert.ok(Buffer.byteLength(JSON.stringify({studio_results:details.studio_results}),'utf8')<=64*1024);
@@ -264,6 +320,8 @@ test('Studio projections cap serialized UTF-8 to 64 KiB, evict chips first and n
   assert.deepEqual(details.studio_results.find(result=>result.tool_call_id==='failed'),
     {tool:'mcp__nai_studio__wiki_query',tool_call_id:'failed',ok:false});
   assert.ok(details.studio_results.flatMap(result=>result.tags??[]).length<240);
+  assert.equal(details.studio_results.find(result=>result.tool_call_id==='related').items[0].tag,'rain');
+  for(const row of details.studio_results.filter(r=>r.tags)) assert.equal(row.result_count,24);
   emit('settings_update','oversized',{ok:true,applied_fields:['font_family'],before:{font_family:'old'},
     values:{font_family:'中'.repeat(64000)},version:'v'});
   assert.equal(handlers.get('tool_result')({toolName:'codemode',toolCallId:'code',details:{}}),undefined);

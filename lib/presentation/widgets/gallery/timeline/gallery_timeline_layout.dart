@@ -33,6 +33,7 @@ class GalleryTimelineSection {
     required this.date,
     required this.headerTop,
     required this.bottom,
+    this.paths,
   });
 
   /// 起始条目索引（含）
@@ -50,7 +51,8 @@ class GalleryTimelineSection {
   /// 分组内容底部（内容坐标，不含分组间距）
   final double bottom;
 
-  int get count => end - start;
+  final List<String>? paths;
+  int get count => paths?.length ?? end - start;
   bool get hasHeader => date != null;
   bool contains(int index) => index >= start && index < end;
 }
@@ -71,6 +73,16 @@ class GalleryTimelineLayout {
   }) : _byTop = byTop,
        _maxTileHeight = maxTileHeight;
 
+  /// 子类构造（用于分段虚拟合成布局，避免全库拷贝与排序）。
+  GalleryTimelineLayout.protected({
+    required this.tiles,
+    required this.sections,
+    required this.width,
+    required this.extent,
+    required this.headerHeight,
+  }) : _byTop = Int32List(0),
+       _maxTileHeight = 0;
+
   static final empty = GalleryTimelineLayout._(
     tiles: const [],
     sections: const [],
@@ -90,6 +102,37 @@ class GalleryTimelineLayout {
   final double _maxTileHeight;
 
   bool get isEmpty => tiles.isEmpty;
+
+  /// Replace compound slots with their individual, windowable image tiles.
+  GalleryTimelineLayout withTiles(
+    List<Rect> images,
+    List<GalleryTimelineSection> dates,
+  ) {
+    final order = List.generate(images.length, (i) => i);
+    // When the rows already follow reading order, keep the linear pass.
+    var ordered = true;
+    for (var i = 1; i < images.length; i++) {
+      if (images[i].top < images[i - 1].top) {
+        ordered = false;
+        break;
+      }
+    }
+    if (!ordered) {
+      order.sort((a, b) {
+        final y = images[a].top.compareTo(images[b].top);
+        return y == 0 ? a.compareTo(b) : y;
+      });
+    }
+    return GalleryTimelineLayout._(
+      tiles: images,
+      sections: dates,
+      width: width,
+      extent: extent,
+      headerHeight: headerHeight,
+      byTop: Int32List.fromList(order),
+      maxTileHeight: images.fold<double>(0, (h, r) => math.max(h, r.height)),
+    );
+  }
 
   double? offsetToReveal(int index, double offset, double viewport) {
     if (index < 0 || index >= tiles.length) return null;
@@ -116,11 +159,43 @@ class GalleryTimelineLayout {
     }
     final result = <int>[];
     for (var i = low; i < _byTop.length; i++) {
-      final rect = tiles[_byTop[i]];
+      final index = _byTop[i];
+      final rect = tiles[index];
       if (rect.top >= bottom) break;
-      if (rect.bottom > top) result.add(_byTop[i]);
+      if (rect.bottom > top) result.add(index);
     }
     return result;
+  }
+
+  /// 与 [top, bottom) 相交且原索引位于 [minIndex, maxIndex) 的条目索引（按顶边升序）。
+  void collectIndicesInRange(
+    double top,
+    double bottom,
+    int minIndex,
+    int maxIndex,
+    int displayOffset,
+    List<int> out,
+  ) {
+    if (tiles.isEmpty || bottom <= top || minIndex >= maxIndex) return;
+    final from = top - _maxTileHeight;
+    var low = 0;
+    var high = _byTop.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (tiles[_byTop[mid]].top < from) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    for (var i = low; i < _byTop.length; i++) {
+      final index = _byTop[i];
+      final rect = tiles[index];
+      if (rect.top >= bottom) break;
+      if (index >= minIndex && index < maxIndex && rect.bottom > top) {
+        out.add(displayOffset + (index - minIndex));
+      }
+    }
   }
 
   /// 指定纵坐标所在分组（标题区也算该分组）；空布局返回 -1。
@@ -174,6 +249,196 @@ DateTime galleryGroupDate(DateTime time, GalleryGroupMode mode) =>
       _ => DateTime(time.year, time.month, time.day),
     };
 
+/// 找出与 [entries[start]] 属于同一日期分组的结束索引（不含）。
+///
+/// 在 Windows 上构造本地 [DateTime] 会触发昂贵的系统时区转换；
+/// 每个分组仅构造起止零点一次，循环内只比较 64 位整数时间戳。
+int _findGalleryGroupEnd(
+  List<GalleryTimelineEntry> entries,
+  int start,
+  GalleryGroupMode mode,
+  DateTime date,
+) {
+  final first = entries[start].modifiedAt;
+  final isUtc = first.isUtc;
+  final minDate = isUtc
+      ? (mode == GalleryGroupMode.month
+            ? DateTime.utc(date.year, date.month)
+            : DateTime.utc(date.year, date.month, date.day))
+      : date;
+  final nextDate = isUtc
+      ? (mode == GalleryGroupMode.month
+            ? DateTime.utc(date.year, date.month + 1)
+            : DateTime.utc(date.year, date.month, date.day + 1))
+      : (mode == GalleryGroupMode.month
+            ? DateTime(date.year, date.month + 1)
+            : DateTime(date.year, date.month, date.day + 1));
+  final minMs = minDate.millisecondsSinceEpoch;
+  final maxMs = nextDate.millisecondsSinceEpoch;
+  var end = start + 1;
+  while (end < entries.length) {
+    final t = entries[end].modifiedAt;
+    if (t.isUtc == isUtc) {
+      final ms = t.millisecondsSinceEpoch;
+      if (ms < minMs || ms >= maxMs) break;
+    } else if (galleryGroupDate(t, mode) != date) {
+      break;
+    }
+    end++;
+  }
+  return end;
+}
+
+/// 单分组排版结果，供整库排版与堆叠增量局部重排复用。
+({double bottom, double maxTileHeight, bool monotonic})
+layoutGalleryTimelineSection({
+  required int start,
+  required int end,
+  required double top,
+  required Float64List aspects,
+  required List<Rect> tiles,
+  required int tileIndexOffset,
+  required GalleryViewMode viewMode,
+  required double contentWidth,
+  required double tileSize,
+  required double gap,
+  required double leftPadding,
+  Map<int, int> spans = const {},
+  Map<int, double Function(double)> afterRow = const {},
+}) {
+  var maxTileHeight = 0.0;
+  var monotonic = true;
+
+  void place(int index, double left, double tileTop, double w, double h) {
+    tiles[index - tileIndexOffset] = Rect.fromLTWH(
+      leftPadding + left,
+      tileTop,
+      w,
+      h,
+    );
+    if (h > maxTileHeight) maxTileHeight = h;
+  }
+
+  double bottom;
+  switch (viewMode) {
+    case GalleryViewMode.justified:
+      final rows = computeJustifiedRows(
+        aspectRatios: Float64List.sublistView(aspects, start, end),
+        availableWidth: contentWidth,
+        targetHeight: tileSize,
+        spacing: gap,
+      );
+      var rowTop = top;
+      for (final row in rows) {
+        var x = 0.0;
+        for (var k = row.start; k < row.end; k++) {
+          final index = start + k;
+          // 满行最后一张吸收舍入误差，右缘与内容区精确对齐
+          final w = row.filled && k == row.end - 1
+              ? contentWidth - x
+              : row.height * aspects[index];
+          place(index, x, rowTop, w, row.height);
+          x += w + gap;
+        }
+        rowTop += row.height;
+        if (afterRow.isNotEmpty) {
+          for (var k = row.start; k < row.end; k++) {
+            rowTop = afterRow[start + k]?.call(rowTop) ?? rowTop;
+          }
+        }
+        rowTop += gap;
+      }
+      bottom = rowTop - gap;
+    case GalleryViewMode.grid:
+      final columns = math.max(
+        1,
+        ((contentWidth + gap) / (tileSize + gap)).floor(),
+      );
+      final cell = (contentWidth - gap * (columns - 1)) / columns;
+      var rowTop = top;
+      var column = 0;
+      var rowStart = start;
+      for (var i = start; i < end; i++) {
+        final span = spans[i] ?? 1;
+        place(
+          i,
+          column * (cell + gap),
+          rowTop,
+          span * (cell + gap) - gap,
+          cell,
+        );
+        column += span;
+        if (i + 1 == end || column + (spans[i + 1] ?? 1) > columns) {
+          rowTop += cell;
+          if (afterRow.isNotEmpty) {
+            for (var j = rowStart; j <= i; j++) {
+              rowTop = afterRow[j]?.call(rowTop) ?? rowTop;
+            }
+          }
+          rowStart = i + 1;
+          column = 0;
+          rowTop += gap;
+        }
+      }
+      bottom = rowTop - gap;
+    case GalleryViewMode.masonry:
+      monotonic = false;
+      final columns = math.max(
+        1,
+        ((contentWidth + gap) / (tileSize + gap)).floor(),
+      );
+      final columnWidth = (contentWidth - gap * (columns - 1)) / columns;
+      final heights = List<double>.filled(columns, top);
+      // Finish filling the cover's row before reserving the full-width
+      // panel. Otherwise opening the leftmost cover empties every other
+      // column even when the following cards fit above the panel.
+      final pending = <double Function(double)>[];
+      var coverTop = top;
+      void flushPanels() {
+        if (pending.isEmpty) return;
+        var panelBottom = heights.reduce(math.max) - gap;
+        for (final insert in pending) {
+          panelBottom = insert(panelBottom);
+        }
+        heights.fillRange(0, columns, panelBottom + gap);
+        pending.clear();
+      }
+      for (var i = start; i < end; i++) {
+        final span = spans[i] ?? 1;
+        var shortest = 0;
+        var y = double.infinity;
+        for (var c = 0; c <= columns - span; c++) {
+          var level = heights[c];
+          for (var j = 1; j < span; j++) {
+            level = math.max(level, heights[c + j]);
+          }
+          if (level < y) {
+            shortest = c;
+            y = level;
+          }
+        }
+        final w = span * (columnWidth + gap) - gap;
+        final h = w / aspects[i];
+        if (pending.isNotEmpty &&
+            y > coverTop &&
+            y + h + gap > heights.reduce(math.max)) {
+          flushPanels();
+          shortest = 0;
+          y = heights.first;
+        }
+        place(i, shortest * (columnWidth + gap), y, w, h);
+        heights.fillRange(shortest, shortest + span, y + h + gap);
+        if (afterRow[i] case final insert?) {
+          pending.add(insert);
+          coverTop = y;
+        }
+      }
+      flushPanels();
+      bottom = heights.reduce(math.max) - gap;
+  }
+  return (bottom: bottom, maxTileHeight: maxTileHeight, monotonic: monotonic);
+}
+
 /// 计算整个数据集的排版。
 ///
 /// - justified：每个分组独立做等高行断行（[computeJustifiedRows]），
@@ -193,6 +458,9 @@ GalleryTimelineLayout computeGalleryTimelineLayout({
   double sectionSpacing = 12,
   double topPadding = 4,
   double bottomPadding = 32,
+  Map<int, double> combinedAspects = const {},
+  Map<int, int> spans = const {},
+  Map<int, double Function(double)> afterRow = const {},
 }) {
   final contentWidth = width - leftPadding - rightPadding;
   if (entries.isEmpty || contentWidth <= 0) return GalleryTimelineLayout.empty;
@@ -207,80 +475,7 @@ GalleryTimelineLayout computeGalleryTimelineLayout({
   final aspects = Float64List(entries.length);
   for (var i = 0; i < entries.length; i++) {
     final ratio = entries[i].aspectRatio ?? 1.0;
-    aspects[i] = ratio.clamp(0.2, 5.0).toDouble();
-  }
-
-  void place(int index, double left, double top, double w, double h) {
-    tiles[index] = Rect.fromLTWH(leftPadding + left, top, w, h);
-    if (h > maxTileHeight) maxTileHeight = h;
-  }
-
-  /// 排一个分组，返回分组内容底部
-  double layoutSection(int start, int end, double top) {
-    switch (viewMode) {
-      case GalleryViewMode.justified:
-        final rows = computeJustifiedRows(
-          aspectRatios: Float64List.sublistView(aspects, start, end),
-          availableWidth: contentWidth,
-          targetHeight: tileSize,
-          spacing: gap,
-        );
-        var rowTop = top;
-        for (final row in rows) {
-          var x = 0.0;
-          for (var k = row.start; k < row.end; k++) {
-            final index = start + k;
-            // 满行最后一张吸收舍入误差，右缘与内容区精确对齐
-            final w = row.filled && k == row.end - 1
-                ? contentWidth - x
-                : row.height * aspects[index];
-            place(index, x, rowTop, w, row.height);
-            x += w + gap;
-          }
-          rowTop += row.height + gap;
-        }
-        return rowTop - gap;
-      case GalleryViewMode.grid:
-        final columns = math.max(
-          1,
-          ((contentWidth + gap) / (tileSize + gap)).floor(),
-        );
-        final cell = (contentWidth - gap * (columns - 1)) / columns;
-        var bottom = top;
-        for (var i = start; i < end; i++) {
-          final local = i - start;
-          final row = local ~/ columns;
-          final column = local % columns;
-          final cellTop = top + row * (cell + gap);
-          place(i, column * (cell + gap), cellTop, cell, cell);
-          bottom = cellTop + cell;
-        }
-        return bottom;
-      case GalleryViewMode.masonry:
-        monotonic = false;
-        final columns = math.max(
-          1,
-          ((contentWidth + gap) / (tileSize + gap)).floor(),
-        );
-        final columnWidth = (contentWidth - gap * (columns - 1)) / columns;
-        final heights = List<double>.filled(columns, top);
-        for (var i = start; i < end; i++) {
-          var shortest = 0;
-          for (var c = 1; c < columns; c++) {
-            if (heights[c] < heights[shortest]) shortest = c;
-          }
-          final h = columnWidth / aspects[i];
-          place(
-            i,
-            shortest * (columnWidth + gap),
-            heights[shortest],
-            columnWidth,
-            h,
-          );
-          heights[shortest] += h + gap;
-        }
-        return heights.reduce(math.max) - gap;
-    }
+    aspects[i] = combinedAspects[i] ?? ratio.clamp(0.2, 5.0).toDouble();
   }
 
   var start = 0;
@@ -289,25 +484,39 @@ GalleryTimelineLayout computeGalleryTimelineLayout({
     DateTime? date;
     if (grouped) {
       date = galleryGroupDate(entries[start].modifiedAt, groupMode);
-      end = start + 1;
-      while (end < entries.length &&
-          galleryGroupDate(entries[end].modifiedAt, groupMode) == date) {
-        end++;
-      }
+      end = _findGalleryGroupEnd(entries, start, groupMode, date);
     }
     final headerTop = y;
     final contentTop = grouped ? y + headerHeight : y;
-    final bottom = layoutSection(start, end, contentTop);
+    final result = layoutGalleryTimelineSection(
+      start: start,
+      end: end,
+      top: contentTop,
+      aspects: aspects,
+      tiles: tiles,
+      tileIndexOffset: 0,
+      viewMode: viewMode,
+      contentWidth: contentWidth,
+      tileSize: tileSize,
+      gap: gap,
+      leftPadding: leftPadding,
+      spans: spans,
+      afterRow: afterRow,
+    );
+    if (result.maxTileHeight > maxTileHeight) {
+      maxTileHeight = result.maxTileHeight;
+    }
+    if (!result.monotonic) monotonic = false;
     sections.add(
       GalleryTimelineSection(
         start: start,
         end: end,
         date: date,
         headerTop: headerTop,
-        bottom: bottom,
+        bottom: result.bottom,
       ),
     );
-    y = bottom + sectionSpacing;
+    y = result.bottom + sectionSpacing;
     start = end;
   }
 

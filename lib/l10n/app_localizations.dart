@@ -2062,7 +2062,7 @@ abstract class AppLocalizations {
   /// No description provided for @styleLabHelpLead.
   ///
   /// In en, this message translates to:
-  /// **'Generate one image at a time, like what you enjoy, and press S to save to your gallery. Hold any thumbnail on the right to compare, or click to inspect and save.'**
+  /// **'History and the canvas start empty after each restart. Unliked exploration images are removed, while preference learning and copies saved to the gallery with S are kept. Hold a thumbnail to compare or click to view the recipe.'**
   String get styleLabHelpLead;
 
   /// No description provided for @styleLabKeySpace.
@@ -13271,6 +13271,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{{formatted} image} other{{formatted} images}}'**
   String localGallery_imageCountLabel(int count, String formatted);
+
+  /// No description provided for @galleryStackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stacks'**
+  String get galleryStackTitle;
+
+  /// No description provided for @galleryStackExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack matching images'**
+  String get galleryStackExact;
+
+  /// No description provided for @galleryStackRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Group images with identical settings except seed'**
+  String get galleryStackRule;
+
+  /// No description provided for @galleryStackFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Show individual images'**
+  String get galleryStackFlat;
+
+  /// No description provided for @galleryStackRebuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan library'**
+  String get galleryStackRebuild;
+
+  /// No description provided for @galleryStackPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause grouping'**
+  String get galleryStackPause;
+
+  /// No description provided for @galleryStackResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume grouping'**
+  String get galleryStackResume;
+
+  /// No description provided for @galleryStackScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Grouping'**
+  String get galleryStackScanning;
+
+  /// No description provided for @galleryStackEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No stacks yet'**
+  String get galleryStackEmpty;
+
+  /// No description provided for @galleryStackMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Create stack'**
+  String get galleryStackMerge;
+
+  /// No description provided for @galleryStackAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to stack'**
+  String get galleryStackAdd;
+
+  /// No description provided for @galleryStackDetach.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from stack'**
+  String get galleryStackDetach;
+
+  /// No description provided for @galleryStackSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstack'**
+  String get galleryStackSplit;
+
+  /// No description provided for @galleryStackRemoveMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove matching images'**
+  String get galleryStackRemoveMatches;
+
+  /// No description provided for @galleryStackPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as cover'**
+  String get galleryStackPin;
+
+  /// No description provided for @galleryStackCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get galleryStackCover;
+
+  /// No description provided for @galleryStackExpand.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand stack'**
+  String get galleryStackExpand;
+
+  /// No description provided for @galleryStackCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse stack'**
+  String get galleryStackCollapse;
+
+  /// No description provided for @galleryStackCollapseAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse all'**
+  String get galleryStackCollapseAll;
+
+  /// No description provided for @galleryStackPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches only'**
+  String get galleryStackPartial;
+
+  /// No description provided for @galleryStackChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack updated'**
+  String get galleryStackChanged;
+
+  /// No description provided for @galleryStackFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update stacks. Try again.'**
+  String get galleryStackFailed;
 
   /// No description provided for @localGallery_selectGroup.
   ///
@@ -32310,6 +32442,138 @@ abstract class AppLocalizations {
   /// **'Hide settings'**
   String get gen_paramsClose;
 
+  /// No description provided for @creatorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous generation'**
+  String get creatorTitle;
+
+  /// No description provided for @creatorOne.
+  ///
+  /// In en, this message translates to:
+  /// **'One at a time'**
+  String get creatorOne;
+
+  /// No description provided for @creatorCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get creatorCount;
+
+  /// No description provided for @creatorDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval'**
+  String get creatorDelay;
+
+  /// No description provided for @creatorSpread.
+  ///
+  /// In en, this message translates to:
+  /// **'Random variation'**
+  String get creatorSpread;
+
+  /// No description provided for @creatorImageUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'img'**
+  String get creatorImageUnit;
+
+  /// No description provided for @creatorSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'s'**
+  String get creatorSeconds;
+
+  /// No description provided for @creatorWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait {range} s after each image'**
+  String creatorWait(String range);
+
+  /// No description provided for @creatorNoWait.
+  ///
+  /// In en, this message translates to:
+  /// **'One image, no delay'**
+  String get creatorNoWait;
+
+  /// No description provided for @creatorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Variation must be less than the interval'**
+  String get creatorInvalid;
+
+  /// No description provided for @creatorStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start sequence'**
+  String get creatorStart;
+
+  /// No description provided for @creatorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Random seeds · Save to gallery'**
+  String get creatorHint;
+
+  /// No description provided for @creatorProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total} saved'**
+  String creatorProgress(int done, int total);
+
+  /// No description provided for @creatorNext.
+  ///
+  /// In en, this message translates to:
+  /// **'In {time} s'**
+  String creatorNext(int time);
+
+  /// No description provided for @creatorPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get creatorPaused;
+
+  /// No description provided for @creatorFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Sequence complete · {total} images'**
+  String creatorFinished(int total);
+
+  /// No description provided for @creatorCheckBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'The balance or price changed or could not be verified. Check your account and restart.'**
+  String get creatorCheckBilling;
+
+  /// No description provided for @creatorInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Generation interrupted. Sequence paused.'**
+  String get creatorInterrupted;
+
+  /// No description provided for @creatorSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Image generated. Check the folder and retry saving. This saves the same image without generating again.'**
+  String get creatorSaveFailed;
+
+  /// No description provided for @creatorRetrySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry save'**
+  String get creatorRetrySave;
+
+  /// No description provided for @creatorBaseOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Enhance, Inpaint or Upscale first.'**
+  String get creatorBaseOnly;
+
+  /// No description provided for @creatorBudget.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {total} Anlas (est.)'**
+  String creatorBudget(int total);
+
   /// No description provided for @gen_stop.
   ///
   /// In en, this message translates to:
@@ -41975,6 +42239,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search wiki'**
   String get ag_tool_wiki_query;
+
+  /// No description provided for @ag_tool_tag_related.
+  ///
+  /// In en, this message translates to:
+  /// **'Related tags'**
+  String get ag_tool_tag_related;
+
+  /// No description provided for @ag_lookupCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 result} other{{count} results}}'**
+  String ag_lookupCount(int count);
+
+  /// No description provided for @ag_lookupCalls.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 query} other{{count} queries}}'**
+  String ag_lookupCalls(int count);
+
+  /// No description provided for @ag_lookupUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecognized tags'**
+  String get ag_lookupUnknown;
+
+  /// No description provided for @ag_lookupNoRelated.
+  ///
+  /// In en, this message translates to:
+  /// **'No related tags. Try a more specific tag.'**
+  String get ag_lookupNoRelated;
+
+  /// No description provided for @ag_lookupNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches'**
+  String get ag_lookupNoMatch;
+
+  /// No description provided for @ag_lookupOmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview not saved'**
+  String get ag_lookupOmitted;
+
+  /// No description provided for @ag_lookupTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited preview'**
+  String get ag_lookupTruncated;
+
+  /// No description provided for @ag_lookupPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial results'**
+  String get ag_lookupPartial;
+
+  /// No description provided for @ag_lookupNoExamples.
+  ///
+  /// In en, this message translates to:
+  /// **'Examples unavailable'**
+  String get ag_lookupNoExamples;
+
+  /// No description provided for @ag_lookupDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Semantic search is off'**
+  String get ag_lookupDisabled;
+
+  /// No description provided for @ag_lookupNoIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Index not built'**
+  String get ag_lookupNoIndex;
+
+  /// No description provided for @ag_lookupBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Index loading or busy. Try again shortly.'**
+  String get ag_lookupBusy;
+
+  /// No description provided for @ag_lookupInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid query parameters'**
+  String get ag_lookupInvalid;
+
+  /// No description provided for @ag_relatedLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Request 1–50 related tags.'**
+  String get ag_relatedLimit;
+
+  /// No description provided for @ag_lookupBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Query blocked'**
+  String get ag_lookupBlocked;
+
+  /// No description provided for @ag_lookupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Lookup failed'**
+  String get ag_lookupFailed;
+
+  /// No description provided for @ag_relatedScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Association score {score}'**
+  String ag_relatedScore(String score);
+
+  /// No description provided for @ag_relatedSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{From 1 input tag} other{From {count} input tags}}'**
+  String ag_relatedSupport(int count);
+
+  /// No description provided for @ag_lookupSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Show summary'**
+  String get ag_lookupSummary;
 
   /// No description provided for @ag_tool_tag_query.
   ///

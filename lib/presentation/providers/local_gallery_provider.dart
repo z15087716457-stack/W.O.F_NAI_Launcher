@@ -37,6 +37,7 @@ import 'collection_provider.dart';
 import 'gallery_category_provider.dart';
 import 'gallery_recent_views_provider.dart';
 import 'gallery_trash_provider.dart';
+import 'gallery_stacks_provider.dart';
 import '../../data/services/gallery/gallery_recent_views_store.dart';
 import 'package:path/path.dart' as p;
 
@@ -145,7 +146,7 @@ class GalleryTimeline {
   }
 }
 
-enum GalleryBrowseScope { library, recent, trash }
+enum GalleryBrowseScope { library, recent, trash, stacks }
 
 /// 本地画廊状态
 @freezed
@@ -296,6 +297,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
   LocalGalleryService? _service;
   int _filterRequestSerial = 0;
   int _timelineSerial = 0;
+  LocalGalleryServiceImpl? _stackLibrary;
   RagCancellation? _ragCancellation;
   Timer? _ragRefresh;
   ({FilterCriteria criteria, RagGalleryMode mode, String image})?
@@ -370,6 +372,12 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
       (_, __) => refreshRag(),
     );
     ref.listen(galleryRagQueryProvider, (_, __) => refreshRag());
+    ref.listen(galleryStacksProvider.select((s) => s.book), (_, next) {
+      if (state.isInitialized &&
+          state.browseScope == GalleryBrowseScope.stacks) {
+        unawaited(_reloadTimeline(newDataset: false, contentChanged: false));
+      }
+    });
     ref.listen(
       ragControllerProvider.select((s) {
         final g = s.forSource(RagSource.gallery);
@@ -401,6 +409,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
     _semanticQuery = null;
     final service = _service;
     _service = null;
+    _stackLibrary = null;
     _filterRequestSerial++;
     _timelineSerial++;
     _clearRecordCache();
@@ -582,6 +591,13 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
     try {
       final service = await getService();
       final scope = state.browseScope;
+      final stacks = ref.read(galleryStacksProvider);
+      if (service is LocalGalleryServiceImpl &&
+          (contentChanged && !newDataset ||
+              !identical(service, _stackLibrary))) {
+        _stackLibrary = service;
+        stacks.refresh(library: service);
+      }
       var entries = scope == GalleryBrowseScope.trash
           ? List<GalleryTimelineEntry>.of(
               await ref.refresh(galleryTrashTimelineProvider.future),
@@ -635,6 +651,12 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
               (e) => !_recentlyDeletedKeys.contains(galleryFilePathKey(e.path)),
             )
             .toList(growable: false);
+      }
+      if (scope == GalleryBrowseScope.stacks) {
+        final groups = stacks.book.project(entries);
+        entries = entries
+            .where((e) => groups.containsKey(stacks.book.idFor(e.path)))
+            .toList();
       }
       final current = state.timeline;
       final options = ref.read(galleryRagQueryProvider);
@@ -1464,7 +1486,9 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
       _setState(
         state.copyWith(
           totalCount: service.totalCount,
-          filteredCount: state.timeline.semanticRanked
+          filteredCount:
+              state.timeline.semanticRanked ||
+                  state.browseScope != GalleryBrowseScope.library
               ? state.timeline.length
               : service.filteredCount,
         ),
@@ -1718,6 +1742,10 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
   }
 
   Future<List<String>> getFilteredImagePaths() async {
+    if (state.browseScope != GalleryBrowseScope.library ||
+        state.timeline.semanticRanked) {
+      return state.timeline.entries.map((e) => e.path).toList();
+    }
     try {
       final service = await getService();
       return await service.getFilteredImagePaths();

@@ -380,6 +380,9 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
   @override
   int get totalCount => _allFiles.length;
 
+  /// Unfiltered active sources. The database also retains detached folders.
+  Iterable<String> get trackedImagePaths => _allFiles.map((file) => file.path);
+
   @visibleForTesting
   List<File> get allFilesForTesting => List.unmodifiable(_allFiles);
 
@@ -568,24 +571,25 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     _sortFileListByCache(files);
   }
 
-  Future<void> _syncTrackedFile(File file) => _fileListLock.synchronized(() async {
-    if (!_isInitialized) return;
-    final inserted = _trackFileIfMissing(file);
-    // 与旧路径同口径补齐排序键（stat；尺寸排序时含 DB 面积补齐）
-    await _ensureFileStats(_allFiles);
-    if (_allFilesNeedsResort) {
-      _allFilesNeedsResort = false;
-      _sortFileListByCache(_allFiles);
-    } else if (inserted) {
-      _moveFileToSortedPosition(file);
-    }
-    _dedupeFileListInPlace(_allFiles);
-    if (_currentFilter.hasFilters) {
-      await applyFilter(_currentFilter);
-    } else {
-      _filteredFiles = _allFiles;
-    }
-  });
+  Future<void> _syncTrackedFile(File file) =>
+      _fileListLock.synchronized(() async {
+        if (!_isInitialized) return;
+        final inserted = _trackFileIfMissing(file);
+        // 与旧路径同口径补齐排序键（stat；尺寸排序时含 DB 面积补齐）
+        await _ensureFileStats(_allFiles);
+        if (_allFilesNeedsResort) {
+          _allFilesNeedsResort = false;
+          _sortFileListByCache(_allFiles);
+        } else if (inserted) {
+          _moveFileToSortedPosition(file);
+        }
+        _dedupeFileListInPlace(_allFiles);
+        if (_currentFilter.hasFilters) {
+          await applyFilter(_currentFilter);
+        } else {
+          _filteredFiles = _allFiles;
+        }
+      });
 
   // ============================================================
   // 初始化
@@ -1355,19 +1359,20 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
   }
 
   @override
-  Future<void> setSort(GallerySort sort) => _fileListLock.synchronized(() async {
-    if (_sort == sort) return;
+  Future<void> setSort(GallerySort sort) =>
+      _fileListLock.synchronized(() async {
+        if (_sort == sort) return;
 
-    _sort = sort;
-    _filterService.setSort(sort);
+        _sort = sort;
+        _filterService.setSort(sort);
 
-    await _sortFileList(_allFiles);
-    // 全量重排后列表与当前排序一致，无需再做收藏变更时的兜底重排
-    _allFilesNeedsResort = false;
-    if (_currentFilter.hasFilters) {
-      await _sortFileList(_filteredFiles);
-    }
-  });
+        await _sortFileList(_allFiles);
+        // 全量重排后列表与当前排序一致，无需再做收藏变更时的兜底重排
+        _allFilesNeedsResort = false;
+        if (_currentFilter.hasFilters) {
+          await _sortFileList(_filteredFiles);
+        }
+      });
 
   @override
   Future<void> clearFilters() async {
@@ -1713,10 +1718,7 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
         await _ensureFileStats(_allFiles);
       }
       final preparedStats =
-          <
-            String,
-            ({DateTime modified, DateTime created, int size, int area})
-          >{
+          <String, ({DateTime modified, DateTime created, int size, int area})>{
             for (final file in added)
               if (_fileStats[file.path] case final stat?) file.path: stat,
           };

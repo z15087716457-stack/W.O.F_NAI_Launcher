@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../providers/local_gallery_provider.dart';
 import '../../providers/selection_mode_provider.dart';
+import '../../providers/gallery_stacks_provider.dart';
+import 'gallery_stack_controls.dart';
 import '../common/studio_icons.dart';
 
 /// 多选时浮在内容底部中央的操作条（不替换顶栏，筛选与搜索保持可见）。
@@ -52,7 +54,11 @@ class GalleryFloatingBulkBar extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 860;
+        final compact = constraints.maxWidth < 1160;
+        final book = ref.watch(galleryStacksProvider.select((s) => s.book));
+        final stacks = ref.read(galleryStacksProvider);
+        final selected = selection.selectedIds;
+        final grouped = selected.where((p) => book.idFor(p) != null).toSet();
         Widget action(
           IconData icon,
           String label,
@@ -121,93 +127,117 @@ class GalleryFloatingBulkBar extends ConsumerWidget {
               height: 48,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      key: const Key('gallery-bulk-exit'),
-                      onPressed: notifier.exit,
-                      tooltip: l10n.common_exit,
-                      icon: const Icon(StudioIcons.galleryClose, size: 18),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 2, right: 8),
-                      child: Text(
-                        l10n.localGallery_selectedImages(
-                          NumberFormat.decimalPattern(locale).format(count),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        key: const Key('gallery-bulk-exit'),
+                        onPressed: notifier.exit,
+                        tooltip: l10n.common_exit,
+                        icon: const Icon(StudioIcons.galleryClose, size: 18),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 2, right: 8),
+                        child: Text(
+                          l10n.localGallery_selectedImages(
+                            NumberFormat.decimalPattern(locale).format(count),
+                          ),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
+                      ),
+                      TextButton(
+                        key: const Key('gallery-bulk-select-all'),
+                        onPressed: allSelected
+                            ? notifier.clearSelection
+                            : () => onSelectAllResults(),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 30),
+                          textStyle: theme.textTheme.bodySmall,
+                        ),
+                        child: Text(
+                          allSelected
+                              ? l10n.localGallery_deselectAllResults
+                              : l10n.localGallery_selectAllResults,
                         ),
                       ),
-                    ),
-                    TextButton(
-                      key: const Key('gallery-bulk-select-all'),
-                      onPressed: allSelected
-                          ? notifier.clearSelection
-                          : () => onSelectAllResults(),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        minimumSize: const Size(0, 30),
-                        textStyle: theme.textTheme.bodySmall,
-                      ),
-                      child: Text(
-                        allSelected
-                            ? l10n.localGallery_deselectAllResults
-                            : l10n.localGallery_selectAllResults,
-                      ),
-                    ),
-                    divider(),
-                    if (onRestore != null)
-                      action(
-                        StudioIcons.galleryUndo,
-                        l10n.localGallery_trashRestore,
-                        hasSelection ? onRestore : null,
-                      )
-                    else ...[
-                      action(
-                        StudioIcons.galleryMove,
-                        l10n.localGallery_moveSelected,
-                        hasSelection ? onMove : null,
-                      ),
-                      action(
-                        StudioIcons.galleryCopy,
-                        l10n.localGallery_copyTo,
-                        hasSelection ? onCopy : null,
-                      ),
-                      action(
-                        StudioIcons.galleryArchive,
-                        l10n.localGallery_packSelected,
-                        hasSelection ? onPack : null,
-                      ),
-                      action(
-                        StudioIcons.galleryEdit,
-                        l10n.localGallery_editMetadata,
-                        hasSelection ? onEditMetadata : null,
-                      ),
-                      action(
-                        StudioIcons.galleryCollection,
-                        l10n.localGallery_addToCollection,
-                        hasSelection ? onAddToCollection : null,
-                      ),
-                      if (onRemoveFromCollection != null)
+                      divider(),
+                      if (onRestore != null)
                         action(
-                          StudioIcons.galleryBookmarkRemove,
-                          l10n.localGallery_removeFromCollection,
-                          hasSelection ? onRemoveFromCollection : null,
+                          StudioIcons.galleryUndo,
+                          l10n.localGallery_trashRestore,
+                          hasSelection ? onRestore : null,
+                        )
+                      else ...[
+                        if (count >= 2)
+                          action(
+                            Icons.layers_outlined,
+                            l10n.galleryStackMerge,
+                            () => applyStackEdit(
+                              context,
+                              ref,
+                              stacks.merge(selected.toSet(), null),
+                            ),
+                            key: const Key('gallery-bulk-stack'),
+                          ),
+                        if (grouped.isNotEmpty)
+                          action(
+                            Icons.layers_clear_outlined,
+                            l10n.galleryStackDetach,
+                            () => applyStackEdit(
+                              context,
+                              ref,
+                              stacks.detach(grouped),
+                            ),
+                          ),
+                        action(
+                          StudioIcons.galleryMove,
+                          l10n.localGallery_moveSelected,
+                          hasSelection ? onMove : null,
                         ),
+                        action(
+                          StudioIcons.galleryCopy,
+                          l10n.localGallery_copyTo,
+                          hasSelection ? onCopy : null,
+                        ),
+                        action(
+                          StudioIcons.galleryArchive,
+                          l10n.localGallery_packSelected,
+                          hasSelection ? onPack : null,
+                        ),
+                        action(
+                          StudioIcons.galleryEdit,
+                          l10n.localGallery_editMetadata,
+                          hasSelection ? onEditMetadata : null,
+                        ),
+                        action(
+                          StudioIcons.galleryCollection,
+                          l10n.localGallery_addToCollection,
+                          hasSelection ? onAddToCollection : null,
+                        ),
+                        if (onRemoveFromCollection != null)
+                          action(
+                            StudioIcons.galleryBookmarkRemove,
+                            l10n.localGallery_removeFromCollection,
+                            hasSelection ? onRemoveFromCollection : null,
+                          ),
+                      ],
+                      divider(),
+                      action(
+                        StudioIcons.galleryTrash,
+                        onRestore == null
+                            ? l10n.common_delete
+                            : l10n.localGallery_deleteForever,
+                        hasSelection ? onDelete : null,
+                        danger: true,
+                        key: const Key('gallery-bulk-delete'),
+                      ),
                     ],
-                    divider(),
-                    action(
-                      StudioIcons.galleryTrash,
-                      onRestore == null
-                          ? l10n.common_delete
-                          : l10n.localGallery_deleteForever,
-                      hasSelection ? onDelete : null,
-                      danger: true,
-                      key: const Key('gallery-bulk-delete'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

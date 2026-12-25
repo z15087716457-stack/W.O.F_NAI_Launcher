@@ -80,7 +80,7 @@ class NavActivityNotifier extends Notifier<NavActivityState> {
     ref.listen(bulkOperationNotifierProvider, (previous, next) {
       _onTask(
         NavTaskSource.bulkOperation,
-        running: next.isOperationInProgress,
+        running: next.hasRunningTask,
         bulk: next,
       );
     });
@@ -101,7 +101,7 @@ class NavActivityNotifier extends Notifier<NavActivityState> {
             source: NavTaskSource.cloudUpscale,
             cloud: cloud,
           ),
-        if (bulk.isOperationInProgress)
+        if (bulk.hasRunningTask)
           NavBackgroundTask(
             id: _startTask(NavTaskSource.bulkOperation),
             source: NavTaskSource.bulkOperation,
@@ -235,24 +235,27 @@ class NavActivityNotifier extends Notifier<NavActivityState> {
       ref.read(localUpscaleTaskProvider).running &&
       !ref.read(localUpscaleTaskProvider).cancelling;
 
-  bool canUndoTask(String id) =>
-      _undoingTaskId == null &&
-      _undoneBulkTaskId != id &&
-      _latestBulkId == id &&
-      state.tasks.any(
-        (task) =>
-            task.id == id &&
-            task.finished &&
-            task.bulk?.isCompleted == true &&
-            task.bulk?.error == null &&
-            const {
-              BulkOperationType.delete,
-              BulkOperationType.metadataEdit,
-              BulkOperationType.toggleFavorite,
-            }.contains(task.bulk?.currentOperation),
-      ) &&
-      !ref.read(bulkOperationNotifierProvider).isOperationInProgress &&
-      ref.read(bulkOperationNotifierProvider).canUndo;
+  bool canUndoTask(String id) {
+    final bulk = ref.read(bulkOperationNotifierProvider);
+    return _undoingTaskId == null &&
+        _undoneBulkTaskId != id &&
+        _latestBulkId == id &&
+        state.tasks.any(
+          (task) =>
+              task.id == id &&
+              task.finished &&
+              task.bulk?.currentOperation == bulk.currentOperation &&
+              task.bulk?.isCompleted == true &&
+              task.bulk?.error == null &&
+              const {
+                BulkOperationType.delete,
+                BulkOperationType.metadataEdit,
+                BulkOperationType.toggleFavorite,
+              }.contains(task.bulk?.currentOperation),
+        ) &&
+        !bulk.isOperationInProgress &&
+        bulk.canUndo;
+  }
 
   void cancelTask(String id) {
     if (canCancelTask(id)) ref.read(localUpscaleTaskProvider.notifier).cancel();

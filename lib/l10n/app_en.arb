@@ -377,7 +377,7 @@
   "styleLabRefVibeHint": "Transfer visual style from reference images.",
   "styleLabRefSourceHint": "Generate from a base image with strength and noise.",
   "styleLabRefDropHint": "Drop PNG, JPG, or WebP onto any section.",
-  "styleLabHelpLead": "Generate one image at a time, like what you enjoy, and press S to save to your gallery. Hold any thumbnail on the right to compare, or click to inspect and save.",
+  "styleLabHelpLead": "History and the canvas start empty after each restart. Unliked exploration images are removed, while preference learning and copies saved to the gallery with S are kept. Hold a thumbnail to compare or click to view the recipe.",
   "styleLabKeySpace": "Space",
   "styleLabKeyBack": "Back or cancel",
   "styleLabBlockName": "Block name",
@@ -2612,6 +2612,28 @@
       }
     }
   },
+  "galleryStackTitle": "Stacks",
+  "galleryStackExact": "Stack matching images",
+  "galleryStackRule": "Group images with identical settings except seed",
+  "galleryStackFlat": "Show individual images",
+  "galleryStackRebuild": "Rescan library",
+  "galleryStackPause": "Pause grouping",
+  "galleryStackResume": "Resume grouping",
+  "galleryStackScanning": "Grouping",
+  "galleryStackEmpty": "No stacks yet",
+  "galleryStackMerge": "Create stack",
+  "galleryStackAdd": "Add to stack",
+  "galleryStackDetach": "Remove from stack",
+  "galleryStackSplit": "Unstack",
+  "galleryStackRemoveMatches": "Remove matching images",
+  "galleryStackPin": "Set as cover",
+  "galleryStackCover": "Cover",
+  "galleryStackExpand": "Expand stack",
+  "galleryStackCollapse": "Collapse stack",
+  "galleryStackCollapseAll": "Collapse all",
+  "galleryStackPartial": "Matches only",
+  "galleryStackChanged": "Stack updated",
+  "galleryStackFailed": "Could not update stacks. Try again.",
   "localGallery_selectGroup": "Select group",
   "localGallery_inspectorTitle": "Details",
   "localGallery_inspectorPosition": "{index} / {total}",
@@ -9055,6 +9077,66 @@
   "gen_paramsTitle": "Generation settings",
   "gen_paramsOpen": "Show all settings",
   "gen_paramsClose": "Hide settings",
+  "creatorTitle": "Continuous generation",
+  "creatorOne": "One at a time",
+  "creatorCount": "Images",
+  "creatorDelay": "Interval",
+  "creatorSpread": "Random variation",
+  "creatorImageUnit": "img",
+  "creatorSeconds": "s",
+  "creatorWait": "Wait {range} s after each image",
+  "@creatorWait": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creatorNoWait": "One image, no delay",
+  "creatorInvalid": "Variation must be less than the interval",
+  "creatorStart": "Start sequence",
+  "creatorHint": "Random seeds · Save to gallery",
+  "creatorProgress": "{done} / {total} saved",
+  "@creatorProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorNext": "In {time} s",
+  "@creatorNext": {
+    "placeholders": {
+      "time": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorPaused": "Paused",
+  "creatorFinished": "Sequence complete · {total} images",
+  "@creatorFinished": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorCheckBilling": "The balance or price changed or could not be verified. Check your account and restart.",
+  "creatorInterrupted": "Generation interrupted. Sequence paused.",
+  "creatorSaveFailed": "Image generated. Check the folder and retry saving. This saves the same image without generating again.",
+  "creatorRetrySave": "Retry save",
+  "creatorBaseOnly": "Close Enhance, Inpaint or Upscale first.",
+  "creatorBudget": "Up to {total} Anlas (est.)",
+  "@creatorBudget": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "gen_stop": "Stop",
   "gen_officialEstimate": "NovelAI est.",
   "gen_officialEstimateTip": "Estimated using NovelAI pricing. Your provider determines the actual charge.",
@@ -11873,6 +11955,54 @@
   "ag_tool_prompt_update": "Edit prompt",
   "ag_tool_snapshot": "Draft snapshot",
   "ag_tool_wiki_query": "Search wiki",
+  "ag_tool_tag_related": "Related tags",
+  "ag_lookupCount": "{count, plural, =1{1 result} other{{count} results}}",
+  "@ag_lookupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupCalls": "{count, plural, =1{1 query} other{{count} queries}}",
+  "@ag_lookupCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupUnknown": "Unrecognized tags",
+  "ag_lookupNoRelated": "No related tags. Try a more specific tag.",
+  "ag_lookupNoMatch": "No matches",
+  "ag_lookupOmitted": "Preview not saved",
+  "ag_lookupTruncated": "Limited preview",
+  "ag_lookupPartial": "Partial results",
+  "ag_lookupNoExamples": "Examples unavailable",
+  "ag_lookupDisabled": "Semantic search is off",
+  "ag_lookupNoIndex": "Index not built",
+  "ag_lookupBusy": "Index loading or busy. Try again shortly.",
+  "ag_lookupInvalid": "Invalid query parameters",
+  "ag_relatedLimit": "Request 1–50 related tags.",
+  "ag_lookupBlocked": "Query blocked",
+  "ag_lookupFailed": "Lookup failed",
+  "ag_relatedScore": "Association score {score}",
+  "@ag_relatedScore": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "ag_relatedSupport": "{count, plural, =1{From 1 input tag} other{From {count} input tags}}",
+  "@ag_relatedSupport": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupSummary": "Show summary",
   "ag_tool_tag_query": "Look up tags",
   "ag_tool_block_query": "Find blocks",
   "ag_tool_block_manage": "Edit blocks",

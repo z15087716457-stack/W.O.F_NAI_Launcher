@@ -325,7 +325,7 @@
   "styleLabRefVibeHint": "提取参考图的画风特征。",
   "styleLabRefSourceHint": "以原图为基础，调整变化强度与噪声。",
   "styleLabRefDropHint": "可将 PNG、JPG 或 WebP 拖到对应区域。",
-  "styleLabHelpLead": "手动生成一张，遇到喜欢的点心，满意的作品按 S 保存到本地画廊。右侧历史按住缩略图可对照，轻点可查看配方或保存。",
+  "styleLabHelpLead": "每次重启后，历史和画布从空白开始。未点喜欢的探索图会自动清理，偏好学习记录会保留。按 S 另存到图库的图片不受影响。按住缩略图可对比，点击可查看配方。",
   "styleLabKeySpace": "空格",
   "styleLabKeyBack": "返回或取消",
   "styleLabBlockName": "积木名称",
@@ -2620,6 +2620,28 @@
       }
     }
   },
+  "galleryStackTitle": "图组",
+  "galleryStackExact": "精确归组",
+  "galleryStackRule": "仅种子不同的图片自动归组",
+  "galleryStackFlat": "平铺显示",
+  "galleryStackRebuild": "重新扫描全库",
+  "galleryStackPause": "暂停归组",
+  "galleryStackResume": "继续归组",
+  "galleryStackScanning": "正在归组",
+  "galleryStackEmpty": "还没有图组",
+  "galleryStackMerge": "合并为图组",
+  "galleryStackAdd": "加入图组",
+  "galleryStackDetach": "移出图组",
+  "galleryStackSplit": "解散图组",
+  "galleryStackRemoveMatches": "移出匹配的图片",
+  "galleryStackPin": "设为封面",
+  "galleryStackCover": "封面",
+  "galleryStackExpand": "展开图组",
+  "galleryStackCollapse": "收起图组",
+  "galleryStackCollapseAll": "全部收起",
+  "galleryStackPartial": "仅显示匹配项",
+  "galleryStackChanged": "图组已更新",
+  "galleryStackFailed": "图组更新失败，请重试",
   "localGallery_selectGroup": "选择整组",
   "localGallery_inspectorTitle": "详情",
   "localGallery_inspectorPosition": "{index} / {total}",
@@ -9048,6 +9070,66 @@
   "gen_paramsTitle": "生成参数",
   "gen_paramsOpen": "展开全部参数",
   "gen_paramsClose": "收起参数",
+  "creatorTitle": "连续生成",
+  "creatorOne": "每次 1 张",
+  "creatorCount": "生成数量",
+  "creatorDelay": "生成间隔",
+  "creatorSpread": "随机浮动",
+  "creatorImageUnit": "张",
+  "creatorSeconds": "秒",
+  "creatorWait": "每张完成后等待 {range} 秒",
+  "@creatorWait": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creatorNoWait": "仅生成一张，无需等待",
+  "creatorInvalid": "随机浮动必须小于生成间隔",
+  "creatorStart": "开始连续生成",
+  "creatorHint": "使用随机种子，自动保存到画廊",
+  "creatorProgress": "已保存 {done} / {total}",
+  "@creatorProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorNext": "{time} 秒后",
+  "@creatorNext": {
+    "placeholders": {
+      "time": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorPaused": "已暂停",
+  "creatorFinished": "连续生成完成，共 {total} 张",
+  "@creatorFinished": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorCheckBilling": "余额或费用已变化或无法核实，请检查账户并重新开始。",
+  "creatorInterrupted": "本次生成中断，已暂停。",
+  "creatorSaveFailed": "图片已生成，请检查保存目录后重试保存。重试只保存原图，不会重新生成。",
+  "creatorRetrySave": "重试保存",
+  "creatorBaseOnly": "请先退出增强、重绘或超分工具。",
+  "creatorBudget": "预计最多 {total} Anlas",
+  "@creatorBudget": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "gen_stop": "停止生成",
   "gen_officialEstimate": "官网预估",
   "gen_officialEstimateTip": "费用按 NovelAI 官网规则估算，实际扣费以中转站为准。",
@@ -11864,6 +11946,54 @@
   "ag_tool_prompt_update": "改写提示词",
   "ag_tool_snapshot": "草稿快照",
   "ag_tool_wiki_query": "查百科",
+  "ag_tool_tag_related": "查共现",
+  "ag_lookupCount": "{count} 项",
+  "@ag_lookupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupCalls": "{count} 次查询",
+  "@ag_lookupCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupUnknown": "未识别的标签",
+  "ag_lookupNoRelated": "没有找到关联标签，试试更具体的词。",
+  "ag_lookupNoMatch": "未找到匹配项",
+  "ag_lookupOmitted": "未保留结果预览",
+  "ag_lookupTruncated": "仅保留部分预览",
+  "ag_lookupPartial": "仅搜索了部分内容",
+  "ag_lookupNoExamples": "示例图暂不可用",
+  "ag_lookupDisabled": "语义搜索未开启",
+  "ag_lookupNoIndex": "索引尚未建立",
+  "ag_lookupBusy": "索引正在加载或忙碌，请稍后重试。",
+  "ag_lookupInvalid": "查询参数有误",
+  "ag_relatedLimit": "共现查询最多返回 50 项，至少请求 1 项。",
+  "ag_lookupBlocked": "查询受限",
+  "ag_lookupFailed": "查询失败",
+  "ag_relatedScore": "关联分 {score}",
+  "@ag_relatedScore": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "ag_relatedSupport": "来自 {count} 个输入标签",
+  "@ag_relatedSupport": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupSummary": "展开摘要",
   "ag_tool_tag_query": "查标签",
   "ag_tool_block_query": "查积木",
   "ag_tool_block_manage": "整理积木",

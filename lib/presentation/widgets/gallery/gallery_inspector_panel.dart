@@ -20,6 +20,7 @@ import '../common/app_toast.dart';
 import '../common/studio_icons.dart';
 import '../common/image_detail/components/detail_prompt_section.dart';
 import 'local_image_context_menu.dart';
+import 'gallery_stack_controls.dart';
 import '../../ui/viewer/viewer_reuse_button.dart';
 
 /// 详情面板宽度
@@ -38,6 +39,7 @@ class GalleryInspectorPanel extends ConsumerStatefulWidget {
     required this.onClose,
     required this.onFavoriteMenu,
     this.onRestore,
+    this.onReveal,
   });
 
   /// 复用参数、发送、在文件夹中显示、删除等操作（由宿主执行确认与跳转）
@@ -50,6 +52,7 @@ class GalleryInspectorPanel extends ConsumerStatefulWidget {
   final void Function(String path) onOpenViewer;
   final VoidCallback onClose;
   final ValueChanged<String>? onRestore;
+  final ValueChanged<int>? onReveal;
   final void Function(LocalImageRecord record, Offset anchor) onFavoriteMenu;
 
   @override
@@ -301,6 +304,7 @@ class _GalleryInspectorPanelState extends ConsumerState<GalleryInspectorPanel> {
               height: (constraints.maxHeight * 0.4).clamp(150.0, 250.0),
               onOpen: () => widget.onOpenViewer(record.path),
             ),
+            StackInspector(path: record.path, onReveal: widget.onReveal),
             const SizedBox(height: 12),
             SelectableText(
               p.basename(record.path),

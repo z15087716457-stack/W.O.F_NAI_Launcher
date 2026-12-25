@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
+import '../../core/network/nai_api_endpoint_service.dart';
+import '../../data/models/image/image_params.dart';
+import '../ui/gen/creator_sequence_controller.dart';
 import '../../core/storage/generation_draft_backup.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +23,8 @@ import '../providers/krita/bridge_draft_snapshot.dart';
 import '../providers/krita/krita_bridge_notifier.dart';
 import '../providers/pill_workspace_provider.dart';
 import '../ui/gen/gen_contract.dart';
+
+part 'creator_sequence.dart';
 
 final generationPlatformProvider = Provider<GenerationPlatform>(
   (ref) => const GenerationPlatform(),
@@ -97,6 +102,7 @@ class GenerationBackend {
   Future<void> _queue = Future<void>.value();
   bool _writing = false;
   bool _launching = false;
+  _CreatorSession? _series;
   bool _disposed = false;
   int _intentRevision = 0;
   int _encodingRevision = 0;
@@ -187,7 +193,8 @@ class GenerationBackend {
     bool Function()? alive,
     void Function()? onStarted,
   }) async {
-    if (_launching ||
+    if (_series != null ||
+        _launching ||
         _styleBusy ||
         ref.read(generationEncodingReferencesProvider).isNotEmpty ||
         busy ||
@@ -247,7 +254,8 @@ class GenerationBackend {
     required Future<bool> Function(int cost) confirm,
     bool Function()? alive,
   }) async {
-    if (_launching ||
+    if (_series != null ||
+        _launching ||
         _styleBusy ||
         busy ||
         alive?.call() == false ||

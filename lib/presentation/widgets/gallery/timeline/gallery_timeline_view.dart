@@ -24,6 +24,10 @@ import '../../../providers/selection_mode_provider.dart';
 import '../draggable_image_card.dart';
 import '../gallery_state_views.dart';
 import '../local_image_card.dart';
+import '../../../providers/gallery_stacks_provider.dart';
+import '../gallery_stack_controls.dart';
+import 'gallery_stack_layout.dart';
+import 'gallery_stack_widgets.dart';
 import 'gallery_timeline_layout.dart';
 import 'gallery_timeline_header.dart';
 import 'gallery_timeline_scrubber.dart';
@@ -49,7 +53,9 @@ class GalleryTimelineController {
   void jumpToDate(DateTime date) => _state?._jumpToDate(date);
 
   /// 让指定条目完整可见
-  void reveal(int index) => _state?._reveal(index);
+  void reveal(int index) => _state?._revealSource(index);
+
+  void collapseFocusedStack() => _state?._collapseFocusedStack();
 }
 
 /// 连续画廊：整库一次排版、只构建可见附近的卡片，按天/月分组，
@@ -94,14 +100,124 @@ typedef _BrowsePosition = ({
   _BrowseQuery query,
 });
 
-class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
-  final ScrollController _scroll = ScrollController();
+class _AnchoredScrollController extends ScrollController {
+  double? _pendingPixels;
+
+  double? get pendingPixels => _pendingPixels;
+
+  void scheduleAnchor(double target) {
+    _pendingPixels = target;
+    if (hasClients) {
+      final pos = position;
+      if (pos is _AnchoredScrollPosition) {
+        pos.pendingPixels = target;
+      }
+    }
+  }
+
+  void clearPendingAnchor() {
+    _pendingPixels = null;
+    if (hasClients) {
+      final pos = position;
+      if (pos is _AnchoredScrollPosition) {
+        pos.pendingPixels = null;
+      }
+    }
+  }
+
+  double effectiveOffset(double maxExtent) {
+    final raw = _pendingPixels ?? (hasClients ? offset : 0.0);
+    return raw.clamp(0.0, math.max(0.0, maxExtent));
+  }
+
+  @override
+  ScrollPosition createScrollPosition(
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) => _AnchoredScrollPosition(
+    physics: physics,
+    context: context,
+    initialPixels: initialScrollOffset,
+    keepScrollOffset: keepScrollOffset,
+    oldPosition: oldPosition,
+    debugLabel: debugLabel,
+    onApplied: () => _pendingPixels = null,
+  );
+}
+
+class _AnchoredScrollPosition extends ScrollPositionWithSingleContext {
+  _AnchoredScrollPosition({
+    required super.physics,
+    required super.context,
+    super.initialPixels,
+    super.keepScrollOffset,
+    super.oldPosition,
+    super.debugLabel,
+    required this.onApplied,
+  });
+
+  final VoidCallback onApplied;
+  double? pendingPixels;
+  bool _isDisposed = false;
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
+  }
+
+  @override
+  bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
+    final target = pendingPixels;
+    var corrected = false;
+    if (target != null) {
+      pendingPixels = null;
+      onApplied();
+      final clamped = target.clamp(minScrollExtent, maxScrollExtent);
+      if (!hasPixels || (pixels - clamped).abs() > 0.01) {
+        correctPixels(clamped);
+        corrected = true;
+      }
+    }
+    final result = super.applyContentDimensions(
+      minScrollExtent,
+      maxScrollExtent,
+    );
+    if (corrected) {
+      scheduleMicrotask(() {
+        if (!_isDisposed && hasPixels) notifyListeners();
+      });
+    }
+    return result;
+  }
+}
+
+class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView>
+    with SingleTickerProviderStateMixin {
+  final _AnchoredScrollController _scroll = _AnchoredScrollController();
   final FocusNode _focusNode = FocusNode(debugLabel: 'gallery-timeline');
+  late final GalleryStacks _stacksNotifier;
+  late final AnimationController _drawerAnim;
 
   GalleryTimelineLayout _layout = GalleryTimelineLayout.empty;
   _LayoutKey? _layoutKey;
+  _BaseCacheKey? _baseCacheKey;
+  GalleryStackBase? _stackBase;
   int? _datasetId;
-  GalleryTimeline? _displayedTimeline;
+  GalleryStackLayout _display = GalleryStackLayout(
+    const [],
+    GalleryTimelineLayout.empty,
+  );
+  (GalleryStackBook, Set<String>, bool)? _stackKey;
+  Set<String> _effectiveOpen = const {};
+  bool Function(String id)? _registeredPredicate;
+
+  /// 单一活跃下侧抽屉的展开/收起高度过渡动画状态。
+  String? _animPanelId;
+  bool _animClosing = false;
+  double _animVisualHeight = 0;
+
   _BrowseKey? _browseKey;
   _BrowseQuery? _browseQuery;
   final _browsePositions = <_BrowseKey, _BrowsePosition>{};
@@ -112,10 +228,19 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
   double get _builtTop => _window.top;
   double get _builtBottom => _window.bottom;
   String? _lastPreloadKey;
+  bool _reducedMotion = false;
 
   @override
   void initState() {
     super.initState();
+    _stacksNotifier = ref.read(galleryStacksProvider);
+    _drawerAnim =
+        AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 180),
+          )
+          ..addListener(_onDrawerAnimTick)
+          ..addStatusListener(_onDrawerAnimStatus);
     widget.controller?._state = this;
     _scroll.addListener(_onScroll);
   }
@@ -131,6 +256,11 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
 
   @override
   void dispose() {
+    if (_registeredPredicate != null) {
+      _stacksNotifier.setPanelPredicate(null);
+      _registeredPredicate = null;
+    }
+    _drawerAnim.dispose();
     widget.controller?._state = null;
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
@@ -138,8 +268,136 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
     super.dispose();
   }
 
-  List<GalleryTimelineEntry> get _entries =>
-      ref.read(localGalleryNotifierProvider).timeline.entries;
+  Map<String, double>? _currentDrawerHeights() {
+    final id = _animPanelId;
+    if (id == null) return null;
+    if (!_animClosing && _drawerAnim.isCompleted) return null;
+    final t = Curves.easeOutCubic.transform(_drawerAnim.value);
+    return {id: _animVisualHeight * t};
+  }
+
+  void _resolveCurrentDisplay() {
+    final base = _stackBase;
+    if (base == null) return;
+    final renderOpen = _animClosing && _animPanelId != null
+        ? {..._effectiveOpen, _animPanelId!}
+        : _effectiveOpen;
+    _display = base.resolve(renderOpen, drawerHeights: _currentDrawerHeights());
+    _layout = _display.layout;
+  }
+
+  void _onDrawerAnimTick() {
+    if (!mounted || _stackBase == null || _animPanelId == null) return;
+    setState(_resolveCurrentDisplay);
+  }
+
+  void _onDrawerAnimStatus(AnimationStatus status) {
+    if (!mounted || _animPanelId == null) return;
+    if (status == AnimationStatus.completed && !_animClosing) {
+      _animPanelId = null;
+      _lastPreloadKey = null;
+      setState(_resolveCurrentDisplay);
+    } else if (status == AnimationStatus.dismissed && _animClosing) {
+      _animPanelId = null;
+      _animClosing = false;
+      _lastPreloadKey = null;
+      setState(_resolveCurrentDisplay);
+    }
+  }
+
+  void _stopDrawerAnim() {
+    _drawerAnim.stop();
+    _animPanelId = null;
+    _animClosing = false;
+    _animVisualHeight = 0;
+  }
+
+  void _syncPanelPredicate(GalleryStackBase base, bool enabled) {
+    if (!enabled || !base.hasStacks) {
+      if (_registeredPredicate != null) {
+        _stacksNotifier.setPanelPredicate(null);
+        _registeredPredicate = null;
+      }
+      return;
+    }
+    bool predicate(String id) {
+      final slot = base.slotByGroupId[id];
+      if (slot == null) return (_stacksNotifier.book.sizes[id] ?? 0) > 6;
+      return base.isPanel(base.slotStacks[slot]!);
+    }
+
+    _registeredPredicate = predicate;
+    _stacksNotifier.setPanelPredicate(predicate);
+  }
+
+  /// 仅保留最近打开的一个下侧大抽屉；行内小图组不受限制。
+  Set<String> _enforceSinglePanelSet(Set<String> open, GalleryStackBase base) {
+    if (open.length <= 1 || !base.hasStacks) return open;
+    String? latestPanel;
+    var panelCount = 0;
+    for (final id in open) {
+      final slot = base.slotByGroupId[id];
+      if (slot != null && base.isPanel(base.slotStacks[slot]!)) {
+        panelCount++;
+        latestPanel = id;
+      }
+    }
+    if (panelCount <= 1) return open;
+    return {
+      for (final id in open)
+        if (base.slotByGroupId[id] == null ||
+            !base.isPanel(base.slotStacks[base.slotByGroupId[id]!]!) ||
+            id == latestPanel)
+          id,
+    };
+  }
+
+  String? _panelIdIn(Set<String> open, GalleryStackBase base) {
+    if (!base.hasStacks) return null;
+    for (final id in open) {
+      final slot = base.slotByGroupId[id];
+      if (slot != null && base.isPanel(base.slotStacks[slot]!)) {
+        return id;
+      }
+    }
+    return null;
+  }
+
+  bool _canAnimatePanel(GalleryStackBase base, String panelId) {
+    if (_reducedMotion) return false;
+    if (base.viewMode == GalleryViewMode.masonry &&
+        base.sectionSlotCountFor(panelId) > 2000) {
+      return false;
+    }
+    return true;
+  }
+
+  void _scheduleAnchorFallback() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final pending = _scroll.pendingPixels;
+      if (pending != null) {
+        _scroll.clearPendingAnchor();
+        final target = pending.clamp(0.0, _scroll.position.maxScrollExtent);
+        if ((_scroll.offset - target).abs() > 0.5) {
+          _scroll.jumpTo(target);
+        }
+      }
+    });
+  }
+
+  List<GalleryTimelineEntry> get _entries => _display.entries;
+
+  int _index(String path) =>
+      _display.indexOf(path, ref.read(localGalleryNotifierProvider).timeline);
+  void _openViewer(int index) {
+    final path = _entries[index].path;
+    final raw = ref
+        .read(localGalleryNotifierProvider)
+        .timeline
+        .indexOfPath(path);
+    if (raw >= 0) widget.onOpenViewer(raw);
+  }
 
   // ============================================================
   // 滚动与可见窗口
@@ -187,6 +445,13 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
     _scroll.jumpTo(_scroll.position.maxScrollExtent);
   }
 
+  void _revealSource(int index) {
+    final timeline = ref.read(localGalleryNotifierProvider).timeline;
+    if (index >= 0 && index < timeline.length) {
+      _reveal(_index(timeline.entries[index].path));
+    }
+  }
+
   void _reveal(int index) {
     if (!_scroll.hasClients) return;
     final target = _layout.offsetToReveal(
@@ -194,8 +459,20 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
       _scroll.offset,
       _viewportHeight,
     );
-    if (target != null) {
-      _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent));
+    if (index < 0 || index >= _layout.tiles.length) return;
+    var next = target;
+    if (_display.frames.values.any(
+      (f) => !f.inline && index >= f.first && index <= f.last,
+    )) {
+      final top =
+          _layout.tiles[index].top -
+          _layout.headerHeight -
+          stackHeaderHeight -
+          6;
+      if (top < _scroll.offset) next = top;
+    }
+    if (next != null) {
+      _scroll.jumpTo(next.clamp(0.0, _scroll.position.maxScrollExtent));
     }
   }
 
@@ -221,17 +498,16 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
       final anchorPath =
           selection.lastSelectedId ??
           ref.read(localGalleryFocusNotifierProvider);
-      final timeline = ref.read(localGalleryNotifierProvider).timeline;
-      final anchor = anchorPath == null ? -1 : timeline.indexOfPath(anchorPath);
+      final anchor = anchorPath == null ? -1 : _index(anchorPath);
       if (anchor >= 0) {
         final from = math.min(anchor, index);
         final to = math.max(anchor, index);
         selectionNotifier.enter();
         selectionNotifier.selectAll([
-          for (var i = from; i <= to; i++) entries[i].path,
+          for (var i = from; i <= to; i++) ..._display.pathsAt(i),
         ]);
       } else {
-        selectionNotifier.enterAndSelect(path);
+        _toggleSelection(index);
       }
       focusNotifier.focus(path);
       return;
@@ -241,11 +517,12 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
       if (!selection.isActive) {
         selectionNotifier.enter();
       }
-      selectionNotifier.toggle(path);
-      focusNotifier.focus(path);
+      _toggleSelection(index);
       return;
     }
 
+    final cover = _display.covers[index];
+    if (cover != null) ref.read(galleryStacksProvider).toggle(cover.id);
     focusNotifier.focus(path);
     unawaited(
       ref.read(localGalleryNotifierProvider.notifier).recordViewed(path),
@@ -255,7 +532,18 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
   void _toggleSelection(int index) {
     final path = _entries[index].path;
     final notifier = ref.read(localGallerySelectionNotifierProvider.notifier);
-    if (ref.read(localGallerySelectionNotifierProvider).isActive) {
+    final group = _display.covers[index];
+    if (group != null) {
+      final chosen = ref
+          .read(localGallerySelectionNotifierProvider)
+          .selectedIds;
+      if (group.paths.every(chosen.contains)) {
+        notifier.deselectAll(group.paths);
+      } else {
+        notifier.enterAndSelect(path);
+        notifier.selectAll(group.paths);
+      }
+    } else if (ref.read(localGallerySelectionNotifierProvider).isActive) {
       notifier.toggle(path);
     } else {
       notifier.enterAndSelect(path);
@@ -265,9 +553,9 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
 
   void _toggleSection(GalleryTimelineSection section) {
     final entries = _entries;
-    final paths = [
-      for (var i = section.start; i < section.end; i++) entries[i].path,
-    ];
+    final paths =
+        section.paths ??
+        [for (var i = section.start; i < section.end; i++) entries[i].path];
     final selection = ref.read(localGallerySelectionNotifierProvider);
     final notifier = ref.read(localGallerySelectionNotifierProvider.notifier);
     final allSelected = paths.every(selection.selectedIds.contains);
@@ -282,15 +570,35 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
     }
   }
 
+  bool _collapseFocusedStack() {
+    final stacks = ref.read(galleryStacksProvider);
+    final expanded = stacks.open.where(_display.frames.containsKey);
+    if (expanded.isEmpty) return false;
+    final focused = ref.read(localGalleryFocusNotifierProvider);
+    final id = focused == null ? null : stacks.book.idFor(focused);
+    stacks.toggle(id != null && expanded.contains(id) ? id : expanded.last);
+    return true;
+  }
+
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    if (_animClosing &&
+        (key == LogicalKeyboardKey.arrowLeft ||
+            key == LogicalKeyboardKey.arrowRight ||
+            key == LogicalKeyboardKey.arrowUp ||
+            key == LogicalKeyboardKey.arrowDown)) {
+      // A closing drawer still paints its children, but they are no longer
+      // valid keyboard targets. Navigate on the collapsed layout immediately.
+      _stopDrawerAnim();
+      _lastPreloadKey = null;
+      setState(_resolveCurrentDisplay);
+    }
     final entries = _entries;
     final focused = ref.read(localGalleryFocusNotifierProvider);
-    final timeline = ref.read(localGalleryNotifierProvider).timeline;
-    final current = focused == null ? -1 : timeline.indexOfPath(focused);
+    final current = focused == null ? -1 : _index(focused);
 
     if (key == LogicalKeyboardKey.escape) {
       final selection = ref.read(localGallerySelectionNotifierProvider);
@@ -298,6 +606,7 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
         ref.read(localGallerySelectionNotifierProvider.notifier).exit();
         return KeyEventResult.handled;
       }
+      if (_collapseFocusedStack()) return KeyEventResult.handled;
       if (focused != null) {
         ref.read(localGalleryFocusNotifierProvider.notifier).clear();
         return KeyEventResult.handled;
@@ -308,7 +617,11 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
       if (current < 0) return KeyEventResult.ignored;
-      widget.onOpenViewer(current);
+      final raw = ref
+          .read(localGalleryNotifierProvider)
+          .timeline
+          .indexOfPath(focused!);
+      if (raw >= 0) widget.onOpenViewer(raw);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.delete) {
@@ -325,7 +638,7 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
       return KeyEventResult.handled;
     }
 
-    int? next;
+    int next;
     if (key == LogicalKeyboardKey.arrowRight) {
       next = current < 0 ? 0 : current + 1;
     } else if (key == LogicalKeyboardKey.arrowLeft) {
@@ -338,10 +651,17 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
               current,
               down: key == LogicalKeyboardKey.arrowDown,
             );
+    } else {
+      return KeyEventResult.ignored;
     }
-    if (next == null) return KeyEventResult.ignored;
     if (entries.isEmpty) return KeyEventResult.handled;
-    next = next.clamp(0, entries.length - 1);
+    // The drawer repeats its cover as a selectable member. Its header tile
+    // cannot own a second path-based focus stop (Left would loop forever).
+    final step = current >= 0 && next < current ? -1 : 1;
+    while (next >= 0 && next < entries.length && _isDrawerCover(next)) {
+      next += step;
+    }
+    if (next < 0 || next >= entries.length) return KeyEventResult.handled;
     ref
         .read(localGalleryFocusNotifierProvider.notifier)
         .focus(entries[next].path);
@@ -356,6 +676,13 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
     return KeyEventResult.handled;
   }
 
+  bool _isDrawerCover(int index) {
+    final group = _display.covers[index];
+    return group != null &&
+        _display.frames[group.id]?.inline == false &&
+        !(_animClosing && _animPanelId == group.id);
+  }
+
   /// 上下方向键：在上一行/下一行找水平中心最近的条目
   int _verticalNeighbor(int index, {required bool down}) {
     final rect = _layout.tiles[index];
@@ -367,7 +694,7 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
         var best = candidates.first;
         var bestDistance = double.infinity;
         for (final candidate in candidates) {
-          if (candidate == index) continue;
+          if (candidate == index || _isDrawerCover(candidate)) continue;
           final distance = (_layout.tiles[candidate].center.dx - probeX).abs();
           if (distance < bestDistance) {
             best = candidate;
@@ -385,7 +712,12 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
   // 构建
   // ============================================================
 
-  GalleryTimelineLayout _layoutFor(LocalGalleryState state, double width) {
+  GalleryTimelineLayout _layoutFor(
+    LocalGalleryState state,
+    double width,
+    (GalleryStackBook, Set<String>, bool) stacks,
+    Map<String, GalleryStack> groups,
+  ) {
     final key = _LayoutKey(
       timeline: state.timeline,
       width: width,
@@ -393,19 +725,237 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
       groupMode: state.effectiveGroupMode,
       tileSize: state.columnWidth,
     );
-    if (key != _layoutKey) {
-      _layoutKey = key;
-      _layout = computeGalleryTimelineLayout(
-        entries: state.timeline.entries,
-        viewMode: state.viewMode,
-        groupMode: state.effectiveGroupMode,
+    final timeAnchored =
+        state.isTimeSorted &&
+        !state.timeline.semanticRanked &&
+        state.browseScope != GalleryBrowseScope.recent;
+    final baseKey = _BaseCacheKey(
+      layout: key,
+      book: stacks.$1,
+      groups: groups,
+      enabled: stacks.$3,
+      timeAnchored: timeAnchored,
+    );
+    final baseChanged = baseKey != _baseCacheKey || _stackBase == null;
+    if (!baseChanged && _stackKey == stacks) {
+      return _layout;
+    }
+
+    final previous = _display;
+    final priorKey = _stackKey;
+    final sameDataset =
+        _layoutKey?.timeline.datasetId == state.timeline.datasetId;
+    final hadClients = _scroll.hasClients;
+    final oldOffset = hadClients
+        ? _scroll.effectiveOffset(
+            math.max(0.0, previous.layout.extent - _viewportHeight),
+          )
+        : 0.0;
+
+    if (baseChanged) {
+      _stopDrawerAnim();
+      _baseCacheKey = baseKey;
+      _stackBase = GalleryStackBase.build(
+        state: state,
         width: width,
-        tileSize: state.columnWidth,
-        gap: galleryTimelineGap,
-        leftPadding: galleryTimelineLeftPadding,
-        rightPadding: galleryTimelineRightPadding,
-        headerHeight: galleryTimelineHeaderHeight,
+        book: stacks.$1,
+        groups: stacks.$3 ? groups : const {},
       );
+      _syncPanelPredicate(_stackBase!, stacks.$3);
+    }
+
+    final base = _stackBase!;
+    final enforcedOpen = _enforceSinglePanelSet(stacks.$2, base);
+    if (enforcedOpen.length != stacks.$2.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _stacksNotifier.enforceSinglePanel();
+      });
+    }
+
+    final prevLogicalOpen = _effectiveOpen;
+    _layoutKey = key;
+    _stackKey = stacks;
+    _effectiveOpen = enforcedOpen;
+    _lastPreloadKey = null;
+
+    final stackToggleOnly =
+        !baseChanged && sameDataset && priorKey != null && priorKey != stacks;
+
+    if (stackToggleOnly && hadClients && base.hasStacks) {
+      final prevPanelId = _panelIdIn(prevLogicalOpen, base);
+      final nextPanelId = _panelIdIn(enforcedOpen, base);
+      final oldLayout = previous.layout;
+
+      double clampCoverScreenY(double rawScreenY, double tileHeight) =>
+          rawScreenY.clamp(
+            base.baseLayout.headerHeight + 4,
+            math.max(
+              base.baseLayout.headerHeight + 4,
+              _viewportHeight - tileHeight - 48,
+            ),
+          );
+
+      if (nextPanelId != null && nextPanelId != prevPanelId) {
+        // 打开新大抽屉（或互斥切换：自动关闭旧大抽屉 A，并平滑展开新大抽屉 B）
+        final resumingClosingSelf = _animClosing && _animPanelId == nextPanelId;
+        final resumeProgress = resumingClosingSelf ? _drawerAnim.value : 0.0;
+        _stopDrawerAnim();
+        final slotB = base.slotByGroupId[nextPanelId]!;
+        final groupB = base.slotStacks[slotB]!;
+        final existingFrameB = previous.frames[nextPanelId];
+        final oldBIdx =
+            existingFrameB != null &&
+                !existingFrameB.inline &&
+                existingFrameB.coverIndex >= 0
+            ? existingFrameB.coverIndex
+            : previous.indexOf(groupB.cover.path, state.timeline);
+        final oldScreenY = oldBIdx >= 0 && oldBIdx < oldLayout.tiles.length
+            ? oldLayout.tiles[oldBIdx].top - oldOffset
+            : null;
+        final metrics = base.panelMetrics(groupB);
+        if (_canAnimatePanel(base, nextPanelId) && resumeProgress < 0.99) {
+          // Setting a value notifies listeners synchronously inside layout.
+          // Prime the controller before binding it to a visible drawer.
+          _drawerAnim.value = resumeProgress.clamp(0.0, 0.99);
+          _animPanelId = nextPanelId;
+          _animClosing = false;
+          _animVisualHeight = math.min(
+            metrics.fullHeight,
+            math.max(_viewportHeight, 480.0),
+          );
+          _drawerAnim.duration = const Duration(milliseconds: 180);
+          _drawerAnim.forward();
+        }
+        _resolveCurrentDisplay();
+
+        final newFrameB = _display.frames[nextPanelId];
+        final to = newFrameB != null && newFrameB.coverIndex >= 0
+            ? newFrameB.coverIndex
+            : _display.indexOf(groupB.cover.path, state.timeline);
+        if (oldScreenY != null && to >= 0 && to < _layout.tiles.length) {
+          final targetY = clampCoverScreenY(
+            oldScreenY,
+            _layout.tiles[to].height,
+          );
+          final targetOffset = _layout.tiles[to].top - targetY;
+          if ((targetOffset - oldOffset).abs() > 0.5) {
+            _scroll.scheduleAnchor(targetOffset);
+            _scheduleAnchorFallback();
+          }
+        }
+        return _layout;
+      }
+
+      if (prevPanelId != null && nextPanelId == null) {
+        // 收起当前大抽屉
+        final oldFrameA = previous.frames[prevPanelId];
+        final oldCoverTop =
+            oldFrameA != null &&
+                oldFrameA.coverIndex >= 0 &&
+                oldFrameA.coverIndex < oldLayout.tiles.length
+            ? oldLayout.tiles[oldFrameA.coverIndex].top
+            : null;
+        final coverVisible =
+            oldCoverTop != null &&
+            oldCoverTop >= oldOffset + oldLayout.headerHeight - 80 &&
+            oldCoverTop < oldOffset + _viewportHeight;
+        if (oldFrameA != null &&
+            coverVisible &&
+            _canAnimatePanel(base, prevPanelId)) {
+          _stopDrawerAnim();
+          _drawerAnim.value = 1;
+          _animPanelId = prevPanelId;
+          _animClosing = true;
+          _animVisualHeight = math.min(
+            oldFrameA.bounds.height,
+            math.max(_viewportHeight, 480.0),
+          );
+          _drawerAnim.duration = const Duration(milliseconds: 150);
+          _drawerAnim.reverse();
+          _resolveCurrentDisplay();
+          return _layout;
+        }
+        _stopDrawerAnim();
+        _resolveCurrentDisplay();
+        if (oldFrameA != null && oldCoverTop != null) {
+          final to = _display.indexOf(
+            oldFrameA.group.cover.path,
+            state.timeline,
+          );
+          if (to >= 0 && to < _layout.tiles.length) {
+            final targetY = clampCoverScreenY(
+              oldCoverTop - oldOffset,
+              _layout.tiles[to].height,
+            );
+            final targetOffset = _layout.tiles[to].top - targetY;
+            if ((targetOffset - oldOffset).abs() > 0.5) {
+              _scroll.scheduleAnchor(targetOffset);
+              _scheduleAnchorFallback();
+            }
+          }
+        }
+        return _layout;
+      }
+    }
+
+    // 常规路径：行内展开/收起、切换平铺/归组、宽度/模式改变等
+    if (_animPanelId != null &&
+        !_animClosing &&
+        !enforcedOpen.contains(_animPanelId)) {
+      _stopDrawerAnim();
+    }
+    _resolveCurrentDisplay();
+
+    if (sameDataset &&
+        priorKey != null &&
+        priorKey != stacks &&
+        hadClients &&
+        !_layout.isEmpty) {
+      final old = previous.layout;
+      final removed = previous.frames.values
+          .where(
+            (f) =>
+                !_display.frames.containsKey(f.group.id) &&
+                f.bounds.bottom > oldOffset &&
+                f.bounds.top < oldOffset + _viewportHeight,
+          )
+          .firstOrNull;
+      final added = _display.frames.values
+          .where((f) => !previous.frames.containsKey(f.group.id))
+          .firstOrNull;
+      final path = removed?.group.cover.path ?? added?.group.cover.path;
+      final from = removed != null && !removed.inline && removed.coverIndex >= 0
+          ? removed.coverIndex
+          : path == null
+          ? old
+                .indicesIn(
+                  oldOffset + old.headerHeight,
+                  oldOffset + _viewportHeight,
+                )
+                .firstOrNull
+          : previous.indexOf(path, state.timeline);
+      if (from != null && from >= 0 && from < previous.entries.length) {
+        final to = added != null && !added.inline && added.coverIndex >= 0
+            ? added.coverIndex
+            : _display.indexOf(previous.entries[from].path, state.timeline);
+        if (to >= 0 && to < _layout.tiles.length) {
+          var y = old.tiles[from].top - oldOffset;
+          if (removed != null || added != null) {
+            y = y.clamp(
+              _layout.headerHeight + 4,
+              math.max(
+                _layout.headerHeight + 4,
+                _viewportHeight - _layout.tiles[to].height - 48,
+              ),
+            );
+          }
+          final target = _layout.tiles[to].top - y;
+          if ((target - oldOffset).abs() > 0.5) {
+            _scroll.scheduleAnchor(target);
+            _scheduleAnchorFallback();
+          }
+        }
+      }
     }
     return _layout;
   }
@@ -413,7 +963,6 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
   void _syncDataset(LocalGalleryState state) {
     final timeline = state.timeline;
     if (_datasetId == timeline.datasetId) {
-      _displayedTimeline = timeline;
       return;
     }
     final criteria = state.filterCriteria;
@@ -430,7 +979,7 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
           .indicesIn(offset + _layout.headerHeight, offset + _viewportHeight)
           .firstOrNull;
       _browsePositions[_browseKey!] = (
-        path: index == null ? null : _displayedTimeline!.entries[index].path,
+        path: index == null ? null : _entries[index].path,
         tileOffset: index == null ? 0 : offset - _layout.tiles[index].top,
         offset: offset,
         query: _browseQuery!,
@@ -439,7 +988,6 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
     final saved = _browseKey != key ? _browsePositions[key] : null;
     final isFirst = _datasetId == null;
     _datasetId = timeline.datasetId;
-    _displayedTimeline = timeline;
     _browseKey = key;
     _browseQuery = query;
     if (isFirst) return;
@@ -451,7 +999,7 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
       if (saved != null && saved.query == query) {
         final index = saved.path == null
             ? -1
-            : timeline.indexOfPath(saved.path!);
+            : _display.indexOf(saved.path!, timeline);
         offset = index < 0
             ? saved.offset
             : _layout.tiles[index].top + saved.tileOffset;
@@ -479,7 +1027,36 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
       ),
     );
     final galleryState = ref.read(localGalleryNotifierProvider);
+    _reducedMotion =
+        ref.watch(canvasReducedMotionNotifierProvider) ||
+        MediaQuery.disableAnimationsOf(context);
     _syncDataset(galleryState);
+    final stacks = ref.watch(
+      galleryStacksProvider.select((s) => (s.book, s.open, s.enabled)),
+    );
+    final groups = ref.watch(galleryVisibleStacksProvider);
+    // Opening from a badge or the inspector must acquire the same keyboard
+    // scope as tapping the picture itself. Background refreshes never do.
+    ref.listen(galleryStacksProvider.select((s) => s.open), (
+      previous,
+      current,
+    ) {
+      if (previous == null) return;
+      if (current.difference(previous).any(groups.containsKey)) {
+        _focusNode.requestFocus();
+      }
+      // Esc, the badge, the inspector and "collapse all" share this path.
+      // Do this synchronously so the very next key targets the visible photo.
+      final focused = ref.read(localGalleryFocusNotifierProvider);
+      final owner = ref.read(galleryStacksProvider);
+      if (focused == null || !owner.enabled) return;
+      final id = owner.book.idFor(focused);
+      if (id == null || !previous.contains(id) || current.contains(id)) return;
+      final cover = ref.read(galleryVisibleStacksProvider)[id]?.cover.path;
+      if (cover != null && cover != focused) {
+        ref.read(localGalleryFocusNotifierProvider.notifier).focus(cover);
+      }
+    });
 
     if (!state.isInitialized || (state.isLoading && state.timeline.isEmpty)) {
       return const GalleryLoadingView();
@@ -489,6 +1066,9 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
           ? state.criteria.searchQuery.trim().isNotEmpty
           : state.hasSessionFilters) {
         return GalleryNoResultsView(onClearFilters: widget.onClearFilters);
+      }
+      if (state.browseScope == GalleryBrowseScope.stacks) {
+        return Center(child: Text(context.l10n.galleryStackEmpty));
       }
       if (state.browseScope != GalleryBrowseScope.library) {
         return Center(
@@ -524,95 +1104,125 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final layout = _layoutFor(galleryState, constraints.maxWidth);
+        final layout = _layoutFor(
+          galleryState,
+          constraints.maxWidth,
+          stacks,
+          groups,
+        );
         final viewport = constraints.maxHeight;
         final extent = math.max(layout.extent, viewport);
-        final offset = (_scroll.hasClients ? _scroll.offset : 0.0).clamp(
-          0.0,
-          extent - viewport,
-        );
+        final maxScroll = math.max(0.0, extent - viewport);
+        final offset = _scroll.effectiveOffset(maxScroll);
+        double? readPendingOffset() =>
+            _scroll.pendingPixels?.clamp(0.0, maxScroll).toDouble();
         if (_viewportHeight != viewport ||
             _window.needsUpdate(offset, viewport)) {
           _viewportHeight = viewport;
           _resetWindow(offset);
         }
+        final closingId = _animClosing ? _animPanelId : null;
+        final entriesIdentity = (
+          state.timeline.datasetId,
+          stacks.$1,
+          stacks.$3,
+          _effectiveOpen,
+          closingId,
+        );
         return Focus(
           focusNode: _focusNode,
           onKeyEvent: _handleKey,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(
-                    context,
-                  ).copyWith(scrollbars: false),
-                  child: SingleChildScrollView(
-                    key: const Key('gallery-timeline-scroll'),
-                    controller: _scroll,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onTap: () {
-                        _focusNode.requestFocus();
-                        ref
-                            .read(localGalleryFocusNotifierProvider.notifier)
-                            .clear();
-                      },
-                      child: SizedBox(
-                        height: extent,
-                        width: constraints.maxWidth,
-                        child: _TimelineTiles(
-                          entries: galleryState.timeline.entries,
-                          layout: layout,
-                          builtTop: _builtTop,
-                          builtBottom: _builtBottom,
-                          scrollController: _scroll,
-                          viewportHeight: _viewportHeight,
-                          onTap: _handleTap,
-                          onDoubleTap: widget.onOpenViewer,
-                          onToggleSelection: _toggleSelection,
-                          onToggleSection: _toggleSection,
-                          onContextMenu: widget.onContextMenu,
-                          onUseImage: widget.onUseImage,
-                          onFavoriteMenu: widget.onFavoriteMenu,
-                          onWindowBuilt: _afterWindowBuilt,
+          child: GalleryStackDropRegion(
+            display: _display,
+            scroll: _scroll,
+            enabled: state.browseScope != GalleryBrowseScope.trash && stacks.$3,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(
+                      context,
+                    ).copyWith(scrollbars: false),
+                    child: SingleChildScrollView(
+                      key: const Key('gallery-timeline-scroll'),
+                      controller: _scroll,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: () {
+                          _focusNode.requestFocus();
+                          ref
+                              .read(localGalleryFocusNotifierProvider.notifier)
+                              .clear();
+                        },
+                        child: SizedBox(
+                          height: extent,
+                          width: constraints.maxWidth,
+                          child: _TimelineTiles(
+                            entries: _entries,
+                            display: _display,
+                            layout: layout,
+                            builtTop: _builtTop,
+                            builtBottom: _builtBottom,
+                            effectiveOffset: offset,
+                            closingDrawerId: closingId,
+                            isAnimating: _drawerAnim.isAnimating,
+                            viewportHeight: _viewportHeight,
+                            onTap: _handleTap,
+                            onDoubleTap: _openViewer,
+                            onToggleSelection: _toggleSelection,
+                            onToggleSection: _toggleSection,
+                            onContextMenu: widget.onContextMenu,
+                            onUseImage: widget.onUseImage,
+                            onFavoriteMenu: widget.onFavoriteMenu,
+                            onWindowBuilt: _afterWindowBuilt,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              if (layout.headerHeight > 0)
+                if (layout.headerHeight > 0)
+                  Positioned(
+                    left: 0,
+                    right: galleryTimelineRightPadding,
+                    top: 0,
+                    height: layout.headerHeight,
+                    child: _StickyHeader(
+                      layout: layout,
+                      scrollController: _scroll,
+                      pendingOffset: readPendingOffset,
+                      onToggleSection: _toggleSection,
+                    ),
+                  ),
+                if (_display.frames.isNotEmpty)
+                  StackStickyHeaders(
+                    display: _display,
+                    scroll: _scroll,
+                    pendingOffset: readPendingOffset,
+                  ),
                 Positioned(
-                  left: 0,
-                  right: galleryTimelineRightPadding,
                   top: 0,
-                  height: layout.headerHeight,
-                  child: _StickyHeader(
+                  right: 0,
+                  bottom: 0,
+                  width: galleryTimelineRightPadding,
+                  child: GalleryTimelineScrubber(
                     layout: layout,
+                    entries: _entries,
+                    entriesIdentity: entriesIdentity,
+                    pendingOffset: readPendingOffset,
+                    groupMode: state.groupMode,
                     scrollController: _scroll,
-                    onToggleSection: _toggleSection,
+                    thumbnail: (index) async {
+                      final path = _entries[index].path;
+                      final cache = ThumbnailCacheService.instance;
+                      await cache.init();
+                      final thumb = await cache.getOrGenerateThumbnail(path);
+                      return thumb == null ? null : FileImage(File(thumb));
+                    },
                   ),
                 ),
-              Positioned(
-                top: 0,
-                right: 0,
-                bottom: 0,
-                width: galleryTimelineRightPadding,
-                child: GalleryTimelineScrubber(
-                  layout: layout,
-                  entries: state.timeline.entries,
-                  groupMode: state.groupMode,
-                  scrollController: _scroll,
-                  thumbnail: (index) async {
-                    final path = state.timeline.entries[index].path;
-                    final cache = ThumbnailCacheService.instance;
-                    await cache.init();
-                    final thumb = await cache.getOrGenerateThumbnail(path);
-                    return thumb == null ? null : FileImage(File(thumb));
-                  },
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -627,6 +1237,8 @@ class _GalleryTimelineViewState extends ConsumerState<GalleryTimelineView> {
       for (final index in visibleIndices)
         if (index < entries.length) entries[index].path,
     ]);
+    // 抽屉高度过渡动画期间暂缓低优先级下一屏预取，动画落地后再补预热。
+    if (_drawerAnim.isAnimating) return;
 
     final quality = ref.read(localGalleryNotifierProvider).thumbnailQuality;
     final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
@@ -701,14 +1313,51 @@ class _LayoutKey {
   );
 }
 
+class _BaseCacheKey {
+  const _BaseCacheKey({
+    required this.layout,
+    required this.book,
+    required this.groups,
+    required this.enabled,
+    required this.timeAnchored,
+  });
+
+  final _LayoutKey layout;
+  final GalleryStackBook book;
+  final Map<String, GalleryStack> groups;
+  final bool enabled;
+  final bool timeAnchored;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _BaseCacheKey &&
+      other.layout == layout &&
+      identical(other.book, book) &&
+      identical(other.groups, groups) &&
+      other.enabled == enabled &&
+      other.timeAnchored == timeAnchored;
+
+  @override
+  int get hashCode => Object.hash(
+    layout,
+    identityHashCode(book),
+    identityHashCode(groups),
+    enabled,
+    timeAnchored,
+  );
+}
+
 /// 已构建窗口内的卡片与分组标题。
 class _TimelineTiles extends ConsumerStatefulWidget {
   const _TimelineTiles({
     required this.entries,
+    required this.display,
     required this.layout,
     required this.builtTop,
     required this.builtBottom,
-    required this.scrollController,
+    required this.effectiveOffset,
+    required this.closingDrawerId,
+    required this.isAnimating,
     required this.viewportHeight,
     required this.onTap,
     required this.onDoubleTap,
@@ -721,10 +1370,13 @@ class _TimelineTiles extends ConsumerStatefulWidget {
   });
 
   final List<GalleryTimelineEntry> entries;
+  final GalleryStackLayout display;
   final GalleryTimelineLayout layout;
   final double builtTop;
   final double builtBottom;
-  final ScrollController scrollController;
+  final double effectiveOffset;
+  final String? closingDrawerId;
+  final bool isAnimating;
   final double viewportHeight;
   final void Function(int index) onTap;
   final void Function(int index) onDoubleTap;
@@ -743,11 +1395,16 @@ class _TimelineTilesState extends ConsumerState<_TimelineTiles> {
   Object? _notifiedWindow;
 
   void _notifyWindow(List<int> indices) {
-    final window = (widget.layout, widget.builtTop, widget.builtBottom);
+    final window = (
+      widget.layout,
+      widget.builtTop,
+      widget.builtBottom,
+      widget.isAnimating,
+    );
     if (window == _notifiedWindow) return;
     _notifiedWindow = window;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onWindowBuilt(indices);
+      if (mounted && _notifiedWindow == window) widget.onWindowBuilt(indices);
     });
   }
 
@@ -764,14 +1421,15 @@ class _TimelineTilesState extends ConsumerState<_TimelineTiles> {
     );
     final entries = widget.entries;
     final layout = widget.layout;
-    final offset = widget.scrollController.hasClients
-        ? widget.scrollController.offset
-        : 0.0;
+    final offset = widget.effectiveOffset;
     final visibleTop = offset - widget.viewportHeight * 0.25;
     final visibleBottom = offset + widget.viewportHeight * 1.25;
     final indices = layout.indicesIn(widget.builtTop, widget.builtBottom);
     _notifyWindow(indices);
 
+    final selectedPaths = selection.isActive
+        ? selection.selectedIds.toList()
+        : null;
     final children = <Widget>[];
     for (final section in layout.sections) {
       if (!section.hasHeader) continue;
@@ -792,34 +1450,76 @@ class _TimelineTilesState extends ConsumerState<_TimelineTiles> {
       );
     }
 
-    // 兜底保证 Stack 子节点 ValueKey 唯一：Release 模式下重复 key 会导致
-    // MultiChildRenderObjectElement.updateChildren 覆盖旧 Element，使其
-    // RenderBox 永久滞留在 RenderStack 顶层。
-    final seenPaths = <String>{};
+    // 兜底保证 Stack 子节点 ValueKey 唯一，同时让封面卡片在展开/收起大抽屉时始终
+    // 保留原 ValueKey(entry.path)，避免销毁重建导致闪灰；抽屉内成员副本使用独立键。
+    final seenOuter = <String>{};
+    final seenDrawer = <String>{};
+    final drawerTiles = <String, List<Widget>>{};
+
     for (final index in indices) {
       if (index >= entries.length) continue;
       final entry = entries[index];
-      if (!seenPaths.add(entry.path)) continue;
+      final panelFrame = widget.display.panelFrameAt(index);
+      final cover = widget.display.covers[index];
+      final frame = widget.display.inline[index];
+      final isPanelCover =
+          cover != null &&
+          widget.display.frames.containsKey(cover.id) &&
+          cover.id != widget.closingDrawerId;
+      final identity = panelFrame != null
+          ? 'panel:${panelFrame.group.id}:${entry.path}'
+          : entry.path;
+      if (panelFrame != null) {
+        if (!seenDrawer.add(identity)) continue;
+      } else {
+        if (!seenOuter.add(identity)) continue;
+      }
       final rect = layout.tiles[index];
       final record = notifier.recordFor(entry);
-      final isSelected = selection.selectedIds.contains(entry.path);
+      final selected = selection.selectedIds;
+      final isSelected = cover == null
+          ? selected.contains(entry.path)
+          : selected.isNotEmpty && cover.paths.every(selected.contains);
+      final mixed =
+          cover != null &&
+          !isSelected &&
+          selected.isNotEmpty &&
+          cover.paths.any(selected.contains);
+      final first = frame?.first == index, last = frame?.last == index;
       final isVisible = rect.bottom > visibleTop && rect.top < visibleBottom;
-      children.add(
-        Positioned(
-          key: ValueKey(entry.path),
-          left: rect.left,
-          top: rect.top,
-          width: rect.width,
-          height: rect.height,
-          child: RepaintBoundary(
+      final tile = Positioned(
+        key: ValueKey(identity),
+        left: rect.left,
+        top: panelFrame != null ? rect.top - panelFrame.bounds.top : rect.top,
+        width: rect.width,
+        height: rect.height,
+        child: RepaintBoundary(
+          child: StackCoverTile(
+            group: cover,
+            expanded: isPanelCover,
             child: LocalImageCard(
               record: record,
+              stackCover: cover != null,
+              mixed: mixed,
+              firstInStack: first,
+              lastInStack: last,
+              corners: frame == null
+                  ? null
+                  : BorderRadius.horizontal(
+                      left: Radius.circular(first ? 6 : 2),
+                      right: Radius.circular(last ? 6 : 2),
+                    ),
               width: rect.width,
               height: rect.height,
               imageWidth: entry.width,
               imageHeight: entry.height,
               isSelected: isSelected,
-              isFocused: focused == entry.path,
+              isFocused:
+                  (focused == entry.path && !isPanelCover) ||
+                  (cover != null &&
+                      !isPanelCover &&
+                      focused != null &&
+                      cover.paths.contains(focused)),
               selectionMode: selection.isActive,
               isVisible: isVisible,
               priority: isVisible
@@ -839,16 +1539,82 @@ class _TimelineTilesState extends ConsumerState<_TimelineTiles> {
                   ? null
                   : DraggableImageCard.createDragWrapper(
                       record: record,
-                      selectedPaths: selection.isActive && isSelected
-                          ? selection.selectedIds.toList()
-                          : null,
+                      stackFeedback: true,
+                      selectedPaths: selection.isActive && (isSelected || mixed)
+                          ? selectedPaths
+                          : cover?.paths,
                     ),
             ),
           ),
         ),
       );
+      if (panelFrame != null) {
+        (drawerTiles[panelFrame.group.id] ??= []).add(tile);
+      } else {
+        children.add(tile);
+      }
     }
 
+    for (final f in widget.display.frames.values) {
+      if (f.bounds.bottom < widget.builtTop ||
+          f.bounds.top > widget.builtBottom) {
+        continue;
+      }
+      if (f.inline) {
+        children.add(
+          Positioned.fromRect(
+            rect: f.bounds.inflate(2.5),
+            key: ValueKey('frame:${f.group.id}'),
+            child: StackOutline(group: f.group),
+          ),
+        );
+      } else {
+        final animating = f.bounds.height < f.fullBounds.height - 0.5;
+        final barVisible =
+            f.bounds.top + stackHeaderHeight >= widget.builtTop &&
+            f.bounds.top <= widget.builtBottom;
+        final footerVisible =
+            f.footer &&
+            f.bounds.bottom >= widget.builtTop &&
+            f.bounds.bottom - 36 <= widget.builtBottom;
+        children.add(
+          Positioned(
+            key: ValueKey('drawer:${f.group.id}'),
+            left: 0,
+            top: f.bounds.top,
+            width: layout.width,
+            height: f.bounds.height,
+            child: IgnorePointer(
+              ignoring: f.group.id == widget.closingDrawerId,
+              child: Stack(
+                clipBehavior: animating ? Clip.hardEdge : Clip.none,
+                children: [
+                  if (barVisible)
+                    Positioned(
+                      key: ValueKey('bar:${f.group.id}'),
+                      left: f.bounds.left,
+                      top: 0,
+                      width: f.bounds.width,
+                      height: stackHeaderHeight,
+                      child: StackBar(group: f.group),
+                    ),
+                  ...?drawerTiles[f.group.id],
+                  if (footerVisible)
+                    Positioned(
+                      key: ValueKey('footer:${f.group.id}'),
+                      left: f.bounds.left,
+                      top: f.fullBounds.height - 36,
+                      width: f.bounds.width,
+                      height: 36,
+                      child: StackFooter(group: f.group),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+    }
     return Stack(clipBehavior: Clip.none, children: children);
   }
 }
@@ -875,8 +1641,16 @@ class GalleryTimelineSectionHeader extends ConsumerWidget {
     );
     var selected = 0;
     if (selection.selectedIds.isNotEmpty) {
-      for (var i = section.start; i < section.end && i < entries.length; i++) {
-        if (selection.selectedIds.contains(entries[i].path)) selected++;
+      if (section.paths != null) {
+        selected = section.paths!.where(selection.selectedIds.contains).length;
+      } else {
+        for (
+          var i = section.start;
+          i < section.end && i < entries.length;
+          i++
+        ) {
+          if (selection.selectedIds.contains(entries[i].path)) selected++;
+        }
       }
     }
     return GalleryTimelineGroupHeader(
@@ -895,17 +1669,20 @@ class _StickyHeader extends StatelessWidget {
   const _StickyHeader({
     required this.layout,
     required this.scrollController,
+    this.pendingOffset,
     required this.onToggleSection,
   });
 
   final GalleryTimelineLayout layout;
   final ScrollController scrollController;
+  final double? Function()? pendingOffset;
   final void Function(GalleryTimelineSection section) onToggleSection;
 
   @override
   Widget build(BuildContext context) => GalleryTimelineStickyHeader(
     layout: layout,
     scrollController: scrollController,
+    pendingOffset: pendingOffset,
     headerBuilder: (section) => GalleryTimelineSectionHeader(
       key: ValueKey('sticky-${section.start}'),
       section: section,

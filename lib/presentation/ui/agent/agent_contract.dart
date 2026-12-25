@@ -679,8 +679,38 @@ class AgentSettingChange {
   final ({String section, String anchor})? anchor;
 }
 
-/// 查询结果：`tag_query` / `studio_search(tags)` 查到的标签、画师等，
-/// 放在那一行步骤下面（属于过程，会跟着折叠）。见 [AgentStep.tags]。
+/// 查询预览与执行明细分开保留。未保存的结果不能显示成零命中。
+enum AgentLookupIssue {
+  invalid,
+  relatedLimit,
+  cancelled,
+  blocked,
+  disabled,
+  busy,
+  noIndex,
+  failed,
+  partial,
+  examplesUnavailable,
+  omitted,
+}
+
+@immutable
+class AgentLookup {
+  const AgentLookup({
+    this.source,
+    this.total,
+    this.issue,
+    this.missing = const [],
+    this.documents = const [],
+  });
+  final String? source;
+  final int? total;
+  final AgentLookupIssue? issue;
+  final List<String> missing;
+  final List<({String title, String? summary})> documents;
+}
+
+/// Tag 的命中顺序由查询方式决定，相关度和作品数分开显示。
 @immutable
 class AgentTagHit {
   const AgentTagHit({
@@ -689,7 +719,13 @@ class AgentTagHit {
     this.count,
     this.translation,
     this.summary,
+    this.support,
+    this.score,
+    this.sources = const [],
   });
+  final int? support;
+  final double? score;
+  final List<String> sources;
   final String tag;
   final AgentTagCategory category;
 
@@ -818,6 +854,7 @@ class AgentStep {
     required this.id,
     required this.tool,
     required this.status,
+    this.failureCode,
     this.subject,
     this.duration,
     String? arguments,
@@ -827,6 +864,7 @@ class AgentStep {
     this.images = const [],
     this.at,
     this.tags = const [],
+    this.lookup,
     this.galleryRequested = 0,
     this.galleryCompleted = 0,
   }) : _arguments = arguments,
@@ -835,8 +873,9 @@ class AgentStep {
        _resultBuilder = resultBuilder;
   final String id;
 
-  /// 查询类步骤查到的标签（按热度排好、最多 24 个）；界面在步骤行下面排成一排小标签。
+  /// 单次最多展示 24 个预览，完整数量取自工具结果。
   final List<AgentTagHit> tags;
+  final AgentLookup? lookup;
 
   /// 发起这次调用的助手消息时间戳（≈ 开始时间）；null = 不知道。
   final DateTime? at;
@@ -844,6 +883,7 @@ class AgentStep {
   /// 业务工具名，见库注释。外部 MCP 工具给 `server/tool` 原样字符串。
   final String tool;
   final AgentStepStatus status;
+  final String? failureCode;
 
   /// 动作对象的一小段说明（「watercolor」「g07.jpg」「80 Anlas」）；null = 不显示。
   final String? subject;

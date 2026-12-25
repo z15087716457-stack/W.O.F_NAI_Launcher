@@ -6,6 +6,10 @@ import '../common/image_action_menu.dart';
 
 enum LocalImageContextAction {
   details,
+  selectStack,
+  pinStack,
+  detachStack,
+  splitStack,
   sendToTextToImage,
   sendToImg2Img,
   sendToStyleTransfer,
@@ -35,6 +39,9 @@ class LocalImageContextMenu {
     required bool hasSeed,
     required bool isKritaConnected,
     bool canPlaceOnCanvas = true,
+    bool hasStack = false,
+    bool isCover = false,
+    bool partial = false,
   }) {
     final l = context.l10n;
     ImageMenuAction<LocalImageContextAction> item(
@@ -67,6 +74,34 @@ class LocalImageContextMenu {
         ),
       ],
       actions: [
+        if (hasStack)
+          ImageMenuAction(
+            label: l.galleryStackTitle,
+            icon: Icons.layers_outlined,
+            children: [
+              item(
+                LocalImageContextAction.selectStack,
+                l.localGallery_selectGroup,
+                Icons.select_all,
+              ),
+              if (!isCover)
+                item(
+                  LocalImageContextAction.pinStack,
+                  l.galleryStackPin,
+                  Icons.photo_outlined,
+                ),
+              item(
+                LocalImageContextAction.detachStack,
+                l.galleryStackDetach,
+                Icons.remove_circle_outline,
+              ),
+              item(
+                LocalImageContextAction.splitStack,
+                partial ? l.galleryStackRemoveMatches : l.galleryStackSplit,
+                Icons.layers_clear_outlined,
+              ),
+            ],
+          ),
         item(
           LocalImageContextAction.details,
           l.imageMenu_details,

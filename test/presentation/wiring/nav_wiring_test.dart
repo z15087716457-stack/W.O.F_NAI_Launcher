@@ -162,6 +162,26 @@ class _Cloud extends CloudUpscaleTask {
   CloudUpscaleState build() => const CloudUpscaleState();
 }
 
+// Also used by the gallery drag test, which needs the real navigation shell
+// and bulk history with isolated account, storage and network dependencies.
+List<Override> navShellTestOverrides() => [
+  localStorageServiceProvider.overrideWith((ref) => _Storage()),
+  authNotifierProvider.overrideWith(_Auth.new),
+  accountManagerNotifierProvider.overrideWith(_Accounts.new),
+  subscriptionNotifierProvider.overrideWith(_Subscription.new),
+  updateStateProvider.overrideWith(_Update.new),
+  updateTaskBusyProvider.overrideWithValue(false),
+  imageGenerationNotifierProvider.overrideWith(_Generation.new),
+  localUpscaleTaskProvider.overrideWith(_Local.new),
+  cloudUpscaleTaskProvider.overrideWith(_Cloud.new),
+];
+
+Widget galleryWithNavigation(Widget child) {
+  final shell = _Shell();
+  when(() => shell.currentIndex).thenReturn(AppBranch.localGallery.index);
+  return NavWiring(navigationShell: shell, child: child);
+}
+
 class _Bulk extends BulkOperationNotifier {
   int undos = 0;
   @override
@@ -373,16 +393,8 @@ void main() {
     commands = _Commands();
     container = ProviderContainer(
       overrides: [
-        localStorageServiceProvider.overrideWith((ref) => _Storage()),
-        authNotifierProvider.overrideWith(_Auth.new),
-        accountManagerNotifierProvider.overrideWith(_Accounts.new),
-        subscriptionNotifierProvider.overrideWith(_Subscription.new),
+        ...navShellTestOverrides(),
         shortcutConfigNotifierProvider.overrideWith(_Shortcuts.new),
-        updateStateProvider.overrideWith(_Update.new),
-        updateTaskBusyProvider.overrideWithValue(false),
-        imageGenerationNotifierProvider.overrideWith(_Generation.new),
-        localUpscaleTaskProvider.overrideWith(_Local.new),
-        cloudUpscaleTaskProvider.overrideWith(_Cloud.new),
         bulkOperationNotifierProvider.overrideWith(_Bulk.new),
         if (!realCommands) navCommandsProvider.overrideWithValue(commands),
       ],
@@ -672,6 +684,19 @@ void main() {
   ) async {
     await mount(tester);
     final l10n = AppLocalizations.of(tester.element(find.byType(NavShell)))!;
+    for (final bulk in [null, const BulkOperationState()]) {
+      expect(
+        navTaskData(
+          NavBackgroundTask(
+            id: 'untyped',
+            source: NavTaskSource.bulkOperation,
+            bulk: bulk,
+          ),
+          l10n,
+        ),
+        isNull,
+      );
+    }
     const expected = [
       NavTaskKind.bulkDelete,
       NavTaskKind.bulkExport,
@@ -693,7 +718,8 @@ void main() {
         ),
         l10n,
       );
-      expect(task.kind, expected[type.index]);
+      expect(task, isNotNull);
+      expect(task!.kind, expected[type.index]);
       expect(task.done, 3);
       expect(task.total, 10);
       expect(task.fraction, .3);
@@ -799,29 +825,32 @@ void main() {
     },
   );
 
-  test('navAccountData honors injected async-cached fileExists without disk IO', () {
-    final queried = <String>[];
-    final result = navAccountData(
-      auth: const AuthState(
-        status: AuthStatus.authenticated,
-        accountId: 'current',
-      ),
-      sortedAccounts: [
-        SavedAccount(
-          id: 'current',
-          email: 'current@example.test',
-          nickname: 'Current',
-          avatarPath: 'Z:/virtual/nonexistent/avatar.png',
-          createdAt: DateTime(2026),
+  test(
+    'navAccountData honors injected async-cached fileExists without disk IO',
+    () {
+      final queried = <String>[];
+      final result = navAccountData(
+        auth: const AuthState(
+          status: AuthStatus.authenticated,
+          accountId: 'current',
         ),
-      ],
-      subscription: const SubscriptionState.initial(),
-      fileExists: (path) {
-        queried.add(path);
-        return true;
-      },
-    );
-    expect(queried, ['Z:/virtual/nonexistent/avatar.png']);
-    expect(result.current?.avatar, isA<FileImage>());
-  });
+        sortedAccounts: [
+          SavedAccount(
+            id: 'current',
+            email: 'current@example.test',
+            nickname: 'Current',
+            avatarPath: 'Z:/virtual/nonexistent/avatar.png',
+            createdAt: DateTime(2026),
+          ),
+        ],
+        subscription: const SubscriptionState.initial(),
+        fileExists: (path) {
+          queried.add(path);
+          return true;
+        },
+      );
+      expect(queried, ['Z:/virtual/nonexistent/avatar.png']);
+      expect(result.current?.avatar, isA<FileImage>());
+    },
+  );
 }

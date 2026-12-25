@@ -184,7 +184,7 @@ NavGeneration navGenerationData(
   );
 }
 
-NavTask navTaskData(
+NavTask? navTaskData(
   NavBackgroundTask task,
   AppLocalizations l10n, {
   bool canUndo = false,
@@ -194,7 +194,8 @@ NavTask navTaskData(
   final kind = switch (task.source) {
     NavTaskSource.localUpscale => NavTaskKind.localUpscale,
     NavTaskSource.cloudUpscale => NavTaskKind.cloudUpscale,
-    NavTaskSource.bulkOperation => switch (bulk!.currentOperation!) {
+    NavTaskSource.bulkOperation => switch (bulk?.currentOperation) {
+      null => null,
       BulkOperationType.delete => NavTaskKind.bulkDelete,
       BulkOperationType.export => NavTaskKind.bulkExport,
       BulkOperationType.metadataEdit => NavTaskKind.bulkMetadata,
@@ -204,6 +205,7 @@ NavTask navTaskData(
       BulkOperationType.toggleFavorite => NavTaskKind.bulkFavorite,
     },
   };
+  if (kind == null) return null;
   return NavTask(
     id: task.id,
     kind: kind,
@@ -452,13 +454,15 @@ class _NavWiringState extends ConsumerState<NavWiring> {
           visible: branch == AppBranch.generation,
         ),
         tasks: List.unmodifiable(
-          activity.tasks.map(
-            (task) => navTaskData(
-              task,
-              context.l10n,
-              canUndo: activityController.canUndoTask(task.id),
-            ),
-          ),
+          activity.tasks
+              .map(
+                (task) => navTaskData(
+                  task,
+                  context.l10n,
+                  canUndo: activityController.canUndoTask(task.id),
+                ),
+              )
+              .nonNulls,
         ),
       ),
       actions: NavActions(

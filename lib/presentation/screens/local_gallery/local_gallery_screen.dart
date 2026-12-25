@@ -46,6 +46,8 @@ import '../../providers/image_generation_provider.dart';
 import '../../providers/krita/krita_bridge_notifier.dart';
 import '../../providers/local_gallery_focus_provider.dart';
 import '../../providers/local_gallery_provider.dart';
+import '../../providers/gallery_stacks_provider.dart';
+import '../../widgets/gallery/gallery_stack_controls.dart';
 import '../../providers/selection_mode_provider.dart';
 import '../../router/app_router.dart';
 import '../../router/gallery_navigation_request.dart';
@@ -284,6 +286,24 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
       previous,
       timeline,
     ) {
+      final selected = ref
+          .read(localGallerySelectionNotifierProvider)
+          .selectedIds;
+      if (selected.isNotEmpty) {
+        final visible = selected
+            .where((p) => timeline.indexOfPath(p) >= 0)
+            .toList();
+        if (visible.length != selected.length) {
+          final selection = ref.read(
+            localGallerySelectionNotifierProvider.notifier,
+          );
+          if (visible.isEmpty) {
+            selection.exit();
+          } else {
+            selection.replaceSelection(visible);
+          }
+        }
+      }
       final focused = ref.read(localGalleryFocusNotifierProvider);
       if (focused != null && timeline.indexOfPath(focused) < 0) {
         ref.read(localGalleryFocusNotifierProvider.notifier).clear();
@@ -300,8 +320,13 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
       ),
     );
 
-    final reuse = ref.watch(shortcutConfigNotifierProvider.select((config) =>
-        viewerKeysOf(config.valueOrNull ?? ShortcutConfig.createDefault())[ViewerCommand.reuse]?.firstOrNull));
+    final reuse = ref.watch(
+      shortcutConfigNotifierProvider.select(
+        (config) => viewerKeysOf(
+          config.valueOrNull ?? ShortcutConfig.createDefault(),
+        )[ViewerCommand.reuse]?.firstOrNull,
+      ),
+    );
     return PageShortcuts(
       contextType: ShortcutContext.gallery,
       shortcuts: _shortcuts,
@@ -372,6 +397,7 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
                                 SizedBox(
                                   width: galleryInspectorWidth,
                                   child: GalleryInspectorPanel(
+                                    onReveal: _timelineController.reveal,
                                     reuseShortcut: reuse,
                                     onRestore:
                                         ref.watch(
@@ -469,6 +495,9 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
                 totalImageCount: totalCount,
                 favoriteCount: favoriteTotal,
                 trashCount: trashCount,
+                stackCount: ref.watch(
+                  galleryStacksProvider.select((s) => s.book.sizes.length),
+                ),
                 selectedCategoryId: categoryState.selectedCategoryId,
                 onCategorySelected: _handleCategorySelected,
                 onCategoryRename: (id, newName) => ref
@@ -745,6 +774,8 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
             ? context.l10n.localGallery_trashTitle
             : gallery.browseScope == GalleryBrowseScope.recent
             ? context.l10n.localGallery_recentViews
+            : gallery.browseScope == GalleryBrowseScope.stacks
+            ? context.l10n.galleryStackTitle
             : collection?.name ??
                   category?.galleryLabel(context) ??
                   (criteria.searchQuery.isEmpty ? null : criteria.searchQuery),
@@ -898,10 +929,14 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     ref.read(localGalleryFocusNotifierProvider.notifier).clear();
     final gallery = ref.read(localGalleryNotifierProvider);
     final scope = switch (id) {
+      'stacks' => GalleryBrowseScope.stacks,
       'recent' => GalleryBrowseScope.recent,
       'trash' => GalleryBrowseScope.trash,
       _ => GalleryBrowseScope.library,
     };
+    final stacks = ref.read(galleryStacksProvider);
+    stacks.collapse();
+    if (id == 'stacks' && !stacks.enabled) unawaited(stacks.enable(true));
     final categoryState = ref.read(galleryCategoryNotifierProvider);
     final category = id != null ? categoryState.categories.findById(id) : null;
     final collection = id != null && isCollectionSelectedId(id)
@@ -1002,17 +1037,40 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     final path = ref.read(localGalleryFocusNotifierProvider);
     if (path == null) return;
     final gallery = ref.read(localGalleryNotifierProvider.notifier);
-    final record = gallery.cachedRecord(path) ?? (await gallery.loadRecords([path])).firstOrNull;
-    if (mounted && record != null && ref.read(localGalleryFocusNotifierProvider) == path) {
-      await _handleImageAction(record, LocalImageContextAction.sendToTextToImage);
+    final record =
+        gallery.cachedRecord(path) ??
+        (await gallery.loadRecords([path])).firstOrNull;
+    if (mounted &&
+        record != null &&
+        ref.read(localGalleryFocusNotifierProvider) == path) {
+      await _handleImageAction(
+        record,
+        LocalImageContextAction.sendToTextToImage,
+      );
     }
   }
 
-  void _handleKeyEvent(KeyEvent event, BulkOperationState bulkOpState, SingleActivator? reuse) {
+  void _handleKeyEvent(
+    KeyEvent event,
+    BulkOperationState bulkOpState,
+    SingleActivator? reuse,
+  ) {
     if (event is! KeyDownEvent || hasEditableTextFocus) return;
+    // Badge and inspector actions can leave focus outside the timeline.
+    if (event.logicalKey == LogicalKeyboardKey.escape &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      if (ref.read(localGallerySelectionNotifierProvider).isActive) {
+        ref.read(localGallerySelectionNotifierProvider.notifier).exit();
+      } else {
+        _timelineController.collapseFocusedStack();
+      }
+      return;
+    }
 
-    if (reuse != null && reuse.accepts(event, HardwareKeyboard.instance) &&
-        ref.read(localGalleryNotifierProvider).browseScope != GalleryBrowseScope.trash) {
+    if (reuse != null &&
+        reuse.accepts(event, HardwareKeyboard.instance) &&
+        ref.read(localGalleryNotifierProvider).browseScope !=
+            GalleryBrowseScope.trash) {
       unawaited(_reuseFocused());
       return;
     }
@@ -1106,7 +1164,18 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
   }
 
   Future<void> _undo() async {
-    await ref.read(bulkOperationNotifierProvider.notifier).undo();
+    final bulk = ref.read(bulkOperationNotifierProvider.notifier);
+    final stack = bulk.undoStackEdit;
+    await bulk.undo();
+    if (!mounted) return;
+    if (stack) {
+      if (ref.read(bulkOperationNotifierProvider).error != null) {
+        AppToast.error(context, context.l10n.galleryStackFailed);
+      } else {
+        AppToast.info(context, context.l10n.localGallery_undone);
+      }
+      return;
+    }
     await ref.read(localGalleryNotifierProvider.notifier).refresh();
     // 撤销后侧栏计数恢复：收藏集走 DB 重查；分类计数是文件系统口径，
     // 重新数一遍（撤销是低频操作，成本可接受）。
@@ -1116,7 +1185,18 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
   }
 
   Future<void> _redo() async {
-    await ref.read(bulkOperationNotifierProvider.notifier).redo();
+    final bulk = ref.read(bulkOperationNotifierProvider.notifier);
+    final stack = bulk.redoStackEdit;
+    await bulk.redo();
+    if (!mounted) return;
+    if (stack) {
+      if (ref.read(bulkOperationNotifierProvider).error != null) {
+        AppToast.error(context, context.l10n.galleryStackFailed);
+      } else {
+        AppToast.info(context, context.l10n.localGallery_redone);
+      }
+      return;
+    }
     await ref.read(localGalleryNotifierProvider.notifier).refresh();
     if (mounted) AppToast.info(context, context.l10n.localGallery_redone);
   }
@@ -1772,9 +1852,13 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
       return;
     }
     final metadata = record.metadata;
+    final group = stackFor(ref, record.path);
     final action = await LocalImageContextMenu.show(
       context,
       position: position,
+      hasStack: group != null,
+      isCover: group?.cover.path == record.path,
+      partial: group?.partial ?? false,
       hasImportableMetadata: metadata?.hasData == true,
       hasPrompt: metadata?.fullPrompt.isNotEmpty == true,
       hasSeed: metadata?.seed != null,
@@ -1802,6 +1886,28 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     final availableMetadata = metadata ?? record.metadata;
 
     switch (action) {
+      case LocalImageContextAction.selectStack:
+      case LocalImageContextAction.pinStack:
+      case LocalImageContextAction.detachStack:
+      case LocalImageContextAction.splitStack:
+        final g = stackFor(ref, record.path);
+        if (g == null) return;
+        final stacks = ref.read(galleryStacksProvider);
+        if (action == LocalImageContextAction.selectStack) {
+          selectGalleryStack(ref, g);
+        } else {
+          await applyStackEdit(
+            context,
+            ref,
+            action == LocalImageContextAction.pinStack
+                ? stacks.pin(g.id, record.path)
+                : stacks.detach(
+                    action == LocalImageContextAction.detachStack
+                        ? {record.path}
+                        : g.paths.toSet(),
+                  ),
+          );
+        }
       case LocalImageContextAction.details:
         _openViewerForPath(record.path);
       case LocalImageContextAction.sendToTextToImage:

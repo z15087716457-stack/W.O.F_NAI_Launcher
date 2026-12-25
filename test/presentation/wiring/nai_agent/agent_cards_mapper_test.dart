@@ -516,6 +516,143 @@ void main() {
     },
   };
 
+  test(
+    'query receipts distinguish empty, omitted, partial and failed results',
+    () {
+      runtime.messages = [
+        assistant([
+          call('r', 'tag_related', {
+            'tags': ['rain', 'cloud'],
+          }),
+          call('q', 'tag_query', {'query': 'skip'}),
+          call('w', 'wiki_query', {
+            'tags': ['sky', 'missing'],
+          }),
+          call('s', 'studio_search', {'source': 'tags', 'query': 'weather'}),
+          call('b', 'studio_search', {'source': 'blocks'}),
+          call('f', 'studio_search', {'source': 'gallery'}),
+          call('n', 'studio_search', {'source': 'wiki'}),
+        ]),
+        result('r', {
+          'items': [],
+          'unknown': ['cloud'],
+        }),
+        result('q', {}),
+        result('w', {
+          'pages': [
+            {'tag': 'sky', 'body': 'blue'},
+            {'tag': 'missing', 'found': false},
+          ],
+        }),
+        result('s', {
+          'partial': true,
+          'items': [
+            {'name': 'sky', 'post_count': 1},
+            {'name': 'air', 'post_count': 100},
+          ],
+        }),
+        result('b', {'outcome': 'blocked', 'status': 'not_indexed'}),
+        result('f', {
+          'items': [
+            {'image_id': 'gallery:1', 'file_path': '/private/img.png'},
+          ],
+        }),
+        result('n', {
+          'items': [
+            {'title': 'flower', 'snippet': 'petals'},
+          ],
+        }),
+      ];
+      final hits = blocks().whereType<AgentStepsBlock>().single.steps;
+      expect(hits.first.subject, 'rain · cloud');
+      expect(hits.first.lookup!.total, 0);
+      expect(hits.first.lookup!.missing, ['cloud']);
+      expect(hits[1].lookup!.issue, AgentLookupIssue.omitted);
+      expect(hits[2].lookup!.missing, ['missing']);
+      expect(hits[2].lookup!.total, 1);
+      expect(hits[3].lookup!.issue, AgentLookupIssue.partial);
+      expect(hits[3].tags.map((t) => t.tag), ['sky', 'air']);
+      expect(hits[4].lookup!.issue, AgentLookupIssue.noIndex);
+      expect(hits[5].lookup!.documents.single.title, 'img.png');
+      expect(hits[6].lookup!.documents.single.summary, 'petals');
+    },
+  );
+
+  test('real Pi nestedCalls handle rejected inputs and partial history', () {
+    runtime.messages = [
+      assistant([call('c', 'codemode')]),
+      {
+        ...result('c', {
+          'studio_results': [
+            {'tool_call_id': 'b', 'items': [], 'result_count': 45},
+            {
+              'tool_call_id': 'c',
+              'outcome': 'blocked',
+              'status': 'disabled',
+              'ok': false,
+            },
+          ],
+        }),
+        'nestedCalls': {
+          'calls': [
+            {
+              'id': 'a',
+              'name': 'mcp__nai_studio__tag_related',
+              'status': 'error',
+              'arguments': {
+                'limit': 60,
+                'tags': ['rain'],
+              },
+              'error': 'validation failed',
+            },
+            {
+              'id': 'b',
+              'name': 'mcp__nai_studio__tag_related',
+              'status': 'ok',
+              'arguments': {
+                'tags': ['coat'],
+              },
+            },
+            {
+              'id': 'c',
+              'name': 'mcp__nai_studio__studio_search',
+              'status': 'ok',
+              'args': '{"source":"tags"}',
+            },
+          ],
+        },
+      },
+    ];
+    final steps = blocks().whereType<AgentStepsBlock>().single.steps;
+    expect(steps[0].lookup!.issue, AgentLookupIssue.relatedLimit);
+    expect(steps[0].subject, 'rain');
+    expect(steps[1].lookup!.total, 45);
+    expect(steps[1].tags, isEmpty);
+    expect(steps[2].lookup!.source, 'tags');
+    expect(steps[2].lookup!.issue, AgentLookupIssue.disabled);
+    expect(steps[2].status, AgentStepStatus.failed);
+  });
+
+  test('failed tools retain only safe codes outside the detail section', () {
+    runtime.messages = [
+      assistant([
+        call('a', 'prompt_update'),
+        call('b', 'generation_run'),
+        call('c', 'settings_read'),
+      ]),
+      result('a', {'outcome': 'blocked', 'code': 'version_conflict'}),
+      result('b', {'outcome': 'cancelled'}),
+      result('c', {'outcome': 'failed', 'code': 'private/path here'}),
+    ];
+    final steps = blocks().whereType<AgentStepsBlock>().single.steps;
+    expect(steps.map((s) => s.status), everyElement(AgentStepStatus.failed));
+    expect(steps.map((s) => s.failureCode), [
+      'version_conflict',
+      'cancelled',
+      null,
+    ]);
+  });
+
   test('result details unwrap only recognized MCP envelopes', () {
     final native = {'tags': []};
     expect(agentResultDetails(mcpResult(native)), native);
@@ -537,6 +674,19 @@ void main() {
           'tags': [
             {'tag': 'nested', 'category': 'character', 'post_count': 4},
           ],
+        },
+        'tag_related': {
+          'items': [
+            {
+              'tag': 'umbrella',
+              'post_count': 1,
+              'score': 0.24,
+              'support': 2,
+              'sources': ['rain', 'cloud'],
+            },
+            {'tag': 'raincoat', 'post_count': 999},
+          ],
+          'unknown': ['unrecognized'],
         },
         'wiki_query': {
           'pages': [
@@ -606,9 +756,17 @@ void main() {
       final hits = projected.whereType<AgentStepsBlock>().single.steps;
       expect(hits.expand((step) => step.tags).map((tag) => tag.tag), [
         'nested',
+        'umbrella',
+        'raincoat',
         'wiki',
         'search',
       ]);
+      final related = hits.singleWhere((s) => s.tool == 'tag_related');
+      expect(related.lookup!.missing, ['unrecognized']);
+      expect(related.lookup!.total, 2);
+      expect(related.tags.first.sources, ['rain', 'cloud']);
+      expect(related.tags.first.support, 2);
+      expect(related.tags.first.score, 0.24);
       expect(projected.whereType<AgentSettingsBlock>(), hasLength(1));
       expect(projected.whereType<AgentGalleryBlock>(), hasLength(1));
       final setting = projected.whereType<AgentSettingsBlock>().single;

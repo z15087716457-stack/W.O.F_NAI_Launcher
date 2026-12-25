@@ -33,6 +33,8 @@ import 'agent_scope.dart';
 import 'agent_stream_reveal.dart';
 import 'agent_thread_navigation.dart';
 
+part 'agent_lookup_card.dart';
+
 /// 对话页：每轮 = 左侧黑线的用户句 + 一张任务卡；最后是待处理卡片。
 /// 内容从上往下排；停在底部时跟随最新内容，往上翻就停止跟随，右下角出现
 /// 向下箭头，点一下回到底部并恢复跟随。
@@ -1182,6 +1184,7 @@ class _TaskCard extends StatelessWidget {
             'seg-$i-${switch (item) {
               AgentTextBlock() => 'text',
               _ReadGroup() => 'read',
+              _LookupGroup() => 'lookup-${item.first.id}',
               AgentImagesBlock() => 'images',
               _ => 'card',
             }}',
@@ -1189,6 +1192,10 @@ class _TaskCard extends StatelessWidget {
               context,
               item is AgentBlock ? item : null,
               switch (item) {
+                _LookupGroup() => _LookupCard(
+                  key: ValueKey('lookup-${item.first.id}'),
+                  group: item,
+                ),
                 _ReadGroup() => _ReadGroupView(
                   key: ValueKey('read-$i'),
                   group: item,
@@ -1649,7 +1656,7 @@ final class _ProcSeg extends _Seg {
 
 final class _OutSeg extends _Seg {
   _OutSeg(this.item);
-  final Object item; // AgentBlock | _ReadGroup
+  final Object item; // AgentBlock | _ReadGroup | _LookupGroup
 }
 
 /// 连续几次看图（都已完成、都带图）合成一组；失败 / 进行中的单独一组、不再并入。
@@ -1706,7 +1713,17 @@ List<_Seg> _segments(List<AgentBlock> blocks) {
         proc().items.add(b);
       case AgentStepsBlock(:final steps):
         for (final st in steps) {
-          if (st.tool == 'image_read' && st.images.isNotEmpty) {
+          if (st.lookup != null ||
+              (st.status == AgentStepStatus.done && st.tags.isNotEmpty)) {
+            final last = out.lastOrNull;
+            if (last is _OutSeg &&
+                last.item is _LookupGroup &&
+                (last.item as _LookupGroup).accepts(st)) {
+              (last.item as _LookupGroup).steps.add(st);
+            } else {
+              out.add(_OutSeg(_LookupGroup(st)));
+            }
+          } else if (st.tool == 'image_read' && st.images.isNotEmpty) {
             final last = out.lastOrNull;
             if (st.status == AgentStepStatus.done &&
                 last is _OutSeg &&
@@ -1748,7 +1765,7 @@ DateTime? _at(Object item) => switch (item) {
   AgentThinkingBlock(:final at) => at,
   AgentTextBlock(:final at) => at,
   AgentStep(:final at) => at,
-  _ReadGroup(:final steps) => steps.first.at,
+  _ReadGroup(:final steps) || _LookupGroup(:final steps) => steps.first.at,
   _ToolGroup(:final first) => first.at,
   _ => null,
 };
@@ -2018,8 +2035,6 @@ class _ProcessState extends State<_Process> {
                 )
               : null,
         ),
-        if (step.tags.isNotEmpty && step.status == AgentStepStatus.done)
-          _TagHits(step: step),
         if (open) _StepDetail(step: step),
       ],
     );
@@ -2338,6 +2353,19 @@ class AgentStepRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final d = step.duration;
+    final reason = switch (step.failureCode) {
+      'version_conflict' ||
+      'missing_expected_version' => l.networkError_conflict,
+      'permission_denied' || 'forbidden' => l.networkError_forbidden,
+      'insufficient_balance' => l.networkError_insufficientAnlas,
+      'timeout' => l.networkError_connectionTimeout,
+      'not_found' => l.networkError_notFound,
+      'rate_limited' => l.networkError_rateLimited,
+      final String code when code.startsWith('invalid_') =>
+        l.networkError_badRequest,
+      'cancelled' || null => null,
+      final code => code,
+    };
     return _StepRow(
       key: Key('agent-step-${step.id}'),
       dot: AgentActivityIcon(
@@ -2350,11 +2378,16 @@ class AgentStepRow extends StatelessWidget {
         },
       ),
       label: agentToolLabel(l, step.tool),
-      subject: step.subject,
-      tool: step.tool.startsWith('novel_') ? null : step.tool,
+      subject: reason == null
+          ? step.subject
+          : [reason, ?step.subject].join(' · '),
+      tool: reason != null || step.tool.startsWith('novel_') ? null : step.tool,
       trailing: switch (step.status) {
         AgentStepStatus.running => null,
-        AgentStepStatus.failed => l.ag_stepFailed,
+        AgentStepStatus.failed =>
+          step.failureCode == 'cancelled'
+              ? l.modelRequest_statusCancelled
+              : l.ag_stepFailed,
         _ => d == null ? null : agentDuration(d),
       },
       quiet: d != null && d.inMilliseconds < 1000,
@@ -2457,166 +2490,6 @@ class _ReadGroupViewState extends State<_ReadGroupView> {
             _StepDetail(step: s),
           ],
       ],
-    );
-  }
-}
-
-/// 查询类步骤查到的标签：一排小标签（颜色 = 类别），悬停看译名 / 热度 / 简介，点一下复制。
-class _TagHits extends StatefulWidget {
-  const _TagHits({required this.step});
-  final AgentStep step;
-
-  @override
-  State<_TagHits> createState() => _TagHitsState();
-}
-
-class _TagHitsState extends State<_TagHits> {
-  static const _limit = 12;
-  var _all = false;
-
-  static Color color(UiColors c, AgentTagCategory k) => switch ((k, c.dark)) {
-    (AgentTagCategory.general, true) => const Color(0xff62b9f0),
-    (AgentTagCategory.general, false) => const Color(0xff176d9f),
-    (AgentTagCategory.artist, true) => const Color(0xffff7b78),
-    (AgentTagCategory.artist, false) => const Color(0xffb52c2a),
-    (AgentTagCategory.copyright, true) => const Color(0xffd083e0),
-    (AgentTagCategory.copyright, false) => const Color(0xff7b4389),
-    (AgentTagCategory.character, true) => const Color(0xff7bd27e),
-    (AgentTagCategory.character, false) => const Color(0xff2b7834),
-    (AgentTagCategory.meta, true) => const Color(0xffffb85c),
-    (AgentTagCategory.meta, false) => const Color(0xff925b08),
-    (AgentTagCategory.other, _) => c.muted,
-  };
-
-  static String category(AppLocalizations l, AgentTagCategory k) => switch (k) {
-    AgentTagCategory.general => l.autocomplete_categoryGeneral,
-    AgentTagCategory.artist => l.autocomplete_categoryArtist,
-    AgentTagCategory.copyright => l.autocomplete_categoryCopyright,
-    AgentTagCategory.character => l.autocomplete_categoryCharacter,
-    AgentTagCategory.meta => l.autocomplete_categoryMeta,
-    AgentTagCategory.other => '',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AgentScope.controlsOf(context);
-    final c = context.ui;
-    final l = context.l10n;
-    final step = widget.step;
-    final tags = step.tags;
-    final shown = _all || tags.length <= _limit
-        ? tags
-        : tags.sublist(0, _limit - 1);
-    Widget chip(AgentTagHit t) {
-      final tint = color(c, t.category);
-      final tip = [
-        [
-          t.tag,
-          if (t.translation != null && t.translation!.isNotEmpty)
-            t.translation!,
-        ].join(' · '),
-        [
-          category(l, t.category),
-          if (t.count != null) l.ag_tagCount(agentNumber(t.count!)),
-        ].where((x) => x.isNotEmpty).join(' · '),
-        if (t.summary != null && t.summary!.isNotEmpty) t.summary!,
-      ].where((x) => x.isNotEmpty).join('\n');
-      return Tooltip(
-        message: tip,
-        waitDuration: const Duration(milliseconds: 450),
-        constraints: const BoxConstraints(maxWidth: 320),
-        child: _Chip(
-          key: Key('agent-tag-${step.id}-${t.tag}'),
-          onTap: () async {
-            await Clipboard.setData(ClipboardData(text: t.tag));
-            s.toast(l.ag_tagCopied(t.tag));
-          },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 5,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 180),
-                child: Text(
-                  t.tag,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.mono(11, color: c.ink, height: 1.2),
-                ),
-              ),
-              if (t.count != null)
-                Text(
-                  agentTokens(t.count!),
-                  style: UiText.mono(10, color: c.faint, height: 1.2),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Padding(
-      key: Key('agent-step-tags-${step.id}'),
-      padding: const EdgeInsets.fromLTRB(31, 2, 6, 6),
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        children: [
-          for (final t in shown) chip(t),
-          if (shown.length < tags.length)
-            _Chip(
-              key: Key('agent-tags-more-${step.id}'),
-              onTap: () => setState(() => _all = true),
-              child: Text(
-                l.ag_galleryMore(tags.length - shown.length),
-                style: UiText.mono(11, color: c.muted, height: 1.2),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Chip extends StatefulWidget {
-  const _Chip({super.key, required this.child, required this.onTap});
-  final Widget child;
-  final VoidCallback onTap;
-
-  @override
-  State<_Chip> createState() => _ChipState();
-}
-
-class _ChipState extends State<_Chip> {
-  var _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          height: 22,
-          padding: const EdgeInsets.symmetric(horizontal: 7),
-          decoration: BoxDecoration(
-            color: _hover ? c.hover : agentSunk(c),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: _hover ? c.border : c.line),
-          ),
-          child: widget.child,
-        ),
-      ),
     );
   }
 }
@@ -2838,6 +2711,7 @@ String agentToolLabel(AppLocalizations l, String tool) => switch (tool) {
   'snapshot' => l.ag_tool_snapshot,
   'wiki_query' => l.ag_tool_wiki_query,
   'tag_query' => l.ag_tool_tag_query,
+  'tag_related' => l.ag_tool_tag_related,
   'block_query' => l.ag_tool_block_query,
   'block_manage' ||
   'block_library' ||

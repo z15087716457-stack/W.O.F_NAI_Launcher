@@ -40,6 +40,8 @@ import 'generation_data_wiring.dart';
 import 'generation_editor_wiring.dart';
 import 'generation_history_actions.dart';
 import 'generation_operations.dart';
+import '../../core/constants/creator_edition.dart';
+import 'creator_bar_wiring.dart';
 import 'generation_references.dart';
 import 'generation_settings.dart';
 import '../providers/simple_output_viewer_provider.dart';
@@ -287,6 +289,9 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
     if (_slots == null || _slotInputs != slotInputs) {
       _slotInputs = slotInputs;
       _slots = GenSlots(
+        generateControl: creatorEdition && !widget.explore
+            ? const CreatorBarWiring()
+            : null,
         panelBackdrop: (context, viewport, showWelcome) =>
             GenerationPanelBackdropWiring(
               canvasViewport: viewport,

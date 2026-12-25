@@ -1029,7 +1029,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get styleLabHelpLead =>
-      'Generate one image at a time, like what you enjoy, and press S to save to your gallery. Hold any thumbnail on the right to compare, or click to inspect and save.';
+      'History and the canvas start empty after each restart. Unliked exploration images are removed, while preference learning and copies saved to the gallery with S are kept. Hold a thumbnail to compare or click to view the recipe.';
 
   @override
   String get styleLabKeySpace => 'Space';
@@ -7014,6 +7014,73 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get galleryStackTitle => 'Stacks';
+
+  @override
+  String get galleryStackExact => 'Stack matching images';
+
+  @override
+  String get galleryStackRule =>
+      'Group images with identical settings except seed';
+
+  @override
+  String get galleryStackFlat => 'Show individual images';
+
+  @override
+  String get galleryStackRebuild => 'Rescan library';
+
+  @override
+  String get galleryStackPause => 'Pause grouping';
+
+  @override
+  String get galleryStackResume => 'Resume grouping';
+
+  @override
+  String get galleryStackScanning => 'Grouping';
+
+  @override
+  String get galleryStackEmpty => 'No stacks yet';
+
+  @override
+  String get galleryStackMerge => 'Create stack';
+
+  @override
+  String get galleryStackAdd => 'Add to stack';
+
+  @override
+  String get galleryStackDetach => 'Remove from stack';
+
+  @override
+  String get galleryStackSplit => 'Unstack';
+
+  @override
+  String get galleryStackRemoveMatches => 'Remove matching images';
+
+  @override
+  String get galleryStackPin => 'Set as cover';
+
+  @override
+  String get galleryStackCover => 'Cover';
+
+  @override
+  String get galleryStackExpand => 'Expand stack';
+
+  @override
+  String get galleryStackCollapse => 'Collapse stack';
+
+  @override
+  String get galleryStackCollapseAll => 'Collapse all';
+
+  @override
+  String get galleryStackPartial => 'Matches only';
+
+  @override
+  String get galleryStackChanged => 'Stack updated';
+
+  @override
+  String get galleryStackFailed => 'Could not update stacks. Try again.';
 
   @override
   String get localGallery_selectGroup => 'Select group';
@@ -18115,6 +18182,84 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gen_paramsClose => 'Hide settings';
 
   @override
+  String get creatorTitle => 'Continuous generation';
+
+  @override
+  String get creatorOne => 'One at a time';
+
+  @override
+  String get creatorCount => 'Images';
+
+  @override
+  String get creatorDelay => 'Interval';
+
+  @override
+  String get creatorSpread => 'Random variation';
+
+  @override
+  String get creatorImageUnit => 'img';
+
+  @override
+  String get creatorSeconds => 's';
+
+  @override
+  String creatorWait(String range) {
+    return 'Wait $range s after each image';
+  }
+
+  @override
+  String get creatorNoWait => 'One image, no delay';
+
+  @override
+  String get creatorInvalid => 'Variation must be less than the interval';
+
+  @override
+  String get creatorStart => 'Start sequence';
+
+  @override
+  String get creatorHint => 'Random seeds · Save to gallery';
+
+  @override
+  String creatorProgress(int done, int total) {
+    return '$done / $total saved';
+  }
+
+  @override
+  String creatorNext(int time) {
+    return 'In $time s';
+  }
+
+  @override
+  String get creatorPaused => 'Paused';
+
+  @override
+  String creatorFinished(int total) {
+    return 'Sequence complete · $total images';
+  }
+
+  @override
+  String get creatorCheckBilling =>
+      'The balance or price changed or could not be verified. Check your account and restart.';
+
+  @override
+  String get creatorInterrupted => 'Generation interrupted. Sequence paused.';
+
+  @override
+  String get creatorSaveFailed =>
+      'Image generated. Check the folder and retry saving. This saves the same image without generating again.';
+
+  @override
+  String get creatorRetrySave => 'Retry save';
+
+  @override
+  String get creatorBaseOnly => 'Close Enhance, Inpaint or Upscale first.';
+
+  @override
+  String creatorBudget(int total) {
+    return 'Up to $total Anlas (est.)';
+  }
+
+  @override
   String get gen_stop => 'Stop';
 
   @override
@@ -23701,6 +23846,92 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ag_tool_wiki_query => 'Search wiki';
+
+  @override
+  String get ag_tool_tag_related => 'Related tags';
+
+  @override
+  String ag_lookupCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count results',
+      one: '1 result',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ag_lookupCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count queries',
+      one: '1 query',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ag_lookupUnknown => 'Unrecognized tags';
+
+  @override
+  String get ag_lookupNoRelated => 'No related tags. Try a more specific tag.';
+
+  @override
+  String get ag_lookupNoMatch => 'No matches';
+
+  @override
+  String get ag_lookupOmitted => 'Preview not saved';
+
+  @override
+  String get ag_lookupTruncated => 'Limited preview';
+
+  @override
+  String get ag_lookupPartial => 'Partial results';
+
+  @override
+  String get ag_lookupNoExamples => 'Examples unavailable';
+
+  @override
+  String get ag_lookupDisabled => 'Semantic search is off';
+
+  @override
+  String get ag_lookupNoIndex => 'Index not built';
+
+  @override
+  String get ag_lookupBusy => 'Index loading or busy. Try again shortly.';
+
+  @override
+  String get ag_lookupInvalid => 'Invalid query parameters';
+
+  @override
+  String get ag_relatedLimit => 'Request 1–50 related tags.';
+
+  @override
+  String get ag_lookupBlocked => 'Query blocked';
+
+  @override
+  String get ag_lookupFailed => 'Lookup failed';
+
+  @override
+  String ag_relatedScore(String score) {
+    return 'Association score $score';
+  }
+
+  @override
+  String ag_relatedSupport(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'From $count input tags',
+      one: 'From 1 input tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ag_lookupSummary => 'Show summary';
 
   @override
   String get ag_tool_tag_query => 'Look up tags';

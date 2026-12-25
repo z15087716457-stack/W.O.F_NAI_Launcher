@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
@@ -29,8 +30,11 @@ class StyleBookStore {
 
   Future<StyleBook> load(String name) async {
     if (!await _manifest.exists()) return StyleBook.empty(name);
-    final data = jsonDecode(await _manifest.readAsString()) as _Json;
-    if (data['version'] != 1) {
+    return _decode(jsonDecode(await _manifest.readAsString()) as _Json);
+  }
+
+  Future<StyleBook> _decode(_Json data) async {
+    if (data['version'] != 1 && data['version'] != 2) {
       throw const FormatException('Unsupported preference library');
     }
     final cache = <String, Uint8List>{};
@@ -115,16 +119,26 @@ class StyleBookStore {
       lib.blocks.addAll(
         (item['blocks'] as List).cast<_Json>().map(StyleBlock.fromJson),
       );
+      StyleFrame frame(_Json f, StyleSignal signal) => StyleFrame(
+        signal,
+        scenes[f['scene'] as int],
+        image(f['image'] as String),
+        f['seed'] as int,
+        f['prompt'] as String,
+      );
+      if (data['version'] == 2) {
+        for (final entry in (item['archive'] as List).cast<_Json>()) {
+          final signal = StyleSignal.fromJson(entry['signal'] as _Json);
+          if (entry.containsKey('image')) {
+            lib.retained[lib.pastSignals.length] = frame(entry, signal);
+          } else if (signal.vote == StyleVote.like) {
+            throw const FormatException('Missing liked frame');
+          }
+          lib.pastSignals.add(signal);
+        }
+      }
       for (final f in (item['history'] as List).cast<_Json>()) {
-        lib.history.add(
-          StyleFrame(
-            StyleSignal.fromJson(f['signal'] as _Json),
-            scenes[f['scene'] as int],
-            image(f['image'] as String),
-            f['seed'] as int,
-            f['prompt'] as String,
-          ),
-        );
+        lib.history.add(frame(f, StyleSignal.fromJson(f['signal'] as _Json)));
       }
       libraries.add(lib);
     }
@@ -139,16 +153,160 @@ class StyleBookStore {
   }
 
   Future<void> _tail = Future.value();
-  Future<void> save(StyleBook book) {
-    final result = _tail.then((_) => _save(book));
+  Future<void>? _startup;
+  final _pendingRemoval = <String>{};
+
+  Future<void> flush() => _tail;
+
+  /// Shared by the deferred main-window startup and the first page load.
+  /// A normal reload, route change or retry after success is not a new launch.
+  Future<void> beginSession() => _startup ??= _enqueue(() async {
+    try {
+      if (!await _manifest.exists()) return;
+      _pendingRemoval.addAll(await _rotateInBackground(directory.path));
+    } catch (_) {
+      _startup = null;
+      rethrow;
+    }
+  });
+
+  Future<void> save(StyleBook book) => _enqueue(() => _save(book));
+
+  Future<void> _enqueue(Future<void> Function() work) {
+    final result = _tail.then((_) => work());
     _tail = result.catchError((Object _) {});
     return result;
   }
 
-  Future<void> _write(File target, List<int> bytes) async {
+  Future<void> _write(File target, List<int> bytes, {String? expected}) async {
     final tmp = File('${target.path}.tmp');
+    if (await FileSystemEntity.isLink(tmp.path)) {
+      throw const FileSystemException('Unexpected style temporary file link');
+    }
     await tmp.writeAsBytes(bytes, flush: true);
+    if (expected != null && await target.readAsString() != expected) {
+      throw const FileSystemException(
+        'Style preferences changed during cleanup',
+      );
+    }
     await tmp.rename(target.path);
+  }
+
+  // Large libraries can contain years of feedback. Do not decode them on
+  // the UI thread or send the owning store's write queue to another isolate.
+  static Future<Set<String>> _rotateInBackground(String path) =>
+      Isolate.run(() => StyleBookStore(Directory(path))._rotate());
+
+  Future<Set<String>> _rotate() async {
+    if (await FileSystemEntity.type(directory.path, followLinks: false) !=
+            FileSystemEntityType.directory ||
+        await FileSystemEntity.type(_manifest.path, followLinks: false) !=
+            FileSystemEntityType.file) {
+      throw const FileSystemException('Unexpected style library link');
+    }
+    final original = await _manifest.readAsString();
+    final data = jsonDecode(original) as _Json;
+    final libraries = (data['libraries'] as List).cast<_Json>();
+    final retry = data['version'] == 2
+        ? (data['pendingRemoval'] as List? ?? const []).cast<String>()
+        : const <String>[];
+    if (data['version'] == 2 &&
+        retry.isEmpty &&
+        libraries.every(
+          (item) =>
+              item['favorites'] == false &&
+              (item['history'] as List).isEmpty &&
+              !(item['archive'] as List).cast<_Json>().any(
+                (e) =>
+                    e.containsKey('image') &&
+                    (e['signal'] as _Json)['vote'] != 'like',
+              ),
+        )) {
+      return <String>{};
+    }
+
+    // Validate before any change. Edit the original JSON to preserve scene
+    // settings and unknown fields without re-serializing a user's prompts.
+    await _decode(data);
+    final remove = <String>{...retry};
+    final keep = <String>{};
+    final scenes = (data['scenes'] as List).cast<_Json>();
+    final usedScenes = <int, int>{0: 0};
+    for (final scene in scenes) {
+      if (scene['source'] case final String id) keep.add(id);
+      for (final ref in (scene['precise'] as List).cast<_Json>()) {
+        keep.add(ref['image'] as String);
+      }
+      for (final ref in (scene['vibes'] as List).cast<_Json>()) {
+        if (ref['raw'] case final String id) keep.add(id);
+      }
+    }
+    for (final item in libraries) {
+      if (item['custom'] case final String id) keep.add(id);
+      for (final block in (item['blocks'] as List).cast<_Json>()) {
+        if (block['preview'] case final String path) {
+          keep.add(p.basenameWithoutExtension(path).toLowerCase());
+        }
+      }
+      final archive = <_Json>[];
+      for (final entry in [
+        if (data['version'] == 2) ...(item['archive'] as List).cast<_Json>(),
+        ...(item['history'] as List).cast<_Json>(),
+      ]) {
+        if (entry['image'] case final String id) {
+          if ((entry['signal'] as _Json)['vote'] != 'like') {
+            remove.add(id);
+            archive.add({'signal': entry['signal']});
+            continue;
+          }
+          keep.add(id);
+          entry['scene'] = usedScenes.putIfAbsent(
+            entry['scene'] as int,
+            () => usedScenes.length,
+          );
+        }
+        archive.add(entry);
+      }
+      item['archive'] = archive;
+      item['history'] = [];
+      item['favorites'] = false;
+    }
+    data['version'] = 2;
+    data['scenes'] = [for (final index in usedScenes.keys) scenes[index]];
+    remove.removeAll(keep);
+    for (final id in remove) {
+      _file(id); // Reject malformed IDs before publishing the new manifest.
+    }
+    data['pendingRemoval'] = remove.toList();
+    final committed = jsonEncode(data);
+    await _write(_manifest, utf8.encode(committed), expected: original);
+
+    // Only unlink generated IDs explicitly retired by this manifest. Never
+    // scan for orphans, recurse, follow links or remove shared reference files.
+    final remaining = {...remove};
+    for (final id in remove) {
+      final file = _file(id);
+      try {
+        final type = await FileSystemEntity.type(file.path, followLinks: false);
+        if (type == FileSystemEntityType.file) {
+          await file.delete();
+        } else if (type != FileSystemEntityType.notFound) {
+          continue;
+        }
+        remaining.remove(id);
+      } on FileSystemException {
+        // Locked files stay journaled for the next launcher start.
+      }
+    }
+    if (remove.length != remaining.length) {
+      data['pendingRemoval'] = remaining.toList();
+      await _write(
+        _manifest,
+        utf8.encode(jsonEncode(data)),
+        expected: committed,
+      );
+    }
+    return remaining;
   }
 
   Future<void> _save(StyleBook book) async {
@@ -178,8 +336,17 @@ class StyleBookStore {
     }
 
     scene(book.scene);
+    _Json frame(StyleFrame f) => {
+      'image': photo(f.image),
+      'signal': f.signal.toJson(),
+      'scene': scene(f.scene),
+      'seed': f.seed,
+      'prompt': f.prompt,
+    };
     final data = {
-      'version': 1,
+      'version': 2,
+      if (_pendingRemoval.isNotEmpty)
+        'pendingRemoval': _pendingRemoval.toList(),
       'active': book.active.temporary ? null : book.active.id,
       'libraries': [
         for (final lib in book.libraries.where((l) => !l.temporary))
@@ -196,16 +363,14 @@ class StyleBookStore {
             'cover': lib.cover.name,
             'align': lib.coverY,
             'custom': lib.background == null ? null : photo(lib.background!),
-            'history': [
-              for (final f in lib.history)
-                {
-                  'image': photo(f.image),
-                  'signal': f.signal.toJson(),
-                  'scene': scene(f.scene),
-                  'seed': f.seed,
-                  'prompt': f.prompt,
-                },
+            'archive': [
+              for (final (i, signal) in lib.pastSignals.indexed)
+                if (lib.retained[i] case final saved?)
+                  frame(saved)
+                else
+                  {'signal': signal.toJson()},
             ],
+            'history': [for (final f in lib.history) frame(f)],
           },
       ],
       'scenes': [

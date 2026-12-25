@@ -26,7 +26,9 @@ class GenGenerateBar extends StatelessWidget {
             : c.bg.withValues(alpha: .5),
         border: Border(top: BorderSide(color: c.line)),
       ),
-      child: const GenGenerateButton(),
+      child:
+          GenScope.of(context, GenAspect.layout).slots.generateControl ??
+          const GenGenerateButton(),
     );
   }
 }

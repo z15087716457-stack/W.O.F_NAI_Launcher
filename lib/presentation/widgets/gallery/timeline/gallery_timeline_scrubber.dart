@@ -23,6 +23,8 @@ class GalleryTimelineScrubber extends StatefulWidget {
     required this.entries,
     required this.groupMode,
     required this.scrollController,
+    this.entriesIdentity,
+    this.pendingOffset,
     this.thumbnail,
   });
 
@@ -30,6 +32,12 @@ class GalleryTimelineScrubber extends StatefulWidget {
   final List<GalleryTimelineEntry> entries;
   final GalleryGroupMode groupMode;
   final ScrollController scrollController;
+
+  /// 当仅高度动画推进而不改变条目序列时，传入稳定的标识避免每帧重置刻度缓存。
+  final Object? entriesIdentity;
+
+  /// 同帧滚动锚定尚未落盘时提供实时目标偏移。
+  final double? Function()? pendingOffset;
   final FutureOr<ImageProvider?> Function(int index)? thumbnail;
 
   @override
@@ -80,7 +88,12 @@ class _GalleryTimelineScrubberState extends State<GalleryTimelineScrubber>
   void didUpdateWidget(GalleryTimelineScrubber oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.layout != oldWidget.layout) _picked = null;
-    if (widget.entries != oldWidget.entries ||
+    final entriesChanged =
+        widget.entriesIdentity != null && oldWidget.entriesIdentity != null
+        ? widget.entriesIdentity != oldWidget.entriesIdentity ||
+              widget.entries.length != oldWidget.entries.length
+        : widget.entries != oldWidget.entries;
+    if (entriesChanged ||
         widget.groupMode != oldWidget.groupMode ||
         widget.scrollController != oldWidget.scrollController) {
       _stopDrag();
@@ -295,7 +308,9 @@ class _GalleryTimelineScrubberState extends State<GalleryTimelineScrubber>
           builder: (context, _) {
             final maxScroll = _maxScroll;
             if (maxScroll <= 0) return const SizedBox.shrink();
-            final offset = widget.scrollController.offset;
+            final offset =
+                (widget.pendingOffset?.call() ?? widget.scrollController.offset)
+                    .clamp(0.0, maxScroll);
             final scale = _dated
                 ? GalleryTimelineScale(widget.entries, _start, _span, height)
                 : null;

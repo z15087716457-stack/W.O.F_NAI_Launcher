@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'bulk_operation_provider.dart';
 import 'image_generation_provider.dart';
 import 'nai_agent/nai_agent_workspace_controller.dart';
 import 'nai_agent/nai_agent_workspace_provider.dart';
@@ -18,6 +19,10 @@ final updateTaskBusyProvider = Provider.autoDispose<bool>((ref) {
   );
   final explore = ref.watch(
     exploreRunRunnerProvider.select((s) => s.isRunning),
+  );
+  // Inline gallery edits also write to SQLite without a visible rail task.
+  final galleryBusy = ref.watch(
+    bulkOperationNotifierProvider.select((s) => s.isOperationInProgress),
   );
   final background = ref.watch(
     navActivityProvider.select((s) => s.tasks.any((task) => !task.finished)),
@@ -38,6 +43,7 @@ final updateTaskBusyProvider = Provider.autoDispose<bool>((ref) {
   return generation ||
       style ||
       explore ||
+      galleryBusy ||
       background ||
       imageAgent ||
       textAgent ||

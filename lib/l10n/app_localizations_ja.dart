@@ -1006,7 +1006,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get styleLabHelpLead =>
-      '1枚ずつ生成して気に入ったらいいねし、Sキーでギャラリーへ保存できます。右の履歴は長押しで比較、クリックでレシピ確認や保存ができます。';
+      '再起動すると履歴とキャンバスが空になり、いいねしていない探索画像は削除されます。好みの学習記録と S キーでギャラリーに保存した画像は残ります。サムネイルを長押しで比較、クリックでレシピを確認できます。';
 
   @override
   String get styleLabKeySpace => 'Space';
@@ -6818,6 +6818,72 @@ class AppLocalizationsJa extends AppLocalizations {
   String localGallery_imageCountLabel(int count, String formatted) {
     return '$formatted 枚';
   }
+
+  @override
+  String get galleryStackTitle => 'スタック';
+
+  @override
+  String get galleryStackExact => '一致する画像をまとめる';
+
+  @override
+  String get galleryStackRule => 'シード以外の設定が同じ画像をまとめます';
+
+  @override
+  String get galleryStackFlat => '個別に表示';
+
+  @override
+  String get galleryStackRebuild => 'ライブラリを再スキャン';
+
+  @override
+  String get galleryStackPause => '一時停止';
+
+  @override
+  String get galleryStackResume => '再開';
+
+  @override
+  String get galleryStackScanning => 'グループ化中';
+
+  @override
+  String get galleryStackEmpty => 'スタックはまだありません';
+
+  @override
+  String get galleryStackMerge => 'スタックにまとめる';
+
+  @override
+  String get galleryStackAdd => 'スタックに追加';
+
+  @override
+  String get galleryStackDetach => 'スタックから外す';
+
+  @override
+  String get galleryStackSplit => 'スタックを解除';
+
+  @override
+  String get galleryStackRemoveMatches => '一致した画像を外す';
+
+  @override
+  String get galleryStackPin => 'カバーに設定';
+
+  @override
+  String get galleryStackCover => 'カバー';
+
+  @override
+  String get galleryStackExpand => 'スタックを展開';
+
+  @override
+  String get galleryStackCollapse => 'スタックを折りたたむ';
+
+  @override
+  String get galleryStackCollapseAll => 'すべて折りたたむ';
+
+  @override
+  String get galleryStackPartial => '一致した画像のみ';
+
+  @override
+  String get galleryStackChanged => 'スタックを更新しました';
+
+  @override
+  String get galleryStackFailed => 'スタックの更新に失敗しました。再試行してください';
 
   @override
   String get localGallery_selectGroup => 'グループを選択';
@@ -17597,6 +17663,83 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gen_paramsClose => '設定を閉じる';
 
   @override
+  String get creatorTitle => '連続生成';
+
+  @override
+  String get creatorOne => '1 枚ずつ';
+
+  @override
+  String get creatorCount => '生成枚数';
+
+  @override
+  String get creatorDelay => '生成間隔';
+
+  @override
+  String get creatorSpread => 'ランダム幅';
+
+  @override
+  String get creatorImageUnit => '枚';
+
+  @override
+  String get creatorSeconds => '秒';
+
+  @override
+  String creatorWait(String range) {
+    return '生成後 $range 秒待機';
+  }
+
+  @override
+  String get creatorNoWait => '1 枚のみ、待機なし';
+
+  @override
+  String get creatorInvalid => 'ランダム幅は間隔未満にしてください';
+
+  @override
+  String get creatorStart => '連続生成を開始';
+
+  @override
+  String get creatorHint => 'ランダムシード・自動保存';
+
+  @override
+  String creatorProgress(int done, int total) {
+    return '保存済み $done / $total';
+  }
+
+  @override
+  String creatorNext(int time) {
+    return '$time 秒後';
+  }
+
+  @override
+  String get creatorPaused => '一時停止中';
+
+  @override
+  String creatorFinished(int total) {
+    return '連続生成完了・$total 枚';
+  }
+
+  @override
+  String get creatorCheckBilling => '残高または料金に変更があるか、確認できません。アカウントを確認し再開してください。';
+
+  @override
+  String get creatorInterrupted => '生成が中断され、一時停止しました。';
+
+  @override
+  String get creatorSaveFailed =>
+      '画像は生成済みです。保存先を確認して保存を再試行してください。再生成せずに同じ画像を保存します。';
+
+  @override
+  String get creatorRetrySave => '保存を再試行';
+
+  @override
+  String get creatorBaseOnly => '先に強化・インペイント・拡大を閉じてください。';
+
+  @override
+  String creatorBudget(int total) {
+    return '最大 $total Anlas（目安）';
+  }
+
+  @override
   String get gen_stop => '生成を停止';
 
   @override
@@ -22900,6 +23043,74 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ag_tool_wiki_query => '百科を検索';
+
+  @override
+  String get ag_tool_tag_related => '共起タグ';
+
+  @override
+  String ag_lookupCount(int count) {
+    return '$count 件';
+  }
+
+  @override
+  String ag_lookupCalls(int count) {
+    return '検索 $count 回';
+  }
+
+  @override
+  String get ag_lookupUnknown => '認識できないタグ';
+
+  @override
+  String get ag_lookupNoRelated => '共起タグがありません。より具体的なタグを試してください。';
+
+  @override
+  String get ag_lookupNoMatch => '一致する項目なし';
+
+  @override
+  String get ag_lookupOmitted => 'プレビューは保存されていません';
+
+  @override
+  String get ag_lookupTruncated => '一部のみ表示';
+
+  @override
+  String get ag_lookupPartial => '一部の結果のみ';
+
+  @override
+  String get ag_lookupNoExamples => '作例を取得できません';
+
+  @override
+  String get ag_lookupDisabled => 'セマンティック検索はオフです';
+
+  @override
+  String get ag_lookupNoIndex => 'インデックス未作成';
+
+  @override
+  String get ag_lookupBusy => 'インデックスを準備中です。しばらくしてから再試行してください。';
+
+  @override
+  String get ag_lookupInvalid => '検索条件に誤りがあります';
+
+  @override
+  String get ag_relatedLimit => '共起タグの件数は 1～50 で指定してください。';
+
+  @override
+  String get ag_lookupBlocked => '検索がブロックされました';
+
+  @override
+  String get ag_lookupFailed => '検索に失敗しました';
+
+  @override
+  String ag_relatedScore(String score) {
+    return '関連度 $score';
+  }
+
+  @override
+  String ag_relatedSupport(int count) {
+    return '入力タグ $count 件に関連';
+  }
+
+  @override
+  String get ag_lookupSummary => '概要を表示';
 
   @override
   String get ag_tool_tag_query => 'タグを検索';

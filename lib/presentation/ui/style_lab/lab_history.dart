@@ -14,7 +14,10 @@ extension _History on _LabState {
         : [l.generation_history, l.styleLabLiked],
     favorites ? 1 : 0,
     (i) {
-      refresh(() => lib.favoritesOnly = i == 1);
+      refresh(() {
+        lib.favoritesOnly = i == 1;
+        _syncFrame();
+      });
       widget.changed();
       update?.call(() {});
     },
@@ -26,9 +29,8 @@ extension _History on _LabState {
     height: showCounts ? 36 : 34,
   );
 
-  Widget tile(StyleFrame f, {StateSetter? update}) {
+  Widget tile(StyleFrame f, int i, {StateSetter? update}) {
     final grid = update != null;
-    final i = lib.history.indexOf(f) + 1;
     final isCur = f == current;
     final peeking = !grid && compare == f;
     Future<void> openRecord() async {
@@ -189,7 +191,7 @@ extension _History on _LabState {
     final totalFeed = favorites ? lib.liked : lib.history;
     final published = _published;
     final list = favorites
-        ? lib.liked
+        ? totalFeed
         : published.length <= 1
         ? const <StyleFrame>[]
         : published;
@@ -242,7 +244,8 @@ extension _History on _LabState {
                 gap: gap,
                 verticalPadding: vPad,
                 viewportHeight: viewportH,
-                itemBuilder: (i) => tile(list[i]),
+                itemBuilder: (i) =>
+                    tile(list[i], favorites ? i + 1 : list.length - i),
               ),
             button(
               key: const Key('style-all'),
@@ -296,7 +299,11 @@ extension _History on _LabState {
                           childAspectRatio: .72,
                         ),
                     itemCount: list.length,
-                    itemBuilder: (ctx, i) => tile(list[i], update: update),
+                    itemBuilder: (ctx, i) => tile(
+                      list[i],
+                      favorites ? i + 1 : list.length - i,
+                      update: update,
+                    ),
                   ),
           ),
         ],
@@ -309,6 +316,8 @@ extension _History on _LabState {
   Future<void> viewRecord(StyleFrame f, {List<StyleFrame>? pool}) {
     final frames = (pool != null && pool.contains(f))
         ? pool
+        : favorites && f.liked
+        ? lib.liked
         : lib.history.contains(f)
         ? List<StyleFrame>.of(lib.history)
         : <StyleFrame>[f];
@@ -319,7 +328,7 @@ extension _History on _LabState {
         frames: frames,
         initialIndex: initial < 0 ? 0 : initial,
         currentFrame: current,
-        historyOrder: lib.history,
+        historyOrder: favorites ? frames : lib.history,
         busy: widget.busy,
         isSaved: isSaved,
         modeLabel: modeLabel,
@@ -510,7 +519,7 @@ extension _History on _LabState {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
             children: [
-              txt(l.styleLabHelpLead, 13, color: c.labSub, lines: 4),
+              txt(l.styleLabHelpLead, 13, color: c.labSub, lines: 6),
               Column(
                 spacing: 9,
                 children: [

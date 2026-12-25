@@ -123,6 +123,8 @@ void main() {
         allOf(
           contains('tag_query for known English names/aliases'),
           contains('tag_related for complementary tags or variants'),
+          contains('optionally use tag_related'),
+          contains('Skip it when the idea is already clear'),
           isNot(contains('studio_search')),
         ),
       );

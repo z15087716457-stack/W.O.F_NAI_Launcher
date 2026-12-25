@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -326,6 +327,66 @@ class ThumbnailCacheService {
   /// LRU 追踪：缩略图路径 -> 最后访问时间
   final Map<String, DateTime> _lastAccessTimes = {};
 
+  /// 已核验缩略图路径内存热点缓存：(原图归一化路径, 档位) -> (缩略图路径, 原图修改时间戳)。
+  /// 避免卡片重新挂载（如展开堆叠/快速回滚）时每张图再走 2~3 次磁盘 stat 导致首帧灰块。
+  static const int _maxVerifiedPathEntries = 24000;
+  final LinkedHashMap<
+    (String, ThumbnailSize),
+    ({String thumbPath, int originalModifiedMs})
+  >
+  _verifiedPaths = LinkedHashMap();
+
+  /// 同步查询已核验的缩略图磁盘路径（零磁盘 IO；未核验或原图更新后返回 null）。
+  String? peekVerifiedThumbnailPath(
+    String originalPath, {
+    ThumbnailSize size = defaultSize,
+    DateTime? originalModifiedAt,
+  }) {
+    final key = (galleryFilePathKey(originalPath), size);
+    final entry = _verifiedPaths[key];
+    if (entry == null) return null;
+    if (originalModifiedAt != null &&
+        originalModifiedAt.millisecondsSinceEpoch > entry.originalModifiedMs) {
+      return null;
+    }
+    return entry.thumbPath;
+  }
+
+  void _recordVerifiedThumbnail(
+    String originalPath,
+    ThumbnailSize size,
+    String thumbPath,
+    int originalModifiedMs,
+  ) {
+    final key = (galleryFilePathKey(originalPath), size);
+    _verifiedPaths.remove(key);
+    _verifiedPaths[key] = (
+      thumbPath: thumbPath,
+      originalModifiedMs: originalModifiedMs,
+    );
+    while (_verifiedPaths.length > _maxVerifiedPathEntries) {
+      _verifiedPaths.remove(_verifiedPaths.keys.first);
+    }
+  }
+
+  /// 外部或加载失败时主动失效内存路径缓存（下一次加载将重新核验磁盘）。
+  void invalidateVerifiedPath(String originalPath, {ThumbnailSize? size}) =>
+      _invalidateVerifiedThumbnail(originalPath, size: size);
+
+  void _invalidateVerifiedThumbnail(
+    String originalPath, {
+    ThumbnailSize? size,
+  }) {
+    final pathKey = galleryFilePathKey(originalPath);
+    if (size != null) {
+      _verifiedPaths.remove((pathKey, size));
+    } else {
+      for (final s in ThumbnailSize.values) {
+        _verifiedPaths.remove((pathKey, s));
+      }
+    }
+  }
+
   /// 可见性追踪：缩略图路径 -> 可见性信息
   final Map<String, _VisibilityInfo> _visibilityInfo = {};
 
@@ -363,6 +424,7 @@ class ThumbnailCacheService {
     _generationCompleters.clear();
     _taskQueue.clear();
     _activeGenerationCount = 0;
+    _verifiedPaths.clear();
   }
 
   /// 设置根目录路径集合（主源 + 额外图库源，用于路径遍历验证）
@@ -404,15 +466,24 @@ class ThumbnailCacheService {
     final file = File(thumbnailPath);
 
     final cachedStat = await file.stat();
-    if (cachedStat.type == FileSystemEntityType.file &&
-        _isCurrentThumbnail(cachedStat, await File(originalPath).stat())) {
-      _stats.recordHit();
-      // 记录访问时间用于 LRU
-      _lastAccessTimes[galleryFilePathKey(thumbnailPath)] = DateTime.now();
-      // AppLogger.d('Thumbnail cache HIT: $thumbnailPath', 'ThumbnailCache');
-      return thumbnailPath;
+    if (cachedStat.type == FileSystemEntityType.file) {
+      final originalStat = await File(originalPath).stat();
+      if (_isCurrentThumbnail(cachedStat, originalStat)) {
+        _stats.recordHit();
+        // 记录访问时间用于 LRU
+        _lastAccessTimes[galleryFilePathKey(thumbnailPath)] = DateTime.now();
+        _recordVerifiedThumbnail(
+          originalPath,
+          size,
+          thumbnailPath,
+          originalStat.modified.millisecondsSinceEpoch,
+        );
+        // AppLogger.d('Thumbnail cache HIT: $thumbnailPath', 'ThumbnailCache');
+        return thumbnailPath;
+      }
     }
 
+    _invalidateVerifiedThumbnail(originalPath, size: size);
     _stats.recordMiss();
     // AppLogger.d('Thumbnail cache MISS: $originalPath', 'ThumbnailCache');
     return null;
@@ -430,13 +501,22 @@ class ThumbnailCacheService {
     final file = File(thumbnailPath);
 
     final cachedStat = file.statSync();
-    if (cachedStat.type == FileSystemEntityType.file &&
-        _isCurrentThumbnail(cachedStat, File(originalPath).statSync())) {
-      _stats.recordHit();
-      _lastAccessTimes[galleryFilePathKey(thumbnailPath)] = DateTime.now();
-      return thumbnailPath;
+    if (cachedStat.type == FileSystemEntityType.file) {
+      final originalStat = File(originalPath).statSync();
+      if (_isCurrentThumbnail(cachedStat, originalStat)) {
+        _stats.recordHit();
+        _lastAccessTimes[galleryFilePathKey(thumbnailPath)] = DateTime.now();
+        _recordVerifiedThumbnail(
+          originalPath,
+          size,
+          thumbnailPath,
+          originalStat.modified.millisecondsSinceEpoch,
+        );
+        return thumbnailPath;
+      }
     }
 
+    _invalidateVerifiedThumbnail(originalPath, size: size);
     _stats.recordMiss();
     return null;
   }
@@ -567,6 +647,12 @@ class ThumbnailCacheService {
       final thumbBytes = await _renderThumbnail(originalPath, size);
       await File(thumbnailPath).writeAsBytes(thumbBytes);
       _recentFailureTimes.remove(key);
+      _recordVerifiedThumbnail(
+        originalPath,
+        size,
+        thumbnailPath,
+        DateTime.now().millisecondsSinceEpoch,
+      );
 
       stopwatch.stop();
       _stats.recordGenerated();
@@ -760,6 +846,7 @@ class ThumbnailCacheService {
     ThumbnailSize? size,
   }) async {
     try {
+      _invalidateVerifiedThumbnail(originalPath, size: size);
       if (size != null) {
         // 删除指定尺寸
         final thumbnailPath = _getThumbnailPath(originalPath, size: size);
@@ -867,6 +954,7 @@ class ThumbnailCacheService {
       }
 
       // 清理访问时间记录
+      _verifiedPaths.clear();
       if (!preserveAccessTimes) {
         _lastAccessTimes.clear();
         _visibilityInfo.clear();
@@ -938,6 +1026,9 @@ class ThumbnailCacheService {
         }
       }
 
+      if (deletedCount > 0) {
+        _verifiedPaths.clear();
+      }
       return deletedCount;
     } catch (e, stack) {
       AppLogger.e(
@@ -1168,8 +1259,15 @@ class ThumbnailCacheService {
         return ThumbnailEvictionResult.empty;
       }
 
-      for (final key in outcome.evictedKeys) {
+      final evictedKeySet = outcome.evictedKeys.toSet();
+      for (final key in evictedKeySet) {
         _lastAccessTimes.remove(key);
+      }
+      if (evictedKeySet.isNotEmpty) {
+        _verifiedPaths.removeWhere(
+          (_, entry) =>
+              evictedKeySet.contains(galleryFilePathKey(entry.thumbPath)),
+        );
       }
       _stats.recordEvicted(outcome.evictedCount);
 

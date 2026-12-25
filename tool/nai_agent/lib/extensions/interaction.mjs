@@ -56,8 +56,24 @@ function studioProjection(event, native) {
   else if (tool === 'wiki_query') projection = { pages: rows(native.pages).map(row => ({
     ...pick(row, ['tag', 'found']), body: short(row.body),
   })) };
-  else if (tool === 'studio_search' || tool === 'tag_related') projection = { items: rows(native.items)
-    .map(row => pick(row, ['name', 'tag', 'category', 'post_count', 'translation'])) };
+  else if (tool === 'tag_related') projection = {
+    items: rows(native.items).map(row => ({
+      ...pick(row, ['tag', 'category', 'post_count', 'translation', 'score', 'support']),
+      ...(Array.isArray(row.sources) ? {sources: row.sources.slice(0, 4).map(short).filter(Boolean)} : {}),
+    })),
+    ...(Array.isArray(native.unknown) ? {unknown: native.unknown.map(short).filter(Boolean)} : {}),
+  };
+  else if (tool === 'studio_search') {
+    const source = native.source ?? event.input?.source;
+    projection = {source: short(source), items: rows(native.items).map(row => {
+      if (source === 'gallery') return {image_id: short(row.image_id),
+        filename: short((row.file_path ?? row.path)?.split?.(/[\\/]/).at(-1))};
+      if (source === 'wiki' || source === 'blocks') return {
+        title: short(row.title), id: short(row.id), snippet: short(row.snippet),
+      };
+      return pick(row, ['name', 'category', 'post_count', 'translation', 'score']);
+    })};
+  }
   else if (tool === 'settings_update') {
     const fields = Array.isArray(native.applied_fields) ? native.applied_fields.filter(key => typeof key === 'string') : [];
     projection = { ...pick(native, ['ok', 'version']), applied_fields: fields,
@@ -96,6 +112,14 @@ function studioProjection(event, native) {
       projection.applied_fields = native.applied_fields.filter(field => typeof field === 'string');
   }
   if (!projection) return statusOnly;
+  // The visible rows are capped and can be evicted. Keep the native count
+  // separate so an omitted preview never becomes a false "no results".
+  if (chipTools.includes(tool)) {
+    const key = chipKeys.find(key => Array.isArray(projection[key]));
+    if (key && Array.isArray(native[key])) {
+      projection.result_count = native[key].filter(row => isObject(row) && row.found !== false).length;
+    }
+  }
   const result = { ...identity, ...projection, ...facts, ...(issue ? {ok:false} : {}) };
   const sanitized = withoutBinary(result);
   // Removing part of an undo snapshot could restore the wrong state. A change
@@ -109,11 +133,21 @@ function studioProjection(event, native) {
 function boundedStudioResults(results) {
   const size = () => Buffer.byteLength(JSON.stringify({ studio_results: results }), 'utf8');
   while (size() > studioResultsMaxBytes) {
-    const chip = results.findLast(result => chipTools.includes(result.tool.replace(/^mcp__nai_studio__/, '')) &&
-      chipKeys.some(key => result[key]?.length));
-    if (chip) {
-      chip[chipKeys.find(key => chip[key]?.length)].pop();
-    } else results.pop();
+    // Keep at least the first hit of each query as long as possible, even
+    // when a single script checks dozens of tags and then asks for variants.
+    let longest;
+    let preview = -1;
+    for (const [i, result] of results.entries()) {
+      if (!chipTools.includes(result.tool.replace(/^mcp__nai_studio__/, ''))) continue;
+      for (const key of chipKeys) {
+        if (!Array.isArray(result[key])) continue;
+        preview = i;
+        if (result[key].length >= (longest?.length ?? 1)) longest = result[key];
+      }
+    }
+    if (longest) longest.pop();
+    else if (preview !== -1) results.splice(preview, 1);
+    else results.pop();
   }
   return results;
 }

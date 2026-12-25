@@ -155,7 +155,7 @@ class _LabState extends State<StyleLabPage>
   // Keep the previous pair on screen until the next picture and its
   // atmosphere can paint in the same frame. Never carry it across libraries.
   void _syncFrame() {
-    if (_frameLibrary != lib || lib.current == null) {
+    if (_frameLibrary != lib) {
       _resetFrame();
       return;
     }
@@ -163,10 +163,17 @@ class _LabState extends State<StyleLabPage>
       _latestKnown = lib.current;
       _selected = null;
     }
-    final active = (_selected != null && lib.history.contains(_selected))
-        ? _selected!
-        : lib.current!;
-    final target = compare ?? active;
+    if (_selected != null &&
+        !lib.history.contains(_selected) &&
+        (!lib.favoritesOnly || !lib.retained.containsValue(_selected))) {
+      _selected = null;
+    }
+    final target = compare ?? _selected ?? lib.current;
+    if (target == null) {
+      _resetFrame();
+      recipe = false;
+      return;
+    }
     if (target == _requested) {
       if (compare == null &&
           target == _displayed &&
@@ -252,12 +259,26 @@ class _LabState extends State<StyleLabPage>
 
   bool _selectFrame(StyleFrame frame) {
     final idx = _published.indexOf(frame);
-    if (idx < 0) return false;
-    return _selectFeedIndex(idx, animate: true);
+    if (idx >= 0) return _selectFeedIndex(idx, animate: true);
+    if (!lib.favoritesOnly ||
+        !lib.retained.containsValue(frame) ||
+        compare != null) {
+      return false;
+    }
+    setState(() {
+      _selected = frame;
+      _hideFeedPill();
+      _syncFrame();
+    });
+    return true;
   }
 
   bool _stepFeed(int delta) {
-    if (_published.length <= 1 || compare != null) return false;
+    if (_published.length <= 1 ||
+        compare != null ||
+        !_published.contains(current)) {
+      return false;
+    }
     return _selectFeedIndex(_currentFeedIndex + delta, animate: true);
   }
 
@@ -286,7 +307,8 @@ class _LabState extends State<StyleLabPage>
   }
 
   bool get _comparing => compare != null || _displayed != current;
-  StyleFrame? get previous => lib.liked.where((f) => f != current).firstOrNull;
+  StyleFrame? get previous =>
+      current == null ? null : lib.liked.where((f) => f != current).firstOrNull;
   bool get ready => lib.ready && !widget.blocked && !widget.busy && !_comparing;
   final keys = FocusNode();
   final scroll = ScrollController();
@@ -694,9 +716,11 @@ class _LabState extends State<StyleLabPage>
             bottom: foot,
             left: canvasLeft + inset,
             right: rail + inset,
-            child: empty(height),
+            child: lib.ready
+                ? Center(child: _labLogo())
+                : _firstBlockPrompt(height),
           )
-        else if (compare != null && _displayed == compare)
+        else if (main == compare || !_published.contains(main))
           Positioned(
             top: top,
             bottom: foot,
@@ -712,7 +736,7 @@ class _LabState extends State<StyleLabPage>
             right: rail + inset,
             child: _StyleStageFeed(
               key: ValueKey(_frameLibrary.id),
-              frames: _published.isEmpty ? [main] : _published,
+              frames: _published,
               currentIndex: _currentFeedIndex,
               animateNext: _stageAnimateNext,
               topPadding: math.min(16.0, top),
@@ -1015,62 +1039,54 @@ class _LabState extends State<StyleLabPage>
     ),
   );
 
-  Widget empty(double height) => Center(
+  Widget _labLogo() => Opacity(
+    opacity: c.dark ? 0.85 : .9,
+    child: SvgPicture.asset(
+      'assets/images/wof_nai_lab.svg',
+      width: 230,
+      colorFilter: c.dark
+          ? const ColorFilter.matrix([
+              -1,
+              0,
+              0,
+              0,
+              255,
+              0,
+              -1,
+              0,
+              0,
+              255,
+              0,
+              0,
+              -1,
+              0,
+              255,
+              0,
+              0,
+              0,
+              1,
+              0,
+            ])
+          : null,
+    ),
+  );
+
+  Widget _firstBlockPrompt(double height) => Center(
     child: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (height > 225) ...[
-            Opacity(
-              opacity: c.dark ? 0.85 : .9,
-              child: SvgPicture.asset(
-                'assets/images/wof_nai_lab.svg',
-                width: 230,
-                colorFilter: c.dark
-                    ? const ColorFilter.matrix([
-                        -1,
-                        0,
-                        0,
-                        0,
-                        255,
-                        0,
-                        -1,
-                        0,
-                        0,
-                        255,
-                        0,
-                        0,
-                        -1,
-                        0,
-                        255,
-                        0,
-                        0,
-                        0,
-                        1,
-                        0,
-                      ])
-                    : null,
-              ),
-            ),
-            const SizedBox(height: 24),
-          ],
-          txt(
-            lib.ready ? l.styleLabReady : l.styleLabFirstBlock,
-            20,
-            bold: true,
-          ),
+          if (height > 225) ...[_labLogo(), const SizedBox(height: 24)],
+          txt(l.styleLabFirstBlock, 20, bold: true),
           const SizedBox(height: 14),
-          if (lib.ready)
-            txt(l.styleLabLikeHint, 14, color: c.labSub)
-          else
-            button(
-              key: const Key('style-start'),
-              text: l.styleLabAddArtist,
-              primary: true,
-              icon: UiGlyphs.plus,
-              on: () => addBlock(true),
-              height: 38,
-            ),
+          button(
+            key: const Key('style-start'),
+            text: l.styleLabAddArtist,
+            primary: true,
+            icon: UiGlyphs.plus,
+            on: () => addBlock(true),
+            height: 38,
+          ),
         ],
       ),
     ),

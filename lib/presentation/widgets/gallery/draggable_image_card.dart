@@ -23,6 +23,7 @@ Widget _buildGalleryDragFeedback({
   required bool enableFeedback,
   required Widget fallbackChild,
   int? selectedCount,
+  List<String>? stackPaths,
 }) {
   final stripMetadata = ref
       .read(shareImageSettingsProvider)
@@ -31,6 +32,77 @@ Widget _buildGalleryDragFeedback({
       ? context.l10n.galleryDragCount(selectedCount)
       : hintText;
 
+  if (stackPaths != null && stackPaths.isNotEmpty && !stripMetadata) {
+    final sample = [
+      ...stackPaths.where((p) => p != record.path).take(2).toList().reversed,
+      record.path,
+    ];
+    return Material(
+      type: MaterialType.transparency,
+      child: SizedBox(
+        width: 106,
+        height: 110,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            for (var i = 0; i < sample.length; i++)
+              Transform.rotate(
+                angle: (i - sample.length + 1) * .135,
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  width: 74,
+                  height: 86,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(7),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black38, blurRadius: 6),
+                    ],
+                  ),
+                  foregroundDecoration: BoxDecoration(
+                    border: Border.all(color: Colors.white70),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Image.file(
+                    File(sample[i]),
+                    fit: BoxFit.cover,
+                    cacheWidth: 155,
+                    errorBuilder: (_, __, ___) =>
+                        const Icon(Icons.image_outlined),
+                  ),
+                ),
+              ),
+            if (stackPaths.length > 1)
+              Positioned(
+                right: 5,
+                top: 4,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    '${stackPaths.length}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
   final Widget baseFeedback;
   if (stripMetadata) {
     baseFeedback = buildProtectedImageDragFeedback(
@@ -95,6 +167,8 @@ Widget _buildGalleryDragFeedback({
 /// 基于 super_drag_and_drop 实现，支持将本地图像拖拽到其他应用
 /// 支持 PNG 图像数据和文件 URI 格式
 class DraggableImageCard extends ConsumerStatefulWidget {
+  final bool stackFeedback;
+
   /// 图像记录数据
   final LocalImageRecord record;
 
@@ -124,6 +198,7 @@ class DraggableImageCard extends ConsumerStatefulWidget {
 
   const DraggableImageCard({
     super.key,
+    this.stackFeedback = false,
     required this.record,
     required this.child,
     this.enabled = true,
@@ -144,6 +219,7 @@ class DraggableImageCard extends ConsumerStatefulWidget {
     List<String>? selectedPaths,
     Uint8List? previewBytes,
     bool enableFeedback = true,
+    bool stackFeedback = false,
     double feedbackWidth = 280,
     String? feedbackHint,
     double dragOpacity = 0.3,
@@ -151,6 +227,7 @@ class DraggableImageCard extends ConsumerStatefulWidget {
     return (Widget child) {
       return _DragWrapper(
         record: record,
+        stackFeedback: stackFeedback,
         selectedPaths: selectedPaths,
         previewBytes: previewBytes,
         feedbackWidth: feedbackWidth,
@@ -165,6 +242,7 @@ class DraggableImageCard extends ConsumerStatefulWidget {
 
 class _DraggableImageCardState extends ConsumerState<DraggableImageCard> {
   bool _isDragging = false;
+  DragSession? _activeSession;
   Uint8List? _previewBytes;
   ImageProvider? _previewProvider;
 
@@ -172,6 +250,50 @@ class _DraggableImageCardState extends ConsumerState<DraggableImageCard> {
   void initState() {
     super.initState();
     _initializePreview();
+  }
+
+  @override
+  void dispose() {
+    _detachDragSession();
+    super.dispose();
+  }
+
+  void _attachDragSession(DragSession session) {
+    if (identical(_activeSession, session)) return;
+    _detachDragSession();
+    try {
+      session.dragging.addListener(_onSessionChanged);
+      session.dragCompleted.addListener(_onSessionChanged);
+      _activeSession = session;
+      if (mounted && session.dragging.value) {
+        setState(() => _isDragging = true);
+      }
+    } catch (_) {
+      // 测试替身可能未实现 ValueListenable，忽略即可。
+    }
+  }
+
+  void _onSessionChanged() {
+    final session = _activeSession;
+    if (session == null) return;
+    final dragging =
+        session.dragging.value && session.dragCompleted.value == null;
+    if (mounted && _isDragging != dragging) {
+      setState(() => _isDragging = dragging);
+    }
+    if (session.dragCompleted.value != null) {
+      _detachDragSession();
+    }
+  }
+
+  void _detachDragSession() {
+    final session = _activeSession;
+    if (session == null) return;
+    _activeSession = null;
+    try {
+      session.dragging.removeListener(_onSessionChanged);
+      session.dragCompleted.removeListener(_onSessionChanged);
+    } catch (_) {}
   }
 
   @override
@@ -215,52 +337,47 @@ class _DraggableImageCardState extends ConsumerState<DraggableImageCard> {
       return widget.child;
     }
 
-    return Listener(
-      onPointerDown: (_) {
-        setState(() => _isDragging = true);
+    return DragItemWidget(
+      allowedOperations: () => [DropOperation.copy],
+      dragItemProvider: (request) {
+        _attachDragSession(request.session);
+        return _createDragItem();
       },
-      onPointerUp: (_) {
-        setState(() => _isDragging = false);
-      },
-      onPointerCancel: (_) {
-        setState(() => _isDragging = false);
-      },
-      child: DragItemWidget(
-        allowedOperations: () => [DropOperation.copy],
-        dragItemProvider: (request) => _createDragItem(),
-        // 关键修复：每次调用时动态构建，确保使用最新的预览状态
-        liftBuilder: (context, child) => _buildGalleryDragFeedback(
-          context: context,
-          ref: ref,
-          record: widget.record,
-          previewBytes: _previewBytes,
-          previewProvider: _previewProvider,
-          width: widget.feedbackWidth,
-          hintText:
-              widget.feedbackHint ?? context.l10n.localGallery_dragToShare,
-          enableFeedback: widget.enableFeedback,
-          fallbackChild: child,
-          selectedCount: widget.selectedPaths?.length,
-        ),
-        dragBuilder: (context, child) => _buildGalleryDragFeedback(
-          context: context,
-          ref: ref,
-          record: widget.record,
-          previewBytes: _previewBytes,
-          previewProvider: _previewProvider,
-          width: widget.feedbackWidth,
-          hintText:
-              widget.feedbackHint ?? context.l10n.localGallery_dragToShare,
-          enableFeedback: widget.enableFeedback,
-          fallbackChild: child,
-          selectedCount: widget.selectedPaths?.length,
-        ),
-        child: DraggableWidget(
-          child: Opacity(
-            opacity: _isDragging ? widget.dragOpacity : 1.0,
-            child: widget.child,
-          ),
-        ),
+      // 关键修复：每次调用时动态构建，确保使用最新的预览状态
+      liftBuilder: (context, child) => _buildGalleryDragFeedback(
+        context: context,
+        ref: ref,
+        record: widget.record,
+        previewBytes: _previewBytes,
+        previewProvider: _previewProvider,
+        width: widget.feedbackWidth,
+        hintText: widget.feedbackHint ?? context.l10n.localGallery_dragToShare,
+        enableFeedback: widget.enableFeedback,
+        fallbackChild: child,
+        selectedCount: widget.selectedPaths?.length,
+        stackPaths: widget.stackFeedback
+            ? widget.selectedPaths ?? [widget.record.path]
+            : null,
+      ),
+      dragBuilder: (context, child) => _buildGalleryDragFeedback(
+        context: context,
+        ref: ref,
+        record: widget.record,
+        previewBytes: _previewBytes,
+        previewProvider: _previewProvider,
+        width: widget.feedbackWidth,
+        hintText: widget.feedbackHint ?? context.l10n.localGallery_dragToShare,
+        enableFeedback: widget.enableFeedback,
+        fallbackChild: child,
+        selectedCount: widget.selectedPaths?.length,
+        stackPaths: widget.stackFeedback
+            ? widget.selectedPaths ?? [widget.record.path]
+            : null,
+      ),
+      child: DraggableWidget(
+        child: _isDragging
+            ? Opacity(opacity: widget.dragOpacity, child: widget.child)
+            : widget.child,
       ),
     );
   }
@@ -331,8 +448,10 @@ class _DragWrapper extends ConsumerStatefulWidget {
   final double dragOpacity;
   final Widget child;
 
+  final bool stackFeedback;
   const _DragWrapper({
     required this.record,
+    required this.stackFeedback,
     this.selectedPaths,
     required this.previewBytes,
     required this.feedbackWidth,
@@ -348,6 +467,7 @@ class _DragWrapper extends ConsumerStatefulWidget {
 
 class _DragWrapperState extends ConsumerState<_DragWrapper> {
   bool _isDragging = false;
+  DragSession? _activeSession;
   Uint8List? _previewBytes;
   ImageProvider? _previewProvider;
 
@@ -355,6 +475,48 @@ class _DragWrapperState extends ConsumerState<_DragWrapper> {
   void initState() {
     super.initState();
     _initializePreview();
+  }
+
+  @override
+  void dispose() {
+    _detachDragSession();
+    super.dispose();
+  }
+
+  void _attachDragSession(DragSession session) {
+    if (identical(_activeSession, session)) return;
+    _detachDragSession();
+    try {
+      session.dragging.addListener(_onSessionChanged);
+      session.dragCompleted.addListener(_onSessionChanged);
+      _activeSession = session;
+      if (mounted && session.dragging.value) {
+        setState(() => _isDragging = true);
+      }
+    } catch (_) {}
+  }
+
+  void _onSessionChanged() {
+    final session = _activeSession;
+    if (session == null) return;
+    final dragging =
+        session.dragging.value && session.dragCompleted.value == null;
+    if (mounted && _isDragging != dragging) {
+      setState(() => _isDragging = dragging);
+    }
+    if (session.dragCompleted.value != null) {
+      _detachDragSession();
+    }
+  }
+
+  void _detachDragSession() {
+    final session = _activeSession;
+    if (session == null) return;
+    _activeSession = null;
+    try {
+      session.dragging.removeListener(_onSessionChanged);
+      session.dragCompleted.removeListener(_onSessionChanged);
+    } catch (_) {}
   }
 
   @override
@@ -448,52 +610,47 @@ class _DragWrapperState extends ConsumerState<_DragWrapper> {
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (_) {
-        setState(() => _isDragging = true);
+    return DragItemWidget(
+      allowedOperations: () => [DropOperation.copy],
+      dragItemProvider: (request) {
+        _attachDragSession(request.session);
+        return _createDragItem();
       },
-      onPointerUp: (_) {
-        setState(() => _isDragging = false);
-      },
-      onPointerCancel: (_) {
-        setState(() => _isDragging = false);
-      },
-      child: DragItemWidget(
-        allowedOperations: () => [DropOperation.copy],
-        dragItemProvider: (request) => _createDragItem(),
-        // 关键修复：每次调用时动态构建，确保使用最新的预览状态
-        liftBuilder: (context, child) => _buildGalleryDragFeedback(
-          context: context,
-          ref: ref,
-          record: widget.record,
-          previewBytes: _previewBytes,
-          previewProvider: _previewProvider,
-          width: widget.feedbackWidth,
-          hintText:
-              widget.feedbackHint ?? context.l10n.localGallery_dragToShare,
-          enableFeedback: widget.enableFeedback,
-          fallbackChild: child,
-          selectedCount: widget.selectedPaths?.length,
-        ),
-        dragBuilder: (context, child) => _buildGalleryDragFeedback(
-          context: context,
-          ref: ref,
-          record: widget.record,
-          previewBytes: _previewBytes,
-          previewProvider: _previewProvider,
-          width: widget.feedbackWidth,
-          hintText:
-              widget.feedbackHint ?? context.l10n.localGallery_dragToShare,
-          enableFeedback: widget.enableFeedback,
-          fallbackChild: child,
-          selectedCount: widget.selectedPaths?.length,
-        ),
-        child: DraggableWidget(
-          child: Opacity(
-            opacity: _isDragging ? widget.dragOpacity : 1.0,
-            child: widget.child,
-          ),
-        ),
+      // 关键修复：每次调用时动态构建，确保使用最新的预览状态
+      liftBuilder: (context, child) => _buildGalleryDragFeedback(
+        context: context,
+        ref: ref,
+        record: widget.record,
+        previewBytes: _previewBytes,
+        previewProvider: _previewProvider,
+        width: widget.feedbackWidth,
+        hintText: widget.feedbackHint ?? context.l10n.localGallery_dragToShare,
+        enableFeedback: widget.enableFeedback,
+        fallbackChild: child,
+        selectedCount: widget.selectedPaths?.length,
+        stackPaths: widget.stackFeedback
+            ? widget.selectedPaths ?? [widget.record.path]
+            : null,
+      ),
+      dragBuilder: (context, child) => _buildGalleryDragFeedback(
+        context: context,
+        ref: ref,
+        record: widget.record,
+        previewBytes: _previewBytes,
+        previewProvider: _previewProvider,
+        width: widget.feedbackWidth,
+        hintText: widget.feedbackHint ?? context.l10n.localGallery_dragToShare,
+        enableFeedback: widget.enableFeedback,
+        fallbackChild: child,
+        selectedCount: widget.selectedPaths?.length,
+        stackPaths: widget.stackFeedback
+            ? widget.selectedPaths ?? [widget.record.path]
+            : null,
+      ),
+      child: DraggableWidget(
+        child: _isDragging
+            ? Opacity(opacity: widget.dragOpacity, child: widget.child)
+            : widget.child,
       ),
     );
   }

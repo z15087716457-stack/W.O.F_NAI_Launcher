@@ -159,7 +159,18 @@ class StyleLibrary {
   final int seed;
   final bool temporary;
   final blocks = <StyleBlock>[];
+
+  /// Only results from the current launcher process appear on the stage.
   final history = <StyleFrame>[];
+  // Earlier signals are replayed in display order. A retained frame shares
+  // its signal with the log, so backfilled votes never add a second exposure.
+  final pastSignals = <StyleSignal>[];
+  final retained = <int, StyleFrame>{};
+  List<StyleSignal> get learningHistory => [
+    ...pastSignals,
+    for (final frame in history) frame.signal,
+  ];
+  int get _exposures => pastSignals.length + history.length;
   int clock = 0;
   int? cursor;
   StyleMode mode = StyleMode.auto;
@@ -171,7 +182,7 @@ class StyleLibrary {
   StyleFrame? get current => history.lastOrNull;
   bool get ready => blocks.any((b) => b.artists && b.names.isNotEmpty);
   List<StyleFrame> get liked =>
-      history.where((f) => f.liked).toList()
+      retained.values.followedBy(history).where((f) => f.liked).toList()
         ..sort((a, b) => b.signal.liked.compareTo(a.signal.liked));
   int size(bool artists) => blocks
       .where((b) => b.artists == artists)
@@ -183,7 +194,7 @@ class StyleLibrary {
       blocks.where((b) => b.id == firstId).firstOrNull?.preview;
   int get randomState =>
       cursor ??
-      StylePlanner.initialState((seed + history.length * 1151) & 0xffffffff);
+      StylePlanner.initialState((seed + _exposures * 1151) & 0xffffffff);
 
   void add(StyleBlock block) {
     if (block.names.isEmpty || blocks.any((b) => b.id == block.id)) return;
@@ -199,7 +210,7 @@ class StyleLibrary {
   }
 
   void rate(StyleFrame frame, StyleVote vote) {
-    if (!history.contains(frame)) return;
+    if (!history.contains(frame) && !retained.containsValue(frame)) return;
     frame.signal.rate(vote, ++clock);
     if (frame != current) cursor = null;
   }

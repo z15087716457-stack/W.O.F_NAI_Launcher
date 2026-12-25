@@ -437,6 +437,9 @@ class _LocalGalleryToolbarState extends ConsumerState<LocalGalleryToolbar> {
     if (state.browseScope == GalleryBrowseScope.recent) {
       return [l10n.localGallery_recentViews];
     }
+    if (state.browseScope == GalleryBrowseScope.stacks) {
+      return [l10n.galleryStackTitle];
+    }
     if (state.browseScope == GalleryBrowseScope.trash) {
       return [l10n.localGallery_trashTitle];
     }
@@ -470,6 +473,9 @@ class _LocalGalleryToolbarState extends ConsumerState<LocalGalleryToolbar> {
   String? _searchScopeLabel(LocalGalleryState state) {
     if (state.browseScope == GalleryBrowseScope.recent) {
       return context.l10n.localGallery_recentViews;
+    }
+    if (state.browseScope == GalleryBrowseScope.stacks) {
+      return context.l10n.galleryStackTitle;
     }
     if (state.browseScope == GalleryBrowseScope.trash) {
       return context.l10n.localGallery_trashTitle;

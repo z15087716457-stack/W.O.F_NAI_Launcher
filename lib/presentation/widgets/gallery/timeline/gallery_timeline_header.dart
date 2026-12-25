@@ -170,19 +170,23 @@ class GalleryTimelineStickyHeader extends StatelessWidget {
     required this.layout,
     required this.scrollController,
     required this.headerBuilder,
+    this.pendingOffset,
   });
   final GalleryTimelineLayout layout;
   final ScrollController scrollController;
   final Widget Function(GalleryTimelineSection section) headerBuilder;
+
+  /// 同帧滚动锚定尚未进入 layout 时提供实时目标偏移；消费后自动回退读取 scrollController.offset。
+  final double? Function()? pendingOffset;
   @override
   Widget build(BuildContext context) {
     return ClipRect(
       child: AnimatedBuilder(
         animation: scrollController,
         builder: (context, _) {
-          final offset = scrollController.hasClients
-              ? scrollController.offset
-              : 0.0;
+          final offset =
+              pendingOffset?.call() ??
+              (scrollController.hasClients ? scrollController.offset : 0.0);
           if (offset <= 0) return const SizedBox.shrink();
           final index = layout.sectionIndexAt(offset);
           if (index < 0) return const SizedBox.shrink();

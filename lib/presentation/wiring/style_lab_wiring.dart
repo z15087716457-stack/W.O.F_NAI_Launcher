@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:super_clipboard/super_clipboard.dart' show DataReader;
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
+import '../../core/services/desktop_app_shutdown_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/app_support_directory.dart';
 import '../../core/utils/localization_extension.dart';
@@ -57,9 +58,15 @@ final styleBookStoreProvider = FutureProvider<StyleBookStore>(
       StyleBookStore(Directory(await getUserAssetPath('style_preferences'))),
 );
 
-final styleLabProvider = ChangeNotifierProvider<StyleLabSession>(
-  (ref) => StyleLabSession(ref)..load(),
-);
+final styleLabProvider = ChangeNotifierProvider<StyleLabSession>((ref) {
+  final session = StyleLabSession(ref)..load();
+  final unregister = DesktopAppShutdownService.registerCleanup(
+    session.flush,
+    name: 'Style Lab preferences',
+  );
+  ref.onDispose(unregister);
+  return session;
+});
 
 /// Read the whole saved positive body without creating or rolling a prompt instance.
 LabBlock? styleLabBlockById(PromptBlockLibraryState? library, String id) {
@@ -150,11 +157,16 @@ class StyleLabSession extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
+  Future<void> flush() async {
+    if (book != null) await _store.flush();
+  }
+
   Future<void> load() async {
-    if (loading) return;
+    if (loading || book != null) return;
     loading = true;
     try {
       _store = await ref.read(styleBookStoreProvider.future);
+      await _store.beginSession();
       book = await _store.load(currentL10n.styleLabDefault);
     } catch (e, s) {
       AppLogger.e('Cannot load style preferences', e, s, 'StyleLab');
@@ -223,7 +235,7 @@ class StyleLabSession extends ChangeNotifier {
           accountIsCurrent();
       final proposal = await _plan(
         lib.blocks,
-        lib.history.map((f) => f.signal).toList(),
+        lib.learningHistory,
         lib.mode,
         lib.randomState,
         lib.seed,

@@ -41,6 +41,8 @@ class LocalImageCard extends ConsumerStatefulWidget {
   /// 点击左上角选择圈（进入多选并切换本图）
   final VoidCallback? onSelectionToggle;
   final bool isSelected;
+  final bool mixed, stackCover, firstInStack, lastInStack;
+  final BorderRadius? corners;
   final bool isFocused;
 
   /// 多选进行中：所有卡片显示选择圈
@@ -60,6 +62,11 @@ class LocalImageCard extends ConsumerStatefulWidget {
     required this.record,
     required this.width,
     required this.height,
+    this.mixed = false,
+    this.stackCover = false,
+    this.firstInStack = false,
+    this.lastInStack = false,
+    this.corners,
     this.imageWidth,
     this.imageHeight,
     this.onTap,
@@ -94,6 +101,14 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
   /// 最近一次请求的缩略图档位（用于检测尺寸/质量变化后是否需要换档重载）
   ThumbnailSize? _requestedSize;
   GalleryThumbnailQuality? _requestedQuality;
+  bool _didInitialLoad = false;
+
+  /// 锁存解码尺寸：同一张图微小宽/高变动（如行内展开邻图微调）时不改变 cacheWidth/cacheHeight，
+  /// 避免 Flutter ImageCache 未命中触发重复解码闪烁。
+  String? _latchedDecodePath;
+  GalleryThumbnailQuality? _latchedDecodeQuality;
+  ThumbnailSize? _latchedDecodeTier;
+  ({int? width, int? height})? _latchedDecodeSize;
 
   /// 尺寸变化换档重载的防抖器：拖动大小滑块期间只记目标档位，
   /// 停止 ~300ms 后才真正换档重载，避免拖动过程反复入队。
@@ -110,13 +125,37 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
   @override
   void initState() {
     super.initState();
-    _initAndLoadThumbnail();
+    _thumbnailService = ThumbnailCacheService.instance;
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _devicePixelRatio = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
+    if (!_didInitialLoad) {
+      _didInitialLoad = true;
+      _trySyncCachedThumbnail();
+      if (_displayPath == null) {
+        unawaited(_initAndLoadThumbnail());
+      }
+    }
+  }
+
+  /// 优先从内存热点缓存同步拿到已核验的缩略图路径，让首帧直接出图、零灰块闪烁。
+  void _trySyncCachedThumbnail() {
+    final quality = ref.read(localGalleryNotifierProvider).thumbnailQuality;
+    final size = _pickSizeForCurrentWidth();
+    final cached = _thumbnailService?.peekVerifiedThumbnailPath(
+      widget.record.path,
+      size: size,
+      originalModifiedAt: widget.record.modifiedAt,
+    );
+    if (cached != null) {
+      _displayPath = cached;
+      _requestedSize = size;
+      _requestedQuality = quality;
+      _loadState = _ImageLoadState.loaded;
+    }
   }
 
   @override
@@ -126,27 +165,41 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
     if (oldWidget.record.path != widget.record.path ||
         oldWidget.record.modifiedAt != widget.record.modifiedAt ||
         oldWidget.record.size != widget.record.size) {
+      final pathChanged = oldWidget.record.path != widget.record.path;
       final previousPath = _displayPath;
+      final previousQuality = _requestedQuality;
+      final previousSize = _requestedSize;
+      final previousLatched = _latchedDecodeSize;
       _displayPath = null;
+      _latchedDecodePath = null;
+      _latchedDecodeSize = null;
       _loadState = _ImageLoadState.idle;
       _stopWaitingForThumbnail();
+      // 仅在切换到另一张图时尝试同步命中内存缓存；同路径修改时间/大小变化时强制走磁盘复核。
+      if (pathChanged) {
+        _trySyncCachedThumbnail();
+      } else {
+        _thumbnailService?.invalidateVerifiedPath(widget.record.path);
+      }
       unawaited(() async {
-        if (previousPath != null) {
-          final decode = thumbnailCoverDecodeSize(
-            cardWidth: widget.width,
-            cardHeight: widget.height,
-            imageAspect: _imageAspect,
-            devicePixelRatio: _devicePixelRatio,
-            quality: _requestedQuality!,
-            tier: _requestedSize ?? _pickSizeForCurrentWidth(),
-          );
+        if (previousPath != null && previousQuality != null) {
+          final decode =
+              previousLatched ??
+              thumbnailCoverDecodeSize(
+                cardWidth: oldWidget.width,
+                cardHeight: oldWidget.height,
+                imageAspect: _imageAspect,
+                devicePixelRatio: _devicePixelRatio,
+                quality: previousQuality,
+                tier: previousSize ?? _pickSizeForCurrentWidth(),
+              );
           await ResizeImage.resizeIfNeeded(
             decode.width,
             decode.height,
             FileImage(File(previousPath)),
           ).evict();
         }
-        if (mounted) await _loadThumbnail();
+        if (mounted && _displayPath == null) await _loadThumbnail();
       }());
       return;
     }
@@ -226,7 +279,27 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
     _requestedQuality = quality;
 
     try {
-      setState(() => _loadState = _ImageLoadState.loading);
+      if (_displayPath == null && _loadState != _ImageLoadState.loading) {
+        setState(() => _loadState = _ImageLoadState.loading);
+      }
+
+      // 先查缩略图缓存（内部已校验原图存在与 mtime），命中时省掉一次多余的 File.exists 系统调用。
+      final existingPath = await _thumbnailService?.getThumbnailPath(
+        path,
+        size: size,
+      );
+      if (existingPath != null) {
+        _stopWaitingForThumbnail();
+        if (isCurrent() &&
+            (_displayPath != existingPath ||
+                _loadState != _ImageLoadState.loaded)) {
+          setState(() {
+            _displayPath = existingPath;
+            _loadState = _ImageLoadState.loaded;
+          });
+        }
+        return;
+      }
 
       final originalFile = File(path);
       if (!await originalFile.exists()) {
@@ -235,22 +308,6 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
           'LocalImageCard',
         );
         if (isCurrent()) setState(() => _loadState = _ImageLoadState.error);
-        return;
-      }
-
-      final existingPath = await _thumbnailService?.getThumbnailPath(
-        path,
-        size: size,
-      );
-      // getThumbnailPath 非空即保证文件存在（内部已做异步 exists 校验）
-      if (existingPath != null) {
-        _stopWaitingForThumbnail();
-        if (isCurrent()) {
-          setState(() {
-            _displayPath = existingPath;
-            _loadState = _ImageLoadState.loaded;
-          });
-        }
         return;
       }
 
@@ -400,10 +457,10 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
           ColoredBox(color: colors.surfaceContainerHighest),
           _buildImageLayer(quality),
           if (widget.record.isFavorite && !_isHovered)
-            const Positioned(
-              top: 8,
+            Positioned(
+              top: widget.stackCover ? 39 : 8,
               right: 8,
-              child: IgnorePointer(
+              child: const IgnorePointer(
                 child: Icon(
                   StudioIcons.galleryHeartFilled,
                   size: 16,
@@ -439,14 +496,19 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
                 child: DecoratedBox(
                   key: const Key('gallery-card-highlight'),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(_radius),
+                    borderRadius:
+                        widget.corners ?? BorderRadius.circular(_radius),
                     border: Border.all(color: colors.primary, width: 2),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(2),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(_radius - 2),
+                        borderRadius:
+                            widget.corners?.subtract(
+                              BorderRadius.circular(2),
+                            ) ??
+                            BorderRadius.circular(_radius - 2),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.85),
                           width: 1.5,
@@ -462,7 +524,7 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
     );
 
     Widget card = ClipRRect(
-      borderRadius: BorderRadius.circular(_radius),
+      borderRadius: widget.corners ?? BorderRadius.circular(_radius),
       child: SizedBox(
         width: widget.width,
         height: widget.height,
@@ -472,14 +534,15 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
             image,
             if (showCheck && widget.onSelectionToggle != null)
               Positioned(
-                top: 8,
+                top: widget.firstInStack ? 39 : 8,
                 left: 8,
                 child: _SelectionCircle(
+                  mixed: widget.mixed,
                   selected: widget.isSelected,
                   onTap: widget.onSelectionToggle!,
                 ),
               ),
-            if (_isHovered) _buildHoverBar(context),
+            if (_isHovered && widget.width >= 78) _buildHoverBar(context),
           ],
         ),
       ),
@@ -508,7 +571,7 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
     return Positioned(
       left: 10,
       right: 8,
-      bottom: 8,
+      bottom: widget.lastInStack ? 38 : 8,
       child: Row(
         children: [
           if (version != null && !compact)
@@ -609,14 +672,39 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
     GalleryThumbnailQuality quality,
   ) {
     final pixelRatio = MediaQuery.of(context).devicePixelRatio;
-    final decode = thumbnailCoverDecodeSize(
+    final tier = _requestedSize ?? _pickSizeForCurrentWidth();
+    var decode = thumbnailCoverDecodeSize(
       cardWidth: widget.width,
       cardHeight: widget.height,
       imageAspect: _imageAspect,
       devicePixelRatio: pixelRatio,
       quality: quality,
-      tier: _requestedSize ?? _pickSizeForCurrentWidth(),
+      tier: tier,
     );
+    final prev = _latchedDecodeSize;
+    if (prev != null &&
+        _latchedDecodePath == imagePath &&
+        _latchedDecodeQuality == quality &&
+        _latchedDecodeTier == tier) {
+      final sameAxis =
+          (prev.width != null) == (decode.width != null) &&
+          (prev.height != null) == (decode.height != null);
+      final diff = prev.width != null
+          ? (prev.width! - (decode.width ?? 0)).abs()
+          : (prev.height != null
+                ? (prev.height! - (decode.height ?? 0)).abs()
+                : 0);
+      if (sameAxis && diff < 28) {
+        decode = prev;
+      } else {
+        _latchedDecodeSize = decode;
+      }
+    } else {
+      _latchedDecodePath = imagePath;
+      _latchedDecodeQuality = quality;
+      _latchedDecodeTier = tier;
+      _latchedDecodeSize = decode;
+    }
     return Image.file(
       File(imagePath),
       fit: BoxFit.cover,
@@ -633,6 +721,10 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
           'LocalImageCard',
         );
         if (imagePath != widget.record.path) {
+          _thumbnailService?.invalidateVerifiedPath(
+            widget.record.path,
+            size: tier,
+          );
           return Image.file(
             File(widget.record.path),
             fit: BoxFit.cover,
@@ -656,7 +748,12 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
 
 /// 左上角选择圈：未选为白描边半透明圈，选中为实心强调色加白勾。
 class _SelectionCircle extends StatelessWidget {
-  const _SelectionCircle({required this.selected, required this.onTap});
+  const _SelectionCircle({
+    required this.selected,
+    required this.onTap,
+    required this.mixed,
+  });
+  final bool mixed;
 
   final bool selected;
   final VoidCallback onTap;
@@ -686,7 +783,9 @@ class _SelectionCircle extends StatelessWidget {
               width: 1.5,
             ),
           ),
-          child: selected
+          child: mixed
+              ? const Icon(Icons.remove, size: 14, color: Colors.white)
+              : selected
               ? Icon(
                   StudioIcons.galleryCheckBold,
                   size: 14,

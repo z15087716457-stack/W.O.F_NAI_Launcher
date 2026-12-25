@@ -7,6 +7,7 @@ import 'package:nai_launcher/presentation/wiring/settings/settings_system.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
+import 'package:nai_launcher/presentation/providers/bulk_operation_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_text_agent_provider.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent/game_designer_wiring.dart';
@@ -34,6 +35,13 @@ class _Explore extends ExploreRunRunner {
   @override
   ExploreRunRunnerState build() => const ExploreRunRunnerState();
   void emit(bool running) => state = ExploreRunRunnerState(isRunning: running);
+}
+
+class _Bulk extends BulkOperationNotifier {
+  @override
+  BulkOperationState build() => const BulkOperationState();
+  void editingStack(bool value) =>
+      state = BulkOperationState(isOperationInProgress: value);
 }
 
 class _Activity extends NavActivityNotifier {
@@ -78,6 +86,7 @@ void main() {
         gameDesignerControllerProvider('game').overrideWith((ref) => _Agent()),
         exploreRunRunnerProvider.overrideWith(_Explore.new),
         navActivityProvider.overrideWith(_Activity.new),
+        bulkOperationNotifierProvider.overrideWith(_Bulk.new),
         naiAgentControllerProvider.overrideWith((ref) => _Agent()),
       ],
     );
@@ -161,6 +170,17 @@ void main() {
     style.emit(false);
     await actions.restart();
     expect(restarts, 1);
+  });
+
+  test('inline gallery writes block installation without a rail task', () {
+    observe();
+    final bulk =
+        container.read(bulkOperationNotifierProvider.notifier) as _Bulk;
+    bulk.editingStack(true);
+    expect(container.read(navActivityProvider).tasks, isEmpty);
+    expect(container.read(updateTaskBusyProvider), isTrue);
+    bulk.editingStack(false);
+    expect(container.read(updateTaskBusyProvider), isFalse);
   });
 
   test('opening update protection never initializes a closed Agent', () {

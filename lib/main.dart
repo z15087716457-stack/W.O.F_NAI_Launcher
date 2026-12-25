@@ -68,6 +68,7 @@ import 'data/services/thumbnail_service.dart';
 import 'presentation/providers/online_gallery_blacklist_provider.dart';
 import 'presentation/screens/splash/app_bootstrap.dart';
 import 'presentation/providers/warmup_provider.dart';
+import 'presentation/wiring/style_lab_wiring.dart' show styleBookStoreProvider;
 import 'presentation/screens/splash/startup_data_recovery.dart';
 
 AppLanguage _storedLanguage() => AppLanguage.fromStorage(
@@ -119,6 +120,23 @@ void _runDeferredStartupStep(
         await servicesReady;
         if (!DesktopAppShutdownService.isShuttingDown) await action();
       }),
+    );
+  });
+}
+
+void scheduleStyleLabStartup(
+  ProviderContainer container,
+  Future<void> servicesReady,
+) {
+  // Rotate once for the main launcher, including tray starts. Opening the
+  // page early joins this same store operation instead of clearing it twice.
+  _runDeferredStartupStep('Style Lab history', servicesReady, () async {
+    await DesktopAppShutdownService.runCriticalStartupTask(
+      'Style Lab history',
+      () async {
+        final store = await container.read(styleBookStoreProvider.future);
+        await store.beginSession();
+      },
     );
   });
 }
@@ -830,6 +848,8 @@ Future<void> _bootstrapPreparedApplication(bool startInTray) async {
   final container = ProviderContainer(
     overrides: [appStartupReadyProvider.overrideWithValue(servicesReady)],
   );
+
+  scheduleStyleLabStartup(container, servicesReady);
 
   // 后台执行 L2 Hive 缓存清理（不阻塞启动）
   _runDeferredStartupStep('Metadata cache cleanup', servicesReady, () async {

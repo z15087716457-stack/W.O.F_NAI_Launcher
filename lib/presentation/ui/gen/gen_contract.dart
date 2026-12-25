@@ -1600,6 +1600,7 @@ class GenSlots {
     this.translationGuide,
     this.agentToggle,
     this.canvasNotice,
+    this.generateControl,
     this.artTray,
     this.viewerControls,
     this.historyCaptionInset = true,
@@ -1620,6 +1621,7 @@ class GenSlots {
 
   /// Transient canvas result notice; the canvas owns toolbar avoidance.
   final Widget? canvasNotice;
+  final Widget? generateControl;
   final Widget? artTray;
 
   /// 简洁查看器的展示选项，不改变画布数据。

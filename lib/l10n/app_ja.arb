@@ -325,7 +325,7 @@
   "styleLabRefVibeHint": "参照画像から画風を取り込みます。",
   "styleLabRefSourceHint": "元画像をベースに強度とノイズを調整します。",
   "styleLabRefDropHint": "PNG・JPG・WebPを各エリアにドロップできます。",
-  "styleLabHelpLead": "1枚ずつ生成して気に入ったらいいねし、Sキーでギャラリーへ保存できます。右の履歴は長押しで比較、クリックでレシピ確認や保存ができます。",
+  "styleLabHelpLead": "再起動すると履歴とキャンバスが空になり、いいねしていない探索画像は削除されます。好みの学習記録と S キーでギャラリーに保存した画像は残ります。サムネイルを長押しで比較、クリックでレシピを確認できます。",
   "styleLabKeySpace": "Space",
   "styleLabKeyBack": "戻る・キャンセル",
   "styleLabBlockName": "ブロック名",
@@ -2605,6 +2605,28 @@
       }
     }
   },
+  "galleryStackTitle": "スタック",
+  "galleryStackExact": "一致する画像をまとめる",
+  "galleryStackRule": "シード以外の設定が同じ画像をまとめます",
+  "galleryStackFlat": "個別に表示",
+  "galleryStackRebuild": "ライブラリを再スキャン",
+  "galleryStackPause": "一時停止",
+  "galleryStackResume": "再開",
+  "galleryStackScanning": "グループ化中",
+  "galleryStackEmpty": "スタックはまだありません",
+  "galleryStackMerge": "スタックにまとめる",
+  "galleryStackAdd": "スタックに追加",
+  "galleryStackDetach": "スタックから外す",
+  "galleryStackSplit": "スタックを解除",
+  "galleryStackRemoveMatches": "一致した画像を外す",
+  "galleryStackPin": "カバーに設定",
+  "galleryStackCover": "カバー",
+  "galleryStackExpand": "スタックを展開",
+  "galleryStackCollapse": "スタックを折りたたむ",
+  "galleryStackCollapseAll": "すべて折りたたむ",
+  "galleryStackPartial": "一致した画像のみ",
+  "galleryStackChanged": "スタックを更新しました",
+  "galleryStackFailed": "スタックの更新に失敗しました。再試行してください",
   "localGallery_selectGroup": "グループを選択",
   "localGallery_inspectorTitle": "詳細",
   "localGallery_inspectorPosition": "{index} / {total}",
@@ -9048,6 +9070,66 @@
   "gen_paramsTitle": "生成設定",
   "gen_paramsOpen": "すべての設定を表示",
   "gen_paramsClose": "設定を閉じる",
+  "creatorTitle": "連続生成",
+  "creatorOne": "1 枚ずつ",
+  "creatorCount": "生成枚数",
+  "creatorDelay": "生成間隔",
+  "creatorSpread": "ランダム幅",
+  "creatorImageUnit": "枚",
+  "creatorSeconds": "秒",
+  "creatorWait": "生成後 {range} 秒待機",
+  "@creatorWait": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creatorNoWait": "1 枚のみ、待機なし",
+  "creatorInvalid": "ランダム幅は間隔未満にしてください",
+  "creatorStart": "連続生成を開始",
+  "creatorHint": "ランダムシード・自動保存",
+  "creatorProgress": "保存済み {done} / {total}",
+  "@creatorProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorNext": "{time} 秒後",
+  "@creatorNext": {
+    "placeholders": {
+      "time": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorPaused": "一時停止中",
+  "creatorFinished": "連続生成完了・{total} 枚",
+  "@creatorFinished": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorCheckBilling": "残高または料金に変更があるか、確認できません。アカウントを確認し再開してください。",
+  "creatorInterrupted": "生成が中断され、一時停止しました。",
+  "creatorSaveFailed": "画像は生成済みです。保存先を確認して保存を再試行してください。再生成せずに同じ画像を保存します。",
+  "creatorRetrySave": "保存を再試行",
+  "creatorBaseOnly": "先に強化・インペイント・拡大を閉じてください。",
+  "creatorBudget": "最大 {total} Anlas（目安）",
+  "@creatorBudget": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "gen_stop": "生成を停止",
   "gen_officialEstimate": "公式目安",
   "gen_officialEstimateTip": "NovelAI 公式の料金に基づく目安です。実際の料金は中継サービスが決定します。",
@@ -11864,6 +11946,54 @@
   "ag_tool_prompt_update": "プロンプトを書き換え",
   "ag_tool_snapshot": "下書きスナップショット",
   "ag_tool_wiki_query": "百科を検索",
+  "ag_tool_tag_related": "共起タグ",
+  "ag_lookupCount": "{count} 件",
+  "@ag_lookupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupCalls": "検索 {count} 回",
+  "@ag_lookupCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupUnknown": "認識できないタグ",
+  "ag_lookupNoRelated": "共起タグがありません。より具体的なタグを試してください。",
+  "ag_lookupNoMatch": "一致する項目なし",
+  "ag_lookupOmitted": "プレビューは保存されていません",
+  "ag_lookupTruncated": "一部のみ表示",
+  "ag_lookupPartial": "一部の結果のみ",
+  "ag_lookupNoExamples": "作例を取得できません",
+  "ag_lookupDisabled": "セマンティック検索はオフです",
+  "ag_lookupNoIndex": "インデックス未作成",
+  "ag_lookupBusy": "インデックスを準備中です。しばらくしてから再試行してください。",
+  "ag_lookupInvalid": "検索条件に誤りがあります",
+  "ag_relatedLimit": "共起タグの件数は 1～50 で指定してください。",
+  "ag_lookupBlocked": "検索がブロックされました",
+  "ag_lookupFailed": "検索に失敗しました",
+  "ag_relatedScore": "関連度 {score}",
+  "@ag_relatedScore": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "ag_relatedSupport": "入力タグ {count} 件に関連",
+  "@ag_relatedSupport": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupSummary": "概要を表示",
   "ag_tool_tag_query": "タグを検索",
   "ag_tool_block_query": "ブロックを検索",
   "ag_tool_block_manage": "ブロックを整理",

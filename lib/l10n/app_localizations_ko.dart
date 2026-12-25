@@ -1006,7 +1006,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get styleLabHelpLead =>
-      '한 장씩 생성해 마음에 들면 좋아요를 누르고, S 키로 갤러리에 저장하세요. 오른쪽 기록을 길게 눌러 비교하거나 클릭해 레시피 확인 및 저장을 할 수 있습니다.';
+      '다시 시작하면 기록과 캔버스가 비워지고 좋아요를 누르지 않은 탐색 이미지가 삭제됩니다. 취향 학습 기록과 S 키로 갤러리에 저장한 이미지는 유지됩니다. 썸네일을 길게 눌러 비교하거나 클릭해 레시피를 확인하세요.';
 
   @override
   String get styleLabKeySpace => 'Space';
@@ -6829,6 +6829,72 @@ class AppLocalizationsKo extends AppLocalizations {
   String localGallery_imageCountLabel(int count, String formatted) {
     return '$formatted장';
   }
+
+  @override
+  String get galleryStackTitle => '스택';
+
+  @override
+  String get galleryStackExact => '일치하는 이미지 묶기';
+
+  @override
+  String get galleryStackRule => '시드 외 설정이 같은 이미지를 묶습니다';
+
+  @override
+  String get galleryStackFlat => '개별 이미지 표시';
+
+  @override
+  String get galleryStackRebuild => '전체 라이브러리 다시 스캔';
+
+  @override
+  String get galleryStackPause => '그룹화 일시 중지';
+
+  @override
+  String get galleryStackResume => '그룹화 계속';
+
+  @override
+  String get galleryStackScanning => '그룹화 중';
+
+  @override
+  String get galleryStackEmpty => '아직 스택이 없습니다';
+
+  @override
+  String get galleryStackMerge => '스택 만들기';
+
+  @override
+  String get galleryStackAdd => '스택에 추가';
+
+  @override
+  String get galleryStackDetach => '스택에서 빼기';
+
+  @override
+  String get galleryStackSplit => '스택 해제';
+
+  @override
+  String get galleryStackRemoveMatches => '일치하는 이미지 빼기';
+
+  @override
+  String get galleryStackPin => '표지로 설정';
+
+  @override
+  String get galleryStackCover => '표지';
+
+  @override
+  String get galleryStackExpand => '스택 펼치기';
+
+  @override
+  String get galleryStackCollapse => '스택 접기';
+
+  @override
+  String get galleryStackCollapseAll => '모두 접기';
+
+  @override
+  String get galleryStackPartial => '검색 결과만 표시';
+
+  @override
+  String get galleryStackChanged => '스택이 업데이트되었습니다';
+
+  @override
+  String get galleryStackFailed => '스택을 업데이트하지 못했습니다. 다시 시도하세요';
 
   @override
   String get localGallery_selectGroup => '그룹 선택';
@@ -17636,6 +17702,84 @@ class AppLocalizationsKo extends AppLocalizations {
   String get gen_paramsClose => '설정 닫기';
 
   @override
+  String get creatorTitle => '연속 생성';
+
+  @override
+  String get creatorOne => '한 번에 1장';
+
+  @override
+  String get creatorCount => '이미지 수';
+
+  @override
+  String get creatorDelay => '생성 간격';
+
+  @override
+  String get creatorSpread => '무작위 변동';
+
+  @override
+  String get creatorImageUnit => '장';
+
+  @override
+  String get creatorSeconds => '초';
+
+  @override
+  String creatorWait(String range) {
+    return '생성 후 $range초 대기';
+  }
+
+  @override
+  String get creatorNoWait => '한 장만 생성하며 대기 없음';
+
+  @override
+  String get creatorInvalid => '변동 폭은 간격보다 작아야 합니다';
+
+  @override
+  String get creatorStart => '연속 생성 시작';
+
+  @override
+  String get creatorHint => '무작위 시드 · 갤러리 자동 저장';
+
+  @override
+  String creatorProgress(int done, int total) {
+    return '저장됨 $done / $total';
+  }
+
+  @override
+  String creatorNext(int time) {
+    return '$time초 후';
+  }
+
+  @override
+  String get creatorPaused => '일시 정지';
+
+  @override
+  String creatorFinished(int total) {
+    return '연속 생성 완료 · $total장';
+  }
+
+  @override
+  String get creatorCheckBilling =>
+      '잔액 또는 요금이 변경되었거나 확인할 수 없습니다. 계정을 확인하고 다시 시작하세요.';
+
+  @override
+  String get creatorInterrupted => '생성이 중단되어 일시 정지했습니다.';
+
+  @override
+  String get creatorSaveFailed =>
+      '이미지가 생성되었습니다. 폴더를 확인하고 다시 저장하세요. 다시 생성하지 않고 같은 이미지를 저장합니다.';
+
+  @override
+  String get creatorRetrySave => '저장 재시도';
+
+  @override
+  String get creatorBaseOnly => '먼저 향상, 인페인트 또는 업스케일을 종료하세요.';
+
+  @override
+  String creatorBudget(int total) {
+    return '예상 최대 $total Anlas';
+  }
+
+  @override
   String get gen_stop => '생성 중지';
 
   @override
@@ -22976,6 +23120,74 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ag_tool_wiki_query => '백과 검색';
+
+  @override
+  String get ag_tool_tag_related => '연관 태그';
+
+  @override
+  String ag_lookupCount(int count) {
+    return '$count개';
+  }
+
+  @override
+  String ag_lookupCalls(int count) {
+    return '검색 $count회';
+  }
+
+  @override
+  String get ag_lookupUnknown => '인식하지 못한 태그';
+
+  @override
+  String get ag_lookupNoRelated => '연관 태그가 없어요. 더 구체적인 태그를 사용해 보세요.';
+
+  @override
+  String get ag_lookupNoMatch => '일치하는 결과 없음';
+
+  @override
+  String get ag_lookupOmitted => '저장된 미리보기가 없어요';
+
+  @override
+  String get ag_lookupTruncated => '일부만 미리보기';
+
+  @override
+  String get ag_lookupPartial => '일부 결과만 표시';
+
+  @override
+  String get ag_lookupNoExamples => '예시 이미지를 불러올 수 없어요';
+
+  @override
+  String get ag_lookupDisabled => '의미 검색이 꺼져 있어요';
+
+  @override
+  String get ag_lookupNoIndex => '색인이 아직 없어요';
+
+  @override
+  String get ag_lookupBusy => '색인을 준비 중이거나 사용 중이에요. 잠시 후 다시 시도하세요.';
+
+  @override
+  String get ag_lookupInvalid => '검색 매개변수가 잘못되었어요';
+
+  @override
+  String get ag_relatedLimit => '연관 태그는 1~50개까지 요청할 수 있어요.';
+
+  @override
+  String get ag_lookupBlocked => '검색이 차단되었어요';
+
+  @override
+  String get ag_lookupFailed => '검색 실패';
+
+  @override
+  String ag_relatedScore(String score) {
+    return '연관 점수 $score';
+  }
+
+  @override
+  String ag_relatedSupport(int count) {
+    return '입력 태그 $count개와 연관';
+  }
+
+  @override
+  String get ag_lookupSummary => '요약 보기';
 
   @override
   String get ag_tool_tag_query => '태그 검색';

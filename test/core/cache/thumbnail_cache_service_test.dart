@@ -159,4 +159,71 @@ void main() {
       );
     });
   });
+
+  group('ThumbnailCacheService 已核验路径内存缓存', () {
+    test('命中缩略图后可同步读取，原图更新或删除缩略图后自动失效', () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'nai_launcher_verified_path_',
+      );
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final imageFile = File('${tempDir.path}${Platform.pathSeparator}p.png');
+      await imageFile.writeAsBytes(
+        img.encodePng(img.Image(width: 64, height: 64)),
+      );
+      final stat = await imageFile.stat();
+
+      final service = ThumbnailCacheService.instance;
+      await service.init();
+      expect(
+        service.peekVerifiedThumbnailPath(
+          imageFile.path,
+          size: ThumbnailSize.small,
+          originalModifiedAt: stat.modified,
+        ),
+        isNull,
+      );
+
+      final thumb = await service.generateThumbnail(
+        imageFile.path,
+        size: ThumbnailSize.small,
+      );
+      expect(thumb, isNotNull);
+
+      // 已生成并写入缓存：同步命中，无需再走磁盘 stat
+      expect(
+        service.peekVerifiedThumbnailPath(
+          imageFile.path,
+          size: ThumbnailSize.small,
+          originalModifiedAt: stat.modified,
+        ),
+        thumb,
+      );
+
+      // 若调用方持有更新后的原图修改时间，拒绝返回旧缓存
+      expect(
+        service.peekVerifiedThumbnailPath(
+          imageFile.path,
+          size: ThumbnailSize.small,
+          originalModifiedAt: DateTime.now().add(const Duration(seconds: 5)),
+        ),
+        isNull,
+      );
+
+      // 删除缩略图后内存缓存同步失效
+      await service.deleteThumbnail(imageFile.path, size: ThumbnailSize.small);
+      expect(
+        service.peekVerifiedThumbnailPath(
+          imageFile.path,
+          size: ThumbnailSize.small,
+          originalModifiedAt: stat.modified,
+        ),
+        isNull,
+      );
+    });
+  });
 }

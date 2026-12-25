@@ -325,7 +325,7 @@
   "styleLabRefVibeHint": "참조 이미지의 화풍을 반영합니다.",
   "styleLabRefSourceHint": "원본 이미지를 바탕으로 강도와 노이즈를 조절합니다.",
   "styleLabRefDropHint": "PNG, JPG, WebP를 각 영역에 드롭할 수 있습니다.",
-  "styleLabHelpLead": "한 장씩 생성해 마음에 들면 좋아요를 누르고, S 키로 갤러리에 저장하세요. 오른쪽 기록을 길게 눌러 비교하거나 클릭해 레시피 확인 및 저장을 할 수 있습니다.",
+  "styleLabHelpLead": "다시 시작하면 기록과 캔버스가 비워지고 좋아요를 누르지 않은 탐색 이미지가 삭제됩니다. 취향 학습 기록과 S 키로 갤러리에 저장한 이미지는 유지됩니다. 썸네일을 길게 눌러 비교하거나 클릭해 레시피를 확인하세요.",
   "styleLabKeySpace": "Space",
   "styleLabKeyBack": "뒤로 또는 취소",
   "styleLabBlockName": "블록 이름",
@@ -2605,6 +2605,28 @@
       }
     }
   },
+  "galleryStackTitle": "스택",
+  "galleryStackExact": "일치하는 이미지 묶기",
+  "galleryStackRule": "시드 외 설정이 같은 이미지를 묶습니다",
+  "galleryStackFlat": "개별 이미지 표시",
+  "galleryStackRebuild": "전체 라이브러리 다시 스캔",
+  "galleryStackPause": "그룹화 일시 중지",
+  "galleryStackResume": "그룹화 계속",
+  "galleryStackScanning": "그룹화 중",
+  "galleryStackEmpty": "아직 스택이 없습니다",
+  "galleryStackMerge": "스택 만들기",
+  "galleryStackAdd": "스택에 추가",
+  "galleryStackDetach": "스택에서 빼기",
+  "galleryStackSplit": "스택 해제",
+  "galleryStackRemoveMatches": "일치하는 이미지 빼기",
+  "galleryStackPin": "표지로 설정",
+  "galleryStackCover": "표지",
+  "galleryStackExpand": "스택 펼치기",
+  "galleryStackCollapse": "스택 접기",
+  "galleryStackCollapseAll": "모두 접기",
+  "galleryStackPartial": "검색 결과만 표시",
+  "galleryStackChanged": "스택이 업데이트되었습니다",
+  "galleryStackFailed": "스택을 업데이트하지 못했습니다. 다시 시도하세요",
   "localGallery_selectGroup": "그룹 선택",
   "localGallery_inspectorTitle": "상세 정보",
   "localGallery_inspectorPosition": "{index} / {total}",
@@ -9048,6 +9070,66 @@
   "gen_paramsTitle": "생성 설정",
   "gen_paramsOpen": "모든 설정 보기",
   "gen_paramsClose": "설정 닫기",
+  "creatorTitle": "연속 생성",
+  "creatorOne": "한 번에 1장",
+  "creatorCount": "이미지 수",
+  "creatorDelay": "생성 간격",
+  "creatorSpread": "무작위 변동",
+  "creatorImageUnit": "장",
+  "creatorSeconds": "초",
+  "creatorWait": "생성 후 {range}초 대기",
+  "@creatorWait": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "creatorNoWait": "한 장만 생성하며 대기 없음",
+  "creatorInvalid": "변동 폭은 간격보다 작아야 합니다",
+  "creatorStart": "연속 생성 시작",
+  "creatorHint": "무작위 시드 · 갤러리 자동 저장",
+  "creatorProgress": "저장됨 {done} / {total}",
+  "@creatorProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorNext": "{time}초 후",
+  "@creatorNext": {
+    "placeholders": {
+      "time": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorPaused": "일시 정지",
+  "creatorFinished": "연속 생성 완료 · {total}장",
+  "@creatorFinished": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "creatorCheckBilling": "잔액 또는 요금이 변경되었거나 확인할 수 없습니다. 계정을 확인하고 다시 시작하세요.",
+  "creatorInterrupted": "생성이 중단되어 일시 정지했습니다.",
+  "creatorSaveFailed": "이미지가 생성되었습니다. 폴더를 확인하고 다시 저장하세요. 다시 생성하지 않고 같은 이미지를 저장합니다.",
+  "creatorRetrySave": "저장 재시도",
+  "creatorBaseOnly": "먼저 향상, 인페인트 또는 업스케일을 종료하세요.",
+  "creatorBudget": "예상 최대 {total} Anlas",
+  "@creatorBudget": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "gen_stop": "생성 중지",
   "gen_officialEstimate": "공식 예상",
   "gen_officialEstimateTip": "NovelAI 공식 요금 기준 예상치입니다. 실제 요금은 중계 서비스에서 결정합니다.",
@@ -11864,6 +11946,54 @@
   "ag_tool_prompt_update": "프롬프트 수정",
   "ag_tool_snapshot": "초안 스냅숏",
   "ag_tool_wiki_query": "백과 검색",
+  "ag_tool_tag_related": "연관 태그",
+  "ag_lookupCount": "{count}개",
+  "@ag_lookupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupCalls": "검색 {count}회",
+  "@ag_lookupCalls": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupUnknown": "인식하지 못한 태그",
+  "ag_lookupNoRelated": "연관 태그가 없어요. 더 구체적인 태그를 사용해 보세요.",
+  "ag_lookupNoMatch": "일치하는 결과 없음",
+  "ag_lookupOmitted": "저장된 미리보기가 없어요",
+  "ag_lookupTruncated": "일부만 미리보기",
+  "ag_lookupPartial": "일부 결과만 표시",
+  "ag_lookupNoExamples": "예시 이미지를 불러올 수 없어요",
+  "ag_lookupDisabled": "의미 검색이 꺼져 있어요",
+  "ag_lookupNoIndex": "색인이 아직 없어요",
+  "ag_lookupBusy": "색인을 준비 중이거나 사용 중이에요. 잠시 후 다시 시도하세요.",
+  "ag_lookupInvalid": "검색 매개변수가 잘못되었어요",
+  "ag_relatedLimit": "연관 태그는 1~50개까지 요청할 수 있어요.",
+  "ag_lookupBlocked": "검색이 차단되었어요",
+  "ag_lookupFailed": "검색 실패",
+  "ag_relatedScore": "연관 점수 {score}",
+  "@ag_relatedScore": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "ag_relatedSupport": "입력 태그 {count}개와 연관",
+  "@ag_relatedSupport": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_lookupSummary": "요약 보기",
   "ag_tool_tag_query": "태그 검색",
   "ag_tool_block_query": "블록 찾기",
   "ag_tool_block_manage": "블록 편집",

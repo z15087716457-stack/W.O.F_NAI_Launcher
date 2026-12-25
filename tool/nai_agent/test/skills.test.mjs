@@ -158,6 +158,7 @@ test('list-skills reports the same resolution settings show, without a session',
 test('prompt and studio skills separate independent writing from edits and model-specific guidance', async () => {
   const body = (skill, file) => readFile(join(builtinSkillsDirectory, skill, file), 'utf8');
   const prompt = await body('nai-prompt', 'SKILL.md');
+  assert.match(prompt, /可以.*tag_related.*已有合适的构思时，直接写/);
   assert.match(prompt, /独立撰写无需读取草稿/);
   assert.match(prompt, /studio_context\(scope=draft\)/);
   assert.match(prompt, /field_versions/);

@@ -16,6 +16,7 @@ import '../../constants/api_constants.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/gallery_path_utils.dart';
 import '../../utils/tag_normalizer.dart';
+import 'gallery_stack_index.dart';
 import '../base_data_source.dart';
 import '../data_source.dart'
     show DataSourceHealth, DataSourceType, HealthStatus;

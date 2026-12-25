@@ -34,8 +34,11 @@ class AppToast {
       _show(context, message, ToastType.warning);
   static void info(BuildContext context, String message) =>
       _show(context, message, ToastType.info);
-  static void successOnOverlay(OverlayState? overlay, String message) =>
-      _onOverlay(overlay, message, ToastType.success);
+  static void successOnOverlay(
+    OverlayState? overlay,
+    String message, {
+    VoidCallback? onUndo,
+  }) => _manager(overlay)?.add(message, ToastType.success, onUndo: onUndo);
   static void errorOnOverlay(OverlayState? overlay, String message) =>
       _onOverlay(overlay, message, ToastType.error);
 
@@ -117,8 +120,21 @@ class _ToastStackManager {
     ToastType type, {
     double? progress,
     String? subtitle,
+    VoidCallback? onUndo,
   }) {
-    final record = _ToastRecord(this, message, type, progress, subtitle);
+    if (onUndo != null) {
+      for (final prior in records.where((r) => r.onUndo != null).toList()) {
+        prior.dismiss();
+      }
+    }
+    final record = _ToastRecord(
+      this,
+      message,
+      type,
+      progress,
+      subtitle,
+      onUndo,
+    );
     records.add(record);
     if (type != ToastType.progress) record.scheduleClose();
     changed();
@@ -159,8 +175,10 @@ class _ToastRecord implements ToastController {
     this.type,
     double? value,
     this.subtitle,
+    this.onUndo,
   ) : progress = value?.clamp(0, 1).toDouble();
   final _ToastStackManager manager;
+  final VoidCallback? onUndo;
   String message;
   String? subtitle;
   ToastType type;
@@ -451,6 +469,18 @@ class _ToastCardState extends State<_ToastCard>
                     ],
                   ),
                 ),
+                if (record.onUndo != null)
+                  TextButton(
+                    onPressed: () {
+                      record.dismiss();
+                      record.onUndo!();
+                    },
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 7),
+                    ),
+                    child: Text(l10n.common_undo),
+                  ),
                 const SizedBox(width: 5),
                 SizedBox(
                   width: 24,

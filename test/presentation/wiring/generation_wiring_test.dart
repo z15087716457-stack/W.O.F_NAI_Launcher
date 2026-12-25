@@ -53,6 +53,7 @@ import 'package:nai_launcher/presentation/ui/gen/gen_contract.dart';
 import 'package:nai_launcher/presentation/ui/settings/settings_contract.dart';
 import 'package:nai_launcher/presentation/wiring/settings/settings_edits.dart';
 import 'package:nai_launcher/presentation/wiring/generation_wiring.dart';
+import 'package:nai_launcher/core/constants/creator_edition.dart';
 import 'package:nai_launcher/presentation/wiring/generation_backend.dart';
 import 'package:nai_launcher/presentation/wiring/generation_operations.dart';
 import 'package:nai_launcher/presentation/providers/krita/bridge_draft_snapshot.dart';
@@ -75,6 +76,13 @@ class MemoryViewerTranslation extends PromptTranslationCoordinator {
     PillDocument document, {
     required String sessionId,
   }) => pending.future;
+}
+
+class _PageAuth extends OfflineAuth {
+  void signIn() => state = const AuthState(
+    status: AuthStatus.authenticated,
+    accountId: 'fixture',
+  );
 }
 
 void main() {
@@ -104,7 +112,7 @@ void main() {
         characterPromptRepositoryProvider.overrideWithValue(MemoryCharacters()),
         promptBlockStorageProvider.overrideWithValue(MemoryBlockStorage()),
         promptBlockLibraryNotifierProvider.overrideWith(EmptyBlocks.new),
-        authNotifierProvider.overrideWith(OfflineAuth.new),
+        authNotifierProvider.overrideWith(_PageAuth.new),
         nativeResourceWindowsProvider.overrideWithValue(false),
         imageGenerationNotifierProvider.overrideWith(DataGeneration.new),
         subscriptionNotifierProvider.overrideWith(DataSubscription.new),
@@ -901,6 +909,28 @@ void main() {
     expect(container.read(generationViewerWindowProvider).fullscreen, isFalse);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'creator entry follows the compiled edition on the real generation page',
+    (tester) async {
+      (container.read(authNotifierProvider.notifier) as _PageAuth).signIn();
+      await pump(tester);
+      final trigger = find.byKey(const Key('creator-sequence-trigger'));
+      expect(trigger, creatorEdition ? findsOneWidget : findsNothing);
+      if (creatorEdition) {
+        await tester.tap(trigger);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('creator-sequence-options')),
+          findsOneWidget,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('creator-sequence-options')), findsNothing);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('真实页面挂载使用契约和编辑器槽，不实例化旧生图页', (tester) async {
     await pump(tester);

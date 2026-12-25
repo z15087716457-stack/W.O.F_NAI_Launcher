@@ -5,10 +5,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:nai_launcher/data/models/image/image_params.dart';
 import 'package:nai_launcher/data/models/style_explore/style_book.dart';
+import 'package:nai_launcher/data/services/style_book_store.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_dock.dart';
@@ -26,6 +28,13 @@ const _screen = Key('style-capture');
 
 void main() {
   setUpAll(loadStudioCaptureFonts);
+  final logo = find.byWidgetPredicate(
+    (widget) =>
+        widget is SvgPicture &&
+        widget.bytesLoader ==
+            const SvgAssetLoader('assets/images/wof_nai_lab.svg'),
+    description: 'W.O.F NAI LAB logo',
+  );
   late StyleBook book;
   late int presses, refreshes, settings, saves;
   setUp(() {
@@ -224,6 +233,7 @@ void main() {
     'empty, add an artist block, five levels, no generate icon, draft cancel and save',
     (t) async {
       await pump(t, size: const Size(1280, 720), dark: false);
+      expect(logo, findsOneWidget);
       await shot(t, 'empty');
       expect(
         find.descendant(
@@ -238,6 +248,8 @@ void main() {
       await t.tap(find.text('添加'));
       await t.pumpAndSettle();
       expect(book.active.size(true), 3);
+      expect(logo, findsOneWidget);
+      expect(find.byKey(const Key('style-start')), findsNothing);
       final blockId = book.active.blocks.single.id;
       await t.tap(find.byKey(Key('style-freq-$blockId')));
       await t.pumpAndSettle();
@@ -438,6 +450,115 @@ void main() {
       expect(book.active.blocks.last.names, ['halo', 'sunlight']);
       expect(book.active.blocks.last.artists, isFalse);
       expect(presses, 0);
+    },
+  );
+
+  testWidgets(
+    'new launcher shows only this session, archived likes remain interactive',
+    (t) async {
+      populate();
+      book.active.favoritesOnly = true;
+      await t.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('lab-session-ui-');
+        addTearDown(() => dir.delete(recursive: true));
+        await StyleBookStore(dir).save(book);
+        final store = StyleBookStore(dir);
+        await store.beginSession();
+        book = await store.load('fallback');
+      });
+      expect(book.active.history, isEmpty);
+      expect(book.active.liked, hasLength(3));
+      await pump(t);
+      expect(find.byKey(const Key('style-stage-feed')), findsNothing);
+      expect(find.byKey(const Key('style-stage-aspect')), findsNothing);
+      expect(find.text('暂无历史'), findsOneWidget);
+      expect(find.byKey(const Key('style-heart-1')), findsNothing);
+      await key(t, LogicalKeyboardKey.keyS);
+      await key(t, LogicalKeyboardKey.keyL);
+      expect(saves, 0);
+      expect(book.active.liked, hasLength(3));
+      expect(logo, findsOneWidget);
+      expect(find.byKey(const Key('style-start')), findsNothing);
+      await shot(t, 'session-empty');
+      await t.tap(find.text('已喜欢').first);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('style-heart-0')), findsNothing);
+      final heart = find.byKey(const Key('style-heart-1'));
+      expect(heart, findsOneWidget);
+      await t.tapAt(t.getCenter(heart) - const Offset(18, 32));
+      // Switching from an empty stage waits for both decoded images.
+      for (
+        var i = 0;
+        i < 100 &&
+            find.byKey(const Key('style-stage-aspect')).evaluate().isEmpty;
+        i++
+      ) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('style-stage-aspect')), findsOneWidget);
+      expect(logo, findsNothing);
+      await key(t, LogicalKeyboardKey.keyS);
+      expect(saves, 1);
+      final previous = book.active.liked.first;
+      await key(t, LogicalKeyboardKey.keyL);
+      expect(previous.liked, isFalse);
+      expect(book.active.liked, hasLength(2));
+      await key(t, LogicalKeyboardKey.keyL);
+      expect(previous.liked, isTrue);
+      expect(book.active.learningHistory, hasLength(7));
+      await key(t, LogicalKeyboardKey.keyZ);
+      expect(find.byKey(const Key('style-detail-viewer')), findsOneWidget);
+      await tap(t, 'viewer-close');
+      await t.tap(find.text('历史').first);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('style-stage-aspect')), findsNothing);
+      expect(find.text('暂无历史'), findsOneWidget);
+      expect(logo, findsOneWidget);
+      await tap(t, 'all');
+      expect(find.text('历史 0'), findsOneWidget);
+      expect(find.text('已喜欢 3'), findsOneWidget);
+      await key(t, LogicalKeyboardKey.escape);
+      await t.pumpWidget(const SizedBox());
+      await pump(t, size: const Size(800, 650), dark: false);
+      expect(find.text('暂无历史'), findsOneWidget);
+      expect(logo, findsOneWidget);
+      await shot(t, 'session-empty-narrow');
+      await pump(t, size: const Size(620, 650), dark: false);
+      expect(find.byKey(const Key('style-stage-aspect')), findsNothing);
+      expect(
+        t.getCenter(logo).dx,
+        closeTo(t.getCenter(find.byKey(_screen)).dx, .5),
+      );
+      await t.tap(find.text('0').first);
+      await t.pumpAndSettle();
+      expect(find.text('已喜欢 3'), findsOneWidget);
+      await shot(t, 'session-phone');
+      await key(t, LogicalKeyboardKey.escape);
+      expect(presses, 0);
+    },
+  );
+
+  testWidgets(
+    'returning to the page during the same launch keeps the stage and history',
+    (t) async {
+      populate();
+      await pump(t);
+      expect(find.byKey(const Key('style-stage-feed')), findsOneWidget);
+      final latest = book.active.current;
+      await t.pumpWidget(const SizedBox());
+      await pump(t);
+      expect(book.active.current, same(latest));
+      expect(book.active.history, hasLength(7));
+      expect(find.byKey(const Key('style-stage-feed')), findsOneWidget);
+      await tap(t, 'all');
+      expect(find.text('历史 7'), findsOneWidget);
+      await key(t, LogicalKeyboardKey.escape);
+      expect(logo, findsNothing);
+      await shot(t, 'session-return');
     },
   );
 
