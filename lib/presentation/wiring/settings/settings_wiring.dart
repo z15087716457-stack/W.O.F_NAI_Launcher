@@ -117,6 +117,7 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
   void initState() {
     super.initState();
     AppVisibility.instance.addListener(_syncCacheTimer);
+    _consumePendingSectionRequest();
     if (_page == SettingsPageId.agent) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _syncAgentScopeFromWorkspace();
@@ -124,10 +125,53 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
     }
   }
 
+  void _consumePendingSectionRequest() {
+    final accountReq = ref.read(settingsAccountOpenRequestProvider);
+    final bridgeReq = ref.read(settingsBridgeOpenRequestProvider);
+    final generationReq = ref.read(settingsGenerationOpenRequestProvider);
+    if (accountReq > 0) {
+      _page = SettingsPageId.account;
+    } else if (bridgeReq > 0) {
+      _page = SettingsPageId.bridges;
+    } else if (generationReq > 0) {
+      _page = SettingsPageId.generation;
+    } else {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (accountReq > 0 &&
+          ref.read(settingsAccountOpenRequestProvider) == accountReq) {
+        ref.read(settingsAccountOpenRequestProvider.notifier).state = 0;
+      }
+      if (bridgeReq > 0 &&
+          ref.read(settingsBridgeOpenRequestProvider) == bridgeReq) {
+        ref.read(settingsBridgeOpenRequestProvider.notifier).state = 0;
+      }
+      if (generationReq > 0 &&
+          ref.read(settingsGenerationOpenRequestProvider) == generationReq) {
+        ref.read(settingsGenerationOpenRequestProvider.notifier).state = 0;
+      }
+    });
+  }
+
+  void _listenSectionRequest(StateProvider<int> provider, SettingsPageId page) {
+    ref.listen(provider, (_, next) {
+      if (next <= 0) return;
+      setState(() => _page = page);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ref.read(provider) == next) {
+          ref.read(provider.notifier).state = 0;
+        }
+      });
+    });
+  }
+
   void _syncAgentScopeFromWorkspace() {
     final mode = ref.read(studioWorkspaceModeProvider);
-    ref.read(settingsAgentScopeProvider.notifier).state =
-        mode == StudioWorkspaceMode.text
+    ref
+        .read(settingsAgentScopeProvider.notifier)
+        .state = mode == StudioWorkspaceMode.text
         ? SettingsAgentScope.text
         : SettingsAgentScope.image;
   }
@@ -633,17 +677,17 @@ class _SettingsWiringState extends ConsumerState<SettingsWiring> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(
+    _listenSectionRequest(
       settingsAccountOpenRequestProvider,
-      (_, __) => setState(() => _page = SettingsPageId.account),
+      SettingsPageId.account,
     );
-    ref.listen(
+    _listenSectionRequest(
       settingsBridgeOpenRequestProvider,
-      (_, __) => setState(() => _page = SettingsPageId.bridges),
+      SettingsPageId.bridges,
     );
-    ref.listen(
+    _listenSectionRequest(
       settingsGenerationOpenRequestProvider,
-      (_, __) => setState(() => _page = SettingsPageId.generation),
+      SettingsPageId.generation,
     );
     final data = settingsViewData(context, ref, _page);
     _syncCacheTimer();

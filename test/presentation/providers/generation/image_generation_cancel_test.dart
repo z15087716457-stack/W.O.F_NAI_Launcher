@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
@@ -23,6 +24,9 @@ import 'package:nai_launcher/presentation/providers/character_prompt_provider.da
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_save_settings_provider.dart';
 import 'package:nai_launcher/presentation/providers/notification_settings_provider.dart';
+import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../image_generation_provider_test.dart' show TestLocalGalleryNotifier;
 import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
 
 class MockNAIImageGenerationApiService extends Mock
@@ -78,12 +82,16 @@ Future<void> _pumpUntil(bool Function() condition, {String? reason}) async {
 
 void main() {
   late Directory hiveTempDir;
+  const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
 
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
     registerFallbackValue(const ImageParams());
     hiveTempDir = await Directory.systemTemp.createTemp('nai_launcher_hive_');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathChannel, (_) async => hiveTempDir.path);
     Hive.init(hiveTempDir.path);
     await Hive.openBox(StorageKeys.settingsBox);
     await Hive.openBox(StorageKeys.historyBox);
@@ -98,139 +106,209 @@ void main() {
 
   tearDownAll(() async {
     await Hive.close();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathChannel, null);
     if (await hiveTempDir.exists()) {
       await hiveTempDir.delete(recursive: true);
     }
   });
 
-  test(
-    'cancelled generation must ignore late stream images after restart',
-    () async {
-      final mockApiService = MockNAIImageGenerationApiService();
-      final firstStream = StreamController<ImageStreamChunk>();
-      final secondStream = StreamController<ImageStreamChunk>();
-      final staleImage = _validImageBytes(width: 512, height: 768);
-      final freshImage = _validImageBytes(width: 640, height: 960);
-      var streamCall = 0;
+  // Successful auto-save embeds metadata in the PNG. Check the on-disk
+  // pixels as well as the exact bytes held by each view of the new run.
+  Future<Uint8List> verifySavedResult(
+    ImageGenerationState state,
+    Directory output,
+    Uint8List freshImage, {
+    required bool autoSave,
+  }) async {
+    final files = await output
+        .list(recursive: true)
+        .where((e) => e is File && e.path.toLowerCase().endsWith('.png'))
+        .toList();
+    if (!autoSave) {
+      expect(files, isEmpty);
+      return freshImage;
+    }
+    expect(files, hasLength(1));
+    final file = File(files.single.path);
+    expect(state.currentImages.single.filePath, file.path);
+    final saved = await file.readAsBytes();
+    final pixels = img.decodePng(saved)!;
+    final fresh = img.decodePng(freshImage)!;
+    expect((pixels.width, pixels.height), (fresh.width, fresh.height));
+    expect(
+      pixels.getBytes(order: img.ChannelOrder.rgba),
+      orderedEquals(fresh.getBytes(order: img.ChannelOrder.rgba)),
+    );
+    return saved;
+  }
 
-      when(
-        () => mockApiService.generateImage(
-          any(),
-          onProgress: any(named: 'onProgress'),
-        ),
-      ).thenAnswer((_) async => (<Uint8List>[], <int, String>{}));
-      when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
-        streamCall += 1;
-        return streamCall == 1 ? firstStream.stream : secondStream.stream;
-      });
-      when(() => mockApiService.cancelGeneration()).thenReturn(null);
+  for (final autoSave in [false, true]) {
+    test(
+      'cancelled generation must ignore late stream images after restart (autosave=$autoSave)',
+      () async {
+        final mockApiService = MockNAIImageGenerationApiService();
+        final firstStream = StreamController<ImageStreamChunk>();
+        final secondStream = StreamController<ImageStreamChunk>();
+        final staleImage = _validImageBytes(width: 512, height: 768);
+        final freshImage = _validImageBytes(width: 640, height: 960);
+        var streamCall = 0;
 
-      final container = ProviderContainer(
-        overrides: [
-          naiImageGenerationApiServiceProvider.overrideWithValue(
-            mockApiService,
+        when(
+          () => mockApiService.generateImage(
+            any(),
+            onProgress: any(named: 'onProgress'),
           ),
-        ],
-      );
-      addTearDown(container.dispose);
-      await container
-          .read(notificationSettingsNotifierProvider.notifier)
-          .setSoundEnabled(false);
+        ).thenAnswer((_) async => (<Uint8List>[], <int, String>{}));
+        when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
+          streamCall += 1;
+          return streamCall == 1 ? firstStream.stream : secondStream.stream;
+        });
+        when(() => mockApiService.cancelGeneration()).thenReturn(null);
 
-      final notifier = container.read(imageGenerationNotifierProvider.notifier);
-      final params = container
-          .read(generationParamsNotifierProvider)
-          .copyWith(prompt: '1girl', width: 512, height: 768);
+        final container = ProviderContainer(
+          overrides: [
+            localGalleryNotifierProvider.overrideWith(
+              TestLocalGalleryNotifier.new,
+            ),
+            naiImageGenerationApiServiceProvider.overrideWithValue(
+              mockApiService,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final output = await hiveTempDir.createTemp('cancel-output-');
+        final settings = container.read(
+          imageSaveSettingsNotifierProvider.notifier,
+        );
+        await settings.setCustomPath(output.path);
+        await settings.setAutoSave(autoSave);
+        addTearDown(() => settings.setAutoSave(false));
+        await container
+            .read(notificationSettingsNotifierProvider.notifier)
+            .setSoundEnabled(false);
 
-      final firstGeneration = notifier.generate(params);
-      await Future<void>.delayed(Duration.zero);
+        final notifier = container.read(
+          imageGenerationNotifierProvider.notifier,
+        );
+        final params = container
+            .read(generationParamsNotifierProvider)
+            .copyWith(prompt: '1girl', width: 512, height: 768);
 
-      notifier.cancel();
+        final firstGeneration = notifier.generate(params);
+        await Future<void>.delayed(Duration.zero);
 
-      final secondGeneration = notifier.generate(
-        params.copyWith(width: 640, height: 960),
-      );
-      await Future<void>.delayed(Duration.zero);
+        notifier.cancel();
 
-      secondStream.add(ImageStreamChunk.complete(freshImage));
-      await secondStream.close();
-      await secondGeneration;
+        final secondGeneration = notifier.generate(
+          params.copyWith(width: 640, height: 960),
+        );
+        await Future<void>.delayed(Duration.zero);
 
-      firstStream.add(ImageStreamChunk.complete(staleImage));
-      await firstStream.close();
-      await firstGeneration;
+        secondStream.add(ImageStreamChunk.complete(freshImage));
+        await secondStream.close();
+        await secondGeneration;
 
-      final state = container.read(imageGenerationNotifierProvider);
-      expect(state.status, GenerationStatus.completed);
-      expect(state.currentImages, hasLength(1));
-      expect(state.currentImages.single.bytes, orderedEquals(freshImage));
-      expect(state.displayImages, hasLength(1));
-      expect(state.displayImages.single.bytes, orderedEquals(freshImage));
-      expect(state.history, hasLength(1));
-      expect(state.history.single.bytes, orderedEquals(freshImage));
-    },
-  );
+        firstStream.add(ImageStreamChunk.complete(staleImage));
+        await firstStream.close();
+        await firstGeneration;
 
-  test(
-    'immediate cancel before stream starts must not poison next generation',
-    () async {
-      final mockApiService = MockNAIImageGenerationApiService();
-      final stream = StreamController<ImageStreamChunk>();
-      final freshImage = _validImageBytes(width: 640, height: 960);
-      var streamCall = 0;
+        final state = container.read(imageGenerationNotifierProvider);
+        expect(state.status, GenerationStatus.completed);
+        expect(state.currentImages, hasLength(1));
+        final expectedBytes = await verifySavedResult(
+          state,
+          output,
+          freshImage,
+          autoSave: autoSave,
+        );
+        expect(state.currentImages.single.bytes, orderedEquals(expectedBytes));
+        expect(state.displayImages, hasLength(1));
+        expect(state.displayImages.single.bytes, orderedEquals(expectedBytes));
+        expect(state.history, hasLength(1));
+        expect(state.history.single.bytes, orderedEquals(expectedBytes));
+      },
+    );
 
-      when(
-        () => mockApiService.generateImage(
-          any(),
-          onProgress: any(named: 'onProgress'),
-        ),
-      ).thenAnswer((_) async => (<Uint8List>[], <int, String>{}));
-      when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
-        streamCall += 1;
-        return stream.stream;
-      });
-      when(() => mockApiService.cancelGeneration()).thenReturn(null);
+    test(
+      'immediate cancel before stream starts must not poison next generation (autosave=$autoSave)',
+      () async {
+        final mockApiService = MockNAIImageGenerationApiService();
+        final stream = StreamController<ImageStreamChunk>();
+        final freshImage = _validImageBytes(width: 640, height: 960);
+        var streamCall = 0;
 
-      final container = ProviderContainer(
-        overrides: [
-          naiImageGenerationApiServiceProvider.overrideWithValue(
-            mockApiService,
+        when(
+          () => mockApiService.generateImage(
+            any(),
+            onProgress: any(named: 'onProgress'),
           ),
-        ],
-      );
-      addTearDown(container.dispose);
-      await container
-          .read(notificationSettingsNotifierProvider.notifier)
-          .setSoundEnabled(false);
+        ).thenAnswer((_) async => (<Uint8List>[], <int, String>{}));
+        when(() => mockApiService.generateImageStream(any())).thenAnswer((_) {
+          streamCall += 1;
+          return stream.stream;
+        });
+        when(() => mockApiService.cancelGeneration()).thenReturn(null);
 
-      final notifier = container.read(imageGenerationNotifierProvider.notifier);
-      final params = container
-          .read(generationParamsNotifierProvider)
-          .copyWith(prompt: '1girl', width: 512, height: 768);
+        final container = ProviderContainer(
+          overrides: [
+            localGalleryNotifierProvider.overrideWith(
+              TestLocalGalleryNotifier.new,
+            ),
+            naiImageGenerationApiServiceProvider.overrideWithValue(
+              mockApiService,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+        final output = await hiveTempDir.createTemp('cancel-output-');
+        final settings = container.read(
+          imageSaveSettingsNotifierProvider.notifier,
+        );
+        await settings.setCustomPath(output.path);
+        await settings.setAutoSave(autoSave);
+        addTearDown(() => settings.setAutoSave(false));
+        await container
+            .read(notificationSettingsNotifierProvider.notifier)
+            .setSoundEnabled(false);
 
-      final cancelledGeneration = notifier.generate(params);
-      notifier.cancel();
-      await cancelledGeneration;
+        final notifier = container.read(
+          imageGenerationNotifierProvider.notifier,
+        );
+        final params = container
+            .read(generationParamsNotifierProvider)
+            .copyWith(prompt: '1girl', width: 512, height: 768);
 
-      final secondGeneration = notifier.generate(
-        params.copyWith(width: 640, height: 960),
-      );
-      await Future<void>.delayed(Duration.zero);
+        final cancelledGeneration = notifier.generate(params);
+        notifier.cancel();
+        await cancelledGeneration;
 
-      expect(streamCall, 1);
+        final secondGeneration = notifier.generate(
+          params.copyWith(width: 640, height: 960),
+        );
+        await Future<void>.delayed(Duration.zero);
 
-      stream.add(ImageStreamChunk.complete(freshImage));
-      await stream.close();
-      await secondGeneration;
+        expect(streamCall, 1);
 
-      final state = container.read(imageGenerationNotifierProvider);
-      expect(state.status, GenerationStatus.completed);
-      expect(state.currentImages, hasLength(1));
-      expect(state.currentImages.single.bytes, orderedEquals(freshImage));
-      expect(state.history, hasLength(1));
-      expect(state.history.single.bytes, orderedEquals(freshImage));
-    },
-  );
+        stream.add(ImageStreamChunk.complete(freshImage));
+        await stream.close();
+        await secondGeneration;
+
+        final state = container.read(imageGenerationNotifierProvider);
+        expect(state.status, GenerationStatus.completed);
+        expect(state.currentImages, hasLength(1));
+        final expectedBytes = await verifySavedResult(
+          state,
+          output,
+          freshImage,
+          autoSave: autoSave,
+        );
+        expect(state.currentImages.single.bytes, orderedEquals(expectedBytes));
+        expect(state.history, hasLength(1));
+        expect(state.history.single.bytes, orderedEquals(expectedBytes));
+      },
+    );
+  }
 
   test(
     'cancel after stream preview keeps read-only failed snapshot in history',

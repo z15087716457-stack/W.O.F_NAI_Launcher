@@ -78,6 +78,16 @@ class VibeExportUtils {
       currentL10n.vibeExport_libraryThumbnail,
       entry.thumbnail,
     );
+    final bundlePreviews = entry.bundledVibePreviews;
+    if (bundlePreviews != null) {
+      for (var i = 0; i < bundlePreviews.length; i++) {
+        addCandidate(
+          'bundle_preview_$i',
+          currentL10n.vibeExport_vibePreview,
+          bundlePreviews[i],
+        );
+      }
+    }
 
     return candidates;
   }
@@ -91,6 +101,37 @@ class VibeExportUtils {
       return null;
     }
     return candidates.first;
+  }
+
+  /// Selects a PNG carrier for [entry], falling back to any member's raw image
+  /// or preview when a bundle has partial previews.
+  static VibeExportImageCandidate? selectCarrierCandidate(
+    VibeLibraryEntry entry, {
+    List<VibeReference> vibes = const [],
+  }) {
+    final primary = selectDefaultImageCandidate(entry);
+    if (primary != null) return primary;
+    for (final vibe in vibes) {
+      final raw = vibe.rawImageData;
+      if (raw != null && raw.isNotEmpty) {
+        return VibeExportImageCandidate(
+          id: _rawImageCandidateId,
+          label: currentL10n.vibeExport_rawImage,
+          bytes: raw,
+        );
+      }
+    }
+    for (final vibe in vibes) {
+      final thumb = vibe.thumbnail;
+      if (thumb != null && thumb.isNotEmpty) {
+        return VibeExportImageCandidate(
+          id: _vibeThumbnailCandidateId,
+          label: currentL10n.vibeExport_vibePreview,
+          bytes: thumb,
+        );
+      }
+    }
+    return null;
   }
 
   /// 生成批量 PNG 导出计划
@@ -123,6 +164,7 @@ class VibeExportUtils {
     required List<VibeReference> vibes,
     required Uint8List carrierImageBytes,
     String defaultModel = NovelAiVibeCodec.defaultModel,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) async {
     final pngBytes = img.PngDecoder().isValidFile(carrierImageBytes)
         ? carrierImageBytes
@@ -131,6 +173,7 @@ class VibeExportUtils {
       pngBytes,
       vibes,
       defaultModel: defaultModel,
+      preservedEncodings: preservedEncodings,
     );
   }
 
@@ -435,14 +478,17 @@ class VibeExportUtils {
         final file = File(filePath);
         if (await file.exists()) {
           try {
-            final storedVibes = await VibeFileParser.fromBundle(
+            final storedItems = await VibeFileParser.fromBundleDetailed(
               p.basename(filePath),
               await file.readAsBytes(),
             );
             final bundleJson = await _generateBundleJson(
-              storedVibes,
+              [for (final item in storedItems) item.vibe],
               includeThumbnails: includeThumbnails,
               defaultModel: defaultModel,
+              preservedEncodings: [
+                for (final item in storedItems) item.encodings,
+              ],
             );
             return Uint8List.fromList(utf8.encode(bundleJson));
           } catch (error) {
@@ -466,6 +512,23 @@ class VibeExportUtils {
       return Uint8List.fromList(utf8.encode(bundleJson));
     }
 
+    Map<String, dynamic>? preservedEncodings;
+    final filePath = entry.filePath;
+    if (filePath != null &&
+        filePath.isNotEmpty &&
+        p.extension(filePath).toLowerCase() == '.naiv4vibe') {
+      final file = File(filePath);
+      if (await file.exists()) {
+        try {
+          final detailed = await VibeFileParser.fromNaiV4VibeDetailed(
+            p.basename(filePath),
+            await file.readAsBytes(),
+          );
+          preservedEncodings = detailed.encodings;
+        } catch (_) {}
+      }
+    }
+
     final vibe = entry.toVibeReference();
     if (!_hasExportableData(vibe)) {
       return null;
@@ -476,6 +539,7 @@ class VibeExportUtils {
       name: entry.displayName,
       includeThumbnail: includeThumbnails,
       defaultModel: defaultModel,
+      preservedEncodings: preservedEncodings,
     );
     return Uint8List.fromList(utf8.encode(jsonData));
   }
@@ -548,6 +612,7 @@ class VibeExportUtils {
     String? name,
     String defaultModel = NovelAiVibeCodec.defaultModel,
     bool includeThumbnail = true,
+    Map<String, dynamic>? preservedEncodings,
   }) async {
     return NovelAiVibeCodec.encodeJson(
       NovelAiVibeCodec.buildSingleMap(
@@ -555,6 +620,7 @@ class VibeExportUtils {
         name: name,
         fallbackModel: defaultModel,
         includeThumbnail: includeThumbnail,
+        preservedEncodings: preservedEncodings,
       ),
     );
   }
@@ -564,8 +630,19 @@ class VibeExportUtils {
     List<VibeReference> vibes, {
     bool includeThumbnails = true,
     String defaultModel = NovelAiVibeCodec.defaultModel,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) async {
-    final exportableVibes = vibes.where(_hasExportableData).toList();
+    final exportableVibes = <VibeReference>[];
+    final exportableEncodings = <Map<String, dynamic>?>[];
+    for (var i = 0; i < vibes.length; i++) {
+      if (!_hasExportableData(vibes[i])) continue;
+      exportableVibes.add(vibes[i]);
+      exportableEncodings.add(
+        preservedEncodings != null && i < preservedEncodings.length
+            ? preservedEncodings[i]
+            : null,
+      );
+    }
     if (exportableVibes.isEmpty) {
       throw StateError(currentL10n.vibeExport_nothingToExport);
     }
@@ -574,6 +651,7 @@ class VibeExportUtils {
         exportableVibes,
         fallbackModel: defaultModel,
         includeThumbnails: includeThumbnails,
+        preservedEncodings: exportableEncodings,
       ),
     );
   }

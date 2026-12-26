@@ -103,7 +103,8 @@ Dio onlineGalleryHttpClient(Ref ref) {
 }
 
 final codexAtlasRepositoryProvider = Provider<CodexAtlasRepository>(
-  (ref) => CodexAtlasRepository(dio: ref.watch(onlineGalleryHttpClientProvider)),
+  (ref) =>
+      CodexAtlasRepository(dio: ref.watch(onlineGalleryHttpClientProvider)),
 );
 
 @Riverpod(keepAlive: true)
@@ -633,7 +634,7 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
       GalleryViewMode.popular =>
         source.capabilities.supportsRanking
             ? GalleryViewMode.popular
-            : (source == GallerySourceId.codexAtlas
+            : (source.capabilities.supportsSearch
                   ? GalleryViewMode.search
                   : null),
       GalleryViewMode.favorites =>
@@ -641,7 +642,7 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
             ? (source == GallerySourceId.codexAtlas
                   ? GalleryViewMode.search
                   : GalleryViewMode.favorites)
-            : (source == GallerySourceId.codexAtlas
+            : (source.capabilities.supportsSearch
                   ? GalleryViewMode.search
                   : null),
     };
@@ -1120,7 +1121,7 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
   }
 
   Future<void> goToPage(int page) async {
-    if (page < 1 || state.isLoading || state.isLoadingMore) return;
+    if (page < 1) return;
     if (state.viewMode == GalleryViewMode.favorites) {
       await _loadFavorites(refresh: true, targetPage: page);
       return;
@@ -1343,6 +1344,7 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
       await ref
           .read(onlineGalleryBlacklistNotifierProvider.notifier)
           .ensureInitialized();
+      if (!_isCurrentRequest(generation, cacheKey)) return;
       final blacklist = ref
           .read(onlineGalleryBlacklistNotifierProvider)
           .effectiveTags;
@@ -1559,12 +1561,28 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
     final success = await _danbooruApi.addFavorite(postId);
     if (generation != _danbooruFavoriteGeneration || _disposed) return false;
     final loading = {...state.favoriteLoadingPostKeys}..remove(key);
-    state = success
-        ? state.copyWith(
-            favoritedPostKeys: {...state.favoritedPostKeys, key},
-            favoriteLoadingPostKeys: loading,
-          )
-        : state.copyWith(favoriteLoadingPostKeys: loading);
+    if (success) {
+      final inDanbooruFavorites =
+          state.viewMode == GalleryViewMode.favorites &&
+          state.favoritesSourceId == GallerySourceId.danbooru;
+      state = state.copyWith(
+        favoritedPostKeys: {...state.favoritedPostKeys, key},
+        favoriteLoadingPostKeys: loading,
+        caches: inDanbooruFavorites
+            ? state.caches
+            : {
+                for (final entry in state.caches.entries)
+                  if (!entry.key.startsWith('favorites:danbooru'))
+                    entry.key: entry.value,
+              },
+        danbooruFavoritesCache: inDanbooruFavorites ? null : const ModeCache(),
+      );
+      if (!inDanbooruFavorites) {
+        _dropDanbooruFavoritesFromSavedStates();
+      }
+    } else {
+      state = state.copyWith(favoriteLoadingPostKeys: loading);
+    }
     return success;
   }
 
@@ -1581,12 +1599,22 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
     final loading = {...state.favoriteLoadingPostKeys}..remove(key);
     if (success) {
       final favorites = {...state.favoritedPostKeys}..remove(key);
+      final inDanbooruFavorites =
+          state.viewMode == GalleryViewMode.favorites &&
+          state.favoritesSourceId == GallerySourceId.danbooru;
       state = state.copyWith(
         favoritedPostKeys: favorites,
         favoriteLoadingPostKeys: loading,
+        caches: inDanbooruFavorites
+            ? state.caches
+            : {
+                for (final entry in state.caches.entries)
+                  if (!entry.key.startsWith('favorites:danbooru'))
+                    entry.key: entry.value,
+              },
+        danbooruFavoritesCache: inDanbooruFavorites ? null : const ModeCache(),
       );
-      if (state.viewMode == GalleryViewMode.favorites &&
-          state.favoritesSourceId == GallerySourceId.danbooru) {
+      if (inDanbooruFavorites) {
         state = state.updateCurrentCache(
           state.currentCache.copyWith(
             posts: state.currentCache.posts
@@ -1594,11 +1622,26 @@ class OnlineGalleryNotifier extends _$OnlineGalleryNotifier {
                 .toList(growable: false),
           ),
         );
+      } else {
+        _dropDanbooruFavoritesFromSavedStates();
       }
     } else {
       state = state.copyWith(favoriteLoadingPostKeys: loading);
     }
     return success;
+  }
+
+  void _dropDanbooruFavoritesFromSavedStates() {
+    final saved = _sourceStates[GallerySourceId.danbooru];
+    if (saved == null) return;
+    _sourceStates[GallerySourceId.danbooru] = saved.copyWith(
+      caches: {
+        for (final entry in saved.caches.entries)
+          if (!entry.key.startsWith('favorites:danbooru'))
+            entry.key: entry.value,
+      },
+      danbooruFavoritesCache: const ModeCache(),
+    );
   }
 
   Future<bool> toggleFavorite(Object postOrId) {

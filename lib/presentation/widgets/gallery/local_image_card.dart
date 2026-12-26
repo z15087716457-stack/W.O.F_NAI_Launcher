@@ -41,8 +41,7 @@ class LocalImageCard extends ConsumerStatefulWidget {
   /// 点击左上角选择圈（进入多选并切换本图）
   final VoidCallback? onSelectionToggle;
   final bool isSelected;
-  final bool mixed, stackCover, firstInStack, lastInStack;
-  final BorderRadius? corners;
+  final bool mixed, stackCover;
   final bool isFocused;
 
   /// 多选进行中：所有卡片显示选择圈
@@ -64,9 +63,6 @@ class LocalImageCard extends ConsumerStatefulWidget {
     required this.height,
     this.mixed = false,
     this.stackCover = false,
-    this.firstInStack = false,
-    this.lastInStack = false,
-    this.corners,
     this.imageWidth,
     this.imageHeight,
     this.onTap,
@@ -149,6 +145,7 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
       widget.record.path,
       size: size,
       originalModifiedAt: widget.record.modifiedAt,
+      originalSize: widget.record.size > 0 ? widget.record.size : null,
     );
     if (cached != null) {
       _displayPath = cached;
@@ -162,10 +159,21 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
   void didUpdateWidget(LocalImageCard oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.record.path != widget.record.path ||
-        oldWidget.record.modifiedAt != widget.record.modifiedAt ||
-        oldWidget.record.size != widget.record.size) {
-      final pathChanged = oldWidget.record.path != widget.record.path;
+    final pathChanged = oldWidget.record.path != widget.record.path;
+    final modifiedChanged =
+        oldWidget.record.modifiedAt != widget.record.modifiedAt;
+    // 占位记录（size == 0）被 SQLite 真实记录补全时不是磁盘文件改动，不清空当前画面或驱逐缓存。
+    final hydratedFromPlaceholder =
+        !pathChanged &&
+        !modifiedChanged &&
+        oldWidget.record.size == 0 &&
+        widget.record.size > 0 &&
+        _loadState != _ImageLoadState.error &&
+        _loadState != _ImageLoadState.failed;
+    if (pathChanged ||
+        modifiedChanged ||
+        (oldWidget.record.size != widget.record.size &&
+            !hydratedFromPlaceholder)) {
       final previousPath = _displayPath;
       final previousQuality = _requestedQuality;
       final previousSize = _requestedSize;
@@ -185,7 +193,7 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
         if (previousPath != null && previousQuality != null) {
           final decode =
               previousLatched ??
-              thumbnailCoverDecodeSize(
+              thumbnailCoverCacheDecodeSize(
                 cardWidth: oldWidget.width,
                 cardHeight: oldWidget.height,
                 imageAspect: _imageAspect,
@@ -271,7 +279,8 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
         mounted &&
         widget.record.path == path &&
         widget.record.modifiedAt == modifiedAt &&
-        widget.record.size == fileSize;
+        (widget.record.size == fileSize ||
+            (fileSize == 0 && widget.record.size > 0));
     final fileName = path.split(Platform.pathSeparator).last;
     final quality = ref.read(localGalleryNotifierProvider).thumbnailQuality;
     final size = _pickSizeForCurrentWidth();
@@ -496,19 +505,14 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
                 child: DecoratedBox(
                   key: const Key('gallery-card-highlight'),
                   decoration: BoxDecoration(
-                    borderRadius:
-                        widget.corners ?? BorderRadius.circular(_radius),
+                    borderRadius: BorderRadius.circular(_radius),
                     border: Border.all(color: colors.primary, width: 2),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(2),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        borderRadius:
-                            widget.corners?.subtract(
-                              BorderRadius.circular(2),
-                            ) ??
-                            BorderRadius.circular(_radius - 2),
+                        borderRadius: BorderRadius.circular(_radius - 2),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: 0.85),
                           width: 1.5,
@@ -524,7 +528,7 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
     );
 
     Widget card = ClipRRect(
-      borderRadius: widget.corners ?? BorderRadius.circular(_radius),
+      borderRadius: BorderRadius.circular(_radius),
       child: SizedBox(
         width: widget.width,
         height: widget.height,
@@ -534,7 +538,7 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
             image,
             if (showCheck && widget.onSelectionToggle != null)
               Positioned(
-                top: widget.firstInStack ? 39 : 8,
+                top: 8,
                 left: 8,
                 child: _SelectionCircle(
                   mixed: widget.mixed,
@@ -571,7 +575,7 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
     return Positioned(
       left: 10,
       right: 8,
-      bottom: widget.lastInStack ? 38 : 8,
+      bottom: 8,
       child: Row(
         children: [
           if (version != null && !compact)
@@ -673,7 +677,7 @@ class _LocalImageCardState extends ConsumerState<LocalImageCard> {
   ) {
     final pixelRatio = MediaQuery.of(context).devicePixelRatio;
     final tier = _requestedSize ?? _pickSizeForCurrentWidth();
-    var decode = thumbnailCoverDecodeSize(
+    var decode = thumbnailCoverCacheDecodeSize(
       cardWidth: widget.width,
       cardHeight: widget.height,
       imageAspect: _imageAspect,

@@ -387,6 +387,33 @@ void main() {
       expect(images, hasLength(1));
     },
   );
+  testWidgets(
+    'shared draft lock blocks import, undo and generation on another card',
+    (t) async {
+      final base = AgentFixture.promptSet();
+      await pump(
+        t,
+        data: AgentPromptSet(
+          setId: base.setId,
+          revision: base.revision,
+          kind: base.kind,
+          kindIcon: base.kindIcon,
+          title: base.title,
+          unit: base.unit,
+          ordered: base.ordered,
+          shared: base.shared,
+          items: base.items,
+          importedIndex: 0,
+          canUndoImport: true,
+          draftBusy: true,
+        ),
+      );
+      for (final name in ['undo', 'import', 'generate']) {
+        await tap(t, name);
+      }
+      expect(calls, isEmpty);
+    },
+  );
   testWidgets('inline import tray undo callback and busy placeholder', (
     t,
   ) async {

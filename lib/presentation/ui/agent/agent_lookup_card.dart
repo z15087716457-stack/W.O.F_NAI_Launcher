@@ -33,8 +33,14 @@ class _LookupCard extends StatefulWidget {
 }
 
 class _LookupCardState extends State<_LookupCard> {
+  static const _tagCollapsedCount = 6;
+  static const _tagInitialCount = 30;
+  static const _tagExpandStep = 24;
+  static const _docPreviewCount = 2;
+
   bool _details = false;
   bool _collapsed = false;
+  int _tagLimit = _tagInitialCount;
   int _extra = 0;
   final _expanded = <String>{};
 
@@ -119,8 +125,8 @@ class _LookupCardState extends State<_LookupCard> {
           [l.ag_lookupNoMatch, ...empty.where((s) => s.isNotEmpty)].join(' · '),
       if (truncated) size == 0 ? l.ag_lookupOmitted : l.ag_lookupTruncated,
     ];
-    final preview = wiki || docs.isNotEmpty ? 2 : 6;
-    final limit = preview + _extra;
+    final tagLimit = _tagLimit;
+    final docLimit = _docPreviewCount + _extra;
     final hasDetails = steps.any(
       (s) => s.hasArguments || s.hasResult || s.images.isNotEmpty,
     );
@@ -215,8 +221,8 @@ class _LookupCardState extends State<_LookupCard> {
                 spacing: 4,
                 runSpacing: 5,
                 children: [
-                  for (final hit in hits.take(limit)) _tag(context, hit),
-                  ..._controls(context, size, limit),
+                  for (final hit in hits.take(tagLimit)) _tag(context, hit),
+                  ..._tagControls(context, hits.length),
                 ],
               ),
             ),
@@ -227,7 +233,7 @@ class _LookupCardState extends State<_LookupCard> {
                             (hit) => (title: hit.tag, summary: hit.summary),
                           )
                         : docs)
-                    .take(limit)
+                    .take(docLimit)
                     .indexed)
               _entry(
                 context,
@@ -236,12 +242,16 @@ class _LookupCardState extends State<_LookupCard> {
                 item.summary,
                 wiki ? hits[i] : null,
               ),
-            if (size > preview)
+            if ((wiki ? hits.length : docs.length) > _docPreviewCount)
               Padding(
                 padding: const EdgeInsets.only(top: 7),
                 child: Wrap(
                   spacing: 5,
-                  children: _controls(context, size, limit),
+                  children: _controls(
+                    context,
+                    wiki ? hits.length : docs.length,
+                    docLimit,
+                  ),
                 ),
               ),
           ],
@@ -268,6 +278,27 @@ class _LookupCardState extends State<_LookupCard> {
             ),
       ],
     );
+  }
+
+  List<Widget> _tagControls(BuildContext context, int total) {
+    if (total <= _tagCollapsedCount) return const [];
+    final l = context.l10n;
+    final style = UiText.sans(11.5, color: context.ui.muted);
+    final id = widget.group.first.id;
+    return [
+      if (total > _tagLimit)
+        _Chip(
+          key: Key('agent-tags-more-$id'),
+          onTap: () => setState(() => _tagLimit += _tagExpandStep),
+          child: Text(l.ag_galleryMore(total - _tagLimit), style: style),
+        ),
+      if (_tagLimit > _tagCollapsedCount)
+        _Chip(
+          key: Key('agent-tags-less-$id'),
+          onTap: () => setState(() => _tagLimit = _tagCollapsedCount),
+          child: Text(l.ag_diffCollapse, style: style),
+        ),
+    ];
   }
 
   List<Widget> _controls(BuildContext context, int size, int limit) {

@@ -55,7 +55,7 @@ class FillTool extends EditorTool {
     final canvasSize = state.canvasSize, layer = state.layerManager.activeLayer;
     if (_fillingNormal ||
         layer == null ||
-        layer.locked ||
+        state.isLayerLocked(layer) ||
         !(Offset.zero & canvasSize).contains(tapPosition)) {
       return;
     }
@@ -69,12 +69,18 @@ class FillTool extends EditorTool {
         );
     final raster = renderEditLayer(layer, canvasSize);
     try {
-      final data = await raster.toByteData(
+      final straightData = await raster.toByteData(
         format: ui.ImageByteFormat.rawStraightRgba,
       );
-      if (data == null || state.isDisposed) return;
+      final premulData = await raster.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
+      if (straightData == null || premulData == null || state.isDisposed) {
+        return;
+      }
       final bytes = await compute(_fillEditPixels, {
-        'bytes': data.buffer.asUint8List(),
+        'bytes': straightData.buffer.asUint8List(),
+        'premultiplied': premulData.buffer.asUint8List(),
         'width': raster.width,
         'height': raster.height,
         'x': tapPosition.dx.floor(),
@@ -124,7 +130,13 @@ class FillTool extends EditorTool {
   Future<void> _fillMask(EditorState state, Offset point) async {
     state.ensureInpaintMaskLayer();
     final layer = state.layerManager.activeLayer;
-    if (_fillingMask || layer == null || !layer.inpaintMask || layer.locked) {
+    if (_fillingMask ||
+        layer == null ||
+        !layer.inpaintMask ||
+        state.isLayerLocked(layer)) {
+      return;
+    }
+    if (layer.baseImage != null && layer.toHardEdgeBaseMask() == null) {
       return;
     }
     final width = state.canvasSize.width.round();
@@ -283,7 +295,8 @@ Uint8List _floodFillMask((Uint8List, int, int, int, int) input) {
 }
 
 Uint8List _fillEditPixels(Map<String, dynamic> job) {
-  final bytes = Uint8List.fromList(job['bytes'] as Uint8List),
+  final straight = job['bytes'] as Uint8List,
+      out = Uint8List.fromList(job['premultiplied'] as Uint8List),
       w = job['width'] as int,
       h = job['height'] as int,
       x = job['x'] as int,
@@ -291,14 +304,24 @@ Uint8List _fillEditPixels(Map<String, dynamic> job) {
       t = job['tolerance'] as int,
       c = job['color'] as int;
   final start = y * w + x,
-      rgba = List.generate(4, (i) => bytes[start * 4 + i]),
-      target = [(c >> 16) & 255, (c >> 8) & 255, c & 255, (c >> 24) & 255];
+      rgba = List.generate(4, (i) => straight[start * 4 + i]),
+      targetA = (c >> 24) & 255,
+      target = targetA == 255
+          ? [(c >> 16) & 255, (c >> 8) & 255, c & 255, 255]
+          : targetA == 0
+          ? [0, 0, 0, 0]
+          : [
+              (((c >> 16) & 255) * targetA + 127) ~/ 255,
+              (((c >> 8) & 255) * targetA + 127) ~/ 255,
+              ((c & 255) * targetA + 127) ~/ 255,
+              targetA,
+            ];
   final visited = Uint8List(w * h), stack = <int>[start];
   visited[start] = 1;
   bool matches(int i) {
     var d = 0;
     for (var n = 0; n < 4; n++) {
-      final diff = bytes[i * 4 + n] - rgba[n];
+      final diff = straight[i * 4 + n] - rgba[n];
       d += diff * diff;
     }
     return d <= t * t;
@@ -308,7 +331,7 @@ Uint8List _fillEditPixels(Map<String, dynamic> job) {
     final p = stack.removeLast();
     if (!matches(p)) continue;
     for (var n = 0; n < 4; n++) {
-      bytes[p * 4 + n] = target[n];
+      out[p * 4 + n] = target[n];
     }
     final px = p % w, py = p ~/ w;
     for (final next in [
@@ -323,5 +346,5 @@ Uint8List _fillEditPixels(Map<String, dynamic> job) {
       }
     }
   }
-  return bytes;
+  return out;
 }

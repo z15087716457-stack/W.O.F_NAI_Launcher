@@ -10,7 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/storage/prompt_block_storage.dart';
-import 'package:nai_launcher/data/models/prompt_block/pill_document.dart';
+import 'package:nai_launcher/data/models/prompt_block/pill_document.dart'
+    hide PromptSection;
 import 'package:nai_launcher/presentation/utils/translation_palette_drop.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';

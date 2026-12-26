@@ -10,9 +10,9 @@ import 'package:nai_launcher/core/utils/app_support_directory.dart';
 
 import '../../core/constants/model_spec.dart';
 import '../../core/utils/localization_extension.dart';
+import '../../core/utils/novelai_vibe_codec.dart';
 import '../../data/models/image/image_params.dart';
 import '../../data/models/precise_ref/precise_ref_library_entry.dart';
-import '../../data/models/vibe/vibe_library_entry.dart';
 import '../../data/models/vibe/vibe_reference.dart';
 import '../../data/services/precise_ref_library_storage_service.dart';
 import '../../data/services/vibe_library_storage_service.dart';
@@ -24,6 +24,7 @@ import '../providers/krita/krita_bridge_notifier.dart';
 import '../providers/precise_ref_library_provider.dart';
 import '../providers/vibe_library_provider.dart';
 import '../ui/refs/refs_contract.dart';
+import 'generation_reference_identity.dart';
 import 'refs_mapping.dart';
 
 final refsDraftBackupProvider = Provider<RefsDraftBackup>(
@@ -193,19 +194,25 @@ class RefsGenerationTarget {
       }
       final prepared = <({String key, VibeReference vibe})>[];
       final storage = ref.read(vibeLibraryStorageServiceProvider);
+      final fileStorage = VibeFileStorageService();
       for (final key in keys.toSet()) {
-        final entry = await storage.getEntry(key);
+        final entry = await storage.getEntry(key, preferredModel: model);
         check(snapshot, alive);
         if (entry == null) {
           throw StateError(currentL10n.preciseRefLib_imageMissing);
         }
         final vibes = entry.isBundle && entry.filePath != null
-            ? await VibeFileStorageService().extractVibesFromBundle(
+            ? await fileStorage.extractVibesFromBundle(
                 entry.filePath!,
+                preferredModel: model,
               )
             : entry.isBundle
             ? refsBundleVibes(entry)
             : [entry.toVibeReference()];
+        final fileEncodings =
+            entry.filePath != null && entry.filePath!.isNotEmpty
+            ? await fileStorage.loadFileEncodings(entry.filePath!)
+            : const <Map<String, dynamic>?>[];
         check(snapshot, alive);
         if (vibes.isEmpty) {
           throw StateError(currentL10n.vibeLibrary_bundleReadFailed);
@@ -215,18 +222,35 @@ class RefsGenerationTarget {
             : indexes.toSet().toList();
         for (final i in selected) {
           if (i < 0 || i >= vibes.length) continue;
-          final vibe = refsVibeOverride(
-            vibes[i],
-            childOverrides[i] ?? overrides[key],
-          );
-          final status = RefsVibeStatus.fromEntry(
-            VibeLibraryEntry.fromVibeReference(
-              name: entry.name,
-              vibeData: vibe,
-            ),
+          final override = childOverrides[i] ?? overrides[key];
+          var vibe = refsVibeOverride(vibes[i], override);
+          final preserved = i < fileEncodings.length ? fileEncodings[i] : null;
+          if (override != null && !vibe.hasVibeEncoding && preserved != null) {
+            final exact = NovelAiVibeCodec.selectEncodingForModel(
+              {'encodings': preserved},
+              preferredModel: model,
+              preferredInfoExtracted: vibe.infoExtracted,
+              fallbackToOtherModel: false,
+            );
+            if (exact != null &&
+                exact.infoExtracted != null &&
+                exact.infoExtracted == vibe.infoExtracted) {
+              vibe = vibe.withEncodedVibe(exact.encoding, model: exact.model);
+            }
+          }
+          final status = RefsVibeStatus.fromVibes(
+            [vibe],
+            preservedEncodings:
+                override != null &&
+                    !vibe.hasVibeEncoding &&
+                    vibe.canReencodeFromRawSource
+                ? const [null]
+                : [preserved],
           );
           if (status.encoding(model) == RefsEncoding.unusable) {
-            throw StateError(currentL10n.vibeLibrary_bundleReadFailed);
+            throw StateError(
+              '${currentL10n.vibe_import_encodingFailed}: ${entry.displayName}',
+            );
           }
           prepared.add((key: key, vibe: vibe));
         }
@@ -247,13 +271,33 @@ class RefsGenerationTarget {
       }
       if (applied.isEmpty) return RefsSendResult(0, truncated: truncated);
       await _commit(snapshot, alive, () {
+        final identity = ref.read(generationReferenceIdentityProvider);
+        final previousVibeIds = replace
+            ? (identity..sync(ref.read(generationParamsNotifierProvider))).vibes
+                  .toSet()
+            : const <String>{};
         ref
             .read(generationParamsNotifierProvider.notifier)
             .setVibeReferences(next);
-        for (final item in applied) {
+        identity.sync(ref.read(generationParamsNotifierProvider));
+        final ids = identity.vibes;
+        final startIndex = replace ? 0 : before.length;
+        final nextOrigins = Map<String, String>.from(
+          ref.read(generationLibraryOriginsProvider),
+        );
+        for (final oldId in previousVibeIds) {
+          nextOrigins.remove(oldId);
+        }
+        for (var i = 0; i < applied.length; i++) {
+          final item = applied[i];
           _origins[item.vibe] = item.key;
           vibeOrigins[refsVibeFingerprint(item.vibe)] = item.key;
+          final targetIndex = startIndex + i;
+          if (targetIndex < ids.length) {
+            nextOrigins[ids[targetIndex]] = item.key;
+          }
         }
+        ref.read(generationLibraryOriginsProvider.notifier).state = nextOrigins;
       });
       for (final key in applied.map((e) => e.key).toSet()) {
         await ref.read(vibeLibraryNotifierProvider.notifier).recordUsage(key);
@@ -302,7 +346,19 @@ class RefsGenerationTarget {
       if (toAdd.isEmpty) return RefsSendResult(0, truncated: truncated);
       await _commit(snapshot, alive, () {
         final params = ref.read(generationParamsNotifierProvider.notifier);
+        final identity = ref.read(generationReferenceIdentityProvider);
+        final previousPreciseIds = replace
+            ? (identity..sync(ref.read(generationParamsNotifierProvider)))
+                  .precise
+                  .toSet()
+            : const <String>{};
         if (replace) params.clearPreciseReferences();
+        final nextOrigins = Map<String, String>.from(
+          ref.read(generationLibraryOriginsProvider),
+        );
+        for (final oldId in previousPreciseIds) {
+          nextOrigins.remove(oldId);
+        }
         for (final item in toAdd) {
           unawaited(
             params.addPreciseReferenceFromImage(
@@ -315,16 +371,36 @@ class RefsGenerationTarget {
                 _origins[after] = item.entry.id;
                 preciseOrigins[refsBytesFingerprint(after.image)] =
                     item.entry.id;
+                final currentIdentity = ref.read(
+                  generationReferenceIdentityProvider,
+                )..sync(ref.read(generationParamsNotifierProvider));
+                final idx = ref
+                    .read(generationParamsNotifierProvider)
+                    .preciseReferences
+                    .indexWhere((r) => identical(r, after));
+                if (idx >= 0 && idx < currentIdentity.precise.length) {
+                  ref
+                      .read(generationLibraryOriginsProvider.notifier)
+                      .update(
+                        (map) => {
+                          ...map,
+                          currentIdentity.precise[idx]: item.entry.id,
+                        },
+                      );
+                }
               },
             ),
           );
-          _origins[ref
-                  .read(generationParamsNotifierProvider)
-                  .preciseReferences
-                  .last] =
-              item.entry.id;
+          final addedParams = ref.read(generationParamsNotifierProvider);
+          identity.sync(addedParams);
+          final lastIndex = addedParams.preciseReferences.length - 1;
+          _origins[addedParams.preciseReferences.last] = item.entry.id;
           preciseOrigins[refsBytesFingerprint(item.bytes)] = item.entry.id;
+          if (lastIndex >= 0 && lastIndex < identity.precise.length) {
+            nextOrigins[identity.precise[lastIndex]] = item.entry.id;
+          }
         }
+        ref.read(generationLibraryOriginsProvider.notifier).state = nextOrigins;
       });
       for (final item in toAdd) {
         await ref
@@ -371,43 +447,57 @@ class RefsGenerationTarget {
     Map<String, RefsVibeStatus> statuses = const {},
   }) {
     final params = ref.read(generationParamsNotifierProvider);
+    final identity = ref.read(generationReferenceIdentityProvider)
+      ..sync(params);
+    final sharedOrigins = ref.read(generationLibraryOriginsProvider);
     if (kind == RefsKind.vibe) {
+      final vibeIds = identity.vibes;
       return RefsTray(
         items: [
-          for (final vibe in params.vibeReferencesV4)
+          for (var i = 0; i < params.vibeReferencesV4.length; i++)
             RefsTrayItem(
-              id: _trayId(vibe, 'vibe'),
+              id: _trayId(params.vibeReferencesV4[i], 'vibe'),
               entryKey:
-                  _origins[vibe] ??
-                  vibeOrigins[refsVibeFingerprint(vibe)] ??
+                  _origins[params.vibeReferencesV4[i]] ??
+                  (i < vibeIds.length ? sharedOrigins[vibeIds[i]] : null) ??
+                  vibeOrigins[refsVibeFingerprint(
+                    params.vibeReferencesV4[i],
+                  )] ??
                   statuses.entries
                       .where(
                         (e) => e.value.fingerprints.contains(
-                          refsVibeFingerprint(vibe),
+                          refsVibeFingerprint(params.vibeReferencesV4[i]),
                         ),
                       )
                       .map((e) => e.key)
                       .firstOrNull,
-              thumb: vibe.thumbnail == null
+              thumb: params.vibeReferencesV4[i].thumbnail == null
                   ? null
-                  : MemoryImage(vibe.thumbnail!),
-              value: vibe.strength,
-              enabled: vibe.enabled,
+                  : MemoryImage(params.vibeReferencesV4[i].thumbnail!),
+              value: params.vibeReferencesV4[i].strength,
+              enabled: params.vibeReferencesV4[i].enabled,
             ),
         ],
       );
     }
+    final preciseIds = identity.precise;
     return RefsTray(
       items: [
-        for (final reference in params.preciseReferences)
+        for (var i = 0; i < params.preciseReferences.length; i++)
           RefsTrayItem(
-            id: _trayId(reference, 'precise'),
+            id: _trayId(params.preciseReferences[i], 'precise'),
             entryKey:
-                _origins[reference] ??
-                preciseOrigins[refsBytesFingerprint(reference.image)],
-            thumb: ResizeImage(MemoryImage(reference.image), width: 128),
-            value: reference.strength,
-            enabled: reference.enabled,
+                _origins[params.preciseReferences[i]] ??
+                (i < preciseIds.length ? sharedOrigins[preciseIds[i]] : null) ??
+                preciseOrigins[refsBytesFingerprint(
+                  params.preciseReferences[i].image,
+                )],
+            thumb: ResizeImage(
+              MemoryImage(params.preciseReferences[i].image),
+              width: 128,
+            ),
+            value: params.preciseReferences[i].strength,
+            enabled: params.preciseReferences[i].enabled,
           ),
       ],
       otherVibes: params.enabledVibeReferencesV4.length,

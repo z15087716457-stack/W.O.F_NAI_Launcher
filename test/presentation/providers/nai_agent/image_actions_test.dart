@@ -1,3 +1,5 @@
+import 'package:nai_launcher/presentation/providers/subscription_provider.dart';
+import 'package:nai_launcher/data/models/user/user_subscription.dart';
 import 'dart:async';
 import 'package:nai_launcher/data/services/nai_agent/agent_workspace_store.dart';
 import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_workspace_provider.dart';
@@ -131,6 +133,32 @@ class _Interleave extends NaiAgentCancellation {
   }
 }
 
+class _Balance extends SubscriptionNotifier {
+  int refreshes = 0;
+  int available = 0;
+  @override
+  SubscriptionState build() => _value(0);
+  SubscriptionState _value(int amount) => SubscriptionState.loaded(
+    UserSubscription(
+      tier: 3,
+      active: true,
+      trainingStepsLeft: TrainingStepsInfo(fixedTrainingStepsLeft: amount),
+    ),
+  );
+  void publish(int amount) => state = _value(amount);
+  @override
+  Future<bool> refreshBalance() async {
+    refreshes++;
+    publish(available);
+    return true;
+  }
+
+  @override
+  void schedulePostBillingRefresh({
+    Duration delay = SubscriptionNotifier.postBillingRefreshDelay,
+  }) {}
+}
+
 void main() {
   late Directory workspace;
   late ProviderContainer container;
@@ -210,6 +238,7 @@ void main() {
         generationParamsNotifierProvider.overrideWith(_Params.new),
         imageGenerationNotifierProvider.overrideWith(() => _Images(source)),
         authNotifierProvider.overrideWith(GenerationTestAuth.new),
+        subscriptionNotifierProvider.overrideWith(_Balance.new),
         naiImageEnhancementApiServiceProvider.overrideWithValue(api),
       ],
     );
@@ -226,6 +255,56 @@ void main() {
     assert(workspace.path.contains('nai-agent-image-actions-'));
     await workspace.delete(recursive: true);
   });
+  test(
+    'cloud prepare and run refresh an insufficient cache before blocking',
+    () async {
+      final balance =
+          container.read(subscriptionNotifierProvider.notifier) as _Balance;
+      final low = await quote('removeBackground');
+      expect(low['blocked_reason'], 'insufficient_balance');
+      expect(balance.refreshes, 1);
+      balance.available = 10000;
+      final q = await quote('removeBackground');
+      expect(q['balance_anlas'], 10000);
+      expect(balance.refreshes, 2);
+      balance.publish(0);
+      final pending = run({'action': 'run', 'quote_id': q['quote_id']});
+      final request = await waiting();
+      expect(balance.refreshes, 3);
+      expect(api.calls, isEmpty);
+      container
+          .read(naiAgentImageApprovalsProvider)
+          .decide(request.id, run: false);
+      expect((await pending)['cancelled'], isTrue);
+      expect(api.calls, isEmpty);
+    },
+  );
+
+  test(
+    'different paid quotes cannot start overlapping approval flows',
+    () async {
+      final first = await quote('removeBackground');
+      final second = await quote('cloud_upscale');
+      final approval = run({'action': 'run', 'quote_id': first['quote_id']});
+      final decision = await waiting();
+      await expectLater(
+        run({'action': 'run', 'quote_id': second['quote_id']}),
+        error('busy'),
+      );
+      expect(api.calls, isEmpty);
+      container
+          .read(naiAgentImageApprovalsProvider)
+          .decide(decision.id, run: false);
+      await approval;
+      final again = run({'action': 'run', 'quote_id': second['quote_id']});
+      final next = await waiting();
+      container
+          .read(naiAgentImageApprovalsProvider)
+          .decide(next.id, run: false);
+      expect((await again)['cancelled'], isTrue);
+    },
+  );
+
   for (final kind in ['removeBackground', 'cloud_upscale']) {
     for (final change in ['account', 'endpoint', 'balance', 'none']) {
       test('$kind rechecks $change after flushing its job receipt', () async {

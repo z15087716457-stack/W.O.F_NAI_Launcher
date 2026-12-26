@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/image_save_utils.dart';
 import '../../core/utils/file_explorer_utils.dart';
 import '../../core/utils/localization_extension.dart';
+import '../../core/utils/novelai_vibe_codec.dart';
 import '../../core/utils/zip_utils.dart';
 import '../../data/models/vibe/vibe_library_entry.dart';
 import '../../data/services/image_metadata_service.dart';
@@ -31,15 +32,15 @@ import '../providers/pill_workspace_provider.dart';
 import '../widgets/common/undo_snack_bar.dart';
 import '../providers/subscription_provider.dart';
 import '../screens/generation/handlers/vibe_import_handler.dart';
-import '../screens/generation/widgets/canvas/generated_image_actions.dart';
+import '../screens/generation/services/generation_save_service.dart';
+import '../../data/services/gallery/gallery_image_writer.dart';
 import '../ui/refs/refs_contract.dart';
 import 'generation_reference_picker.dart';
 import 'generation_reference_identity.dart';
+import '../services/image_clipboard_service.dart';
 import '../services/image_workflow_launcher.dart';
 import '../ui/gen/gen_contract.dart';
 import '../utils/asset_protection_guard.dart';
-import '../widgets/common/selectable_image_card.dart'
-    show imageClipboardWriterProvider;
 import '../utils/precise_ref_library_import_helper.dart';
 import '../widgets/common/app_toast.dart';
 import '../widgets/common/draggable_memory_image.dart';
@@ -49,6 +50,7 @@ import '../widgets/image_editor/image_editor_screen.dart';
 import '../widgets/prompt/blocks/prompt_block_palette.dart';
 import 'blocks_edit_wiring.dart';
 import 'generation_backend.dart';
+import 'generation_data_wiring.dart';
 import 'blocks_dock_wiring.dart';
 import 'generation_drop_wiring.dart';
 import 'generation_history_actions.dart';
@@ -174,11 +176,19 @@ class GenerationOperations {
             ),
         ];
       }, alive: () => mounted);
-  Future<List<VibeReference>> hydrateVibe(VibeLibraryEntry entry) async {
+  Future<List<VibeReference>> hydrateVibe(
+    VibeLibraryEntry entry, {
+    String? preferredModel,
+  }) async {
     final service = VibeFileStorageService();
     final path = entry.filePath;
     if (entry.isBundle) {
-      if (path != null) return service.extractVibesFromBundle(path);
+      if (path != null) {
+        return service.extractVibesFromBundle(
+          path,
+          preferredModel: preferredModel,
+        );
+      }
       return [
         for (var i = 0; i < entry.bundledVibeCount; i++)
           VibeReference(
@@ -210,7 +220,10 @@ class GenerationOperations {
       return [normalized.toVibeReference()];
     }
     if (path == null) throw StateError(context.l10n.vibeParseFailed);
-    final value = await service.loadVibeFromFile(path);
+    final value = await service.loadVibeFromFile(
+      path,
+      preferredModel: preferredModel,
+    );
     if (value == null) throw StateError(currentL10n.vibeParseFailed);
     return [
       value.copyWith(
@@ -262,15 +275,34 @@ class GenerationOperations {
                 kind: RefsKind.vibe,
               );
               if (selected == null || !mounted) return [];
+              final model = ref.read(generationParamsNotifierProvider).model;
+              final normalizedModel =
+                  NovelAiVibeCodec.normalizeModelOrNull(model) ?? model;
               final storage = ref.read(vibeLibraryStorageServiceProvider);
               final result = <VibeReference>[];
               for (final key in selected!.keys.toSet()) {
                 if (inUse(key)) continue;
-                final entry = await storage.getEntry(key);
+                final entry = await storage.getEntry(
+                  key,
+                  preferredModel: model,
+                );
                 if (entry == null) {
                   throw StateError(currentL10n.bridge_conflict);
                 }
-                final values = await hydrateVibe(entry);
+                final values = await hydrateVibe(entry, preferredModel: model);
+                for (final vibe in values) {
+                  final vibeModel =
+                      NovelAiVibeCodec.normalizeModelOrNull(
+                        vibe.encodingModel,
+                      ) ??
+                      vibe.encodingModel;
+                  if (!vibe.canReencodeFromRawSource &&
+                      vibe.hasVibeEncoding &&
+                      vibeModel != null &&
+                      vibeModel != normalizedModel) {
+                    throw StateError(currentL10n.vibeLibrary_bundleReadFailed);
+                  }
+                }
                 origins.addAll(List.filled(values.length, key));
                 result.addAll(values);
               }
@@ -470,19 +502,29 @@ class GenerationOperations {
       return;
     }
     final image = input(id);
-    final write = backend.captureDraft(alive: () => mounted);
     final mode = ref.read(imageWorkflowControllerProvider).upscale.backend;
-    if (mode == UpscaleBackend.novelai &&
-        !await confirm(ref.read(imageUpscaleCostProvider(image)) ?? 0)) {
-      return;
+    final cloud = mode == UpscaleBackend.novelai;
+    final cost = ref.read(imageUpscaleCostProvider(image));
+    if (cloud && (cost == null || cost < 0)) {
+      throw StateError(context.l10n.img2img_cloudUpscaleSizeLimit);
     }
-    late Future<void> task;
-    await write(() {
-      task = mode == UpscaleBackend.novelai
-          ? ref.read(cloudUpscaleTaskProvider.notifier).start(image: image)
-          : ref.read(localUpscaleTaskProvider.notifier).start(image: image);
-      onStarted?.call();
-    });
+    Future<void>? task;
+    await backend.submitUpscale(
+      valid: () =>
+          mounted &&
+          ref.read(imageWorkflowControllerProvider).upscale.backend == mode &&
+          identical(
+            ref.read(generationImageCatalogProvider)[id]?.bytes,
+            image.bytes,
+          ),
+      confirm: () => cloud ? confirm(cost!) : Future.value(true),
+      start: () {
+        task = cloud
+            ? ref.read(cloudUpscaleTaskProvider.notifier).start(image: image)
+            : ref.read(localUpscaleTaskProvider.notifier).start(image: image);
+        onStarted?.call();
+      },
+    );
     await task;
   }
 
@@ -527,29 +569,37 @@ class GenerationOperations {
   Future<void> copyImage(String id) async {
     final image = history.image(id);
     if (!image.canSave) return;
-    await ref.read(imageClipboardWriterProvider)(image.bytes);
+    final fileName = '${id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}.png';
+    await ref
+        .read(imageClipboardServiceProvider)
+        .copyBytes(() async => image.bytes, fileName: fileName);
+  }
+
+  Future<String?> _saveImage(String id) async {
+    if (!mounted) return null;
+    final image = history.image(id);
+    if (!image.canSave) return null;
+    return GenerationSaveService.saveImageFromDetail(
+      context,
+      ref,
+      GeneratedImageDetailData(
+        imageBytes: image.bytesForSave,
+        metadata: image.metadata,
+        id: id,
+      ),
+      knownPath: image.filePath,
+    );
   }
 
   Future<void> saveImages(List<String> ids) async {
     for (final id in ids.toSet()) {
-      final image = history.image(id);
-      if (!image.canSave || !context.mounted || !alive()) continue;
-      await GeneratedImageActions(ref).saveImage(
-        context,
-        GeneratedImageDetailData(
-          imageBytes: image.bytes,
-          metadata: image.metadata,
-          id: id,
-        ),
-      );
+      await _saveImage(id);
     }
   }
 
   Future<void> favorite(String id, bool value) async {
-    await saveImages([id]);
-    if (!mounted) return;
-    final path = history.image(id).filePath;
-    if (path == null) return;
+    final path = await _saveImage(id);
+    if (path == null || !mounted) return;
     final gallery = ref.read(localGalleryNotifierProvider.notifier);
     if (await gallery.isFavorite(path) != value) {
       await gallery.toggleFavorite(path);
@@ -557,8 +607,10 @@ class GenerationOperations {
   }
 
   Future<void> reveal(String id) async {
-    final path = history.image(id).filePath;
-    if (path == null) {
+    final image = history.image(id);
+    final path = image.filePath;
+    if (path == null || !await GalleryImageWriter.matches(path, image.bytes)) {
+      if (!context.mounted) return;
       AppToast.info(context, context.l10n.imageViewer_notSaved);
       return;
     }
@@ -566,12 +618,12 @@ class GenerationOperations {
   }
 
   Future<void> packImages(List<String> ids) async {
-    await saveImages(ids);
-    if (!mounted) return;
-    final paths = [
-      for (final id in ids.toSet())
-        if (history.image(id).filePath != null) history.image(id).filePath!,
-    ];
+    final paths = <String>[];
+    for (final id in ids.toSet()) {
+      final path = await _saveImage(id);
+      if (path == null || !mounted) return;
+      paths.add(path);
+    }
     if (paths.isEmpty) return;
     final path = await FilePicker.platform.saveFile(
       type: FileType.custom,

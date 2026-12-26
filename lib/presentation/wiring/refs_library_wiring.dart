@@ -26,6 +26,7 @@ import '../providers/image_generation_provider.dart';
 import '../providers/precise_ref_library_provider.dart';
 import '../providers/vibe_library_provider.dart';
 import '../providers/vibe_library_category_provider.dart';
+import '../services/image_clipboard_service.dart';
 import '../ui/kit/ui_dialog.dart';
 import '../ui/refs/refs_contract.dart';
 import '../ui/refs/refs_dialogs.dart';
@@ -48,18 +49,24 @@ final refsVibeStatusesProvider =
         vibeLibraryNotifierProvider.select((s) => s.entries),
       );
       final storage = ref.read(vibeLibraryStorageServiceProvider);
+      final fileStorage = VibeFileStorageService();
       final statuses = <String, RefsVibeStatus>{};
       for (final entry in entries) {
         final full = await storage.getEntrySnapshot(entry.id);
         if (full != null) {
           final vibes = full.isBundle && full.filePath != null
-              ? await VibeFileStorageService().extractVibesFromBundle(
-                  full.filePath!,
-                )
+              ? await fileStorage.extractVibesFromBundle(full.filePath!)
               : full.isBundle
               ? refsBundleVibes(full)
               : [full.toVibeReference()];
-          statuses[entry.id] = RefsVibeStatus.fromVibes(vibes);
+          final fileEncodings =
+              full.filePath != null && full.filePath!.isNotEmpty
+              ? await fileStorage.loadFileEncodings(full.filePath!)
+              : const <Map<String, dynamic>?>[];
+          statuses[entry.id] = RefsVibeStatus.fromVibes(
+            vibes,
+            preservedEncodings: fileEncodings,
+          );
         }
         await Future<void>.delayed(Duration.zero);
       }
@@ -219,16 +226,21 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
         final vibes = entry.isBundle
             ? await _bundleVibes(entry)
             : <VibeReference>[];
+        final fileEncodings =
+            entry.filePath != null && entry.filePath!.isNotEmpty
+            ? await VibeFileStorageService().loadFileEncodings(entry.filePath!)
+            : const <Map<String, dynamic>?>[];
         if (!mounted || sequence != _selection) return;
         final bytes = entry.isBundle
             ? entry.thumbnail ?? entry.vibeThumbnail ?? entry.rawImageData
             : entry.rawImageData ?? entry.thumbnail ?? entry.vibeThumbnail;
-        final models = vibes.map((v) => v.encodingModel).toSet();
+        final status = RefsVibeStatus.fromVibes(
+          entry.isBundle ? vibes : [entry.toVibeReference()],
+          preservedEncodings: fileEncodings,
+        );
         setState(() {
           _full = entry;
-          _fullStatus = RefsVibeStatus.fromVibes(
-            entry.isBundle ? vibes : [entry.toVibeReference()],
-          );
+          _fullStatus = status;
           _detail = RefsDetail(
             key: key,
             image: bytes == null ? null : MemoryImage(bytes),
@@ -251,9 +263,7 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
                   infoExtracted: v.infoExtracted,
                 ),
             ],
-            bundleEncodedFor: models.length == 1 && models.single != null
-                ? refsShortModel(models.single!)
-                : null,
+            bundleEncodedFor: status.encodedFor,
           );
         });
       } else {
@@ -279,10 +289,14 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
     }
   }
 
-  Future<List<VibeReference>> _bundleVibes(VibeLibraryEntry entry) async {
+  Future<List<VibeReference>> _bundleVibes(
+    VibeLibraryEntry entry, {
+    String? preferredModel,
+  }) async {
     if (entry.filePath == null) return refsBundleVibes(entry);
     final vibes = await VibeFileStorageService().extractVibesFromBundle(
       entry.filePath!,
+      preferredModel: preferredModel,
     );
     if (vibes.isEmpty) {
       throw StateError(currentL10n.vibeLibrary_bundleReadFailed);
@@ -361,10 +375,11 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
       }
       return;
     }
-    final entry = await _storage.getEntry(key);
+    final model = ref.read(generationParamsNotifierProvider).model;
+    final entry = await _storage.getEntry(key, preferredModel: model);
     if (entry == null) throw StateError(currentL10n.preciseRefLib_imageMissing);
     if (entry.isBundle) {
-      final vibes = await _bundleVibes(entry);
+      final vibes = await _bundleVibes(entry, preferredModel: model);
       await _saveBundle(key, {
         for (var i = 0; i < vibes.length; i++)
           i: RefsSendOverride(
@@ -375,15 +390,19 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
       return;
     }
     final vibe = entry.toVibeReference();
-    final model = ref.read(generationParamsNotifierProvider).model;
     final strength = patch.strength ?? vibe.strength;
     final info = patch.infoExtracted ?? vibe.infoExtracted;
     if (info != vibe.infoExtracted && !vibe.canReencodeFromRawSource) {
       throw StateError(currentL10n.preciseRefLib_imageMissing);
     }
     final needsEncode =
-        forceEncode ||
+        (forceEncode && vibe.needsEncodingForModel(model)) ||
         (vibe.canReencodeFromRawSource && info != vibe.infoExtracted);
+    if (!needsEncode &&
+        strength == vibe.strength &&
+        info == vibe.infoExtracted) {
+      return;
+    }
     VibeReference? persisted;
     if (needsEncode) {
       if (!ModelSpecs.of(model).vibetransfer ||
@@ -401,7 +420,7 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
       }
       if (!mounted ||
           ref.read(generationParamsNotifierProvider).model != model ||
-          await _storage.getEntry(key) != entry) {
+          await _storage.getEntry(key, preferredModel: model) != entry) {
         throw StateError(currentL10n.bridge_conflict);
       }
       persisted = await ref
@@ -422,7 +441,7 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
     }
     if (!mounted ||
         ref.read(generationParamsNotifierProvider).model != model ||
-        await _storage.getEntry(key) != entry) {
+        await _storage.getEntry(key, preferredModel: model) != entry) {
       throw StateError(currentL10n.bridge_conflict);
     }
     final saved = await _library.saveEntryParams(
@@ -440,12 +459,12 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
     Map<int, RefsSendOverride> values, {
     bool forceEncode = false,
   }) async {
-    final entry = await _storage.getEntry(key);
+    final model = ref.read(generationParamsNotifierProvider).model;
+    final entry = await _storage.getEntry(key, preferredModel: model);
     if (entry == null) {
       throw StateError(currentL10n.vibeLibrary_bundleReadFailed);
     }
-    final vibes = await _bundleVibes(entry);
-    final model = ref.read(generationParamsNotifierProvider).model;
+    final vibes = await _bundleVibes(entry, preferredModel: model);
     final changed = values.entries
         .where((e) => e.key >= 0 && e.key < vibes.length)
         .toList();
@@ -462,6 +481,14 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
     final needEncoding = changed
         .where((item) => needsEncoding(item.key, item.value))
         .length;
+    if (needEncoding == 0 &&
+        changed.every(
+          (item) =>
+              vibes[item.key].strength == item.value.strength &&
+              vibes[item.key].infoExtracted == item.value.infoExtracted,
+        )) {
+      return;
+    }
     if (needEncoding > 0 && !ModelSpecs.of(model).vibetransfer) {
       throw StateError(currentL10n.preciseRef_v4Only);
     }
@@ -476,7 +503,7 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
       return;
     }
     if (!mounted ||
-        await _storage.getEntry(key) != entry ||
+        await _storage.getEntry(key, preferredModel: model) != entry ||
         ref.read(generationParamsNotifierProvider).model != model) {
       throw StateError(currentL10n.bridge_conflict);
     }
@@ -502,7 +529,7 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
       prepared[item.key] = persisted;
     }
     if (!mounted ||
-        await _storage.getEntry(key) != entry ||
+        await _storage.getEntry(key, preferredModel: model) != entry ||
         ref.read(generationParamsNotifierProvider).model != model) {
       throw StateError(currentL10n.bridge_conflict);
     }
@@ -655,14 +682,25 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
 
   Future<void> _pack(List<String> keys) async {
     final vibes = <VibeReference>[];
+    final preservedEncodings = <Map<String, dynamic>?>[];
+    final fileStorage = VibeFileStorageService();
     for (final key in keys.toSet()) {
       final entry = await _storage.getEntry(key);
       if (entry == null) {
         throw StateError(currentL10n.vibeLibrary_bundleReadFailed);
       }
-      vibes.addAll(
-        entry.isBundle ? await _bundleVibes(entry) : [entry.toVibeReference()],
-      );
+      final entryVibes = entry.isBundle
+          ? await _bundleVibes(entry)
+          : [entry.toVibeReference()];
+      final fileEncodings = entry.filePath != null && entry.filePath!.isNotEmpty
+          ? await fileStorage.loadFileEncodings(entry.filePath!)
+          : const <Map<String, dynamic>?>[];
+      vibes.addAll(entryVibes);
+      for (var i = 0; i < entryVibes.length; i++) {
+        preservedEncodings.add(
+          i < fileEncodings.length ? fileEncodings[i] : null,
+        );
+      }
     }
     if (!mounted || vibes.isEmpty) return;
     final name = await _platform.bundleName(context);
@@ -671,6 +709,7 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
       vibes,
       name: name,
       categoryId: _filter.categoryId == '' ? null : _filter.categoryId,
+      preservedEncodings: preservedEncodings,
     );
     if (saved == null) throw StateError(currentL10n.vibe_import_importFailed);
   }
@@ -787,6 +826,9 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
         throw StateError(currentL10n.vibeLibrary_bundleReadFailed);
       }
       final vibes = await _bundleVibes(entry);
+      final fileEncodings = entry.filePath != null && entry.filePath!.isNotEmpty
+          ? await VibeFileStorageService().loadFileEncodings(entry.filePath!)
+          : const <Map<String, dynamic>?>[];
       final importer = VibeImportService(
         repository: VibeLibraryStorageImportRepository(_storage),
       );
@@ -795,6 +837,7 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
         references: vibes,
         categoryId: entry.categoryId,
         tags: entry.tags,
+        preservedEncodings: fileEncodings,
       );
       await _library.reload();
       if (mounted) {
@@ -921,10 +964,33 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
     }),
     onCopyImage: (key) => _run(() async {
       final Uint8List? bytes;
+      var fileName = _vibe ? 'vibe.png' : 'precise_ref.png';
       if (_vibe) {
         final entry = await _storage.getEntry(key);
         bytes = entry?.rawImageData ?? entry?.thumbnail ?? entry?.vibeThumbnail;
+        final path = entry?.filePath;
+        if (path != null && path.isNotEmpty) {
+          final ext = p.extension(path).toLowerCase();
+          if (const {
+            '.png',
+            '.jpg',
+            '.jpeg',
+            '.webp',
+            '.bmp',
+            '.gif',
+          }.contains(ext)) {
+            fileName = p.basename(path);
+          }
+        }
       } else {
+        final entry = ref
+            .read(preciseRefLibraryNotifierProvider)
+            .entries
+            .where((e) => e.id == key)
+            .firstOrNull;
+        if (entry != null && entry.imagePath.isNotEmpty) {
+          fileName = p.basename(entry.imagePath);
+        }
         bytes = await ref
             .read(preciseRefLibraryStorageServiceProvider)
             .readImageBytes(key);
@@ -932,7 +998,10 @@ class _RefsLibraryWiringState extends ConsumerState<_RefsLibraryWiring> {
       if (bytes == null) {
         throw StateError(currentL10n.preciseRefLib_imageMissing);
       }
-      await _platform.copyImage(bytes);
+      final imageBytes = bytes;
+      await ref
+          .read(imageClipboardServiceProvider)
+          .copyBytes(() async => imageBytes, fileName: fileName);
     }),
     onDelete: (keys) => _run(
       () => _mutateKeys(keys, (key) async {

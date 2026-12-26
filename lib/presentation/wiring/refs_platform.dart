@@ -16,19 +16,23 @@ import '../../core/utils/file_explorer_utils.dart';
 import '../../core/utils/novelai_vibe_codec.dart';
 import 'refs_drop_reader.dart';
 import '../router/app_router.dart';
+import '../services/image_clipboard_service.dart';
 import '../ui/refs/refs_contract.dart';
-import '../utils/clipboard_image.dart';
 import '../utils/dropped_file_reader.dart';
 import '../widgets/common/app_toast.dart';
 import '../widgets/common/themed_confirm_dialog.dart';
 import '../widgets/common/themed_input_dialog.dart';
 
 final refsPlatformProvider = Provider<RefsPlatform>(
-  (ref) => const RefsPlatform(),
+  (ref) =>
+      RefsPlatform(clipboardService: ref.read(imageClipboardServiceProvider)),
 );
 
 class RefsPlatform {
-  const RefsPlatform();
+  const RefsPlatform({ImageClipboardService? clipboardService})
+    : _clipboardService = clipboardService;
+
+  final ImageClipboardService? _clipboardService;
 
   Future<List<DroppedFileData>> pickFiles(
     RefsKind kind,
@@ -123,8 +127,16 @@ class RefsPlatform {
   Future<String> libraryFolder(RefsKind kind) => kind == RefsKind.vibe
       ? VibeLibraryPathHelper.instance.getPath()
       : PreciseRefLibraryPathHelper.instance.getPath();
-  Future<void> copyImage(Uint8List bytes) =>
-      writeImageBytesToClipboardAsPng(bytes);
+  Future<void> copyImage(Uint8List bytes, {String fileName = 'reference.png'}) {
+    final clipboard = _clipboardService;
+    if (clipboard != null) {
+      return clipboard.copyBytes(() async => bytes, fileName: fileName);
+    }
+    // A standalone platform has no privacy setting to consult.
+    return ImageClipboardService(
+      stripMetadata: () => true,
+    ).copyBytes(() async => bytes, fileName: fileName);
+  }
 
   Future<void> openFolder(String path, {bool directory = false}) async {
     final target = directory || await FileSystemEntity.isDirectory(path)

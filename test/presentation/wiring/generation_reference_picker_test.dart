@@ -69,8 +69,10 @@ class PickerVibeStorage extends ImportStorage {
   PickerVibeStorage(this.libraryEntries);
   final List<VibeLibraryEntry> libraryEntries;
   @override
-  Future<VibeLibraryEntry?> getEntry(String id) async =>
-      libraryEntries.where((entry) => entry.id == id).firstOrNull;
+  Future<VibeLibraryEntry?> getEntry(
+    String id, {
+    String? preferredModel,
+  }) async => libraryEntries.where((entry) => entry.id == id).firstOrNull;
   @override
   Future<Uint8List?> getDisplayThumbnail(String id) async =>
       img.encodePng(img.Image(width: 64, height: 64));

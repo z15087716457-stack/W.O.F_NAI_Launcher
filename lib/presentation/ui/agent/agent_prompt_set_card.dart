@@ -413,7 +413,7 @@ class _AgentPromptSetCardState extends State<AgentPromptSetCard> {
                 label: l.ag_psWithSettings,
                 glyph: AgentGlyphs.sliders,
                 height: 27,
-                onPressed: data.busyIndex == null
+                onPressed: data.busyIndex == null && !data.draftBusy
                     ? () => widget.onAction(
                         _index,
                         AgentPromptSetAction.importWithParams,
@@ -913,7 +913,7 @@ class _AgentPromptSetCardState extends State<AgentPromptSetCard> {
                             ? l.ag_psImport
                             : l.ag_psPromptsOnly,
                         glyph: 'M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v5h16v-5',
-                        onPressed: data.busyIndex == null
+                        onPressed: data.busyIndex == null && !data.draftBusy
                             ? () => widget.onAction(
                                 _index,
                                 AgentPromptSetAction.import,
@@ -950,7 +950,7 @@ class _AgentPromptSetCardState extends State<AgentPromptSetCard> {
                                 horizontal: 5,
                               ),
                             ),
-                      onPressed: data.busyIndex == null
+                      onPressed: data.busyIndex == null && !data.draftBusy
                           ? () => widget.onAction(
                               _index,
                               AgentPromptSetAction.generate,
@@ -992,8 +992,12 @@ class _AgentPromptSetCardState extends State<AgentPromptSetCard> {
                   if (data.canUndoImport)
                     TextButton(
                       key: const Key('agent-ps-undo'),
-                      onPressed: () =>
-                          widget.onAction(imported, AgentPromptSetAction.undo),
+                      onPressed: !data.draftBusy
+                          ? () => widget.onAction(
+                              imported,
+                              AgentPromptSetAction.undo,
+                            )
+                          : null,
                       child: _text(l.ag_diffUndo, color: c.accent),
                     ),
                 ],

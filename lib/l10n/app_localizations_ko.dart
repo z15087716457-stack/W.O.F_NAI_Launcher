@@ -4816,7 +4816,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String set_importInstallationPreview(int accounts, int prefs) {
-    return '계정 $accounts개와 설정 $prefs개를 찾았습니다. 기존 계정은 건너뛰고 아래 설정을 적용합니다. 자료는 계속 표시된 폴더에서 읽으므로 해당 폴더를 유지하세요.';
+    return '계정 $accounts개와 설정 $prefs개를 찾았습니다. 기존 계정은 건너뛰고 아래 설정을 적용합니다. 자료는 계속 표시된 폴더에서 읽으므로 해당 폴더를 유지하세요. 가져오기를 취소해도 추가된 계정은 유지됩니다.';
   }
 
   @override
@@ -7065,7 +7065,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get localGallery_trashHint =>
-      '휴지통의 파일은 아직 디스크에 있으며 다음 실행 때 완전히 삭제됩니다. 복원한 파일은 즉시 갤러리로 돌아갑니다.';
+      '다음 실행 시 현재 갤러리 폴더에서 삭제 대기 중인 이미지를 영구 삭제합니다. 보관할 이미지는 먼저 복원하세요.';
 
   @override
   String get localGallery_trashRestore => '복원';
@@ -7814,6 +7814,17 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get vibe_import_importFailed => '가져오지 못했습니다';
+
+  @override
+  String get gen_referenceCorrupt => '참조 이미지 저장 파일이 손상되어 원본 사본을 보관했습니다.';
+
+  @override
+  String get gen_referenceOverflow =>
+      '참조 이미지 수가 한도를 초과하여 현재 편집 내용을 우선하고 원본 전체를 백업했습니다.';
+
+  @override
+  String get gen_referenceStorageError =>
+      '참조 이미지를 읽거나 저장할 수 없습니다. 이 창을 열어 두고 저장 공간과 권한을 확인하세요.';
 
   @override
   String get vibe_saveToLibrary_title => '라이브러리에 저장';
@@ -18371,6 +18382,19 @@ class AppLocalizationsKo extends AppLocalizations {
       '다듬을 부분을 지정하면 모델이 그 영역과 주변만 보므로 작은 얼굴과 손이 더 선명해집니다';
 
   @override
+  String get tools_focusTooSmall => '집중 영역을 넓히거나 해제하세요';
+
+  @override
+  String get tools_paintMaskFirst => '마스크를 그린 후 생성하세요';
+
+  @override
+  String get gen_archiveIncomplete =>
+      '일부 이미지가 누락되었거나 손상되었습니다. 정상 이미지는 유지하고 요청은 다시 보내지 않았습니다.';
+
+  @override
+  String get gen_archiveUnreadable => '이미지 압축 파일을 읽을 수 없습니다. 요청은 다시 보내지 않았습니다.';
+
+  @override
   String get tools_clearFocus => '집중 해제';
 
   @override
@@ -20486,6 +20510,64 @@ class AppLocalizationsKo extends AppLocalizations {
   String set_gnTimes(Object n) {
     return '$n회';
   }
+
+  @override
+  String get set_gnEstimatedDrops => '잔액 감소 추정치';
+
+  @override
+  String set_gnEstimatedDropsDetail(int count, int peak) {
+    return '$count회, 최대 감소량 $peak';
+  }
+
+  @override
+  String set_gnEstimatedDropsMergedDetail(int count, int merged, int peak) {
+    return '$count회(병합 $merged회), 최대 감소량 $peak';
+  }
+
+  @override
+  String set_gnAnlasEstimatedSub(int count) {
+    return '잔액 변동 약 $count회';
+  }
+
+  @override
+  String set_importRefsPreview(int count) {
+    return '복원 가능 $count개';
+  }
+
+  @override
+  String set_importRefsLinked(int count) {
+    return '연결됨 $count개';
+  }
+
+  @override
+  String set_importRefsAlreadyLinked(int count) {
+    return '기존 $count개';
+  }
+
+  @override
+  String set_importRefsMissing(int count) {
+    return '위치 재지정 필요 $count개';
+  }
+
+  @override
+  String set_importRefsSkipped(int count) {
+    return '건너뜀 $count개';
+  }
+
+  @override
+  String get set_importRefsDuplicate => '중복';
+
+  @override
+  String get set_importRefsUnmanaged => '관리 대상 외 파일';
+
+  @override
+  String get set_importRefsOutside => '지정 폴더 외부';
+
+  @override
+  String get set_importRefsBroken => '끊어진 링크';
+
+  @override
+  String get set_importRefsAbsent => '누락된 파일';
 
   @override
   String get set_gnMaxSingle => '최대 단일 요청';

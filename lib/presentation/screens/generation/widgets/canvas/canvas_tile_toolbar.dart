@@ -10,11 +10,11 @@ import '../../../../../core/constants/api_constants.dart';
 import '../../../../providers/canvas_settings_provider.dart';
 import '../../../../providers/generation/preview_selection_provider.dart';
 import '../../../../providers/image_generation_provider.dart';
+import '../../../../services/image_clipboard_service.dart';
 import '../../../../services/image_workflow_launcher.dart';
 import '../../../../widgets/common/app_toast.dart';
 import '../../../../widgets/common/studio_glass_surface.dart';
 import '../../../../widgets/image_editor/image_editor_screen.dart';
-import '../../../../utils/clipboard_image.dart';
 import '../../services/generation_save_service.dart';
 import '../../../../../core/utils/localization_extension.dart';
 import '../../../../widgets/common/image_detail/image_detail_data.dart';
@@ -474,7 +474,11 @@ class _IconBtn extends ConsumerWidget {
 
   Future<void> _copyImage(BuildContext context, WidgetRef ref) async {
     try {
-      await writeImageBytesToClipboardAsPng(image.bytes);
+      final fileName =
+          '${image.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}.png';
+      await ref
+          .read(imageClipboardServiceProvider)
+          .copyBytes(() async => image.bytes, fileName: fileName);
       if (context.mounted) {
         AppToast.success(context, context.l10n.image_copiedToClipboard);
       }

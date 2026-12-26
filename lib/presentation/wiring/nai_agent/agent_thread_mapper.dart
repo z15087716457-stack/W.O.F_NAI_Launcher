@@ -1547,6 +1547,8 @@ class AgentThreadMapper {
                   applied,
                   agentMap(backup['fields']),
                   agentMap(after['fields']),
+                  beforeDocuments: agentMap(backup['documents']),
+                  afterDocuments: agentMap(after['documents']),
                 );
                 if (params.isNotEmpty) {
                   final restore = AgentDiffRestore(

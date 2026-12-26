@@ -14,6 +14,7 @@ import '../../core/utils/file_name_sanitizer.dart';
 import '../../core/utils/file_transfer_utils.dart';
 import '../../core/utils/gallery_path_utils.dart';
 import '../models/gallery/gallery_folder.dart';
+import '../services/gallery/gallery_delete_pool_store.dart';
 import '../services/gallery/gallery_stream_scanner.dart';
 
 /// 画廊文件夹仓库
@@ -386,19 +387,40 @@ class GalleryFolderRepository {
               validator: validator,
             );
       if (result != null && !copy && updateIndex && _dataSource.isInitialized) {
-        try {
-          final id = (await _dataSource.getImageIdsByPaths([
-            imagePath,
-          ]))[imagePath];
-          if (id != null) {
+        final movedPath = result;
+        final id = (await _dataSource.getImageIdsByPaths([
+          imagePath,
+        ]))[imagePath];
+        if (id != null) {
+          final pendingKeys = (await const GalleryDeletePoolStore().load())
+              .map(galleryFilePathKey)
+              .toSet();
+          final replaceDeleted = !pendingKeys.contains(
+            galleryFilePathKey(movedPath),
+          );
+          try {
             await _dataSource.updateFilePath(
               id,
-              result,
-              newFileName: p.basename(result),
+              movedPath,
+              newFileName: p.basename(movedPath),
+              replaceDeletedAtTarget: replaceDeleted,
             );
+          } catch (error) {
+            AppLogger.e(
+              '移动后即时更新DB失败，正在回滚文件移动: $imagePath -> $movedPath',
+              error,
+            );
+            try {
+              final restored = await moveFileCrossVolume(movedPath, imagePath);
+              if (restored == null) {
+                AppLogger.e('回滚文件移动失败: $movedPath -> $imagePath');
+              }
+            } catch (rollbackError) {
+              AppLogger.e('回滚文件移动异常: $movedPath -> $imagePath', rollbackError);
+            }
+            result = null;
+            rethrow;
           }
-        } catch (error) {
-          AppLogger.w('移动后即时更新DB失败: $imagePath -> $result ($error)');
         }
       }
       if (result != null) await afterTransfer?.call(result);

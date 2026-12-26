@@ -103,52 +103,173 @@ class AccountManagerNotifier extends _$AccountManagerNotifier {
   Future<({int added, int withoutToken})> importMissingAccounts(
     SavedAccountDirectory source,
     Map<String, String> credentials,
+  ) async {
+    final receipt = await importMissingAccountsWithReceipt(source, credentials);
+    return (added: receipt.added, withoutToken: receipt.withoutToken);
+  }
+
+  /// Import missing accounts inside [_mutate] (after [_loading] completes) and
+  /// return an exact receipt of newly added account identities and newly
+  /// written credentials so a failed outer transaction only rolls back records
+  /// created by this call whose identity and credential values are unchanged.
+  Future<
+    ({
+      int added,
+      int withoutToken,
+      Map<String, String> addedAccountEmails,
+      Map<String, String> writtenTokens,
+      Map<String, String> writtenAccessKeys,
+      String? previousDefaultAccountId,
+    })
+  >
+  importMissingAccountsWithReceipt(
+    SavedAccountDirectory source,
+    Map<String, String> credentials,
   ) => _mutate(() async {
     final accounts = [...state.accounts];
     final endpoints = {...state.accountApiEndpoints};
+    final previousDefaultAccountId = state.accounts
+        .where((a) => a.isDefault)
+        .firstOrNull
+        ?.id;
     final preferred = source.accounts.where((a) => a.isDefault).firstOrNull;
+    final addedAccountEmails = <String, String>{};
+    final writtenTokens = <String, String>{};
+    final writtenAccessKeys = <String, String>{};
     var added = 0;
     var withoutToken = 0;
-    for (final account in source.accounts) {
-      if (accounts.any((a) => a.id == account.id || a.email == account.email)) {
-        continue;
+    try {
+      for (final account in source.accounts) {
+        if (accounts.any(
+          (a) => a.id == account.id || a.email == account.email,
+        )) {
+          continue;
+        }
+        final token =
+            credentials['${StorageKeys.accountTokenPrefix}${account.id}'];
+        final accessKey =
+            credentials['${StorageKeys.accountAccessKeyPrefix}${account.id}'];
+        if (token == null) {
+          withoutToken++;
+        } else {
+          await _saveAccountToken(account.id, token);
+          writtenTokens[account.id] = token;
+        }
+        if (accessKey != null) {
+          await _secureStorage.saveAccountAccessKey(account.id, accessKey);
+          writtenAccessKeys[account.id] = accessKey;
+        }
+        final endpoint = source.endpoints[account.id];
+        if (endpoint != null) endpoints[account.id] = endpoint;
+        accounts.add(
+          account.copyWith(
+            isDefault:
+                state.accounts.isEmpty &&
+                (preferred == null
+                    ? accounts.isEmpty
+                    : preferred.id == account.id),
+          ),
+        );
+        addedAccountEmails[account.id] = account.email;
+        added++;
       }
-      final token =
-          credentials['${StorageKeys.accountTokenPrefix}${account.id}'];
-      final accessKey =
-          credentials['${StorageKeys.accountAccessKeyPrefix}${account.id}'];
-      if (token == null) {
-        withoutToken++;
-      } else {
-        await _saveAccountToken(account.id, token);
+      if (added > 0) {
+        await _box!.putAll({
+          SavedAccountDirectory.accountsKey: jsonEncode(accounts),
+          SavedAccountDirectory.endpointsKey: jsonEncode(endpoints),
+        });
+        state = state.copyWith(
+          accounts: accounts,
+          accountApiEndpoints: endpoints,
+        );
       }
-      if (accessKey != null) {
-        await _secureStorage.saveAccountAccessKey(account.id, accessKey);
-      }
-      final endpoint = source.endpoints[account.id];
-      if (endpoint != null) endpoints[account.id] = endpoint;
-      accounts.add(
-        account.copyWith(
-          isDefault:
-              state.accounts.isEmpty &&
-              (preferred == null
-                  ? accounts.isEmpty
-                  : preferred.id == account.id),
-        ),
+      return (
+        added: added,
+        withoutToken: withoutToken,
+        addedAccountEmails: addedAccountEmails,
+        writtenTokens: writtenTokens,
+        writtenAccessKeys: writtenAccessKeys,
+        previousDefaultAccountId: previousDefaultAccountId,
       );
-      added++;
+    } catch (_) {
+      for (final entry in writtenTokens.entries) {
+        try {
+          if (await _secureStorage.getAccountToken(entry.key) == entry.value) {
+            await _deleteAccountToken(entry.key);
+          }
+        } catch (_) {}
+      }
+      for (final entry in writtenAccessKeys.entries) {
+        try {
+          if (await _secureStorage.getAccountAccessKey(entry.key) ==
+              entry.value) {
+            await _secureStorage.deleteAccountAccessKey(entry.key);
+          }
+        } catch (_) {}
+      }
+      rethrow;
     }
-    if (added > 0) {
-      await _box!.putAll({
-        SavedAccountDirectory.accountsKey: jsonEncode(accounts),
-        SavedAccountDirectory.endpointsKey: jsonEncode(endpoints),
-      });
-      state = state.copyWith(
-        accounts: accounts,
-        accountApiEndpoints: endpoints,
-      );
+  });
+
+  /// Roll back ONLY accounts and credentials proven to have been created by a
+  /// failed [importMissingAccountsWithReceipt] call whose identity still
+  /// matches the imported record, operating on the loaded [state] so
+  /// previously existing accounts and credentials are never touched.
+  Future<void> rollbackImportedAccounts({
+    required Map<String, String> addedAccountEmails,
+    required Map<String, String> writtenTokens,
+    required Map<String, String> writtenAccessKeys,
+    String? previousDefaultAccountId,
+  }) => _mutate(() async {
+    if (addedAccountEmails.isEmpty) return;
+
+    final unchangedIds = <String>{
+      for (final account in state.accounts)
+        if (addedAccountEmails[account.id] == account.email) account.id,
+    };
+    if (unchangedIds.isEmpty) return;
+
+    for (final accountId in unchangedIds) {
+      final writtenToken = writtenTokens[accountId];
+      if (writtenToken != null &&
+          await _secureStorage.getAccountToken(accountId) == writtenToken) {
+        await _deleteAccountToken(accountId);
+      }
+      final writtenAccessKey = writtenAccessKeys[accountId];
+      if (writtenAccessKey != null &&
+          await _secureStorage.getAccountAccessKey(accountId) ==
+              writtenAccessKey) {
+        await _secureStorage.deleteAccountAccessKey(accountId);
+      }
     }
-    return (added: added, withoutToken: withoutToken);
+
+    var remaining = state.accounts
+        .where((a) => !unchangedIds.contains(a.id))
+        .toList();
+    final endpoints = Map<String, NaiApiEndpointConfig>.of(
+      state.accountApiEndpoints,
+    )..removeWhere((id, _) => unchangedIds.contains(id));
+
+    if (remaining.isNotEmpty && !remaining.any((a) => a.isDefault)) {
+      final targetDefault =
+          previousDefaultAccountId != null &&
+              remaining.any((a) => a.id == previousDefaultAccountId)
+          ? previousDefaultAccountId
+          : remaining.first.id;
+      remaining = remaining
+          .map((a) => a.copyWith(isDefault: a.id == targetDefault))
+          .toList();
+    }
+
+    await _box!.putAll({
+      SavedAccountDirectory.accountsKey: jsonEncode(
+        remaining.map((e) => e.toJson()).toList(),
+      ),
+      SavedAccountDirectory.endpointsKey: jsonEncode(
+        endpoints.map((id, endpoint) => MapEntry(id, endpoint.toJson())),
+      ),
+    });
+    state = state.copyWith(accounts: remaining, accountApiEndpoints: endpoints);
   });
 
   /// 获取账号 Token

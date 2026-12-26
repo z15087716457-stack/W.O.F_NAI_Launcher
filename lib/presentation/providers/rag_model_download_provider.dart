@@ -10,6 +10,7 @@ import '../../core/rag/rag_settings.dart';
 import '../../core/services/desktop_app_shutdown_service.dart';
 import '../../data/providers/proxy_settings_provider.dart';
 import 'rag_provider.dart';
+import 'update_task_busy_provider.dart';
 
 class RagModelDownloadState {
   const RagModelDownloadState({
@@ -53,14 +54,18 @@ final ragModelDownloadProvider =
 
 class RagModelDownloads extends Notifier<RagModelDownloadState> {
   RagModelDownloader? _job;
+  Future<void>? _pending;
   bool _disposed = false;
   bool _cancelRequested = false;
   @override
   RagModelDownloadState build() {
-    final unregister = DesktopAppShutdownService.registerCleanup(
-      () async => _job?.cancel(),
-      name: 'RAG download',
-    );
+    _disposed = false;
+    _cancelRequested = false;
+    final unregister = DesktopAppShutdownService.registerCleanup(() async {
+      _cancelRequested = true;
+      _job?.cancel();
+      await _pending;
+    }, name: 'RAG download');
     ref.onDispose(() {
       _disposed = true;
       unregister();
@@ -69,23 +74,39 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
     return const RagModelDownloadState();
   }
 
+  bool get _shutdownOrDisposed =>
+      _disposed || DesktopAppShutdownService.isShuttingDown;
+
+  bool get _aborted => _cancelRequested || _shutdownOrDisposed;
+
   Future<void> prepare({required Future<bool> Function() chooseCuda}) async {
-    if (state.active || state.preparing) return;
-    final controller = ref.read(ragControllerProvider.notifier);
+    if (_shutdownOrDisposed || state.active || state.preparing) return;
     _cancelRequested = false;
+    final work = _prepare(chooseCuda: chooseCuda);
+    _pending = work;
+    try {
+      await work;
+    } finally {
+      if (identical(_pending, work)) _pending = null;
+    }
+  }
+
+  Future<void> _prepare({required Future<bool> Function() chooseCuda}) async {
+    final controller = ref.read(ragControllerProvider.notifier);
     state = const RagModelDownloadState(preparing: true);
+    notifyUpdateTaskBusyChanged();
     final runtimeWatch = ref.listen(ragRuntimeInfoProvider, (_, _) {});
     try {
       final runtime = await ref.read(ragRuntimeInfoProvider.future);
-      if (_disposed || _cancelRequested) return;
+      if (_aborted) return;
       final cudaRequired =
           RagPlatform.host.supportsCuda &&
           ref.read(ragSettingsProvider).device == RagDevice.cuda;
       if (!runtime.ready || (cudaRequired && !runtime.cuda)) {
         final cuda = cudaRequired || await chooseCuda();
-        if (_disposed || _cancelRequested) return;
+        if (_aborted) return;
         if (!await controller.installRuntime(cuda: cuda)) {
-          if (!_disposed && !_cancelRequested) {
+          if (!_aborted) {
             final failed = ref.read(ragControllerProvider);
             state = RagModelDownloadState(
               error: failed.error ?? 'runtime_install_failed',
@@ -95,13 +116,15 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
           return;
         }
       }
-      if (_disposed || _cancelRequested) return;
+      if (_aborted) return;
       final model = await ref.read(ragEmbeddingFilesProvider.future);
-      if (!_disposed && !_cancelRequested && model.path == null) {
+      if (!_aborted && model.path == null) {
         await _download('embedding');
       }
     } on RagException catch (error) {
-      if (!_disposed && !_cancelRequested) {
+      if (!_disposed &&
+          !_cancelRequested &&
+          !DesktopAppShutdownService.isShuttingDown) {
         state = RagModelDownloadState(error: error.code);
       }
     } finally {
@@ -111,9 +134,15 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
   }
 
   Future<void> download(String kind) async {
-    if (state.active || state.preparing) return;
+    if (_shutdownOrDisposed || state.active || state.preparing) return;
     _cancelRequested = false;
-    await _download(kind);
+    final work = _download(kind);
+    _pending = work;
+    try {
+      await work;
+    } finally {
+      if (identical(_pending, work)) _pending = null;
+    }
   }
 
   Future<void> _download(String kind) async {
@@ -127,17 +156,18 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
     final selected = ref.read(ragSettingsProvider);
     final previousPath = selected.embedding;
     state = RagModelDownloadState(kind: kind);
+    notifyUpdateTaskBusyChanged();
     try {
       final root = await ref.read(ragDirectoryProvider)();
       if (_disposed) return;
-      if (_cancelRequested) {
+      if (_cancelRequested || DesktopAppShutdownService.isShuttingDown) {
         state = const RagModelDownloadState();
         return;
       }
       final job = _job = ref.read(ragModelDownloaderFactoryProvider)(root);
       final interval = Stopwatch()..start();
       final path = await job.install(kind, (progress) {
-        if (_disposed || _cancelRequested) return;
+        if (_aborted) return;
         final last = state.progress;
         if (last != null &&
             progress.checking == last.checking &&
@@ -148,7 +178,7 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
         interval.reset();
         state = RagModelDownloadState(kind: kind, progress: progress);
       });
-      if (!_disposed && !_cancelRequested) {
+      if (!_aborted) {
         final latest = ref.read(ragSettingsProvider);
         final currentPath = latest.embedding;
         if (currentPath == previousPath) {
@@ -162,7 +192,9 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
       if (!_disposed) {
         state = RagModelDownloadState(
           error:
-              error is RagException && error.code == 'cancelled' ||
+              _cancelRequested ||
+                  DesktopAppShutdownService.isShuttingDown ||
+                  error is RagException && error.code == 'cancelled' ||
                   error is DioException && error.type == DioExceptionType.cancel
               ? null
               : error is RagException
@@ -174,7 +206,7 @@ class RagModelDownloads extends Notifier<RagModelDownloadState> {
       _job?.dispose();
       _job = null;
       release();
-      if (!_disposed) {
+      if (!_disposed && !DesktopAppShutdownService.isShuttingDown) {
         ref.invalidate(ragEmbeddingFilesProvider);
         if (ref.read(ragSettingsProvider).enabled) {
           unawaited(ref.read(ragControllerProvider.notifier).refresh());

@@ -149,62 +149,104 @@ class ViewerTopBar extends StatelessWidget {
       inlineDragWidth: 12,
       dragBackground: true,
       decoration: const BoxDecoration(color: ViewerInk.stage),
-      child: Container(
-        height: ViewerStage.topHeight,
-        padding: EdgeInsets.only(left: 10, right: reserve && chrome ? 0 : 12),
-        child: Row(
-          spacing: 8,
-          children: [
-            ViewerDarkButton(
-              key: const Key('viewer-back'),
-              onTap: () => scope.actions.onClose(keyboard: false),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxW = constraints.maxWidth;
+          final compact = maxW < 680;
+          final tight = maxW < 580;
+          return Container(
+            height: ViewerStage.topHeight,
+            padding: EdgeInsets.only(
+              left: tight ? 6 : 10,
+              right: reserve && chrome ? 0 : (tight ? 6 : 12),
+            ),
+            child: Row(
+              spacing: tight ? 4 : 8,
               children: [
-                const UiGlyph(
-                  UiGlyphs.arrowLeft,
-                  size: 15,
-                  color: ViewerInk.text,
+                if (tight)
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ViewerDarkButton(
+                        key: const Key('viewer-back'),
+                        onTap: () => scope.actions.onClose(keyboard: false),
+                        children: [
+                          const UiGlyph(
+                            UiGlyphs.arrowLeft,
+                            size: 15,
+                            color: ViewerInk.text,
+                          ),
+                          Flexible(
+                            child: Text(
+                              data.backLabel ??
+                                  (gen
+                                      ? l10n.imageViewer_backGeneration
+                                      : l10n.imageViewer_backGallery),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else ...[
+                  ViewerDarkButton(
+                    key: const Key('viewer-back'),
+                    onTap: () => scope.actions.onClose(keyboard: false),
+                    children: [
+                      const UiGlyph(
+                        UiGlyphs.arrowLeft,
+                        size: 15,
+                        color: ViewerInk.text,
+                      ),
+                      Text(
+                        data.backLabel ??
+                            (gen
+                                ? l10n.imageViewer_backGeneration
+                                : l10n.imageViewer_backGallery),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (!compact)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 2),
+                          child: ViewerKeycap('Esc'),
+                        ),
+                    ],
+                  ),
+                  const ViewerDarkSep(margin: 6),
+                  Expanded(child: where),
+                ],
+                _ZoomControl(compact: tight),
+                ListenableBuilder(
+                  listenable: ctrl.zoom,
+                  builder: (context, _) => ViewerDarkIcon(
+                    key: const Key('viewer-actual'),
+                    tooltip: l10n.imageViewer_actualSize,
+                    label: '1:1',
+                    on: !ctrl.zoom.fitted && (ctrl.zoom.scale - 1).abs() < 1e-6,
+                    onTap: () => ctrl.run(ViewerCommand.zoomActual),
+                  ),
                 ),
-                Text(
-                  data.backLabel ??
-                      (gen
-                          ? l10n.imageViewer_backGeneration
-                          : l10n.imageViewer_backGallery),
+                if (!tight) const ViewerDarkSep(),
+                ViewerDarkIcon(
+                  key: const Key('viewer-fullscreen'),
+                  tooltip: l10n.imageViewer_fullscreen,
+                  glyph: _G.full,
+                  onTap: () => ctrl.run(ViewerCommand.fullscreen),
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(left: 2),
-                  child: ViewerKeycap('Esc'),
+                ViewerDarkIcon(
+                  key: const Key('viewer-info-toggle'),
+                  tooltip: l10n.imageViewer_infoPanel,
+                  glyph: UiGlyphs.panel,
+                  on: ctrl.infoVisible,
+                  onTap: ctrl.toggleInfo,
                 ),
               ],
             ),
-            const ViewerDarkSep(margin: 6),
-            Expanded(child: where),
-            const _ZoomControl(),
-            ListenableBuilder(
-              listenable: ctrl.zoom,
-              builder: (context, _) => ViewerDarkIcon(
-                key: const Key('viewer-actual'),
-                tooltip: l10n.imageViewer_actualSize,
-                label: '1:1',
-                on: !ctrl.zoom.fitted && (ctrl.zoom.scale - 1).abs() < 1e-6,
-                onTap: () => ctrl.run(ViewerCommand.zoomActual),
-              ),
-            ),
-            const ViewerDarkSep(),
-            ViewerDarkIcon(
-              key: const Key('viewer-fullscreen'),
-              tooltip: l10n.imageViewer_fullscreen,
-              glyph: _G.full,
-              onTap: () => ctrl.run(ViewerCommand.fullscreen),
-            ),
-            ViewerDarkIcon(
-              key: const Key('viewer-info-toggle'),
-              tooltip: l10n.imageViewer_infoPanel,
-              glyph: UiGlyphs.panel,
-              on: ctrl.infoVisible,
-              onTap: ctrl.toggleInfo,
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -212,7 +254,8 @@ class ViewerTopBar extends StatelessWidget {
 
 /// 缩放：− │ 适应 · 68% ▾ │ +（点中间选比例）。
 class _ZoomControl extends StatelessWidget {
-  const _ZoomControl();
+  const _ZoomControl({this.compact = false});
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -228,9 +271,9 @@ class _ZoomControl extends StatelessWidget {
         final pct = (z.scale * 100).round();
         final label = !ready
             ? l10n.imageViewer_zoomFitPending
-            : z.fitted
-            ? l10n.imageViewer_zoomFit(pct)
-            : '$pct%';
+            : compact || !z.fitted
+            ? '$pct%'
+            : l10n.imageViewer_zoomFit(pct);
         Widget side(String glyph, String tip, ViewerCommand cmd, Key key) =>
             Tooltip(
               message: tip,
@@ -239,7 +282,7 @@ class _ZoomControl extends StatelessWidget {
                 onTap: ready ? () => ctrl.run(cmd) : null,
                 builder: (context, hover) => Container(
                   height: 28,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 8),
                   alignment: Alignment.center,
                   color: hover ? ViewerInk.fill : null,
                   child: UiGlyph(
@@ -285,8 +328,8 @@ class _ZoomControl extends StatelessWidget {
                       : null,
                   builder: (context, hover) => Container(
                     height: 28,
-                    constraints: const BoxConstraints(minWidth: 74),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    constraints: BoxConstraints(minWidth: compact ? 48 : 74),
+                    padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 8),
                     decoration: BoxDecoration(
                       color: hover ? ViewerInk.fill : null,
                       border: const Border.symmetric(
@@ -298,12 +341,19 @@ class _ZoomControl extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       spacing: 4,
                       children: [
-                        Text(
-                          label,
-                          style: UiText.mono(
-                            12,
-                            weight: FontWeight.w500,
-                            color: ViewerInk.strong,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: compact ? 52 : 120,
+                          ),
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: UiText.mono(
+                              12,
+                              weight: FontWeight.w500,
+                              color: ViewerInk.strong,
+                            ),
                           ),
                         ),
                         const Opacity(
@@ -378,14 +428,20 @@ class _ViewState extends State<_View> {
         ? index < data.items.length - 1
         : data.position < data.total - 1;
     final showChrome = !widget.fullscreen || ctrl.chromeVisible;
+    final imgSize = Size(item.width.toDouble(), item.height.toDouble());
     final canOpenImageMenu =
-        !item.missing && data.actions.contains(ViewerAction.copyImage);
+        !item.missing &&
+        !imgSize.isEmpty &&
+        data.actions.contains(ViewerAction.copyImage);
 
     return LayoutBuilder(
       builder: (context, box) {
         final view = box.biggest;
         final area = pad.deflateSize(view);
-        final img = Size(item.width.toDouble(), item.height.toDouble());
+        final img = imgSize;
+        final invalidSize = !item.missing && img.isEmpty && item.image != null;
+        final loadingZeroSize =
+            !item.missing && img.isEmpty && item.image == null;
         final fit = area.isEmpty || img.isEmpty
             ? 1.0
             : math.min(
@@ -412,6 +468,7 @@ class _ViewState extends State<_View> {
               onPointerPanZoomUpdate: (event) {
                 final previous = _trackpadScale;
                 if (item.missing ||
+                    img.isEmpty ||
                     previous == null ||
                     previous == event.scale) {
                   return;
@@ -421,7 +478,7 @@ class _ViewState extends State<_View> {
               },
               onPointerPanZoomEnd: (_) => _trackpadScale = null,
               onPointerSignal: (e) {
-                if (e is PointerScrollEvent && !item.missing) {
+                if (e is PointerScrollEvent && !item.missing && !img.isEmpty) {
                   z.zoomBy(
                     e.scrollDelta.dy < 0 ? 1.15 : 1 / 1.15,
                     focal: e.localPosition,
@@ -453,7 +510,7 @@ class _ViewState extends State<_View> {
                                 }
                               : null,
                           onDoubleTapDown: (d) => _tapAt = d.localPosition,
-                          onDoubleTap: item.missing
+                          onDoubleTap: item.missing || img.isEmpty
                               ? null
                               : () => z.toggle(focal: _tapAt),
                           onPanStart: (_) => setState(() => _dragging = true),
@@ -461,7 +518,7 @@ class _ViewState extends State<_View> {
                           onPanEnd: (_) => setState(() => _dragging = false),
                           child: Stack(
                             children: [
-                              if (!item.missing)
+                              if (!item.missing && !img.isEmpty)
                                 Positioned.fromRect(
                                   rect: rect,
                                   child: _Picture(
@@ -475,7 +532,11 @@ class _ViewState extends State<_View> {
                       ),
                     ),
                     if (item.missing)
-                      Positioned.fill(child: _Missing(item: item)),
+                      Positioned.fill(child: _Missing(item: item))
+                    else if (invalidSize)
+                      const Positioned.fill(child: _DecodeError())
+                    else if (loadingZeroSize)
+                      Positioned.fill(child: _Loading(item: item)),
                     // 放大到能拖动时收起左右箭头（同原型）：箭头压在图上还会和拖动抢手势，翻页用方向键。
                     if (showChrome && canPrev && !z.pannable)
                       _Arrow(
@@ -538,7 +599,7 @@ class _Picture extends StatelessWidget {
             filterQuality: FilterQuality.medium,
             frameBuilder: (context, child, frame, sync) =>
                 frame == null && !sync ? placeholder : child,
-            errorBuilder: (_, _, _) => placeholder,
+            errorBuilder: (_, _, _) => const _DecodeError(),
           );
     return rounded
         ? ClipRRect(borderRadius: BorderRadius.circular(3), child: child)
@@ -643,6 +704,43 @@ class _WhiteSpinner extends StatelessWidget {
     ),
     child: const UiSpinner(),
   );
+}
+
+class _DecodeError extends StatelessWidget {
+  const _DecodeError();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          key: const Key('viewer-decode-error'),
+          mainAxisSize: MainAxisSize.min,
+          spacing: 10,
+          children: [
+            const UiGlyph(
+              UiGlyphs.picture,
+              size: 44,
+              strokeWidth: 1.3,
+              color: Color(0x66FFFFFF),
+            ),
+            Text(
+              l10n.editor_parseImageFailed,
+              textAlign: TextAlign.center,
+              style: UiText.sans(
+                14,
+                weight: FontWeight.w600,
+                color: ViewerInk.text,
+                height: 1.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Missing extends StatelessWidget {

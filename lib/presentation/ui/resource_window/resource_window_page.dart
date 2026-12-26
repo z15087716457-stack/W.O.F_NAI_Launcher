@@ -169,7 +169,8 @@ class _ResourceWindowPageState extends State<ResourceWindowPage> {
     final perform = widget.actions.onTrash;
     if (_trashBusy || widget.data.replacing || perform == null) return;
     final paths = id == null ? List<String>.of(widget.data.trashPaths) : [id];
-    if (paths.isEmpty) return;
+    final allowEmptyPurgeAll = action == 'purge' && id == null;
+    if (paths.isEmpty && !allowEmptyPurgeAll) return;
     setState(() => _trashBusy = true);
     try {
       if (action == 'purge') {
@@ -533,7 +534,9 @@ class _TopBarState extends State<_TopBar> {
                     key: const Key('rw-pin'),
                     glyph: UiGlyphs.pin,
                     size: 28,
-                    tone: d.alwaysOnTop ? UiIconBoxTone.on : UiIconBoxTone.plain,
+                    tone: d.alwaysOnTop
+                        ? UiIconBoxTone.on
+                        : UiIconBoxTone.plain,
                     tooltip: l.resourceWindow_pin,
                     onTap: () => a.onAlwaysOnTop(!d.alwaysOnTop),
                   ),
@@ -557,10 +560,7 @@ class _TopBarState extends State<_TopBar> {
   }
 
   /// 按当前语言、字号与计数估算 4 个完整 Tab 的实际宽度，防止英文/长文案被强行裁切。
-  double _measureFullTabsWidth(
-    BuildContext context,
-    ResourceWindowViewData d,
-  ) {
+  double _measureFullTabsWidth(BuildContext context, ResourceWindowViewData d) {
     final textScaler = MediaQuery.textScalerOf(context);
     final dir = Directionality.of(context);
     // 外容器 padding(3*2=6) + 3 个间隔(2*3=6)

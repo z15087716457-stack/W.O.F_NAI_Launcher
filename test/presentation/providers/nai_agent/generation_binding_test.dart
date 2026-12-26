@@ -82,6 +82,7 @@ class ControlledAgentGeneration extends ImageGenerationNotifier {
     GenerationBatchCallback? onBatchEvent,
     int? imagesPerRequestOverride,
     ImageOperation? operation,
+    ImageWorkflowState? workflowOverride,
   }) {
     requests.add(params);
     sizes.add(imagesPerRequestOverride);

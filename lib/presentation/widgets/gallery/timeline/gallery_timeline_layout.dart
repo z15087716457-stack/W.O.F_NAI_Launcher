@@ -303,7 +303,6 @@ layoutGalleryTimelineSection({
   required double tileSize,
   required double gap,
   required double leftPadding,
-  Map<int, int> spans = const {},
   Map<int, double Function(double)> afterRow = const {},
 }) {
   var maxTileHeight = 0.0;
@@ -359,16 +358,9 @@ layoutGalleryTimelineSection({
       var column = 0;
       var rowStart = start;
       for (var i = start; i < end; i++) {
-        final span = spans[i] ?? 1;
-        place(
-          i,
-          column * (cell + gap),
-          rowTop,
-          span * (cell + gap) - gap,
-          cell,
-        );
-        column += span;
-        if (i + 1 == end || column + (spans[i + 1] ?? 1) > columns) {
+        place(i, column * (cell + gap), rowTop, cell, cell);
+        column++;
+        if (i + 1 == end || column >= columns) {
           rowTop += cell;
           if (afterRow.isNotEmpty) {
             for (var j = rowStart; j <= i; j++) {
@@ -404,20 +396,15 @@ layoutGalleryTimelineSection({
         pending.clear();
       }
       for (var i = start; i < end; i++) {
-        final span = spans[i] ?? 1;
         var shortest = 0;
-        var y = double.infinity;
-        for (var c = 0; c <= columns - span; c++) {
-          var level = heights[c];
-          for (var j = 1; j < span; j++) {
-            level = math.max(level, heights[c + j]);
-          }
-          if (level < y) {
+        var y = heights[0];
+        for (var c = 1; c < columns; c++) {
+          if (heights[c] < y) {
             shortest = c;
-            y = level;
+            y = heights[c];
           }
         }
-        final w = span * (columnWidth + gap) - gap;
+        final w = columnWidth;
         final h = w / aspects[i];
         if (pending.isNotEmpty &&
             y > coverTop &&
@@ -427,7 +414,7 @@ layoutGalleryTimelineSection({
           y = heights.first;
         }
         place(i, shortest * (columnWidth + gap), y, w, h);
-        heights.fillRange(shortest, shortest + span, y + h + gap);
+        heights[shortest] = y + h + gap;
         if (afterRow[i] case final insert?) {
           pending.add(insert);
           coverTop = y;
@@ -459,7 +446,6 @@ GalleryTimelineLayout computeGalleryTimelineLayout({
   double topPadding = 4,
   double bottomPadding = 32,
   Map<int, double> combinedAspects = const {},
-  Map<int, int> spans = const {},
   Map<int, double Function(double)> afterRow = const {},
 }) {
   final contentWidth = width - leftPadding - rightPadding;
@@ -500,7 +486,6 @@ GalleryTimelineLayout computeGalleryTimelineLayout({
       tileSize: tileSize,
       gap: gap,
       leftPadding: leftPadding,
-      spans: spans,
       afterRow: afterRow,
     );
     if (result.maxTileHeight > maxTileHeight) {

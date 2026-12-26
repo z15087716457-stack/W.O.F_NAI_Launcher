@@ -1191,6 +1191,29 @@ void main() {
       });
     }
 
+    testWidgets('保存失败只重存未写入的图片，不重复请求生成', (t) async {
+      await pump(
+        t,
+        GenFixture.view().copyWith(
+          canvas: GenCanvasData(
+            error: GenError(
+              title: '未保存 · 2',
+              hint: AppLocalizationsZh().creatorSaveFailed,
+              retry: false,
+              saveIds: const ['a', 'b'],
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('gen-retry')), findsNothing);
+      final capture = find.byKey(const Key('gen-capture'));
+      await captureUiuxRegion(t, capture, 'gen-save-retry', t.getRect(capture));
+      await tapKey(t, 'gen-retry-save');
+      expect(r.last('onSaveImages'), 'onSaveImages([a, b])');
+      expect(r.called('onRetry'), isFalse);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets('失败卡：重试、关闭', (t) async {
       await pump(t, GenFixture.failed());
       await tapKey(t, 'gen-retry');

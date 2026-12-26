@@ -14,9 +14,9 @@ import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 import '../../core/services/desktop_app_shutdown_service.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/app_support_directory.dart';
+import '../../core/utils/image_save_utils.dart';
 import '../../core/utils/localization_extension.dart';
 import '../../core/utils/nai_resolution_adapter.dart';
-import '../../data/models/gallery/nai_image_metadata.dart';
 import '../../data/models/image/image_params.dart';
 import '../../data/models/style_explore/style_book.dart';
 import '../../data/models/user/user_subscription.dart';
@@ -291,6 +291,27 @@ class StyleLabSession extends ChangeNotifier {
   }
 }
 
+/// Builds save detail metadata for a Style Lab frame from its effective request,
+/// reusing [ImageSaveUtils.metadataFromImageParams] so pure-pixel images preserve
+/// characters, coordinates, references, presets and model options.
+GeneratedImageDetailData buildStyleLabSaveDetail(
+  StyleFrame frame,
+  Uint8List bytes,
+) {
+  final req = frame.scene.request(frame.signal);
+  final prompt = frame.prompt.isNotEmpty ? frame.prompt : req.prompt;
+  return GeneratedImageDetailData(
+    imageBytes: bytes,
+    id: frame.image.id,
+    metadata: ImageSaveUtils.metadataFromImageParams(
+      params: req,
+      actualSeed: frame.seed,
+      promptOverride: prompt,
+      includePreciseReferenceImages: true,
+    ),
+  );
+}
+
 class StyleLabWiring extends ConsumerStatefulWidget {
   const StyleLabWiring({super.key});
   @override
@@ -340,26 +361,7 @@ class _StyleLabWiringState extends ConsumerState<StyleLabWiring> {
       }
       final saveDirPath = await GalleryFolderRepository.instance.getRootPath();
       if (saveDirPath == null) return false;
-      final req = frame.scene.request(frame.signal);
-      final detail = GeneratedImageDetailData(
-        imageBytes: bytes,
-        id: frame.image.id,
-        metadata: NaiImageMetadata(
-          prompt: frame.prompt.isNotEmpty ? frame.prompt : req.prompt,
-          negativePrompt: req.negativePrompt,
-          seed: frame.seed,
-          steps: req.steps,
-          scale: req.scale,
-          width: req.width,
-          height: req.height,
-          sampler: req.sampler,
-          model: req.model,
-          cfgRescale: req.cfgRescale,
-          noiseSchedule: req.noiseSchedule,
-          smea: req.smea,
-          smeaDyn: req.smeaDyn,
-        ),
-      );
+      final detail = buildStyleLabSaveDetail(frame, bytes);
       final path = await GenerationSaveService.saveToDirectory(
         detail,
         rootPath: saveDirPath,

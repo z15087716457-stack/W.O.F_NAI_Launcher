@@ -319,6 +319,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
   final Set<String> _unavailableRecordKeys = {};
   bool _recordFlushScheduled = false;
   int _recordGeneration = 0;
+  bool _disposed = false;
 
   static const int _recordCacheLimit = 6000;
   static const int _recordBatchSize = 160;
@@ -328,6 +329,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
 
   @override
   LocalGalleryState build() {
+    _disposed = false;
     if (_cachedState != null) return _cachedState!;
 
     // 监听缓存清理事件
@@ -346,6 +348,7 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
       }
     });
     ref.onDispose(() {
+      _disposed = true;
       scanSubscription.cancel();
       GalleryCacheManager().unregisterOnCacheCleared(_resetState);
       _ragCancellation?.cancel();
@@ -857,10 +860,14 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
   LocalImageRecord? cachedRecord(String path) =>
       _records[galleryFilePathKey(path)];
 
-  /// 卡片显示用记录：已加载时返回完整记录，否则返回只含路径与时间的占位。
+  /// 卡片显示用记录：已加载时返回完整记录，否则返回带路径、时间与已知文件大小的占位。
   LocalImageRecord recordFor(GalleryTimelineEntry entry) =>
       cachedRecord(entry.path) ??
-      LocalImageRecord(path: entry.path, size: 0, modifiedAt: entry.modifiedAt);
+      LocalImageRecord(
+        path: entry.path,
+        size: entry.size ?? 0,
+        modifiedAt: entry.modifiedAt,
+      );
 
   /// 为可见区域请求完整记录（合批、去重；已缓存且未过期的跳过）。
   void ensureRecords(Iterable<String> paths) {
@@ -1584,6 +1591,39 @@ class LocalGalleryNotifier extends _$LocalGalleryNotifier {
   // ============================================================
   // 收藏
   // ============================================================
+
+  /// 拖入「收藏」或收藏集只增加关系。以当前筛选下的路径为准，
+  /// 不按 stack id 展开隐藏成员，也不切换已收藏图片的状态。
+  Future<int?> addFavorites(List<String> paths, {String? collectionId}) async {
+    if (state.browseScope == GalleryBrowseScope.trash || state.isLoading) {
+      return null;
+    }
+    final timeline = state.timeline;
+    final visible = <String>{};
+    for (final path in paths) {
+      final index = timeline.indexOfPath(path);
+      if (index < 0) return null;
+      visible.add(timeline.entries[index].path);
+    }
+    if (visible.isEmpty) return null;
+    try {
+      final added = await ref
+          .read(collectionRepositoryProvider)
+          .addFavoritePaths(visible, collectionId: collectionId);
+      if (added == null || _disposed) return added;
+      _updateCachedRecords({
+        for (final path in visible) galleryFilePathKey(path),
+      }, (record) => record.copyWith(isFavorite: true));
+      _setState(state.copyWith(contentRevision: state.contentRevision + 1));
+      if (collectionId != null) {
+        await ref.read(collectionNotifierProvider.notifier).refresh();
+      }
+      return added;
+    } catch (e, stack) {
+      AppLogger.e('Adding favorites failed', e, stack, 'LocalGalleryNotifier');
+      return null;
+    }
+  }
 
   Future<bool> toggleFavorite(String filePath) async {
     try {

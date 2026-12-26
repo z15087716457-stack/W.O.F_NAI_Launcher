@@ -601,6 +601,11 @@ class ToolsInpaintInfo {
     this.focusHeight,
     this.focusContext = 64,
     this.maxFocusContext = 256,
+    this.focusInteriorEmpty = false,
+    this.hasEffectiveMask = true,
+    this.requestWidth,
+    this.requestHeight,
+    this.costInvalid = false,
   });
 
   /// 重绘强度（就是左栏图生图那个 `inpaintStrength`，两边同步）。
@@ -618,7 +623,22 @@ class ToolsInpaintInfo {
   final int focusContext;
   final int maxFocusContext;
 
+  /// 聚焦框内扣除上下文后是否没有可重绘区域。
+  final bool focusInteriorEmpty;
+
+  /// 当前是否具备可提交的有效蒙版（含有效聚焦内框或扩图区域）。
+  final bool hasEffectiveMask;
+
+  /// 经尺寸规则适配后的实际请求尺寸（与画布扩图尺寸不同时用于预览与报价）。
+  final int? requestWidth;
+  final int? requestHeight;
+
+  /// 本地计费返回无效价格标记（负数）时禁止快捷生成并提示原因。
+  final bool costInvalid;
+
   bool get hasFocus => focusWidth != null && focusHeight != null;
+  bool get canApplyAndGenerate =>
+      hasEffectiveMask && !focusInteriorEmpty && !costInvalid;
 }
 
 @immutable
@@ -1079,9 +1099,13 @@ class ToolsDirectorData {
     this.running = false,
     this.error,
     this.opusFree = true,
+    this.canUpscale = true,
+    this.resultSaved,
     this.now,
   });
 
+  final bool canUpscale;
+  final bool? resultSaved;
   final ToolsDirectorTool tool;
 
   /// 每个工具这次要花的 Anlas（按当前输入尺寸算）；像素对齐在本机跑，不看这里。

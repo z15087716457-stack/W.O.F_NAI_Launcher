@@ -131,36 +131,15 @@ Future<T?> showStudioContextMenu<T>({
           ),
       ];
 
-      return CallbackShortcuts(
-        bindings: {const SingleActivator(LogicalKeyboardKey.escape): dismiss},
-        child: Focus(
-          autofocus: true,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: (_) => dismiss(),
-                  onSecondaryTapDown: (_) => dismiss(),
-                ),
-              ),
-              CustomSingleChildLayout(
-                delegate: UiPopoverLayout(
-                  localPoint,
-                  alignBottom: alignBottom,
-                  alignRight: alignRight,
-                ),
-                child: UiMenu(
-                  width: width,
-                  maxHeight: maxHeight,
-                  items: menuItems,
-                  onClose: dismiss,
-                  monochrome: monochrome,
-                ),
-              ),
-            ],
-          ),
-        ),
+      return _KeyboardStudioContextMenu(
+        localPoint: localPoint,
+        alignBottom: alignBottom,
+        alignRight: alignRight,
+        width: width,
+        maxHeight: maxHeight,
+        items: menuItems,
+        onClose: dismiss,
+        monochrome: monochrome,
       );
     },
     transitionBuilder: (dialogContext, animation, _, child) {
@@ -265,4 +244,171 @@ Future<T?> showStudioPopover<T>({
       );
     },
   );
+}
+
+class _KeyboardStudioContextMenu extends StatefulWidget {
+  const _KeyboardStudioContextMenu({
+    required this.localPoint,
+    required this.alignBottom,
+    required this.alignRight,
+    required this.width,
+    required this.maxHeight,
+    required this.items,
+    required this.onClose,
+    required this.monochrome,
+  });
+
+  final Offset localPoint;
+  final bool alignBottom;
+  final bool alignRight;
+  final double width;
+  final double maxHeight;
+  final List<UiMenuItem> items;
+  final VoidCallback onClose;
+  final bool monochrome;
+
+  @override
+  State<_KeyboardStudioContextMenu> createState() =>
+      _KeyboardStudioContextMenuState();
+}
+
+class _KeyboardStudioContextMenuState
+    extends State<_KeyboardStudioContextMenu> {
+  final FocusNode _focusNode = FocusNode(debugLabel: 'StudioContextMenu');
+  late final List<GlobalKey> _itemKeys = List.generate(
+    widget.items.length,
+    (_) => GlobalKey(),
+  );
+  late int _activeIndex;
+
+  bool _isSelectable(int i) =>
+      i >= 0 &&
+      i < widget.items.length &&
+      !widget.items[i].header &&
+      widget.items[i].enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    final checked = widget.items.indexWhere(
+      (it) => it.checked && !it.header && it.enabled,
+    );
+    _activeIndex = checked;
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _scrollToActive() {
+    if (_activeIndex < 0 || _activeIndex >= _itemKeys.length) return;
+    final key = _itemKeys[_activeIndex];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = key.currentContext;
+      if (ctx != null && mounted) {
+        Scrollable.ensureVisible(ctx, alignment: 0.5, duration: Duration.zero);
+      }
+    });
+  }
+
+  void _move(int delta) {
+    final selectable = [
+      for (var i = 0; i < widget.items.length; i++)
+        if (_isSelectable(i)) i,
+    ];
+    if (selectable.isEmpty) return;
+    final pos = selectable.indexOf(_activeIndex);
+    final nextPos = pos < 0
+        ? (delta > 0 ? 0 : selectable.length - 1)
+        : (pos + delta) % selectable.length;
+    setState(() => _activeIndex = selectable[nextPos]);
+    _scrollToActive();
+  }
+
+  void _jumpTo({required bool first}) {
+    final selectable = [
+      for (var i = 0; i < widget.items.length; i++)
+        if (_isSelectable(i)) i,
+    ];
+    if (selectable.isEmpty) return;
+    setState(() => _activeIndex = first ? selectable.first : selectable.last);
+    _scrollToActive();
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      widget.onClose();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      _move(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      _move(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.home) {
+      _jumpTo(first: true);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.end) {
+      _jumpTo(first: false);
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter ||
+            (key == LogicalKeyboardKey.space && _isSelectable(_activeIndex)))) {
+      if (_isSelectable(_activeIndex)) {
+        final item = widget.items[_activeIndex];
+        if (!item.keepOpen) widget.onClose();
+        item.onTap();
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      focusNode: _focusNode,
+      autofocus: true,
+      onKeyEvent: _handleKey,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (_) => widget.onClose(),
+              onSecondaryTapDown: (_) => widget.onClose(),
+            ),
+          ),
+          CustomSingleChildLayout(
+            delegate: UiPopoverLayout(
+              widget.localPoint,
+              alignBottom: widget.alignBottom,
+              alignRight: widget.alignRight,
+            ),
+            child: UiMenu(
+              width: widget.width,
+              maxHeight: widget.maxHeight,
+              items: widget.items,
+              onClose: widget.onClose,
+              monochrome: widget.monochrome,
+              activeIndex: _activeIndex >= 0 ? _activeIndex : null,
+              itemKeys: _itemKeys,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

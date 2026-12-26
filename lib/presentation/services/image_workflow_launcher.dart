@@ -154,6 +154,25 @@ class ImageWorkflowLauncher {
             InpaintMaskUtils.hasMaskedPixels(result.maskImage!)
         ? result.maskImage
         : null;
+    final focus = result.inpaintFocusRegion;
+    final targetWidth = result.hasOutpaintChanges
+        ? (result.outpaintSourceWidth ?? result.outputWidth ?? params.width)
+        : (result.inpaintSourceWidth ?? result.outputWidth ?? params.width);
+    final targetHeight = result.hasOutpaintChanges
+        ? (result.outpaintSourceHeight ?? result.outputHeight ?? params.height)
+        : (result.inpaintSourceHeight ?? result.outputHeight ?? params.height);
+    final focusInteriorEmpty =
+        focus != null && focus.isInteriorEmpty(targetWidth, targetHeight);
+    if (focusInteriorEmpty ||
+        (result.generateAfterApply && effectiveMask == null)) {
+      AppToast.warning(
+        context,
+        focusInteriorEmpty
+            ? context.l10n.tools_focusTooSmall
+            : context.l10n.tools_paintMaskFirst,
+      );
+      return;
+    }
     await apply(() {
       workflowNotifier.closeTemporaryTool();
       if (!identical(
@@ -162,6 +181,10 @@ class ImageWorkflowLauncher {
       )) {
         workflowNotifier.replaceSourceImage(imageBytes);
       }
+      final preserveExistingOutpaint =
+          editingCurrentSource &&
+          (params.isOutpaint || workflowNotifier.draftWorkflow.isOutpaint) &&
+          !result.hasOutpaintChanges;
       workflowNotifier.applyInpaintEditorResult(
         sourceImage: result.hasOutpaintChanges
             ? result.outpaintSourceImage
@@ -174,7 +197,7 @@ class ImageWorkflowLauncher {
             : result.inpaintSourceHeight,
         maskImage: effectiveMask,
         focusRegion: result.inpaintFocusRegion,
-        sourceIsOutpaint: result.hasOutpaintChanges,
+        sourceIsOutpaint: result.hasOutpaintChanges || preserveExistingOutpaint,
         useExactSourceDimensions: result.compressionApplied,
       );
       if (result.inpaintStrength != null) {

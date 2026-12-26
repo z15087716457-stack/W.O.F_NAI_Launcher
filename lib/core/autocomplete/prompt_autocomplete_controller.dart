@@ -269,31 +269,66 @@ class PromptAutocompleteController
     });
   }
 
+  /// Re-validates and recomputes the active query against current [editing].
+  /// Returns null when the caret moved out of the original token or text is
+  /// stale/out of bounds, preventing stale replacements and RangeErrors.
+  CompletionQuery? _resolveCurrentQuery(
+    CompletionQuery query,
+    TextEditingValue editing, {
+    bool allowSelectionDriftWhenUnchanged = false,
+  }) {
+    if (!editing.selection.isValid || !editing.selection.isCollapsed) {
+      return null;
+    }
+    final cursor = editing.selection.extentOffset;
+    final start = query.replacementRange.start;
+    if (editing.text == query.fullText &&
+        (allowSelectionDriftWhenUnchanged || cursor == query.cursorPosition) &&
+        start >= 0 &&
+        query.replacementRange.end <= editing.text.length) {
+      return query;
+    }
+    if (start < 0 ||
+        start > editing.text.length ||
+        cursor < start ||
+        cursor > editing.text.length) {
+      return null;
+    }
+    final reparsed = PromptTokenParser.parse(
+      text: editing.text,
+      cursorPosition: cursor,
+      limit: limit,
+      locale: query.locale,
+      inputRange: TextReplacementRange(start: start, end: cursor),
+    );
+    if (reparsed.kind != CompletionQueryKind.tag ||
+        reparsed.token.isEmpty ||
+        reparsed.replacementRange.start < 0 ||
+        reparsed.replacementRange.end > editing.text.length) {
+      return null;
+    }
+    return reparsed;
+  }
+
   TextEditingValue? accept([int? index, bool autoInsertComma = true]) {
     final state = value;
     final editing = _editing;
     final selected = index ?? state.selectedIndex;
     if (!state.visible ||
         editing == null ||
+        state.query == null ||
         selected < 0 ||
         selected >= state.candidates.length) {
       return null;
     }
-    var query = state.query!;
-    if (editing.text != query.fullText &&
-        editing.selection.isValid &&
-        editing.selection.isCollapsed &&
-        editing.selection.extentOffset >= query.replacementRange.start) {
-      query = PromptTokenParser.parse(
-        text: editing.text,
-        cursorPosition: editing.selection.extentOffset,
-        limit: limit,
-        locale: query.locale,
-        inputRange: TextReplacementRange(
-          start: query.replacementRange.start,
-          end: editing.selection.extentOffset,
-        ),
-      );
+    final query = _resolveCurrentQuery(
+      state.query!,
+      editing,
+      allowSelectionDriftWhenUnchanged: true,
+    );
+    if (query == null) {
+      dismiss();
+      return null;
     }
     final result = PromptTokenParser.apply(
       text: editing.text,
@@ -308,34 +343,53 @@ class PromptAutocompleteController
   Future<void> openRelated(int index) async {
     final state = value;
     final search = _relatedSearch;
+    final editing = _editing;
     if (!state.visible ||
+        editing == null ||
+        state.query == null ||
         index < 0 ||
         index >= state.candidates.length ||
         search == null) {
       return;
     }
+    final currentQuery = _resolveCurrentQuery(state.query!, editing);
+    if (currentQuery == null) {
+      dismiss();
+      return;
+    }
+    // Opening related commits the active query range so a pending debounce
+    // timer cannot leave stale replacement offsets behind.
+    _cancelPendingSearch();
     closeRelated();
     final revision = _relatedRevision;
     final source = state.candidates[index].canonicalTag;
     value = value.copyWith(
+      query: currentQuery,
       relatedFor: (index: index, canonicalTag: source),
       relatedLoading: true,
     );
     try {
       final related = await search(
         source,
-        locale: state.query!.locale,
-        existingTags: {...state.query!.existingTags, source},
+        locale: currentQuery.locale,
+        existingTags: {...currentQuery.existingTags, source},
       );
       if (_disposed || revision != _relatedRevision) return;
+      final latestEditing = _editing;
+      if (latestEditing == null ||
+          _resolveCurrentQuery(currentQuery, latestEditing) == null) {
+        dismiss();
+        return;
+      }
       value = value.copyWith(
+        query: currentQuery,
         related: List.unmodifiable(related),
         relatedLoading: false,
         relatedAdded: Set.unmodifiable(
           related
               .where(
                 (c) => PromptTokenParser.containsTag(
-                  _editing!.text,
+                  latestEditing.text,
                   c.canonicalTag,
                 ),
               )
@@ -364,6 +418,7 @@ class PromptAutocompleteController
     final editing = _editing;
     if (source == null ||
         editing == null ||
+        state.query == null ||
         index < 0 ||
         index >= state.related.length) {
       return null;
@@ -376,20 +431,36 @@ class PromptAutocompleteController
 
     final offset = _relatedInsertionOffset;
     final ({String text, int cursorPosition}) result;
+    final int anchorStart;
     if (offset == null) {
+      final query = _resolveCurrentQuery(state.query!, editing);
+      if (query == null) {
+        dismiss();
+        return null;
+      }
+      anchorStart = query.replacementRange.start;
       final completed = PromptTokenParser.apply(
         text: editing.text,
-        query: state.query!,
+        query: query,
         canonicalTag: source.canonicalTag,
         autoInsertComma: false,
       );
+      final caret = anchorStart.clamp(0, completed.text.length);
       result = PromptTokenParser.insertAtCaret(
         text: completed.text,
-        cursorPosition: state.query!.replacementRange.start,
+        cursorPosition: caret,
         canonicalTag: tag,
         autoInsertComma: autoInsertComma,
       );
     } else {
+      if (offset < 0 || offset > editing.text.length) {
+        dismiss();
+        return null;
+      }
+      anchorStart = state.query!.replacementRange.start.clamp(
+        0,
+        editing.text.length,
+      );
       result = PromptTokenParser.apply(
         text: editing.text,
         query: state.query!.copyWith(
@@ -402,10 +473,11 @@ class PromptAutocompleteController
     }
     _relatedInsertionOffset = result.cursorPosition;
     _editing = _editingValue(result);
+    final nextCaret = anchorStart.clamp(0, result.text.length);
     value = state.copyWith(
       query: PromptTokenParser.parse(
         text: result.text,
-        cursorPosition: state.query!.replacementRange.start,
+        cursorPosition: nextCaret,
         limit: limit,
         locale: state.query!.locale,
       ),

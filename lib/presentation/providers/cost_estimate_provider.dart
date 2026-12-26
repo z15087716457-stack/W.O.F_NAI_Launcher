@@ -46,7 +46,7 @@ int generationRequestCost(
       : 0;
 
   if (workflow.isUpscale) {
-    if (workflow.upscale.backend == UpscaleBackend.comfyui) {
+    if (workflow.upscale.backend != UpscaleBackend.novelai) {
       return 0;
     }
 

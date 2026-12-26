@@ -231,4 +231,114 @@ void main() {
       expect(extracted[1].infoExtracted, 0.88);
     },
   );
+
+  test(
+    'overwriteVibeFile atomically updates model/encoding/strength while preserving other model encodings',
+    () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'vibe_file_overwrite_test_',
+      );
+      final hiveDir = await Directory.systemTemp.createTemp(
+        'vibe_file_overwrite_hive_',
+      );
+      Hive.init(hiveDir.path);
+      await Hive.openBox(StorageKeys.settingsBox);
+      final service = VibeFileStorageService();
+
+      await VibeLibraryPathHelper.instance.setPath(tempDir.path);
+      addTearDown(() async {
+        await VibeLibraryPathHelper.instance.resetToDefault();
+        await Hive.close();
+        if (await hiveDir.exists()) {
+          await hiveDir.delete(recursive: true);
+        }
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final rawBytes = Uint8List.fromList([11, 22, 33, 44]);
+      final originalPath = await service.saveVibeToFile(
+        VibeReference(
+          displayName: 'hero-style',
+          vibeEncoding: 'v4-encoding-old',
+          encodingModel: ImageModels.animeDiffusionV4Full,
+          thumbnail: rawBytes,
+          rawImageData: rawBytes,
+          strength: 0.6,
+          infoExtracted: 0.7,
+          sourceType: VibeSourceType.naiv4vibe,
+        ),
+        customName: 'hero-style',
+      );
+
+      await service.overwriteVibeFile(
+        originalPath,
+        VibeReference(
+          displayName: 'hero-style',
+          vibeEncoding: 'v45-encoding-new',
+          encodingModel: ImageModels.animeDiffusionV45Full,
+          thumbnail: rawBytes,
+          rawImageData: rawBytes,
+          strength: 0.9,
+          infoExtracted: 0.7,
+          sourceType: VibeSourceType.naiv4vibe,
+        ),
+        displayName: 'hero-style',
+      );
+
+      final saved =
+          jsonDecode(await File(originalPath).readAsString())
+              as Map<String, dynamic>;
+      final importInfo = saved['importInfo'] as Map<String, dynamic>;
+      final encodings = saved['encodings'] as Map<String, dynamic>;
+
+      expect(importInfo['model'], ImageModels.animeDiffusionV45Full);
+      expect(importInfo['strength'], 0.9);
+      expect(encodings.containsKey('v4full'), isTrue);
+      expect(encodings.containsKey('v4-5full'), isTrue);
+
+      final loaded = await service.loadVibeFromFile(originalPath);
+      expect(loaded, isNotNull);
+      expect(loaded!.encodingModel, ImageModels.animeDiffusionV45Full);
+      expect(loaded.vibeEncoding, 'v45-encoding-new');
+      expect(loaded.strength, 0.9);
+
+      final leftoverDirs = await tempDir
+          .list()
+          .where((entity) => entity is Directory)
+          .toList();
+      expect(leftoverDirs, isEmpty);
+    },
+  );
+
+  test(
+    'restoreVibeFileBytes atomically restores exact bytes without leftover staging directories',
+    () async {
+      final tempDir = await Directory.systemTemp.createTemp(
+        'vibe_file_restore_test_',
+      );
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final service = VibeFileStorageService();
+      final targetPath = '${tempDir.path}/sample.naiv4vibe';
+      final originalBytes = Uint8List.fromList(utf8.encode('{"v":1}'));
+      final modifiedBytes = Uint8List.fromList(utf8.encode('{"v":2}'));
+
+      await File(targetPath).writeAsBytes(modifiedBytes, flush: true);
+      await service.restoreVibeFileBytes(targetPath, originalBytes);
+
+      expect(await File(targetPath).readAsBytes(), originalBytes);
+
+      final leftoverDirs = await tempDir
+          .list()
+          .where((entity) => entity is Directory)
+          .toList();
+      expect(leftoverDirs, isEmpty);
+    },
+  );
 }

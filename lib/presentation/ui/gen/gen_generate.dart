@@ -52,92 +52,101 @@ class GenGenerateButton extends StatelessWidget {
       GenRunState.generating => scope.actions.onStop,
       _ => null,
     };
-    final button = UiPressable(
-      key: const Key('gen-generate'),
-      onTap: onTap,
-      builder: (context, hover) {
-        final bg = ready
-            ? (hover ? Color.lerp(c.brand, Colors.black, .08)! : c.brand)
-            : (running && hover ? c.hover : c.control);
-        final fg = ready ? c.onBrand : (running ? c.ink : c.faint);
-        return Container(
-          height: 40,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (running && g.progress != null)
-                Positioned.fill(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedFractionallySizedBox(
-                      duration: reduce
-                          ? Duration.zero
-                          : const Duration(milliseconds: 300),
-                      widthFactor: g.progress!.clamp(0.0, 1.0),
-                      heightFactor: 1,
-                      child: ColoredBox(
-                        key: const Key('gen-generate-progress'),
-                        color: c.accent.withValues(alpha: .16),
+    final button = Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: UiPressable(
+        key: const Key('gen-generate'),
+        onTap: onTap,
+        builder: (context, hover) {
+          final bg = ready
+              ? (hover ? Color.lerp(c.brand, Colors.black, .08)! : c.brand)
+              : (running && hover ? c.hover : c.control);
+          final fg = ready ? c.onBrand : (running ? c.ink : c.faint);
+          return Container(
+            height: 40,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (running && g.progress != null)
+                  Positioned.fill(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedFractionallySizedBox(
+                        duration: reduce
+                            ? Duration.zero
+                            : const Duration(milliseconds: 300),
+                        widthFactor: g.progress!.clamp(0.0, 1.0),
+                        heightFactor: 1,
+                        child: ColoredBox(
+                          key: const Key('gen-generate-progress'),
+                          color: c.accent.withValues(alpha: .16),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(left: 14, right: 9),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    if (running)
-                      UiGlyph(UiGlyphs.stop, size: 13, filled: true, color: fg),
-                    Expanded(
-                      child: Text(
-                        running ? l.gen_stop : g.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiText.sans(
-                          14,
-                          weight: FontWeight.w500,
+                Padding(
+                  padding: const EdgeInsets.only(left: 14, right: 9),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      if (running)
+                        UiGlyph(
+                          UiGlyphs.stop,
+                          size: 13,
+                          filled: true,
                           color: fg,
                         ),
-                      ),
-                    ),
-                    if (running && g.total > 1)
-                      Text(
-                        '${g.done} / ${g.total}',
-                        style: UiText.mono(
-                          12.5,
-                          weight: FontWeight.w500,
-                          color: c.muted,
+                      Expanded(
+                        child: Text(
+                          running ? l.gen_stop : g.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(
+                            14,
+                            weight: FontWeight.w500,
+                            color: fg,
+                          ),
                         ),
                       ),
-                    if (running && g.total <= 1 && g.progress != null)
-                      Text(
-                        '${(g.progress! * 100).round()}%',
-                        style: UiText.mono(
-                          12.5,
-                          weight: FontWeight.w500,
-                          color: c.muted,
+                      if (running && g.total > 1)
+                        Text(
+                          '${g.done} / ${g.total}',
+                          style: UiText.mono(
+                            12.5,
+                            weight: FontWeight.w500,
+                            color: c.muted,
+                          ),
                         ),
-                      ),
-                    if (ready || g.state == GenRunState.blocked)
-                      _Cost(
-                        cost: g.cost,
-                        officialEstimate: g.officialEstimate,
-                        insufficient: g.insufficient,
-                        dim: !ready,
-                      ),
-                  ],
+                      if (running && g.total <= 1 && g.progress != null)
+                        Text(
+                          '${(g.progress! * 100).round()}%',
+                          style: UiText.mono(
+                            12.5,
+                            weight: FontWeight.w500,
+                            color: c.muted,
+                          ),
+                        ),
+                      if (ready || g.state == GenRunState.blocked)
+                        _Cost(
+                          cost: g.cost,
+                          officialEstimate: g.officialEstimate,
+                          insufficient: g.insufficient,
+                          dim: !ready,
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
     final tip = switch (g.state) {
       GenRunState.blocked => g.blocked,

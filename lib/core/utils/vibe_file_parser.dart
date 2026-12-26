@@ -11,6 +11,35 @@ import 'novelai_vibe_codec.dart';
 import 'vibe_image_embedder.dart';
 import 'localization_extension.dart';
 
+/// 单条 Vibe 的解析结果，除活动模型对应的 [vibe] 外，完整保留文件内全部模型的
+/// 官方 `encodings` 映射，避免多模型 Vibe 在导入或格式转换途中丢失其他模型编码。
+class ParsedVibeItem {
+  const ParsedVibeItem({required this.vibe, this.encodings});
+
+  final VibeReference vibe;
+
+  /// 完整官方 `encodings` 映射（若有），结构为
+  /// `{ modelKey: { variantKey: { 'encoding': '...', 'params': {...} } } }`。
+  final Map<String, dynamic>? encodings;
+
+  Set<String> get encodedModels {
+    final models = NovelAiVibeCodec.extractEncodedModels(encodings);
+    if (models.isEmpty && vibe.hasVibeEncoding && vibe.encodingModel != null) {
+      final normalized = NovelAiVibeCodec.normalizeModelOrNull(
+        vibe.encodingModel,
+      );
+      if (normalized != null) return {normalized};
+    }
+    return models;
+  }
+
+  bool hasEncodingForModel(String model) {
+    final normalized = NovelAiVibeCodec.normalizeModelOrNull(model);
+    if (normalized == null) return false;
+    return encodedModels.contains(normalized);
+  }
+}
+
 /// Vibe 文件解析器
 ///
 /// 支持以下格式:
@@ -51,6 +80,23 @@ class VibeFileParser {
     String fileName,
     Uint8List bytes, {
     double defaultStrength = 0.6,
+    String? preferredModel,
+  }) async {
+    final items = await parseFileDetailed(
+      fileName,
+      bytes,
+      defaultStrength: defaultStrength,
+      preferredModel: preferredModel,
+    );
+    return [for (final item in items) item.vibe];
+  }
+
+  /// 解析文件并保留每条 Vibe 的完整多模型 `encodings` 映射。
+  static Future<List<ParsedVibeItem>> parseFileDetailed(
+    String fileName,
+    Uint8List bytes, {
+    double defaultStrength = 0.6,
+    String? preferredModel,
   }) async {
     final extension = fileName.split('.').last.toLowerCase();
     final lowerFileName = fileName.toLowerCase();
@@ -63,11 +109,11 @@ class VibeFileParser {
         'VibeParser',
       );
       try {
-        // 尝试作为 bundle 解析
-        final result = await fromBundle(
+        final result = await fromBundleDetailed(
           fileName,
           bytes,
           defaultStrength: defaultStrength,
+          preferredModel: preferredModel,
         );
         AppLogger.i(
           'Successfully parsed as bundle: ${result.length} vibes found',
@@ -79,37 +125,57 @@ class VibeFileParser {
           'Bundle parsing failed, falling back to PNG parsing: $e',
           'VibeParser',
         );
-        // 失败则继续尝试 PNG 解析
       }
     }
 
     switch (extension) {
       case 'png':
-        return _fromPngReferences(fileName, bytes, defaultStrength);
+        return _fromPngDetailed(
+          fileName,
+          bytes,
+          defaultStrength,
+          preferredModel: preferredModel,
+        );
 
       case 'naiv4vibe':
         return [
-          await fromNaiV4Vibe(
+          await fromNaiV4VibeDetailed(
             fileName,
             bytes,
             defaultStrength: defaultStrength,
+            preferredModel: preferredModel,
           ),
         ];
 
       case 'naiv4vibebundle':
-        return fromBundle(fileName, bytes, defaultStrength: defaultStrength);
+        return fromBundleDetailed(
+          fileName,
+          bytes,
+          defaultStrength: defaultStrength,
+          preferredModel: preferredModel,
+        );
+
+      case 'json':
+        return fromJsonDetailed(
+          fileName,
+          bytes,
+          defaultStrength: defaultStrength,
+          preferredModel: preferredModel,
+        );
 
       default:
         // 其他图片格式作为原始图片处理
         if (_imageExtensions.contains(extension)) {
           return [
-            VibeReference(
-              displayName: fileName,
-              vibeEncoding: '',
-              thumbnail: bytes,
-              rawImageData: bytes,
-              strength: defaultStrength,
-              sourceType: VibeSourceType.rawImage,
+            ParsedVibeItem(
+              vibe: VibeReference(
+                displayName: fileName,
+                vibeEncoding: '',
+                thumbnail: bytes,
+                rawImageData: bytes,
+                strength: defaultStrength,
+                sourceType: VibeSourceType.rawImage,
+              ),
             ),
           ];
         }
@@ -122,28 +188,37 @@ class VibeFileParser {
     String fileName,
     Uint8List bytes, {
     double defaultStrength = 0.6,
-  }) async =>
-      (await _fromPngReferences(fileName, bytes, defaultStrength)).first;
+    String? preferredModel,
+  }) async => (await _fromPngDetailed(
+    fileName,
+    bytes,
+    defaultStrength,
+    preferredModel: preferredModel,
+  )).first.vibe;
 
-  static Future<List<VibeReference>> _fromPngReferences(
+  static Future<List<ParsedVibeItem>> _fromPngDetailed(
     String fileName,
     Uint8List bytes,
-    double defaultStrength,
-  ) async {
-    final references = await extractBundleFromPng(
+    double defaultStrength, {
+    String? preferredModel,
+  }) async {
+    final items = await extractBundleDetailedFromPng(
       bytes,
       fileName: fileName,
       defaultStrength: defaultStrength,
+      preferredModel: preferredModel,
     );
-    if (references.isNotEmpty) return references;
+    if (items.isNotEmpty) return items;
     return [
-      VibeReference(
-        displayName: fileName,
-        vibeEncoding: '',
-        thumbnail: bytes,
-        rawImageData: bytes,
-        strength: defaultStrength,
-        sourceType: VibeSourceType.rawImage,
+      ParsedVibeItem(
+        vibe: VibeReference(
+          displayName: fileName,
+          vibeEncoding: '',
+          thumbnail: bytes,
+          rawImageData: bytes,
+          strength: defaultStrength,
+          sourceType: VibeSourceType.rawImage,
+        ),
       ),
     ];
   }
@@ -153,48 +228,71 @@ class VibeFileParser {
     Uint8List bytes, {
     String fileName = 'bundle.png',
     double defaultStrength = 0.6,
+    String? preferredModel,
+  }) async {
+    final items = await extractBundleDetailedFromPng(
+      bytes,
+      fileName: fileName,
+      defaultStrength: defaultStrength,
+      preferredModel: preferredModel,
+    );
+    return [for (final item in items) item.vibe];
+  }
+
+  /// 读取 PNG 内的全部参考及完整多模型 `encodings` 映射。
+  static Future<List<ParsedVibeItem>> extractBundleDetailedFromPng(
+    Uint8List bytes, {
+    String fileName = 'bundle.png',
+    double defaultStrength = 0.6,
+    String? preferredModel,
   }) async {
     if (bytes.length > _maxFileSize) {
       throw const FormatException('Vibe PNG exceeds the 20MB size limit');
     }
     return compute(
-      _parsePngIsolate,
+      _parsePngDetailedIsolate,
       _PngParseParams(
         fileName: fileName,
         bytes: bytes,
         defaultStrength: defaultStrength,
+        preferredModel: preferredModel,
       ),
     ).timeout(_parseTimeout);
   }
 
-  static Future<List<VibeReference>> _parsePngIsolate(
+  static Future<List<ParsedVibeItem>> _parsePngDetailedIsolate(
     _PngParseParams params,
   ) async {
     final info = img.PngDecoder().startDecode(params.bytes);
     if (info is! img.PngInfo) throw const FormatException('Invalid PNG image');
 
-    Future<List<VibeReference>> parsePayload(
+    Future<List<ParsedVibeItem>> parsePayload(
       Map<String, dynamic> payload,
     ) async {
       final bytes = Uint8List.fromList(utf8.encode(jsonEncode(payload)));
-      final references = payload.containsKey('vibes')
-          ? await fromBundle(
+      final items = payload.containsKey('vibes')
+          ? await fromBundleDetailed(
               params.fileName,
               bytes,
               defaultStrength: params.defaultStrength,
+              preferredModel: params.preferredModel,
             )
           : [
-              await fromNaiV4Vibe(
+              await fromNaiV4VibeDetailed(
                 params.fileName,
                 bytes,
                 defaultStrength: params.defaultStrength,
+                preferredModel: params.preferredModel,
               ),
             ];
       return [
-        for (final reference in references)
-          reference.copyWith(
-            sourceType: VibeSourceType.png,
-            thumbnail: reference.thumbnail ?? params.bytes,
+        for (final item in items)
+          ParsedVibeItem(
+            vibe: item.vibe.copyWith(
+              sourceType: VibeSourceType.png,
+              thumbnail: item.vibe.thumbnail ?? params.bytes,
+            ),
+            encodings: item.encodings,
           ),
       ];
     }
@@ -213,13 +311,15 @@ class VibeFileParser {
     if (encoding != null) {
       if (encoding.isEmpty) throw const FormatException('Empty Vibe encoding');
       return [
-        VibeReference(
-          displayName: params.fileName,
-          vibeEncoding: encoding,
-          thumbnail: params.bytes,
-          rawImageData: params.bytes,
-          strength: params.defaultStrength,
-          sourceType: VibeSourceType.png,
+        ParsedVibeItem(
+          vibe: VibeReference(
+            displayName: params.fileName,
+            vibeEncoding: encoding,
+            thumbnail: params.bytes,
+            rawImageData: params.bytes,
+            strength: params.defaultStrength,
+            sourceType: VibeSourceType.png,
+          ),
         ),
       ];
     }
@@ -293,10 +393,37 @@ class VibeFileParser {
     String fileName,
     Uint8List bytes, {
     double defaultStrength = 0.6,
+    String? preferredModel,
+  }) async => (await fromNaiV4VibeDetailed(
+    fileName,
+    bytes,
+    defaultStrength: defaultStrength,
+    preferredModel: preferredModel,
+  )).vibe;
+
+  /// 从 .naiv4vibe 文件解析 Vibe 参考及完整多模型 `encodings` 映射。
+  static Future<ParsedVibeItem> fromNaiV4VibeDetailed(
+    String fileName,
+    Uint8List bytes, {
+    double defaultStrength = 0.6,
+    String? preferredModel,
   }) async {
     final jsonString = utf8.decode(bytes);
     final jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
+    return _parseSingleVibeMap(
+      fileName,
+      jsonData,
+      defaultStrength: defaultStrength,
+      preferredModel: preferredModel,
+    );
+  }
 
+  static ParsedVibeItem _parseSingleVibeMap(
+    String fileName,
+    Map<String, dynamic> jsonData, {
+    required double defaultStrength,
+    String? preferredModel,
+  }) {
     final name = jsonData['name'] as String? ?? fileName;
     final strength = _extractStrength(
       jsonData['importInfo'] as Map<String, dynamic>?,
@@ -309,24 +436,31 @@ class VibeFileParser {
     final rawImageData = _extractRawImageFromJson(jsonData);
     final thumbnail = _extractThumbnailFromJson(jsonData);
     final type = jsonData['type'] as String?;
-    final encodingDetails = _extractEncodingDetails(jsonData);
+    final encodingDetails = _extractEncodingDetails(
+      jsonData,
+      preferredModel: preferredModel,
+    );
+    final preservedEncodings = NovelAiVibeCodec.extractEncodingsMap(jsonData);
 
     if (type == 'image') {
       if (rawImageData == null || rawImageData.isEmpty) {
         throw ArgumentError(currentL10n.vibeFile_missingRawImage(fileName));
       }
 
-      return VibeReference(
-        displayName: name,
-        vibeEncoding: encodingDetails?.encoding ?? '',
-        thumbnail: thumbnail,
-        rawImageData: rawImageData,
-        strength: VibeReference.sanitizeStrength(strength),
-        infoExtracted: infoExtracted,
-        encodingModel: encodingDetails?.model,
-        sourceType: encodingDetails == null
-            ? VibeSourceType.rawImage
-            : VibeSourceType.naiv4vibe,
+      return ParsedVibeItem(
+        vibe: VibeReference(
+          displayName: name,
+          vibeEncoding: encodingDetails?.encoding ?? '',
+          thumbnail: thumbnail,
+          rawImageData: rawImageData,
+          strength: VibeReference.sanitizeStrength(strength),
+          infoExtracted: infoExtracted,
+          encodingModel: encodingDetails?.model,
+          sourceType: encodingDetails == null
+              ? VibeSourceType.rawImage
+              : VibeSourceType.naiv4vibe,
+        ),
+        encodings: preservedEncodings,
       );
     }
 
@@ -339,16 +473,157 @@ class VibeFileParser {
       );
     }
 
-    return VibeReference(
-      displayName: name,
-      vibeEncoding: encodingDetails.encoding,
-      thumbnail: thumbnail,
-      rawImageData: rawImageData,
-      strength: VibeReference.sanitizeStrength(strength),
-      infoExtracted: infoExtracted,
-      encodingModel: encodingDetails.model,
-      sourceType: VibeSourceType.naiv4vibe,
+    return ParsedVibeItem(
+      vibe: VibeReference(
+        displayName: name,
+        vibeEncoding: encodingDetails.encoding,
+        thumbnail: thumbnail,
+        rawImageData: rawImageData,
+        strength: VibeReference.sanitizeStrength(strength),
+        infoExtracted: infoExtracted,
+        encodingModel: encodingDetails.model,
+        sourceType: VibeSourceType.naiv4vibe,
+      ),
+      encodings: preservedEncodings,
     );
+  }
+
+  /// 解析 JSON 格式 Vibe（兼容原生单文件、Bundle 及纯编码导出 JSON）。
+  static Future<List<ParsedVibeItem>> fromJsonDetailed(
+    String fileName,
+    Uint8List bytes, {
+    double defaultStrength = 0.6,
+    String? preferredModel,
+  }) async {
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw FormatException('Unsupported JSON vibe format: $fileName');
+    }
+
+    final identifier = decoded['identifier'];
+    if (identifier == NovelAiVibeCodec.bundleIdentifier) {
+      return fromBundleDetailed(
+        fileName,
+        bytes,
+        defaultStrength: defaultStrength,
+        preferredModel: preferredModel,
+      );
+    }
+    if (identifier == NovelAiVibeCodec.singleIdentifier) {
+      return [
+        _parseSingleVibeMap(
+          fileName,
+          decoded,
+          defaultStrength: defaultStrength,
+          preferredModel: preferredModel,
+        ),
+      ];
+    }
+
+    final vibesRaw = decoded['vibes'];
+    if (vibesRaw is! List || vibesRaw.isEmpty) {
+      throw FormatException('Unsupported JSON vibe format: $fileName');
+    }
+
+    final results = <ParsedVibeItem>[];
+    for (var i = 0; i < vibesRaw.length; i++) {
+      final raw = vibesRaw[i];
+      if (raw is! Map) continue;
+      final item = Map<String, dynamic>.from(raw);
+      if (item['identifier'] == NovelAiVibeCodec.singleIdentifier) {
+        results.add(
+          _parseSingleVibeMap(
+            '$fileName#$i',
+            item,
+            defaultStrength: defaultStrength,
+            preferredModel: preferredModel,
+          ),
+        );
+        continue;
+      }
+
+      final name = item['name'] as String? ?? '$fileName#$i';
+      final strength = VibeReference.sanitizeStrength(
+        switch (item['strength']) {
+          final double v => v,
+          final int v => v.toDouble(),
+          final String v => double.tryParse(v) ?? defaultStrength,
+          _ => defaultStrength,
+        },
+      );
+      final infoExtracted = VibeReference.sanitizeInfoExtracted(
+        switch (item['information_extracted']) {
+          final double v => v,
+          final int v => v.toDouble(),
+          final String v => double.tryParse(v) ?? 0.7,
+          _ => 0.7,
+        },
+      );
+
+      final encodingsMap = NovelAiVibeCodec.cloneEncodingsMap(
+        item['encodings'],
+      );
+      final directEncoding = item['encoding'] is String
+          ? (item['encoding'] as String).trim()
+          : '';
+      final directModel = item['model'] is String
+          ? NovelAiVibeCodec.normalizeModelOrNull(item['model'] as String)
+          : null;
+      final alreadyInEncodings =
+          directEncoding.isNotEmpty &&
+          NovelAiVibeCodec.allEncodings(encodingsMap).contains(directEncoding);
+      if (directEncoding.isNotEmpty &&
+          !alreadyInEncodings &&
+          (directModel != null || encodingsMap.isEmpty)) {
+        final modelKey = NovelAiVibeCodec.encodingKeyForModel(
+          directModel ?? NovelAiVibeCodec.defaultModel,
+        );
+        NovelAiVibeCodec.mergeEncodingsMap(encodingsMap, {
+          modelKey: {
+            'unknown': {
+              'encoding': directEncoding,
+              'params': {'information_extracted': infoExtracted},
+            },
+          },
+        });
+      }
+
+      final syntheticJson = <String, dynamic>{
+        'encodings': encodingsMap,
+        'importInfo': <String, dynamic>{
+          if (directModel != null) 'model': directModel,
+          'information_extracted': infoExtracted,
+          'strength': strength,
+        },
+      };
+      final selected = _extractEncodingDetails(
+        syntheticJson,
+        preferredModel: preferredModel,
+      );
+      final encoding = selected?.encoding ?? directEncoding;
+      if (encoding.isEmpty) continue;
+
+      results.add(
+        ParsedVibeItem(
+          vibe: VibeReference(
+            displayName: name,
+            vibeEncoding: encoding,
+            strength: strength,
+            infoExtracted: infoExtracted,
+            encodingModel: selected?.model ?? directModel,
+            sourceType: vibesRaw.length > 1
+                ? VibeSourceType.naiv4vibebundle
+                : VibeSourceType.naiv4vibe,
+          ),
+          encodings: encodingsMap.isEmpty ? null : encodingsMap,
+        ),
+      );
+    }
+
+    if (results.isEmpty) {
+      throw FormatException('No valid vibes found in JSON: $fileName');
+    }
+    return results;
   }
 
   /// 从 JSON 数据中提取缩略图
@@ -414,12 +689,29 @@ class VibeFileParser {
     String fileName,
     Uint8List bytes, {
     double defaultStrength = 0.6,
+    String? preferredModel,
+  }) async {
+    final items = await fromBundleDetailed(
+      fileName,
+      bytes,
+      defaultStrength: defaultStrength,
+      preferredModel: preferredModel,
+    );
+    return [for (final item in items) item.vibe];
+  }
+
+  /// 从 .naiv4vibebundle 文件解析多个 Vibe 参考及完整多模型 `encodings` 映射。
+  static Future<List<ParsedVibeItem>> fromBundleDetailed(
+    String fileName,
+    Uint8List bytes, {
+    double defaultStrength = 0.6,
+    String? preferredModel,
   }) async {
     final jsonString = utf8.decode(bytes);
     final bundleData = jsonDecode(jsonString) as Map<String, dynamic>;
     final vibesList = bundleData['vibes'] as List<dynamic>? ?? [];
 
-    final results = <VibeReference>[];
+    final results = <ParsedVibeItem>[];
 
     for (var i = 0; i < vibesList.length; i++) {
       try {
@@ -445,25 +737,37 @@ class VibeFileParser {
           0.7,
         );
 
-        final encodingDetails = _extractEncodingDetails(vibeJson);
+        final encodingDetails = _extractEncodingDetails(
+          vibeJson,
+          preferredModel: preferredModel,
+        );
         final rawImageData = _extractRawImageFromJson(vibeJson);
+        final preservedEncodings = NovelAiVibeCodec.extractEncodingsMap(
+          vibeJson,
+        );
         if (encodingDetails != null ||
             (rawImageData != null && rawImageData.isNotEmpty)) {
           final thumbnail = _extractThumbnailFromJson(vibeJson);
           results.add(
-            VibeReference(
-              displayName: name,
-              vibeEncoding: encodingDetails?.encoding ?? '',
-              thumbnail: thumbnail,
-              rawImageData: rawImageData,
-              strength: VibeReference.sanitizeStrength(strength),
-              infoExtracted: infoExtracted,
-              encodingModel:
-                  encodingDetails?.model ??
-                  _extractEncodingModelFromJson(vibeJson),
-              sourceType: encodingDetails == null
-                  ? VibeSourceType.rawImage
-                  : VibeSourceType.naiv4vibebundle,
+            ParsedVibeItem(
+              vibe: VibeReference(
+                displayName: name,
+                vibeEncoding: encodingDetails?.encoding ?? '',
+                thumbnail: thumbnail,
+                rawImageData: rawImageData,
+                strength: VibeReference.sanitizeStrength(strength),
+                infoExtracted: infoExtracted,
+                encodingModel:
+                    encodingDetails?.model ??
+                    _extractEncodingModelFromJson(
+                      vibeJson,
+                      preferredModel: preferredModel,
+                    ),
+                sourceType: encodingDetails == null
+                    ? VibeSourceType.rawImage
+                    : VibeSourceType.naiv4vibebundle,
+              ),
+              encodings: preservedEncodings,
             ),
           );
         }
@@ -484,8 +788,14 @@ class VibeFileParser {
     return results;
   }
 
-  static String? _extractEncodingModelFromJson(Map<String, dynamic> jsonData) {
-    final encodingModel = _extractEncodingDetails(jsonData)?.model;
+  static String? _extractEncodingModelFromJson(
+    Map<String, dynamic> jsonData, {
+    String? preferredModel,
+  }) {
+    final encodingModel = _extractEncodingDetails(
+      jsonData,
+      preferredModel: preferredModel,
+    )?.model;
     if (encodingModel != null) {
       return encodingModel;
     }
@@ -497,83 +807,15 @@ class VibeFileParser {
   }
 
   static ({String encoding, String? model})? _extractEncodingDetails(
-    Map<String, dynamic> jsonData,
-  ) {
-    final encodingsValue = jsonData['encodings'];
-    if (encodingsValue is! Map) {
-      return null;
-    }
-
-    final importInfo = jsonData['importInfo'];
-    final importedModel = importInfo is Map && importInfo['model'] is String
-        ? NovelAiVibeCodec.normalizeModelOrNull(importInfo['model'] as String)
-        : null;
-    final preferredModelKey = importedModel == null
-        ? null
-        : NovelAiVibeCodec.encodingKeyForModel(importedModel);
-    final informationExtracted = importInfo is Map
-        ? switch (importInfo['information_extracted']) {
-            final num value => value.toDouble(),
-            final String value => double.tryParse(value),
-            _ => null,
-          }
-        : null;
-
-    final modelEntries = encodingsValue.entries.toList(growable: false);
-    if (preferredModelKey != null) {
-      modelEntries.sort((left, right) {
-        if (left.key == preferredModelKey) return -1;
-        if (right.key == preferredModelKey) return 1;
-        return 0;
-      });
-    }
-
-    for (final modelEntry in modelEntries) {
-      final modelEncodings = modelEntry.value;
-      if (modelEncodings is! Map) {
-        continue;
-      }
-
-      MapEntry<dynamic, dynamic>? fallback;
-      MapEntry<dynamic, dynamic>? unknown;
-      MapEntry<dynamic, dynamic>? matchingParams;
-      for (final variant in modelEncodings.entries) {
-        final value = variant.value;
-        if (value is! Map) {
-          continue;
-        }
-        final encoding = value['encoding'];
-        if (encoding is! String || encoding.isEmpty) {
-          continue;
-        }
-        fallback ??= variant;
-        if (variant.key == 'unknown') {
-          unknown ??= variant;
-        }
-        final params = value['params'];
-        final parameterValue = params is Map
-            ? params['information_extracted']
-            : null;
-        if (informationExtracted != null &&
-            parameterValue is num &&
-            parameterValue.toDouble() == informationExtracted) {
-          matchingParams ??= variant;
-        }
-      }
-
-      final selected = matchingParams ?? unknown ?? fallback;
-      if (selected == null) {
-        continue;
-      }
-      final selectedValue = selected.value as Map;
-      final modelKey = modelEntry.key.toString();
-      return (
-        encoding: selectedValue['encoding'] as String,
-        model: NovelAiVibeCodec.modelForEncodingKey(modelKey) ?? importedModel,
-      );
-    }
-
-    return null;
+    Map<String, dynamic> jsonData, {
+    String? preferredModel,
+  }) {
+    final selected = NovelAiVibeCodec.selectEncodingForModel(
+      jsonData,
+      preferredModel: preferredModel,
+    );
+    if (selected == null) return null;
+    return (encoding: selected.encoding, model: selected.model);
   }
 
   /// 检查文件扩展名是否为支持的图片格式
@@ -596,10 +838,12 @@ class _PngParseParams {
   final String fileName;
   final Uint8List bytes;
   final double defaultStrength;
+  final String? preferredModel;
 
   _PngParseParams({
     required this.fileName,
     required this.bytes,
     required this.defaultStrength,
+    this.preferredModel,
   });
 }

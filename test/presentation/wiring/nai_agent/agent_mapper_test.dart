@@ -904,6 +904,66 @@ void main() {
   });
 
   test(
+    'A18 (#52): prompt_update clearing custom quality/UC presets emits param card and restore entry',
+    () async {
+      final backupDir = Directory(
+        '${runtime.workspace.agentDirectory.path}/draft-backups',
+      );
+      await backupDir.create(recursive: true);
+      final backup = File('${backupDir.path}/custom-preset-clear.json');
+      final fields = {
+        'model': 'nai-diffusion-5-full',
+        'prompt': 'a',
+        'quality_preset': 'none',
+        'uc_preset': 0,
+      };
+      await backup.writeAsString(
+        jsonEncode({
+          'fields': fields,
+          'documents': {
+            'quality_preset': {
+              'mode': 'custom',
+              'selected': {'id': 'custom-q-block', 'content': 'masterpiece'},
+            },
+            'uc_preset': {
+              'type': 'heavy',
+              'selected': {'id': 'custom-uc-block', 'content': 'lowres'},
+            },
+          },
+        }),
+      );
+      runtime.messages = [
+        assistant([call('pc', 'mcp__nai_studio__prompt_update')]),
+        result('pc', {
+          'applied': ['quality_preset', 'uc_preset'],
+          'backup_path': backup.path,
+          'draft': {
+            'draft_version': 'v2',
+            'fields': fields,
+            'documents': {
+              'quality_preset': {'mode': 'none', 'selected': null},
+              'uc_preset': {'type': 'heavy', 'selected': null},
+            },
+          },
+        }),
+      ];
+      mapper.map(runtime);
+      await resources.settle();
+      final mapped = mapper.map(runtime, draftVersion: 'v2');
+      final blocks = mapped.turns.single.reply!.blocks;
+      final card = blocks.whereType<AgentParamBlock>().single;
+      expect(card.changes.map((c) => c.param), [
+        AgentParam.qualityPreset,
+        AgentParam.ucPreset,
+      ]);
+      expect(card.state, AgentDiffState.applied);
+      final restore = mapped.diffs[card.id]!;
+      expect(restore.field, 'params');
+      expect(restore.params, ['quality_preset', 'uc_preset']);
+    },
+  );
+
+  test(
     'unchanged fields (+0 -0) are dropped; unnamed characters carry index',
     () async {
       final backupDir = Directory(
@@ -1318,10 +1378,9 @@ void main() {
       expect(identical(first, second), isTrue);
 
       // Lazy step formatting: expandable without eagerly formatting, formats on read.
-      final step =
-          (first.turns.first.reply!.blocks.first as AgentStepsBlock)
-              .steps
-              .single;
+      final step = (first.turns.first.reply!.blocks.first as AgentStepsBlock)
+          .steps
+          .single;
       expect(step.hasArguments, isTrue);
       expect(step.hasResult, isTrue);
       expect(step.arguments, contains('"scope": "draft"'));

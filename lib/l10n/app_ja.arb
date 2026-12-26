@@ -1645,7 +1645,7 @@
   "set_importInstallation": "旧バージョンのフォルダーから移行",
   "set_importInstallationHelp": "この PC のアカウント、環境設定、ショートカット、素材フォルダーを復元します。以前のインストール先または user-data を選択してください。",
   "set_importInstallationInvalid": "別の Studio のインストール先、または hive/settings.hive を含む user-data フォルダーを選択してください。",
-  "set_importInstallationPreview": "アカウント {accounts} 件と設定 {prefs} 件が見つかりました。登録済みのアカウントはスキップし、以下の設定を適用します。素材は引き続き表示されたフォルダーから読み込みます。",
+  "set_importInstallationPreview": "アカウント {accounts} 件と設定 {prefs} 件が見つかりました。登録済みのアカウントはスキップし、以下の設定を適用します。素材は引き続き表示されたフォルダーから読み込みます。インポートを取り消しても、追加したアカウントは残ります。",
   "@set_importInstallationPreview": {
     "placeholders": {
       "accounts": {
@@ -2721,7 +2721,7 @@
   },
   "localGallery_deleteForeverDescription": "ファイルはディスクから直ちに削除され、復元できません。",
   "localGallery_trashEmpty": "ゴミ箱は空です",
-  "localGallery_trashHint": "ゴミ箱内のファイルはディスクに残っており、次回起動時に完全に削除されます。復元するとすぐにギャラリーへ戻ります。",
+  "localGallery_trashHint": "次回起動時に、登録中のフォルダにある削除待ちの画像を完全に削除します。残す画像は復元してください。",
   "localGallery_trashRestore": "復元",
   "localGallery_trashRestoreAll": "すべて復元",
   "localGallery_trashRestoreFailed": "復元に失敗しました",
@@ -3182,6 +3182,9 @@
   "vibe_import_fileParseFailed": "ファイルの解析に失敗しました",
   "vibe_import_fileSelectionFailed": "ファイルの選択に失敗しました",
   "vibe_import_importFailed": "インポートに失敗しました",
+  "gen_referenceCorrupt": "参照画像の保存データが破損しています。元のファイルのコピーを保存しました。",
+  "gen_referenceOverflow": "参照画像が上限を超えたため、今回の編集を優先し、元のデータをすべてバックアップしました。",
+  "gen_referenceStorageError": "参照画像を読み書きできません。このウィンドウを開いたまま空き容量とアクセス権を確認してください。",
   "vibe_saveToLibrary_title": "ライブラリに保存",
   "vibe_saveToLibrary_strength": "強度",
   "vibe_saveToLibrary_infoExtracted": "抽出情報",
@@ -9386,6 +9389,10 @@
   "tools_hintMaskFill": "クリックで似た色の範囲をマスクで塗ります",
   "tools_focusContext": "最小コンテキスト",
   "tools_hintFocus": "仕上げたい部分を囲むと、モデルは枠内と周囲だけを見るので小さな顔や手がきれいになります",
+  "tools_focusTooSmall": "フォーカス枠を広げるか解除してください",
+  "tools_paintMaskFirst": "マスクを描いてから生成してください",
+  "gen_archiveIncomplete": "一部の画像が不足しているか破損しています。正常な画像は保持し、再送信はしていません。",
+  "gen_archiveUnreadable": "画像アーカイブを読み取れません。リクエストは再送信していません。",
   "tools_clearFocus": "フォーカス解除",
   "tools_edgeTop": "上",
   "tools_edgeBottom": "下",
@@ -10468,6 +10475,85 @@
       "n": {}
     }
   },
+  "set_gnEstimatedDrops": "残高差分の推定",
+  "set_gnEstimatedDropsDetail": "{count} 回、最大差分 {peak}",
+  "@set_gnEstimatedDropsDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "int"
+      }
+    }
+  },
+  "set_gnEstimatedDropsMergedDetail": "{count} 回（統合 {merged} 回）、最大差分 {peak}",
+  "@set_gnEstimatedDropsMergedDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "merged": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "int"
+      }
+    }
+  },
+  "set_gnAnlasEstimatedSub": "残高変動 約 {count} 回",
+  "@set_gnAnlasEstimatedSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsPreview": "復元可能 {count} 件",
+  "@set_importRefsPreview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsLinked": "リンク済み {count} 件",
+  "@set_importRefsLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsAlreadyLinked": "既存 {count} 件",
+  "@set_importRefsAlreadyLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsMissing": "再指定が必要 {count} 件",
+  "@set_importRefsMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsSkipped": "スキップ {count} 件",
+  "@set_importRefsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsDuplicate": "重複",
+  "set_importRefsUnmanaged": "管理外のファイル",
+  "set_importRefsOutside": "指定フォルダ外",
+  "set_importRefsBroken": "リンク切れ",
+  "set_importRefsAbsent": "ファイルなし",
   "set_gnMaxSingle": "最大 1 回の消費",
   "set_gnFreeTip": "無料の条件\nV5：1 枚・28 ステップ以下・1MP 以下はバッテリーを消費し、Anlas は消費しません。バッテリーが空になると Anlas で課金されます。\nV4.5 以前：Opus の小サイズ画像は無料で、バッテリーも消費しません。\nしきい値は実際に消費する Anlas だけを見ます。",
   "set_stDesc": "画像の保存先、ギャラリーが読むフォルダー、容量と整理。",

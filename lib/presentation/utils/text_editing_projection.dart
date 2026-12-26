@@ -218,7 +218,10 @@ class EditingTextProjection {
   /// Keep the native IME buffer unchanged, including existing annotation
   /// placeholders. Reflowing it sends setEditingState to Windows, whose
   /// SetText resets the active composition even when its range is preserved.
-  EditingTextProjection retainDisplayEdit(
+  /// Returns null when the source edit does not map 1:1 to the changed display
+  /// span (for example, deleting a trailing placeholder deletes the preceding
+  /// source grapheme), so the caller refreshes both buffers safely.
+  EditingTextProjection? retainDisplayEdit(
     TextEditingValue before,
     TextEditingValue after,
     String updatedSource,
@@ -227,19 +230,32 @@ class EditingTextProjection {
     final change = _changedRange(before, after);
     final inserted = after.text.substring(change.start, change.newEnd);
     final start = toSource(change.start);
+    final mappedEnd = toSource(change.oldEnd);
+    if (updatedSource.length - source.length !=
+        inserted.length - (mappedEnd - start)) {
+      return null;
+    }
+    final end = start + inserted.length;
+    if (start < 0 || end > updatedSource.length) return null;
+    final prefixParts = _displaySlice(0, change.start).toList();
+    final suffixParts = _displaySlice(
+      change.oldEnd,
+      text.length,
+      delta: updatedSource.length - source.length,
+    ).toList();
+    if (prefixParts.any(
+          (p) => p.start < 0 || p.end < p.start || p.end > updatedSource.length,
+        ) ||
+        suffixParts.any(
+          (p) => p.start < 0 || p.end < p.start || p.end > updatedSource.length,
+        )) {
+      return null;
+    }
     return EditingTextProjection(updatedSource, [
-      ..._displaySlice(0, change.start),
+      ...prefixParts,
       if (inserted.isNotEmpty)
-        EditingProjectionPart(
-          start: start,
-          end: start + inserted.length,
-          text: inserted,
-        ),
-      ..._displaySlice(
-        change.oldEnd,
-        text.length,
-        delta: updatedSource.length - source.length,
-      ),
+        EditingProjectionPart(start: start, end: end, text: inserted),
+      ...suffixParts,
     ]);
   }
 

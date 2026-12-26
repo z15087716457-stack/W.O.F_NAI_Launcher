@@ -390,9 +390,13 @@ class _PromptFieldState extends State<_PromptField> {
   @override
   void didUpdateWidget(covariant _PromptField old) {
     super.didUpdateWidget(old);
-    // 选表情会带上常用标签：外面改了、自己又不在输入时同步。
-    if (widget.value != _text.text && !_focus.hasFocus) {
-      _text.text = widget.value;
+    // A changed preset replaces the composing text as well as the request.
+    // Ordinary keystrokes echo the controller value and preserve selection.
+    if (widget.value != _text.text && widget.value != old.value) {
+      _text.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
     }
   }
 

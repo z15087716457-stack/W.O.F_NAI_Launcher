@@ -14,6 +14,7 @@ AgentPromptSet agentPromptSetData(
   int? importedIndex,
   bool canUndoImport = false,
   int? busyIndex,
+  bool draftBusy = false,
   double? aspect,
 }) {
   List<Offset?> positions(Map source) => [
@@ -101,6 +102,7 @@ AgentPromptSet agentPromptSetData(
         : null,
     canUndoImport: canUndoImport,
     busyIndex: busyIndex,
+    draftBusy: draftBusy,
     aspect: aspect,
   );
 }

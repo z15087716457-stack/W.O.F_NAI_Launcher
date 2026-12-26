@@ -1,3 +1,7 @@
+import 'package:nai_launcher/presentation/wiring/nav_wiring.dart'
+    show navTaskData;
+import 'package:nai_launcher/l10n/app_localizations_zh.dart';
+import 'package:nai_launcher/data/models/upscale/local_upscale_models.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -76,6 +80,55 @@ void main() {
             as FakeNavGeneration;
   });
   tearDown(() => container.dispose());
+
+  test(
+    'upscale navigation reports failure, cancellation and success separately',
+    () {
+      final zh = AppLocalizationsZh();
+      final cloud =
+          container.read(cloudUpscaleTaskProvider.notifier)
+              as FakeNavCloudUpscale;
+      for (final end in [
+        const CloudUpscaleState(error: 'HTTP 500'),
+        const CloudUpscaleState(cancelled: true),
+        const CloudUpscaleState(completed: true),
+      ]) {
+        cloud.emit(const CloudUpscaleState(running: true));
+        final id = container
+            .read(navActivityProvider)
+            .tasks
+            .singleWhere((t) => !t.finished)
+            .id;
+        cloud.emit(end);
+        final task = navTaskData(
+          container
+              .read(navActivityProvider)
+              .tasks
+              .singleWhere((t) => t.id == id),
+          zh,
+        )!;
+        expect(task.finished, isTrue);
+        expect(task.error, end.error);
+        expect(task.cancelled, end.cancelled);
+      }
+      final local =
+          container.read(localUpscaleTaskProvider.notifier)
+              as FakeNavLocalUpscale;
+      local.emit(const LocalUpscaleTaskState(running: true));
+      local.emit(
+        const LocalUpscaleTaskState(error: LocalUpscaleError.outOfMemory),
+      );
+      final task = navTaskData(
+        container
+            .read(navActivityProvider)
+            .tasks
+            .singleWhere((t) => t.local != null),
+        zh,
+      )!;
+      expect(task.error, isNotEmpty);
+      expect(task.cancelled, isFalse);
+    },
+  );
 
   GeneratedImage image(
     String id, {

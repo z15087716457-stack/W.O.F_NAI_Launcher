@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/enums/precise_ref_type.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/display_thumbnail_utils.dart';
+import '../../core/utils/gallery_path_utils.dart';
 import '../../core/utils/precise_ref_library_path_helper.dart';
 import '../models/precise_ref/precise_ref_library_entry.dart';
 
@@ -20,6 +21,29 @@ class InvalidPreciseRefImageException implements Exception {
 
   @override
   String toString() => 'Unsupported or corrupt image data';
+}
+
+/// Classification result produced when inspecting or linking reference entries
+/// from a previous installation across one or more directories.
+class PreciseRefMigrationReport {
+  const PreciseRefMigrationReport({
+    this.recoverable = const {},
+    this.alreadyLinked = const [],
+    this.needsRelocation = const [],
+    this.skipped = const [],
+    this.failures = const {},
+  });
+
+  /// Entry ID -> resolved existing image path on disk.
+  final Map<String, String> recoverable;
+  final List<String> alreadyLinked;
+  final List<String> needsRelocation;
+  final List<String> skipped;
+
+  /// Entry ID -> reason code (`unmanaged_file` | `missing_file` | `duplicate`).
+  final Map<String, String> failures;
+
+  List<String> get linkedIds => recoverable.keys.toList(growable: false);
 }
 
 /// Injectable filesystem boundary used by storage recovery tests.
@@ -161,28 +185,191 @@ class PreciseRefLibraryStorageService {
     return _entriesBox!.values.toList();
   }
 
+  /// Classify managed reference originals across every discovered folder
+  /// without moving, modifying, or deleting any file on disk.
+  Future<PreciseRefMigrationReport> inspectExistingEntries(
+    Iterable<PreciseRefLibraryEntry> entries,
+    Iterable<String> sourceFolders, {
+    required String? targetFolder,
+    Map<String, String> replacements = const {},
+    bool checkExistingBox = true,
+  }) async {
+    if (checkExistingBox) {
+      await init();
+    }
+    final normalizedReplacements = <String, String>{
+      for (final entry in replacements.entries)
+        _pathKey(entry.key): p.normalize(entry.value),
+    };
+    final replacementRoots = <({String rawOld, String keyOld, String newPath})>[
+      for (final entry in replacements.entries)
+        (
+          rawOld: p.normalize(entry.key),
+          keyOld: _pathKey(entry.key),
+          newPath: p.normalize(entry.value),
+        ),
+    ]..sort((a, b) => b.keyOld.length.compareTo(a.keyOld.length));
+    String? resolveReplacementDir(String dir) {
+      final dirKey = _pathKey(dir);
+      final exact = normalizedReplacements[dirKey];
+      if (exact != null) return exact;
+      for (final mapping in replacementRoots) {
+        if (!galleryPathIsWithin(mapping.rawOld, dir)) continue;
+        final normalizedOld = normalizeGalleryFilePath(
+          mapping.rawOld,
+        ).replaceAll(RegExp(r'[\\/]+$'), '');
+        final normalizedDir = normalizeGalleryFilePath(dir);
+        final relative = normalizedDir
+            .substring(normalizedOld.length)
+            .replaceFirst(RegExp(r'^[\\/]+'), '');
+        final targetRoot = mapping.newPath.length > 1
+            ? mapping.newPath.replaceAll(RegExp(r'[\\/]+$'), '')
+            : mapping.newPath;
+        return relative.isEmpty ? targetRoot : p.join(targetRoot, relative);
+      }
+      return null;
+    }
+
+    final allowedKeys = <String>{
+      for (final folder in sourceFolders) _pathKey(folder),
+      if (targetFolder != null && targetFolder.isNotEmpty)
+        _pathKey(targetFolder),
+    };
+    final box = checkExistingBox || Hive.isBoxOpen(entriesBoxName)
+        ? _entriesBox
+        : null;
+    final seenIds = <String>{};
+    final recoverable = <String, String>{};
+    final alreadyLinked = <String>[];
+    final needsRelocation = <String>[];
+    final skipped = <String>[];
+    final failures = <String, String>{};
+
+    for (final entry in entries) {
+      if (!seenIds.add(entry.id)) {
+        skipped.add(entry.id);
+        failures.putIfAbsent(entry.id, () => 'duplicate');
+        continue;
+      }
+      final name = p.basename(entry.imagePath);
+      final entryDir = p.normalize(p.dirname(entry.imagePath));
+      final entryDirKey = _pathKey(entryDir);
+      if (!_managedImageFileName.hasMatch(name) ||
+          p.basenameWithoutExtension(name) != entry.id) {
+        skipped.add(entry.id);
+        failures[entry.id] = 'unmanaged_file';
+        continue;
+      }
+      final replacedDir = resolveReplacementDir(entryDir);
+      if (!allowedKeys.contains(entryDirKey) && replacedDir == null) {
+        skipped.add(entry.id);
+        failures[entry.id] = 'outside_known_folders';
+        continue;
+      }
+      final candidates = <String>[
+        if (replacedDir != null) p.join(replacedDir, name),
+        if (targetFolder != null &&
+            targetFolder.isNotEmpty &&
+            entryDirKey == _pathKey(targetFolder))
+          p.join(targetFolder, name),
+        p.join(entryDir, name),
+        if (targetFolder != null && targetFolder.isNotEmpty)
+          p.join(targetFolder, name),
+      ];
+      String? resolvedPath;
+      final checked = <String>{};
+      for (final candidate in candidates) {
+        final key = _pathKey(candidate);
+        if (!checked.add(key)) continue;
+        if (await _fileSystem.exists(candidate)) {
+          resolvedPath = candidate;
+          break;
+        }
+      }
+      if (box != null && box.containsKey(entry.id)) {
+        final current = box.get(entry.id);
+        final currentExists =
+            current != null &&
+            current.imagePath.isNotEmpty &&
+            await _fileSystem.exists(current.imagePath);
+        if (currentExists) {
+          alreadyLinked.add(entry.id);
+        } else {
+          // 既有条目断链时不静默覆写，显式报告需重定位以便人工确认。
+          needsRelocation.add(entry.id);
+          failures[entry.id] = resolvedPath != null
+              ? 'existing_broken_link'
+              : 'missing_file';
+        }
+        continue;
+      }
+      if (resolvedPath != null) {
+        recoverable[entry.id] = resolvedPath;
+      } else {
+        needsRelocation.add(entry.id);
+        failures[entry.id] = 'missing_file';
+      }
+    }
+
+    return PreciseRefMigrationReport(
+      recoverable: Map.unmodifiable(recoverable),
+      alreadyLinked: List.unmodifiable(alreadyLinked),
+      needsRelocation: List.unmodifiable(needsRelocation),
+      skipped: List.unmodifiable(skipped),
+      failures: Map.unmodifiable(failures),
+    );
+  }
+
+  /// Link managed originals across every discovered folder confirmed in the
+  /// migration preview, keeping existing files untouched in place.
+  Future<PreciseRefMigrationReport> linkExistingEntriesFromFolders(
+    Iterable<PreciseRefLibraryEntry> entries,
+    Iterable<String> sourceFolders,
+    String targetFolder, {
+    Map<String, String> replacements = const {},
+  }) async {
+    await init();
+    final report = await inspectExistingEntries(
+      entries,
+      sourceFolders,
+      targetFolder: targetFolder,
+      replacements: replacements,
+      checkExistingBox: true,
+    );
+    final byId = <String, PreciseRefLibraryEntry>{};
+    for (final entry in entries) {
+      byId.putIfAbsent(entry.id, () => entry);
+    }
+    final linked = <String, PreciseRefLibraryEntry>{};
+    for (final item in report.recoverable.entries) {
+      if (_entriesBox!.containsKey(item.key)) continue;
+      final entry = byId[item.key];
+      if (entry != null) {
+        linked[item.key] = entry.copyWith(imagePath: item.value);
+      }
+    }
+    if (linked.isNotEmpty) await _entriesBox!.putAll(linked);
+    return PreciseRefMigrationReport(
+      recoverable: Map.unmodifiable({
+        for (final id in linked.keys) id: report.recoverable[id]!,
+      }),
+      alreadyLinked: report.alreadyLinked,
+      needsRelocation: report.needsRelocation,
+      skipped: report.skipped,
+      failures: report.failures,
+    );
+  }
+
   /// Link managed originals under the folder confirmed in the migration preview.
-  Future<void> linkExistingEntries(
+  Future<List<String>> linkExistingEntries(
     Iterable<PreciseRefLibraryEntry> entries,
     String sourceFolder,
     String targetFolder,
   ) async {
-    await init();
-    final linked = <String, PreciseRefLibraryEntry>{};
-    for (final entry in entries) {
-      final name = p.basename(entry.imagePath);
-      if (_pathKey(p.dirname(entry.imagePath)) != _pathKey(sourceFolder) ||
-          !_managedImageFileName.hasMatch(name) ||
-          p.basenameWithoutExtension(name) != entry.id) {
-        continue;
-      }
-      final target = p.join(targetFolder, name);
-      if (await _fileSystem.exists(target)) {
-        linked[entry.id] = entry.copyWith(imagePath: target);
-      }
-    }
-    linked.removeWhere((id, _) => _entriesBox!.containsKey(id));
-    if (linked.isNotEmpty) await _entriesBox!.putAll(linked);
+    final report = await linkExistingEntriesFromFolders(entries, [
+      sourceFolder,
+    ], targetFolder);
+    return report.linkedIds;
   }
 
   /// 从图片字节导入新条目。

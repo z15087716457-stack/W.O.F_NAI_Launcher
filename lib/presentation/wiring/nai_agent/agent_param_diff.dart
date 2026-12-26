@@ -29,11 +29,14 @@ const agentParamKeys = [
 List<AgentParamChange> agentParamChanges(
   List<dynamic> applied,
   Map<String, dynamic> before,
-  Map<String, dynamic> after,
-) {
+  Map<String, dynamic> after, {
+  Map<String, dynamic> beforeDocuments = const {},
+  Map<String, dynamic> afterDocuments = const {},
+}) {
   final keys = {
     for (final k in applied) k.toString(),
     if (applied.contains('seed_lock')) 'seed',
+    if (applied.contains('quality_toggle')) 'quality_preset',
   };
   if (!keys.any(agentParamKeys.contains)) return const [];
   final model = (after['model'] ?? before['model']) as String? ?? '';
@@ -142,15 +145,69 @@ List<AgentParamChange> agentParamChanges(
       spec.smea) {
     add(AgentParam.smea, smeaValue(smea(before)), smeaValue(smea(after)));
   }
-  if (changed('quality_preset')) {
-    add(
-      AgentParam.qualityPreset,
-      quality(before['quality_preset']),
-      quality(after['quality_preset']),
-    );
+  bool isCustomQuality(Map<String, dynamic> docs) {
+    final preset = docs['quality_preset'];
+    return preset is Map && preset['mode'] == 'custom';
   }
-  if (changed('uc_preset') && spec.customNegativePrompt) {
-    add(AgentParam.ucPreset, uc(before['uc_preset']), uc(after['uc_preset']));
+
+  String? customPresetId(Map<String, dynamic> docs, String key) {
+    final preset = docs[key];
+    if (preset is! Map) return null;
+    if (key == 'quality_preset' && preset['mode'] != 'custom') return null;
+    final selected = preset['selected'];
+    if (selected is! Map) return null;
+    final id = selected['id'];
+    return id is String && id.isNotEmpty ? id : null;
+  }
+
+  AgentParamValue customLabel(String? id, {required bool qualify}) =>
+      qualify && id != null && id.isNotEmpty
+      ? AgentParamValue.text('Custom ($id)')
+      : const AgentParamValue.text('Custom');
+
+  if (keys.contains('quality_preset')) {
+    final beforeCustom = isCustomQuality(beforeDocuments);
+    final afterCustom = isCustomQuality(afterDocuments);
+    final beforeId = customPresetId(beforeDocuments, 'quality_preset');
+    final afterId = customPresetId(afterDocuments, 'quality_preset');
+    if (beforeCustom != afterCustom ||
+        (beforeCustom && beforeId != afterId) ||
+        (!beforeCustom &&
+            !afterCustom &&
+            before['quality_preset'] != after['quality_preset'])) {
+      final qualify = beforeCustom && afterCustom && beforeId != afterId;
+      add(
+        AgentParam.qualityPreset,
+        beforeCustom
+            ? customLabel(beforeId, qualify: qualify)
+            : quality(before['quality_preset']),
+        afterCustom
+            ? customLabel(afterId, qualify: qualify)
+            : quality(after['quality_preset']),
+      );
+    }
+  }
+  if (keys.contains('uc_preset') && spec.customNegativePrompt) {
+    final beforeId = customPresetId(beforeDocuments, 'uc_preset');
+    final afterId = customPresetId(afterDocuments, 'uc_preset');
+    final beforeCustom = beforeId != null;
+    final afterCustom = afterId != null;
+    if (beforeCustom != afterCustom ||
+        (beforeCustom && beforeId != afterId) ||
+        (!beforeCustom &&
+            !afterCustom &&
+            before['uc_preset'] != after['uc_preset'])) {
+      final qualify = beforeCustom && afterCustom && beforeId != afterId;
+      add(
+        AgentParam.ucPreset,
+        beforeCustom
+            ? customLabel(beforeId, qualify: qualify)
+            : uc(before['uc_preset']),
+        afterCustom
+            ? customLabel(afterId, qualify: qualify)
+            : uc(after['uc_preset']),
+      );
+    }
   }
   if (changed('transparent_background') && spec.transparency) {
     add(

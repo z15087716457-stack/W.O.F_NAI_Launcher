@@ -222,6 +222,13 @@ abstract final class GalleryStackIndex {
     }
     final batch = tx.batch();
     for (final row in previous) {
+      final oldStack = (row['manual'] ?? row['recipe']) as String?;
+      if (oldStack != null && oldStack.isNotEmpty && oldStack != assign) {
+        batch.rawDelete(
+          'DELETE FROM gallery_stack_covers WHERE stack=? AND image_id=?',
+          [oldStack, row['image_id']],
+        );
+      }
       batch.rawUpdate(
         'UPDATE gallery_stack_index SET manual=? WHERE image_id=?',
         [assign, row['image_id']],
@@ -244,28 +251,32 @@ abstract final class GalleryStackIndex {
     return (targets: bound, members: previous, group: group, cover: oldCover);
   });
 
-  static Future<void> undo(Database db, StackUndo undo) => db.transaction((
-    tx,
-  ) async {
-    await _membersById(tx, undo.targets);
-    final batch = tx.batch();
-    for (final row in undo.members) {
-      batch.rawUpdate(
-        'UPDATE gallery_stack_index SET manual=? WHERE image_id=?',
-        [row['manual'], row['image_id']],
-      );
-    }
-    if (undo.group != null) {
-      batch.rawDelete('DELETE FROM gallery_stack_covers WHERE stack=?', [
-        undo.group,
-      ]);
-      if (undo.cover != null) {
-        batch.rawInsert(
-          'INSERT INTO gallery_stack_covers SELECT ?,id FROM gallery_images WHERE id=?',
-          [undo.group, undo.cover],
-        );
-      }
-    }
-    await batch.commit(noResult: true);
-  });
+  static Future<void> undo(Database db, StackUndo undo) =>
+      db.transaction((tx) async {
+        await _membersById(tx, undo.targets);
+        final batch = tx.batch();
+        for (final row in undo.members) {
+          batch.rawUpdate(
+            'UPDATE gallery_stack_index SET manual=? WHERE image_id=?',
+            [row['manual'], row['image_id']],
+          );
+        }
+        if (undo.group != null) {
+          batch.rawDelete('DELETE FROM gallery_stack_covers WHERE stack=?', [
+            undo.group,
+          ]);
+          if (undo.cover != null) {
+            batch.rawInsert(
+              '''INSERT INTO gallery_stack_covers
+          SELECT ?, i.id
+          FROM gallery_images i
+          JOIN gallery_stack_index s ON s.image_id = i.id
+          WHERE i.id = ? AND i.is_deleted = 0
+            AND COALESCE(s.manual, s.recipe) = ?''',
+              [undo.group, undo.cover, undo.group],
+            );
+          }
+        }
+        await batch.commit(noResult: true);
+      });
 }

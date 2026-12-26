@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
@@ -10,13 +9,11 @@ import '../../../../../core/enums/precise_ref_type.dart';
 import '../../../../../core/utils/file_explorer_utils.dart';
 import '../../../../../core/utils/localization_extension.dart';
 import '../../../../../core/utils/vibe_file_parser.dart';
-import '../../../../../data/repositories/gallery_folder_repository.dart';
 import '../../../../../data/services/image_metadata_service.dart';
 import '../../../../providers/generation/preview_selection_provider.dart';
 import '../../../../providers/canvas_settings_provider.dart';
 import '../../../../providers/history_click_behavior_provider.dart';
 import '../../../../providers/image_generation_provider.dart';
-import '../../../../providers/local_gallery_provider.dart';
 import '../../../../services/image_workflow_launcher.dart';
 import '../../../../widgets/common/app_toast.dart';
 import '../../../../widgets/common/themed_confirm_dialog.dart';
@@ -104,6 +101,7 @@ class GeneratedImageActions {
       final vibes = await VibeFileParser.parseFile(
         previewImageFileName(image),
         image.bytes,
+        preferredModel: currentState.model,
       );
 
       if (!context.mounted) return;
@@ -154,59 +152,24 @@ class GeneratedImageActions {
     }
   }
 
-  /// 回读状态层中同 id 且已带 filePath 的最新图像对象；没有则返回原对象。
-  /// 构建期捕获的 image 可能早于自动保存的 filePath 回写，点击时应以状态为准。
-  GeneratedImage freshImageWithPath(GeneratedImage image) {
-    final s = ref.read(imageGenerationNotifierProvider);
-    for (final list in [s.currentImages, s.history, s.displayImages]) {
-      for (final candidate in list) {
-        if (candidate.id == image.id &&
-            candidate.filePath != null &&
-            candidate.filePath!.isNotEmpty) {
-          return candidate;
-        }
-      }
-    }
-    return image;
-  }
-
   /// 在文件资源管理器中定位图像。已保存的图直接定位原文件，未保存时先保存再定位。
   Future<void> openImageInExplorer(
     BuildContext context,
     GeneratedImage image,
   ) async {
     try {
-      final existingPath = freshImageWithPath(image).filePath;
-      if (existingPath != null &&
-          existingPath.isNotEmpty &&
-          await File(existingPath).exists()) {
-        await FileExplorerUtils.revealFile(existingPath);
-        return;
-      }
-
-      final saveDirPath = await GalleryFolderRepository.instance.getRootPath();
-      if (saveDirPath == null) return;
-
-      final filePath = await GenerationSaveService.saveToDirectory(
+      final filePath = await GenerationSaveService.saveImageFromDetail(
+        context,
+        ref,
         GeneratedImageDetailData(
           id: image.id,
-          imageBytes: image.bytes,
+          imageBytes: image.bytesForSave,
           metadata: image.metadata,
         ),
-        rootPath: saveDirPath,
+        knownPath: image.filePath,
       );
-      if (!context.mounted) return;
-
-      // 回写保存路径，后续「打开文件夹」「保存图像」直接复用原文件
-      ref
-          .read(imageGenerationNotifierProvider.notifier)
-          .updateImageFilePath(image.id, filePath);
-
-      ref.read(localGalleryNotifierProvider.notifier).refresh();
-      await FileExplorerUtils.revealFile(filePath);
-
-      if (context.mounted) {
-        AppToast.success(context, context.l10n.image_imageSaved(saveDirPath));
+      if (filePath != null && context.mounted) {
+        await FileExplorerUtils.revealFile(filePath);
       }
     } catch (e) {
       if (context.mounted) {

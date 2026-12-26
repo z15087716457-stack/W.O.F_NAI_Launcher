@@ -250,6 +250,10 @@ class _ResourceGalleryViewerState extends State<ResourceGalleryViewer> {
   }
 
   Future<void> _action(String key, ViewerAction action) async {
+    if (widget.controller.galleryTrash &&
+        !readOnlyGalleryActions.contains(action)) {
+      return;
+    }
     if (action == ViewerAction.copyPath) {
       await Clipboard.setData(ClipboardData(text: key));
     } else if (action == ViewerAction.copyAllPrompts) {
@@ -305,9 +309,11 @@ class _ResourceGalleryViewerState extends State<ResourceGalleryViewer> {
           path: key,
           loading: _backend.metadataLoading,
         ),
-        actions: ViewerAction.values
-            .where((action) => action != ViewerAction.save)
-            .toSet(),
+        actions: widget.controller.galleryTrash
+            ? readOnlyGalleryActions
+            : ViewerAction.values
+                  .where((action) => action != ViewerAction.save)
+                  .toSet(),
         infoOpen: _infoOpen,
         highlight: _highlight,
         kritaConnected: _kritaConnected,
@@ -387,6 +393,7 @@ class _ResourceGalleryViewerState extends State<ResourceGalleryViewer> {
         onToggleTranslation: (key, part) => unawaited(_translate(key, part)),
         onSaveVibe: (key, index) => unawaited(
           widget.controller.runViewer(() async {
+            if (widget.controller.galleryTrash) return;
             await _request('saveVibe', {'id': key, 'index': index});
           }),
         ),

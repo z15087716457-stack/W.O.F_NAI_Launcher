@@ -102,4 +102,33 @@ void main() {
       expect(controller.value.composing, TextRange.empty);
     },
   );
+
+  test(
+    'A06 (#86): DraftHistory preserves transactionId and caret metadata and never merges across transactions',
+    () {
+      final history = DraftHistory('start', initialCaret: 5);
+      addTearDown(history.dispose);
+      history.record('start a', merge: true, caret: 7);
+      history.record('start ab', merge: true, caret: 8);
+      history.record('start ab\uE000', transactionId: 'tx-1', caret: 9);
+      history.record('start ab\uE000x', merge: true, caret: 10);
+
+      expect(history.currentTransactionId, isNull);
+      expect(history.currentCaret, 10);
+
+      expect(history.undo(), 'start ab\uE000');
+      expect(history.currentTransactionId, 'tx-1');
+      expect(history.currentCaret, 9);
+      expect(history.nextRedoTransactionId, isNull);
+
+      expect(history.undo(), 'start ab');
+      expect(history.currentTransactionId, isNull);
+      expect(history.currentCaret, 8);
+      expect(history.nextRedoTransactionId, 'tx-1');
+
+      expect(history.redo(), 'start ab\uE000');
+      expect(history.currentTransactionId, 'tx-1');
+      expect(history.currentCaret, 9);
+    },
+  );
 }

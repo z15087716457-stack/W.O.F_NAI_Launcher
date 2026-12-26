@@ -42,6 +42,7 @@ import 'core/utils/fatal_diagnostics.dart';
 import 'core/utils/app_logger.dart';
 import 'core/utils/hive_startup_box_opener.dart';
 import 'core/utils/hive_storage_helper.dart';
+import 'core/utils/image_share_sanitizer.dart';
 import 'core/utils/app_support_directory.dart';
 import 'core/utils/app_bundle_paths.dart';
 import 'core/utils/desktop_platform.dart';
@@ -59,7 +60,7 @@ import 'data/repositories/gallery_folder_repository.dart';
 import 'data/repositories/gallery_category_repository.dart';
 import 'core/cache/gallery_cache_manager.dart';
 
-import 'data/services/gallery/gallery_delete_pool_store.dart';
+import 'data/services/gallery/gallery_trash_service.dart';
 import 'data/services/gallery/index.dart';
 import 'data/services/image_metadata_service.dart';
 import 'data/services/metadata/isolate_metadata_service.dart';
@@ -176,6 +177,10 @@ class WindowStateObserver extends WidgetsBindingObserver {
     // 仅桌面端保存窗口状态
     if (!isSupportedDesktop || DesktopAppShutdownService.isShuttingDown) {
       return;
+    }
+
+    if (state == AppLifecycleState.detached) {
+      await DesktopAppShutdownService.flushEditorState();
     }
 
     // 应用暂停或即将退出时保存窗口状态
@@ -493,13 +498,17 @@ Future<void> _initializeMainServices() async {
   await _runNonFatalStartupStep('Gallery archive relocation', () async {
     await GalleryCategoryRepository.instance.recognizeMovedArchive();
   });
-  // 启动清理删除池：上次会话软删的文件逐条物理删除。
+  // 启动清理删除池：仅清理当前活跃图库来源内、未变动且符合图库原图规则的待删文件。
   // Recognize files moved to a new archive before draining pending deletes.
   final deletePoolCleanup = _runNonFatalStartupStep(
     'Delete pool cleanup',
     () async {
-      final deletedCount = await const GalleryDeletePoolStore()
-          .cleanupPendingFiles();
+      if (!Hive.isBoxOpen(StorageKeys.settingsBox)) {
+        AppLogger.w('跳过删除池启动清理：设置库尚未打开，无法核对活跃图库来源', 'Main');
+        return;
+      }
+      final deletedCount =
+          await GalleryTrashService.cleanupPendingFilesForActiveSources();
       if (deletedCount > 0) {
         AppLogger.i('删除池清理完成: 删除了 $deletedCount 个文件', 'Main');
       }
@@ -883,6 +892,12 @@ Future<void> _bootstrapPreparedApplication(bool startInTray) async {
   });
 
   // 清理过期临时文件（不阻塞启动）
+  _runDeferredStartupStep('Stale drag copies', servicesReady, () async {
+    // Give active drop targets and other windows time to read recent files.
+    await ImageShareSanitizer.cleanupStaleShareTempFiles(
+      olderThan: const Duration(days: 1),
+    );
+  });
   _runDeferredStartupStep('Temporary image cleanup', servicesReady, () async {
     try {
       await TempImageService().cleanupOldTempFiles();

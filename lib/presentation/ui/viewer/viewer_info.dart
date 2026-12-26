@@ -85,7 +85,7 @@ class _Header extends StatelessWidget {
     final data = scope.data;
     final ctrl = scope.controller;
     final item = data.current;
-    final gallery = data.mode == ViewerMode.gallery && !data.libraryReadOnly;
+    final gallery = data.mode == ViewerMode.gallery;
     final chrome = WindowChromeScope.activeOf(context);
     return WindowHeader(
       enabled: !drawer,
@@ -110,17 +110,18 @@ class _Header extends StatelessWidget {
               ),
             ),
             if (gallery && item != null) ...[
-              Builder(
-                builder: (bctx) => UiIconBox(
-                  key: const Key('viewer-info-favorite'),
-                  glyph: UiGlyphs.heartLib,
-                  glyphSize: 16,
-                  filled: item.favorite,
-                  color: item.favorite ? c.fav : null,
-                  tooltip: l10n.imageViewer_favorite,
-                  onTap: () => ctrl.openCollections(_below(bctx, context)),
+              if (!data.libraryReadOnly)
+                Builder(
+                  builder: (bctx) => UiIconBox(
+                    key: const Key('viewer-info-favorite'),
+                    glyph: UiGlyphs.heartLib,
+                    glyphSize: 16,
+                    filled: item.favorite,
+                    color: item.favorite ? c.fav : null,
+                    tooltip: l10n.imageViewer_favorite,
+                    onTap: () => ctrl.openCollections(_below(bctx, context)),
+                  ),
                 ),
-              ),
               if (data.actions.contains(ViewerAction.showInFolder))
                 UiIconBox(
                   key: const Key('viewer-info-folder'),
@@ -132,15 +133,16 @@ class _Header extends StatelessWidget {
                     ViewerAction.showInFolder,
                   ),
                 ),
-              UiIconBox(
-                key: const Key('viewer-info-delete'),
-                glyph: ViewerGlyphs.trash,
-                glyphSize: 16,
-                tooltip: l10n.imageViewer_deleteKey(
-                  _keyText(data, ViewerCommand.delete),
+              if (!data.libraryReadOnly)
+                UiIconBox(
+                  key: const Key('viewer-info-delete'),
+                  glyph: ViewerGlyphs.trash,
+                  glyphSize: 16,
+                  tooltip: l10n.imageViewer_deleteKey(
+                    _keyText(data, ViewerCommand.delete),
+                  ),
+                  onTap: ctrl.requestDelete,
                 ),
-                onTap: ctrl.requestDelete,
-              ),
             ],
             if (item != null)
               Builder(
@@ -593,7 +595,12 @@ class _BodyState extends State<_Body> {
               ],
             ),
             for (final (i, v) in d.vibes.indexed)
-              _VibeRow(vibe: v, onSave: () => a.onSaveVibe(key, i)),
+              _VibeRow(
+                vibe: v,
+                onSave: data.libraryReadOnly
+                    ? null
+                    : () => a.onSaveVibe(key, i),
+              ),
           ],
         ),
       );
@@ -976,7 +983,7 @@ class _NoMeta extends StatelessWidget {
 class _VibeRow extends StatelessWidget {
   const _VibeRow({required this.vibe, required this.onSave});
   final ViewerVibe vibe;
-  final VoidCallback onSave;
+  final VoidCallback? onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -1028,11 +1035,12 @@ class _VibeRow extends StatelessWidget {
               ],
             ),
           ),
-          UiBtn(
-            size: UiBtnSize.small,
-            onTap: onSave,
-            children: [Text(l10n.imageViewer_saveVibe)],
-          ),
+          if (onSave != null)
+            UiBtn(
+              size: UiBtnSize.small,
+              onTap: onSave,
+              children: [Text(l10n.imageViewer_saveVibe)],
+            ),
         ],
       ),
     );
@@ -1053,6 +1061,7 @@ class _Footer extends StatelessWidget {
     if (item == null) return const SizedBox.shrink();
     final key = item.key;
     final gen = data.mode == ViewerMode.generation;
+    if (!gen && data.libraryReadOnly) return const SizedBox.shrink();
     final has = data.actions.contains;
     final status = data.detail?.key == key
         ? data.detail!.status
@@ -1079,9 +1088,16 @@ class _Footer extends StatelessWidget {
       primary = ViewerReuseButton(
         key: const Key('viewer-primary'),
         label: l10n.imageViewer_reuse,
-        unavailable: status == ViewerMetaStatus.none ? l10n.imageViewer_reuseNoMeta : null,
-        shortcut: (data.keys[ViewerCommand.reuse] ?? ViewerKeys.defaults[ViewerCommand.reuse]!).firstOrNull,
-        onPressed: has(ViewerAction.reuse) && meta ? () => run(ViewerAction.reuse) : null,
+        unavailable: status == ViewerMetaStatus.none
+            ? l10n.imageViewer_reuseNoMeta
+            : null,
+        shortcut:
+            (data.keys[ViewerCommand.reuse] ??
+                    ViewerKeys.defaults[ViewerCommand.reuse]!)
+                .firstOrNull,
+        onPressed: has(ViewerAction.reuse) && meta
+            ? () => run(ViewerAction.reuse)
+            : null,
       );
     }
 

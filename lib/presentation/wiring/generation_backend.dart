@@ -21,8 +21,11 @@ import '../providers/generation/local_upscale_provider.dart';
 import '../providers/image_generation_provider.dart';
 import '../providers/krita/bridge_draft_snapshot.dart';
 import '../providers/krita/krita_bridge_notifier.dart';
+import '../providers/pill_roll_coordinator.dart';
 import '../providers/pill_workspace_provider.dart';
+import '../providers/prompt_block_library_provider.dart';
 import '../ui/gen/gen_contract.dart';
+import '../../core/utils/pill_document_editor.dart';
 
 part 'creator_sequence.dart';
 
@@ -99,7 +102,7 @@ class GenerationBackend {
     );
   }
   final Ref ref;
-  Future<void> _queue = Future<void>.value();
+  Future<void>? _queue;
   bool _writing = false;
   bool _launching = false;
   _CreatorSession? _series;
@@ -123,15 +126,54 @@ class GenerationBackend {
       (ref.exists(localUpscaleTaskProvider) &&
           ref.read(localUpscaleTaskProvider).running);
 
+  /// Reserve the shared submit gate while a cloud cost dialog or draft
+  /// backup is outstanding, including submissions from other workspace routes.
+  Future<void> submitUpscale({
+    required bool Function() valid,
+    required Future<bool> Function() confirm,
+    required void Function() start,
+  }) async {
+    if (_disposed ||
+        _launching ||
+        _series != null ||
+        busy ||
+        _styleBusy ||
+        !valid()) {
+      return;
+    }
+    final endpoint = ref.read(naiApiEndpointServiceProvider).current;
+    _launching = true;
+    try {
+      final write = captureDraft(
+        alive: () =>
+            valid() &&
+            endpoint == ref.read(naiApiEndpointServiceProvider).current,
+      );
+      if (!await confirm() || _disposed || !valid() || _styleBusy) return;
+      await write(start);
+    } finally {
+      _launching = false;
+    }
+  }
+
   Future<void> mutate(
     void Function() write, {
     bool Function()? alive,
     bool nextRequest = false,
   }) {
-    final operation = _queue.then(
+    final operation = (_queue ?? Future<void>.value()).then(
       (_) => captureDraft(alive: alive, nextRequest: nextRequest)(write),
     );
-    _queue = operation.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    final tail = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    _queue = tail;
+    unawaited(
+      tail.then((_) {
+        if (identical(_queue, tail)) _queue = null;
+      }),
+    );
     return operation;
   }
 
@@ -188,6 +230,91 @@ class GenerationBackend {
     return () => !_disposed && revision == _accountRevision;
   }
 
+  /// Drains queued draft edits and pushes all active or persisted pill lane
+  /// projections synchronously into generation/character state so backup,
+  /// quote and outbound request observe the same latest snapshot.
+  void _syncPendingPills() {
+    if (_disposed) return;
+
+    final coordinator = ref.read(pillRollCoordinatorProvider);
+    final params = ref.read(generationParamsNotifierProvider);
+    final characters = ref.read(characterPromptNotifierProvider).characters;
+
+    String? projectionFor(String scope) {
+      final provider = pillWorkspaceProvider(scope);
+      if (ref.exists(provider)) {
+        if (ref.read(provider.notifier).hasUnresolvedLibraryBlocks) {
+          return null;
+        }
+        return ref.read(provider).projection;
+      }
+      final stored = ref.read(pillWorkspaceStorageProvider).tryLoadSync(scope);
+      if (stored == null) return null;
+      final library = stored.instances.isEmpty
+          ? null
+          : ref.read(promptBlockLibraryNotifierProvider).valueOrNull;
+      if (stored.instances.values.any(
+            (instance) =>
+                instance.enabled &&
+                !instance.temporary &&
+                instance.translation == null &&
+                !(instance.settings.hasRoll && instance.currentRoll != null),
+          ) &&
+          library == null) {
+        return null;
+      }
+      return PillDocumentEditor.project(stored, (instance) {
+        if (instance.temporary) return instance.tempProjection;
+        if (instance.translation case final translation?) {
+          return translation.source;
+        }
+        if (instance.settings.hasRoll) return instance.currentRoll;
+        final block = library?.blockById(instance.blockId);
+        return instance.useNegativeContent
+            ? block?.negativeContent
+            : block?.content;
+      });
+    }
+
+    final mainProjection = projectionFor(PillScopes.main);
+    if (mainProjection != null && mainProjection != params.prompt) {
+      coordinator.syncLaneProjection(
+        PillScopes.main,
+        mainProjection,
+        immediate: true,
+      );
+    }
+    final negativeProjection = projectionFor(PillScopes.negative);
+    if (negativeProjection != null &&
+        negativeProjection != params.negativePrompt) {
+      coordinator.syncLaneProjection(
+        PillScopes.negative,
+        negativeProjection,
+        immediate: true,
+      );
+    }
+    for (final character in characters) {
+      final posScope = PillScopes.charPos(character.id);
+      final posProjection = projectionFor(posScope);
+      if (posProjection != null && posProjection != character.prompt) {
+        coordinator.syncLaneProjection(
+          posScope,
+          posProjection,
+          immediate: true,
+        );
+      }
+      final negScope = PillScopes.charNeg(character.id);
+      final negProjection = projectionFor(negScope);
+      if (negProjection != null && negProjection != character.negativePrompt) {
+        coordinator.syncLaneProjection(
+          negScope,
+          negProjection,
+          immediate: true,
+        );
+      }
+    }
+  }
+
   Future<void> generate({
     required Future<bool> Function(int cost) confirm,
     bool Function()? alive,
@@ -203,10 +330,25 @@ class GenerationBackend {
     }
     _launching = true;
     try {
+      while (_queue != null) {
+        await _queue!;
+        if (_disposed || alive?.call() == false) return;
+      }
+      _syncPendingPills();
+      if (_disposed ||
+          _series != null ||
+          _styleBusy ||
+          ref.read(generationEncodingReferencesProvider).isNotEmpty ||
+          busy ||
+          alive?.call() == false) {
+        return;
+      }
       final request = ref.read(generationRequestParamsProvider);
       if (request.prompt.trim().isEmpty) return;
       final version = ref.read(bridgeDraftVersionProvider);
       final workflow = ref.read(imageWorkflowControllerProvider);
+      final tools = ref.read(imageWorkflowControllerProvider.notifier);
+      final enhanceToken = tools.captureTemporaryEnhanceToken();
       final auth = ref.read(authNotifierProvider);
       final requested = ref.read(imagesPerRequestProvider);
       final count = AnlasCalculator.batchSizeFor(request, requested);
@@ -217,11 +359,13 @@ class GenerationBackend {
         count,
       );
       final cost = quote();
+      final endpoint = ref.read(naiApiEndpointServiceProvider).current;
       final intent = _intentRevision;
       final encodingRevision = _encodingRevision;
       bool validState() =>
           !_disposed &&
           alive?.call() != false &&
+          endpoint == ref.read(naiApiEndpointServiceProvider).current &&
           encodingRevision == _encodingRevision &&
           ref.read(generationEncodingReferencesProvider).isEmpty &&
           intent == _intentRevision &&
@@ -241,10 +385,17 @@ class GenerationBackend {
       }
       await ref.read(generationPlatformProvider).backupDraft(_snapshot());
       if (!validState()) return;
+      // Admission has frozen both pixels and tool settings. Only detach
+      // the canvas session that supplied this request, never a later tool.
+      if (enhanceToken != null) tools.releaseTemporaryEnhance(enhanceToken);
       onStarted?.call();
       await ref
           .read(imageGenerationNotifierProvider.notifier)
-          .generate(request, imagesPerRequestOverride: count);
+          .generate(
+            request,
+            imagesPerRequestOverride: count,
+            workflowOverride: workflow,
+          );
     } finally {
       _launching = false;
     }
@@ -282,12 +433,14 @@ class GenerationBackend {
       request.count,
     );
     final quoted = cost();
+    final endpoint = ref.read(naiApiEndpointServiceProvider).current;
     bool validState() =>
         !_disposed &&
         alive?.call() != false &&
         !busy &&
         !_styleBusy &&
         account == _accountRevision &&
+        endpoint == ref.read(naiApiEndpointServiceProvider).current &&
         intent == _intentRevision &&
         encoding == _encodingRevision &&
         params == ref.read(generationParamsNotifierProvider) &&

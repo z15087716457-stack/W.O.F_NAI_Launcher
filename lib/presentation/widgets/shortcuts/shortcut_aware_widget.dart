@@ -40,15 +40,29 @@ class ShortcutAwareWidget extends ConsumerStatefulWidget {
 
 class _ShortcutAwareWidgetState extends ConsumerState<ShortcutAwareWidget> {
   late FocusNode _focusNode;
+  late final _EditorAwareShortcutManager _shortcutManager;
+  late final Map<Type, Action<Intent>> _actionsMap;
 
   @override
   void initState() {
     super.initState();
     _focusNode = widget.focusNode ?? FocusNode();
+    _shortcutManager = _EditorAwareShortcutManager();
+    _actionsMap = <Type, Action<Intent>>{
+      _ShortcutIntent: CallbackAction<_ShortcutIntent>(
+        onInvoke: (intent) {
+          // Nested Actions share this intent type. Dispatch to the callback
+          // that created the binding, rather than swallowing ancestor actions.
+          intent.callback();
+          return null;
+        },
+      ),
+    };
   }
 
   @override
   void dispose() {
+    _shortcutManager.dispose();
     if (widget.focusNode == null) {
       _focusNode.dispose();
     }
@@ -59,22 +73,35 @@ class _ShortcutAwareWidgetState extends ConsumerState<ShortcutAwareWidget> {
   Widget build(BuildContext context) {
     // 从 Provider 读取用户配置
     final config = ref.watch(shortcutConfigNotifierProvider);
+    final shortcutsMap = config.when(
+      data: _shortcutsFromConfig,
+      loading: _defaultShortcuts,
+      error: (_, __) => _defaultShortcuts(),
+    );
+    // Keep a single constant widget spine and swap the shortcut delegate in
+    // place so toggling or rebinding shortcuts never unmounts child subtrees
+    // or replaces text undo routers.
+    _shortcutManager.updateShortcuts(shortcutsMap);
 
-    return config.when(
-      data: (config) => _buildWithConfig(context, config),
-      loading: () => _buildWithDefaultShortcuts(),
-      error: (_, __) => _buildWithDefaultShortcuts(),
+    return Shortcuts.manager(
+      manager: _shortcutManager,
+      child: Actions(
+        actions: _actionsMap,
+        child: Focus(
+          autofocus: widget.autofocus,
+          skipTraversal: true, // 不参与焦点遍历，只作为快捷键的锚点
+          child: widget.child,
+        ),
+      ),
     );
   }
 
-  /// 使用用户配置构建
-  Widget _buildWithConfig(BuildContext context, ShortcutConfig config) {
-    // 如果禁用快捷键，使用 FocusScope 包裹子组件以确保焦点管理一致
+  /// 使用用户配置构建快捷键映射
+  Map<LogicalKeySet, Intent> _shortcutsFromConfig(ShortcutConfig config) {
     if (!config.enableShortcuts) {
-      return FocusScope(autofocus: widget.autofocus, child: widget.child);
+      return const {};
     }
 
-    // 构建快捷键映射（使用 Shortcuts widget 的 Map 格式）
     final shortcutsMap = <LogicalKeySet, Intent>{};
 
     for (final entry in widget.shortcuts.entries) {
@@ -122,61 +149,11 @@ class _ShortcutAwareWidgetState extends ConsumerState<ShortcutAwareWidget> {
       shortcutsMap[LogicalKeySet.fromSet(keys)] = intent;
     }
 
-    // 如果没有快捷键，直接返回子组件
-    if (shortcutsMap.isEmpty) {
-      return widget.child;
-    }
-
-    // 构建 Actions Map - 只需要注册一次 _ShortcutIntent 的处理
-    final actionsMap = <Type, Action<Intent>>{
-      _ShortcutIntent: CallbackAction<_ShortcutIntent>(
-        onInvoke: (intent) {
-          // Nested Actions share this intent type. Dispatch to the callback
-          // that created the binding, rather than swallowing ancestor actions.
-          intent.callback();
-          return null;
-        },
-      ),
-    };
-
-    // 使用 Shortcuts + Actions + Focus 确保快捷键在整个子树中都能工作
-    // 即使子组件（如 TextField）获得焦点，快捷键也能正常触发
-    // 收集所有生效的快捷键字符串作为 key 的一部分
-    final activeShortcuts = <String>[];
-    for (final entry in widget.shortcuts.entries) {
-      final binding = config.bindings[entry.key];
-      if (binding != null && binding.enabled) {
-        final shortcut = binding.effectiveShortcut;
-        if (shortcut != null && shortcut.isNotEmpty) {
-          activeShortcuts.add('${entry.key}:$shortcut');
-        }
-      }
-    }
-    activeShortcuts.sort(); // 确保顺序一致
-    final configKey = activeShortcuts.join('|');
-
-    // 关键修复：使用 Shortcuts.manager 并创建新的 ShortcutManager 实例
-    // 因为 Flutter 的 Shortcuts widget 内部会缓存 shortcuts，即使 key 变化也可能不更新
-    // 通过显式创建新的 ShortcutManager，确保快捷键映射总是被正确更新
-    final shortcutManager = ShortcutManager(shortcuts: shortcutsMap);
-
-    return Shortcuts.manager(
-      key: ValueKey('shortcuts_${config.enableShortcuts}_$configKey'),
-      manager: shortcutManager,
-      child: Actions(
-        key: ValueKey('actions_${config.enableShortcuts}_$configKey'),
-        actions: actionsMap,
-        child: Focus(
-          autofocus: widget.autofocus,
-          skipTraversal: true, // 不参与焦点遍历，只作为快捷键的锚点
-          child: widget.child,
-        ),
-      ),
-    );
+    return shortcutsMap;
   }
 
   /// 使用默认快捷键构建（加载中或出错时）
-  Widget _buildWithDefaultShortcuts() {
+  Map<LogicalKeySet, Intent> _defaultShortcuts() {
     final shortcutsMap = <LogicalKeySet, Intent>{};
 
     for (final entry in widget.shortcuts.entries) {
@@ -222,41 +199,7 @@ class _ShortcutAwareWidgetState extends ConsumerState<ShortcutAwareWidget> {
       shortcutsMap[LogicalKeySet.fromSet(keys)] = intent;
     }
 
-    // 如果没有快捷键，直接返回子组件
-    if (shortcutsMap.isEmpty) {
-      return widget.child;
-    }
-
-    // 构建 Actions Map - 只需要注册一次 _ShortcutIntent 的处理
-    final actionsMap = <Type, Action<Intent>>{
-      _ShortcutIntent: CallbackAction<_ShortcutIntent>(
-        onInvoke: (intent) {
-          intent.callback();
-          return null;
-        },
-      ),
-    };
-
-    // 使用 Shortcuts + Actions + Focus 确保快捷键在整个子树中都能工作
-    // 使用 ValueKey 基于默认快捷键哈希值
-    final defaultHash = Object.hash('default', shortcutsMap.hashCode);
-
-    // 关键修复：使用 Shortcuts.manager 并创建新的 ShortcutManager 实例
-    final shortcutManager = ShortcutManager(shortcuts: shortcutsMap);
-
-    return Shortcuts.manager(
-      key: ValueKey('shortcuts_default_$defaultHash'),
-      manager: shortcutManager,
-      child: Actions(
-        key: ValueKey('actions_default_$defaultHash'),
-        actions: actionsMap,
-        child: Focus(
-          autofocus: widget.autofocus,
-          skipTraversal: true,
-          child: widget.child,
-        ),
-      ),
-    );
+    return shortcutsMap;
   }
 
   LogicalKeyboardKey? _getLogicalKey(ShortcutKey key) {
@@ -410,6 +353,51 @@ class _ShortcutAwareWidgetState extends ConsumerState<ShortcutAwareWidget> {
       case ShortcutKey.backquote:
         return LogicalKeyboardKey.backquote;
     }
+  }
+}
+
+/// 尊重活动输入法组合状态的 ShortcutManager：
+/// 当当前焦点处于 EditableText 且存在有效非空 composing 范围时，
+/// 不触发外层快捷键，让 Esc / Ctrl+Enter 等按键先交给输入法与输入层。
+class _EditorAwareShortcutManager extends ShortcutManager {
+  _EditorAwareShortcutManager();
+
+  ShortcutManager _delegate = ShortcutManager(shortcuts: const {});
+
+  /// Replaces the underlying shortcut table without calling notifyListeners
+  /// during build and without leaving stale cached activator indexes.
+  void updateShortcuts(Map<ShortcutActivator, Intent> shortcuts) {
+    _delegate.dispose();
+    _delegate = ShortcutManager(shortcuts: shortcuts);
+  }
+
+  @override
+  Map<ShortcutActivator, Intent> get shortcuts => _delegate.shortcuts;
+
+  @override
+  void dispose() {
+    _delegate.dispose();
+    super.dispose();
+  }
+
+  static bool _isComposingActive() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    final editable =
+        focusContext.widget is EditableText && focusContext is StatefulElement
+        ? focusContext.state as EditableTextState
+        : focusContext.findAncestorStateOfType<EditableTextState>();
+    if (editable == null) return false;
+    final composing = editable.textEditingValue.composing;
+    return composing.isValid && !composing.isCollapsed;
+  }
+
+  @override
+  KeyEventResult handleKeypress(BuildContext context, KeyEvent event) {
+    if (_isComposingActive()) {
+      return KeyEventResult.ignored;
+    }
+    return _delegate.handleKeypress(context, event);
   }
 }
 

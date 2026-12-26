@@ -1,12 +1,15 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/storage/pill_workspace_storage.dart';
+import 'package:nai_launcher/data/models/character/character_prompt.dart';
 import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
 import 'package:nai_launcher/presentation/providers/character_prompt_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
@@ -14,6 +17,8 @@ import 'package:nai_launcher/presentation/providers/krita/bridge_draft_snapshot.
 import 'package:nai_launcher/presentation/providers/krita/bridge_draft_writer.dart';
 import 'package:nai_launcher/presentation/providers/pill_workspace_provider.dart';
 import 'package:nai_launcher/presentation/providers/prompt_block_library_provider.dart';
+import 'package:nai_launcher/presentation/providers/quality_preset_provider.dart';
+import 'package:nai_launcher/presentation/providers/uc_preset_provider.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent/agent_diff_undo.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent/agent_thread_mapper.dart';
 import '../../providers/krita/agent_bridge_draft_test.dart'
@@ -46,7 +51,11 @@ void main() {
   });
   final refProvider = Provider<Ref>((ref) => ref);
   Map<String, dynamic> snapshot() =>
-      readBridgeDraft(container.read(refProvider)).toJson();
+      // The UI loads the backup from disk via readAgentDraftBackup.
+      jsonDecode(
+            jsonEncode(readBridgeDraft(container.read(refProvider)).toJson()),
+          )
+          as Map<String, dynamic>;
   String version() => container.read(bridgeDraftVersionProvider);
   test(
     'real bridge writer undo restores only requested prompt, pill structure, backs up first',
@@ -188,6 +197,500 @@ void main() {
             .read(agentDiffUndoProvider)
             .restoreAll(restores, directory),
         false,
+      );
+    },
+  );
+
+  test(
+    'A17 (#51): undoing a newly added character removes it from UI and generation params with no empty ghost',
+    () async {
+      final writer = container.read(bridgeDraftWriterProvider);
+      writer({'clear_characters': true});
+      final beforeEmpty = snapshot();
+      writer({
+        'characters': [
+          {
+            'id': 'added-char',
+            'name': 'Added',
+            'prompt': 'blue hair, ribbon',
+            'uc': 'hat',
+            'enabled': true,
+          },
+        ],
+      });
+      final afterAddedVersion = version();
+      final restores = [
+        AgentDiffRestore(
+          id: 'c/characters/added-char/prompt',
+          version: afterAddedVersion,
+          backup: beforeEmpty,
+          field: 'characters/added-char/prompt',
+          characterId: 'added-char',
+          characterIndex: -1,
+        ),
+        AgentDiffRestore(
+          id: 'c/characters/added-char/uc',
+          version: afterAddedVersion,
+          backup: beforeEmpty,
+          field: 'characters/added-char/uc',
+          characterId: 'added-char',
+          characterIndex: -1,
+        ),
+      ];
+      expect(
+        await container
+            .read(agentDiffUndoProvider)
+            .restoreAll(restores, directory),
+        isTrue,
+      );
+      expect(
+        container.read(characterPromptNotifierProvider).characters,
+        isEmpty,
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).characters,
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'A17 (#51): adding beside an existing character undoes only the added one; deleting restores order, id, metadata and pill docs',
+    () async {
+      final charNotifier = container.read(
+        characterPromptNotifierProvider.notifier,
+      );
+      charNotifier.restoreAgentSnapshot(
+        const CharacterPromptConfig(
+          globalAiChoice: false,
+          characters: [
+            CharacterPrompt(
+              id: 'first',
+              name: 'First',
+              nameIsCustom: true,
+              gender: CharacterGender.male,
+              prompt: '1boy, coat',
+              negativePrompt: 'hat',
+              thumbnailPath: 'thumb-first',
+              positionMode: CharacterPositionMode.custom,
+              customPosition: CharacterPosition(
+                mode: CharacterPositionMode.custom,
+                column: 0.25,
+                row: 0.4,
+              ),
+            ),
+            CharacterPrompt(
+              id: 'second',
+              name: 'Second',
+              nameIsCustom: true,
+              gender: CharacterGender.female,
+              prompt: '1girl, scarf',
+              negativePrompt: 'glasses',
+              thumbnailPath: 'thumb-second',
+              positionMode: CharacterPositionMode.custom,
+              customPosition: CharacterPosition(
+                mode: CharacterPositionMode.custom,
+                column: 0.75,
+                row: 0.6,
+              ),
+            ),
+          ],
+        ),
+      );
+      container
+          .read(pillWorkspaceProvider(PillScopes.charPos('first')).notifier)
+          .insertTranslationAt(offset: 0, source: '1boy, coat', zh: '外套男孩');
+      final beforeAdd = snapshot();
+      final firstPosDoc =
+          beforeAdd['documents']['characters']['lanes']['first']['positive'];
+
+      // 1) Add a third character, then undo only the added character.
+      final writer = container.read(bridgeDraftWriterProvider);
+      writer({
+        'characters': [
+          ...agentMaps(beforeAdd['fields']['characters']),
+          {
+            'id': 'third',
+            'name': 'Third',
+            'prompt': 'cat',
+            'uc': 'dog',
+            'enabled': true,
+          },
+        ],
+      });
+      expect(
+        await container
+            .read(agentDiffUndoProvider)
+            .restore(
+              AgentDiffRestore(
+                id: 'c/characters/third/prompt',
+                version: version(),
+                backup: beforeAdd,
+                field: 'characters/third/prompt',
+                characterId: 'third',
+                characterIndex: -1,
+              ),
+              directory,
+            ),
+        isTrue,
+      );
+      final afterAddUndo = container
+          .read(characterPromptNotifierProvider)
+          .characters;
+      expect(afterAddUndo.map((c) => c.id), ['first', 'second']);
+      expect(afterAddUndo.first.thumbnailPath, 'thumb-first');
+      expect(
+        container.read(generationParamsNotifierProvider).characters,
+        hasLength(2),
+      );
+
+      // 2) Delete 'first', then undo -> restores original order, id, gender,
+      //    thumbnailPath, custom position and pill document.
+      final beforeDelete = snapshot();
+      writer({
+        'characters': [
+          for (final c in agentMaps(beforeDelete['fields']['characters']))
+            if (c['id'] != 'first') c,
+        ],
+      });
+      expect(
+        container
+            .read(characterPromptNotifierProvider)
+            .characters
+            .map((c) => c.id),
+        ['second'],
+      );
+      final deleteVer = version();
+      expect(
+        await container.read(agentDiffUndoProvider).restoreAll([
+          AgentDiffRestore(
+            id: 'c/characters/first/prompt',
+            version: deleteVer,
+            backup: beforeDelete,
+            field: 'characters/first/prompt',
+            characterId: 'first',
+            characterIndex: 0,
+          ),
+          AgentDiffRestore(
+            id: 'c/characters/first/uc',
+            version: deleteVer,
+            backup: beforeDelete,
+            field: 'characters/first/uc',
+            characterId: 'first',
+            characterIndex: 0,
+          ),
+        ], directory),
+        isTrue,
+      );
+      final restored = container
+          .read(characterPromptNotifierProvider)
+          .characters;
+      expect(restored.map((c) => c.id), ['first', 'second']);
+      expect(restored.first.name, 'First');
+      expect(restored.first.nameIsCustom, isTrue);
+      expect(restored.first.gender, CharacterGender.male);
+      expect(restored.first.thumbnailPath, 'thumb-first');
+      expect(restored.first.customPosition?.column, 0.25);
+      expect(restored.first.customPosition?.row, 0.4);
+      expect(restored.first.prompt, '1boy, coat');
+      expect(restored.first.negativePrompt, 'hat');
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.charPos('first')))
+            .document
+            .toJson(),
+        firstPosDoc,
+      );
+    },
+  );
+
+  test(
+    'A18 (#52): undoing cleared custom quality/UC presets restores custom ids and underlying UC preset type',
+    () async {
+      container
+          .read(generationParamsNotifierProvider.notifier)
+          .updateCustomQualityPreset('custom-q-block');
+      container
+          .read(ucPresetNotifierProvider.notifier)
+          .setPresetType(UcPresetType.light);
+      container
+          .read(ucPresetNotifierProvider.notifier)
+          .setCustomEntry('custom-uc-block');
+      final before = snapshot();
+      container.read(bridgeDraftWriterProvider)({
+        'quality_preset': 'none',
+        'uc_preset': 0,
+      });
+      expect(container.read(qualityPresetNotifierProvider).isCustom, isFalse);
+      expect(container.read(ucPresetNotifierProvider).isCustom, isFalse);
+
+      expect(
+        await container
+            .read(agentDiffUndoProvider)
+            .restore(
+              AgentDiffRestore(
+                id: 'p/params',
+                version: version(),
+                backup: before,
+                field: 'params',
+                params: const ['quality_preset', 'uc_preset'],
+              ),
+              directory,
+            ),
+        isTrue,
+      );
+      final q = container.read(qualityPresetNotifierProvider);
+      final uc = container.read(ucPresetNotifierProvider);
+      expect(q.isCustom, isTrue);
+      expect(q.customEntryId, 'custom-q-block');
+      expect(uc.isCustom, isTrue);
+      expect(uc.customEntryId, 'custom-uc-block');
+      expect(uc.presetType, UcPresetType.light);
+    },
+  );
+
+  test(
+    'A17 (#51): single-card undo after mixed head insertion and tail deletion preserves original relative order',
+    () async {
+      final charNotifier = container.read(
+        characterPromptNotifierProvider.notifier,
+      );
+      charNotifier.restoreAgentSnapshot(
+        const CharacterPromptConfig(
+          globalAiChoice: false,
+          characters: [
+            CharacterPrompt(
+              id: 'first',
+              name: 'First',
+              prompt: '1boy, jacket',
+              negativePrompt: 'hat',
+            ),
+            CharacterPrompt(
+              id: 'second',
+              name: 'Second',
+              prompt: '1girl, ribbon',
+              negativePrompt: 'glasses',
+            ),
+            CharacterPrompt(
+              id: 'third',
+              name: 'Third',
+              prompt: 'cat',
+              negativePrompt: 'dog',
+            ),
+          ],
+        ),
+      );
+      final before = snapshot();
+      final writer = container.read(bridgeDraftWriterProvider);
+
+      // Head insertion ('head-new') + deleting 'second' and 'third' + tail insertion ('tail-new').
+      writer({
+        'characters': [
+          {
+            'id': 'head-new',
+            'name': 'HeadNew',
+            'prompt': 'star',
+            'uc': '',
+            'enabled': true,
+          },
+          for (final c in agentMaps(before['fields']['characters']))
+            if (c['id'] == 'first') c,
+          {
+            'id': 'tail-new',
+            'name': 'TailNew',
+            'prompt': 'moon',
+            'uc': '',
+            'enabled': true,
+          },
+        ],
+      });
+
+      // Undo 'third' alone first: no successor in oldOrder, must insert right after
+      // predecessor 'first' (NOT at raw characterIndex 2 or before 'first').
+      expect(
+        await container
+            .read(agentDiffUndoProvider)
+            .restore(
+              AgentDiffRestore(
+                id: 'c/characters/third/prompt',
+                version: version(),
+                backup: before,
+                field: 'characters/third/prompt',
+                characterId: 'third',
+                characterIndex: 2,
+              ),
+              directory,
+            ),
+        isTrue,
+      );
+      expect(
+        container
+            .read(characterPromptNotifierProvider)
+            .characters
+            .map((c) => c.id),
+        ['head-new', 'first', 'third', 'tail-new'],
+      );
+
+      // Re-run simpler 2-character case: [first, second] -> [head-new, first],
+      // single-card undo of 'second' must produce [head-new, first, second].
+      charNotifier.restoreAgentSnapshot(
+        const CharacterPromptConfig(
+          globalAiChoice: false,
+          characters: [
+            CharacterPrompt(id: 'first', prompt: '1boy'),
+            CharacterPrompt(id: 'second', prompt: '1girl'),
+          ],
+        ),
+      );
+      final beforeTwo = snapshot();
+      writer({
+        'characters': [
+          {
+            'id': 'head-new',
+            'name': 'HeadNew',
+            'prompt': 'star',
+            'uc': '',
+            'enabled': true,
+          },
+          for (final c in agentMaps(beforeTwo['fields']['characters']))
+            if (c['id'] == 'first') c,
+        ],
+      });
+      expect(
+        await container
+            .read(agentDiffUndoProvider)
+            .restore(
+              AgentDiffRestore(
+                id: 'c/characters/second/prompt',
+                version: version(),
+                backup: beforeTwo,
+                field: 'characters/second/prompt',
+                characterId: 'second',
+                characterIndex: 1,
+              ),
+              directory,
+            ),
+        isTrue,
+      );
+      expect(
+        container
+            .read(characterPromptNotifierProvider)
+            .characters
+            .map((c) => c.id),
+        ['head-new', 'first', 'second'],
+      );
+    },
+  );
+
+  test(
+    'A17 (#51): in-memory BridgeDraftSnapshot backup with CharacterPrompt/CharacterPosition restores cleanly while rejecting invalid types',
+    () async {
+      final charNotifier = container.read(
+        characterPromptNotifierProvider.notifier,
+      );
+      charNotifier.restoreAgentSnapshot(
+        const CharacterPromptConfig(
+          globalAiChoice: false,
+          characters: [
+            CharacterPrompt(
+              id: 'mem-1',
+              name: 'MemOne',
+              nameIsCustom: true,
+              gender: CharacterGender.male,
+              prompt: '1boy, cape',
+              negativePrompt: 'hat',
+              thumbnailPath: 'thumb-mem-1',
+              positionMode: CharacterPositionMode.custom,
+              customPosition: CharacterPosition(
+                mode: CharacterPositionMode.custom,
+                column: 0.25,
+                row: 0.4,
+              ),
+            ),
+          ],
+        ),
+      );
+      // Intentionally raw in-memory toJson() without JSON roundtrip.
+      final inMemoryBackup = readBridgeDraft(
+        container.read(refProvider),
+      ).toJson();
+      final writer = container.read(bridgeDraftWriterProvider);
+      writer({'clear_characters': true});
+
+      // 1) Single-card deleted character restore from in-memory backup.
+      expect(
+        await container
+            .read(agentDiffUndoProvider)
+            .restore(
+              AgentDiffRestore(
+                id: 'c/characters/mem-1/prompt',
+                version: version(),
+                backup: inMemoryBackup,
+                field: 'characters/mem-1/prompt',
+                characterId: 'mem-1',
+                characterIndex: 0,
+              ),
+              directory,
+            ),
+        isTrue,
+      );
+      final singleRestored = container
+          .read(characterPromptNotifierProvider)
+          .characters
+          .single;
+      expect(singleRestored.id, 'mem-1');
+      expect(singleRestored.thumbnailPath, 'thumb-mem-1');
+      expect(singleRestored.customPosition?.column, 0.25);
+      expect(singleRestored.customPosition?.row, 0.4);
+
+      // 2) Full characters field restore from in-memory backup.
+      writer({'clear_characters': true});
+      expect(
+        await container
+            .read(agentDiffUndoProvider)
+            .restore(
+              AgentDiffRestore(
+                id: 'c/characters',
+                version: version(),
+                backup: inMemoryBackup,
+                field: 'characters',
+              ),
+              directory,
+            ),
+        isTrue,
+      );
+      final wholeRestored = container
+          .read(characterPromptNotifierProvider)
+          .characters
+          .single;
+      expect(wholeRestored.id, 'mem-1');
+      expect(wholeRestored.gender, CharacterGender.male);
+      expect(wholeRestored.customPosition?.column, 0.25);
+
+      // 3) Malformed entry type in characters config still fails closed before writing.
+      final malformedBackup = snapshot();
+      ((malformedBackup['documents'] as Map)['characters'] as Map)['config'] = {
+        'globalAiChoice': false,
+        'characters': [123],
+      };
+      writer({'clear_characters': true});
+      await expectLater(
+        container
+            .read(agentDiffUndoProvider)
+            .restore(
+              AgentDiffRestore(
+                id: 'c/characters/bad',
+                version: version(),
+                backup: malformedBackup,
+                field: 'characters',
+              ),
+              directory,
+            ),
+        throwsFormatException,
+      );
+      expect(
+        container.read(characterPromptNotifierProvider).characters,
+        isEmpty,
       );
     },
   );

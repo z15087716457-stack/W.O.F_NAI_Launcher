@@ -25,9 +25,9 @@ class GenerationHistoryActions {
     final state = ref.read(imageGenerationNotifierProvider);
     return {
       for (final image in [
-        ...state.mergedPanelImages,
-        ...state.displayImages,
         ...ref.read(canvasPinnedNotifierProvider.notifier).images,
+        ...state.displayImages,
+        ...state.mergedPanelImages,
       ])
         image.id: image,
     }.values.toList();

@@ -66,12 +66,32 @@ class QualityPresetState {
 @Riverpod(keepAlive: true)
 class QualityPresetNotifier extends _$QualityPresetNotifier {
   LocalStorageService get _storage => ref.read(localStorageServiceProvider);
+  ProviderSubscription<AsyncValue<PromptBlockLibraryState>>? _librarySub;
+
+  void _ensureLibraryListener() {
+    if (_librarySub != null) return;
+    _librarySub = ref.listen<AsyncValue<PromptBlockLibraryState>>(
+      promptBlockLibraryNotifierProvider,
+      (_, next) {
+        final library = next.valueOrNull;
+        if (library == null) return;
+        _pruneMissingCustomEntries(library);
+      },
+    );
+  }
 
   @override
   QualityPresetState build() {
+    ref.onDispose(() {
+      _librarySub?.close();
+      _librarySub = null;
+    });
     final customIds = _storage.getQualityPresetCustomIds();
     final modeIndex = _storage.getQualityPresetMode();
     final customId = _storage.getQualityPresetCustomId();
+    if (customIds.isNotEmpty || customId != null) {
+      _ensureLibraryListener();
+    }
 
     if (modeIndex > 0 || customId != null) {
       final safeIndex = modeIndex.clamp(0, PromptPresetMode.values.length - 1);
@@ -88,6 +108,25 @@ class QualityPresetNotifier extends _$QualityPresetNotifier {
       mode: oldEnabled ? PromptPresetMode.naiDefault : PromptPresetMode.none,
       customEntryIds: customIds,
     );
+  }
+
+  void _pruneMissingCustomEntries(PromptBlockLibraryState library) {
+    final existingIds = state.customEntryIds
+        .where((id) => library.blockById(id) != null)
+        .toList();
+    final activeMissing =
+        state.customEntryId != null &&
+        library.blockById(state.customEntryId!) == null;
+    if (!activeMissing && existingIds.length == state.customEntryIds.length) {
+      return;
+    }
+    state = activeMissing
+        ? QualityPresetState(
+            mode: PromptPresetMode.naiDefault,
+            customEntryIds: existingIds,
+          )
+        : state.copyWith(customEntryIds: existingIds);
+    _save();
   }
 
   /// 设置为 NAI Standard。
@@ -130,6 +169,7 @@ class QualityPresetNotifier extends _$QualityPresetNotifier {
       customEntryIds: newIds,
     );
     _save();
+    _ensureLibraryListener();
 
     ref
         .read(promptBlockLibraryNotifierProvider.notifier)

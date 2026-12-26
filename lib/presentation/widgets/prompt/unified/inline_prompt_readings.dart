@@ -199,10 +199,20 @@ class ReadingEditingController extends TextEditingController {
   @override
   set value(TextEditingValue next) {
     if (_updating) return;
-    final raw = next == _pendingDisplay
+    final fromFormatter = next == _pendingDisplay;
+    final raw = fromFormatter
         ? _pendingSource!
         : projection.sourceEdit(_viewValue, next);
-    final composingProjection = next.composing.isValid
+    // Keep the platform display value for IME composing ranges (including
+    // Windows collapsed WM_IME_STARTCOMPOSITION ranges carrying affinity)
+    // unless source formatting rewrote the edit (such as bracket-wrapping a
+    // selection with a zero-length composing range).
+    final rewrittenByFormatter =
+        fromFormatter &&
+        raw.text != projection.sourceEdit(_viewValue, next).text;
+    final keepComposingDisplay =
+        next.composing.isValid && !rewrittenByFormatter;
+    final composingProjection = keepComposingDisplay
         ? projection.retainDisplayEdit(_viewValue, next, raw.text)
         : null;
     _pendingSource = _pendingDisplay = null;

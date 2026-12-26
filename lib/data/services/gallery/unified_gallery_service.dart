@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -19,6 +20,7 @@ import '../../models/gallery/nai_image_metadata.dart';
 import '../../repositories/gallery_folder_repository.dart';
 import '../image_metadata_service.dart';
 import 'gallery_filter_service.dart';
+import 'gallery_delete_pool_store.dart';
 import 'gallery_file_changes.dart';
 import 'gallery_sort.dart';
 import 'gallery_stream_scanner.dart';
@@ -356,6 +358,14 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
   /// 全量重排」顺带修正，这里保留同样的可观察序列——只把常规收藏变更
   /// （列表本就有序）降为单点归位。
   bool _allFilesNeedsResort = false;
+
+  /// `queryRecords` 分页排序缓存：同一筛选、排序、数据版本与候选集下复用已排序列表，
+  /// 避免翻页时重复全量过滤和排序；发现磁盘文件缺失时就地移除以收敛总数。
+  final LinkedHashMap<String, ({int dataRevision, List<File> sortedFiles})>
+  _queryPageCache = LinkedHashMap();
+  static const int _maxQueryPageCacheEntries = 8;
+
+  void _invalidateQueryPageCache() => _queryPageCache.clear();
 
   /// 排序比较次数累计（仅测试断言「收藏变更不再触发全量重排」用）
   @visibleForTesting
@@ -747,10 +757,19 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
         fileSystemImageCount: _allFiles.length,
       )) {
         case GalleryStartupIndexAction.none:
-          AppLogger.i(
-            'Skipping startup metadata scan: database and file system counts match',
-            'LocalGalleryService',
-          );
+          final mismatch = await _hasOfflineIndexMismatch(rootPaths);
+          if (mismatch) {
+            AppLogger.i(
+              'Startup index mismatch detected with equal file count (${_allFiles.length}); scanning changes',
+              'LocalGalleryService',
+            );
+            await _scanIndex();
+          } else {
+            AppLogger.i(
+              'Skipping startup metadata scan: database and file system signatures match',
+              'LocalGalleryService',
+            );
+          }
         case GalleryStartupIndexAction.fullScan:
           AppLogger.i(
             'Performing startup file index scan (${_allFiles.length} files)',
@@ -787,6 +806,52 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     } finally {
       _isBackgroundScanning = false;
     }
+  }
+
+  /// 轻量核对内存中的磁盘文件快照（规范路径、大小、修改时间）与数据库活跃记录。
+  ///
+  /// 无额外磁盘 I/O：复用 `_getAllImageFiles()` 已读取的 `_fileStats`。
+  /// 仅当数量相等时调用，用来识别离线改名、同名替换和等量增删。
+  Future<bool> _hasOfflineIndexMismatch(List<String> rootPaths) async {
+    final distinctRoots = galleryDistinctRoots(rootPaths);
+    if (distinctRoots.isEmpty) return false;
+    final diskVersions = <String, (int, int)>{};
+    for (final file in List<File>.of(_allFiles)) {
+      final stat = _fileStats[file.path];
+      if (stat == null) return true;
+      diskVersions[galleryFilePathKey(file.path)] = (
+        stat.size,
+        stat.modified.millisecondsSinceEpoch,
+      );
+    }
+
+    var afterId = 0;
+    const pageSize = 5000;
+    var matchedInRoots = 0;
+    while (true) {
+      final page = await _dataSource.getActiveFileVersionPage(
+        afterId: afterId,
+        limit: pageSize,
+      );
+      if (page.isEmpty) break;
+      for (final row in page) {
+        afterId = row.id;
+        if (!distinctRoots.any(
+          (root) => galleryPathIsWithin(root, row.filePath),
+        )) {
+          continue;
+        }
+        final disk = diskVersions[galleryFilePathKey(row.filePath)];
+        if (disk == null ||
+            disk.$1 != row.fileSize ||
+            disk.$2 != row.modifiedAtMs) {
+          return true;
+        }
+        matchedInRoots++;
+      }
+      if (page.length < pageSize) break;
+    }
+    return matchedInRoots != diskVersions.length;
   }
 
   Future<bool> _scanIndex({bool waitForTurn = false}) async {
@@ -851,12 +916,14 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     GallerySort? sort,
   }) async {
     _ensureInitialized();
-    final deleted = await _dataSource.getDeletedImagePaths();
+    final deletedKeys = (await _dataSource.getDeletedImagePaths())
+        .map(galleryFilePathKey)
+        .toSet();
     final roots = await GalleryFolderRepository.instance.getAllRootDirs();
     final tracked = [
       for (final file in List<File>.of(_allFiles))
-        if (!deleted.contains(file.path) &&
-            roots.any((root) => p.isWithin(root.path, file.path)))
+        if (!deletedKeys.contains(galleryFilePathKey(file.path)) &&
+            roots.any((root) => galleryPathIsWithin(root.path, file.path)))
           file,
     ];
     final filter = GalleryFilterService(_dataSource);
@@ -892,27 +959,73 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     // Separate filter/cancellation/cache state: an Agent query must not cancel
     // a user's filter operation or replace its current criteria and sorting.
     final tracked = List<File>.of(_allFiles);
-    final deleted = await _dataSource.getDeletedImagePaths();
+    final deletedKeys = (await _dataSource.getDeletedImagePaths())
+        .map(galleryFilePathKey)
+        .toSet();
     final roots = await GalleryFolderRepository.instance.getAllRootDirs();
     final files = [
       for (final f in tracked)
-        if (!deleted.contains(f.path) &&
-            roots.any((root) => p.isWithin(root.path, f.path)))
+        if (!deletedKeys.contains(galleryFilePathKey(f.path)) &&
+            roots.any((root) => galleryPathIsWithin(root.path, f.path)))
           f,
     ];
-    final filter = GalleryFilterService(_dataSource);
-    filter.setSort(sort);
-    final result = await filter.applyFilters(files, criteria);
-    final candidates = List<File>.of(result.files);
-    await _ensureFileStats(candidates, querySort: sort);
-    _sortFileListByCache(candidates, sort: sort);
-    final batch = candidates.skip(offset).take(limit).toList();
+    final candidateKey = GalleryFilterService.candidateSetSignature(files);
+    final queryKey =
+        '${criteria.cacheKey}|sort:${sort.cacheKey}|set:$candidateKey|rev:${_dataSource.dataRevision}';
+    final cached = _queryPageCache.remove(queryKey);
+    List<File> candidates;
+    if (cached != null && cached.dataRevision == _dataSource.dataRevision) {
+      candidates = cached.sortedFiles;
+      _queryPageCache[queryKey] = cached;
+    } else {
+      final filter = GalleryFilterService(_dataSource);
+      filter.setSort(sort);
+      final result = await filter.applyFilters(files, criteria);
+      candidates = List<File>.of(result.files);
+      await _ensureFileStats(candidates, querySort: sort);
+      _sortFileListByCache(candidates, sort: sort);
+      _queryPageCache[queryKey] = (
+        dataRevision: _dataSource.dataRevision,
+        sortedFiles: candidates,
+      );
+      while (_queryPageCache.length > _maxQueryPageCacheEntries) {
+        _queryPageCache.remove(_queryPageCache.keys.first);
+      }
+    }
+
+    final existingBatch = <File>[];
+    var cursor = offset;
+    while (cursor < candidates.length && existingBatch.length < limit) {
+      final remaining = limit - existingBatch.length;
+      final window = candidates.skip(cursor).take(remaining).toList();
+      final checks = await Future.wait(
+        window.map((file) async => (file: file, exists: await file.exists())),
+      );
+      final missingKeys = <String>{};
+      for (final check in checks) {
+        if (check.exists) {
+          existingBatch.add(check.file);
+        } else {
+          missingKeys.add(galleryFilePathKey(check.file.path));
+        }
+      }
+      if (missingKeys.isNotEmpty) {
+        candidates.removeWhere(
+          (file) => missingKeys.contains(galleryFilePathKey(file.path)),
+        );
+        // cursor 只需前进本次实际保留的条目数；缺失条目已被就地移除。
+        cursor += checks.length - missingKeys.length;
+      } else {
+        cursor += checks.length;
+      }
+    }
+
+    final totalCount = candidates.length;
+    final nextOffset = cursor < totalCount ? cursor : null;
     return GalleryQueryPage(
-      records: await _loadExistingLibraryRecords(batch),
-      totalCount: candidates.length,
-      nextOffset: offset + batch.length < candidates.length
-          ? offset + batch.length
-          : null,
+      records: await _loadRecords(existingBatch),
+      totalCount: totalCount,
+      nextOffset: nextOffset,
     );
   }
 
@@ -1154,10 +1267,27 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
     for (final path in paths) {
       _fileStats.remove(path);
       _lowerBaseNames.remove(path);
+      _dimensions.remove(path);
+      _dimensionsChecked.remove(path);
+    }
+    if (Platform.isWindows) {
+      _fileStats.removeWhere(
+        (key, _) => removedKeys.contains(galleryFilePathKey(key)),
+      );
+      _lowerBaseNames.removeWhere(
+        (key, _) => removedKeys.contains(galleryFilePathKey(key)),
+      );
+      _dimensions.removeWhere(
+        (key, _) => removedKeys.contains(galleryFilePathKey(key)),
+      );
+      _dimensionsChecked.removeWhere(
+        (key) => removedKeys.contains(galleryFilePathKey(key)),
+      );
     }
     // 过滤缓存键含文件数与 DB revision，批量软删已 bump revision，
     // 无需手动清缓存；这里再清一次兜底（防 revision 竞态）。
     _filterService.clearCache();
+    _invalidateQueryPageCache();
   }
 
   @override
@@ -1548,10 +1678,20 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
 
       final stat = await file.stat();
       final fileName = p.basename(file.path);
-      final existing = (await _dataSource.readImagesForPaths([
+      var existing = (await _dataSource.readImagesForPaths([
         file.path,
       ])).firstOrNull;
-      if (existing?.isDeleted == true) return false;
+      if (existing?.isDeleted == true) {
+        final pendingKeys = (await const GalleryDeletePoolStore().load())
+            .map(galleryFilePathKey)
+            .toSet();
+        if (pendingKeys.contains(galleryFilePathKey(file.path))) {
+          return false;
+        }
+        // 已彻底删除但历史软删行残留时，写入的新文件不得继承旧记录状态或被唯一键阻塞。
+        await _dataSource.purgeDeletedImageRowsByPaths([file.path]);
+        existing = null;
+      }
       if (existing != null &&
           existing.lastScannedAt != null &&
           existing.fileSize == stat.size &&
@@ -1601,6 +1741,7 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
       );
       _dimensionsChecked.remove(file.path);
       _dimensions.remove(file.path);
+      _invalidateQueryPageCache();
       await _syncTrackedFile(file);
 
       AppLogger.i(
@@ -1736,6 +1877,7 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
         }
         _dedupeFileListInPlace(_allFiles);
       }
+      _invalidateQueryPageCache();
       await applyFilter(_currentFilter);
       return changed;
     });
@@ -1761,6 +1903,7 @@ class LocalGalleryServiceImpl implements LocalGalleryService {
         // 不一致时，沿用旧的「下次收藏变更触发全量重排」可观察序列。
         _allFilesNeedsResort = true;
         _filterService.clearCache();
+        _invalidateQueryPageCache();
         await applyFilter(_currentFilter);
       });
 

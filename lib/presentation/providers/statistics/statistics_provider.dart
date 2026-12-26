@@ -9,6 +9,7 @@ import '../../../core/database/datasources/gallery_data_source.dart';
 import '../../../core/tag_expansion/tag_expansion_providers.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/models/gallery/gallery_dashboard_snapshot.dart';
+import '../../../data/providers/auth_provider.dart';
 import '../../../data/services/anlas_statistics_service.dart';
 import '../../../data/services/gallery_statistics_repository.dart';
 import '../../../data/services/statistics_cache_service.dart';
@@ -31,9 +32,15 @@ final statisticsRepositoryProvider =
         },
         cache: ref.read(statisticsCacheServiceProvider),
         preferences: await SharedPreferences.getInstance(),
-        readAnlas: () async => (await ref.read(
-          anlasStatisticsServiceProvider.future,
-        )).getDailyStats(days: 90),
+        readAnlas: () async =>
+            (await ref.read(
+              anlasStatisticsServiceProvider.future,
+            )).getDailyStats(
+              days: 90,
+              accountId: ref.exists(authNotifierProvider)
+                  ? ref.read(authNotifierProvider).accountId
+                  : null,
+            ),
         lookupNonArtistTags: (catalogKeys) async {
           final resolved = await unifiedTags.resolveExact(catalogKeys);
           return {
@@ -141,6 +148,11 @@ class StatisticsController extends AutoDisposeNotifier<StatisticsState> {
     ref.listen(anlasStatisticsServiceProvider, (previous, next) {
       if (next.hasValue && state.dashboard != null) unawaited(_refreshAnlas());
     });
+    if (ref.exists(authNotifierProvider)) {
+      ref.listen(authNotifierProvider.select((s) => s.accountId), (_, __) {
+        if (state.dashboard != null) unawaited(_refreshAnlas());
+      });
+    }
     _scheduleMidnight(now);
     unawaited(
       Future<void>.microtask(() async {

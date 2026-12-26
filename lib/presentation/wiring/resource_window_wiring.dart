@@ -80,7 +80,7 @@ class ResourceWindowOpener {
     final backend = ref.read(resourceWindowBackendProvider);
     service.host.backend = backend;
     service.onAllClosed = backend.dispose;
-    service.onKind = (id, kind) => backend.windowKinds[id] = kind;
+    service.onKind = backend.setWindowKind;
     service.onClosed = backend.closed;
     final storage = ref.read(localStorageServiceProvider);
     final savedKind = storage.getSetting<String>('resource_window_last_kind');
@@ -294,6 +294,7 @@ class _ResourceWindowBridgeState extends ConsumerState<ResourceWindowBridge> {
             'viewer:copyImage',
             'viewer:copyPath',
             'viewer:copyAllPrompts',
+            'viewer:showInFolder',
           ].contains(action))) ...[
         windowManager.show,
         windowManager.focus,

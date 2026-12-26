@@ -12,5 +12,9 @@ List<VibeReference> effectiveVibeReferences(
       params.hasEffectivePreciseReferences) {
     return const [];
   }
-  return params.enabledVibeReferencesV4;
+  return params.enabledVibeReferencesV4
+      .where(
+        (vibe) => !spec.encodedVibes || vibe.isUsableForModel(params.model),
+      )
+      .toList(growable: false);
 }

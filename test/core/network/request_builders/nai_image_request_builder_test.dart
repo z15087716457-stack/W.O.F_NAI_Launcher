@@ -781,34 +781,46 @@ void main() {
       },
     );
 
-    test('should forward uncapped precise strength and fidelity', () async {
-      final params = ImageParams(
-        model: 'nai-diffusion-4-5-full',
-        preciseReferences: [
-          PreciseReference(
-            image: _validPngBytes(),
-            type: PreciseRefType.character,
-            strength: 1.5,
-            fidelity: 1.5,
-          ),
-        ],
-      );
+    test(
+      'V4.5 caps precise strength without rewriting fidelity or the V5 draft',
+      () async {
+        final params = ImageParams(
+          model: 'nai-diffusion-4-5-full',
+          preciseReferences: [
+            PreciseReference(
+              image: _validPngBytes(),
+              type: PreciseRefType.character,
+              strength: 1.5,
+              fidelity: 1.5,
+            ),
+          ],
+        );
 
-      final result = await NAIImageRequestBuilder(
-        params: params,
-        encodeVibe: _fakeEncodeVibe,
-      ).build(sampler: 'k_euler');
+        final result = await NAIImageRequestBuilder(
+          params: params,
+          encodeVibe: _fakeEncodeVibe,
+        ).build(sampler: 'k_euler');
 
-      expect(
-        result.requestParameters['director_reference_strength_values'],
-        equals([1.5]),
-      );
-      expect(
-        result
-            .requestParameters['director_reference_secondary_strength_values'],
-        equals([-0.5]),
-      );
-    });
+        expect(
+          result.requestParameters['director_reference_strength_values'],
+          equals([1.0]),
+        );
+        expect(params.preciseReferences.single.strength, 1.5);
+        final v5 = await NAIImageRequestBuilder(
+          params: params.copyWith(model: 'nai-diffusion-5-full'),
+          encodeVibe: _fakeEncodeVibe,
+        ).build(sampler: 'k_euler');
+        expect(
+          v5.requestParameters['director_reference_strength_values'],
+          equals([1.5]),
+        );
+        expect(
+          result
+              .requestParameters['director_reference_secondary_strength_values'],
+          equals([-0.5]),
+        );
+      },
+    );
 
     test('V4 ignores precise references', () async {
       final params = ImageParams(

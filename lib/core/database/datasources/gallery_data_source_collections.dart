@@ -334,6 +334,53 @@ extension GalleryDataSourceCollections on GalleryDataSource {
     });
   }
 
+  /// 侧栏拖放是一次整体操作。只建立链接，目标或任一成员失效时整批拒绝。
+  /// 返回目标中新加入的张数（已存在为 0），null 表示落点已失效。
+  Future<int?> addFavoritePaths(
+    Set<String> paths, {
+    String? collectionId,
+  }) async {
+    if (paths.isEmpty) return null;
+    return executeWrite<int?>('addFavoritePaths', (db) async {
+      final result = await db.transaction((txn) async {
+        if (collectionId != null) {
+          final target = await txn.rawQuery(
+            'SELECT 1 FROM ${GalleryDataSource._collectionsTable} '
+            'WHERE id = ? AND is_folder = 0',
+            [collectionId],
+          );
+          if (target.isEmpty) return null;
+        }
+        final rows = await txn.rawQuery(
+          'SELECT id FROM ${GalleryDataSource._imagesTable} '
+          'WHERE file_path IN (SELECT value FROM json_each(?)) AND +is_deleted = 0',
+          [jsonEncode(paths.toList())],
+        );
+        if (rows.length != paths.length) return null;
+        final ids = [for (final row in rows) row['id'] as int];
+        final jsonIds = jsonEncode(ids);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final favorites = await txn.rawUpdate(
+          'INSERT OR IGNORE INTO ${GalleryDataSource._favoritesTable} '
+          '(image_id, favorited_at) SELECT value, ? FROM json_each(?)',
+          [now, jsonIds],
+        );
+        final added = collectionId == null
+            ? favorites
+            : await txn.rawUpdate(
+                'INSERT OR IGNORE INTO ${GalleryDataSource._collectionItemsTable} '
+                '(collection_id, image_id, added_at) SELECT ?, value, ? FROM json_each(?)',
+                [collectionId, now, jsonIds],
+              );
+        return (ids: ids, added: added, changed: favorites > 0 || added > 0);
+      });
+      if (result == null) return null;
+      _favoriteCache.addAll(result.ids);
+      if (result.changed) _markDataChanged();
+      return result.added;
+    });
+  }
+
   /// 添加图片到收藏集（幂等；返回是否真正新插入，已在集合中返回 false）
   Future<bool> addImageToCollection(String collectionId, int imageId) async {
     final changed = await executeWrite('addImageToCollection', (db) async {

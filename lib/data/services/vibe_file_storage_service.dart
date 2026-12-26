@@ -55,14 +55,42 @@ class VibeFileStorageService {
     required bool bundle,
   }) async {
     final directory = await _ensureVibeDirectory();
-    final fileName = await _generateUniqueFileName(
+    return _writeNewFile(
       directory,
-      _normalizeFileBaseName(name),
+      name,
       bundle ? _bundleFileExtension : _singleFileExtension,
+      bytes,
     );
-    final filePath = p.join(directory, fileName);
-    await File(filePath).writeAsBytes(bytes, flush: true);
-    return filePath;
+  }
+
+  // Reserve the actual path exclusively. Two simultaneous exports can both
+  // observe the same name as unused before either has finished writing.
+  Future<String> _writeNewFile(
+    String directory,
+    String name,
+    String extension,
+    List<int> bytes,
+  ) async {
+    while (true) {
+      final filename = await _generateUniqueFileName(
+        directory,
+        name,
+        extension,
+      );
+      final file = File(p.join(directory, filename));
+      try {
+        await file.create(exclusive: true);
+      } on PathExistsException {
+        continue;
+      }
+      try {
+        await file.writeAsBytes(bytes, flush: true);
+        return file.path;
+      } catch (_) {
+        if (await file.exists()) await file.delete();
+        rethrow;
+      }
+    }
   }
 
   /// 保存单个 Vibe 到 .naiv4vibe 文件
@@ -70,27 +98,27 @@ class VibeFileStorageService {
     VibeReference vibe, {
     String? customName,
     String defaultModel = 'nai-diffusion-4-full',
+    Map<String, dynamic>? preservedEncodings,
   }) async {
     final directoryPath = await _ensureVibeDirectory();
     final baseName = _normalizeFileBaseName(customName ?? vibe.displayName);
-    final fileName = await _generateUniqueFileName(
-      directoryPath,
-      baseName,
-      _singleFileExtension,
-    );
-    final filePath = p.join(directoryPath, fileName);
-
     try {
       final jsonString = _buildNaiv4VibeJson(
         vibe,
         displayName: customName ?? vibe.displayName,
         defaultModel: defaultModel,
+        preservedEncodings: preservedEncodings,
       );
-      await File(filePath).writeAsString(jsonString);
+      final filePath = await _writeNewFile(
+        directoryPath,
+        baseName,
+        _singleFileExtension,
+        utf8.encode(jsonString),
+      );
       AppLogger.i('Vibe 文件保存成功: $filePath', _tag);
       return filePath;
     } catch (e, stackTrace) {
-      AppLogger.e('保存 Vibe 文件失败: $filePath', e, stackTrace, _tag);
+      AppLogger.e('保存 Vibe 文件失败: $baseName', e, stackTrace, _tag);
       rethrow;
     }
   }
@@ -101,6 +129,7 @@ class VibeFileStorageService {
     VibeReference vibe, {
     required String displayName,
     String defaultModel = 'nai-diffusion-4-full',
+    Map<String, dynamic>? preservedEncodings,
   }) async {
     final file = File(filePath);
     if (!await file.exists()) {
@@ -119,7 +148,7 @@ class VibeFileStorageService {
       jsonData = decoded is Map<String, dynamic>
           ? decoded
           : <String, dynamic>{};
-    } catch (_) {
+    } on FormatException {
       jsonData = <String, dynamic>{};
     }
 
@@ -128,11 +157,52 @@ class VibeFileStorageService {
       vibeForFile,
       name: displayName,
       fallbackModel: defaultModel,
+      preservedEncodings: preservedEncodings,
     );
     _mergeCompatibleImageEncodings(jsonData, replacement);
 
-    await file.writeAsString(NovelAiVibeCodec.encodeJson(replacement));
+    final content = NovelAiVibeCodec.encodeJson(replacement);
+    await _writeFileAtomically(
+      filePath,
+      (staged) => staged.writeAsString(content, flush: true),
+    );
     AppLogger.i('Vibe 文件覆盖成功: $filePath', _tag);
+  }
+
+  /// 原子恢复 Vibe 文件原始字节（用于批量保存或参数更新失败后的回滚）。
+  Future<void> restoreVibeFileBytes(String filePath, Uint8List bytes) async {
+    await _writeFileAtomically(
+      filePath,
+      (staged) => staged.writeAsBytes(bytes, flush: true),
+    );
+    AppLogger.i('Vibe 文件已回滚恢复: $filePath', _tag);
+  }
+
+  Future<void> _writeFileAtomically(
+    String filePath,
+    Future<void> Function(File stagedFile) writeStaged,
+  ) async {
+    final targetFile = File(filePath);
+    final parentDir = targetFile.parent;
+    if (!await parentDir.exists()) {
+      await parentDir.create(recursive: true);
+    }
+    final parent = await parentDir.resolveSymbolicLinks();
+    final staging = await Directory(parent).createTemp('.vibe-write-');
+    final staged = File(p.join(staging.path, 'staged.tmp'));
+    try {
+      await writeStaged(staged);
+      // Both paths are on the same volume. Keep the old file in place until
+      // the flushed replacement is ready, even if the process stops here.
+      await staged.rename(filePath);
+    } finally {
+      try {
+        if (await staged.exists()) await staged.delete();
+        await staging.delete();
+      } on FileSystemException catch (e) {
+        AppLogger.w('Could not clean Vibe staging directory: $e', _tag);
+      }
+    }
   }
 
   /// 保存多个 Vibe 到 .naiv4vibebundle 文件
@@ -140,6 +210,7 @@ class VibeFileStorageService {
     List<VibeReference> vibes, {
     String? bundleName,
     String defaultModel = NovelAiVibeCodec.defaultModel,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) async {
     if (vibes.isEmpty) {
       throw ArgumentError('vibes 不能为空');
@@ -147,20 +218,22 @@ class VibeFileStorageService {
 
     final directoryPath = await _ensureVibeDirectory();
     final baseName = _normalizeFileBaseName(bundleName ?? 'vibe-bundle');
-    final fileName = await _generateUniqueFileName(
-      directoryPath,
-      baseName,
-      _bundleFileExtension,
-    );
-    final filePath = p.join(directoryPath, fileName);
-
     try {
-      final jsonString = _buildBundleJson(vibes, defaultModel: defaultModel);
-      await File(filePath).writeAsString(jsonString);
+      final jsonString = _buildBundleJson(
+        vibes,
+        defaultModel: defaultModel,
+        preservedEncodings: preservedEncodings,
+      );
+      final filePath = await _writeNewFile(
+        directoryPath,
+        baseName,
+        _bundleFileExtension,
+        utf8.encode(jsonString),
+      );
       AppLogger.i('Vibe Bundle 保存成功: $filePath', _tag);
       return filePath;
     } catch (e, stackTrace) {
-      AppLogger.e('保存 Vibe Bundle 失败: $filePath', e, stackTrace, _tag);
+      AppLogger.e('保存 Vibe Bundle 失败: $baseName', e, stackTrace, _tag);
       rethrow;
     }
   }
@@ -172,6 +245,7 @@ class VibeFileStorageService {
     required List<VibeReference> vibes,
     required bool bundle,
     required Future<void> Function(String filePath) onCommit,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) async {
     if (vibes.isEmpty || (!bundle && vibes.length != 1)) {
       throw ArgumentError('Invalid replacement reference count');
@@ -196,11 +270,19 @@ class VibeFileStorageService {
     var retainStaging = false;
     try {
       final content = bundle
-          ? _buildBundleJson(vibes, defaultModel: NovelAiVibeCodec.defaultModel)
+          ? _buildBundleJson(
+              vibes,
+              defaultModel: NovelAiVibeCodec.defaultModel,
+              preservedEncodings: preservedEncodings,
+            )
           : _buildNaiv4VibeJson(
               vibes.single,
               displayName: name,
               defaultModel: NovelAiVibeCodec.defaultModel,
+              preservedEncodings:
+                  preservedEncodings != null && preservedEncodings.isNotEmpty
+                  ? preservedEncodings.first
+                  : null,
             );
       await staged.writeAsString(content, flush: true);
       if (await File(previousPath).exists()) {
@@ -266,20 +348,32 @@ class VibeFileStorageService {
       }
       final previous = existing is Map ? existing['vibes'] : null;
       if (previous is List) {
-        for (final next in replacement['vibes'] as List) {
-          final old = previous
-              .whereType<Map>()
-              .where((v) => v['id'] == next['id'])
-              .firstOrNull;
+        final nextList = replacement['vibes'] as List;
+        for (var i = 0; i < nextList.length; i++) {
+          final next = nextList[i] as Map<String, dynamic>;
+          final old =
+              previous
+                  .whereType<Map>()
+                  .where((v) => _isCompatibleVibeMap(v, next))
+                  .firstOrNull ??
+              (i < previous.length && previous[i] is Map
+                  ? previous[i] as Map
+                  : null);
           if (old != null) {
             _mergeCompatibleImageEncodings(
               Map<String, dynamic>.from(old),
-              next as Map<String, dynamic>,
+              next,
             );
           }
         }
       }
-      await file.writeAsString(NovelAiVibeCodec.encodeJson(replacement));
+      await _writeFileAtomically(
+        filePath,
+        (staged) => staged.writeAsString(
+          NovelAiVibeCodec.encodeJson(replacement),
+          flush: true,
+        ),
+      );
       AppLogger.i('Vibe Bundle 文件覆盖成功: $filePath', _tag);
     } catch (e, stackTrace) {
       AppLogger.e('覆盖 Vibe Bundle 失败: $filePath', e, stackTrace, _tag);
@@ -290,7 +384,10 @@ class VibeFileStorageService {
   /// 从文件读取 Vibe 数据
   ///
   /// 对 bundle 文件返回第一个可用 Vibe。
-  Future<VibeReference?> loadVibeFromFile(String filePath) async {
+  Future<VibeReference?> loadVibeFromFile(
+    String filePath, {
+    String? preferredModel,
+  }) async {
     try {
       final file = File(filePath);
       if (!await file.exists()) {
@@ -307,7 +404,11 @@ class VibeFileStorageService {
         AppLogger.w('文件格式校验失败: $filePath', _tag);
       }
 
-      final references = await VibeFileParser.parseFile(fileName, bytes);
+      final references = await VibeFileParser.parseFile(
+        fileName,
+        bytes,
+        preferredModel: preferredModel,
+      );
       if (references.isEmpty) {
         AppLogger.w('未解析到 Vibe 数据: $filePath', _tag);
         return null;
@@ -318,6 +419,80 @@ class VibeFileStorageService {
       AppLogger.e('读取 Vibe 文件失败: $filePath', e, stackTrace, _tag);
       return null;
     }
+  }
+
+  /// 读取文件内全部 Vibe 及完整多模型 `encodings` 映射。
+  Future<List<ParsedVibeItem>> loadDetailedVibesFromFile(
+    String filePath, {
+    String? preferredModel,
+  }) async {
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) return const [];
+      final bytes = await file.readAsBytes();
+      return await VibeFileParser.parseFileDetailed(
+        p.basename(filePath),
+        bytes,
+        preferredModel: preferredModel,
+      );
+    } catch (e, stackTrace) {
+      AppLogger.e('读取详细 Vibe 文件失败: $filePath', e, stackTrace, _tag);
+      return const [];
+    }
+  }
+
+  /// 读取磁盘 Vibe / Bundle 文件中每条 Vibe 的多模型 `encodings` 映射。
+  Future<List<Map<String, dynamic>?>> loadFileEncodings(String filePath) async {
+    try {
+      final extension = p.extension(filePath).toLowerCase();
+      if (extension != _singleFileExtension &&
+          extension != _bundleFileExtension) {
+        return const [];
+      }
+      final file = File(filePath);
+      if (!await file.exists()) return const [];
+      final decoded = jsonDecode(await file.readAsString());
+      return _extractEncodingsFromDecodedFile(decoded);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// 同步读取磁盘 Vibe / Bundle 文件的 `encodings` 映射，仅用于无异步上下文时的状态兜底。
+  static List<Map<String, dynamic>?> readFileEncodingsSync(String filePath) {
+    try {
+      final extension = p.extension(filePath).toLowerCase();
+      if (extension != _singleFileExtension &&
+          extension != _bundleFileExtension) {
+        return const [];
+      }
+      final file = File(filePath);
+      if (!file.existsSync()) return const [];
+      final decoded = jsonDecode(file.readAsStringSync());
+      return _extractEncodingsFromDecodedFile(decoded);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static List<Map<String, dynamic>?> _extractEncodingsFromDecodedFile(
+    Object? decoded,
+  ) {
+    if (decoded is! Map) return const [];
+    final vibes = decoded['vibes'];
+    if (vibes is List) {
+      return [
+        for (final item in vibes)
+          item is Map
+              ? NovelAiVibeCodec.extractEncodingsMap(
+                  Map<String, dynamic>.from(item),
+                )
+              : null,
+      ];
+    }
+    return [
+      NovelAiVibeCodec.extractEncodingsMap(Map<String, dynamic>.from(decoded)),
+    ];
   }
 
   /// 轻量读取文件里保存的导入参数。
@@ -417,6 +592,7 @@ class VibeFileStorageService {
     String bundlePath, {
     int startIndex = 0,
     int? limit,
+    String? preferredModel,
   }) async {
     try {
       final file = File(bundlePath);
@@ -435,6 +611,7 @@ class VibeFileStorageService {
       final vibes = await VibeFileParser.fromBundle(
         p.basename(bundlePath),
         bytes,
+        preferredModel: preferredModel,
       );
 
       if (safeStartIndex >= vibes.length) {
@@ -460,8 +637,9 @@ class VibeFileStorageService {
   /// 从 bundle 中提取单个 vibe
   Future<VibeReference?> extractVibeFromBundle(
     String bundlePath,
-    int index,
-  ) async {
+    int index, {
+    String? preferredModel,
+  }) async {
     if (index < 0) {
       AppLogger.w('Bundle 索引越界: $index', _tag);
       return null;
@@ -471,6 +649,7 @@ class VibeFileStorageService {
       bundlePath,
       startIndex: index,
       limit: 1,
+      preferredModel: preferredModel,
     );
     return vibes.isEmpty ? null : vibes.first;
   }
@@ -820,7 +999,11 @@ class VibeFileStorageService {
     var candidate = '$normalizedBaseName$extension';
     var counter = 2;
 
-    while (await File(p.join(directory, candidate)).exists()) {
+    while (await FileSystemEntity.type(
+          p.join(directory, candidate),
+          followLinks: false,
+        ) !=
+        FileSystemEntityType.notFound) {
       candidate = '$normalizedBaseName ($counter)$extension';
       counter++;
     }
@@ -886,12 +1069,14 @@ class VibeFileStorageService {
     VibeReference vibe, {
     required String displayName,
     required String defaultModel,
+    Map<String, dynamic>? preservedEncodings,
   }) {
     return NovelAiVibeCodec.encodeJson(
       NovelAiVibeCodec.buildSingleMap(
         vibe.normalizedForLibraryStorage(),
         name: displayName,
         fallbackModel: defaultModel,
+        preservedEncodings: preservedEncodings,
       ),
     );
   }
@@ -899,43 +1084,57 @@ class VibeFileStorageService {
   String _buildBundleJson(
     List<VibeReference> vibes, {
     String defaultModel = NovelAiVibeCodec.defaultModel,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) {
     return NovelAiVibeCodec.encodeJson(
-      NovelAiVibeCodec.buildBundleMap(vibes, fallbackModel: defaultModel),
+      NovelAiVibeCodec.buildBundleMap(
+        vibes,
+        fallbackModel: defaultModel,
+        preservedEncodings: preservedEncodings,
+      ),
     );
+  }
+
+  bool _isCompatibleVibeMap(
+    Map<dynamic, dynamic> existing,
+    Map<String, dynamic> replacement,
+  ) {
+    final existingType = existing['type'];
+    final replacementType = replacement['type'];
+    if (!{'image', 'encoding'}.contains(existingType) ||
+        existingType != replacementType) {
+      return false;
+    }
+    if (existing['id'] == replacement['id']) {
+      return true;
+    }
+    if (existingType == 'encoding') {
+      final replacementId = replacement['id'];
+      if (replacementId is String) {
+        return NovelAiVibeCodec.allEncodings(existing['encodings']).any(
+          (encoding) => NovelAiVibeCodec.hashString(encoding) == replacementId,
+        );
+      }
+    }
+    return false;
   }
 
   void _mergeCompatibleImageEncodings(
     Map<String, dynamic> existing,
     Map<String, dynamic> replacement,
   ) {
-    if (!{'image', 'encoding'}.contains(existing['type']) ||
-        existing['type'] != replacement['type'] ||
-        existing['id'] != replacement['id']) {
+    if (!_isCompatibleVibeMap(existing, replacement)) {
       return;
     }
 
-    final existingEncodings = existing['encodings'];
     final replacementEncodings = replacement['encodings'];
-    if (existingEncodings is! Map || replacementEncodings is! Map) {
+    if (replacementEncodings is! Map<String, dynamic>) {
       return;
     }
 
-    for (final modelEntry in existingEncodings.entries) {
-      final oldVariants = modelEntry.value;
-      if (oldVariants is! Map) {
-        continue;
-      }
-      final targetVariants = replacementEncodings.putIfAbsent(
-        modelEntry.key,
-        () => <String, dynamic>{},
-      );
-      if (targetVariants is! Map) {
-        continue;
-      }
-      for (final variantEntry in oldVariants.entries) {
-        targetVariants.putIfAbsent(variantEntry.key, () => variantEntry.value);
-      }
-    }
+    NovelAiVibeCodec.mergeEncodingsMap(
+      replacementEncodings,
+      existing['encodings'],
+    );
   }
 }

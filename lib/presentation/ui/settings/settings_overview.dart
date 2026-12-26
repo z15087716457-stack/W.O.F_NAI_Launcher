@@ -646,9 +646,19 @@ class _AccountHero extends StatelessWidget {
                   ],
                 ),
                 SettingsBar(
-                  value: a.anlas == null || d.account.monthlyAnlas == 0
-                      ? 0
-                      : a.anlas! / d.account.monthlyAnlas,
+                  value: () {
+                    final monthlyRemaining =
+                        d.account.subscriptionAnlas ??
+                        (d.account.purchasedAnlas == null ? a.anlas : null);
+                    if (monthlyRemaining == null ||
+                        d.account.monthlyAnlas == 0) {
+                      return 0.0;
+                    }
+                    return (monthlyRemaining / d.account.monthlyAnlas).clamp(
+                      0.0,
+                      1.0,
+                    );
+                  }(),
                   height: 5,
                 ),
                 Row(
@@ -657,6 +667,9 @@ class _AccountHero extends StatelessWidget {
                       child: Text(
                         d.account.monthlyAnlas == 0
                             ? ''
+                            : d.account.subscriptionAnlas == null &&
+                                  d.account.purchasedAnlas != null
+                            ? '${l.set_ovMonthly(SettingsFormat.count(d.account.monthlyAnlas))} · ${l.set_accUnread}'
                             : l.set_ovMonthly(
                                 SettingsFormat.count(d.account.monthlyAnlas),
                               ),

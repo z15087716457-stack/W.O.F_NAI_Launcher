@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -16,6 +17,7 @@ import '../../data/models/gallery/local_image_record.dart';
 import '../../data/models/prompt_block/pill_document.dart';
 import '../../data/models/prompt_block/prompt_block.dart';
 import '../../data/models/gallery/gallery_category.dart';
+import '../../data/repositories/gallery_category_repository.dart';
 import '../../data/services/gallery/gallery_sort_store.dart';
 import '../../data/services/gallery/gallery_delete_pool_store.dart';
 import '../../data/services/gallery/gallery_recent_views_store.dart';
@@ -73,9 +75,36 @@ class ResourceMainActions {
 final resourceMainActionsProvider = Provider((ref) => ResourceMainActions());
 
 class ResourceLibraryBackend implements ResourceWindowBackend {
-  ResourceLibraryBackend(this.ref);
+  ResourceLibraryBackend(
+    this.ref, {
+    ShareImagePrepareFunction? prepareExportImage,
+    ShareImageWriteTempFileFunction? writeExportTempFile,
+    ShareTempFileLeaseRegistry? exportLeaseRegistry,
+    Future<bool> Function(String path)? isTrashed,
+  }) : _prepareExportImage =
+           prepareExportImage ??
+           ImageShareSanitizer.prepareForCopyOrDragInBackground,
+       _writeExportTempFile =
+           writeExportTempFile ?? ImageShareSanitizer.writeTempShareFile,
+       _exportLeaseRegistry =
+           exportLeaseRegistry ?? ShareTempFileLeaseRegistry.instance,
+       _isTrashedOverride = isTrashed;
+
   final Ref ref;
-  final _exports = <String, Future<File>>{};
+  final ShareImagePrepareFunction _prepareExportImage;
+  final ShareImageWriteTempFileFunction _writeExportTempFile;
+  final ShareTempFileLeaseRegistry _exportLeaseRegistry;
+  final Future<bool> Function(String path)? _isTrashedOverride;
+  final _exportFiles = <String, File>{};
+  final _ownedExportFiles = <String, File>{};
+  final _activeExportDragLeases =
+      <String, ({String? windowId, ShareTempFileLease lease})>{};
+  final _exportSourceMeta =
+      <String, ({String path, int size, int modifiedMicros})>{};
+  final _exportKeysByPath = <String, Set<String>>{};
+  final _pendingExports = <String, Future<File>>{};
+  final _pathExportGenerations = <String, int>{};
+  int _exportGeneration = 0;
   final _viewerDeleted = <String>{};
   final _galleryKnown = <String, GalleryTimelineEntry>{};
   final _galleryTimelines = <String, List<GalleryTimelineEntry>>{};
@@ -90,24 +119,43 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
       _galleryTimelines.clear();
       ref.invalidate(resourceGalleryFavoriteCountProvider);
       ref.invalidate(galleryTrashTimelineProvider);
+      unawaited(_pruneStaleExports());
     }
+  }
+
+  Future<bool> _isTrashed(String id) async {
+    final override = _isTrashedOverride;
+    if (override != null) {
+      return override(id);
+    }
+    final key = galleryFilePathKey(id);
+    final pool = await const GalleryDeletePoolStore().load();
+    return pool.any((path) => galleryFilePathKey(path) == key);
   }
 
   /// Only explicit pool members may bypass the normal soft-deletion filter.
   Future<List<LocalImageRecord>> readGalleryRecords(List<String> ids) async {
     if (!gallery.isInitialized) resourceError('not_ready');
-    final trash = (await const GalleryDeletePoolStore().load()).toSet();
-    final normalIds = ids.where((id) => !trash.contains(id)).toList();
-    final trashIds = ids.where(trash.contains).toList();
+    final trash = (await const GalleryDeletePoolStore().load())
+        .map(galleryFilePathKey)
+        .toSet();
+    final normalIds = ids
+        .where((id) => !trash.contains(galleryFilePathKey(id)))
+        .toList();
+    final trashIds = ids
+        .where((id) => trash.contains(galleryFilePathKey(id)))
+        .toList();
     final records = [
       if (normalIds.isNotEmpty)
         ...await gallery.getLibraryRecordsForPaths(normalIds),
       if (trashIds.isNotEmpty) ...await gallery.getRecordsForPaths(trashIds),
     ];
-    final byPath = {for (final record in records) record.path: record};
+    final byPath = {
+      for (final record in records) galleryFilePathKey(record.path): record,
+    };
     return [
       for (final id in ids)
-        if (byPath[id] case final record?) record,
+        if (byPath[galleryFilePathKey(id)] case final record?) record,
     ];
   }
 
@@ -117,10 +165,27 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
   ];
   Future<void>? _collectionsReady;
   final windowKinds = <String, FloatingResourceKind>{};
+  void setWindowKind(String id, FloatingResourceKind kind) {
+    final previous = windowKinds[id];
+    windowKinds[id] = kind;
+    if (previous == FloatingResourceKind.gallery &&
+        kind != FloatingResourceKind.gallery) {
+      _releaseExportDrags(windowId: id);
+      if (!windowKinds.values.contains(FloatingResourceKind.gallery)) {
+        unawaited(_clearExports());
+      }
+    }
+  }
+
   void closed(String id) {
-    windowKinds.remove(id);
+    final removedKind = windowKinds.remove(id);
     _windowGroups.remove(id);
     _recentOrders.remove(id);
+    _releaseExportDrags(windowId: id);
+    if (removedKind == FloatingResourceKind.gallery &&
+        !windowKinds.values.contains(FloatingResourceKind.gallery)) {
+      unawaited(_clearExports());
+    }
   }
 
   LocalGalleryService get gallery => ref.read(galleryServiceProvider);
@@ -135,6 +200,10 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
   @override
   Future<Object?> galleryViewer(Map<String, Object?> arguments) async {
     final operation = resourceString(arguments, 'operation');
+    if (operation == 'exportDragStart' || operation == 'exportDragEnd') {
+      _handleExportDragLease(operation, arguments);
+      return null;
+    }
     if (operation == 'trashRestore' || operation == 'trashPurge') {
       final ids = (arguments['ids'] as List).cast<String>();
       await changeTrash(ids, restore: operation == 'trashRestore');
@@ -170,12 +239,13 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
     final id = resourceString(arguments, 'id');
     final viewer = ref.read(imageViewerGalleryProvider);
     if (operation == 'restore') {
-      if (!_viewerDeleted.contains(id)) resourceError('not_found');
+      final pathKey = galleryFilePathKey(id);
+      if (!_viewerDeleted.contains(pathKey)) resourceError('not_found');
       await viewer.restore(id);
-      _viewerDeleted.remove(id);
+      _viewerDeleted.remove(pathKey);
       return null;
     }
-    final trash = (await const GalleryDeletePoolStore().load()).contains(id);
+    final trash = await _isTrashed(id);
     if (operation == 'viewed') {
       if (!trash) {
         if (!_galleryKnown.containsKey(id)) await galleryRecord(id);
@@ -189,6 +259,8 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
           'setCollection',
           'createCollection',
           'delete',
+          'collections',
+          'saveVibe',
         }.contains(operation)) {
       resourceError('unsupported');
     }
@@ -226,7 +298,10 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
         return null;
       case 'delete':
         final deleted = await viewer.delete(id);
-        if (deleted) _viewerDeleted.add(id);
+        if (deleted) {
+          _viewerDeleted.add(galleryFilePathKey(id));
+          await _invalidateExportsForPaths([id]);
+        }
         return deleted;
       case 'translate':
         final part = ViewerPartKind.values
@@ -253,6 +328,9 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
             .asNameMap()[resourceString(arguments, 'action')];
         if (action == null) resourceError('invalid_arguments', 'action');
         if (action == ViewerAction.save) resourceError('unsupported');
+        if (trash && !readOnlyGalleryActions.contains(action)) {
+          resourceError('unsupported');
+        }
         final perform = ref.read(resourceMainActionsProvider).perform;
         if (perform == null) resourceError('not_ready');
         await perform(
@@ -275,9 +353,18 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
 
   Future<void> changeTrash(List<String> paths, {required bool restore}) async {
     final service = ref.read(galleryTrashServiceProvider);
-    final changed = await (restore
-        ? service.restore(paths)
-        : service.purge(paths));
+    final targets = !restore && paths.isEmpty
+        ? await const GalleryDeletePoolStore().load()
+        : paths;
+    if (targets.isEmpty) return;
+    final List<String> changed;
+    if (restore) {
+      changed = await service.restore(targets);
+    } else {
+      final removed = await service.purge(targets);
+      final released = await service.releaseReplaced(targets);
+      changed = {...removed, ...released}.toList(growable: false);
+    }
     if (changed.isEmpty) return;
     final notifier = ref.read(localGalleryNotifierProvider.notifier);
     if (restore) {
@@ -285,6 +372,7 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
       await notifier.refresh(scan: false);
       await ref.read(galleryCategoryNotifierProvider.notifier).refresh();
     } else {
+      await _invalidateExportsForPaths(changed);
       await notifier.reloadTimeline();
     }
     this.changed(FloatingResourceKind.gallery);
@@ -538,6 +626,16 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
                 .where((c) => c.id == group.substring(7))
                 .firstOrNull
           : null;
+      final categoryBase = category != null && !category.isExternal
+          ? await GalleryCategoryRepository.instance.getRootPath()
+          : null;
+      final resolvedCategoryPath = category == null
+          ? null
+          : category.isExternal || isAbsoluteGalleryPath(category.folderPath)
+          ? category.folderPath
+          : categoryBase == null || categoryBase.isEmpty
+          ? category.folderPath
+          : p.join(categoryBase, category.folderPath);
       final criteria = FilterCriteria(
         searchQuery: request.query,
         filterModels: request.models,
@@ -546,7 +644,7 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
         showFavoritesOnly: favorite,
         naiOnly: request.chips.contains('nai'),
         categoryId: category?.id,
-        categoryFolderPath: category?.folderPath,
+        categoryFolderPath: resolvedCategoryPath,
         collectionId: group.startsWith('collection:')
             ? group.substring(11)
             : null,
@@ -1047,9 +1145,7 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
   ) async {
     final value = await item(kind, id);
     final l = currentL10n;
-    final trash =
-        kind == FloatingResourceKind.gallery &&
-        (await const GalleryDeletePoolStore().load()).contains(id);
+    final trash = kind == FloatingResourceKind.gallery && await _isTrashed(id);
     Map<String, Object?> action(
       String id,
       String label, [
@@ -1161,6 +1257,9 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
 
   @override
   Future<void> open(FloatingResourceKind kind, String id) async {
+    if (kind == FloatingResourceKind.gallery && await _isTrashed(id)) {
+      resourceError('unsupported');
+    }
     await item(kind, id);
     final perform = ref.read(resourceMainActionsProvider).perform;
     if (perform == null) resourceError('not_ready');
@@ -1173,8 +1272,7 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
 
   @override
   Future<void> favorite(FloatingResourceKind kind, String id) async {
-    if (kind == FloatingResourceKind.gallery &&
-        (await const GalleryDeletePoolStore().load()).contains(id)) {
+    if (kind == FloatingResourceKind.gallery && await _isTrashed(id)) {
       resourceError('unsupported');
     }
     final value = await item(kind, id);
@@ -1216,28 +1314,145 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
 
   @override
   Future<Uri> exportGallery(String id) async {
+    final exportGen = _exportGeneration;
+    final pathKey = galleryFilePathKey(id);
+    final pathGen = _pathExportGenerations[pathKey] ?? 0;
+
+    if (await _isTrashed(id)) {
+      resourceError('unsupported');
+    }
+    if (_isExportInvalidated(exportGen, pathKey, pathGen)) {
+      resourceError('cancelled', 'Export invalidated');
+    }
     final record = await galleryRecord(id);
+    if (_isExportInvalidated(exportGen, pathKey, pathGen)) {
+      resourceError('cancelled', 'Export invalidated');
+    }
+    final recordPathKey = galleryFilePathKey(record.path);
+    final recordPathGen = _pathExportGenerations[recordPathKey] ?? 0;
+    if (await _isTrashed(record.path)) {
+      resourceError('unsupported');
+    }
+    if (_isExportInvalidated(exportGen, pathKey, pathGen) ||
+        _isExportInvalidated(exportGen, recordPathKey, recordPathGen)) {
+      resourceError('cancelled', 'Export invalidated');
+    }
+
     final strip = ref
         .read(shareImageSettingsProvider)
         .effectiveStripMetadataForCopyAndDrag;
     if (!strip) return File(record.path).uri;
+
     final key =
-        '$id:${record.size}:${record.modifiedAt.microsecondsSinceEpoch}';
-    final pending = _exports.putIfAbsent(key, () async {
-      final bytes = await File(record.path).readAsBytes();
-      final image = await ImageShareSanitizer.prepareForCopyOrDragInBackground(
-        bytes,
-        fileName: p.basename(id),
-        stripMetadata: true,
-      );
-      return ImageShareSanitizer.writeTempShareFile(image);
-    });
-    final File file;
-    try {
-      file = await pending;
-    } catch (_) {
-      if (identical(_exports[key], pending)) _exports.remove(key);
-      rethrow;
+        '$recordPathKey:${record.size}:${record.modifiedAt.microsecondsSinceEpoch}';
+
+    bool invalidated() =>
+        _isExportInvalidated(exportGen, pathKey, pathGen) ||
+        _isExportInvalidated(exportGen, recordPathKey, recordPathGen);
+
+    final cached = _exportFiles[key];
+    if (cached != null) {
+      if (await cached.exists()) {
+        if (await _isExportStale(record.path, invalidated) ||
+            !identical(_exportFiles[key], cached)) {
+          resourceError('cancelled', 'Export invalidated');
+        }
+        if (!ref
+            .read(shareImageSettingsProvider)
+            .effectiveStripMetadataForCopyAndDrag) {
+          return File(record.path).uri;
+        }
+        return cached.uri;
+      }
+      if (identical(_exportFiles[key], cached)) {
+        _removeExportEntry(recordPathKey, key);
+      }
+    }
+
+    final existingPending = _pendingExports[key];
+    if (existingPending != null) {
+      final file = await existingPending;
+      if (await _isExportStale(record.path, invalidated)) {
+        resourceError('cancelled', 'Export invalidated');
+      }
+      if (await file.exists()) {
+        if (await _isExportStale(record.path, invalidated) ||
+            !identical(_exportFiles[key], file)) {
+          resourceError('cancelled', 'Export invalidated');
+        }
+        if (!ref
+            .read(shareImageSettingsProvider)
+            .effectiveStripMetadataForCopyAndDrag) {
+          return File(record.path).uri;
+        }
+        return file.uri;
+      }
+      if (identical(_exportFiles[key], file)) {
+        _removeExportEntry(recordPathKey, key);
+      }
+      return exportGallery(id);
+    }
+
+    late final Future<File> pending;
+    pending = () async {
+      File? created;
+      var committed = false;
+      try {
+        final bytes = await File(record.path).readAsBytes();
+        if (await _isExportStale(record.path, invalidated)) {
+          resourceError('cancelled', 'Export invalidated');
+        }
+        final image = await _prepareExportImage(
+          bytes,
+          fileName: p.basename(record.path),
+          stripMetadata: true,
+        );
+        if (await _isExportStale(record.path, invalidated)) {
+          resourceError('cancelled', 'Export invalidated');
+        }
+        created = await _writeExportTempFile(image);
+        if (galleryFilePathsEqual(created.path, record.path)) {
+          throw StateError('Temporary export writer returned the source image');
+        }
+        if (await _isExportStale(record.path, invalidated)) {
+          resourceError('cancelled', 'Export invalidated');
+        }
+        if (!ref
+            .read(shareImageSettingsProvider)
+            .effectiveStripMetadataForCopyAndDrag) {
+          resourceError('cancelled', 'Export invalidated');
+        }
+        final previous = _exportFiles[key];
+        _exportFiles[key] = created;
+        _ownedExportFiles[galleryFilePathKey(created.path)] = created;
+        _exportSourceMeta[key] = (
+          path: record.path,
+          size: record.size,
+          modifiedMicros: record.modifiedAt.microsecondsSinceEpoch,
+        );
+        _exportKeysByPath.putIfAbsent(recordPathKey, () => <String>{}).add(key);
+        committed = true;
+        if (previous != null && previous.path != created.path) {
+          await _deleteExportTempFile(previous, sourcePath: record.path);
+        }
+        return created;
+      } catch (_) {
+        if (!committed && created != null) {
+          await _deleteExportTempFile(created, sourcePath: record.path);
+        }
+        rethrow;
+      } finally {
+        if (identical(_pendingExports[key], pending)) {
+          _pendingExports.remove(key);
+        }
+      }
+    }();
+    _pendingExports[key] = pending;
+
+    final file = await pending;
+    if (await _isExportStale(record.path, invalidated) ||
+        !identical(_exportFiles[key], file)) {
+      resourceError('cancelled', 'Export invalidated');
     }
     if (!ref
         .read(shareImageSettingsProvider)
@@ -1245,6 +1460,154 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
       return File(record.path).uri;
     }
     return file.uri;
+  }
+
+  Future<bool> _isExportStale(String path, bool Function() invalidated) async {
+    if (invalidated()) return true;
+    if (await _isTrashed(path)) return true;
+    return invalidated();
+  }
+
+  void _handleExportDragLease(
+    String operation,
+    Map<String, Object?> arguments,
+  ) {
+    final leaseId = resourceString(arguments, 'leaseId');
+    final rawUri = resourceString(arguments, 'uri');
+    final windowId = arguments['windowId'] as String?;
+    final parsed = Uri.tryParse(rawUri);
+    if (parsed == null || parsed.scheme != 'file') return;
+    final fileKey = galleryFilePathKey(parsed.toFilePath());
+    if (operation == 'exportDragStart') {
+      if (_activeExportDragLeases.containsKey(leaseId)) return;
+      final owned = _ownedExportFiles[fileKey];
+      if (owned == null) return;
+      final lease = _exportLeaseRegistry.acquire(owned, deleteOnRelease: false);
+      _activeExportDragLeases[leaseId] = (windowId: windowId, lease: lease);
+      return;
+    }
+    final cancelled = arguments['cancelled'] == true;
+    final active = _activeExportDragLeases.remove(leaseId);
+    if (active != null) {
+      active.lease.release(immediately: cancelled);
+      return;
+    }
+    if (!cancelled) {
+      final owned = _ownedExportFiles[fileKey];
+      if (owned != null) {
+        _exportLeaseRegistry
+            .acquire(owned, deleteOnRelease: false)
+            .release(immediately: false);
+      }
+    }
+  }
+
+  void _releaseExportDrags({String? windowId}) {
+    final keys = [
+      for (final entry in _activeExportDragLeases.entries)
+        if (windowId == null || entry.value.windowId == windowId) entry.key,
+    ];
+    for (final key in keys) {
+      final active = _activeExportDragLeases.remove(key);
+      active?.lease.release(immediately: false);
+    }
+  }
+
+  bool _isExportInvalidated(int exportGen, String pathKey, int pathGen) =>
+      exportGen != _exportGeneration ||
+      pathGen != (_pathExportGenerations[pathKey] ?? 0);
+
+  void _removeExportEntry(String pathKey, String key) {
+    final removed = _exportFiles.remove(key);
+    if (removed != null) {
+      _ownedExportFiles.remove(galleryFilePathKey(removed.path));
+    }
+    _exportSourceMeta.remove(key);
+    final keys = _exportKeysByPath[pathKey];
+    keys?.remove(key);
+    if (keys != null && keys.isEmpty) {
+      _exportKeysByPath.remove(pathKey);
+    }
+  }
+
+  Future<void> _deleteExportTempFile(File file, {String? sourcePath}) async {
+    if (sourcePath != null && galleryFilePathsEqual(file.path, sourcePath)) {
+      return;
+    }
+    _ownedExportFiles.remove(galleryFilePathKey(file.path));
+    await _exportLeaseRegistry.requestDelete(file);
+  }
+
+  Future<void> _invalidateExportsForPaths(Iterable<String> paths) async {
+    final targets = <(File, String?)>[];
+    for (final path in paths) {
+      final pathKey = galleryFilePathKey(path);
+      _pathExportGenerations[pathKey] =
+          (_pathExportGenerations[pathKey] ?? 0) + 1;
+      final keys = _exportKeysByPath.remove(pathKey);
+      if (keys == null) continue;
+      for (final key in keys) {
+        final file = _exportFiles.remove(key);
+        final meta = _exportSourceMeta.remove(key);
+        _pendingExports.remove(key);
+        if (file != null) {
+          targets.add((file, meta?.path ?? path));
+        }
+      }
+    }
+    for (final (file, sourcePath) in targets) {
+      await _deleteExportTempFile(file, sourcePath: sourcePath);
+    }
+  }
+
+  Future<void> _pruneStaleExports() async {
+    if (_exportFiles.isEmpty && _pendingExports.isEmpty) return;
+    final strip = ref
+        .read(shareImageSettingsProvider)
+        .effectiveStripMetadataForCopyAndDrag;
+    if (!strip) {
+      await _clearExports();
+      return;
+    }
+    final trashedKeys = (await const GalleryDeletePoolStore().load())
+        .map(galleryFilePathKey)
+        .toSet();
+    final stalePaths = <String>{};
+    final snapshot = _exportSourceMeta.entries.toList();
+    for (final entry in snapshot) {
+      final meta = entry.value;
+      final pathKey = galleryFilePathKey(meta.path);
+      if (trashedKeys.contains(pathKey)) {
+        stalePaths.add(meta.path);
+        continue;
+      }
+      final stat = await File(meta.path).stat();
+      if (stat.type != FileSystemEntityType.file ||
+          stat.size != meta.size ||
+          stat.modified.microsecondsSinceEpoch != meta.modifiedMicros) {
+        stalePaths.add(meta.path);
+      }
+    }
+    if (stalePaths.isNotEmpty) {
+      await _invalidateExportsForPaths(stalePaths);
+    }
+  }
+
+  Future<void> _clearExports() async {
+    _exportGeneration++;
+    final targets = <(File, String?)>[
+      for (final entry in _exportFiles.entries)
+        (entry.value, _exportSourceMeta[entry.key]?.path),
+    ];
+    _exportFiles.clear();
+    _ownedExportFiles.clear();
+    _exportSourceMeta.clear();
+    _exportKeysByPath.clear();
+    _pendingExports.clear();
+    _pathExportGenerations.clear();
+    for (final (file, sourcePath) in targets) {
+      await _deleteExportTempFile(file, sourcePath: sourcePath);
+    }
   }
 
   @override
@@ -1329,22 +1692,13 @@ class ResourceLibraryBackend implements ResourceWindowBackend {
       ref.read(gallerySearchHistoryProvider.notifier).add(query);
 
   Future<void> dispose() async {
-    final exports = _exports.values.toList();
-    _exports.clear();
-    for (final pending in exports) {
-      try {
-        final file = await pending;
-        if (await file.exists()) await file.delete();
-      } on FileSystemException {
-        // Temporary export may still be held by the OS drop target.
-      } on ImageSanitizeException {
-        // Failed preparations have no temporary file to remove.
-      }
-    }
+    _releaseExportDrags();
+    await _clearExports();
     windowKinds.clear();
     _windowGroups.clear();
     _recentOrders.clear();
     _galleryTimelines.clear();
     _galleryKnown.clear();
+    _viewerDeleted.clear();
   }
 }

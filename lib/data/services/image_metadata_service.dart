@@ -147,6 +147,25 @@ class ImageMetadataService {
   final _pendingTasks = <String, _ParseTaskInfo>{};
   final _activeTimeouts = <String, Timer>{};
 
+  // 路径版本索引（归一化路径键 -> 文件大小/修改时间/哈希），防止同路径原地覆盖后复用旧元数据。
+  final _pathVersions = <String, ({int size, int modifiedUs, String hash})>{};
+  final _pathReadGenerations = <String, int>{};
+
+  void _invalidateVersionForKey(String path, String pathKey) {
+    _pathReadGenerations[pathKey] = (_pathReadGenerations[pathKey] ?? 0) + 1;
+    _pathVersions.remove(pathKey);
+    _hashCalculator.invalidatePath(path);
+  }
+
+  /// 失效指定路径的哈希与版本映射（Windows 路径大小写与分隔符等价）。
+  void invalidatePath(String path) {
+    final targetKey = galleryFilePathKey(path);
+    _pathReadGenerations[targetKey] =
+        (_pathReadGenerations[targetKey] ?? 0) + 1;
+    _pathVersions.remove(targetKey);
+    _hashCalculator.invalidatePath(path);
+  }
+
   // 统计
   final _statistics = ParseStatistics();
 
@@ -187,8 +206,32 @@ class ImageMetadataService {
     if (!active()) return null;
     final stopwatch = Stopwatch()..start();
 
-    // 快速路径：路径哈希已知且缓存命中时不进 isolate、不做任何文件读取
-    final knownHash = _hashCalculator.lookupCachedHash(path);
+    // 快速路径：核对文件版本（大小与修改时间）后才信任路径->哈希缓存，
+    // 防止同路径原地覆盖且未收到失效通知时复用到旧提示词与种子。
+    final pathKey = galleryFilePathKey(path);
+    FileStat? currentStat;
+    try {
+      final stat = await File(path).stat();
+      if (stat.type == FileSystemEntityType.file) {
+        currentStat = stat;
+      }
+    } on FileSystemException {
+      // 文件检查失败时继续走 worker，由 worker 统一报读取错误
+    }
+    final cachedVersion = _pathVersions[pathKey];
+    final versionMatches =
+        currentStat != null &&
+        cachedVersion != null &&
+        cachedVersion.size == currentStat.size &&
+        cachedVersion.modifiedUs == currentStat.modified.microsecondsSinceEpoch;
+    final knownHash = versionMatches
+        ? cachedVersion.hash
+        : () {
+            if (cachedVersion != null) {
+              _invalidateVersionForKey(path, pathKey);
+            }
+            return null;
+          }();
     if (knownHash != null) {
       final memoryCached = _cacheManager.getFromMemory(knownHash);
       if (memoryCached != null) {
@@ -206,6 +249,8 @@ class ImageMetadataService {
     }
 
     // 慢路径：worker 单次读取文件 → SHA256 +（按缓存决策）解析
+    final readGen = _pathReadGenerations[pathKey] ?? 0;
+    final hashToken = _hashCalculator.versionTokenFor(path);
     NaiImageMetadata? cachedCandidate;
     final result = await IsolateMetadataService.instance.parseMetadataWithHash(
       path,
@@ -249,8 +294,37 @@ class ImageMetadataService {
       );
     }
 
-    // 哈希回填路径映射，语义等同旧实现 calculate() 的缓存写入
-    _hashCalculator.registerComputedHash(path, hash);
+    // 哈希回填路径映射，语义等同旧实现 calculate() 的缓存写入；
+    // 仅在自开始读取后未被失效且文件版本仍与读取前一致时写入缓存，避免并发覆盖污染。
+    final stillCurrentGen = (_pathReadGenerations[pathKey] ?? 0) == readGen;
+    if (stillCurrentGen) {
+      final registered = _hashCalculator.registerComputedHashIfCurrent(
+        path,
+        hash,
+        clearGeneration: hashToken.clear,
+        pathGeneration: hashToken.path,
+      );
+      if (registered && currentStat != null) {
+        try {
+          final afterStat = await File(path).stat();
+          if (afterStat.type == FileSystemEntityType.file &&
+              afterStat.size == currentStat.size &&
+              afterStat.modified.microsecondsSinceEpoch ==
+                  currentStat.modified.microsecondsSinceEpoch &&
+              (_pathReadGenerations[pathKey] ?? 0) == readGen) {
+            _pathVersions[pathKey] = (
+              size: afterStat.size,
+              modifiedUs: afterStat.modified.microsecondsSinceEpoch,
+              hash: hash,
+            );
+          } else {
+            _pathVersions.remove(pathKey);
+          }
+        } on FileSystemException {
+          _pathVersions.remove(pathKey);
+        }
+      }
+    }
 
     if (result.wasSkipped) {
       // 仅当前任务的缓存命中会跳过 worker 解析。
@@ -481,6 +555,16 @@ class ImageMetadataService {
 
   /// 通知路径变更（文件重命名检测）
   void notifyPathChanged(String oldPath, String newPath) {
+    final oldKey = galleryFilePathKey(oldPath);
+    final newKey = galleryFilePathKey(newPath);
+    _pathReadGenerations[oldKey] = (_pathReadGenerations[oldKey] ?? 0) + 1;
+    final moved = _pathVersions.remove(oldKey);
+    if (oldKey != newKey) {
+      _pathReadGenerations[newKey] = (_pathReadGenerations[newKey] ?? 0) + 1;
+    }
+    if (moved != null) {
+      _pathVersions[newKey] = moved;
+    }
     _hashCalculator.notifyPathChanged(oldPath, newPath);
   }
 

@@ -5,6 +5,7 @@ import '../../core/utils/pill_document_editor.dart';
 import '../../data/models/prompt_block/pill_document.dart';
 import '../providers/pill_workspace_provider.dart';
 import '../providers/prompt_block_library_provider.dart';
+import 'prompt_block_bundle_undo.dart';
 
 /// 计算将一段纯文本词条插入到 [existing] 的 [offset] 处所需的替换区间与文本，
 /// 自动补齐前后逗号与空格、避免双逗号/粘连词。
@@ -84,8 +85,10 @@ int insertPromptBlockAsTextWithReader(
   if (posContent.isEmpty && negContent.isEmpty) return offset;
 
   final countBlockId = temp == null && blockId.isNotEmpty ? blockId : null;
+  final coordinator = read(promptBlockTransactionCoordinatorProvider);
 
   if (negContent.isEmpty) {
+    coordinator.seedScopeFromPlainTextIfUnmounted(scope);
     return read(pillWorkspaceProvider(scope).notifier).insertPlainTextAt(
       offset: offset,
       content: posContent,
@@ -93,54 +96,58 @@ int insertPromptBlockAsTextWithReader(
     );
   }
 
-  String? positiveScope;
-  String? negativeScope;
-  if (scope == PillScopes.main || scope == PillScopes.negative) {
-    positiveScope = PillScopes.main;
-    negativeScope = PillScopes.negative;
-  } else {
-    final match = RegExp(r'^char:(.+):(pos|neg)$').firstMatch(scope);
-    if (match != null) {
-      final characterId = match.group(1)!;
-      positiveScope = PillScopes.charPos(characterId);
-      negativeScope = PillScopes.charNeg(characterId);
-    }
-  }
-  if (positiveScope == null || negativeScope == null) {
+  final pair = pairedPromptScopes(scope);
+  if (pair == null) {
+    coordinator.seedScopeFromPlainTextIfUnmounted(scope);
     return read(pillWorkspaceProvider(scope).notifier).insertPlainTextAt(
       offset: offset,
       content: posContent.isNotEmpty ? posContent : negContent,
       blockId: countBlockId,
     );
   }
+  final positiveScope = pair.positive;
+  final negativeScope = pair.negative;
 
   final activePositive = scope == positiveScope;
   var newCaret = offset;
   var counted = false;
+  // Seed unmounted lanes outside runTransaction so baseline plain text stays
+  // a separate pre-insert history state that undo cleanly restores.
   if (posContent.isNotEmpty) {
-    final lane = pillWorkspaceProvider(positiveScope);
-    final posOffset = activePositive
-        ? offset
-        : read(lane).document.text.length;
-    final after = read(lane.notifier).insertPlainTextAt(
-      offset: posOffset,
-      content: posContent,
-      blockId: countBlockId,
-    );
-    if (activePositive) newCaret = after;
-    counted = true;
+    coordinator.seedScopeFromPlainTextIfUnmounted(positiveScope);
   }
-  final negLane = pillWorkspaceProvider(negativeScope);
-  final negOffset = activePositive
-      ? read(negLane).document.text.length
-      : offset;
-  final afterNeg = read(negLane.notifier).insertPlainTextAt(
-    offset: negOffset,
-    content: negContent,
-    blockId: counted ? null : countBlockId,
-    countUse: !counted,
-  );
-  if (!activePositive) newCaret = afterNeg;
+  coordinator.seedScopeFromPlainTextIfUnmounted(negativeScope);
+  coordinator.runTransaction(() {
+    if (posContent.isNotEmpty) {
+      final lane = pillWorkspaceProvider(positiveScope);
+      final posOffset = activePositive
+          ? offset
+          : read(lane).document.text.length;
+      final after = read(lane.notifier).insertPlainTextAt(
+        offset: posOffset,
+        content: posContent,
+        blockId: countBlockId,
+      );
+      if (activePositive) newCaret = after;
+      counted = true;
+    }
+    final negLane = pillWorkspaceProvider(negativeScope);
+    final negOffset = activePositive
+        ? read(negLane).document.text.length
+        : offset;
+    final afterNeg = read(negLane.notifier).insertPlainTextAt(
+      offset: negOffset,
+      content: negContent,
+      blockId: counted ? null : countBlockId,
+      countUse: !counted,
+    );
+    if (!activePositive) newCaret = afterNeg;
+  });
+  if (activePositive || posContent.isNotEmpty) {
+    coordinator.syncLaneProjection(
+      activePositive ? negativeScope : positiveScope,
+    );
+  }
   return newCaret;
 }
 
@@ -152,12 +159,14 @@ int insertPromptBlockBundle(
   required int offset,
   required String blockId,
   PillTempContent? temp,
+  bool appendAsTag = false,
 }) => insertPromptBlockBundleWithReader(
   ref.read,
   scope: scope,
   offset: offset,
   blockId: blockId,
   temp: temp,
+  appendAsTag: appendAsTag,
 );
 
 /// Shared insertion semantics for both widgets and the Agent provider binding.
@@ -167,6 +176,7 @@ int insertPromptBlockBundleWithReader(
   required int offset,
   required String blockId,
   PillTempContent? temp,
+  bool appendAsTag = false,
 }) {
   final block = read(
     promptBlockLibraryNotifierProvider,
@@ -174,60 +184,104 @@ int insertPromptBlockBundleWithReader(
   final negative = temp != null
       ? temp.negativeContent?.isNotEmpty == true
       : block?.negativeContent.isNotEmpty == true;
-  if (!negative) {
-    read(
-      pillWorkspaceProvider(scope).notifier,
-    ).insertBlockAt(offset: offset, blockId: blockId, temp: temp);
-    return 1;
+  final coordinator = read(promptBlockTransactionCoordinatorProvider);
+  // Explicit in-editor offsets allow adjacent markers. An automatic append
+  // to a pre-existing prompt must not fuse the last handwritten tag with
+  // the block's first tag. Insert the separator in the same history step.
+  final append = appendAsTag || !coordinator.hasWorkspace(scope);
+  String prefixFor(String text, int at, {required bool automatic}) {
+    if (!automatic || at < text.length || text.trim().isEmpty) return '';
+    if (RegExp(r'[\n|({\[]$').hasMatch(text)) return '';
+    final trimmed = text.trimRight();
+    if (trimmed.endsWith(',') || trimmed.endsWith('，')) {
+      return '';
+    }
+    return ', ';
   }
 
-  String? positiveScope;
-  String? negativeScope;
-  if (scope == PillScopes.main || scope == PillScopes.negative) {
-    positiveScope = PillScopes.main;
-    negativeScope = PillScopes.negative;
-  } else {
-    final match = RegExp(r'^char:(.+):(pos|neg)$').firstMatch(scope);
-    if (match != null) {
-      final characterId = match.group(1)!;
-      positiveScope = PillScopes.charPos(characterId);
-      negativeScope = PillScopes.charNeg(characterId);
-    }
+  final pair = negative ? pairedPromptScopes(scope) : null;
+  if (pair == null) {
+    coordinator.seedScopeFromPlainTextIfUnmounted(scope);
+    final lane = pillWorkspaceProvider(scope);
+    final prefix = prefixFor(
+      read(lane).document.text,
+      offset,
+      automatic: append,
+    );
+    read(lane.notifier).insertBlockAt(
+      offset: offset,
+      blockId: blockId,
+      temp: temp,
+      prefix: prefix,
+    );
+    return 1 + prefix.length;
   }
-  if (positiveScope == null || negativeScope == null) {
-    read(
-      pillWorkspaceProvider(scope).notifier,
-    ).insertBlockAt(offset: offset, blockId: blockId, temp: temp);
-    return 1;
-  }
+  final positiveScope = pair.positive;
+  final negativeScope = pair.negative;
 
   final hasPositive = (temp?.content ?? block!.content).isNotEmpty;
   final bundleId = const Uuid().v4();
   final rollScopeMask = hasPositive ? 1 : 2;
   final activePositive = scope == positiveScope;
   var counted = false;
+  var insertedLength = 0;
+  // Seed unmounted lanes outside runTransaction so baseline plain text stays
+  // a separate pre-insert history state that undo cleanly restores.
   if (hasPositive) {
-    final lane = pillWorkspaceProvider(positiveScope);
+    coordinator.seedScopeFromPlainTextIfUnmounted(positiveScope);
+  }
+  coordinator.seedScopeFromPlainTextIfUnmounted(negativeScope);
+  coordinator.runTransaction(() {
+    if (hasPositive) {
+      final lane = pillWorkspaceProvider(positiveScope);
+      final document = read(lane).document;
+      final posOffset = (activePositive ? offset : document.text.length).clamp(
+        0,
+        document.text.length,
+      );
+      final prefix = prefixFor(
+        document.text,
+        posOffset,
+        automatic: !activePositive || append,
+      );
+      if (activePositive) insertedLength = 1 + prefix.length;
+      read(lane.notifier).insertBlockAt(
+        offset: posOffset,
+        prefix: prefix,
+        blockId: blockId,
+        temp: temp,
+        bundleId: bundleId,
+        rollScopeMask: rollScopeMask,
+      );
+      counted = true;
+    }
+    final lane = pillWorkspaceProvider(negativeScope);
     final document = read(lane).document;
+    final negOffset = (activePositive ? document.text.length : offset).clamp(
+      0,
+      document.text.length,
+    );
+    final prefix = prefixFor(
+      document.text,
+      negOffset,
+      automatic: activePositive || append,
+    );
+    if (!activePositive) insertedLength = 1 + prefix.length;
     read(lane.notifier).insertBlockAt(
-      offset: activePositive ? offset : document.text.length,
+      offset: negOffset,
+      prefix: prefix,
       blockId: blockId,
       temp: temp,
+      useNegativeContent: true,
+      countUse: !counted,
       bundleId: bundleId,
       rollScopeMask: rollScopeMask,
     );
-    counted = true;
+  });
+  if (activePositive || hasPositive) {
+    coordinator.syncLaneProjection(
+      activePositive ? negativeScope : positiveScope,
+    );
   }
-  final lane = pillWorkspaceProvider(negativeScope);
-  final document = read(lane).document;
-  read(lane.notifier).insertBlockAt(
-    offset: activePositive ? document.text.length : offset,
-    blockId: blockId,
-    temp: temp,
-    useNegativeContent: true,
-    countUse: !counted,
-    bundleId: bundleId,
-    rollScopeMask: rollScopeMask,
-  );
-  return activePositive ? (hasPositive ? 1 : 0) : 1;
+  return insertedLength;
 }

@@ -67,17 +67,19 @@ class AssetProtectionGuard {
         .read(naiApiEndpointServiceProvider)
         .current
         .isThirdParty;
-    if (!isThirdParty && container.exists(subscriptionNotifierProvider)) {
-      bool insufficient() {
-        final balance = ref.read(subscriptionNotifierProvider).balance;
-        return balance != null && balance < estimatedCost;
-      }
-
-      if (insufficient()) {
+    if (!isThirdParty && estimatedCost > 0) {
+      final cached = ref.read(subscriptionNotifierProvider).balance;
+      if (cached == null || cached < estimatedCost) {
         await ref.read(subscriptionNotifierProvider.notifier).refreshBalance();
         if (!context.mounted) return false;
-        if (insufficient()) {
-          AppToast.warning(context, context.l10n.api_error_402_hint);
+        final balance = ref.read(subscriptionNotifierProvider).balance;
+        if (balance == null || balance < estimatedCost) {
+          AppToast.warning(
+            context,
+            balance == null
+                ? context.l10n.creatorCheckBilling
+                : context.l10n.api_error_402_hint,
+          );
           return false;
         }
       }

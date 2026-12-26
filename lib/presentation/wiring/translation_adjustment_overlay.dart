@@ -15,13 +15,16 @@ import '../ui/gen/translation_adjust_window.dart';
 class TranslationAdjustmentOverlay {
   OverlayEntry? _entry;
   ProviderContainer? _container;
+  bool? _negative;
   void toggle(BuildContext context, Rect anchor, bool negative) {
     if (_entry != null) {
+      final sameTarget = _negative == negative;
       close();
-      return;
+      if (sameTarget) return;
     }
     final container = ProviderScope.containerOf(context);
     _container = container;
+    _negative = negative;
     container.read(translationReferencesProvider.notifier).state =
         TranslationReferences(negative: negative);
     _entry = OverlayEntry(
@@ -38,6 +41,7 @@ class TranslationAdjustmentOverlay {
     _entry?.remove();
     _entry?.dispose();
     _entry = null;
+    _negative = null;
     final container = _container;
     _container = null;
     if (container != null) {

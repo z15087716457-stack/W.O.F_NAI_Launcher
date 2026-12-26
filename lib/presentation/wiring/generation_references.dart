@@ -92,6 +92,10 @@ GenRefsData generationRefsView(
                   enabled: params.vibeReferencesV4[index].enabled,
                   state: encoding.contains(identity.vibes[index])
                       ? GenVibeState.encoding
+                      : !params.vibeReferencesV4[index].isUsableForModel(
+                          params.model,
+                        )
+                      ? GenVibeState.unavailable
                       : params.vibeReferencesV4[index].needsEncodingForModel(
                           params.model,
                         )
@@ -109,6 +113,7 @@ GenRefsData generationRefsView(
             strengthMax: spec.characterReferenceStrengthMax,
             suspendedForInpaint: params.preciseReferencesSuspendedForInpaint,
             hasUnsupportedOutfit: params.hasUnsupportedOutfitReferences,
+            hasOverLimitStrength: params.hasOverLimitPreciseStrength,
             list: [
               for (
                 var index = 0;
@@ -128,7 +133,11 @@ GenRefsData generationRefsView(
                   },
                   preferSameOutfit:
                       params.preciseReferences[index].preferSameOutfit,
-                  strength: params.preciseReferences[index].strength,
+                  strength:
+                      params.preciseReferences[index].strength >
+                          spec.characterReferenceStrengthMax
+                      ? spec.characterReferenceStrengthMax
+                      : params.preciseReferences[index].strength,
                   fidelity: params.preciseReferences[index].fidelity,
                   enabled: params.preciseReferences[index].enabled,
                 ),
@@ -239,8 +248,7 @@ class GenerationReferences {
             ? value.enabled
             : null,
         preferSameOutfit: outfitChanged ? value.preferSameOutfit : null,
-        resetPreferSameOutfit:
-            outfitChanged && value.preferSameOutfit == null,
+        resetPreferSameOutfit: outfitChanged && value.preferSameOutfit == null,
       );
     });
   }

@@ -20,12 +20,75 @@ class StyleBookStore {
   StyleBookStore(this.directory);
   final Directory directory;
   final _assets = Expando<String>();
+  static final _managedIdPattern = RegExp(r'^[a-f0-9-]{36}$');
+  static bool _isManagedId(String id) => _managedIdPattern.hasMatch(id);
+
   File get _manifest => File(p.join(directory.path, 'book.json'));
   File _file(String id) {
-    if (!RegExp(r'^[a-f0-9-]{36}$').hasMatch(id)) {
+    if (!_isManagedId(id)) {
       throw const FormatException('Invalid media ID');
     }
     return File(p.join(directory.path, '$id.bin'));
+  }
+
+  /// Collects managed media IDs owned directly by manifest slots (`source`,
+  /// `precise`, `vibes`, `custom`, `archive`, `history`). Block preview paths
+  /// are only added when [includeBlockPreviews] is true (protection-only).
+  static Set<String> _collectReferencedIds(
+    _Json data, {
+    bool includeBlockPreviews = true,
+  }) {
+    final ids = <String>{};
+    void add(Object? value) {
+      if (value is String && _isManagedId(value)) ids.add(value);
+    }
+
+    final scenes = data['scenes'];
+    if (scenes is List) {
+      for (final rawScene in scenes) {
+        if (rawScene is! Map) continue;
+        add(rawScene['source']);
+        final precise = rawScene['precise'];
+        if (precise is List) {
+          for (final ref in precise) {
+            if (ref is Map) add(ref['image']);
+          }
+        }
+        final vibes = rawScene['vibes'];
+        if (vibes is List) {
+          for (final ref in vibes) {
+            if (ref is Map) add(ref['raw']);
+          }
+        }
+      }
+    }
+    final libraries = data['libraries'];
+    if (libraries is List) {
+      for (final rawLib in libraries) {
+        if (rawLib is! Map) continue;
+        add(rawLib['custom']);
+        if (includeBlockPreviews) {
+          final blocks = rawLib['blocks'];
+          if (blocks is List) {
+            for (final block in blocks) {
+              if (block is! Map) continue;
+              if (block['preview'] case final String path) {
+                add(p.basenameWithoutExtension(path).toLowerCase());
+              }
+            }
+          }
+        }
+        for (final key in const ['archive', 'history']) {
+          final entries = rawLib[key];
+          if (entries is List) {
+            for (final entry in entries) {
+              if (entry is Map) add(entry['image']);
+            }
+          }
+        }
+      }
+    }
+    return ids;
   }
 
   Future<StyleBook> load(String name) async {
@@ -228,26 +291,14 @@ class StyleBookStore {
     // Validate before any change. Edit the original JSON to preserve scene
     // settings and unknown fields without re-serializing a user's prompts.
     await _decode(data);
-    final remove = <String>{...retry};
-    final keep = <String>{};
+    final previousReferenced = _collectReferencedIds(
+      data,
+      includeBlockPreviews: false,
+    );
+    final remove = <String>{...retry, ...previousReferenced};
     final scenes = (data['scenes'] as List).cast<_Json>();
     final usedScenes = <int, int>{0: 0};
-    for (final scene in scenes) {
-      if (scene['source'] case final String id) keep.add(id);
-      for (final ref in (scene['precise'] as List).cast<_Json>()) {
-        keep.add(ref['image'] as String);
-      }
-      for (final ref in (scene['vibes'] as List).cast<_Json>()) {
-        if (ref['raw'] case final String id) keep.add(id);
-      }
-    }
     for (final item in libraries) {
-      if (item['custom'] case final String id) keep.add(id);
-      for (final block in (item['blocks'] as List).cast<_Json>()) {
-        if (block['preview'] case final String path) {
-          keep.add(p.basenameWithoutExtension(path).toLowerCase());
-        }
-      }
       final archive = <_Json>[];
       for (final entry in [
         if (data['version'] == 2) ...(item['archive'] as List).cast<_Json>(),
@@ -259,7 +310,6 @@ class StyleBookStore {
             archive.add({'signal': entry['signal']});
             continue;
           }
-          keep.add(id);
           entry['scene'] = usedScenes.putIfAbsent(
             entry['scene'] as int,
             () => usedScenes.length,
@@ -273,6 +323,9 @@ class StyleBookStore {
     }
     data['version'] = 2;
     data['scenes'] = [for (final index in usedScenes.keys) scenes[index]];
+    // Re-compute live references AFTER dropping unliked frames and pruning
+    // unused scenes so shared files stay protected and orphans are retired.
+    final keep = _collectReferencedIds(data);
     remove.removeAll(keep);
     for (final id in remove) {
       _file(id); // Reject malformed IDs before publishing the new manifest.
@@ -409,6 +462,41 @@ class StyleBookStore {
           },
       ],
     };
+    final nextIds = _collectReferencedIds(data);
+    var previousIds = const <String>{};
+    var previousPending = const <String>{};
+    if (await _manifest.exists()) {
+      try {
+        final previousRaw = jsonDecode(await _manifest.readAsString());
+        if (previousRaw is Map) {
+          final previousMap = Map<String, dynamic>.from(previousRaw);
+          previousIds = _collectReferencedIds(
+            previousMap,
+            includeBlockPreviews: false,
+          );
+          final pendingList = previousMap['pendingRemoval'];
+          if (pendingList is List) {
+            previousPending = pendingList
+                .whereType<String>()
+                .where(_isManagedId)
+                .toSet();
+          }
+        }
+      } catch (_) {
+        // 无法解析旧清单时不盲目排队删除任何文件，保护既有素材。
+      }
+    }
+    // 仅追踪旧清单曾登记、且新清单已不再引用的受管 UUID 副本。
+    final nextPending = <String>{
+      ..._pendingRemoval,
+      ...previousPending,
+      ...previousIds.difference(nextIds).where(_isManagedId),
+    }..removeAll(nextIds);
+    if (nextPending.isNotEmpty) {
+      data['pendingRemoval'] = nextPending.toList();
+    } else {
+      data.remove('pendingRemoval');
+    }
     final encoded = utf8.encode(jsonEncode(data));
     await directory.create(recursive: true);
     for (final e in pending.entries) {
@@ -416,6 +504,9 @@ class StyleBookStore {
       _assets[e.value] = e.key;
     }
     await _write(_manifest, encoded);
+    _pendingRemoval
+      ..clear()
+      ..addAll(nextPending);
     for (final image in photos) {
       image.path = _file(image.id).path;
       image.bytes = null;

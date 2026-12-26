@@ -1,12 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart' show ListEquality;
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../../data/models/prompt_block/prompt_block.dart';
+import '../../data/models/prompt_block/prompt_block_collection.dart';
 import '../../data/models/prompt_block/prompt_block_folder.dart';
 import '../../data/repositories/prompt_block_repository.dart';
+import 'pill_roll_engine.dart';
 
 /// 一个待导入的来源文件。
 class PromptBlockExchangeFile {
@@ -86,7 +89,7 @@ class PromptBlockExchange {
   PromptBlockExchange._();
 
   static const String backupSchemaKey = 'schemaVersion';
-  static const int backupSchemaVersion = 1;
+  static const int backupSchemaVersion = 2;
 
   /// 内容 SHA-256 十六进制摘要。
   static String contentHash(String content) =>
@@ -202,9 +205,16 @@ class PromptBlockExchange {
         continue;
       }
 
+      final hasCustomAtomStructure =
+          existing.atoms != null &&
+          !const ListEquality<String>().equals(
+            existing.atoms,
+            PillRollEngine.splitTopLevelAtoms(existing.content),
+          );
       final localModified =
-          existing.sourceHash != null &&
-          contentHash(existing.content) != existing.sourceHash;
+          (existing.sourceHash != null &&
+              contentHash(existing.content) != existing.sourceHash) ||
+          hasCustomAtomStructure;
       items.add(
         PromptBlockExchangeItem(
           file: file,
@@ -218,35 +228,52 @@ class PromptBlockExchange {
     return PromptBlockExchangePlan(items: items);
   }
 
-  /// 库备份 JSON 结构。
+  /// 库备份 JSON 结构（v2 起包含收藏集目录、成员列表及次序）。
   static Map<String, dynamic> exportLibraryJson({
     required List<PromptBlock> blocks,
     required List<PromptBlockFolder> folders,
+    List<PromptBlockCollection> collections = const [],
   }) {
     return {
       backupSchemaKey: backupSchemaVersion,
       'exportedAt': DateTime.now().toIso8601String(),
       'folders': folders.map((folder) => folder.toJson()).toList(),
       'blocks': blocks.map((block) => block.toJson()).toList(),
+      'collections': collections
+          .map((collection) => collection.toJson())
+          .toList(),
     };
   }
 
-  /// 解析并规划库备份导入：同 ID 实体跳过不覆盖；引用了库与备份中
-  /// 都不存在的父级 / 文件夹的实体，把引用置空（回根目录）而不是挂空。
+  /// 解析并规划库备份导入：
+  /// - 兼容 v1（无 collections）与 v2（含收藏集目录、成员和排序）格式；
+  /// - 同 ID 实体跳过不覆盖；
+  /// - 悬空父级 / 文件夹引用置空回根目录；
+  /// - 拒绝循环文件夹/收藏集层级、非法非文件夹父级及损坏记录，避免半导入。
   static PromptBlockLibraryImportPlan planLibraryImport({
     required Map<String, dynamic> json,
     required PromptBlockLibraryData library,
   }) {
-    if (json[backupSchemaKey] is! int ||
+    final schemaVersion = json[backupSchemaKey];
+    if (schemaVersion is! int ||
+        schemaVersion < 1 ||
+        schemaVersion > backupSchemaVersion ||
         json['folders'] is! List ||
         json['blocks'] is! List) {
       throw const FormatException('Not a prompt block library backup');
     }
 
+    final rawCollections = json['collections'];
+    if (rawCollections != null && rawCollections is! List) {
+      throw const FormatException('Corrupt collections list in backup');
+    }
+
     final existingFolders = library.folders.map((f) => f.id).toSet();
     final existingBlocks = library.blocks.map((b) => b.id).toSet();
+    final existingCollections = library.collections.map((c) => c.id).toSet();
 
     final folders = <PromptBlockFolder>[];
+    final incomingFolders = <String>{};
     var skippedFolders = 0;
     for (final raw in json['folders'] as List) {
       if (raw is! Map) {
@@ -258,6 +285,12 @@ class PromptBlockExchange {
       } catch (_) {
         throw const FormatException('Corrupt folder record in backup');
       }
+      if (folder.id.trim().isEmpty) {
+        throw const FormatException('Corrupt folder record in backup');
+      }
+      if (!incomingFolders.add(folder.id)) {
+        throw const FormatException('Duplicate folder id in backup');
+      }
       if (existingFolders.contains(folder.id)) {
         skippedFolders++;
         continue;
@@ -266,18 +299,23 @@ class PromptBlockExchange {
       existingFolders.add(folder.id);
     }
 
-    final importedFolderIds = folders.map((f) => f.id).toSet();
-    final resolved = folders.map((folder) {
+    final resolvedFolders = folders.map((folder) {
       final parent = folder.parentId;
-      if (parent != null &&
-          !existingFolders.contains(parent) &&
-          !importedFolderIds.contains(parent)) {
+      if (parent != null && !existingFolders.contains(parent)) {
         return folder.copyWith(parentId: null);
       }
       return folder;
     }).toList();
 
+    _validateAcyclicHierarchy<PromptBlockFolder>(
+      nodes: [...library.folders, ...resolvedFolders],
+      idOf: (folder) => folder.id,
+      parentIdOf: (folder) => folder.parentId,
+      kind: 'folder',
+    );
+
     final blocks = <PromptBlock>[];
+    final incomingBlocks = <String>{};
     var skippedBlocks = 0;
     for (final raw in json['blocks'] as List) {
       if (raw is! Map) {
@@ -289,26 +327,142 @@ class PromptBlockExchange {
       } catch (_) {
         throw const FormatException('Corrupt block record in backup');
       }
+      if (block.id.trim().isEmpty) {
+        throw const FormatException('Corrupt block record in backup');
+      }
+      if (!incomingBlocks.add(block.id)) {
+        throw const FormatException('Duplicate block id in backup');
+      }
       if (existingBlocks.contains(block.id)) {
         skippedBlocks++;
         continue;
       }
       final folderId = block.folderId;
-      if (folderId != null &&
-          !existingFolders.contains(folderId) &&
-          !importedFolderIds.contains(folderId)) {
+      if (folderId != null && !existingFolders.contains(folderId)) {
         block = block.copyWith(folderId: null);
       }
       blocks.add(block);
       existingBlocks.add(block.id);
     }
 
+    final allVisibleBlockIds = <String>{
+      for (final block in library.blocks)
+        if (!block.isArchived) block.id,
+      for (final block in blocks)
+        if (!block.isArchived) block.id,
+    };
+
+    final collections = <PromptBlockCollection>[];
+    final incomingCollections = <String>{};
+    final incomingFolderCollections = <String>{};
+    var skippedCollections = 0;
+    if (rawCollections is List) {
+      for (final raw in rawCollections) {
+        if (raw is! Map) {
+          throw const FormatException('Corrupt collection record in backup');
+        }
+        PromptBlockCollection collection;
+        try {
+          collection = PromptBlockCollection.fromJson(
+            Map<String, dynamic>.from(raw),
+          );
+        } catch (_) {
+          throw const FormatException('Corrupt collection record in backup');
+        }
+        if (collection.id.trim().isEmpty) {
+          throw const FormatException('Corrupt collection record in backup');
+        }
+        if (!incomingCollections.add(collection.id)) {
+          throw const FormatException('Duplicate collection id in backup');
+        }
+        if (collection.isFolder) incomingFolderCollections.add(collection.id);
+        if (existingCollections.contains(collection.id)) {
+          skippedCollections++;
+          continue;
+        }
+        collections.add(collection);
+        existingCollections.add(collection.id);
+      }
+    }
+
+    final combinedCollectionsById = <String, PromptBlockCollection>{
+      for (final node in library.collections) node.id: node,
+      for (final node in collections) node.id: node,
+    };
+
+    final resolvedCollections = <PromptBlockCollection>[];
+    for (final collection in collections) {
+      var parentId = collection.parentId;
+      if (parentId != null) {
+        final parent = combinedCollectionsById[parentId];
+        // If the destination already uses an incoming folder's ID for a
+        // leaf, keep that leaf intact and recover the new children at root.
+        if (parent == null ||
+            (!parent.isFolder &&
+                incomingFolderCollections.contains(parentId))) {
+          parentId = null;
+        } else if (!parent.isFolder) {
+          throw FormatException('Collection parent is not a folder: $parentId');
+        }
+      }
+
+      final List<String> sanitizedBlockIds;
+      if (collection.isFolder) {
+        sanitizedBlockIds = const [];
+      } else {
+        final seen = <String>{};
+        sanitizedBlockIds = [
+          for (final blockId in collection.blockIds)
+            if (allVisibleBlockIds.contains(blockId) && seen.add(blockId))
+              blockId,
+        ];
+      }
+
+      resolvedCollections.add(
+        collection.copyWith(parentId: parentId, blockIds: sanitizedBlockIds),
+      );
+    }
+
+    _validateAcyclicHierarchy<PromptBlockCollection>(
+      nodes: [...library.collections, ...resolvedCollections],
+      idOf: (node) => node.id,
+      parentIdOf: (node) => node.parentId,
+      kind: 'collection',
+    );
+
     return PromptBlockLibraryImportPlan(
-      folders: resolved,
+      folders: resolvedFolders,
       blocks: blocks,
+      collections: resolvedCollections,
       skippedFolders: skippedFolders,
       skippedBlocks: skippedBlocks,
+      skippedCollections: skippedCollections,
     );
+  }
+
+  static void _validateAcyclicHierarchy<T>({
+    required List<T> nodes,
+    required String Function(T) idOf,
+    required String? Function(T) parentIdOf,
+    required String kind,
+  }) {
+    final byId = <String, T>{for (final node in nodes) idOf(node): node};
+    final complete = <String>{};
+    for (final node in nodes) {
+      final visited = <String>{};
+      String? currentId = idOf(node);
+      while (currentId != null && !complete.contains(currentId)) {
+        if (!visited.add(currentId)) {
+          throw FormatException(
+            'Corrupt $kind hierarchy in backup: cycle at $currentId',
+          );
+        }
+        final current = byId[currentId];
+        if (current == null) break;
+        currentId = parentIdOf(current);
+      }
+      complete.addAll(visited);
+    }
   }
 
   static Future<String> _readText(File file) async {
@@ -328,12 +482,16 @@ class PromptBlockLibraryImportPlan {
   PromptBlockLibraryImportPlan({
     required this.folders,
     required this.blocks,
+    this.collections = const [],
     required this.skippedFolders,
     required this.skippedBlocks,
+    this.skippedCollections = 0,
   });
 
   final List<PromptBlockFolder> folders;
   final List<PromptBlock> blocks;
+  final List<PromptBlockCollection> collections;
   final int skippedFolders;
   final int skippedBlocks;
+  final int skippedCollections;
 }

@@ -221,9 +221,7 @@ class CodexAtlasState {
       favoriteSnapshots.containsKey(stableKey);
 
   int get ungroupedFavoriteCount {
-    final grouped = <String>{
-      for (final col in collections) ...col.keys,
-    };
+    final grouped = <String>{for (final col in collections) ...col.keys};
     return favoriteSnapshots.keys.where((k) => !grouped.contains(k)).length;
   }
 
@@ -336,8 +334,7 @@ class CodexAtlasState {
     allowR18g: allowR18g ?? this.allowR18g,
     visibleLimit: visibleLimit ?? this.visibleLimit,
     siteSearchLoading: siteSearchLoading ?? this.siteSearchLoading,
-    siteSearchLoadedBooks:
-        siteSearchLoadedBooks ?? this.siteSearchLoadedBooks,
+    siteSearchLoadedBooks: siteSearchLoadedBooks ?? this.siteSearchLoadedBooks,
     siteSearchTotalBooks: siteSearchTotalBooks ?? this.siteSearchTotalBooks,
     filteredEntries: filteredEntries ?? this.filteredEntries,
     selectedKey: clearSelected ? null : (selectedKey ?? this.selectedKey),
@@ -433,7 +430,9 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
               allowNsfw: json['allowNsfw'] == true,
               allowR18g: json['allowR18g'] == true,
               promptFormat: CodexPromptFormat.values
-                  .where((v) => v.name == fmtName && v != CodexPromptFormat.plain)
+                  .where(
+                    (v) => v.name == fmtName && v != CodexPromptFormat.plain,
+                  )
                   .firstOrNull,
               showTagZh: json['showTagZh'] == true,
             );
@@ -472,10 +471,9 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
                   .firstOrNull,
               relayPool: List.unmodifiable(pool),
               relayPlans: List.unmodifiable(effectivePlans),
-              activeRelayPlanId:
-                  effectivePlans.any((p) => p.id == activePlanId)
-                      ? activePlanId
-                      : effectivePlans.first.id,
+              activeRelayPlanId: effectivePlans.any((p) => p.id == activePlanId)
+                  ? activePlanId
+                  : effectivePlans.first.id,
             );
           }
         } catch (_) {}
@@ -606,7 +604,9 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
         await prefs.setString(
           StorageKeys.onlineGalleryCodexRecent,
           jsonEncode({
-            'entries': [for (final e in state.recentEntries) e.toSnapshotJson()],
+            'entries': [
+              for (final e in state.recentEntries) e.toSnapshotJson(),
+            ],
             'queries': state.recentQueries,
           }),
         );
@@ -652,13 +652,12 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
         final fallback =
             boot.codexes
                 .where(
-                  (b) => b.id == CodexArtistStyleIndex.styleCodexId &&
+                  (b) =>
+                      b.id == CodexArtistStyleIndex.styleCodexId &&
                       (!b.nsfw || state.allowNsfw),
                 )
                 .firstOrNull ??
-            boot.codexes
-                .where((b) => !b.nsfw || state.allowNsfw)
-                .firstOrNull ??
+            boot.codexes.where((b) => !b.nsfw || state.allowNsfw).firstOrNull ??
             boot.codexes.firstOrNull;
         if (fallback != null) targetId = fallback.id;
       }
@@ -778,8 +777,8 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
       final updatedLoading = {...state.loadingBooks}..remove(book.id);
       var updatedSelected = state.selectedEntry;
       if (updatedSelected != null && updatedSelected.codexId == book.id) {
-        updatedSelected = _entryLookup[book.id]?[updatedSelected.id] ??
-            updatedSelected;
+        updatedSelected =
+            _entryLookup[book.id]?[updatedSelected.id] ?? updatedSelected;
       }
       state = state.copyWith(
         loadedBooks: Map.unmodifiable({...state.loadedBooks, book.id: full}),
@@ -817,7 +816,8 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
         state = state.copyWith(artistStyles: styles, loadingStyles: false);
         _recomputeFiltered();
         if (state.selectedEntry != null &&
-            state.selectedEntry!.codexId == CodexArtistStyleIndex.styleCodexId) {
+            state.selectedEntry!.codexId ==
+                CodexArtistStyleIndex.styleCodexId) {
           unawaited(_loadNearArtistsFor(state.selectedEntry!));
         }
       } catch (e) {
@@ -895,11 +895,16 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
         (pathKey.startsWith('parent:') || pathKey.startsWith('group:'));
     final isBandPath = pathKey != null && pathKey.startsWith('band:');
     var nextExpanded = state.expandedNodes;
-    if (isStylePath && pathKey.startsWith('group:') && state.artistStyles != null) {
+    if (isStylePath &&
+        pathKey.startsWith('group:') &&
+        state.artistStyles != null) {
       final idx = int.tryParse(pathKey.substring(6));
       if (idx != null && idx >= 0 && idx < state.artistStyles!.groups.length) {
         final parentIdx = state.artistStyles!.groups[idx].parent;
-        nextExpanded = Set.unmodifiable({...state.expandedNodes, 'parent:$parentIdx'});
+        nextExpanded = Set.unmodifiable({
+          ...state.expandedNodes,
+          'parent:$parentIdx',
+        });
       }
     }
     state = state.copyWith(
@@ -931,8 +936,10 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
     var recentQueries = state.recentQueries;
     if (recordHistory && trimmed.isNotEmpty) {
       recentQueries = List.unmodifiable(
-        [trimmed, ...state.recentQueries.where((q) => q != trimmed)]
-            .take(_maxRecentQueries),
+        [
+          trimmed,
+          ...state.recentQueries.where((q) => q != trimmed),
+        ].take(_maxRecentQueries),
       );
     }
     state = state.copyWith(
@@ -1105,14 +1112,17 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
   // ============ 选中、多样本、相似画师、原图解析 ============
 
   void selectEntry(CodexEntry entry, {bool recordRecent = true}) {
-    final resolved =
-        _entryLookup[entry.codexId]?[entry.id] ?? entry;
+    final resolved = _entryLookup[entry.codexId]?[entry.id] ?? entry;
     var recent = state.recentEntries;
     if (recordRecent) {
-      recent = List.unmodifiable([
-        resolved,
-        ...state.recentEntries.where((e) => e.stableKey != resolved.stableKey),
-      ].take(_maxRecentEntries));
+      recent = List.unmodifiable(
+        [
+          resolved,
+          ...state.recentEntries.where(
+            (e) => e.stableKey != resolved.stableKey,
+          ),
+        ].take(_maxRecentEntries),
+      );
     }
     state = state.copyWith(
       selectedKey: resolved.stableKey,
@@ -1229,7 +1239,10 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
         ),
       );
     }
-    out.sort((a, b) => _specimenRank(a.sourceLabel).compareTo(_specimenRank(b.sourceLabel)));
+    out.sort(
+      (a, b) =>
+          _specimenRank(a.sourceLabel).compareTo(_specimenRank(b.sourceLabel)),
+    );
     return out;
   }
 
@@ -1367,7 +1380,10 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
       final done = {...state.parsingOriginals}..remove(key);
       state = state.copyWith(
         parsingOriginals: Set.unmodifiable(done),
-        parsedOriginals: Map.unmodifiable({...state.parsedOriginals, key: meta}),
+        parsedOriginals: Map.unmodifiable({
+          ...state.parsedOriginals,
+          key: meta,
+        }),
       );
       return meta;
     } catch (e) {
@@ -1375,7 +1391,10 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
       final done = {...state.parsingOriginals}..remove(key);
       state = state.copyWith(
         parsingOriginals: Set.unmodifiable(done),
-        parseErrors: Map.unmodifiable({...state.parseErrors, key: e.toString()}),
+        parseErrors: Map.unmodifiable({
+          ...state.parseErrors,
+          key: e.toString(),
+        }),
       );
       return null;
     }
@@ -1523,7 +1542,8 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
     CodexRelayChannel? channel,
   }) {
     final targetChannel = channel ?? state.relayChannel;
-    final rawText = targetChannel == CodexRelayChannel.negative &&
+    final rawText =
+        targetChannel == CodexRelayChannel.negative &&
             item.negative.trim().isNotEmpty
         ? item.negative.trim()
         : item.prompt.trim();
@@ -1536,8 +1556,12 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
     );
     _updateActivePlan((plan) {
       return targetChannel == CodexRelayChannel.positive
-          ? plan.copyWith(positive: List.unmodifiable([...plan.positive, block]))
-          : plan.copyWith(negative: List.unmodifiable([...plan.negative, block]));
+          ? plan.copyWith(
+              positive: List.unmodifiable([...plan.positive, block]),
+            )
+          : plan.copyWith(
+              negative: List.unmodifiable([...plan.negative, block]),
+            );
     });
   }
 
@@ -1555,7 +1579,10 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
 
   void addRawTokensToRelay(List<String> tokens, {CodexRelayChannel? channel}) {
     final targetChannel = channel ?? state.relayChannel;
-    final clean = tokens.map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
+    final clean = tokens
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toList();
     if (clean.isEmpty) return;
     _updateActivePlan((plan) {
       final blocks = [
@@ -1563,8 +1590,12 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
           CodexRelayBlock(id: _nextId('blk'), label: t, tag: t, weight: 1.0),
       ];
       return targetChannel == CodexRelayChannel.positive
-          ? plan.copyWith(positive: List.unmodifiable([...plan.positive, ...blocks]))
-          : plan.copyWith(negative: List.unmodifiable([...plan.negative, ...blocks]));
+          ? plan.copyWith(
+              positive: List.unmodifiable([...plan.positive, ...blocks]),
+            )
+          : plan.copyWith(
+              negative: List.unmodifiable([...plan.negative, ...blocks]),
+            );
     }, openDock: true);
   }
 
@@ -1713,9 +1744,7 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
       nextCols = List.unmodifiable([
         for (final col in state.collections)
           col.keys.contains(key)
-              ? col.copyWith(
-                  keys: Set.unmodifiable({...col.keys}..remove(key)),
-                )
+              ? col.copyWith(keys: Set.unmodifiable({...col.keys}..remove(key)))
               : col,
       ]);
     } else {
@@ -1924,19 +1953,28 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
       }
     }
 
-    // 3. 合并合集
+    // 3. 合并合集：同 ID 收藏集按并集规则保留既有顺序并补入新增成员。
     if (map['collections'] is List) {
-      final existingIds = nextCols.map((c) => c.id).toSet();
+      final indexById = {
+        for (var i = 0; i < nextCols.length; i++) nextCols[i].id: i,
+      };
       for (final raw in map['collections'] as List) {
         if (raw is! Map) continue;
         final col = CodexFavoriteCollection.fromJson(
           Map<String, dynamic>.from(raw),
         );
         if (col.name.isEmpty) continue;
-        if (!existingIds.contains(col.id)) {
+        final existingIndex = indexById[col.id];
+        if (existingIndex == null) {
+          indexById[col.id] = nextCols.length;
           nextCols.add(col);
-          existingIds.add(col.id);
           addedCols++;
+        } else {
+          final existing = nextCols[existingIndex];
+          final mergedKeys = {...existing.keys, ...col.keys};
+          if (mergedKeys.length > existing.keys.length) {
+            nextCols[existingIndex] = existing.copyWith(keys: mergedKeys);
+          }
         }
       }
     }
@@ -2042,11 +2080,13 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
             // V5 单画师去重检索，附带画风聚类名方便按画风关键词搜到
             final seenCanonical = <String>{};
             for (final artist in styles.artists) {
-              final entry = v5Map[artist.canonicalEntryId] ?? v5Map[artist.entryId];
+              final entry =
+                  v5Map[artist.canonicalEntryId] ?? v5Map[artist.entryId];
               if (entry == null || !seenCanonical.add(entry.id)) continue;
               final g = styles.groupForArtist(artist);
               final p = g != null ? styles.parentForGroup(g) : null;
-              final extra = '${p?.name ?? ''} ${g?.name ?? ''} ${g?.tags.join(' ') ?? ''}';
+              final extra =
+                  '${p?.name ?? ''} ${g?.name ?? ''} ${g?.tags.join(' ') ?? ''}';
               if (passesCommon(entry, book, extraPath: extra)) {
                 out.add(entry);
               }
@@ -2096,7 +2136,8 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
             final entry = map[artist.canonicalEntryId] ?? map[artist.entryId];
             if (entry == null) continue;
             if (batch != null && !entry.updateBatches.contains(batch)) continue;
-            final extra = '${p?.name ?? ''} ${g?.name ?? ''} ${g?.tags.join(' ') ?? ''}';
+            final extra =
+                '${p?.name ?? ''} ${g?.name ?? ''} ${g?.tags.join(' ') ?? ''}';
             if (passesCommon(entry, book, extraPath: extra)) {
               matchedRecords.add((artist, entry));
             }
@@ -2120,8 +2161,8 @@ class CodexAtlasNotifier extends StateNotifier<CodexAtlasState> {
           }
         } else {
           final section = s.activeSection;
-          final pathFilter = s.selectedPath != null &&
-                  s.selectedPath!.startsWith('path:')
+          final pathFilter =
+              s.selectedPath != null && s.selectedPath!.startsWith('path:')
               ? s.selectedPath!
                     .substring(5)
                     .split('\u0000')

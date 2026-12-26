@@ -1,5 +1,8 @@
+import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import '../../helpers/grouped_canvas_batches.dart';
 import 'package:nai_launcher/core/utils/inpaint_focus_region.dart';
+import 'package:nai_launcher/core/network/request_builders/nai_image_request_builder.dart'
+    show VibeEncodingFailure;
 import 'package:nai_launcher/presentation/providers/cost_estimate_provider.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -21,6 +24,8 @@ import 'package:nai_launcher/data/datasources/remote/nai_image_enhancement_api_s
 import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_service.dart';
 import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
 import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
+import 'package:nai_launcher/presentation/screens/generation/services/generation_save_service.dart';
+import 'package:nai_launcher/presentation/widgets/common/image_detail/image_detail_data.dart';
 import 'package:nai_launcher/data/models/image/image_operation.dart';
 import 'package:nai_launcher/data/models/image/image_params.dart';
 import 'package:nai_launcher/data/models/image/image_stream_chunk.dart';
@@ -66,6 +71,7 @@ class _PendingVibeParams extends GenerationParamsNotifier {
     String? model,
     ImageParams? requestParams,
     bool syncCurrentState = true,
+    bool Function()? isCurrent,
   }) => prepared.future;
 }
 
@@ -99,6 +105,17 @@ class TestLocalGalleryNotifier extends LocalGalleryNotifier {
   @override
   Future<int> addNewlySavedImages(List<String> filePaths) async =>
       filePaths.length;
+}
+
+class _IndexBarrier extends TestLocalGalleryNotifier {
+  final started = Completer<void>();
+  final release = Completer<void>();
+  @override
+  Future<int> addNewlySavedImages(List<String> paths) async {
+    if (!started.isCompleted) started.complete();
+    await release.future;
+    return paths.length;
+  }
 }
 
 void main() {
@@ -163,6 +180,172 @@ void main() {
       container.dispose();
       await Hive.box(StorageKeys.settingsBox).clear();
     });
+
+    test(
+      'second write denied keeps the first file and offers only the missing slot',
+      () async {
+        final api = MockNAIImageGenerationApiService();
+        final raw = _validImageBytes(width: 64, height: 64);
+        when(() => api.generateImageStream(any())).thenAnswer(
+          (_) => Stream.fromIterable([
+            ImageStreamChunk.complete(raw, sampleIndex: 0),
+            ImageStreamChunk.complete(raw, sampleIndex: 1),
+          ]),
+        );
+        container.dispose();
+        container = ProviderContainer(
+          overrides: [
+            naiImageGenerationApiServiceProvider.overrideWithValue(api),
+            localGalleryNotifierProvider.overrideWith(
+              TestLocalGalleryNotifier.new,
+            ),
+            subscriptionNotifierProvider.overrideWith(
+              TestSubscriptionNotifier.new,
+            ),
+          ],
+        );
+        final output = await hiveTempDir.createTemp('partial-save-');
+        final settings = container.read(
+          imageSaveSettingsNotifierProvider.notifier,
+        );
+        await settings.setCustomPath(output.path);
+        await settings.setAutoSave(true);
+        final generation = container.read(
+          imageGenerationNotifierProvider.notifier,
+        );
+        var attempted = 0;
+        final originalZone = Zone.current;
+        await IOOverrides.runZoned(
+          () => generation.generate(
+            container
+                .read(generationParamsNotifierProvider)
+                .copyWith(
+                  prompt: 'two outputs',
+                  seed: 2345,
+                  width: 64,
+                  height: 64,
+                ),
+            imagesPerRequestOverride: 2,
+          ),
+          createFile: (path) {
+            if (path.startsWith(output.path) &&
+                path.endsWith('.png') &&
+                !originalZone.run(() => File(path).existsSync()) &&
+                ++attempted >= 2) {
+              throw FileSystemException(
+                'injected write denial',
+                path,
+                const OSError('denied', 5),
+              );
+            }
+            return originalZone.run(() => File(path));
+          },
+        );
+        final result = container.read(imageGenerationNotifierProvider);
+        expect(result.currentImages, hasLength(2));
+        final first = result.currentImages.first;
+        final second = result.currentImages.last;
+        expect(result.status, GenerationStatus.completed);
+        expect(attempted, greaterThanOrEqualTo(2));
+        expect(result.failedSaveIds, {second.id});
+        expect(second.filePath, isNull);
+        expect(second.retrySaveBytes, isNotNull);
+        expect(await File(first.filePath!).readAsBytes(), first.bytesForSave);
+        expect(
+          output.listSync(recursive: true).whereType<File>(),
+          hasLength(1),
+        );
+        verify(() => api.generateImageStream(any())).called(1);
+      },
+    );
+
+    for (final count in [1, 2]) {
+      test(
+        'failed auto-save retains $count original images and metadata for disk-only retry',
+        () async {
+          final api = MockNAIImageGenerationApiService();
+          final raw = _validImageBytes(width: 64, height: 64);
+          when(() => api.generateImageStream(any())).thenAnswer(
+            (_) => Stream.fromIterable([
+              for (var i = 0; i < count; i++)
+                ImageStreamChunk.complete(raw, sampleIndex: i),
+            ]),
+          );
+          container.dispose();
+          container = ProviderContainer(
+            overrides: [
+              naiImageGenerationApiServiceProvider.overrideWithValue(api),
+              localGalleryNotifierProvider.overrideWith(
+                TestLocalGalleryNotifier.new,
+              ),
+              subscriptionNotifierProvider.overrideWith(
+                TestSubscriptionNotifier.new,
+              ),
+            ],
+          );
+          final output = await hiveTempDir.createTemp('blocked-save-');
+          final obstruction = File('${output.path}/file');
+          await obstruction.writeAsString('keep');
+          final settings = container.read(
+            imageSaveSettingsNotifierProvider.notifier,
+          );
+          await settings.setCustomPath(obstruction.path);
+          await settings.setAutoSave(true);
+          final gen = container.read(imageGenerationNotifierProvider.notifier);
+          await gen.generate(
+            container
+                .read(generationParamsNotifierProvider)
+                .copyWith(
+                  prompt: 'original',
+                  seed: 1234,
+                  width: 64,
+                  height: 64,
+                ),
+            imagesPerRequestOverride: count,
+          );
+          final state = container.read(imageGenerationNotifierProvider);
+          expect(state.status, GenerationStatus.completed);
+          expect(state.currentImages, hasLength(count));
+          expect(
+            state.failedSaveIds,
+            state.currentImages.map((e) => e.id).toSet(),
+          );
+          expect(gen.lastRequest, isNull);
+          expect(await obstruction.readAsString(), 'keep');
+          container
+              .read(generationParamsNotifierProvider.notifier)
+              .updatePromptImmediately('edited later');
+          final item = state.currentImages.first;
+          expect(item.bytes, raw);
+          expect(item.filePath, isNull);
+          final path = await GenerationSaveService.saveToDirectory(
+            GeneratedImageDetailData(
+              id: item.id,
+              imageBytes: item.bytesForSave,
+            ),
+            rootPath: output.path,
+          );
+          gen.updateImageFilePath(item.id, path);
+          final meta = UnifiedMetadataParser.parseFromImageBytes(
+            await File(path).readAsBytes(),
+          ).metadata!;
+          expect(meta.prompt, contains('original'));
+          expect(meta.prompt, isNot(contains('edited later')));
+          expect(meta.seed, 1234);
+          final after = container.read(imageGenerationNotifierProvider);
+          expect(
+            after.failedSaveIds,
+            state.currentImages.skip(1).map((e) => e.id).toSet(),
+          );
+          expect(after.findImageById(item.id)!.retrySaveBytes, isNull);
+          expect(
+            after.findImageById(item.id)!.bytes,
+            await File(path).readAsBytes(),
+          );
+          verify(() => api.generateImageStream(any())).called(1);
+        },
+      );
+    }
 
     for (final (mode, expected, quote) in [
       ('regular', 6, 60),
@@ -1101,6 +1284,308 @@ void main() {
         expect(subscriptionNotifier.refreshBalanceCallCount, 1);
       },
     );
+
+    test(
+      'an encoding failure mentioning streaming must never switch transports',
+      () async {
+        final api = MockNAIImageGenerationApiService();
+        when(() => api.generateImageStream(any())).thenAnswer(
+          (_) => Stream.value(
+            ImageStreamChunk.failed(
+              const VibeEncodingFailure('streaming not allowed', vibeIndex: 0),
+            ),
+          ),
+        );
+        container.dispose();
+        container = ProviderContainer(
+          overrides: [
+            naiImageGenerationApiServiceProvider.overrideWithValue(api),
+            subscriptionNotifierProvider.overrideWith(
+              TestSubscriptionNotifier.new,
+            ),
+          ],
+        );
+        final gen = container.read(imageGenerationNotifierProvider.notifier);
+        await gen.generate(const ImageParams(prompt: 'one'));
+        final result = container.read(imageGenerationNotifierProvider);
+        expect(result.status, GenerationStatus.error);
+        expect(result.errorMessage, 'streaming not allowed');
+        expect(gen.lastRequest, isNull);
+        verify(() => api.generateImageStream(any())).called(1);
+        verifyNever(
+          () => api.generateImage(any(), onProgress: any(named: 'onProgress')),
+        );
+      },
+    );
+
+    for (final count in [1, 2]) {
+      test(
+        'damaged ZIP keeps extra results without covering missing slot ($count)',
+        () async {
+          final api = MockNAIImageGenerationApiService();
+          final first = _validImageBytes(width: 64, height: 64);
+          final third = _validImageBytes(width: 80, height: 64);
+          when(() => api.generateImageStream(any())).thenAnswer(
+            (_) => Stream.fromIterable([
+              ImageStreamChunk.complete(first, sampleIndex: 0),
+              ImageStreamChunk.complete(third, sampleIndex: 2),
+              ImageStreamChunk.failed(
+                const GenerationArchiveFailure('damaged entry'),
+              ),
+            ]),
+          );
+          container.dispose();
+          container = ProviderContainer(
+            overrides: [
+              naiImageGenerationApiServiceProvider.overrideWithValue(api),
+              subscriptionNotifierProvider.overrideWith(
+                TestSubscriptionNotifier.new,
+              ),
+            ],
+          );
+          await container
+              .read(imageSaveSettingsNotifierProvider.notifier)
+              .setAutoSave(false);
+          final gen = container.read(imageGenerationNotifierProvider.notifier);
+          await gen.generate(
+            const ImageParams(prompt: 'three'),
+            imagesPerRequestOverride: count,
+          );
+          final result = container.read(imageGenerationNotifierProvider);
+          expect(result.status, GenerationStatus.error);
+          expect(result.errorMessage, 'damaged entry');
+          expect(result.currentImages.map((e) => e.batchIndex), [0, 2]);
+          expect(result.currentImages.map((e) => e.bytes), [first, third]);
+          expect(gen.lastRequest, isNull);
+          verify(() => api.generateImageStream(any())).called(1);
+        },
+      );
+    }
+
+    test(
+      'gallery indexing retains admission lock and already visible output',
+      () async {
+        final api = MockNAIImageGenerationApiService();
+        final gallery = _IndexBarrier();
+        final raw = _validImageBytes(width: 512, height: 768);
+        when(() => api.generateImageStream(any())).thenAnswer(
+          (_) => Stream.value(ImageStreamChunk.complete(raw, sampleIndex: 0)),
+        );
+        container.dispose();
+        container = ProviderContainer(
+          overrides: [
+            naiImageGenerationApiServiceProvider.overrideWithValue(api),
+            localGalleryNotifierProvider.overrideWith(() => gallery),
+            subscriptionNotifierProvider.overrideWith(
+              TestSubscriptionNotifier.new,
+            ),
+          ],
+        );
+        await LocalStorageService().setImageSavePath(hiveTempDir.path);
+        await container
+            .read(imageSaveSettingsNotifierProvider.notifier)
+            .setAutoSave(true);
+        final gen = container.read(imageGenerationNotifierProvider.notifier);
+        const params = ImageParams(
+          prompt: 'index lock',
+          width: 512,
+          height: 768,
+        );
+        final work = gen.generate(params);
+        try {
+          await gallery.started.future.timeout(const Duration(seconds: 5));
+          expect(
+            container.read(imageGenerationNotifierProvider).isSaving,
+            isTrue,
+          );
+          expect(
+            container.read(imageGenerationNotifierProvider).displayImages,
+            hasLength(1),
+          );
+          gen.cancel();
+          await gen.generate(params);
+          verify(() => api.generateImageStream(any())).called(1);
+        } finally {
+          gallery.release.complete();
+          await work;
+        }
+        expect(
+          container.read(imageGenerationNotifierProvider).isGenerating,
+          isFalse,
+        );
+        expect(
+          container.read(imageGenerationNotifierProvider).status,
+          GenerationStatus.completed,
+        );
+        await gen.generate(params);
+        verify(() => api.generateImageStream(any())).called(1);
+      },
+    );
+
+    for (final viaAgent in [false, true]) {
+      test(
+        'partial variations retain original and completed slot on cancel, agent=$viaAgent',
+        () async {
+          final api = MockNAIImageGenerationApiService();
+          final stream = StreamController<ImageStreamChunk>();
+          when(api.cancelGeneration).thenAnswer((_) {
+            unawaited(stream.close());
+          });
+          when(
+            () => api.generateImageStream(any()),
+          ).thenAnswer((_) => stream.stream);
+          container.dispose();
+          container = ProviderContainer(
+            overrides: [
+              naiImageGenerationApiServiceProvider.overrideWithValue(api),
+              subscriptionNotifierProvider.overrideWith(
+                TestSubscriptionNotifier.new,
+              ),
+            ],
+          );
+          await container
+              .read(imageSaveSettingsNotifierProvider.notifier)
+              .setAutoSave(false);
+          final gen = container.read(imageGenerationNotifierProvider.notifier);
+          final raw = _validImageBytes(width: 832, height: 1216);
+          final original = GeneratedImage.create(
+            raw,
+            width: 832,
+            height: 1216,
+            isVariationOriginal: true,
+          );
+          final params = ImageParams(
+            prompt: 'variations',
+            width: 832,
+            height: 1216,
+            sourceImage: raw,
+            action: ImageGenerationAction.img2img,
+          );
+          final done = Completer<void>();
+          container.listen(imageGenerationNotifierProvider, (_, s) {
+            if (!done.isCompleted &&
+                s.streamPreviewSlots.any((slot) => slot.progress == 1)) {
+              done.complete();
+            }
+          });
+          final work = viaAgent
+              ? gen.generateSourceImage(
+                  params,
+                  operation: ImageOperation.variations,
+                  original: original,
+                )
+              : gen.generateOfficialVariations(params, original: original);
+          stream.add(ImageStreamChunk.complete(raw, sampleIndex: 0));
+          await done.future.timeout(const Duration(seconds: 5));
+          gen.cancel();
+          await work;
+          final result = container.read(imageGenerationNotifierProvider);
+          expect(result.status, GenerationStatus.cancelled);
+          expect(result.currentImages, hasLength(2));
+          expect(
+            result.history.map((i) => i.id),
+            unorderedEquals(result.currentImages.map((i) => i.id)),
+          );
+          expect(
+            result.history.singleWhere((i) => i.isVariationOriginal).id,
+            original.id,
+          );
+          expect(result.history.map((i) => i.generationRunId).toSet(), {
+            result.generationRunId,
+          });
+        },
+      );
+    }
+
+    for (final viaAgent in [false, true]) {
+      test(
+        'variation retry ignores the open upscale tool (agent=$viaAgent)',
+        () async {
+          final api = MockNAIImageGenerationApiService();
+          final sent = <ImageParams>[];
+          when(() => api.generateImageStream(any())).thenAnswer((call) {
+            sent.add(call.positionalArguments.single as ImageParams);
+            return const Stream<ImageStreamChunk>.empty();
+          });
+          container.dispose();
+          container = ProviderContainer(
+            overrides: [
+              naiImageGenerationApiServiceProvider.overrideWithValue(api),
+              subscriptionNotifierProvider.overrideWith(
+                TestSubscriptionNotifier.new,
+              ),
+            ],
+          );
+          final gen = container.read(imageGenerationNotifierProvider.notifier);
+          final wf = container.read(imageWorkflowControllerProvider.notifier);
+          wf.openTemporaryTool(
+            _validImageBytes(width: 512, height: 512),
+            ImageWorkflowMode.upscale,
+          );
+          expect(
+            container.read(imageWorkflowControllerProvider).isUpscale,
+            isTrue,
+          );
+          final source = _validImageBytes(width: 832, height: 1216);
+          final original = GeneratedImage.create(
+            source,
+            width: 832,
+            height: 1216,
+            isVariationOriginal: true,
+          );
+          final params = ImageParams(
+            model: ImageModels.animeDiffusionV5Full,
+            prompt: 'selected source',
+            width: 832,
+            height: 1216,
+            action: ImageGenerationAction.img2img,
+            sourceImage: source,
+            strength: .8,
+            noise: .1,
+            steps: 28,
+          );
+          if (viaAgent) {
+            await gen.generateSourceImage(
+              params,
+              operation: ImageOperation.variations,
+              original: original,
+            );
+          } else {
+            await gen.generateOfficialVariations(params, original: original);
+          }
+          expect(sent, hasLength(1));
+          expect(
+            container.read(imageGenerationNotifierProvider).status,
+            GenerationStatus.error,
+          );
+          final failed = gen.lastRequest!;
+          expect(failed.operation, ImageOperation.variations);
+          expect(failed.workflow.mode, ImageWorkflowMode.base);
+          expect(failed.count, 3);
+          expect(
+            generationRequestCost(
+              failed.params,
+              failed.workflow,
+              null,
+              failed.count,
+            ),
+            generationRequestCost(params, const ImageWorkflowState(), null, 3),
+          );
+          expect(
+            container.read(imageWorkflowControllerProvider).isUpscale,
+            isTrue,
+          );
+          wf.closeTemporaryTool();
+          await gen.retry(failed);
+          expect(sent, hasLength(2));
+          expect(sent.last.sourceImage, source);
+          expect(sent.last.nSamples, 3);
+          expect(sent.last.seed, sent.first.seed);
+          expect(sent.last.extraNoiseSeed, sent.first.extraNoiseSeed);
+          expect(gen.lastRequest!.workflow.mode, ImageWorkflowMode.base);
+        },
+      );
+    }
 
     test(
       'official variations preserve draft and retain the original before three slots',
@@ -2224,6 +2709,124 @@ void main() {
         );
       },
     );
+
+    for (final edit in [
+      'cancel',
+      'strength',
+      'extraction',
+      'disable',
+      'replace',
+      'model',
+    ]) {
+      test('delayed Vibe encoding preserves draft changes: $edit', () async {
+        final api = MockNAIImageGenerationApiService();
+        final enhancement = FakeNAIImageEnhancementApiService();
+        final started = Completer<void>();
+        final release = Completer<String>();
+        var calls = 0;
+        when(() => api.cancelGeneration()).thenReturn(null);
+        when(
+          () => enhancement.encodeVibe(
+            any(),
+            model: any(named: 'model'),
+            informationExtracted: any(named: 'informationExtracted'),
+          ),
+        ).thenAnswer((_) {
+          calls++;
+          if (!started.isCompleted) started.complete();
+          return release.future;
+        });
+        when(() => api.generateImageStream(any())).thenAnswer(
+          (_) => Stream.value(
+            ImageStreamChunk.complete(_validImageBytes(width: 64, height: 64)),
+          ),
+        );
+        container.dispose();
+        container = ProviderContainer(
+          overrides: [
+            naiImageGenerationApiServiceProvider.overrideWithValue(api),
+            naiImageEnhancementApiServiceProvider.overrideWithValue(
+              enhancement,
+            ),
+            subscriptionNotifierProvider.overrideWith(
+              TestSubscriptionNotifier.new,
+            ),
+          ],
+        );
+        final notifier = container.read(
+          generationParamsNotifierProvider.notifier,
+        );
+        final gen = container.read(imageGenerationNotifierProvider.notifier);
+        final original = VibeReference(
+          displayName: 'source',
+          vibeEncoding: '',
+          infoExtracted: 0.3,
+          rawImageData: _validImageBytes(width: 64, height: 64),
+          sourceType: VibeSourceType.rawImage,
+        );
+        notifier.updateModel('nai-diffusion-4-5-full');
+        notifier.setVibeReferences([
+          original,
+          if (edit == 'cancel')
+            original.copyWith(
+              displayName: 'other',
+              rawImageData: _validImageBytes(width: 65, height: 64),
+            ),
+        ]);
+        final work = gen.generate(
+          container.read(generationParamsNotifierProvider),
+        );
+        await started.future.timeout(const Duration(seconds: 5));
+        switch (edit) {
+          case 'cancel':
+            gen.cancel();
+            notifier.updateVibeReference(
+              0,
+              strength: 0.92,
+              infoExtracted: 0.83,
+            );
+          case 'strength':
+            notifier.updateVibeReference(0, strength: 0.92);
+          case 'extraction':
+            notifier.updateVibeReference(0, infoExtracted: 0.83);
+          case 'disable':
+            notifier.updateVibeReference(0, enabled: false);
+          case 'replace':
+            notifier.setVibeReferences([
+              original.copyWith(
+                rawImageData: _validImageBytes(width: 66, height: 64),
+              ),
+            ]);
+          case 'model':
+            notifier.updateModel('nai-diffusion-4-full');
+        }
+        final changed = container
+            .read(generationParamsNotifierProvider)
+            .vibeReferencesV4
+            .first;
+        release.complete('encoded');
+        await work;
+        final after = container
+            .read(generationParamsNotifierProvider)
+            .vibeReferencesV4
+            .first;
+        expect(calls, 1);
+        if (edit == 'cancel') {
+          verifyNever(() => api.generateImageStream(any()));
+          expect(
+            container.read(imageGenerationNotifierProvider).status,
+            GenerationStatus.cancelled,
+          );
+        }
+        if (edit == 'strength') {
+          expect(after.strength, 0.92);
+          expect(after.vibeEncoding, 'encoded');
+        } else {
+          expect(after, changed);
+        }
+        await notifier.flushPendingGenerationState();
+      });
+    }
 
     test('generate 会在请求前自动编码待编码 Vibe 并回写当前状态', () async {
       final mockApiService = MockNAIImageGenerationApiService();

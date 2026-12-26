@@ -18,6 +18,7 @@ import 'bridge_draft_snapshot.dart';
 import 'bridge_draft_writer.dart';
 
 import '../character_prompt_provider.dart';
+import '../generation/image_workflow_controller.dart';
 import '../prompt_token_counter_provider.dart';
 
 typedef KritaBridgeServerFactory = KritaBridgeServer Function();
@@ -398,7 +399,11 @@ final kritaBridgeNotifierProvider =
           backupDraft: (draft) =>
               backupBridgeDraft(server.discoveryFile.parent, draft),
           readBilling: (params) => readBridgeBilling(ref, params),
-          readBaseParams: () => ref.read(generationParamsNotifierProvider),
+          readBaseParams: () {
+            final params = ref.read(generationRequestParamsProvider);
+            final config = ref.read(characterPromptNotifierProvider);
+            return params.copyWith(useCoords: !config.globalAiChoice);
+          },
           // AI 接管扩展：set_params → GenerationParamsNotifier setters。
           // seed_lock 是协议兼容派生值：有值即固定，无独立锁标志
           readSeedLock: () =>
@@ -409,7 +414,9 @@ final kritaBridgeNotifierProvider =
             return [
               for (final c in config.characters)
                 {
+                  'id': c.id,
                   'name': c.name,
+                  'name_is_custom': c.nameIsCustom,
                   'prompt': c.prompt,
                   'uc': c.negativePrompt,
                   'enabled': c.enabled,

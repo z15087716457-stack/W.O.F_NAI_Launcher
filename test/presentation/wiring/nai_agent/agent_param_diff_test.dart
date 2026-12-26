@@ -1,3 +1,4 @@
+import 'package:nai_launcher/core/constants/api_constants.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_contract.dart';
 import 'package:nai_launcher/presentation/wiring/nai_agent/agent_param_diff.dart';
@@ -115,4 +116,86 @@ void main() {
       ['width', 'height', 'smea_auto', 'smea', 'smea_dyn'],
     );
   });
+
+  test(
+    'A18 (#52): clearing custom quality/UC presets emits diff cards even when underlying native field values are unchanged',
+    () {
+      const v5 = 'nai-diffusion-5-full';
+      final beforeFields = draft(v5, {
+        'quality_preset': 'none',
+        'uc_preset': 0,
+      });
+      final afterFields = draft(v5, {'quality_preset': 'none', 'uc_preset': 0});
+      final beforeDocs = {
+        'quality_preset': {
+          'mode': 'custom',
+          'selected': {'id': 'custom-q-block', 'content': 'masterpiece'},
+        },
+        'uc_preset': {
+          'type': 'heavy',
+          'selected': {'id': 'custom-uc-block', 'content': 'lowres'},
+        },
+      };
+      final afterDocs = {
+        'quality_preset': {'mode': 'none', 'selected': null},
+        'uc_preset': {'type': 'heavy', 'selected': null},
+      };
+
+      final changes = agentParamChanges(
+        const ['quality_preset', 'uc_preset'],
+        beforeFields,
+        afterFields,
+        beforeDocuments: beforeDocs,
+        afterDocuments: afterDocs,
+      );
+      expect(changes.map((c) => c.param), [
+        AgentParam.qualityPreset,
+        AgentParam.ucPreset,
+      ]);
+      expect(changes[0].before.text, 'Custom');
+      expect(changes[0].after.word, AgentParamWord.none);
+      expect(changes[1].before.text, 'Custom');
+      expect(changes[1].after.text, UCPresets.displayNames[0]);
+      expect(agentParamRestoreKeys(changes), ['quality_preset', 'uc_preset']);
+
+      // Unchanged custom preset produces no diff.
+      expect(
+        agentParamChanges(
+          const ['quality_preset', 'uc_preset'],
+          beforeFields,
+          afterFields,
+          beforeDocuments: beforeDocs,
+          afterDocuments: beforeDocs,
+        ),
+        isEmpty,
+      );
+
+      // Switching between two distinct custom presets emits a diff.
+      final switched = agentParamChanges(
+        const ['quality_preset'],
+        beforeFields,
+        afterFields,
+        beforeDocuments: beforeDocs,
+        afterDocuments: {
+          'quality_preset': {
+            'mode': 'custom',
+            'selected': {'id': 'custom-q-other', 'content': 'best quality'},
+          },
+        },
+      );
+      expect(switched.single.param, AgentParam.qualityPreset);
+      expect(switched.single.before.text, 'Custom (custom-q-block)');
+      expect(switched.single.after.text, 'Custom (custom-q-other)');
+
+      // quality_toggle in applied also detects custom quality clear.
+      final viaToggle = agentParamChanges(
+        const ['quality_toggle'],
+        beforeFields,
+        afterFields,
+        beforeDocuments: beforeDocs,
+        afterDocuments: afterDocs,
+      );
+      expect(viaToggle.single.param, AgentParam.qualityPreset);
+    },
+  );
 }

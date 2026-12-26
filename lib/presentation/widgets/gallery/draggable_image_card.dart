@@ -11,6 +11,7 @@ import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/gallery/local_image_record.dart';
 import '../../providers/share_image_settings_provider.dart';
+import '../../utils/share_drag_temp_file_binder.dart';
 
 Widget _buildGalleryDragFeedback({
   required BuildContext context,
@@ -341,7 +342,13 @@ class _DraggableImageCardState extends ConsumerState<DraggableImageCard> {
       allowedOperations: () => [DropOperation.copy],
       dragItemProvider: (request) {
         _attachDragSession(request.session);
-        return _createDragItem();
+        return _createGalleryDragItem(
+          ref: ref,
+          record: widget.record,
+          selectedPaths: widget.selectedPaths,
+          fallbackPreviewBytes: widget.previewBytes ?? _previewBytes,
+          session: request.session,
+        );
       },
       // 关键修复：每次调用时动态构建，确保使用最新的预览状态
       liftBuilder: (context, child) => _buildGalleryDragFeedback(
@@ -380,60 +387,6 @@ class _DraggableImageCardState extends ConsumerState<DraggableImageCard> {
             : widget.child,
       ),
     );
-  }
-
-  Future<DragItem> _createDragItem() async {
-    final fileName = widget.record.path.split(RegExp(r'[/\\]')).last;
-    final filePath = widget.record.path;
-    final stripMetadata = ref
-        .read(shareImageSettingsProvider)
-        .effectiveStripMetadataForCopyAndDrag;
-
-    final item = DragItem(
-      suggestedName: fileName,
-      localData: {
-        'source': 'gallery_internal',
-        'path': filePath,
-        if (widget.selectedPaths != null && widget.selectedPaths!.isNotEmpty)
-          'paths': widget.selectedPaths!,
-        if (stripMetadata) 'externalPayload': 'gallery_sanitized',
-      },
-    );
-
-    if (stripMetadata) {
-      final dragBytes = await _readOriginalBytes(
-        filePath: filePath,
-        fallbackBytes: widget.previewBytes ?? _previewBytes,
-      );
-      if (dragBytes == null) {
-        throw const ImageSanitizeException('Image bytes are unavailable');
-      }
-      final sanitized = await ImageShareSanitizer.sanitizeForShare(
-        dragBytes,
-        fileName: fileName.isEmpty ? 'shared.png' : fileName,
-      );
-      item.add(Formats.png(sanitized.bytes));
-
-      final tempFile = await ImageShareSanitizer.writeTempShareFile(sanitized);
-      item.add(Formats.fileUri(tempFile.uri));
-      return item;
-    }
-
-    if (filePath.isNotEmpty) {
-      try {
-        item.add(Formats.fileUri(Uri.file(filePath)));
-      } catch (e) {
-        debugPrint('Failed to create file URI for drag: $e');
-      }
-      return item;
-    }
-
-    final dragBytes = widget.previewBytes ?? _previewBytes;
-    if (dragBytes != null) {
-      item.add(Formats.png(dragBytes));
-    }
-
-    return item;
   }
 }
 
@@ -554,67 +507,19 @@ class _DragWrapperState extends ConsumerState<_DragWrapper> {
     });
   }
 
-  Future<DragItem> _createDragItem() async {
-    final fileName = widget.record.path.split(RegExp(r'[/\\]')).last;
-    final filePath = widget.record.path;
-    final stripMetadata = ref
-        .read(shareImageSettingsProvider)
-        .effectiveStripMetadataForCopyAndDrag;
-
-    final item = DragItem(
-      suggestedName: fileName,
-      localData: {
-        'source': 'gallery_internal',
-        'path': filePath,
-        if (widget.selectedPaths != null && widget.selectedPaths!.isNotEmpty)
-          'paths': widget.selectedPaths!,
-        if (stripMetadata) 'externalPayload': 'gallery_sanitized',
-      },
-    );
-
-    if (stripMetadata) {
-      final dragBytes = await _readOriginalBytes(
-        filePath: filePath,
-        fallbackBytes: widget.previewBytes ?? _previewBytes,
-      );
-      if (dragBytes == null) {
-        throw const ImageSanitizeException('Image bytes are unavailable');
-      }
-      final sanitized = await ImageShareSanitizer.sanitizeForShare(
-        dragBytes,
-        fileName: fileName.isEmpty ? 'shared.png' : fileName,
-      );
-      item.add(Formats.png(sanitized.bytes));
-
-      final tempFile = await ImageShareSanitizer.writeTempShareFile(sanitized);
-      item.add(Formats.fileUri(tempFile.uri));
-      return item;
-    }
-
-    if (filePath.isNotEmpty) {
-      try {
-        item.add(Formats.fileUri(Uri.file(filePath)));
-      } catch (e) {
-        debugPrint('Failed to create file URI for drag: $e');
-      }
-      return item;
-    }
-
-    final dragBytes = widget.previewBytes ?? _previewBytes;
-    if (dragBytes != null) {
-      item.add(Formats.png(dragBytes));
-    }
-
-    return item;
-  }
-
   @override
   Widget build(BuildContext context) {
     return DragItemWidget(
       allowedOperations: () => [DropOperation.copy],
       dragItemProvider: (request) {
         _attachDragSession(request.session);
-        return _createDragItem();
+        return _createGalleryDragItem(
+          ref: ref,
+          record: widget.record,
+          selectedPaths: widget.selectedPaths,
+          fallbackPreviewBytes: widget.previewBytes ?? _previewBytes,
+          session: request.session,
+        );
       },
       // 关键修复：每次调用时动态构建，确保使用最新的预览状态
       liftBuilder: (context, child) => _buildGalleryDragFeedback(
@@ -654,6 +559,75 @@ class _DragWrapperState extends ConsumerState<_DragWrapper> {
       ),
     );
   }
+}
+
+Future<DragItem> _createGalleryDragItem({
+  required WidgetRef ref,
+  required LocalImageRecord record,
+  required List<String>? selectedPaths,
+  required Uint8List? fallbackPreviewBytes,
+  required DragSession session,
+}) async {
+  final fileName = record.path.split(RegExp(r'[/\\]')).last;
+  final filePath = record.path;
+  final stripMetadata = ref
+      .read(shareImageSettingsProvider)
+      .effectiveStripMetadataForCopyAndDrag;
+
+  final item = DragItem(
+    suggestedName: fileName,
+    localData: {
+      'source': 'gallery_internal',
+      'path': filePath,
+      if (selectedPaths != null && selectedPaths.isNotEmpty)
+        'paths': selectedPaths,
+      if (stripMetadata) 'externalPayload': 'gallery_sanitized',
+    },
+  );
+
+  if (stripMetadata) {
+    final dragBytes = await _readOriginalBytes(
+      filePath: filePath,
+      fallbackBytes: fallbackPreviewBytes,
+    );
+    if (dragBytes == null) {
+      throw const ImageSanitizeException('Image bytes are unavailable');
+    }
+    final sanitized =
+        await ImageShareSanitizer.prepareForCopyOrDragInBackground(
+          dragBytes,
+          fileName: fileName.isEmpty ? 'shared.png' : fileName,
+          stripMetadata: true,
+        );
+    item.add(Formats.png(sanitized.bytes));
+    if (isShareDragSessionCancelled(session)) {
+      return item;
+    }
+
+    final tempFile = await ImageShareSanitizer.writeTempShareFile(sanitized);
+    bindShareTempFileToDragSession(
+      file: tempFile,
+      session: session,
+      deleteOnFinish: true,
+    );
+    item.add(Formats.fileUri(tempFile.uri));
+    return item;
+  }
+
+  if (filePath.isNotEmpty) {
+    try {
+      item.add(Formats.fileUri(Uri.file(filePath)));
+    } catch (e) {
+      debugPrint('Failed to create file URI for drag: $e');
+    }
+    return item;
+  }
+
+  if (fallbackPreviewBytes != null) {
+    item.add(Formats.png(fallbackPreviewBytes));
+  }
+
+  return item;
 }
 
 Future<Uint8List?> _readOriginalBytes({

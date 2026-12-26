@@ -313,12 +313,14 @@ class ReferencePanelNotifier extends _$ReferencePanelNotifier {
       if (availableSlots <= 0 || entry.filePath == null) return 0;
 
       final fileStorage = VibeFileStorageService();
+      final model = ref.read(generationParamsNotifierProvider).model;
       final extractLimit = entry.bundledVibeCount
           .clamp(0, availableSlots)
           .toInt();
       final extractedVibes = await fileStorage.extractVibesFromBundle(
         entry.filePath!,
         limit: extractLimit,
+        preferredModel: model,
       );
 
       for (final vibe in extractedVibes) {
@@ -353,8 +355,14 @@ class ReferencePanelNotifier extends _$ReferencePanelNotifier {
     var success = false;
     var addedFromBundle = 0;
     final notifier = ref.read(generationParamsNotifierProvider.notifier);
-    final vibes = ref.read(generationParamsNotifierProvider).vibeReferencesV4;
-    final actualEntry = await _storageService.getEntry(entry.id) ?? entry;
+    final params = ref.read(generationParamsNotifierProvider);
+    final vibes = params.vibeReferencesV4;
+    final actualEntry =
+        await _storageService.getEntry(
+          entry.id,
+          preferredModel: params.model,
+        ) ??
+        entry;
 
     try {
       if (vibes.length >= 16) {
@@ -397,8 +405,14 @@ class ReferencePanelNotifier extends _$ReferencePanelNotifier {
     var success = false;
     var addedFromBundle = 0;
     final notifier = ref.read(generationParamsNotifierProvider.notifier);
-    final vibes = ref.read(generationParamsNotifierProvider).vibeReferencesV4;
-    final actualEntry = await _storageService.getEntry(entry.id) ?? entry;
+    final params = ref.read(generationParamsNotifierProvider);
+    final vibes = params.vibeReferencesV4;
+    final actualEntry =
+        await _storageService.getEntry(
+          entry.id,
+          preferredModel: params.model,
+        ) ??
+        entry;
 
     try {
       if (vibes.length >= 16) {
@@ -474,7 +488,12 @@ class ReferencePanelNotifier extends _$ReferencePanelNotifier {
       'referencePanel.parseVibeFile',
       () async {
         try {
-          return await VibeFileParser.parseFile(fileName, bytes);
+          final model = ref.read(generationParamsNotifierProvider).model;
+          return await VibeFileParser.parseFile(
+            fileName,
+            bytes,
+            preferredModel: model,
+          );
         } catch (e) {
           AppLogger.e('Failed to parse vibe file: $fileName', e);
           return null;

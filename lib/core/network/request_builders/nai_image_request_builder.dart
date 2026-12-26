@@ -3,17 +3,101 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../../constants/api_constants.dart';
+import '../../constants/model_spec.dart';
 import '../../services/effective_vibe_references.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/inpaint_mask_utils.dart';
 import '../../utils/inpaint_focus_region.dart';
+import '../../utils/localization_extension.dart';
 import '../../utils/nai_resolution_adapter.dart';
 import '../../utils/nai_api_utils.dart';
 import '../../utils/nai_weight_syntax.dart';
 import '../../utils/prompt_semantics_utils.dart';
+import '../generation_failure.dart';
 import '../../../data/models/character/character_prompt.dart'
     show CharacterPositionLayout;
 import '../../../data/models/image/image_params.dart';
+import '../../../data/models/vibe/vibe_reference.dart';
+
+/// Raised when encoding an enabled Vibe reference fails or returns empty data.
+///
+/// Encoding calls may have already billed on the server (for example on a
+/// timeout), so this failure is intentionally non-transient and non-retryable.
+class VibeEncodingFailure extends GenerationFailure {
+  const VibeEncodingFailure(
+    super.message, {
+    required this.vibeIndex,
+    this.vibeName,
+    this.vibeEncodingMap = const {},
+    super.statusCode,
+    super.retryAfter,
+  }) : super(network: false);
+
+  factory VibeEncodingFailure.from(
+    Object error, {
+    required int vibeIndex,
+    String? vibeName,
+    Map<int, String> vibeEncodingMap = const {},
+  }) {
+    if (error is VibeEncodingFailure) {
+      if (vibeEncodingMap.isEmpty) return error;
+      return VibeEncodingFailure(
+        error.message,
+        vibeIndex: error.vibeIndex,
+        vibeName: error.vibeName ?? vibeName,
+        vibeEncodingMap: Map<int, String>.unmodifiable({
+          ...vibeEncodingMap,
+          ...error.vibeEncodingMap,
+        }),
+        statusCode: error.statusCode,
+        retryAfter: error.retryAfter,
+      );
+    }
+    final base = GenerationFailure.from(error);
+    final prefix = currentL10n.enhance_vibeEncodeFailed('');
+    var trimmed = base.message.trim();
+    if (trimmed.startsWith('Exception: ')) {
+      trimmed = trimmed.substring('Exception: '.length).trim();
+    }
+    final raw = trimmed.isEmpty
+        ? currentL10n.vibe_import_encodingFailed
+        : trimmed;
+    final message = prefix.isNotEmpty && raw.startsWith(prefix)
+        ? raw
+        : currentL10n.enhance_vibeEncodeFailed(raw);
+    return VibeEncodingFailure(
+      message,
+      vibeIndex: vibeIndex,
+      vibeName: vibeName,
+      vibeEncodingMap: Map<int, String>.unmodifiable(vibeEncodingMap),
+      statusCode: base.statusCode,
+      retryAfter: base.retryAfter,
+    );
+  }
+
+  factory VibeEncodingFailure.emptyResult({
+    required int vibeIndex,
+    String? vibeName,
+    Map<int, String> vibeEncodingMap = const {},
+  }) => VibeEncodingFailure(
+    currentL10n.enhance_vibeEncodeFailed(
+      currentL10n.vibe_import_encodingFailed,
+    ),
+    vibeIndex: vibeIndex,
+    vibeName: vibeName,
+    vibeEncodingMap: Map<int, String>.unmodifiable(vibeEncodingMap),
+  );
+
+  final int vibeIndex;
+  final String? vibeName;
+  final Map<int, String> vibeEncodingMap;
+
+  @override
+  bool get isTransient => false;
+
+  @override
+  bool get canRetry => false;
+}
 
 typedef EncodeVibeFn =
     Future<String> Function(
@@ -63,6 +147,19 @@ class NAIImageRequestBuilder {
   final EncodeVibeFn encodeVibe;
   late final _preciseReferences = params.effectivePreciseReferencesForRequest;
 
+  /// Shared sampler compatibility projection for both normal and stream requests.
+  static String resolveSamplerForModel(String sampler, String model) {
+    if (sampler == Samplers.ddim || sampler == Samplers.ddimV3) {
+      if (model.contains('diffusion-3')) {
+        return Samplers.ddimV3;
+      }
+      if (ModelSpecs.of(model).isV4OrLater || model == 'N/A') {
+        return Samplers.kEulerAncestral;
+      }
+    }
+    return sampler;
+  }
+
   Map<String, dynamic> buildBaseParameters({
     required String sampler,
     required int seed,
@@ -76,12 +173,15 @@ class NAIImageRequestBuilder {
         'Use multiples of 64 up to ${NaiResolutionAdapter.officialMaxPixels} pixels.',
       );
     }
+    final resolvedSampler =
+        params.modelSpec.fixedSampler ??
+        resolveSamplerForModel(sampler, params.model);
     final requestParameters = <String, dynamic>{
       'params_version': params.paramsVersion,
       'width': size.width,
       'height': size.height,
       'scale': NAIApiUtils.toJsonNumber(params.scale),
-      'sampler': params.modelSpec.fixedSampler ?? sampler,
+      'sampler': resolvedSampler,
       'steps': params.steps,
       'n_samples': params.nSamples,
       'ucPreset': UcPresets.requestValueForModel(
@@ -164,12 +264,20 @@ class NAIImageRequestBuilder {
     final negativeCharCaptions = <Map<String, dynamic>>[];
     final characterPrompts = <Map<String, dynamic>>[];
 
-    for (var index = 0; index < params.characters.length; index++) {
-      final char = params.characters[index];
+    final maxCharacters = params.modelSpec.maxCharacters;
+    if (params.characters.length > maxCharacters) {
+      throw StateError(
+        'Character count ${params.characters.length} exceeds limit $maxCharacters for ${params.model}.',
+      );
+    }
+    final effectiveCharacters = params.effectiveCharactersForRequest;
+
+    for (var index = 0; index < effectiveCharacters.length; index++) {
+      final char = effectiveCharacters[index];
       // 连续坐标直传（0-1），与位置画布所见即所得
       final fallbackPosition = CharacterPositionLayout.positionForIndex(
         index,
-        params.characters.length,
+        effectiveCharacters.length,
       );
       var x = fallbackPosition.column;
       var y = fallbackPosition.row;
@@ -223,6 +331,46 @@ class NAIImageRequestBuilder {
     requestParameters['characterPrompts'] = characterPrompts;
   }
 
+  Future<String> _encodeRequiredVibe(
+    VibeReference vibe, {
+    required int index,
+    required Map<int, String> completedEncodings,
+    required String logTag,
+  }) async {
+    try {
+      final encoding = await encodeVibe(
+        vibe.rawImageData!,
+        model: params.model,
+        informationExtracted: vibe.infoExtracted,
+      );
+      if (encoding.trim().isEmpty) {
+        AppLogger.w(
+          '$logTag: Failed to encode raw image at index $index (empty result)',
+          'ImgGen',
+        );
+        throw VibeEncodingFailure.emptyResult(
+          vibeIndex: index,
+          vibeName: vibe.displayName,
+          vibeEncodingMap: completedEncodings,
+        );
+      }
+      return encoding;
+    } on VibeEncodingFailure {
+      rethrow;
+    } catch (e) {
+      AppLogger.e(
+        '$logTag: Failed to encode raw image at index $index: $e',
+        'ImgGen',
+      );
+      throw VibeEncodingFailure.from(
+        e,
+        vibeIndex: index,
+        vibeName: vibe.displayName,
+        vibeEncodingMap: completedEncodings,
+      );
+    }
+  }
+
   Future<Map<int, String>> buildVibeTransferParameters(
     Map<String, dynamic> requestParameters, {
     required bool isStream,
@@ -252,39 +400,33 @@ class NAIImageRequestBuilder {
             'V4 Vibe: Encoding rawImage at index $i (2 Anlas)...',
             'ImgGen',
           );
-          try {
-            final encoding = await encodeVibe(
-              vibe.rawImageData!,
-              model: params.model,
-              informationExtracted: vibe.infoExtracted,
-            );
-            if (encoding.isNotEmpty) {
-              allEncodings.add(encoding);
-              allStrengths.add(vibe.strength);
-              allInfoExtracted.add(vibe.infoExtracted);
-              vibeEncodingMap[i] = encoding;
-              AppLogger.d(
-                'V4 Vibe: Encoded raw image at index $i successfully, hash length: ${encoding.length}',
-                'ImgGen',
-              );
-            } else {
-              AppLogger.w(
-                'V4 Vibe: Failed to encode raw image at index $i (empty result)',
-                'ImgGen',
-              );
-            }
-          } catch (e) {
-            AppLogger.e(
-              'V4 Vibe: Failed to encode raw image at index $i: $e',
-              'ImgGen',
-            );
-          }
-        } else if (vibe.vibeEncoding.isNotEmpty) {
+          final encoding = await _encodeRequiredVibe(
+            vibe,
+            index: i,
+            completedEncodings: vibeEncodingMap,
+            logTag: 'V4 Vibe',
+          );
+          allEncodings.add(encoding);
+          allStrengths.add(vibe.strength);
+          allInfoExtracted.add(vibe.infoExtracted);
+          vibeEncodingMap[i] = encoding;
+          AppLogger.d(
+            'V4 Vibe: Encoded raw image at index $i successfully, hash length: ${encoding.length}',
+            'ImgGen',
+          );
+        } else if (vibe.vibeEncoding.isNotEmpty &&
+            vibe.isEncodingCompatibleWithModel(params.model)) {
           allEncodings.add(vibe.vibeEncoding);
           allStrengths.add(vibe.strength);
           allInfoExtracted.add(vibe.infoExtracted);
           vibeEncodingMap[i] = vibe.vibeEncoding;
           AppLogger.d('V4 Vibe: Using pre-encoded vibe at index $i', 'ImgGen');
+        } else if (vibe.vibeEncoding.isNotEmpty) {
+          AppLogger.w(
+            'V4 Vibe: Skipping incompatible pre-encoded vibe at index $i '
+                '(encodingModel=${vibe.encodingModel}, target=${params.model})',
+            'ImgGen',
+          );
         }
       }
 
@@ -308,7 +450,11 @@ class NAIImageRequestBuilder {
         .entries
         .where((entry) => entry.value.enabled)
         .where((entry) => !entry.value.needsEncodingForModel(params.model))
-        .where((entry) => entry.value.vibeEncoding.isNotEmpty)
+        .where(
+          (entry) =>
+              entry.value.vibeEncoding.isNotEmpty &&
+              entry.value.isEncodingCompatibleWithModel(params.model),
+        )
         .toList();
     final rawImageVibes = params.vibeReferencesV4
         .asMap()
@@ -336,33 +482,20 @@ class NAIImageRequestBuilder {
       );
       for (final entry in rawImageVibes) {
         final vibe = entry.value;
-        try {
-          final encoding = await encodeVibe(
-            vibe.rawImageData!,
-            model: params.model,
-            informationExtracted: vibe.infoExtracted,
-          );
-          if (encoding.isNotEmpty) {
-            allEncodings.add(encoding);
-            allStrengths.add(vibe.strength);
-            allInfoExtracted.add(vibe.infoExtracted);
-            vibeEncodingMap[entry.key] = encoding;
-            AppLogger.d(
-              'V4 Vibe (Stream): Encoded raw image at index ${entry.key} successfully',
-              'ImgGen',
-            );
-          } else {
-            AppLogger.w(
-              'V4 Vibe (Stream): Failed to encode raw image at index ${entry.key} (empty result)',
-              'ImgGen',
-            );
-          }
-        } catch (e) {
-          AppLogger.e(
-            'V4 Vibe (Stream): Failed to encode raw image at index ${entry.key}: $e',
-            'ImgGen',
-          );
-        }
+        final encoding = await _encodeRequiredVibe(
+          vibe,
+          index: entry.key,
+          completedEncodings: vibeEncodingMap,
+          logTag: 'V4 Vibe (Stream)',
+        );
+        allEncodings.add(encoding);
+        allStrengths.add(vibe.strength);
+        allInfoExtracted.add(vibe.infoExtracted);
+        vibeEncodingMap[entry.key] = encoding;
+        AppLogger.d(
+          'V4 Vibe (Stream): Encoded raw image at index ${entry.key} successfully',
+          'ImgGen',
+        );
       }
     }
 

@@ -233,7 +233,7 @@ class ModelSpecs {
     v4Prompts: false,
     characterPrompts: false,
     maxCharacters: 0,
-    vibetransfer: true,
+    vibetransfer: false,
     encodedVibes: false,
     characterReferences: false,
     noiseSchedule: true,

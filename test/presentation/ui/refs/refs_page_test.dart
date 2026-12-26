@@ -305,10 +305,14 @@ void main() {
 
     testWidgets('已编码的模型和费用说明紧跟加入按钮', (t) async {
       await pump(t);
-      expect(t.getBottomLeft(key('refs-insp-actions')).dy,
-          lessThan(t.getTopLeft(key('refs-encoding')).dy));
-      expect(t.getBottomLeft(key('refs-encoding')).dy,
-          lessThan(t.getTopLeft(key('refs-strength')).dy));
+      expect(
+        t.getBottomLeft(key('refs-insp-actions')).dy,
+        lessThan(t.getTopLeft(key('refs-encoding')).dy),
+      );
+      expect(
+        t.getBottomLeft(key('refs-encoding')).dy,
+        lessThan(t.getTopLeft(key('refs-strength')).dy),
+      );
     });
 
     testWidgets('需要重新编码时可以现在编码', (t) async {
@@ -529,6 +533,34 @@ void main() {
       await act();
       return out;
     }
+
+    testWidgets('不可用的 Vibe 在最近使用和列表中均不能加入', (t) async {
+      final sample = RefsFixture.vibePicker();
+      final disabled = sample.entries.firstWhere(
+        (e) => e.encoding == RefsEncoding.unusable,
+      );
+      final ready = sample.entries.firstWhere(
+        (e) => e.encoding == RefsEncoding.ready,
+      );
+      final data = RefsPickerData(
+        kind: sample.kind,
+        now: sample.now,
+        model: sample.model,
+        entries: [disabled, ready],
+        recent: [disabled.key],
+      );
+      final out = await run(t, data, () async {
+        await tapKey(t, 'refs-picker-recent-${disabled.key}');
+        await tapKey(t, 'refs-picker-append');
+        await tapKey(t, 'refs-picker-card-${disabled.key}');
+        await tapKey(t, 'refs-picker-replace');
+        await tapKey(t, 'refs-picker-card-${ready.key}');
+        await tapKey(t, 'refs-picker-append');
+      });
+      expect(out, hasLength(1));
+      expect(out.single.$1, [ready.key]);
+      expect(out.single.$2, isFalse);
+    });
 
     testWidgets('勾两个追加', (t) async {
       final data = RefsFixture.vibePicker();

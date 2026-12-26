@@ -17,6 +17,7 @@ import '../providers/director_tools_notifier.dart';
 import '../providers/image_generation_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../screens/generation/services/generation_save_service.dart';
+import '../services/image_clipboard_service.dart';
 import '../services/image_workflow_launcher.dart';
 import '../ui/kit/ui_colors.dart';
 import '../ui/kit/ui_studio_dialog.dart';
@@ -24,10 +25,10 @@ import '../ui/tools/tools_contract.dart';
 import '../ui/tools/tools_director.dart';
 import '../utils/dropped_file_reader.dart';
 import '../widgets/common/image_detail/image_detail_data.dart';
-import '../widgets/common/selectable_image_card.dart';
 import '../widgets/navigation/integrated_title_bar.dart';
 import 'generation_backend.dart';
 import 'generation_history_actions.dart';
+import 'generation_data_wiring.dart';
 import 'generation_operations.dart';
 
 ToolsDirectorTool toolsDirectorTool(DirectorToolType value) => switch (value) {
@@ -48,8 +49,12 @@ ToolsDirectorData toolsDirectorView(
   DirectorToolsState state, {
   int? anlas,
   bool opus = false,
+  bool canUpscale = true,
+  bool? resultSaved,
   DateTime? now,
 }) => ToolsDirectorData(
+  canUpscale: canUpscale,
+  resultSaved: resultSaved,
   tool: toolsDirectorTool(state.selectedTool),
   costs: {
     for (final tool in ToolsDirectorTool.values)
@@ -329,7 +334,11 @@ class _ToolsDirectorWiringState extends ConsumerState<ToolsDirectorWiring> {
           image,
         );
     if (kind == 'copy') {
-      await ref.read(imageClipboardWriterProvider)(image.bytes);
+      final fileName =
+          '${image.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}.png';
+      await ref
+          .read(imageClipboardServiceProvider)
+          .copyBytes(() async => image.bytes, fileName: fileName);
     } else if (kind == 'save') {
       await GenerationSaveService.saveImageFromDetail(
         context,
@@ -341,6 +350,9 @@ class _ToolsDirectorWiringState extends ConsumerState<ToolsDirectorWiring> {
         ),
       );
     } else if (kind == 'upscale') {
+      if (!ref.read(generationImageCatalogProvider).containsKey(image.id)) {
+        return;
+      }
       await operations.upscale(
         image.id,
         onStarted: () {
@@ -390,6 +402,11 @@ class _ToolsDirectorWiringState extends ConsumerState<ToolsDirectorWiring> {
     );
     final state = ref.watch(directorToolsNotifierProvider);
     final subscription = ref.watch(subscriptionNotifierProvider).subscription;
+    final result = ref.watch(
+      generationImageCatalogProvider.select(
+        (catalog) => catalog[state.selectedResult?.id],
+      ),
+    );
     void job(Future<void> Function() action) => operations.run(action);
     int runIndex(String id) => ref
         .read(directorToolsNotifierProvider)
@@ -401,6 +418,10 @@ class _ToolsDirectorWiringState extends ConsumerState<ToolsDirectorWiring> {
         child: ToolsDirectorPage(
           data: toolsDirectorView(
             state,
+            canUpscale: result?.canUseAsGenerationInput == true,
+            resultSaved: state.selectedResult == null
+                ? null
+                : (result?.filePath ?? state.selectedResult?.filePath) != null,
             anlas: subscription?.anlasBalance,
             opus: subscription?.isOpus == true,
           ),

@@ -57,10 +57,16 @@ class VibeImageEmbedder {
     VibeReference vibeReference, {
     String? thumbnailBase64,
     String defaultModel = NovelAiVibeCodec.defaultModel,
+    Map<String, dynamic>? preservedEncodings,
   }) async {
-    return embedVibesToImage(imageBytes, [
-      vibeReference,
-    ], defaultModel: defaultModel);
+    return embedVibesToImage(
+      imageBytes,
+      [vibeReference],
+      defaultModel: defaultModel,
+      preservedEncodings: preservedEncodings == null
+          ? null
+          : [preservedEncodings],
+    );
   }
 
   /// 嵌入多个 Vibes 到图片（bundle 格式）
@@ -68,6 +74,7 @@ class VibeImageEmbedder {
     Uint8List imageBytes,
     List<VibeReference> vibeReferences, {
     String defaultModel = NovelAiVibeCodec.defaultModel,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) async {
     if (vibeReferences.isEmpty) {
       throw ArgumentError('At least one vibe reference is required');
@@ -80,6 +87,7 @@ class VibeImageEmbedder {
         imageBytes: imageBytes,
         vibeReferencesData: vibeReferences.map(_vibeReferenceToData).toList(),
         defaultModel: defaultModel,
+        preservedEncodings: preservedEncodings,
       );
 
       return await compute(_embedVibesIsolate, params).timeout(_embedTimeout);
@@ -117,6 +125,7 @@ class VibeImageEmbedder {
       final naiData = _buildNaiVibeBundleData(
         vibeReferences,
         defaultModel: params.defaultModel,
+        preservedEncodings: params.preservedEncodings,
       );
       final naiDataBase64 = base64.encode(utf8.encode(jsonEncode(naiData)));
       final vibeChunk = _buildITxtChunk(_naiDataKeyword, naiDataBase64);
@@ -222,10 +231,12 @@ class VibeImageEmbedder {
   static Map<String, dynamic> _buildNaiVibeBundleData(
     List<VibeReference> references, {
     required String defaultModel,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) {
     return NovelAiVibeCodec.buildBundleMap(
       references,
       fallbackModel: defaultModel,
+      preservedEncodings: preservedEncodings,
     );
   }
 
@@ -987,11 +998,13 @@ class _EmbedVibesParams {
   final Uint8List imageBytes;
   final List<Map<String, dynamic>> vibeReferencesData;
   final String defaultModel;
+  final List<Map<String, dynamic>?>? preservedEncodings;
 
   _EmbedVibesParams({
     required this.imageBytes,
     required this.vibeReferencesData,
     required this.defaultModel,
+    this.preservedEncodings,
   });
 }
 

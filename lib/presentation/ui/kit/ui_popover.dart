@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../widgets/navigation/retained_branch_viewport.dart';
 import 'ui_colors.dart';
 
 /// 弹层贴在哪：[point] 是全局坐标；[alignBottom] 为 true 时弹层底边对齐这一点（向上长）。
@@ -72,6 +73,9 @@ class UiPopover extends StatefulWidget {
 
 class _UiPopoverState extends State<UiPopover> {
   final _portal = OverlayPortalController();
+  final _focus = FocusNode(debugLabel: 'ui-popover');
+  FocusNode? _previousFocus;
+  bool _branchDismissScheduled = false;
 
   /// 每打开一次加一；淡入只按这个重放，锚点挪动或宿主重建不重放。
   var _session = 0;
@@ -81,7 +85,9 @@ class _UiPopoverState extends State<UiPopover> {
     super.initState();
     // 浮层层常驻（不能在构建期间 show / hide）；关着时浮层里什么都不画。
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _portal.show();
+      if (!mounted) return;
+      _portal.show();
+      if (widget.anchor != null) _requestPopoverFocus();
     });
   }
 
@@ -90,20 +96,60 @@ class _UiPopoverState extends State<UiPopover> {
     super.didUpdateWidget(oldWidget);
     // 再次打开时提到最上层（多个浮层宿主、或大图查看器也在浮层里时，后打开的在上面）。
     if (oldWidget.anchor == null && widget.anchor != null) {
+      _previousFocus = FocusManager.instance.primaryFocus;
       _session++;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _portal.show();
+        if (!mounted) return;
+        _portal.show();
+        if (widget.anchor != null) _requestPopoverFocus();
       });
+    } else if (oldWidget.anchor != null && widget.anchor == null) {
+      final previous = _previousFocus;
+      _previousFocus = null;
+      if (_focus.hasFocus &&
+          previous != null &&
+          previous.canRequestFocus &&
+          previous.context?.mounted == true) {
+        previous.requestFocus();
+      }
+    }
+  }
+
+  void _requestPopoverFocus() {
+    if (!mounted || widget.anchor == null) return;
+    if (!RetainedBranchViewport.isActive(context)) return;
+    if (!_focus.hasFocus) {
+      _previousFocus ??= FocusManager.instance.primaryFocus;
+      _focus.requestFocus();
     }
   }
 
   @override
+  void dispose() {
+    _previousFocus = null;
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final branchActive = RetainedBranchViewport.isActive(context);
+    if (!branchActive && widget.anchor != null && !_branchDismissScheduled) {
+      _branchDismissScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _branchDismissScheduled = false;
+        if (mounted &&
+            widget.anchor != null &&
+            !RetainedBranchViewport.isActive(context)) {
+          widget.onDismiss();
+        }
+      });
+    }
     return OverlayPortal(
       controller: _portal,
       overlayChildBuilder: (context) {
         final anchor = widget.anchor;
-        if (anchor == null) return const SizedBox.shrink();
+        if (anchor == null || !branchActive) return const SizedBox.shrink();
         final overlay = Overlay.of(context).context.findRenderObject();
         final point = overlay is RenderBox
             ? overlay.globalToLocal(anchor.point)
@@ -126,10 +172,25 @@ class _UiPopoverState extends State<UiPopover> {
                   alignRight: anchor.alignRight,
                 ),
                 child: Focus(
+                  focusNode: _focus,
                   autofocus: true,
                   onKeyEvent: (_, event) {
-                    if (event is KeyDownEvent &&
+                    if ((event is KeyDownEvent || event is KeyRepeatEvent) &&
                         event.logicalKey == LogicalKeyboardKey.escape) {
+                      final primary =
+                          FocusManager.instance.primaryFocus?.context;
+                      final editable =
+                          primary?.widget is EditableText &&
+                              primary is StatefulElement
+                          ? primary.state as EditableTextState
+                          : primary
+                                ?.findAncestorStateOfType<EditableTextState>();
+                      if (editable != null) {
+                        final composing = editable.textEditingValue.composing;
+                        if (composing.isValid && !composing.isCollapsed) {
+                          return KeyEventResult.ignored;
+                        }
+                      }
                       widget.onDismiss();
                       return KeyEventResult.handled;
                     }

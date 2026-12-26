@@ -12,6 +12,8 @@ import 'package:nai_launcher/core/constants/storage_keys.dart';
 import 'package:nai_launcher/core/storage/local_storage_service.dart';
 import 'package:nai_launcher/core/utils/image_save_utils.dart';
 import 'package:nai_launcher/data/services/gallery/unified_gallery_service.dart';
+import 'package:nai_launcher/data/services/gallery/gallery_delete_pool_store.dart';
+import 'package:nai_launcher/presentation/wiring/generation_operations.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
@@ -155,6 +157,34 @@ void main() {
       gallery.timelineRequests,
       4,
     ); // initialization plus three path updates
+    // Both the known-path and content-dedup branches must skip trash.
+    const pool = GalleryDeletePoolStore();
+    final ops = GenerationOperations(widgetRef, saveContext, () => true);
+    await tester.runAsync(() => pool.addAll([firstPath!]));
+    await tester.runAsync(() => ops.saveImages(['first']));
+    String pathOf(String id) => container
+        .read(imageGenerationNotifierProvider)
+        .findImageById(id)!
+        .filePath!;
+    final rescued = pathOf('first');
+    expect(rescued, isNot(firstPath));
+    await save('same-bytes-no-path');
+    expect(pathOf('same-bytes-no-path'), rescued);
+    expect(await tester.runAsync(pool.cleanupPendingFiles), 1);
+    expect(await tester.runAsync(() => File(rescued).readAsBytes()), first);
+    expect(await tester.runAsync(() => File(firstPath!).exists()), isFalse);
+
+    // A replacement with the same length must survive a save from history.
+    expect(first.length, second.length);
+    await tester.runAsync(
+      () => File(rescued).writeAsBytes(second, flush: true),
+    );
+    await tester.runAsync(() => ops.saveImages(['first']));
+    final rewritten = pathOf('first');
+    expect(rewritten, isNot(rescued));
+    expect(await tester.runAsync(() => File(rewritten).readAsBytes()), first);
+    expect(await tester.runAsync(() => File(rescued).readAsBytes()), second);
+    expect(gallery.fileChanges.last.files, {rewritten});
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });

@@ -1,9 +1,11 @@
 import 'dart:ui' as ui;
 import 'dart:typed_data';
 
+import 'package:image/image.dart' as img;
+
+import '../../core/utils/hard_edge_mask_exporter.dart';
 import '../widgets/image_editor/core/editor_state.dart';
 import '../widgets/image_editor/core/history_manager.dart';
-import '../widgets/image_editor/core/edit_image_actions.dart';
 import '../widgets/image_editor/layers/layer.dart';
 import '../widgets/image_editor/layers/model3d_layer_data.dart';
 
@@ -95,24 +97,79 @@ void toolsDuplicateLayer(EditorState state, Layer layer) {
   state.layerManager.notifyRasterChange();
 }
 
-void toolsMergeLayers(EditorState state, Layer top, Layer bottom) {
+bool toolsMergeLayers(EditorState state, Layer top, Layer bottom) {
+  final isMaskMerge = top.inpaintMask || bottom.inpaintMask;
+  if (isMaskMerge && top.inpaintMask != bottom.inpaintMask) {
+    return false;
+  }
   final size = state.canvasSize;
-  final topImage = renderEditLayer(top, size);
-  final bottomImage = renderEditLayer(bottom, size);
+  final width = size.width.round();
+  final height = size.height.round();
+  if (width <= 0 || height <= 0) {
+    return false;
+  }
+
+  Uint8List? mergedMaskBytes;
+  if (isMaskMerge) {
+    if ((bottom.baseImage != null && bottom.toHardEdgeBaseMask() == null) ||
+        (top.baseImage != null && top.toHardEdgeBaseMask() == null)) {
+      return false;
+    }
+    final raster = HardEdgeMaskExporter.exportRaster(
+      HardEdgeMaskExportInput(
+        width: width,
+        height: height,
+        strokes: const [],
+        baseMasks: const [],
+        additionalRects: const [],
+        orderedOperations: [
+          HardEdgeMaskLayerOperation(
+            operations: bottom.toHardEdgeMaskOperations(),
+          ),
+          HardEdgeMaskLayerOperation(
+            operations: top.toHardEdgeMaskOperations(),
+          ),
+        ],
+      ),
+    );
+    final overlay = img.Image(width: width, height: height, numChannels: 4);
+    var idx = 0;
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        if (raster.mask[idx++] == 1) {
+          overlay.setPixelRgba(x, y, 96, 170, 255, 255);
+        } else {
+          overlay.setPixelRgba(x, y, 0, 0, 0, 0);
+        }
+      }
+    }
+    mergedMaskBytes = Uint8List.fromList(img.encodePng(overlay, level: 1));
+  }
+
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder);
-  canvas.drawImage(bottomImage, ui.Offset.zero, ui.Paint());
-  canvas.drawImage(topImage, ui.Offset.zero, ui.Paint());
+  final bottomVisible = bottom.visible;
+  final topVisible = top.visible;
+  try {
+    bottom.visible = true;
+    top.visible = true;
+    bottom.render(canvas, size, filterQuality: ui.FilterQuality.none);
+    top.render(canvas, size, filterQuality: ui.FilterQuality.none);
+  } finally {
+    bottom.visible = bottomVisible;
+    top.visible = topVisible;
+  }
   final picture = recorder.endRecording();
-  final merged = picture.toImageSync(size.width.round(), size.height.round());
+  final merged = picture.toImageSync(width, height);
   picture.dispose();
-  topImage.dispose();
-  bottomImage.dispose();
   bottom.clearStrokes();
-  bottom.setBaseImageSync(merged, null);
+  bottom.setBaseImageSync(merged, mergedMaskBytes);
   bottom.setBaseImageOffset(ui.Offset.zero);
+  bottom.opacity = 1.0;
+  bottom.blendMode = LayerBlendMode.normal;
   bottom.model3d = null;
   state.layerManager.removeLayer(top.id);
   state.layerManager.setActiveLayer(bottom.id);
   state.layerManager.notifyRasterChange();
+  return true;
 }

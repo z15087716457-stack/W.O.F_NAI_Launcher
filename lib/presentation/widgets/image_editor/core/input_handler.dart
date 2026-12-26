@@ -3,6 +3,7 @@ import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:flutter/services.dart';
 
 import 'editor_state.dart';
+import 'history_manager.dart';
 
 /// 键盘状态管理
 class KeyboardState {
@@ -283,7 +284,13 @@ class InputHandler {
         case LogicalKeyboardKey.escape:
           state.cancelStroke();
           if (state.inpaint) {
-            state.setInpaintFocusRegion(null);
+            final before = state.inpaintFocusRegion;
+            if (before != null) {
+              state.historyManager.execute(
+                SetInpaintFocusAction(before: before, after: null),
+                state,
+              );
+            }
           } else {
             state.editSelection.cancel();
           }

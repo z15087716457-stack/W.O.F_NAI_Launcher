@@ -307,69 +307,84 @@ void main() {
   );
 
   test(
-    'gallery RAG checking phase surfaces forward checked counts without dropping below indexed',
+    'gallery verification reports persisted visuals and parameters independently of scan cursors',
     () {
-      final checking = settingsRagData(
-        const RagSettings(enabled: true),
-        const RagStatus(
-          indexKnown: true,
-          sources: {
-            RagSource.gallery: RagStatus(
-              indexKnown: true,
-              indexed: 10,
-              total: 30,
-              phase: 'checking',
-              busy: true,
-              details: {
-                'images': 20,
-                'visual_indexed': 6,
-                'visual_checked': 14,
-                'parameter_chunks': 10,
-                'parameters_indexed': 4,
-                'parameters_checked': 8,
-              },
-            ),
-          },
-        ),
-        const AsyncData(RagRuntimeInfo(python: 'fixture', ready: true)),
-        const RagModelDownloadState(),
-        const SettingsRagSessionState(),
-        true,
-      );
-      final gallery = checking.sources.last;
-      expect(gallery.done, 14);
-      expect(gallery.total, 20);
-      expect(gallery.secondary, 8);
+      SettingsRagSource gallery({
+        required int visualIndexed,
+        required int visualChecked,
+        required int parametersIndexed,
+        required int parametersChecked,
+      }) {
+        final data = settingsRagData(
+          const RagSettings(enabled: true),
+          RagStatus(
+            indexKnown: true,
+            sources: {
+              RagSource.gallery: RagStatus(
+                indexKnown: true,
+                indexed: visualIndexed + parametersIndexed,
+                total: 30,
+                phase: 'checking',
+                busy: true,
+                details: {
+                  'images': 20,
+                  'visual_indexed': visualIndexed,
+                  'visual_checked': visualChecked,
+                  'parameter_chunks': 10,
+                  'parameters_indexed': parametersIndexed,
+                  'parameters_checked': parametersChecked,
+                },
+              ),
+            },
+          ),
+          const AsyncData(RagRuntimeInfo(python: 'fixture', ready: true)),
+          const RagModelDownloadState(),
+          const SettingsRagSessionState(),
+          true,
+        );
+        expect(data.indexBusy, isTrue);
+        final source = data.sources.singleWhere(
+          (s) => s.kind == SettingsRagSourceKind.gallery,
+        );
+        expect(source.state, SettingsRagState.building);
+        expect(source.searchable, isTrue);
+        expect(source.finished, isFalse);
+        expect(source.total, 20);
+        expect(source.secondaryTotal, 10);
+        return source;
+      }
 
-      final earlyCheck = settingsRagData(
-        const RagSettings(enabled: true),
-        const RagStatus(
-          indexKnown: true,
-          sources: {
-            RagSource.gallery: RagStatus(
-              indexKnown: true,
-              indexed: 10,
-              total: 30,
-              phase: 'checking',
-              busy: true,
-              details: {
-                'images': 20,
-                'visual_indexed': 12,
-                'visual_checked': 3,
-                'parameter_chunks': 10,
-                'parameters_indexed': 5,
-                'parameters_checked': 1,
-              },
-            ),
-          },
-        ),
-        const AsyncData(RagRuntimeInfo(python: 'fixture', ready: true)),
-        const RagModelDownloadState(),
-        const SettingsRagSessionState(),
-        true,
+      // Checking more rows cannot create vectors. Rechecking older rows
+      // must not subtract existing ones either.
+      final ahead = gallery(
+        visualIndexed: 6,
+        visualChecked: 14,
+        parametersIndexed: 4,
+        parametersChecked: 8,
       );
-      expect(earlyCheck.sources.last.done, 12);
-      expect(earlyCheck.sources.last.secondary, 5);
+      expect(ahead.done, 6);
+      expect(ahead.secondary, 4);
+      expect(ahead.fraction, 10 / 30);
+
+      final behind = gallery(
+        visualIndexed: 12,
+        visualChecked: 3,
+        parametersIndexed: 5,
+        parametersChecked: 1,
+      );
+      expect(behind.done, 12);
+      expect(behind.secondary, 5);
+      expect(behind.fraction, 17 / 30);
+
+      final mixed = gallery(
+        visualIndexed: 6,
+        visualChecked: 20,
+        parametersIndexed: 5,
+        parametersChecked: 1,
+      );
+      expect(mixed.done, 6);
+      expect(mixed.secondary, 5);
+      expect(mixed.fraction, 11 / 30);
     },
   );
 
@@ -428,56 +443,64 @@ void main() {
     expect(update.runtimePackages, ['jieba']);
   });
   test(
-    'RAG verification is ready at full progress, real writes stay building',
+    'verification and writes remain active until the worker finishes, even at full coverage',
     () {
-      SettingsRagState project(RagStatus status) => settingsRagData(
+      // Isolate the tag worker from startup checks for the other sources.
+      const knownSources = {
+        RagSource.wiki: RagStatus(indexKnown: true),
+        RagSource.blocks: RagStatus(indexKnown: true),
+        RagSource.gallery: RagStatus(indexKnown: true),
+      };
+      SettingsRagData project(RagStatus status) => settingsRagData(
         const RagSettings(enabled: true),
         status,
         const AsyncData(RagRuntimeInfo(python: 'fixture', ready: true)),
         const RagModelDownloadState(),
         const SettingsRagSessionState(),
         null,
-      ).sources.first.state;
-      expect(
-        project(
-          const RagStatus(busy: true, phase: 'checking', indexed: 8, total: 8),
-        ),
-        SettingsRagState.ready,
       );
-      final writing = settingsRagData(
-        const RagSettings(enabled: true),
-        const RagStatus(
-          busy: true,
-          phase: 'building',
-          indexed: 8,
-          total: 8,
-          processed: 3,
-        ),
-        const AsyncData(RagRuntimeInfo(python: 'fixture', ready: true)),
-        const RagModelDownloadState(),
-        const SettingsRagSessionState(),
-        null,
-      );
-      expect(writing.sources.first.done, 3);
-      expect(writing.indexBusy, true);
-      expect(writing.busy, true);
-      expect(
-        project(
-          const RagStatus(busy: true, phase: 'checking', indexed: 4, total: 8),
-        ),
-        SettingsRagState.loading,
-      );
-      // A same-count digest change is still a real incremental write.
-      expect(
-        project(
-          const RagStatus(busy: true, phase: 'building', indexed: 8, total: 8),
-        ),
-        SettingsRagState.building,
-      );
-      expect(
-        project(const RagStatus(phase: 'ready', indexed: 8, total: 8)),
-        SettingsRagState.ready,
-      );
+
+      // A same-count digest change still needs work. The UI must keep
+      // pause available while showing vectors that can already be queried.
+      for (final phase in ['checking', 'building']) {
+        for (final indexed in [4, 8]) {
+          final active = project(
+            RagStatus(
+              sources: knownSources,
+              busy: true,
+              phase: phase,
+              indexed: indexed,
+              total: 8,
+              processed: phase == 'checking' ? 7 : 3,
+            ),
+          );
+          final tags = active.sources.first;
+          expect(active.initializing, isFalse);
+          expect(active.indexBusy, isTrue);
+          expect(active.busy, isTrue);
+          expect(tags.state, SettingsRagState.building);
+          expect(tags.searchable, isTrue);
+          expect(tags.done, indexed);
+          expect(tags.total, 8);
+          expect(tags.finished, isFalse);
+          expect(tags.fraction, indexed == 8 ? .99 : .5);
+        }
+      }
+
+      const ready = RagStatus(phase: 'ready', indexed: 8, total: 8);
+      final starting = project(ready);
+      expect(starting.indexBusy, isFalse);
+      expect(starting.initializing, isTrue);
+      expect(starting.busy, isTrue);
+      expect(starting.sources.first.finished, isTrue);
+
+      final settled = project(ready.copyWith(sources: knownSources));
+      expect(settled.initializing, isFalse);
+      expect(settled.indexBusy, isFalse);
+      expect(settled.busy, isFalse);
+      expect(settled.sources.first.state, SettingsRagState.ready);
+      expect(settled.sources.first.finished, isTrue);
+      expect(settled.sources.first.fraction, 1.0);
     },
   );
 

@@ -10,7 +10,6 @@ import '../../../core/services/desktop_app_shutdown_service.dart';
 import '../../../core/services/update_check_service.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/release_notes.dart';
-import '../../providers/rag_provider.dart';
 import '../../providers/update_provider.dart';
 import '../../ui/settings/settings_contract.dart';
 import '../../widgets/common/update_check_dialog.dart';
@@ -136,8 +135,7 @@ class SettingsSystemActions {
   );
   Future<void> restart() async {
     void checkIdle() {
-      if (ref.read(updateTaskBusyProvider) ||
-          ref.read(ragControllerProvider).anyBusy) {
+      if (ref.read(updateTaskBusyProvider)) {
         throw StateError('A task is running');
       }
     }

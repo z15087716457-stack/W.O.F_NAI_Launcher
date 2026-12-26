@@ -22,6 +22,7 @@ import 'package:nai_launcher/presentation/widgets/prompt/pills/prompt_pill_edito
 import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_config.dart';
 import 'package:nai_launcher/presentation/widgets/prompt/unified/unified_prompt_input.dart';
 import 'package:nai_launcher/presentation/wiring/blocks_platform.dart';
+import 'package:nai_launcher/presentation/utils/prompt_block_bundle_insertion.dart';
 import 'package:nai_launcher/presentation/utils/prompt_block_instance_bundle.dart';
 
 class _MemorySettings extends LocalStorageService {
@@ -344,73 +345,74 @@ void main() {
     },
   );
 
-  testWidgets('paired deletion is independently undoable in both lanes', (
-    tester,
-  ) async {
-    late WidgetRef widgetRef;
-    final container = await _pumpEditor(
-      tester,
-      onRef: (value) => widgetRef = value,
-    );
-    final positive = container.read(
-      pillWorkspaceProvider(PillScopes.main).notifier,
-    );
-    final negative = container.read(
-      pillWorkspaceProvider(PillScopes.negative).notifier,
-    );
-    const positiveDocument = PillDocument(
-      text: '\uE000',
-      instances: {
-        '\uE000': PillInstance(blockId: 'paired', bundleId: 'bundle'),
-      },
-    );
-    const negativeDocument = PillDocument(
-      text: '\uE000',
-      instances: {
-        '\uE000': PillInstance(
-          blockId: 'paired',
-          bundleId: 'bundle',
-          useNegativeContent: true,
-        ),
-      },
-    );
-    positive.restoreDocument(positiveDocument);
-    negative.restoreDocument(negativeDocument);
-    removePromptBlockBundle(widgetRef, PillScopes.main, '\uE000');
-    expect(
-      container.read(pillWorkspaceProvider(PillScopes.main)).document.text,
-      isEmpty,
-    );
-    expect(
-      container.read(pillWorkspaceProvider(PillScopes.negative)).document.text,
-      isEmpty,
-    );
-    positive.undo();
-    expect(
-      container.read(pillWorkspaceProvider(PillScopes.main)).document,
-      positiveDocument,
-    );
-    expect(
-      container.read(pillWorkspaceProvider(PillScopes.negative)).document.text,
-      isEmpty,
-    );
-    negative.undo();
-    expect(
-      container.read(pillWorkspaceProvider(PillScopes.negative)).document,
-      negativeDocument,
-    );
-    positive.redo();
-    negative.redo();
-    expect(
-      container.read(pillWorkspaceProvider(PillScopes.main)).document.text,
-      isEmpty,
-    );
-    expect(
-      container.read(pillWorkspaceProvider(PillScopes.negative)).document.text,
-      isEmpty,
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  testWidgets(
+    'A06 (#86): paired deletion undoes and redoes both lanes in a single step',
+    (tester) async {
+      late WidgetRef widgetRef;
+      final container = await _pumpEditor(
+        tester,
+        onRef: (value) => widgetRef = value,
+      );
+      final positive = container.read(
+        pillWorkspaceProvider(PillScopes.main).notifier,
+      );
+      final negative = container.read(
+        pillWorkspaceProvider(PillScopes.negative).notifier,
+      );
+      const positiveDocument = PillDocument(
+        text: '\uE000',
+        instances: {
+          '\uE000': PillInstance(blockId: 'paired', bundleId: 'bundle'),
+        },
+      );
+      const negativeDocument = PillDocument(
+        text: '\uE000',
+        instances: {
+          '\uE000': PillInstance(
+            blockId: 'paired',
+            bundleId: 'bundle',
+            useNegativeContent: true,
+          ),
+        },
+      );
+      positive.restoreDocument(positiveDocument);
+      negative.restoreDocument(negativeDocument);
+      removePromptBlockBundle(widgetRef, PillScopes.main, '\uE000');
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)).document.text,
+        isEmpty,
+      );
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.negative))
+            .document
+            .text,
+        isEmpty,
+      );
+      positive.undo();
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)).document,
+        positiveDocument,
+      );
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.negative)).document,
+        negativeDocument,
+      );
+      positive.redo();
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.main)).document.text,
+        isEmpty,
+      );
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.negative))
+            .document
+            .text,
+        isEmpty,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets(
     'continuous typing merges, program rewrite and structural deletion split groups',
@@ -1063,4 +1065,304 @@ void main() {
     debugPrint('P9 after Ctrl+Z: ${controller.text}');
     expect(controller.text, '1girl, blue eyes');
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets(
+    'A06 (#86): dual-sided block insert, focused & blurred Ctrl+Z/Ctrl+Y/Ctrl+Shift+Z restore both faces, unmounted negative projection, and caret',
+    (tester) async {
+      final dual = PromptBlock(
+        id: 'dual-style',
+        title: '双面画风',
+        content: 'masterpiece, painterly',
+        negativeContent: 'lowres, worst quality',
+        createdAt: DateTime(2026, 8, 30),
+        updatedAt: DateTime(2026, 8, 30),
+      );
+      final container = await _pumpEditor(tester, blocks: [dual]);
+      final field = find.byType(TextField).first;
+      await tester.tap(field);
+      await tester.pump();
+
+      await _type(tester, '1girl, solo');
+      await _flushHistory(tester);
+
+      // The real workbench keeps the generation model alive when the
+      // negative editor isn't mounted. Start from an empty negative prompt.
+      expect(
+        container.read(generationParamsNotifierProvider).negativePrompt,
+        '',
+      );
+      // Insert dual-sided block at offset 5 (inside '1girl, solo').
+      insertPromptBlockBundleWithReader(
+        container.read,
+        scope: PillScopes.main,
+        offset: 5,
+        blockId: dual.id,
+      );
+      await tester.pump();
+      final controller = _fieldController(tester);
+      final insertedBundleId = container
+          .read(pillWorkspaceProvider(PillScopes.main))
+          .document
+          .instances
+          .values
+          .single
+          .bundleId;
+      expect(controller.text, '1girl\uE000, solo');
+      expect(controller.selection.extentOffset, 6);
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.negative)).projection,
+        'lowres, worst quality',
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).negativePrompt,
+        'lowres, worst quality',
+      );
+
+      // Focused Ctrl+Z restores both faces, clears unmounted negative projection,
+      // and restores caret to pre-insert offset 5.
+      await _ctrlKey(tester, LogicalKeyboardKey.keyZ);
+      expect(controller.text, '1girl, solo');
+      expect(controller.selection.extentOffset, 5);
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.main))
+            .document
+            .instances,
+        isEmpty,
+      );
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.negative))
+            .document
+            .instances,
+        isEmpty,
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).negativePrompt,
+        isEmpty,
+      );
+
+      // Focused Ctrl+Y restores both faces, identical bundleId, and post-insert caret 6.
+      await _ctrlKey(tester, LogicalKeyboardKey.keyY);
+      expect(controller.text, '1girl\uE000, solo');
+      expect(controller.selection.extentOffset, 6);
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.main))
+            .document
+            .instances
+            .values
+            .single
+            .bundleId,
+        insertedBundleId,
+      );
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.negative))
+            .document
+            .instances
+            .values
+            .single
+            .bundleId,
+        insertedBundleId,
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).negativePrompt,
+        'lowres, worst quality',
+      );
+
+      // Blurred global shortcuts (TextEditingShortcuts): Ctrl+Z then Ctrl+Shift+Z.
+      await _blur(tester);
+      await _ctrlKey(tester, LogicalKeyboardKey.keyZ);
+      expect(controller.text, '1girl, solo');
+      expect(controller.selection.extentOffset, 5);
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.negative)).projection,
+        isEmpty,
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).negativePrompt,
+        isEmpty,
+      );
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await _ctrlKey(tester, LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      expect(controller.text, '1girl\uE000, solo');
+      expect(controller.selection.extentOffset, 6);
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.negative)).projection,
+        'lowres, worst quality',
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).negativePrompt,
+        'lowres, worst quality',
+      );
+
+      // Keyboard backspace deletion of paired marker -> R02 clears both faces;
+      // single Ctrl+Z revives both faces + caret; single Ctrl+Y removes both again.
+      await tester.tap(field);
+      await tester.pump();
+      controller.selection = const TextSelection(
+        baseOffset: 5,
+        extentOffset: 6,
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+      expect(controller.text, '1girl, solo');
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.negative)).projection,
+        isEmpty,
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).negativePrompt,
+        isEmpty,
+      );
+
+      await _ctrlKey(tester, LogicalKeyboardKey.keyZ);
+      expect(controller.text, '1girl\uE000, solo');
+      expect(controller.selection.extentOffset, 6);
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.negative)).projection,
+        'lowres, worst quality',
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).negativePrompt,
+        'lowres, worst quality',
+      );
+
+      await _ctrlKey(tester, LogicalKeyboardKey.keyY);
+      expect(controller.text, '1girl, solo');
+      expect(controller.selection.extentOffset, 5);
+      expect(
+        container.read(pillWorkspaceProvider(PillScopes.negative)).projection,
+        isEmpty,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'A06 (#86): side-by-side positive & negative PromptPillEditors sync both controllers and carets, while independent negative edit blocks mis-undo',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final dual = PromptBlock(
+        id: 'dual-side',
+        title: '双面对照',
+        content: 'best quality',
+        negativeContent: 'bad anatomy',
+        createdAt: DateTime(2026, 8, 30),
+        updatedAt: DateTime(2026, 8, 30),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            blocksPlatformProvider.overrideWithValue(_TestBlocksPlatform()),
+            localStorageServiceProvider.overrideWithValue(_MemorySettings()),
+            characterPromptNotifierProvider.overrideWith(_MemoryCharacters.new),
+            promptBlockLibraryNotifierProvider.overrideWith(
+              () => _FakePromptBlockLibraryNotifier(
+                PromptBlockLibraryState(blocks: [dual], folders: const []),
+              ),
+            ),
+            generationParamsNotifierProvider.overrideWith(
+              _FakeGenerationParamsNotifier.new,
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (_, child) => TextEditingShortcuts(child: child!),
+            home: const Scaffold(
+              body: Column(
+                children: [
+                  SizedBox(
+                    width: 720,
+                    height: 160,
+                    child: PromptPillEditor(
+                      key: ValueKey('dual-pos-editor'),
+                      pillScope: PillScopes.main,
+                      enableBlurredUndo: true,
+                      config: UnifiedPromptConfig(enableSyntaxHighlight: false),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 720,
+                    height: 160,
+                    child: PromptPillEditor(
+                      key: ValueKey('dual-neg-editor'),
+                      pillScope: PillScopes.negative,
+                      enableBlurredUndo: true,
+                      config: UnifiedPromptConfig(enableSyntaxHighlight: false),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const ValueKey('dual-pos-editor'))),
+      );
+      final fields = find.byType(TextField);
+      final posController = tester.widget<TextField>(fields.at(0)).controller!;
+      final negController = tester.widget<TextField>(fields.at(1)).controller!;
+
+      await tester.tap(fields.at(1));
+      await tester.pump();
+      await _type(tester, 'blurry');
+      await _flushHistory(tester);
+
+      await tester.tap(fields.at(0));
+      await tester.pump();
+      insertPromptBlockBundleWithReader(
+        container.read,
+        scope: PillScopes.main,
+        offset: 0,
+        blockId: dual.id,
+      );
+      await tester.pump();
+      expect(posController.text, '\uE000');
+      expect(negController.text, 'blurry, \uE000');
+      expect(negController.selection.extentOffset, 9);
+
+      // Ctrl+Z in positive updates both controllers and both carets.
+      await _ctrlKey(tester, LogicalKeyboardKey.keyZ);
+      expect(posController.text, isEmpty);
+      expect(posController.selection.extentOffset, 0);
+      expect(negController.text, 'blurry');
+      expect(negController.selection.extentOffset, 6);
+
+      // Ctrl+Y restores both controllers and both carets.
+      await _ctrlKey(tester, LogicalKeyboardKey.keyY);
+      expect(posController.text, '\uE000');
+      expect(posController.selection.extentOffset, 1);
+      expect(negController.text, 'blurry, \uE000');
+      expect(negController.selection.extentOffset, 9);
+
+      // Independent edit in negative -> Ctrl+Z in positive must NOT touch negative.
+      await tester.tap(fields.at(1));
+      await tester.pump();
+      await _type(tester, 'blurry, \uE000, extra');
+      await _flushHistory(tester);
+
+      await tester.tap(fields.at(0));
+      await tester.pump();
+      await _ctrlKey(tester, LogicalKeyboardKey.keyZ);
+      expect(posController.text, isEmpty);
+      expect(negController.text, 'blurry, \uE000, extra');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 }

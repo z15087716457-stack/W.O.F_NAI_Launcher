@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -40,10 +41,28 @@ class InstallationProfile {
   /// Read a byte snapshot. Opening the selected box on disk could recover,
   /// compact or lock a database belonging to the other installation.
   static Future<T> _read<T>(File file, T Function(Box) decode) async {
-    final box = await Hive.openBox(
-      'import_${const Uuid().v4()}',
-      bytes: await file.readAsBytes(),
-    );
+    final bytes = await file.readAsBytes();
+    final opened = Completer<Box>();
+    final parent = Zone.current;
+    Object? reported;
+    void fail(Object error, StackTrace stack) {
+      if (!opened.isCompleted) {
+        reported = error;
+        opened.completeError(error, stack);
+      } else if (!identical(reported, error)) {
+        parent.handleUncaughtError(error, stack);
+      }
+    }
+
+    // Hive 2 also completes its internal _openingBoxes future with the same
+    // error on corrupt input. Surface it once, to the importing transaction.
+    runZonedGuarded(() {
+      Hive.openBox(
+        'import_${const Uuid().v4()}',
+        bytes: bytes,
+      ).then<void>(opened.complete, onError: fail);
+    }, fail);
+    final box = await opened.future;
     try {
       return decode(box);
     } finally {
@@ -55,6 +74,7 @@ class InstallationProfile {
     Directory selected,
     Directory current, {
     Directory? legacyGallery,
+    Directory? legacyReferences,
   }) async {
     var root = Directory(p.join(selected.path, 'user-data'));
     if (!await root.exists()) root = selected;
@@ -139,6 +159,52 @@ class InstallationProfile {
           if (historicalGallery != null) historicalGallery,
           ...?extra?.cast<String>(),
         ];
+    final configuredRefs =
+        values[StorageKeys.preciseRefLibrarySavePath] as String?;
+    final defaultRefs = Directory(p.join(root.path, 'precise_refs'));
+    final legacyRefsDir =
+        legacyReferences ??
+        (legacyGallery == null
+            ? null
+            : Directory(p.join(p.dirname(legacyGallery.path), 'precise_refs')));
+    final discoveredEntryRefDirs = <String>[];
+    final refIndexFile = File(
+      p.join(
+        root.path,
+        'hive',
+        '${PreciseRefLibraryStorageService.entriesBoxName}.hive',
+      ),
+    );
+    if (await refIndexFile.exists()) {
+      try {
+        PreciseRefLibraryStorageService.registerEntryAdapter();
+        final entryDirs = await _read(refIndexFile, (box) {
+          final dirs = <String>[];
+          for (final entry in box.values) {
+            if (entry is PreciseRefLibraryEntry && entry.imagePath.isNotEmpty) {
+              dirs.add(p.normalize(p.dirname(entry.imagePath)));
+            }
+          }
+          return dirs;
+        });
+        for (final dir in entryDirs) {
+          if (await Directory(dir).exists()) {
+            discoveredEntryRefDirs.add(dir);
+          }
+        }
+      } catch (_) {
+        // Defer corrupt reference index failures to readReferenceEntries()
+        // so the import transaction rejects cleanly before mutating settings.
+      }
+    }
+    final referenceRoots = galleryDistinctRoots([
+      if (configuredRefs != null && configuredRefs.isNotEmpty)
+        p.normalize(configuredRefs),
+      if (await defaultRefs.exists()) defaultRefs.path,
+      if (legacyRefsDir != null && await legacyRefsDir.exists())
+        legacyRefsDir.path,
+      ...discoveredEntryRefDirs,
+    ]);
     final folders = <ProfileFolder, List<String>>{
       ProfileFolder.images: [if (images != null) images],
       ProfileFolder.gallery: galleryDistinctRoots(sources),
@@ -150,11 +216,7 @@ class InstallationProfile {
             case final path?)
           path,
       ],
-      ProfileFolder.references: [
-        if (await folder(StorageKeys.preciseRefLibrarySavePath, 'precise_refs')
-            case final path?)
-          path,
-      ],
+      ProfileFolder.references: referenceRoots,
     };
     final missing = <String>{};
     for (final path in folders.values.expand((items) => items).toSet()) {
@@ -205,10 +267,8 @@ class InstallationProfile {
     return result;
   }
 
-  Future<void> linkReferences(
-    PreciseRefLibraryStorageService library,
-    String target,
-  ) async {
+  /// Pre-read and validate old reference index entries before mutating any state.
+  Future<List<PreciseRefLibraryEntry>?> readReferenceEntries() async {
     final file = File(
       p.join(
         root.path,
@@ -216,17 +276,114 @@ class InstallationProfile {
         '${PreciseRefLibraryStorageService.entriesBoxName}.hive',
       ),
     );
-    if (!await file.exists()) return;
+    if (!await file.exists()) return null;
     PreciseRefLibraryStorageService.registerEntryAdapter();
-    final entries = await _read(
+    return _read(
       file,
       (box) => box.values.cast<PreciseRefLibraryEntry>().toList(),
     );
-    await library.linkExistingEntries(
+  }
+
+  /// Preview reference migration across every discovered reference folder
+  /// without mutating storage or touching original files on disk.
+  Future<PreciseRefMigrationReport> inspectReferences(
+    PreciseRefLibraryStorageService library,
+    String? target, {
+    List<PreciseRefLibraryEntry>? preloadedEntries,
+    Map<String, String> replacements = const {},
+  }) async {
+    final entries = preloadedEntries ?? await readReferenceEntries();
+    if (entries == null) return const PreciseRefMigrationReport();
+    return library.inspectExistingEntries(
       entries,
-      folders[ProfileFolder.references]!.single,
-      target,
+      folders[ProfileFolder.references] ?? const [],
+      targetFolder: target,
+      replacements: replacements,
+      checkExistingBox: false,
     );
+  }
+
+  Future<PreciseRefMigrationReport> linkReferencesWithReport(
+    PreciseRefLibraryStorageService library,
+    String target, {
+    List<PreciseRefLibraryEntry>? preloadedEntries,
+    Map<String, String> replacements = const {},
+  }) async {
+    final entries = preloadedEntries ?? await readReferenceEntries();
+    if (entries == null) return const PreciseRefMigrationReport();
+    return library.linkExistingEntriesFromFolders(
+      entries,
+      folders[ProfileFolder.references] ?? const [],
+      target,
+      replacements: replacements,
+    );
+  }
+
+  Future<List<String>> linkReferences(
+    PreciseRefLibraryStorageService library,
+    String target, {
+    List<PreciseRefLibraryEntry>? preloadedEntries,
+    Map<String, String> replacements = const {},
+  }) async {
+    final report = await linkReferencesWithReport(
+      library,
+      target,
+      preloadedEntries: preloadedEntries,
+      replacements: replacements,
+    );
+    return report.linkedIds;
+  }
+
+  /// Snapshot Hive metadata entries by ID before unlinking so a failed undo
+  /// can restore them without touching any files on disk.
+  static Future<Map<String, PreciseRefLibraryEntry>> readReferenceEntriesByIds(
+    PreciseRefLibraryStorageService library,
+    Iterable<String> entryIds,
+  ) async {
+    final ids = entryIds.toSet();
+    if (ids.isEmpty) return const {};
+    await library.init();
+    if (!Hive.isBoxOpen(PreciseRefLibraryStorageService.entriesBoxName)) {
+      return const {};
+    }
+    final box = Hive.box<PreciseRefLibraryEntry>(
+      PreciseRefLibraryStorageService.entriesBoxName,
+    );
+    return {
+      for (final id in ids)
+        if (box.get(id) case final entry?) id: entry,
+    };
+  }
+
+  /// Remove only newly linked Hive metadata records during rollback or undo;
+  /// never move, modify, or delete original files on disk.
+  static Future<void> unlinkReferenceEntries(
+    PreciseRefLibraryStorageService library,
+    Iterable<String> entryIds,
+  ) async {
+    final ids = entryIds.toList();
+    if (ids.isEmpty) return;
+    await library.init();
+    if (!Hive.isBoxOpen(PreciseRefLibraryStorageService.entriesBoxName)) return;
+    final box = Hive.box<PreciseRefLibraryEntry>(
+      PreciseRefLibraryStorageService.entriesBoxName,
+    );
+    await box.deleteAll(ids);
+  }
+
+  /// Restore previously unlinked Hive metadata entries if an undo fails midway;
+  /// never moves, modifies, or deletes original files on disk.
+  static Future<void> relinkReferenceEntries(
+    PreciseRefLibraryStorageService library,
+    Map<String, PreciseRefLibraryEntry> entries,
+  ) async {
+    if (entries.isEmpty) return;
+    await library.init();
+    if (!Hive.isBoxOpen(PreciseRefLibraryStorageService.entriesBoxName)) return;
+    final box = Hive.box<PreciseRefLibraryEntry>(
+      PreciseRefLibraryStorageService.entriesBoxName,
+    );
+    await box.putAll(entries);
   }
 
   Future<Map<String, String>> readAccountCredentials() {

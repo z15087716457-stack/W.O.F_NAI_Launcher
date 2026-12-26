@@ -488,6 +488,13 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, box) => _row(context, box.biggest));
 
+  // A compact canvas still supports the scrollable toolbar. Keep the editor
+  // beside it whenever both can fit; hide it only below that threshold.
+  double _minimumCanvas(double w, bool agentDocked, bool manualHistoryOpen) =>
+      agentDocked || manualHistoryOpen
+      ? 160.0
+      : (w - GenLayout.minLeft).clamp(160.0, GenerationPage.minCanvas);
+
   /// One pure calculation for both the committed row and its drag preview.
   ({
     double left,
@@ -507,46 +514,34 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
     var history = historyOpen
         ? layout.historyWidth.clamp(GenLayout.minHistory, GenLayout.maxHistory)
         : GenerationPage.strip;
-    final minimumCanvas = agentDocked ? 160.0 : GenerationPage.minCanvas;
-    if (agentDocked) {
-      // Keep the editor usable. A temporary collapse never changes the saved layout.
-      if (w - left - dock - history < GenerationPage.minCanvas) dock = 0;
-      if (historyOpen &&
-          _expandedHistoryWidth != w &&
-          w - left - history < GenerationPage.minCanvas) {
-        historyOpen = false;
-        history = GenerationPage.strip;
-      }
-      if (leftOpen && w - left - history < minimumCanvas) {
-        left = math.max(GenLayout.minLeft, w - history - minimumCanvas);
-        if (w - left - history < minimumCanvas) {
-          leftOpen = false;
-          left = GenerationPage.strip;
-        }
-      }
-      if (historyOpen) {
-        history = math.min(
-          history,
-          math.max(GenLayout.minHistory, w - left - minimumCanvas),
-        );
-      }
-    }
-    // Without an Agent, retain the original page's responsive behavior.
-    if (!agentDocked &&
-        w - left - dock - history < minimumCanvas &&
-        historyOpen) {
+    final manualHistoryOpen = historyOpen && _expandedHistoryWidth == w;
+    final minimumCanvas = _minimumCanvas(w, agentDocked, manualHistoryOpen);
+    // Keep the editor usable. A temporary collapse never changes the saved layout.
+    if (w - left - dock - history < GenerationPage.minCanvas) dock = 0;
+    if (historyOpen &&
+        _expandedHistoryWidth != w &&
+        w - left - dock - history < GenerationPage.minCanvas) {
       historyOpen = false;
       history = GenerationPage.strip;
     }
-    if (!agentDocked && w - left - dock - history < minimumCanvas && leftOpen) {
+    if (leftOpen && w - left - dock - history < minimumCanvas) {
       left = math.max(GenLayout.minLeft, w - dock - history - minimumCanvas);
+      if (w - left - dock - history < minimumCanvas) {
+        leftOpen = false;
+        left = GenerationPage.strip;
+      }
     }
-    if (agentDocked && w < GenerationPage.strip + GenLayout.minHistory) {
+    if (historyOpen) {
+      history = math.min(
+        history,
+        math.max(GenLayout.minHistory, w - left - dock - minimumCanvas),
+      );
+    }
+    if (w < GenerationPage.strip + GenLayout.minHistory) {
       leftOpen = false;
       left = 0;
     }
-    final canvasVisible =
-        !agentDocked || w - left - dock - history >= minimumCanvas;
+    final canvasVisible = w - left - dock - history >= minimumCanvas;
     return (
       left: left,
       history: history,
@@ -564,10 +559,11 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
     final layout = _committedLayout ?? scope.data.layout;
     final actions = scope.actions;
     final agentDocked = scope.slots.preserveHistory;
-    if (!agentDocked || !layout.historyOpen || _expandedHistoryWidth != w) {
+    if (!layout.historyOpen || _expandedHistoryWidth != w) {
       _expandedHistoryWidth = null;
     }
-    final minimumCanvas = agentDocked ? 160.0 : GenerationPage.minCanvas;
+    final manualHistoryOpen = layout.historyOpen && _expandedHistoryWidth == w;
+    final minimumCanvas = _minimumCanvas(w, agentDocked, manualHistoryOpen);
     final geometry = _geometry(
       layout,
       w,
@@ -687,9 +683,7 @@ class _GenLayoutRowState extends State<_GenLayoutRow> {
                 child: GenHistoryCollapsedDock(
                   key: const Key('gen-history-strip'),
                   onExpand: () {
-                    if (agentDocked) {
-                      setState(() => _expandedHistoryWidth = w);
-                    }
+                    setState(() => _expandedHistoryWidth = w);
                     if (!layout.historyOpen) {
                       actions.onLayoutChanged(
                         layout.copyWith(historyOpen: true),

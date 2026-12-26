@@ -24,6 +24,7 @@ import 'prompt_block_library_provider.dart';
 import '../../core/services/desktop_app_shutdown_service.dart';
 
 import '../../data/providers/proxy_settings_provider.dart';
+import 'update_task_busy_provider.dart';
 
 class RagChannelStatus {
   const RagChannelStatus({
@@ -287,8 +288,10 @@ class RagController extends Notifier<RagStatus> {
   StreamSubscription<Map<String, dynamic>>? _events;
   Timer? _refresh;
   RagRuntimeInstaller? _installer;
+  Future<bool>? _installPending;
   bool _runtimeInstallCancelled = false;
   bool _disposed = false;
+  bool _providerDisposed = false;
   int _epoch = 0, _gpuHolds = 0;
 
   /// Includes holds acquired before a worker exists (suspended can still be false).
@@ -314,11 +317,16 @@ class RagController extends Notifier<RagStatus> {
 
   @override
   RagStatus build() {
+    _providerDisposed = false;
+    _disposed = false;
+    _runtimeInstallCancelled = false;
     final unregister = DesktopAppShutdownService.registerCleanup(() async {
       _disposed = true;
       _epoch++;
       _refresh?.cancel();
+      _runtimeInstallCancelled = true;
       _installer?.cancel();
+      await _installPending;
       _initializationCancellation?.cancel();
       await _openingClient?.close();
       await _client?.close();
@@ -335,6 +343,7 @@ class RagController extends Notifier<RagStatus> {
     });
     ref.onDispose(() {
       unregister();
+      _providerDisposed = true;
       _disposed = true;
       _epoch++;
       _refresh?.cancel();
@@ -892,6 +901,7 @@ class RagController extends Notifier<RagStatus> {
             clearError: true,
           ),
         );
+        notifyUpdateTaskBusyChanged();
       }
     } catch (error) {
       if (epoch == _epoch &&
@@ -933,6 +943,7 @@ class RagController extends Notifier<RagStatus> {
         await client.request('resume', {'job_id': id, 'source': source.name});
         if (!_disposed && epoch == _epoch && !_finishedJobs.contains(id)) {
           _change(source, (s) => s.copyWith(phase: 'checking', busy: true));
+          notifyUpdateTaskBusyChanged();
         }
         return;
       } on RagException catch (error) {
@@ -1328,25 +1339,45 @@ class RagController extends Notifier<RagStatus> {
     );
   }
 
+  bool get _shutdownOrDisposed =>
+      _disposed || DesktopAppShutdownService.isShuttingDown;
+
+  bool get _installAborted => _runtimeInstallCancelled || _shutdownOrDisposed;
+
   Future<bool> installRuntime({required bool cuda}) async {
-    if (_installer != null || state.installPhase != null) return false;
+    if (_shutdownOrDisposed ||
+        _installer != null ||
+        state.installPhase != null) {
+      return false;
+    }
+    _runtimeInstallCancelled = false;
+    final work = _installRuntime(cuda: cuda);
+    _installPending = work;
+    try {
+      return await work;
+    } finally {
+      if (identical(_installPending, work)) _installPending = null;
+    }
+  }
+
+  Future<bool> _installRuntime({required bool cuda}) async {
     final release = ref
         .read(ragMaintenanceProvider)
         .claim(indexBusy: state.anyBusy);
     final selectedPython = ref.read(ragSettingsProvider).python;
-    _runtimeInstallCancelled = false;
     state = state.copyWith(
       installPhase: 'existing',
       installElapsed: 0,
       installDetail: '',
       clearError: true,
     );
+    notifyUpdateTaskBusyChanged();
     RagRuntimeInstaller? installer;
     try {
       await _reset();
-      if (_disposed || _runtimeInstallCancelled) return false;
+      if (_installAborted) return false;
       final root = await ref.read(ragDirectoryProvider)();
-      if (_disposed || _runtimeInstallCancelled) return false;
+      if (_installAborted) return false;
       installer = _installer = ref.read(ragRuntimeInstallerFactoryProvider)(
         root,
       );
@@ -1367,7 +1398,7 @@ class RagController extends Notifier<RagStatus> {
           }
         },
       );
-      if (_disposed || _runtimeInstallCancelled) return false;
+      if (_installAborted) return false;
       final latest = ref.read(ragSettingsProvider);
       if (latest.python == selectedPython) {
         await ref
@@ -1377,6 +1408,7 @@ class RagController extends Notifier<RagStatus> {
       return true;
     } catch (error) {
       if (!_runtimeInstallCancelled &&
+          !DesktopAppShutdownService.isShuttingDown &&
           !(error is RagException && error.code == 'cancelled')) {
         if (!_disposed) {
           state = state.copyWith(installDetail: installer?.diagnostic ?? '');
@@ -1388,8 +1420,10 @@ class RagController extends Notifier<RagStatus> {
       installer?.dispose();
       _installer = null;
       release();
-      if (!_disposed) {
+      if (!_providerDisposed) {
         state = state.copyWith(clearInstall: true);
+      }
+      if (!_disposed && !DesktopAppShutdownService.isShuttingDown) {
         ref.invalidate(ragRuntimeInfoProvider);
         if (_enabled) unawaited(refresh());
       }

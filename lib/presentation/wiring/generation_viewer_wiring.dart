@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'generation_viewer_window.dart';
+import '../ui/kit/ui_controls.dart';
+import '../ui/kit/ui_glyph.dart';
 
 import '../../core/constants/api_constants.dart';
 import '../../core/shortcuts/default_shortcuts.dart';
@@ -26,6 +28,7 @@ import '../ui/viewer/viewer_contract.dart';
 import '../ui/viewer/viewer_page.dart';
 import '../utils/precise_ref_library_import_helper.dart';
 import 'generation_history_actions.dart';
+import 'generation_data_wiring.dart';
 import 'generation_operations.dart';
 
 final generationViewerWindowProvider =
@@ -224,16 +227,20 @@ class _GenerationViewerWiringState
 
   Future<void> load() async {
     final id = current;
-    if (metadata.containsKey(id) || loading.contains(id)) return;
+    if (!_images.any((image) => image.id == id) ||
+        metadata.containsKey(id) ||
+        loading.contains(id)) {
+      return;
+    }
     loading.add(id);
     final image = _images.firstWhere((image) => image.id == id);
     final value =
         image.metadata ??
         await ImageMetadataService().getMetadataFromBytes(image.bytes);
-    if (!mounted) return;
+    loading.remove(id);
+    if (!_live(id)) return;
     setState(() {
       metadata[id] = value;
-      loading.remove(id);
     });
   }
 
@@ -269,10 +276,28 @@ class _GenerationViewerWiringState
     super.dispose();
   }
 
+  bool _closing = false;
   Future<void> close() async {
-    await restore();
-    if (mounted) context.pop();
+    if (_closing) return;
+    _closing = true;
+    try {
+      await restore();
+    } catch (_) {
+      _closing = false;
+      rethrow;
+    }
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (GoRouter.maybeOf(context)?.canPop() == true) {
+      context.pop();
+    } else {
+      await Navigator.of(context).maybePop();
+    }
   }
+
+  bool _live(String id) =>
+      mounted &&
+      !_closing &&
+      ref.read(generationImageCatalogProvider).containsKey(id);
 
   Future<void> delete(String id) async {
     await ref.read(generationHistoryActionsProvider).delete([id]);
@@ -352,6 +377,7 @@ class _GenerationViewerWiringState
   }
 
   Future<void> action(String id, ViewerAction action) async {
+    if (!_live(id)) return;
     final op = operations;
     switch (action) {
       case ViewerAction.save:
@@ -397,7 +423,10 @@ class _GenerationViewerWiringState
               .bytes,
         );
       case ViewerAction.reuse:
-        await op.reuse(id, selected: () => current == id && !window.closed);
+        await op.reuse(
+          id,
+          selected: () => _live(id) && current == id && !window.closed,
+        );
       case ViewerAction.krita || ViewerAction.moveTo || ViewerAction.copyTo:
         throw UnsupportedError(currentL10n.bridge_conflict);
     }
@@ -406,17 +435,46 @@ class _GenerationViewerWiringState
 
   @override
   Widget build(BuildContext context) {
-    final sequence = _images;
+    final latest = ref.watch(generationImageCatalogProvider);
+    final previousIndex = _images.indexWhere((image) => image.id == current);
+    _images.removeWhere((image) => !latest.containsKey(image.id));
+    metadata.removeWhere((id, _) => !latest.containsKey(id));
+    loading.removeWhere((id) => !latest.containsKey(id));
+    if (_images.isEmpty) {
+      return PopScope(
+        canPop: true,
+        child: Builder(
+          builder: (context) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted &&
+                  context.mounted &&
+                  ModalRoute.of(context)?.isCurrent == true &&
+                  Navigator.of(context).canPop()) {
+                operations.run(close);
+              }
+            });
+            return Center(
+              child: UiIconButton(
+                tooltip: context.l10n.common_close,
+                glyph: UiGlyphs.close,
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            );
+          },
+        ),
+      );
+    }
+    if (!latest.containsKey(current)) {
+      current = _images[previousIndex.clamp(0, _images.length - 1)].id;
+      revision++;
+      translations.clear();
+      translationRequests.clear();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) operations.run(load);
+      });
+    }
+    final sequence = List<GeneratedImage>.of(_images);
     final index = sequence.indexWhere((image) => image.id == current);
-    final history = ref.watch(imageGenerationNotifierProvider);
-    final latest = {
-      for (final image in [
-        ...sequence,
-        ...history.mergedPanelImages,
-        ...history.displayImages,
-      ])
-        image.id: image,
-    };
     final op = operations;
     void run(Future<void> Function() task) => op.run(task);
     final chrome = ref.watch(generationViewerWindowProvider);
@@ -494,24 +552,38 @@ class _GenerationViewerWiringState
             );
           },
           onFullscreenChanged: (value) => run(() => setFullscreen(value)),
-          onSetFavorite: (id, value) => run(() => op.favorite(id, value)),
+          onSetFavorite: (id, value) {
+            if (_live(id)) run(() => op.favorite(id, value));
+          },
           onToggleCollection: (id, collection, member) => run(() async {
             throw UnsupportedError(context.l10n.bridge_conflict);
           }),
           onCreateCollection: (id) => run(() async {
             throw UnsupportedError(context.l10n.bridge_conflict);
           }),
-          onDelete: (id) => run(() => delete(id)),
+          onDelete: (id) {
+            if (_live(id)) run(() => delete(id));
+          },
           onUndoDelete: () => run(() async {
             throw UnsupportedError(context.l10n.bridge_conflict);
           }),
           onDismissUndo: () {},
-          onAction: (id, value) => run(() => action(id, value)),
-          onCopy: (id, part) => run(
-            () => Clipboard.setData(ClipboardData(text: partText(id, part))),
-          ),
-          onToggleTranslation: (id, part) => run(() => translate(id, part)),
+          onAction: (id, value) {
+            if (_live(id)) run(() => action(id, value));
+          },
+          onCopy: (id, part) {
+            if (_live(id)) {
+              run(
+                () =>
+                    Clipboard.setData(ClipboardData(text: partText(id, part))),
+              );
+            }
+          },
+          onToggleTranslation: (id, part) {
+            if (_live(id)) run(() => translate(id, part));
+          },
           onSaveVibe: (id, index) => run(() async {
+            if (!_live(id)) return;
             final vibes = metadata[id]?.vibeReferences ?? [];
             if (index >= 0 && index < vibes.length) {
               await VibeImportHandler(

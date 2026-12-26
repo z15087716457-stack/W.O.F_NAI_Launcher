@@ -1,4 +1,5 @@
 ﻿#include "flutter_window.h"
+#include "gallery_drag_wheel.h"
 #include "studio_sandbox.h"
 
 #include <optional>
@@ -149,7 +150,14 @@ bool FlutterWindow::OnCreate() {
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
                  result) {
-        if (call.method_name() == "getVisibleBounds") {
+        if (call.method_name() == "setGalleryDragWheel") {
+          const auto* enabled = std::get_if<bool>(call.arguments());
+          const HWND view = enabled && *enabled
+                                ? flutter_controller_->view()->GetNativeWindow()
+                                : nullptr;
+          result->Success(flutter::EncodableValue(
+              gallery_drag_wheel::SetView(view)));
+        } else if (call.method_name() == "getVisibleBounds") {
           const HWND hwnd = GetHandle();
           RECT bounds{};
           if (IsIconic(hwnd) || !GetWindowRect(hwnd, &bounds) ||
@@ -329,6 +337,7 @@ void FlutterWindow::OnClipboardHistoryPaste() {
 }
 
 void FlutterWindow::OnDestroy() {
+  gallery_drag_wheel::SetView(nullptr);
   clipboard_history_channel_.reset();
   reveal_.reset();
   reveal_channel_.reset();

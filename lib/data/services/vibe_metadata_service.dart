@@ -21,12 +21,14 @@ class VibeMetadataService {
   Future<VibeReference?> extractVibeFromImage(
     Uint8List image, {
     double defaultStrength = 0.6,
+    String? preferredModel,
   }) async {
     try {
       final reference = await VibeFileParser.fromPng(
         'image.png',
         image,
         defaultStrength: defaultStrength,
+        preferredModel: preferredModel,
       );
 
       // 检查是否成功提取了编码数据
@@ -63,6 +65,7 @@ class VibeMetadataService {
   Future<VibeReference?> extractVibeFromFile(
     String filePath, {
     double defaultStrength = 0.6,
+    String? preferredModel,
   }) async {
     try {
       // 检查文件是否存在
@@ -83,6 +86,7 @@ class VibeMetadataService {
         fileName,
         bytes,
         defaultStrength: defaultStrength,
+        preferredModel: preferredModel,
       );
 
       // 检查是否成功提取了编码数据
@@ -157,22 +161,37 @@ class VibeMetadataService {
   Future<List<VibeReference>> extractAllVibesFromImage(
     Uint8List image, {
     double defaultStrength = 0.6,
+    String? preferredModel,
+  }) async {
+    final detailed = await extractAllVibesDetailedFromImage(
+      image,
+      defaultStrength: defaultStrength,
+      preferredModel: preferredModel,
+    );
+    return [for (final item in detailed) item.vibe];
+  }
+
+  /// 从图片中提取全部 Vibe 数据及完整多模型 `encodings` 映射（支持 Bundle）。
+  Future<List<ParsedVibeItem>> extractAllVibesDetailedFromImage(
+    Uint8List image, {
+    double defaultStrength = 0.6,
+    String? preferredModel,
   }) async {
     try {
-      // 尝试作为 bundle 解析
-      final vibes = await VibeFileParser.extractBundleFromPng(
+      final items = await VibeFileParser.extractBundleDetailedFromPng(
         image,
         defaultStrength: defaultStrength,
+        preferredModel: preferredModel,
       );
 
-      if (vibes.isNotEmpty) {
+      if (items.isNotEmpty) {
         AppLogger.i(
-          'Successfully extracted ${vibes.length} Vibes from image as bundle',
+          'Successfully extracted ${items.length} Vibes from image as bundle',
           'VibeMetadataService',
         );
       }
 
-      return vibes;
+      return items;
     } catch (e, stack) {
       AppLogger.e(
         'Failed to extract all Vibes from image',
@@ -180,7 +199,7 @@ class VibeMetadataService {
         stack,
         'VibeMetadataService',
       );
-      return [];
+      return const [];
     }
   }
 }

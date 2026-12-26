@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hive/hive.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
+import 'package:nai_launcher/data/providers/auth_provider.dart';
 import 'package:nai_launcher/data/services/image_metadata_service.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
@@ -19,6 +20,11 @@ import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../../../helpers/drop_session_fixture.dart';
 import '../../../helpers/app_logger_test_isolation.dart';
+
+class _OfflineAuth extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.unauthenticated);
+}
 
 class _Generation extends ImageGenerationNotifier {
   @override
@@ -258,6 +264,7 @@ void main() {
       await t.pumpWidget(
         ProviderScope(
           overrides: [
+            authNotifierProvider.overrideWith(_OfflineAuth.new),
             imageGenerationNotifierProvider.overrideWith(_Generation.new),
           ],
           child: MaterialApp.router(

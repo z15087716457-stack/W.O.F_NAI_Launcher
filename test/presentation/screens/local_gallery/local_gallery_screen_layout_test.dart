@@ -155,6 +155,131 @@ void main() {
     });
   });
 
+  for (final dark in [true, false]) {
+    testWidgets('inspector hover arrows follow the stack strip dark=$dark', (
+      tester,
+    ) async {
+      final stacks = GalleryStacks(
+        initial: GalleryStackBook([
+          for (var i = 1; i <= 13; i += 2)
+            {'stack': 'odd', 'file_path': records[i].path},
+        ]),
+      );
+      final container = await _pumpScreen(
+        tester,
+        records: records,
+        dimensions: dimensions,
+        locale: Locale(dark ? 'zh' : 'en'),
+        dark: dark,
+        size: dark ? const Size(1480, 930) : const Size(1300, 655),
+        extraOverrides: [galleryStacksProvider.overrideWith((ref) => stacks)],
+      );
+      final gallery = container.read(localGalleryNotifierProvider.notifier);
+      gallery.setGroupMode(GalleryGroupMode.none);
+      gallery.setColumnWidth(160);
+      await _settle(tester);
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is LocalImageCard && w.record.path == records[1].path,
+        ),
+      );
+      await _settle(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await _settle(tester);
+      expect(stacks.open, isEmpty);
+      final preview = find.byKey(const Key('gallery-inspector-preview'));
+      final next = find.byKey(const Key('gallery-inspector-next'));
+      final prev = find.byKey(const Key('gallery-inspector-prev'));
+      final bounds = tester.getRect(preview);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: bounds.center);
+      addTearDown(mouse.removePointer);
+      await _settle(tester);
+      expect(tester.widget<UiPressable>(prev).onTap, isNull);
+      expect(tester.getCenter(next).dy, bounds.center.dy);
+      expect(tester.getCenter(prev).dy, bounds.center.dy);
+      await mouse.moveTo(tester.getCenter(next));
+      await tester.pump();
+      await _capture(tester, 'inspector-first-$dark');
+      Future<void> click(Finder finder) async {
+        final target = tester.getCenter(finder);
+        await mouse.moveTo(target);
+        await mouse.down(target);
+        await mouse.up();
+        await tester.pump();
+      }
+
+      await click(next);
+      await _settle(tester);
+      expect(stacks.open, {'odd'});
+      expect(
+        container.read(localGalleryFocusNotifierProvider),
+        records[3].path,
+      );
+      expect(tester.getRect(preview), bounds);
+      expect(tester.widget<UiPressable>(prev).onTap, isNotNull);
+      await _capture(tester, 'inspector-middle-$dark');
+      for (var i = 5; i <= 13; i += 2) {
+        await click(next);
+        expect(
+          container.read(localGalleryFocusNotifierProvider),
+          records[i].path,
+        );
+      }
+      await _settle(tester);
+      expect(tester.widget<UiPressable>(next).onTap, isNull);
+      await _capture(tester, 'inspector-last-$dark');
+      final last = find.byKey(ValueKey('strip:${records[13].path}'));
+      // The active outline paints over the thumbnail. Check the full bounds
+      // first, then click the same thumbnail after moving the outline away.
+      expect(tester.getRect(last).right, lessThanOrEqualTo(bounds.right));
+      expect(tester.getRect(last).left, greaterThanOrEqualTo(bounds.left));
+      await click(prev);
+      expect(
+        container.read(localGalleryFocusNotifierProvider),
+        records[11].path,
+      );
+      expect(last.hitTestable(), findsOneWidget);
+      await click(last);
+      expect(
+        container.read(localGalleryFocusNotifierProvider),
+        records[13].path,
+      );
+      expect(
+        container.read(localGallerySelectionNotifierProvider).selectedIds,
+        isEmpty,
+      );
+      await mouse.moveTo(bounds.bottomCenter + const Offset(0, 10));
+      await _settle(tester);
+      expect(prev, findsNothing);
+      expect(next, findsNothing);
+      await _capture(tester, 'inspector-rest-$dark');
+
+      // With stacks flattened, the next result is the adjacent timeline
+      // entry, even when the current image also belongs to a stack.
+      await stacks.enable(false);
+      container
+          .read(localGallerySelectionNotifierProvider.notifier)
+          .enterAndSelect(records[0].path);
+      await mouse.moveTo(bounds.center);
+      await _settle(tester);
+      await click(next);
+      expect(
+        container.read(localGalleryFocusNotifierProvider),
+        records[14].path,
+      );
+      expect(
+        container.read(localGallerySelectionNotifierProvider).selectedIds,
+        {records[0].path},
+      );
+      expect(stacks.open, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
+
   testWidgets(
     'gallery stacks through the actual sidebar, timeline and inspector',
     (tester) async {
@@ -194,7 +319,10 @@ void main() {
       expect(card(2), findsNothing);
       await tester.tap(card(1));
       await _settle(tester);
-      expect(find.byType(StackOutline), findsOneWidget);
+      expect(find.byKey(const ValueKey('drawer:short')), findsOneWidget);
+      expect(find.byType(StackDrawerShell), findsOneWidget);
+      expect(find.byType(StackBar), findsNothing);
+      expect(find.text('收起图组'), findsNothing);
       expect(card(2), findsOneWidget);
       await tester.tap(card(2));
       await _settle(tester);
@@ -202,7 +330,7 @@ void main() {
         container.read(localGalleryFocusNotifierProvider),
         records[2].path,
       );
-      await _capture(tester, 'stacks-inline');
+      await _capture(tester, 'stacks-compact');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await _settle(tester);
       expect(card(2), findsNothing);
@@ -241,7 +369,10 @@ void main() {
         tester.getTopLeft(card(7).first).dy,
         closeTo(originalCover.dy - 5, 6),
       );
-      expect(find.byType(StackBar), findsWidgets);
+      expect(find.byKey(const ValueKey('drawer:long')), findsOneWidget);
+      // 抽屉顶部不再常驻冗长文字栏，底部也不再留多余「收起图组」条
+      expect(find.byType(StackBar), findsNothing);
+      expect(find.text('收起图组'), findsNothing);
       expect(card(8), findsOneWidget);
       await _settle(tester, rounds: 20);
       expect(
@@ -275,14 +406,17 @@ void main() {
           .controller!;
       scroll.jumpTo(320);
       await _settle(tester);
-      expect(find.byType(StackBar), findsNWidgets(2));
+      // 仅多行大组滚过封面后浮现极简吸顶条
+      expect(find.byKey(const ValueKey('sticky-bar:long')), findsOneWidget);
+      await _capture(tester, 'stacks-sticky');
       await tester.tap(
         find.descendant(
-          of: find.byType(StackBar).last,
+          of: find.byKey(const ValueKey('sticky-bar:long')),
           matching: find.text('收起'),
         ),
       );
       await _settle(tester);
+      expect(find.byType(StackDrawerShell), findsNothing);
       expect(find.byType(StackBar), findsNothing);
       expect(
         container.read(localGalleryFocusNotifierProvider),
@@ -293,7 +427,7 @@ void main() {
       await _settle(tester);
       await tester.tap(card(7));
       await _settle(tester, rounds: 26);
-      expect(find.byType(StackBar), findsWidgets);
+      expect(find.byKey(const ValueKey('drawer:long')), findsOneWidget);
       await _capture(tester, 'stacks-masonry');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
@@ -307,14 +441,14 @@ void main() {
       expect(card(8), findsNothing);
       await tester.tap(card(7));
       await _settle(tester);
-      expect(find.byType(StackBar), findsWidgets);
+      expect(find.byKey(const ValueKey('drawer:long')), findsOneWidget);
       await tester.tap(find.byType(GalleryStackButton));
       await _settle(tester);
       await _capture(tester, 'stacks-menu');
       await tester.tap(find.text('平铺显示').last);
       await _settle(tester);
       expect(card(2), findsOneWidget);
-      expect(find.byType(StackBar), findsNothing);
+      expect(find.byType(StackDrawerShell), findsNothing);
       await tester.tap(find.byKey(const Key('gallery-sidebar-stacks')));
       await _settle(tester);
       expect(container.read(localGalleryNotifierProvider).timeline.length, 22);
@@ -330,12 +464,12 @@ void main() {
   );
 
   testWidgets(
-    'gallery stack drawers are mutually exclusive, keep inline stacks open, and never recreate covers',
+    'gallery stack drawers are strictly single-open, never recreate covers, and auto-reveal bottom rows',
     (tester) async {
       final stacks = GalleryStacks(
         initial: GalleryStackBook([
           for (final i in [0, 1, 2])
-            {'stack': 'inline_small', 'file_path': records[i].path},
+            {'stack': 'small_a', 'file_path': records[i].path},
           for (var i = 4; i < 16; i++)
             {'stack': 'drawer_a', 'file_path': records[i].path},
           for (var i = 18; i < 30; i++)
@@ -360,11 +494,27 @@ void main() {
         (w) => w is LocalImageCard && w.record.path == records[i].path,
       );
 
-      // 展开行内小图组 inline_small
+      // 展开 3 张小组 small_a：走纯向下紧凑抽屉
       await tester.tap(card(0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 95));
+      await _capture(tester, 'stacks-dark-mid-open');
       await _settle(tester);
-      expect(find.byType(StackOutline), findsOneWidget);
-      expect(stacks.open, {'inline_small'});
+      await _capture(tester, 'stacks-dark-compact-3');
+      expect(find.byKey(const ValueKey('drawer:small_a')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('stack-drawer-fx:small_a')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('stack-drawer-collapse:small_a')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('stack-drawer-menu:small_a')),
+        findsOneWidget,
+      );
+      expect(stacks.open, {'small_a'});
 
       // 记录 drawer_a 封面的 State 实例与按下时不会闪暗到 0.3 透明
       final coverAElement = tester.element(card(4).first);
@@ -385,15 +535,16 @@ void main() {
       await downGesture.up();
       await _settle(tester);
 
-      // 展开 drawer_a 后：行内小图组保持展开，封面卡片 State 未被销毁重建
-      expect(stacks.open, {'inline_small', 'drawer_a'});
+      // 展开 drawer_a 后：small_a 自动互斥收起，封面卡片 State 未被销毁重建
+      expect(stacks.open, {'drawer_a'});
+      expect(find.byKey(const ValueKey('drawer:small_a')), findsNothing);
       expect(find.byKey(const ValueKey('drawer:drawer_a')), findsOneWidget);
       expect(
         (tester.element(card(4).first) as StatefulElement).state,
         same(coverAState),
       );
 
-      // 点开 drawer_b 时：drawer_a 自动收起，只显示一个下侧抽屉，行内小图组仍保持展开
+      // 点开 drawer_b 时：drawer_a 自动收起，只显示一个下侧抽屉
       final scroll = tester
           .widget<SingleChildScrollView>(
             find.byKey(const Key('gallery-timeline-scroll')),
@@ -411,7 +562,7 @@ void main() {
       await tester.tap(card(18).first);
       await _settle(tester);
 
-      expect(stacks.open, {'inline_small', 'drawer_b'});
+      expect(stacks.open, {'drawer_b'});
       expect(find.byKey(const ValueKey('drawer:drawer_a')), findsNothing);
       expect(find.byKey(const ValueKey('drawer:drawer_b')), findsOneWidget);
       // 抽屉 A 在上方自动收起后，抽屉 B 封面仍稳稳锚定在视口内而非飞出屏幕
@@ -443,12 +594,19 @@ void main() {
         await _settle(tester, rounds: 3);
       }
 
-      // 收起 drawer_b 时封面不销毁重建
+      // 点连接带右上角 ^ 微按钮收起 drawer_b 时封面不销毁重建，并经过逆向收回动画
       final coverBState =
           (tester.element(card(18).first) as StatefulElement).state;
-      await tester.tap(card(18).first);
+      await tester.tap(
+        find.byKey(const ValueKey('stack-drawer-collapse:drawer_b')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      await _capture(tester, 'stacks-dark-mid-close');
+      // 动画中途抽屉仍存在以播放逆向像素上吸效
+      expect(find.byKey(const ValueKey('drawer:drawer_b')), findsOneWidget);
       await _settle(tester);
-      expect(stacks.open, {'inline_small'});
+      expect(stacks.open, isEmpty);
       expect(find.byKey(const ValueKey('drawer:drawer_b')), findsNothing);
       expect(
         (tester.element(card(18).first) as StatefulElement).state,
@@ -456,6 +614,549 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets(
+    'bottom-row stack expansion auto-reveals drawer first row and renders Fusion B in light/dark themes',
+    (tester) async {
+      // 造一个靠底部的 3 张堆叠，验证点击后自动向下滚出抽屉第一行，同时封面不被顶出视口
+      final bottomStacks = GalleryStacks(
+        initial: GalleryStackBook([
+          for (var i = records.length - 4; i < records.length - 1; i++)
+            {'stack': 'bottom_grp', 'file_path': records[i].path},
+        ]),
+      );
+      final container = await _pumpScreen(
+        tester,
+        records: records,
+        dimensions: dimensions,
+        locale: const Locale('zh'),
+        dark: false,
+        size: const Size(1280, 620),
+        extraOverrides: [
+          galleryStacksProvider.overrideWith((ref) => bottomStacks),
+        ],
+      );
+      final gallery = container.read(localGalleryNotifierProvider.notifier);
+      gallery.setGroupMode(GalleryGroupMode.none);
+      gallery.setColumnWidth(180);
+      await _settle(tester);
+
+      final scroll = tester
+          .widget<SingleChildScrollView>(
+            find.byKey(const Key('gallery-timeline-scroll')),
+          )
+          .controller!;
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await _settle(tester, rounds: 4);
+
+      final coverIndex = records.length - 4;
+      Finder card(int i) => find.byWidgetPredicate(
+        (w) => w is LocalImageCard && w.record.path == records[i].path,
+      );
+      final viewportRect = tester.getRect(
+        find.byKey(const Key('gallery-timeline-scroll')),
+      );
+      expect(card(coverIndex), findsOneWidget);
+
+      await tester.tap(card(coverIndex));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await _capture(tester, 'stacks-light-mid-open');
+      await _settle(tester);
+
+      final drawerFinder = find.byKey(const ValueKey('drawer:bottom_grp'));
+      expect(drawerFinder, findsOneWidget);
+      final coverRect = tester.getRect(card(coverIndex).first);
+      final firstMemberRect = tester.getRect(card(coverIndex + 1).first);
+      // 封面仍在视口顶部以下，且抽屉第一行成员也已滚进视口可见区
+      expect(coverRect.top, greaterThanOrEqualTo(viewportRect.top - 1));
+      expect(
+        firstMemberRect.bottom,
+        lessThanOrEqualTo(viewportRect.bottom + 2),
+      );
+      await _capture(tester, 'stacks-light-bottom-compact');
+
+      // 主动收起抓一帧逆向像素上吸截图
+      await tester.tap(card(coverIndex).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      await _capture(tester, 'stacks-light-mid-close');
+      await _settle(tester);
+      expect(drawerFinder, findsNothing);
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets(
+    'wheel during gallery drag retargets the stack and keeps the source',
+    (tester) async {
+      final ds = GalleryDataSource();
+      await tester.runAsync(() async {
+        sqlite.sqfliteFfiInit();
+        sqlite.databaseFactory = sqlite.databaseFactoryFfi;
+        await ConnectionPoolHolder.initialize(
+          dbPath: '${tempDir.path}/wheel-stack.db',
+          maxConnections: 3,
+        );
+        await ds.initialize();
+        for (final r in records) {
+          await ds.upsertImage(
+            filePath: r.path,
+            fileName: File(r.path).uri.pathSegments.last,
+            fileSize: r.size,
+            createdAt: r.modifiedAt,
+            modifiedAt: r.modifiedAt,
+          );
+        }
+      });
+      addTearDown(() async {
+        await ds.dispose();
+        await ConnectionPoolHolder.dispose();
+      });
+      final container = await _pumpScreen(
+        tester,
+        records: records,
+        dimensions: dimensions,
+        locale: const Locale('en'),
+        dark: false,
+        size: const Size(1360, 640),
+      );
+      final gallery = container.read(localGalleryNotifierProvider.notifier);
+      gallery.setGroupMode(GalleryGroupMode.none);
+      gallery.setViewMode(GalleryViewMode.grid);
+      gallery.setColumnWidth(160);
+      await _settle(tester);
+      Finder card(int i) => find.byWidgetPredicate(
+        (w) => w is LocalImageCard && w.record.path == records[i].path,
+      );
+      final scroll = tester
+          .widget<SingleChildScrollView>(
+            find.byKey(const Key('gallery-timeline-scroll')),
+          )
+          .controller!;
+      final host = find.byType(GalleryStackDropRegion);
+      final tiles = tester
+          .widget<GalleryStackDropRegion>(host)
+          .display
+          .layout
+          .tiles;
+      final first = tiles.first;
+      final row = tiles.indexWhere((tile) => tile.top > first.top);
+      final source = tiles.lastIndexWhere(
+        (tile) =>
+            tile.left == first.left &&
+            tile.top - first.top <= scroll.position.maxScrollExtent,
+      );
+      expect(source, greaterThan(row * 2));
+      final start = tiles[source].top - first.top;
+      scroll.jumpTo(start);
+      await _settle(tester);
+      final drag = tester.widget<dnd.DragItemWidget>(
+        find.descendant(
+          of: card(source),
+          matching: find.byType(dnd.DragItemWidget),
+        ),
+      );
+      final point = tester.getCenter(card(source));
+      final payload = await drag.dragItemProvider(
+        dnd.DragItemRequest(location: point, session: _GalleryDrag()),
+      );
+      final drop = _GalleryDrop(payload!.localData);
+      final position = dnd.DropPosition(
+        global: point,
+        local: point - tester.getTopLeft(host),
+      );
+      final region = tester.widget<dnd.DropRegion>(
+        find.descendant(of: host, matching: find.byType(dnd.DropRegion)).first,
+      );
+      final monitor = tester.widget<dnd.DropMonitor>(
+        find.descendant(of: host, matching: find.byType(dnd.DropMonitor)).first,
+      );
+      final switches = <bool>[];
+      const channel = MethodChannel('com.nailauncher/window_control');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'setGalleryDragWheel') {
+          switches.add(call.arguments as bool);
+        }
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<dnd.DropOperation> over(_GalleryDrop session) async {
+        final result = await region.onDropOver(
+          dnd.DropOverEvent(session: session, position: position),
+        );
+        monitor.onDropOver!(
+          dnd.MonitorDropOverEvent(
+            session: session,
+            position: position,
+            isInside: true,
+          ),
+        );
+        await tester.pump();
+        return result;
+      }
+
+      Future<void> wheel(double dy) async {
+        await tester.sendEventToBinding(
+          PointerScrollEvent(position: point, scrollDelta: Offset(0, dy)),
+        );
+        await tester.pump();
+      }
+
+      expect(
+        await over(_GalleryDrop({'source': 'external'})),
+        dnd.DropOperation.none,
+      );
+      expect(switches, isEmpty);
+      expect(await over(drop), dnd.DropOperation.none); // Cannot drop on self.
+      if (Platform.isWindows) expect(switches, [true]);
+      final dy = tiles[row].top - first.top;
+      await wheel(-dy);
+      expect(scroll.offset, closeTo(start - dy, .01));
+      final hint = find.textContaining('Create stack · 2');
+      expect(hint, findsOneWidget);
+      expect(await over(drop), dnd.DropOperation.copy);
+      monitor.onDropOver!(
+        dnd.MonitorDropOverEvent(
+          session: drop,
+          position: position,
+          isInside: false,
+        ),
+      );
+      await tester.pump();
+      expect(hint, findsNothing);
+      if (Platform.isWindows) expect(switches, [true, false]);
+      expect(await over(drop), dnd.DropOperation.copy);
+      monitor.onDropEnded!(dnd.DropEvent(session: drop));
+      await tester.pump();
+      expect(hint, findsNothing);
+      if (Platform.isWindows) expect(switches, [true, false, true, false]);
+      expect(await over(drop), dnd.DropOperation.copy);
+      await wheel(dy);
+      expect(scroll.offset, closeTo(start, .01));
+      expect(hint, findsNothing);
+      await wheel(-start - 80);
+      await _settle(tester, rounds: 4);
+      expect(scroll.offset, 0);
+      expect(tester.getCenter(card(0)), point);
+      expect(hint, findsOneWidget);
+      await _capture(tester, 'wheel-new-target');
+      final accepted = await over(drop);
+      expect(accepted, dnd.DropOperation.copy);
+      var done = false;
+      unawaited(
+        region
+            .onPerformDrop(
+              dnd.PerformDropEvent(
+                session: drop,
+                position: position,
+                acceptedOperation: accepted,
+              ),
+            )
+            .then((_) => done = true),
+      );
+      for (var i = 0; i < 90 && !done; i++) {
+        await _settle(tester, rounds: 1);
+      }
+      expect(done, isTrue);
+      await _settle(tester);
+      final book = container.read(galleryStacksProvider).book;
+      final id = book.idFor(records[source].path)!;
+      expect(book.idFor(records[0].path), id);
+      expect(book.sizes[id], 2);
+      expect(book.idFor(records[source - row].path), isNull);
+      expect(hint, findsNothing);
+      if (Platform.isWindows) {
+        expect(switches, [true, false, true, false, true, false]);
+      }
+      await _capture(tester, 'wheel-merged');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  testWidgets(
+    'favorites accept single, stack and selection without moving files',
+    (tester) async {
+      final ds = GalleryDataSource();
+      final sample = records
+          .take(9)
+          .map((r) => r.copyWith(isFavorite: false))
+          .toList();
+      String path(int i) => sample[i].path;
+      final originals = [
+        for (final r in sample) File(r.path).readAsBytesSync(),
+      ];
+      late String collection;
+      late String folder;
+      await tester.runAsync(() async {
+        sqlite.sqfliteFfiInit();
+        sqlite.databaseFactory = sqlite.databaseFactoryFfi;
+        await ConnectionPoolHolder.initialize(
+          dbPath: '${tempDir.path}/favorite-stack.db',
+          maxConnections: 3,
+        );
+        await ds.initialize();
+        for (final r in sample) {
+          await ds.upsertImage(
+            filePath: r.path,
+            fileName: File(r.path).uri.pathSegments.last,
+            fileSize: r.size,
+            createdAt: r.modifiedAt,
+            modifiedAt: r.modifiedAt,
+          );
+        }
+        folder = await ds.createCollection('旅行', isFolder: true);
+        collection = await ds.createCollection('日落', parentId: folder);
+        expect(
+          await ds.addFavoritePaths({path(6)}, collectionId: folder),
+          isNull,
+        );
+        expect(
+          await ds.addFavoritePaths({path(6)}, collectionId: 'missing'),
+          isNull,
+        );
+        expect(
+          await ds.addFavoritePaths({
+            path(6),
+            'missing',
+          }, collectionId: collection),
+          isNull,
+        );
+        expect(await ds.getFavoriteCount(), 0);
+      });
+      addTearDown(() async {
+        await ds.dispose();
+        await ConnectionPoolHolder.dispose();
+      });
+      final stacks = GalleryStacks();
+      await tester.runAsync(
+        () => stacks.merge({path(1), path(2), path(3)}, path(1)).execute(),
+      );
+      final container = await _pumpScreen(
+        tester,
+        records: sample,
+        dimensions: dimensions,
+        locale: const Locale('zh'),
+        dark: true,
+        size: const Size(1480, 840),
+        realCollections: true,
+        serviceOverride: _IndexedFavorites(sample, ds),
+        extraOverrides: [galleryStacksProvider.overrideWith((ref) => stacks)],
+      );
+      final gallery = container.read(localGalleryNotifierProvider.notifier);
+      gallery.setGroupMode(GalleryGroupMode.none);
+      gallery.setViewMode(GalleryViewMode.grid);
+      gallery.setColumnWidth(160);
+      await _settle(tester);
+      Finder card(int i) => find.byWidgetPredicate(
+        (w) => w is LocalImageCard && w.record.path == path(i),
+      );
+      Finder sidebar(String id) => find.descendant(
+        of: find.byKey(ValueKey('gallery-favorite-target-$id')),
+        matching: find.byType(dnd.DropRegion),
+      );
+      final root = sidebar('root');
+      final leaf = sidebar(collection);
+      expect(sidebar(folder), findsNothing);
+      expect(leaf, findsNothing);
+      final folderRow = find
+          .ancestor(of: find.text('旅行'), matching: find.byType(Row))
+          .first;
+      await tester.tap(
+        find.descendant(of: folderRow, matching: find.byType(Icon)).first,
+      );
+      await _settle(tester, rounds: 4);
+      expect(root, findsOneWidget);
+      expect(leaf, findsOneWidget);
+      expect(card(2), findsNothing);
+      final grid = find
+          .descendant(
+            of: find.byType(GalleryStackDropRegion),
+            matching: find.byType(dnd.DropRegion),
+          )
+          .first;
+      Future<void> drop(
+        int index,
+        Finder target, {
+        int? onto,
+        String? shot,
+      }) async {
+        final drag = tester.widget<dnd.DragItemWidget>(
+          find.descendant(
+            of: card(index),
+            matching: find.byType(dnd.DragItemWidget),
+          ),
+        );
+        final item = await drag.dragItemProvider(
+          dnd.DragItemRequest(
+            location: tester.getCenter(card(index)),
+            session: _GalleryDrag(),
+          ),
+        );
+        final session = _GalleryDrop(item!.localData);
+        final region = tester.widget<dnd.DropRegion>(target);
+        final point = tester.getCenter(onto == null ? target : card(onto));
+        final position = dnd.DropPosition(
+          global: point,
+          local: point - tester.getTopLeft(target),
+        );
+        expect(
+          await region.onDropOver(
+            dnd.DropOverEvent(
+              session: _GalleryDrop({'source': 'external', 'path': path(6)}),
+              position: position,
+            ),
+          ),
+          dnd.DropOperation.none,
+        );
+        final accepted = await region.onDropOver(
+          dnd.DropOverEvent(session: session, position: position),
+        );
+        expect(accepted, dnd.DropOperation.copy);
+        await tester.pump();
+        if (shot != null) await _capture(tester, shot);
+        var done = false;
+        final operation = region
+            .onPerformDrop(
+              dnd.PerformDropEvent(
+                session: session,
+                position: position,
+                acceptedOperation: accepted,
+              ),
+            )
+            .whenComplete(() => done = true);
+        for (int i = 0; i < 90 && !done; i++) {
+          await _settle(tester, rounds: 1);
+        }
+        expect(done, isTrue);
+        await operation;
+        await _settle(tester, rounds: 5);
+        expect(tester.takeException(), isNull);
+      }
+
+      Future<void> verify(Set<int> favorites, Set<int> members) async {
+        await tester.runAsync(() async {
+          expect(
+            await ds.getFavoriteFilePaths(),
+            unorderedEquals(favorites.map(path)),
+          );
+          final ids = await ds.getImageIdsByPaths(members.map(path).toList());
+          expect(
+            await ds.getCollectionImageIds(collection),
+            unorderedEquals(ids.values),
+          );
+        });
+        expect(
+          container.read(galleryFavoriteCountProvider).value,
+          favorites.length,
+        );
+        expect(
+          container
+              .read(collectionNotifierProvider)
+              .collections
+              .singleWhere((e) => e.id == collection)
+              .imageCount,
+          members.length,
+        );
+      }
+
+      await drop(0, root, shot: 'favorite-single');
+      expect(tester.widget<LocalImageCard>(card(0)).record.isFavorite, isTrue);
+      await drop(0, root);
+      await verify({0}, {});
+      await drop(1, leaf, shot: 'favorite-stack');
+      await drop(1, leaf);
+      await drop(1, root);
+      await verify({0, 1, 2, 3}, {1, 2, 3});
+      expect(stacks.book.sizes[stacks.book.idFor(path(1))], 3);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tap(card(4));
+      await tester.tap(card(5));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await _settle(tester, rounds: 4);
+      await drop(4, root);
+      await verify({0, 1, 2, 3, 4, 5}, {1, 2, 3});
+      await tester.tap(find.byKey(const Key('gallery-sidebar-favorites')));
+      await _settle(tester);
+      expect(card(6), findsNothing);
+      expect(
+        await gallery.addFavorites([
+          path(6),
+          path(4),
+        ], collectionId: collection),
+        isNull,
+      );
+      await drop(0, leaf);
+      await verify({0, 1, 2, 3, 4, 5}, {0, 1, 2, 3});
+      await drop(4, grid, onto: 5);
+      expect(stacks.book.sizes[stacks.book.idFor(path(5))], 2);
+      await drop(0, grid, onto: 1);
+      expect(stacks.book.sizes[stacks.book.idFor(path(1))], 4);
+      expect(stacks.book.idFor(path(0)), stacks.book.idFor(path(1)));
+      await verify({0, 1, 2, 3, 4, 5}, {0, 1, 2, 3});
+      await _capture(tester, 'favorites-merged');
+      // A stack can span multiple filters. Dragging its visible cover in
+      // Favorites must never add the hidden, non-favorite member.
+      final destination = stacks.book.idFor(path(1))!;
+      await tester.runAsync(
+        () => stacks
+            .merge({path(1), path(6)}, path(1), destination: destination)
+            .execute(),
+      );
+      await _settle(tester);
+      expect(stacks.book.sizes[destination], 5);
+      expect(card(6), findsNothing);
+      await drop(1, leaf);
+      await verify({0, 1, 2, 3, 4, 5}, {0, 1, 2, 3});
+      expect(find.text('已收藏 1 张'), findsNothing);
+      expect(find.text('所选图片已在该集合中'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('gallery-sidebar-all')));
+      await _settle(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tap(card(7));
+      await tester.tap(card(8));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await _settle(tester, rounds: 4);
+      await drop(7, leaf, shot: 'nested-collection-batch');
+      await verify({0, 1, 2, 3, 4, 5, 7, 8}, {0, 1, 2, 3, 7, 8});
+      await tester.tap(find.text('日落').first);
+      await _settle(tester);
+      final scope = container.read(localGalleryNotifierProvider);
+      expect(scope.filterCriteria.collectionId, collection);
+      expect(scope.filteredCount, 6);
+      expect(
+        scope.timeline.entries.map((e) => e.path),
+        unorderedEquals([0, 1, 2, 3, 7, 8].map(path)),
+      );
+      expect(card(4), findsNothing);
+      await drop(7, grid, onto: 8);
+      expect(stacks.book.sizes[stacks.book.idFor(path(8))], 2);
+      await drop(8, grid, onto: 1);
+      expect(stacks.book.sizes[destination], 7);
+      expect(stacks.book.idFor(path(6)), destination);
+      expect(
+        container.read(galleryVisibleStacksProvider)[destination]!.paths,
+        unorderedEquals([0, 1, 2, 3, 7, 8].map(path)),
+      );
+      await verify({0, 1, 2, 3, 4, 5, 7, 8}, {0, 1, 2, 3, 7, 8});
+      await _settle(tester);
+      await _capture(tester, 'nested-collection-merged');
+      for (var i = 0; i < sample.length; i++) {
+        expect(File(path(i)).readAsBytesSync(), orderedEquals(originals[i]));
+      }
       await tester.pumpWidget(const SizedBox.shrink());
       container.dispose();
       await tester.pump(const Duration(seconds: 1));
@@ -1650,6 +2351,46 @@ Finder _cardFor(LocalImageRecord record) => find.byWidgetPredicate(
   (widget) => widget is LocalImageCard && widget.record.path == record.path,
 );
 
+/// Use the temporary SQLite favorites as the source for the fixture timeline.
+class _IndexedFavorites extends FakeLocalGalleryService {
+  _IndexedFavorites(this.samples, this.db) : super(samples);
+  final List<LocalImageRecord> samples;
+  final GalleryDataSource db;
+
+  @override
+  Future<int> getFavoriteCount() => db.getFavoriteCount();
+
+  int? _collectionCount;
+  @override
+  int get filteredCount => _collectionCount ?? super.filteredCount;
+
+  @override
+  Future<List<GalleryTimelineEntry>> getTimelineEntries() async {
+    final timeline = await super.getTimelineEntries();
+    _collectionCount = null;
+    final id = currentFilter.collectionId;
+    if (id == null) return timeline;
+    final result = await GalleryFilterService(db).applyFilters([
+      for (final e in timeline) File(e.path),
+    ], FilterCriteria(collectionId: id, naiOnly: false));
+    final visible = result.files.map((file) => file.path).toSet();
+    final matches = timeline.where((e) => visible.contains(e.path)).toList();
+    _collectionCount = matches.length;
+    return matches;
+  }
+
+  @override
+  Future<void> applyFilter(FilterCriteria criteria) async {
+    final favorites = (await db.getFavoriteFilePaths()).toSet();
+    for (final r in samples) {
+      if (favorites.contains(r.path) != await super.isFavorite(r.path)) {
+        await super.toggleFavorite(r.path);
+      }
+    }
+    await super.applyFilter(criteria);
+  }
+}
+
 class _PausedRefreshGallery extends FakeLocalGalleryService {
   _PausedRefreshGallery(super.records, this.newPath);
 
@@ -1703,6 +2444,7 @@ Future<ProviderContainer> _pumpScreen(
   List<Override> extraOverrides = const [],
   FakeLocalGalleryService? serviceOverride,
   bool withNavigation = false,
+  bool realCollections = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -1724,7 +2466,8 @@ Future<ProviderContainer> _pumpScreen(
         () => FakeGalleryServiceNotifier(service),
       ),
       galleryCategoryNotifierProvider.overrideWith(_FakeCategoryNotifier.new),
-      collectionNotifierProvider.overrideWith(_FakeCollectionNotifier.new),
+      if (!realCollections)
+        collectionNotifierProvider.overrideWith(_FakeCollectionNotifier.new),
       shortcutConfigNotifierProvider.overrideWith(
         _FakeShortcutConfigNotifier.new,
       ),

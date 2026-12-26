@@ -51,6 +51,7 @@ class EditorState extends ChangeNotifier {
   final ToolManager toolManager;
   final bool inpaint;
   String? inpaintSourceLayerId;
+  String? lockedSourceLayerId;
   Rect? inpaintFocusRegion;
   double inpaintContextSize = 96;
   Color maskDisplayColor = const Color(0xFF6464C8);
@@ -58,6 +59,11 @@ class EditorState extends ChangeNotifier {
   bool maskDisplayBorder = true;
   MaskDisplayPattern maskDisplayPattern = MaskDisplayPattern.solid;
   bool get isDisposed => _isDisposed;
+
+  bool isLayerLocked(Layer layer) =>
+      layer.locked ||
+      layer.id == lockedSourceLayerId ||
+      layer.id == inpaintSourceLayerId;
 
   void setInpaintFocusRegion(Rect? region) {
     inpaintFocusRegion = region == null

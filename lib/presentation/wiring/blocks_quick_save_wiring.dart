@@ -9,6 +9,7 @@ import '../providers/pill_workspace_provider.dart';
 import '../providers/prompt_block_library_provider.dart';
 import '../ui/blocks/blocks_contract.dart';
 import '../utils/prompt_block_bundle_insertion.dart';
+import '../utils/prompt_block_bundle_undo.dart';
 import '../widgets/common/app_toast.dart';
 import '../widgets/prompt/blocks/prompt_block_colors.dart';
 import 'blocks_actions.dart';
@@ -71,22 +72,47 @@ Future<void> showBlockQuickSave(
       final committed = await guard.commit(
         () {
           final notifier = ref.read(pillWorkspaceProvider(scope).notifier);
+          final peerScope = peerPromptScope(scope);
+          final replacedText = laneBefore!.text.replaceRange(
+            base + selection.start,
+            base + selection.end,
+            '',
+          );
+          final removesPairedPeer = laneBefore.instances.entries.any(
+            (entry) =>
+                entry.value.bundleId != null &&
+                !replacedText.contains(entry.key),
+          );
+          final addsPairedPeer =
+              peerScope != null && block.negativeContent.trim().isNotEmpty;
           late int added;
-          notifier.editAsSingleStep(() {
-            notifier.setText(
-              laneBefore!.text.replaceRange(
-                base + selection.start,
-                base + selection.end,
-                '',
-              ),
+          void replaceInSingleStep() {
+            notifier.editAsSingleStep(() {
+              notifier.setText(replacedText);
+              added = insertPromptBlockBundle(
+                ref,
+                scope: scope,
+                offset: base + selection.start,
+                blockId: block.id,
+              );
+            });
+          }
+
+          if (peerScope != null && (removesPairedPeer || addsPairedPeer)) {
+            ref.read(promptBlockTransactionCoordinatorProvider).runTransaction(
+              () {
+                if (removesPairedPeer && addsPairedPeer) {
+                  ref
+                      .read(pillWorkspaceProvider(peerScope).notifier)
+                      .editAsSingleStep(replaceInSingleStep);
+                } else {
+                  replaceInSingleStep();
+                }
+              },
             );
-            added = insertPromptBlockBundle(
-              ref,
-              scope: scope,
-              offset: base + selection.start,
-              blockId: block.id,
-            );
-          });
+          } else {
+            replaceInSingleStep();
+          }
           final updated = ref.read(pillWorkspaceProvider(scope)).document;
           final next = sectionId == null
               ? updated.text

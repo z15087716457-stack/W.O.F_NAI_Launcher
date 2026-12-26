@@ -76,7 +76,10 @@ class Storage extends VibeLibraryStorageService {
   Future<VibeLibraryEntry?> getEntrySnapshot(String id) async =>
       entries.where((e) => e.id == id).firstOrNull;
   @override
-  Future<VibeLibraryEntry?> getEntry(String id) async {
+  Future<VibeLibraryEntry?> getEntry(
+    String id, {
+    String? preferredModel,
+  }) async {
     fullReads++;
     await waits[id]?.future;
     return getEntrySnapshot(id);

@@ -39,6 +39,17 @@ class AppShortcutManager {
     return LogicalKeySet.fromSet(keys);
   }
 
+  /// 从 Flutter 的 [LogicalKeyboardKey] 反查唯一的规范 [ShortcutKey]。
+  /// 录制与解析共用同一张映射表，保证保存值可往返解析并触发。
+  static ShortcutKey? shortcutKeyFromLogicalKey(LogicalKeyboardKey key) {
+    for (final candidate in ShortcutKey.values) {
+      if (_getLogicalKey(candidate) == key) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
   /// 将ShortcutKey转换为Flutter的LogicalKeyboardKey
   static LogicalKeyboardKey? _getLogicalKey(ShortcutKey key) => switch (key) {
     // 字母键

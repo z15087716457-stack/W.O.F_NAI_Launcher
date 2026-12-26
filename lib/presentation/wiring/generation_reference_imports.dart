@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/api_constants.dart';
@@ -14,6 +14,7 @@ import '../../data/models/image/image_params.dart';
 import '../../data/models/vibe/vibe_reference.dart';
 import '../providers/generation/image_workflow_controller.dart';
 import '../providers/image_generation_provider.dart';
+import '../../data/providers/auth_provider.dart';
 import '../ui/gen/gen_contract.dart';
 import 'generation_backend.dart';
 import 'generation_reference_identity.dart';
@@ -52,8 +53,15 @@ class GenerationReferenceDecoder {
   bool get usesCustomPreciseNormalization =>
       runtimeType != GenerationReferenceDecoder;
 
-  Future<List<VibeReference>> vibes(GenerationReferenceFile file) =>
-      VibeFileParser.parseFile(file.name, file.bytes);
+  Future<List<VibeReference>> vibes(
+    GenerationReferenceFile file, {
+    String? preferredModel,
+  }) => VibeFileParser.parseFile(
+    file.name,
+    file.bytes,
+    preferredModel: preferredModel,
+  );
+
   Future<Uint8List> precise(GenerationReferenceFile file) =>
       NAIApiUtils.ensurePngFormatAsync(file.bytes);
   Future<NaiImportImageInfo?> source(
@@ -121,7 +129,7 @@ class GenerationReferenceImports {
       case GenDropTarget.vibe:
         final vibes = <VibeReference>[];
         for (final file in selected) {
-          vibes.addAll(await decoder.vibes(file));
+          vibes.addAll(await decoder.vibes(file, preferredModel: params.model));
         }
         if (params.vibeReferencesV4.length + vibes.length > 16) {
           throw StateError(currentL10n.toast_styleReferenceLimit(16));
@@ -235,13 +243,19 @@ class GenerationReferenceImports {
         !vibe.needsEncodingForModel(params.model)) {
       return;
     }
+    final model = params.model;
+    final rawBytes = vibe.rawImageData!;
+    final infoExtracted = vibe.infoExtracted;
+    final previousEncoding = vibe.vibeEncoding;
+    final accountSnapshot = ref.read(authNotifierProvider);
+    final accountAlive = _backend.captureAccount();
     final commit = _backend.captureDraft(
       alive: () => !_disposed && alive?.call() != false,
     );
     final cached = _params.getCachedVibeEncoding(
-      vibe.rawImageData!,
-      model: params.model,
-      informationExtracted: vibe.infoExtracted,
+      rawBytes,
+      model: model,
+      informationExtracted: infoExtracted,
     );
     ref
         .read(generationEncodingReferencesProvider.notifier)
@@ -251,20 +265,41 @@ class GenerationReferenceImports {
       late Future<String?> result;
       await commit(() {
         result = cached == null
-            ? ref.read(generationVibeEncoderProvider)(vibe, params.model)
+            ? ref.read(generationVibeEncoderProvider)(vibe, model)
             : Future.value(cached);
       });
       final encoding = await result;
       if (encoding == null || encoding.isEmpty) {
         throw StateError(currentL10n.vibeParseFailed);
       }
-      await commit(() {
-        final identity = ref.read(generationReferenceIdentityProvider)
-          ..sync(ref.read(generationParamsNotifierProvider));
-        final current = identity.vibeIndex(id);
-        if (current < 0) throw StateError(currentL10n.bridge_conflict);
-        _params.updateVibeReference(current, vibeEncoding: encoding);
-      });
+      // 无关文本编辑（如修改提示词）不应作废已完成的编码结果；
+      // 回填时仅核对账号、模型、槽位身份、原图字节和提取量，合并到最新草稿。
+      await _backend.mutate(
+        () {
+          final liveParams = ref.read(generationParamsNotifierProvider);
+          final liveAuth = ref.read(authNotifierProvider);
+          if (!accountAlive() ||
+              liveAuth.accountId != accountSnapshot.accountId ||
+              liveAuth.status != accountSnapshot.status ||
+              liveParams.model != model) {
+            throw StateError(currentL10n.bridge_conflict);
+          }
+          final identity = ref.read(generationReferenceIdentityProvider)
+            ..sync(liveParams);
+          final current = identity.vibeIndex(id);
+          if (current < 0) throw StateError(currentL10n.bridge_conflict);
+          final liveVibe = liveParams.vibeReferencesV4[current];
+          if (!liveVibe.canReencodeFromRawSource ||
+              !listEquals(liveVibe.rawImageData, rawBytes) ||
+              liveVibe.infoExtracted != infoExtracted ||
+              liveVibe.vibeEncoding != previousEncoding) {
+            throw StateError(currentL10n.bridge_conflict);
+          }
+          _params.updateVibeReference(current, vibeEncoding: encoding);
+        },
+        nextRequest: true,
+        alive: () => !_disposed && alive?.call() != false && accountAlive(),
+      );
     } finally {
       if (!_disposed) {
         ref

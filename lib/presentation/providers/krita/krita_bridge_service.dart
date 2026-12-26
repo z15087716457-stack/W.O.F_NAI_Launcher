@@ -4,6 +4,8 @@ import '../../../core/krita/krita_bridge_models.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../core/krita/bridge_draft_guard.dart';
+import '../../../core/nai_agent/agent_tool.dart' show NaiAgentToolError;
+import '../../../core/nai_agent/generation_validation.dart';
 
 typedef KritaBridgeBaseParamsReader = ImageParams Function();
 typedef KritaBridgePromptSnapshot = ({String prompt, String negativePrompt});
@@ -134,66 +136,80 @@ class KritaBridgeService implements KritaBridgeMessageService {
     try {
       final patch = Map<String, dynamic>.from(message.payload)
         ..remove('_expected');
-      validateBridgePatch(patch);
-      String? backupPath;
-      final expected = message.payload['_expected'];
-      if (_isAgentRequest()) {
-        final snapshot = _readDraft?.call();
-        if (snapshot == null ||
-            _backupDraft == null ||
-            expected is! Map<String, dynamic>) {
-          _sendError(
-            message.id,
-            KritaBridgeErrorCode.invalidRequest,
-            'Read a draft snapshot and provide its field_versions before writing.',
-          );
-          return;
-        }
-        if (!snapshot.matches(patch, expected)) {
+      final agent = _isAgentRequest();
+      final read = _readDraft;
+      final backup = _backupDraft;
+      final supplied = message.payload['_expected'];
+      if (patch.isEmpty ||
+          read == null ||
+          backup == null ||
+          ((agent || supplied != null) && supplied is! Map<String, dynamic>)) {
+        _sendError(
+          message.id,
+          KritaBridgeErrorCode.invalidRequest,
+          'A draft patch, backup and valid field versions are required.',
+        );
+        return;
+      }
+      final snapshot = read();
+      // Legacy Krita clients do not receive a _draft. Protect the snapshot
+      // captured at request entry, including edits during the backup.
+      final expected =
+          supplied as Map<String, dynamic>? ?? snapshot.fieldVersions;
+      bool valid(BridgeDraftSnapshot draft) {
+        validateAgentPatch(patch, current: draft.fields);
+        if (!draft.matches(patch, expected)) {
           _sendError(
             message.id,
             KritaBridgeErrorCode.conflict,
             'The edited fields have changed. Read the current draft again.',
           );
-          return;
+          return false;
         }
-        backupPath = await _backupDraft(snapshot);
-        if (!_isRequestAlive()) return;
-        if (!_readDraft!().matches(patch, expected)) {
-          _sendError(
-            message.id,
-            KritaBridgeErrorCode.conflict,
-            'The draft changed during backup. No fields were written.',
-          );
-          return;
-        }
-        if (_isUiGenerating()) {
-          _sendError(
-            message.id,
-            KritaBridgeErrorCode.busy,
-            'Launcher started generating. No fields were written.',
-          );
-          return;
-        }
+        validatePillPatch(draft, patch);
+        return true;
       }
+
+      if (!valid(snapshot)) return;
+      final backupPath = await backup(snapshot);
+      if (!_isRequestAlive()) return;
+      if (_isUiGenerating()) {
+        _sendError(
+          message.id,
+          KritaBridgeErrorCode.busy,
+          'Launcher started generating. No fields were written.',
+        );
+        return;
+      }
+      // Unedited dependencies (e.g. height for a width-only patch) may
+      // have changed. Revalidate on the latest draft before any setter.
+      if (!valid(read())) return;
       final result = writer(patch);
       // The production writer commits synchronously. Freeze its version before
       // awaiting, so a user edit in the next microtask is never acknowledged.
       // Async third-party writers have no reliable commit boundary here.
       final committedVersion = result is Future<List<String>>
           ? null
-          : _readDraft?.call().acknowledgementVersion;
+          : read().acknowledgementVersion;
       final applied = await result;
       _acknowledge(committedVersion);
       _send({
         'type': 'params_set',
         'id': message.id,
         'applied': applied,
-        if (backupPath != null) 'backup_path': backupPath,
+        if (agent) 'backup_path': backupPath,
       });
       AppLogger.i(
         'Applied set_params (${applied.length} keys): ${message.id}',
         _logTag,
+      );
+    } on NaiAgentToolError catch (error) {
+      _sendError(
+        message.id,
+        error.code == 'pill_conflict'
+            ? KritaBridgeErrorCode.conflict
+            : KritaBridgeErrorCode.invalidRequest,
+        error.message,
       );
     } catch (error) {
       _sendError(

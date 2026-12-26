@@ -74,6 +74,7 @@ void main() {
                 'title': 'Library',
                 'groups': [
                   {'id': 'all', 'label': 'Filtered scope'},
+                  {'id': 'trash', 'label': 'Trash'},
                 ],
               },
             ],
@@ -177,6 +178,47 @@ void main() {
     await tester.pump();
     await flush(tester);
   }
+
+  testWidgets('trash keeps only read-only actions and blocks stale callbacks', (
+    tester,
+  ) async {
+    controller.group('trash');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
+    await tester.pump();
+    await pump(tester);
+    final page = viewer(tester);
+    expect(page.data.libraryReadOnly, isTrue);
+    expect(page.data.actions, {
+      ViewerAction.copyImage,
+      ViewerAction.copyPath,
+      ViewerAction.copyAllPrompts,
+      ViewerAction.showInFolder,
+    });
+    expect(find.byKey(const Key('viewer-tile-img2img')), findsNothing);
+    expect(find.byKey(const Key('viewer-info-favorite')), findsNothing);
+    expect(find.byKey(const Key('viewer-info-delete')), findsNothing);
+    calls.clear();
+    page.actions.onAction(paths.first, ViewerAction.moveTo);
+    page.actions.onAction(paths.first, ViewerAction.img2img);
+    page.actions.onSaveVibe(paths.first, 0);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(
+      calls.where((c) => ['action', 'saveVibe'].contains(c['operation'])),
+      isEmpty,
+    );
+    page.actions.onAction(paths.first, ViewerAction.showInFolder);
+    await tester.pump();
+    expect(
+      calls.where((c) => c['operation'] == 'action').single['action'],
+      'showInFolder',
+    );
+    await finish(tester);
+  });
 
   testWidgets(
     'double click uses shared viewer in child, zooms and pages without primary-window commands',

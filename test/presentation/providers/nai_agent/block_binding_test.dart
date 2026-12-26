@@ -1263,7 +1263,15 @@ void main() {
       expect(lane().projection, '/, positive');
       expect(lane('negative').projection, 'negative');
       expect(lane('negative').document.instances, isEmpty);
+      // Both faces participate in one unwrap operation. Undo on either
+      // side must restore both original documents without a second step.
       editor().undo();
+      expect(lane().document, original);
+      expect(lane('negative').document, negOriginal);
+      editor('negative').redo();
+      expect(lane().projection, '/, positive');
+      expect(lane('negative').projection, 'negative');
+      expect(lane('negative').document.instances, isEmpty);
       editor('negative').undo();
       expect(lane().document, original);
       expect(lane('negative').document, negOriginal);

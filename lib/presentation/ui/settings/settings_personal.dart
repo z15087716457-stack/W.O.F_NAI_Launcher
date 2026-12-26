@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/shortcuts/shortcut_manager.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../channel/channel_contract.dart';
 import '../channel/channel_format.dart';
@@ -541,10 +542,7 @@ class _ThemeMini extends StatelessWidget {
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(3),
-                                border: Border.all(
-                                  color: x.line,
-                                  width: 0.75,
-                                ),
+                                border: Border.all(color: x.line, width: 0.75),
                                 gradient: LinearGradient(
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
@@ -2207,32 +2205,32 @@ class _RecorderState extends State<_Recorder> {
     LogicalKeyboardKey.metaRight,
   };
 
-  static String _label(LogicalKeyboardKey k) => switch (k) {
-    LogicalKeyboardKey.arrowUp => '↑',
-    LogicalKeyboardKey.arrowDown => '↓',
-    LogicalKeyboardKey.arrowLeft => '←',
-    LogicalKeyboardKey.arrowRight => '→',
-    LogicalKeyboardKey.space => 'Space',
-    LogicalKeyboardKey.escape => 'Esc',
-    _ => k.keyLabel.length == 1 ? k.keyLabel.toUpperCase() : k.keyLabel,
-  };
+  static String? _canonicalKey(LogicalKeyboardKey k) =>
+      AppShortcutManager.shortcutKeyFromLogicalKey(k)?.logicalKey;
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
     if (e is! KeyDownEvent) return KeyEventResult.handled;
     final k = e.logicalKey;
     if (_modifiers.contains(k)) return KeyEventResult.handled;
     final hw = HardwareKeyboard.instance;
-    final hasMod = hw.isControlPressed || hw.isShiftPressed || hw.isAltPressed;
+    final hasMod =
+        hw.isControlPressed ||
+        hw.isShiftPressed ||
+        hw.isAltPressed ||
+        hw.isMetaPressed;
     if (!hasMod && k == LogicalKeyboardKey.escape) {
       widget.onCancel();
     } else if (!hasMod && k == LogicalKeyboardKey.backspace) {
       widget.onClear();
     } else {
+      final key = _canonicalKey(k);
+      if (key == null) return KeyEventResult.handled;
       widget.onKeys([
         if (hw.isControlPressed) 'Ctrl',
         if (hw.isShiftPressed) 'Shift',
         if (hw.isAltPressed) 'Alt',
-        _label(k),
+        if (hw.isMetaPressed) 'Meta',
+        key.length == 1 ? key.toUpperCase() : key,
       ]);
     }
     return KeyEventResult.handled;

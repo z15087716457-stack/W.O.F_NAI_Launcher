@@ -631,7 +631,6 @@ class _ApplySplit extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ui;
     final scope = ToolsEditorScope.of(context);
-    final d = scope.data;
     final a = scope.actions;
     final l = context.l10n;
     final open = scope.controller.popoverTag == #apply;
@@ -674,8 +673,7 @@ class _ApplySplit extends StatelessWidget {
                   ),
                   alignRight: true,
                 ),
-                (_) =>
-                    _ApplyMenu(cost: d.applyCost, insufficient: d.insufficient),
+                (_) => const _ApplyMenu(),
                 tag: #apply,
               );
             },
@@ -690,16 +688,18 @@ class _ApplySplit extends StatelessWidget {
 }
 
 class _ApplyMenu extends StatelessWidget {
-  const _ApplyMenu({required this.cost, required this.insufficient});
-  final int? cost;
-  final bool insufficient;
+  const _ApplyMenu();
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     final scope = ToolsEditorScope.of(context);
+    final d = scope.data;
     final a = scope.actions;
     final l = context.l10n;
+    final blocked = d.inpainting && !d.inpaint.canApplyAndGenerate;
+    final liveCost = d.applyCost;
+    final liveInsufficient = d.insufficient;
     Widget row({
       required Key key,
       required String glyph,
@@ -707,6 +707,8 @@ class _ApplyMenu extends StatelessWidget {
       required String sub,
       required Widget trailing,
       required VoidCallback onTap,
+      bool muted = false,
+      Color? subColor,
     }) => UiPressable(
       key: key,
       onTap: () {
@@ -722,7 +724,7 @@ class _ApplyMenu extends StatelessWidget {
         child: Row(
           spacing: 10,
           children: [
-            UiGlyph(glyph, size: 15, color: c.ink),
+            UiGlyph(glyph, size: 15, color: muted ? c.faint : c.ink),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -732,10 +734,10 @@ class _ApplyMenu extends StatelessWidget {
                     style: UiText.sans(
                       12,
                       weight: FontWeight.w600,
-                      color: c.ink,
+                      color: muted ? c.muted : c.ink,
                     ),
                   ),
-                  Text(sub, style: UiText.sans(11, color: c.muted)),
+                  Text(sub, style: UiText.sans(11, color: subColor ?? c.muted)),
                 ],
               ),
             ),
@@ -764,12 +766,22 @@ class _ApplyMenu extends StatelessWidget {
             key: const Key('tools-apply-generate'),
             glyph: ToolsGlyphs.sparkle,
             title: l.tools_applyGenerate,
-            sub: l.tools_applyGenerateSub,
-            trailing: ToolsPrice(
-              cost: cost,
-              size: 12,
-              color: insufficient ? c.error : c.ink,
-            ),
+            sub: !blocked
+                ? l.tools_applyGenerateSub
+                : d.inpaint.costInvalid
+                ? l.generation_requestCostInvalid
+                : d.inpaint.focusInteriorEmpty
+                ? l.tools_focusTooSmall
+                : l.tools_paintMaskFirst,
+            muted: blocked,
+            subColor: blocked ? c.error : null,
+            trailing: blocked
+                ? UiGlyph(ToolsGlyphs.info, size: 15, color: c.error)
+                : ToolsPrice(
+                    cost: liveCost,
+                    size: 12,
+                    color: liveInsufficient ? c.error : c.ink,
+                  ),
             onTap: a.onApplyAndGenerate,
           ),
         ],

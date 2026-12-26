@@ -71,7 +71,7 @@ void main() {
   });
   for (final mode in GalleryViewMode.values) {
     test(
-      '$mode: inline and full width groups, dates, scroll window and hit test',
+      '$mode: downward drawers, Scheme A alignment, dates, scroll window and hit test',
       () {
         for (final width in [330.0, 685.0, 1130.0, 1940.0]) {
           for (final dates in [GalleryGroupMode.month, GalleryGroupMode.none]) {
@@ -89,9 +89,16 @@ void main() {
               open: {'a', 'b', 'c'},
             );
             final layout = view.layout;
-            expect(view.frames['a']!.inline, width >= 685);
-            expect(view.frames['b']!.inline, isFalse);
-            expect(view.frames['c']!.inline, isFalse);
+            // 所有图组统一纯向下展开：未撑满单行走紧凑居中抽屉，撑满或多行自动通栏
+            if (width <= 330) {
+              expect(view.frames['a']!.compact, isFalse);
+            } else if (width >= 1130) {
+              expect(view.frames['a']!.compact, isTrue);
+            }
+            if (width <= 1130) {
+              expect(view.frames['b']!.compact, isFalse);
+            }
+            expect(view.frames['c']!.compact, isFalse);
             expect(view.entries.first.path, entries[45].path);
             expect(view.entries.first.modifiedAt, entries.first.modifiedAt);
             expect(
@@ -117,20 +124,102 @@ void main() {
                 );
               }
             }
-            for (final f in view.frames.values.where((f) => !f.inline)) {
-              final bar = Rect.fromLTWH(
+            for (final f in view.frames.values) {
+              expect(f.bounds.left, greaterThanOrEqualTo(15.999));
+              expect(f.bounds.right, lessThanOrEqualTo(width - 55.999));
+              expect(f.anchorRelX, inInclusiveRange(0.0, f.bounds.width));
+              final junction = Rect.fromLTWH(
                 f.bounds.left,
                 f.bounds.top,
                 f.bounds.width,
-                stackHeaderHeight,
+                stackJunctionHeight,
               );
-              expect(layout.tiles.any(bar.overlaps), isFalse);
+              expect(layout.tiles.any(junction.overlaps), isFalse);
             }
           }
         }
       },
     );
   }
+
+  test(
+    'Scheme A aligns compact single-row drawers under left, center and right covers',
+    () {
+      // 满行共 9 个槽位（左右各 1 个 2 张堆叠、中间 1 个 3 张堆叠、穿插 6 张单图），确保 R 紧贴行尾右缘
+      final rowEntries = List.generate(
+        13,
+        (i) => GalleryTimelineEntry(
+          path: 'row-$i.png',
+          modifiedAt: DateTime(2026, 12, 25, 12).subtract(Duration(minutes: i)),
+          width: 832,
+          height: 1216,
+        ),
+      );
+      final rowBook = GalleryStackBook([
+        for (final i in [0, 1]) {'file_path': rowEntries[i].path, 'stack': 'L'},
+        for (final i in [5, 6, 7])
+          {'file_path': rowEntries[i].path, 'stack': 'C'},
+        for (final i in [11, 12])
+          {'file_path': rowEntries[i].path, 'stack': 'R'},
+      ]);
+      final rowGroups = rowBook.project(rowEntries);
+      final state = LocalGalleryState(
+        timeline: GalleryTimeline(rowEntries, datasetId: 99),
+        viewMode: GalleryViewMode.justified,
+        groupMode: GalleryGroupMode.none,
+        columnWidth: 180,
+      );
+      const width = 1200.0; // content area [16, 1144], contentWidth = 1128
+
+      final leftView = GalleryStackLayout.build(
+        state: state,
+        width: width,
+        book: rowBook,
+        groups: rowGroups,
+        open: {'L'},
+      );
+      final leftFrame = leftView.frames['L']!;
+      expect(leftFrame.compact, isTrue);
+      expect(leftFrame.bounds.left, closeTo(16.0, 0.01));
+      expect(
+        leftFrame.bounds.left + leftFrame.anchorRelX,
+        closeTo(leftView.layout.tiles[leftFrame.coverIndex].center.dx, 0.5),
+      );
+
+      final centerView = GalleryStackLayout.build(
+        state: state,
+        width: width,
+        book: rowBook,
+        groups: rowGroups,
+        open: {'C'},
+      );
+      final centerFrame = centerView.frames['C']!;
+      final centerCover = centerView.layout.tiles[centerFrame.coverIndex];
+      expect(centerFrame.compact, isTrue);
+      expect(centerFrame.bounds.center.dx, closeTo(centerCover.center.dx, 1.0));
+      expect(
+        centerFrame.anchorRelX,
+        closeTo(centerFrame.bounds.width / 2, 1.0),
+      );
+
+      final rightView = GalleryStackLayout.build(
+        state: state,
+        width: width,
+        book: rowBook,
+        groups: rowGroups,
+        open: {'R'},
+      );
+      final rightFrame = rightView.frames['R']!;
+      final rightCover = rightView.layout.tiles[rightFrame.coverIndex];
+      expect(rightCover.right, closeTo(width - 56.0, 1.0));
+      expect(rightFrame.compact, isTrue);
+      expect(rightFrame.bounds.right, closeTo(width - 56.0, 0.01));
+      expect(
+        rightFrame.bounds.left + rightFrame.anchorRelX,
+        closeTo(rightCover.center.dx, 0.5),
+      );
+    },
+  );
 
   test('filtered stacks never select or show the hidden cover', () {
     final matches = entries.take(4).toList();
@@ -215,34 +304,23 @@ void main() {
     expect(view.layout.indexAt(view.layout.tiles.last.center), 50000);
   });
 
-  test(
-    'GalleryStacks enforces a single full-width drawer while keeping inline stacks open',
-    () {
-      final stacks = GalleryStacks(initial: book);
-      stacks.setPanelPredicate((id) => id == 'b' || id == 'c');
+  test('GalleryStacks strictly allows only one open stack at a time', () {
+    final stacks = GalleryStacks(initial: book);
 
-      stacks.toggle('a');
-      expect(stacks.open, {'a'});
+    stacks.toggle('a');
+    expect(stacks.open, {'a'});
 
-      stacks.toggle('b');
-      expect(stacks.open, {'a', 'b'});
+    // 任意新图组展开都会互斥收起前一个图组（不再区分大小图组）
+    stacks.toggle('b');
+    expect(stacks.open, {'b'});
 
-      // 打开第二个大抽屉 c 自动收起大抽屉 b，但保留已展开的行内小图组 a
-      stacks.toggle('c');
-      expect(stacks.open, {'a', 'c'});
+    stacks.toggle('c');
+    expect(stacks.open, {'c'});
 
-      // 再次点击 c 收起大抽屉，行内小图组 a 仍保持展开
-      stacks.toggle('c');
-      expect(stacks.open, {'a'});
-
-      // 窄屏下全部转为抽屉时，enforceSinglePanel 只保留最近打开的一个
-      stacks.toggle('b');
-      expect(stacks.open, {'a', 'b'});
-      stacks.setPanelPredicate((_) => true);
-      expect(stacks.enforceSinglePanel(notify: false), isTrue);
-      expect(stacks.open, {'b'});
-    },
-  );
+    // 再次点击同一图组收起
+    stacks.toggle('c');
+    expect(stacks.open, isEmpty);
+  });
 
   test(
     'cached GalleryStackBase supports animated drawerHeights clipping and lower row shift',

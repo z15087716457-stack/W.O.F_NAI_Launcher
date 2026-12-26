@@ -262,6 +262,14 @@ enum ViewerAction {
   save,
 }
 
+/// Shared by the main gallery and detached resource windows.
+const readOnlyGalleryActions = {
+  ViewerAction.copyImage,
+  ViewerAction.copyPath,
+  ViewerAction.copyAllPrompts,
+  ViewerAction.showInFolder,
+};
+
 /// 快捷键命令。接线方把设置里的快捷键（`ShortcutIds` 的大图项）换成 [SingleActivator] 给 [ViewerViewData.keys]，
 /// 没给的用 [ViewerKeys.defaults]；快捷键表按这里显示。
 enum ViewerCommand {

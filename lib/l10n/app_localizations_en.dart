@@ -4934,7 +4934,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String set_importInstallationPreview(int accounts, int prefs) {
-    return 'Found $accounts accounts and $prefs preferences. Existing accounts are skipped. The settings below will be applied. Keep the listed folders available for your assets.';
+    return 'Found $accounts accounts and $prefs preferences. Existing accounts are skipped. The settings below will be applied. Keep the listed folders available for your assets. Undoing the import keeps the added accounts.';
   }
 
   @override
@@ -7253,7 +7253,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localGallery_trashHint =>
-      'Files in the trash are still on disk and will be removed permanently on the next launch. Restored files return to the gallery immediately.';
+      'Trashed images in active gallery folders are permanently deleted at next launch. Restore any you want to keep.';
 
   @override
   String get localGallery_trashRestore => 'Restore';
@@ -8018,6 +8018,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vibe_import_importFailed => 'Import failed';
+
+  @override
+  String get gen_referenceCorrupt =>
+      'The reference archive was damaged. A copy of the original was kept.';
+
+  @override
+  String get gen_referenceOverflow =>
+      'The reference limit was reached. Your current edits take priority. A full backup was saved.';
+
+  @override
+  String get gen_referenceStorageError =>
+      'Cannot read or save references. Keep this window open and check storage space and permissions.';
 
   @override
   String get vibe_saveToLibrary_title => 'Save to Library';
@@ -18872,6 +18884,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Box the part to refine; the model only sees the box and a margin, so small faces and hands come out sharper';
 
   @override
+  String get tools_focusTooSmall => 'Enlarge or clear the focus area';
+
+  @override
+  String get tools_paintMaskFirst => 'Paint a mask before generating';
+
+  @override
+  String get gen_archiveIncomplete =>
+      'Some images are missing or damaged. Valid images were kept. The request was not repeated.';
+
+  @override
+  String get gen_archiveUnreadable =>
+      'The image archive could not be read. The request was not repeated.';
+
+  @override
   String get tools_clearFocus => 'Clear focus';
 
   @override
@@ -21044,6 +21070,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String set_gnTimes(Object n) {
     return '$n×';
   }
+
+  @override
+  String get set_gnEstimatedDrops => 'Estimated balance drops';
+
+  @override
+  String set_gnEstimatedDropsDetail(int count, int peak) {
+    return '$count recorded, largest drop $peak';
+  }
+
+  @override
+  String set_gnEstimatedDropsMergedDetail(int count, int merged, int peak) {
+    return '$count recorded, $merged combined, largest drop $peak';
+  }
+
+  @override
+  String set_gnAnlasEstimatedSub(int count) {
+    return '≈ $count balance changes';
+  }
+
+  @override
+  String set_importRefsPreview(int count) {
+    return '$count recoverable';
+  }
+
+  @override
+  String set_importRefsLinked(int count) {
+    return '$count linked';
+  }
+
+  @override
+  String set_importRefsAlreadyLinked(int count) {
+    return '$count already linked';
+  }
+
+  @override
+  String set_importRefsMissing(int count) {
+    return '$count need relocation';
+  }
+
+  @override
+  String set_importRefsSkipped(int count) {
+    return '$count skipped';
+  }
+
+  @override
+  String get set_importRefsDuplicate => 'Duplicates';
+
+  @override
+  String get set_importRefsUnmanaged => 'Unmanaged files';
+
+  @override
+  String get set_importRefsOutside => 'Outside known folders';
+
+  @override
+  String get set_importRefsBroken => 'Broken links';
+
+  @override
+  String get set_importRefsAbsent => 'Missing files';
 
   @override
   String get set_gnMaxSingle => 'Largest single request';

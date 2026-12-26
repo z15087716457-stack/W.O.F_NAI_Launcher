@@ -112,6 +112,39 @@ void main() {
       },
     );
 
+    test(
+      'sanitizeForShare should normalize non-png formats even with a .png file name',
+      () async {
+        final result = await ImageShareSanitizer.sanitizeForShare(
+          _buildJpegBytes(),
+          fileName: 'generated.png',
+        );
+
+        expect(result.fileName, equals('generated.png'));
+        expect(result.mimeType, equals('image/png'));
+        expect(result.bytes.take(8).toList(), equals(_pngSignature));
+      },
+    );
+
+    test(
+      'prepareForCopyOrDrag preserves png bytes for non-image extensions when stripping is disabled',
+      () async {
+        final original = _buildPngWithTextChunks({
+          'Comment': '{"prompt":"vibe-keep"}',
+        });
+
+        final result = await ImageShareSanitizer.prepareForCopyOrDrag(
+          original,
+          fileName: 'entry.naiv4vibe',
+          stripMetadata: false,
+        );
+
+        expect(result.fileName, equals('entry.png'));
+        expect(result.mimeType, equals('image/png'));
+        expect(result.bytes, orderedEquals(original));
+      },
+    );
+
     test('sanitizeForShare rejects a png without a png signature', () async {
       await expectLater(
         ImageShareSanitizer.sanitizeForShare(
@@ -159,6 +192,60 @@ void main() {
   });
 
   group('ShareImageTransferCache', () {
+    test(
+      'synchronous preparation failure can retry and never owns an original',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('share_original_');
+        addTearDown(() => dir.delete(recursive: true));
+        final bytes = _buildPngBytes(width: 4, height: 4);
+        final file = await File('${dir.path}/original.png').writeAsBytes(bytes);
+        var attempts = 0;
+        final cache = ShareImageTransferCache(
+          sourceFilePath: file.path,
+          imageBytes: bytes,
+          fileName: 'original.png',
+          prepareImage: (data, {required fileName, required stripMetadata}) {
+            if (++attempts == 1) throw const FormatException('failed');
+            return ImageShareSanitizer.sanitizeForShare(
+              data,
+              fileName: fileName,
+            );
+          },
+          writeTempFile: (_) async => file,
+        );
+        await expectLater(
+          cache.prepareFile(stripMetadata: true),
+          throwsFormatException,
+        );
+        await expectLater(
+          cache.prepareFile(stripMetadata: true),
+          throwsStateError,
+        );
+        expect(attempts, 2);
+        expect(cache.ownsTemporaryFile(file), isFalse);
+        await cache.dispose();
+        expect(await file.readAsBytes(), orderedEquals(bytes));
+      },
+    );
+
+    test(
+      'cancelling a second drag preserves the previous successful drop grace',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('share_overlap_');
+        addTearDown(() => dir.delete(recursive: true));
+        final file = await File('${dir.path}/temp.png').writeAsString('bytes');
+        final registry = ShareTempFileLeaseRegistry();
+        final first = registry.acquire(file, deleteOnRelease: true);
+        first.release();
+        final second = registry.acquire(file, deleteOnRelease: true);
+        second.release(immediately: true);
+        expect(registry.hasPendingGraceTimer(file.path), isTrue);
+        expect(await file.readAsString(), 'bytes');
+        await registry.flushCompletedForTest();
+        expect(await file.exists(), isFalse);
+      },
+    );
+
     test('default preparation should sanitize stripped copies', () async {
       final original = _buildPngWithTextChunks({
         'Comment': '{"prompt":"test prompt"}',
@@ -265,25 +352,260 @@ void main() {
       },
     );
 
-    test('warmUp consumes errors but keeps the failed future cached', () async {
-      final cache = ShareImageTransferCache(
-        imageBytes: Uint8List.fromList(const [1, 2, 3]),
-        fileName: 'broken.png',
-        prepareImage:
-            (bytes, {required fileName, required stripMetadata}) async {
-              throw const ImageSanitizeException('expected failure');
-            },
-      );
-      addTearDown(cache.dispose);
+    test(
+      'warmUp consumes errors and removes failed futures so retries succeed',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'share_image_transfer_cache_retry_',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
 
-      cache.warmUp(stripMetadata: true);
-      await Future<void>.delayed(Duration.zero);
+        var prepareAttempts = 0;
+        var writeAttempts = 0;
+        final cache = ShareImageTransferCache(
+          imageBytes: _buildPngBytes(width: 4, height: 4),
+          fileName: 'flaky.png',
+          prepareImage:
+              (bytes, {required fileName, required stripMetadata}) async {
+                prepareAttempts++;
+                if (prepareAttempts == 1) {
+                  throw const ImageSanitizeException('transient prepare error');
+                }
+                return SanitizedShareImage(
+                  bytes: bytes,
+                  fileName: fileName,
+                  mimeType: 'image/png',
+                );
+              },
+          writeTempFile: (image) async {
+            writeAttempts++;
+            if (writeAttempts == 1) {
+              throw const FileSystemException('transient disk full');
+            }
+            final file = File('${tempDir.path}/retried_$writeAttempts.png');
+            await file.writeAsBytes(image.bytes);
+            return file;
+          },
+        );
+        addTearDown(cache.dispose);
 
-      await expectLater(
-        cache.prepareFile(stripMetadata: true),
-        throwsA(isA<ImageSanitizeException>()),
-      );
-    });
+        cache.warmUp(stripMetadata: true);
+        await Future<void>.delayed(Duration.zero);
+
+        await expectLater(
+          cache.prepareFile(stripMetadata: true),
+          throwsA(isA<FileSystemException>()),
+        );
+        final recovered = await cache.prepareFile(stripMetadata: true);
+
+        expect(prepareAttempts, equals(2));
+        expect(writeAttempts, equals(2));
+        expect(await recovered.exists(), isTrue);
+      },
+    );
+
+    test(
+      'prepareFile rebuilds temp file when cached file is externally deleted',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'share_image_transfer_cache_external_delete_',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+
+        var writeCount = 0;
+        final cache = ShareImageTransferCache(
+          imageBytes: _buildPngBytes(width: 4, height: 4),
+          fileName: 'rebuild.png',
+          writeTempFile: (image) async {
+            writeCount++;
+            final file = File('${tempDir.path}/copy_$writeCount.png');
+            await file.writeAsBytes(image.bytes);
+            return file;
+          },
+        );
+        addTearDown(cache.dispose);
+
+        final first = await cache.prepareFile(stripMetadata: true);
+        expect(await first.exists(), isTrue);
+        await first.delete();
+        expect(await first.exists(), isFalse);
+
+        final rebuilt = await cache.prepareFile(stripMetadata: true);
+        expect(writeCount, equals(2));
+        expect(await rebuilt.exists(), isTrue);
+        expect(rebuilt.path, isNot(equals(first.path)));
+      },
+    );
+
+    test(
+      'dispose deletes in-flight temp file on completion and never touches original',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'share_image_transfer_cache_inflight_dispose_',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+
+        final original = File('${tempDir.path}/user_original.png')
+          ..writeAsBytesSync(_buildPngBytes(width: 4, height: 4));
+
+        final sourceCache = ShareImageTransferCache(
+          imageBytes: original.readAsBytesSync(),
+          fileName: 'user_original.png',
+          sourceFilePath: original.path,
+        );
+        final reused = await sourceCache.prepareFile(stripMetadata: false);
+        expect(reused.path, equals(original.path));
+        await sourceCache.dispose();
+        expect(await original.exists(), isTrue);
+
+        final gate = Completer<void>();
+        final written = Completer<File>();
+        final unsaved = ShareImageTransferCache(
+          imageBytes: _buildPngWithTextChunks({
+            'Comment': '{"prompt":"unsaved-secret"}',
+          }),
+          fileName: 'unsaved.png',
+          writeTempFile: (image) async {
+            await gate.future;
+            final file = File('${tempDir.path}/unsaved_copy.png');
+            await file.writeAsBytes(image.bytes);
+            written.complete(file);
+            return file;
+          },
+        );
+
+        unsaved.warmUp(stripMetadata: false);
+        // Join the exact write started by hover instead of guessing when disk
+        // deletion completes on Windows.
+        final pending = expectLater(
+          unsaved.prepareFile(stripMetadata: false),
+          throwsStateError,
+        );
+        await Future<void>.delayed(Duration.zero);
+        await unsaved.dispose();
+        gate.complete();
+        final lateFile = await written.future;
+        await pending;
+
+        expect(await lateFile.exists(), isFalse);
+      },
+    );
+
+    test(
+      'dispose defers deleting temp file while drag lease is active and deletes after release',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'share_image_transfer_cache_lease_',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+
+        final registry = ShareTempFileLeaseRegistry(
+          completedGracePeriod: const Duration(milliseconds: 20),
+        );
+        final cache = ShareImageTransferCache(
+          imageBytes: _buildPngBytes(width: 4, height: 4),
+          fileName: 'leased.png',
+          leaseRegistry: registry,
+          writeTempFile: (image) async {
+            final file = File('${tempDir.path}/leased_temp.png');
+            await file.writeAsBytes(image.bytes);
+            return file;
+          },
+        );
+
+        final tempFile = await cache.prepareFile(stripMetadata: true);
+        final lease = registry.acquire(tempFile, deleteOnRelease: false);
+
+        await cache.dispose();
+        expect(await tempFile.exists(), isTrue);
+
+        lease.release(immediately: false);
+        expect(await tempFile.exists(), isTrue);
+
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+        expect(await tempFile.exists(), isFalse);
+      },
+    );
+
+    test(
+      'prepareFileWithLease atomically holds temp file against concurrent dispose and never leases original',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'share_image_transfer_cache_atomic_lease_',
+        );
+        addTearDown(() async {
+          if (await tempDir.exists()) {
+            await tempDir.delete(recursive: true);
+          }
+        });
+
+        final sourceFile = File('${tempDir.path}/source.png')
+          ..writeAsBytesSync(_buildPngBytes(width: 4, height: 4));
+        final registry = ShareTempFileLeaseRegistry(
+          completedGracePeriod: const Duration(milliseconds: 20),
+        );
+
+        // 1) stripMetadata=false reuses original with null lease
+        final rawCache = ShareImageTransferCache(
+          imageBytes: sourceFile.readAsBytesSync(),
+          fileName: 'source.png',
+          sourceFilePath: sourceFile.path,
+          leaseRegistry: registry,
+        );
+        final rawResult = await rawCache.prepareFileWithLease(
+          stripMetadata: false,
+        );
+        expect(rawResult.file.path, equals(sourceFile.path));
+        expect(rawResult.lease, isNull);
+        expect(registry.isHeld(sourceFile.path), isFalse);
+        await rawCache.dispose();
+        expect(await sourceFile.exists(), isTrue);
+
+        // 2) stripMetadata=true acquires lease synchronously before caller resumes,
+        // so a dispose() scheduled right after writeTempFile cannot delete it early
+        late final ShareImageTransferCache cache;
+        cache = ShareImageTransferCache(
+          imageBytes: _buildPngBytes(width: 4, height: 4),
+          fileName: 'atomic.png',
+          leaseRegistry: registry,
+          writeTempFile: (image) async {
+            final file = File('${tempDir.path}/atomic_temp.png');
+            await file.writeAsBytes(image.bytes);
+            // Schedule dispose in the immediate microtask after write returns.
+            scheduleMicrotask(() => unawaited(cache.dispose()));
+            return file;
+          },
+        );
+
+        final prepared = await cache.prepareFileWithLease(stripMetadata: true);
+        expect(prepared.lease, isNotNull);
+        // Let the scheduled dispose() run and verify the leased file survives.
+        await Future<void>.delayed(Duration.zero);
+        expect(cache.isDisposed, isTrue);
+        expect(await prepared.file.exists(), isTrue);
+        expect(registry.isHeld(prepared.file.path), isTrue);
+
+        // Cancelling the drag releases immediately and deletes the deferred file.
+        await prepared.lease!.release(immediately: true);
+        expect(await prepared.file.exists(), isFalse);
+      },
+    );
   });
 
   group('ShareImagePreparationService', () {

@@ -268,7 +268,15 @@ class ToolsOptionsBar extends StatelessWidget {
         onChanged: (v) => a.onFocusContext(v.round()),
       ),
       const ToolsVDiv(),
-      _hint(context, l.tools_hintFocus),
+      if (d.inpaint.focusInteriorEmpty)
+        Text(
+          l.tools_focusTooSmall,
+          key: const Key('tools-focus-empty-warning'),
+          maxLines: 1,
+          style: UiText.sans(12, color: context.ui.error),
+        )
+      else
+        _hint(context, l.tools_hintFocus),
       const Spacer(),
       ToolsButton(
         key: const Key('tools-focus-clear'),
@@ -322,10 +330,26 @@ class ToolsOptionsBar extends StatelessWidget {
       const ToolsVDiv(),
       _hint(context, l.tools_hintExpand(e.step)),
       const Spacer(),
-      Text(
-        '${ToolsFormat.tight(d.width, d.height)} → ${ToolsFormat.tight(d.outWidth, d.outHeight)}',
-        key: const Key('tools-expand-out'),
-        style: UiText.mono(12, color: c.muted),
+      Builder(
+        builder: (context) {
+          final reqW = d.inpaint.requestWidth;
+          final reqH = d.inpaint.requestHeight;
+          final resized =
+              reqW != null &&
+              reqH != null &&
+              (reqW != d.outWidth || reqH != d.outHeight);
+          final pct = resized && d.outWidth > 0
+              ? ((reqW / d.outWidth) * 100).round()
+              : null;
+          final label = resized
+              ? '${ToolsFormat.tight(d.width, d.height)} → ${ToolsFormat.tight(d.outWidth, d.outHeight)} → ${ToolsFormat.tight(reqW, reqH)} ($pct%)'
+              : '${ToolsFormat.tight(d.width, d.height)} → ${ToolsFormat.tight(d.outWidth, d.outHeight)}';
+          return Text(
+            label,
+            key: const Key('tools-expand-out'),
+            style: UiText.mono(12, color: resized ? c.accent : c.muted),
+          );
+        },
       ),
       ToolsButton(
         key: const Key('tools-expand-reset'),

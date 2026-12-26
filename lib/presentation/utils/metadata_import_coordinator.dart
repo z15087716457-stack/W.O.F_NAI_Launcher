@@ -99,6 +99,32 @@ class MetadataImportCoordinator {
       target: _buildTarget(read),
     );
 
+    if (importGenerationParams) {
+      final targetModel =
+          MetadataImportApplier.resolveImportableModel(metadata) ??
+          currentModel;
+      notifier.updateModelMode(
+        MetadataImportApplier.recordedFurryMode(metadata),
+      );
+      notifier.updateTransparentBackground(
+        MetadataImportApplier.recordedTransparentBackground(metadata),
+      );
+      notifier.updateUpscaledEnhance(
+        MetadataImportApplier.recordedUpscaledEnhance(metadata),
+      );
+      notifier.updateEnhanceWorkflow(false);
+      notifier.updateDecrisp(false);
+      if (metadata.smea == null) notifier.updateSmea(false);
+      if (metadata.smeaDyn == null) notifier.updateSmeaDyn(false);
+      if (metadata.varietyPlus == null) notifier.updateVarietyPlus(false);
+      if (metadata.cfgRescale == null) notifier.updateCfgRescale(0.0);
+      if (metadata.noiseSchedule == null) {
+        notifier.updateNoiseSchedule(
+          MetadataImportApplier.defaultNoiseScheduleForModel(targetModel),
+        );
+      }
+    }
+
     // A missing preset field means no automatic preset on import. Keep the
     // effective text exactly as recorded, even if it resembles official tags.
     if (selection.importPrompt) {
@@ -145,6 +171,7 @@ class MetadataImportCoordinator {
       if (selection.characterMode == OfficialCharacterImportMode.replace) {
         characterNotifier.replaceAll(importedCharacters);
         _applyImportedCharacterCoordinates(
+          read,
           characterNotifier,
           metadata,
           importedCharacters,
@@ -291,10 +318,11 @@ class MetadataImportCoordinator {
     final notifier = read(characterPromptNotifierProvider.notifier);
     final characters = _buildCharacterPrompts(metadata);
     notifier.replaceAll(characters);
-    _applyImportedCharacterCoordinates(notifier, metadata, characters);
+    _applyImportedCharacterCoordinates(read, notifier, metadata, characters);
   }
 
   static void _applyImportedCharacterCoordinates(
+    ProviderReader read,
     CharacterPromptNotifier notifier,
     NaiImageMetadata metadata,
     List<char.CharacterPrompt> characters,
@@ -304,6 +332,7 @@ class MetadataImportCoordinator {
     );
     final useCoords = metadata.characterUseCoords ?? hasImportedCenters;
     notifier.setGlobalAiChoice(!useCoords);
+    read(generationParamsNotifierProvider.notifier).updateUseCoords(useCoords);
   }
 
   static char.CharacterGender _inferGenderFromPrompt(String prompt) {

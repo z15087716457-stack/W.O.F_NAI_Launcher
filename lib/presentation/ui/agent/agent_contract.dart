@@ -408,6 +408,7 @@ class AgentPromptSet {
     this.importedIndex,
     this.canUndoImport = false,
     this.busyIndex,
+    this.draftBusy = false,
     this.aspect,
   });
   final String setId, kind, kindIcon, title, unit;
@@ -418,7 +419,7 @@ class AgentPromptSet {
   final List<int> changedItems;
   final Map<int, List<AgentImage>> images;
   final int? unitAnlas, importedIndex, busyIndex;
-  final bool canUndoImport;
+  final bool canUndoImport, draftBusy;
   final double? aspect;
 }
 

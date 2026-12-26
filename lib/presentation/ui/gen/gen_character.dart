@@ -124,6 +124,27 @@ class GenCharacterModule extends StatelessWidget {
               ),
             ],
           ),
+          if (chars.overLimitCount > 0)
+            Container(
+              key: const Key('gen-characters-over-limit-warn'),
+              padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
+              decoration: BoxDecoration(
+                color: c.warn.withValues(alpha: .1),
+                border: Border(top: BorderSide(color: c.line)),
+              ),
+              child: Row(
+                spacing: 6,
+                children: [
+                  UiGlyph(UiGlyphs.alert, size: 13, color: c.warn),
+                  Expanded(
+                    child: Text(
+                      '${l.gen_charactersFull(chars.max)} (+${chars.overLimitCount})',
+                      style: UiText.sans(11.5, color: c.warn, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (chars.list.isEmpty)
             Container(
               key: const Key('gen-characters-empty'),

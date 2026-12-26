@@ -62,18 +62,74 @@ class InpaintFocusRegion {
     return (width: align(width), height: align(height));
   }
 
-  /// Clips coverage to the focus interior. An empty interior mask means repaint
-  /// the whole interior, exactly as the website's Save operation does.
-  void applyToBinaryMask(Uint8List mask, int sourceWidth, int sourceHeight) {
-    final inner = rect.deflate(context.toDouble());
-    if (inner.isEmpty) {
-      mask.fillRange(0, mask.length, 0);
-      return;
-    }
+  /// Clips a deflated focus interior to source pixel bounds, matching
+  /// [applyToBinaryMask]. Returns null when no repaintable pixels remain.
+  static Rect? clipInteriorRect(
+    Rect? inner,
+    int sourceWidth,
+    int sourceHeight,
+  ) {
+    if (inner == null || inner.isEmpty) return null;
     final left = inner.left.ceil().clamp(0, sourceWidth);
     final right = inner.right.ceil().clamp(left, sourceWidth);
     final top = inner.top.ceil().clamp(0, sourceHeight);
     final bottom = inner.bottom.ceil().clamp(top, sourceHeight);
+    if (left >= right || top >= bottom) return null;
+    return Rect.fromLTRB(
+      left.toDouble(),
+      top.toDouble(),
+      right.toDouble(),
+      bottom.toDouble(),
+    );
+  }
+
+  Rect? clipInterior(int sourceWidth, int sourceHeight) => clipInteriorRect(
+    rect.deflate(context.toDouble()),
+    sourceWidth,
+    sourceHeight,
+  );
+
+  bool isInteriorEmpty(int sourceWidth, int sourceHeight) =>
+      clipInterior(sourceWidth, sourceHeight) == null;
+
+  /// Maps this region from a working canvas into a resized target canvas,
+  /// aligned to the 8-pixel mask grid. Returns `this` when dimensions match.
+  InpaintFocusRegion scaledTo({
+    required int fromWidth,
+    required int fromHeight,
+    required int toWidth,
+    required int toHeight,
+  }) {
+    if (fromWidth <= 0 ||
+        fromHeight <= 0 ||
+        (fromWidth == toWidth && fromHeight == toHeight)) {
+      return this;
+    }
+    final scaleX = toWidth / fromWidth;
+    final scaleY = toHeight / fromHeight;
+    return InpaintFocusRegion.fromRect(
+      Rect.fromLTRB(
+        x * scaleX,
+        y * scaleY,
+        (x + width) * scaleX,
+        (y + height) * scaleY,
+      ),
+      context: (context * math.min(scaleX, scaleY)).round(),
+    ).clamped(toWidth, toHeight);
+  }
+
+  /// Clips coverage to the focus interior. An empty interior mask means repaint
+  /// the whole interior, exactly as the website's Save operation does.
+  void applyToBinaryMask(Uint8List mask, int sourceWidth, int sourceHeight) {
+    final clipped = clipInterior(sourceWidth, sourceHeight);
+    if (clipped == null) {
+      mask.fillRange(0, mask.length, 0);
+      return;
+    }
+    final left = clipped.left.toInt();
+    final right = clipped.right.toInt();
+    final top = clipped.top.toInt();
+    final bottom = clipped.bottom.toInt();
     mask.fillRange(0, top * sourceWidth, 0);
     mask.fillRange(bottom * sourceWidth, mask.length, 0);
     var hasCoverage = false;

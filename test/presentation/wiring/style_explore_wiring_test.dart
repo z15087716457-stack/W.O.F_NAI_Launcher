@@ -131,7 +131,11 @@ class _Pills extends PillWorkspaceStorage {
   @override
   PillDocument? tryLoadSync(String scope) => values[scope];
   @override
-  Future<void> persist(String scope, PillDocument document) async {
+  Future<void> persist(
+    String scope,
+    PillDocument document, {
+    int? expectedGeneration,
+  }) async {
     values[scope] = document;
   }
 }
@@ -156,11 +160,14 @@ class _Generation extends ImageGenerationNotifier {
 
 class _Params extends GenerationParamsNotifier {
   @override
-  ImageParams build() => const ImageParams(
-    prompt: 'draft',
-    negativePrompt: 'negative',
-    nSamples: 10,
-  );
+  ImageParams build() {
+    // The shared generation route also restores references on first mount.
+    return super.build().copyWith(
+      prompt: 'draft',
+      negativePrompt: 'negative',
+      nSamples: 10,
+    );
+  }
 
   @override
   void updatePromptImmediately(String prompt) {
@@ -408,6 +415,9 @@ void main() {
           overrides: [
             emptyTagExpansionOverride,
             localStorageServiceProvider.overrideWithValue(settings),
+            vibeLibraryStorageServiceProvider.overrideWithValue(
+              ImportStorage(),
+            ),
             pillWorkspaceStorageProvider.overrideWithValue(pills),
             styleExploreRunStorageProvider.overrideWithValue(storage),
             promptBlockLibraryNotifierProvider.overrideWith(() => library),
@@ -592,7 +602,6 @@ void main() {
           ),
         ),
         naiAgentNativeDragEnabledProvider.overrideWithValue(false),
-        vibeLibraryStorageServiceProvider.overrideWithValue(ImportStorage()),
         tipEpochProvider.overrideWith((ref) => Stream.value(0)),
       ],
     );
@@ -645,6 +654,13 @@ void main() {
 
     route.value = true;
     await tester.pumpAndSettle();
+    expect(
+      container
+          .read(generationParamsNotifierProvider.notifier)
+          .referenceStorageFailed
+          .value,
+      isFalse,
+    );
     expect(toggle, findsNothing);
     await tester.tap(find.byKey(const Key('gen-tool-menu')));
     await tester.pumpAndSettle();
@@ -1133,10 +1149,9 @@ void main() {
         ExploreGeneState.pinned,
       );
       await tester.pumpAndSettle();
-      expect(
-        storage.runs['first']!.parentSetById(parentSet.id)!.pinnedGenes,
-        ['artist:x'],
-      );
+      expect(storage.runs['first']!.parentSetById(parentSet.id)!.pinnedGenes, [
+        'artist:x',
+      ]);
       actions(tester).onAddCustomParent!(family.id, 'artist:z');
       await tester.pumpAndSettle();
       expect(
@@ -1149,10 +1164,9 @@ void main() {
         storage.runs['first']!.parentSetById(parentSet.id)!.parents,
         hasLength(2),
       );
-      actions(tester).onGenerateChildren(
-        family.id,
-        ExploreEvolutionMode.refine,
-      );
+      actions(
+        tester,
+      ).onGenerateChildren(family.id, ExploreEvolutionMode.refine);
       await tester.pumpAndSettle();
       expect(
         runner.calls.last,
@@ -1194,11 +1208,9 @@ void main() {
         runner.calls.last,
         'children:first:${family.id}:${parentSet.id}:1:explore',
       );
-      actions(tester).onPromoteToCurrentGen!(
-        family.id,
-        const [],
-        [gen1SecondParentId],
-      );
+      actions(tester).onPromoteToCurrentGen!(family.id, const [], [
+        gen1SecondParentId,
+      ]);
       await tester.pumpAndSettle();
       expect(
         storage.runs['first']!.parentSetById(gen2Id)!.parents,

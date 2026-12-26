@@ -434,6 +434,34 @@ extension ImageParamsExtension on ImageParams {
   List<PreciseReference> get enabledPreciseReferences =>
       preciseReferences.where((reference) => reference.enabled).toList();
 
+  List<CharacterPrompt> get effectiveCharactersForRequest {
+    final spec = modelSpec;
+    if (!spec.characterPrompts || spec.maxCharacters <= 0) {
+      return const [];
+    }
+    return characters.take(spec.maxCharacters).toList(growable: false);
+  }
+
+  int get overLimitCharacterCount {
+    final allowed = modelSpec.characterPrompts ? modelSpec.maxCharacters : 0;
+    return characters.length > allowed ? characters.length - allowed : 0;
+  }
+
+  bool get hasOverLimitCharacters => overLimitCharacterCount > 0;
+
+  bool get hasOverLimitPreciseStrength {
+    final spec = modelSpec;
+    if (!spec.characterReferences ||
+        (action == ImageGenerationAction.infill && !spec.charRefInpainting)) {
+      return false;
+    }
+    return enabledPreciseReferences.any(
+      (reference) =>
+          reference.isSupportedBy(spec) &&
+          reference.strength > spec.characterReferenceStrengthMax,
+    );
+  }
+
   List<PreciseReference> get effectivePreciseReferencesForRequest {
     final spec = modelSpec;
     if (!spec.characterReferences ||
@@ -443,6 +471,11 @@ extension ImageParamsExtension on ImageParams {
     return enabledPreciseReferences
         .where((reference) => reference.isSupportedBy(spec))
         .take(ModelSpec.maxPreciseReferences)
+        .map(
+          (reference) => reference.strength > spec.characterReferenceStrengthMax
+              ? reference.copyWith(strength: spec.characterReferenceStrengthMax)
+              : reference,
+        )
         .toList(growable: false);
   }
 

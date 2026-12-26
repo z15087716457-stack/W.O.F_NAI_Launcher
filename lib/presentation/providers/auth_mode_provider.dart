@@ -45,17 +45,33 @@ class AuthModeState {
 @riverpod
 class AuthModeNotifier extends _$AuthModeNotifier {
   static const String _kAutoLoginKey = 'auto_login';
+  bool _disposed = false;
+  int _autoLoginRevision = 0;
+  int _inFlightWrites = 0;
 
   @override
   AuthModeState build() {
+    _disposed = false;
+    _autoLoginRevision = 0;
+    _inFlightWrites = 0;
+    ref.onDispose(() => _disposed = true);
     _loadAutoLoginState();
     return const AuthModeState();
   }
 
   Future<void> _loadAutoLoginState() async {
-    final prefs = await SharedPreferences.getInstance();
-    final autoLogin = prefs.getBool(_kAutoLoginKey) ?? true;
-    state = state.copyWith(autoLogin: autoLogin);
+    if (_inFlightWrites > 0) return;
+    final revision = _autoLoginRevision;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_disposed || _inFlightWrites > 0 || revision != _autoLoginRevision) {
+        return;
+      }
+      final autoLogin = prefs.getBool(_kAutoLoginKey) ?? true;
+      state = state.copyWith(autoLogin: autoLogin);
+    } catch (_) {
+      // 偏好读取异常时保持当前内存值，等待用户显式修改或存储恢复
+    }
   }
 
   /// 切换登录模式
@@ -74,15 +90,29 @@ class AuthModeNotifier extends _$AuthModeNotifier {
   }
 
   Future<void> setAutoLogin(bool enabled) async {
+    final previous = state.autoLogin;
+    final revision = ++_autoLoginRevision;
+    _inFlightWrites++;
     state = state.copyWith(autoLogin: enabled);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kAutoLoginKey, enabled);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kAutoLoginKey, enabled);
+    } catch (_) {
+      if (!_disposed && revision == _autoLoginRevision) {
+        state = state.copyWith(autoLogin: previous);
+      }
+      rethrow;
+    } finally {
+      _inFlightWrites--;
+    }
   }
 
   /// 重置状态
   void reset() {
-    state = const AuthModeState();
-    _loadAutoLoginState();
+    state = AuthModeState(autoLogin: state.autoLogin);
+    if (_inFlightWrites == 0) {
+      _loadAutoLoginState();
+    }
   }
 }
 

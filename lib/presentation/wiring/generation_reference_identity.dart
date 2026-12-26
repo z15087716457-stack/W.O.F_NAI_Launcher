@@ -5,6 +5,10 @@ import '../../data/models/image/image_params.dart';
 import '../../data/models/vibe/vibe_reference.dart';
 import '../providers/image_generation_provider.dart';
 
+final generationLibraryOriginsProvider = StateProvider<Map<String, String>>(
+  (ref) => const {},
+);
+
 final generationReferenceIdentityProvider =
     Provider<GenerationReferenceIdentity>((ref) {
       final identity = GenerationReferenceIdentity();

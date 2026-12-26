@@ -40,6 +40,161 @@ class ImageSanitizeException implements Exception {
   String toString() => 'ImageSanitizeException: $message';
 }
 
+/// Tracks temporary share files that may still be read by an active OS drag
+/// session or drop target so cache disposal never deletes them prematurely.
+class ShareTempFileLeaseRegistry {
+  ShareTempFileLeaseRegistry({
+    this.completedGracePeriod = const Duration(seconds: 30),
+  });
+
+  static final ShareTempFileLeaseRegistry instance =
+      ShareTempFileLeaseRegistry();
+
+  Duration completedGracePeriod;
+
+  final Map<String, _TrackedTempFile> _entries = {};
+
+  ShareTempFileLease acquire(File file, {bool deleteOnRelease = false}) {
+    final key = _pathKey(file.path);
+    final entry = _entries.putIfAbsent(key, () => _TrackedTempFile(file));
+    entry.file = file;
+    entry.activeLeases++;
+    if (deleteOnRelease) {
+      entry.pendingDelete = true;
+    }
+    // A new drag must not cancel the previous recipient’s read window.
+    return ShareTempFileLease._(this, key);
+  }
+
+  /// Deletes [file] immediately if no active drag session or post-drop grace
+  /// window holds it; otherwise marks it for deletion once safe.
+  Future<void> requestDelete(File file) async {
+    final key = _pathKey(file.path);
+    final entry = _entries[key];
+    if (entry == null) {
+      await _deleteFileQuietly(file);
+      return;
+    }
+    entry.pendingDelete = true;
+    if (entry.activeLeases == 0 && entry.graceTimer == null) {
+      _entries.remove(key);
+      await _deleteFileQuietly(entry.file);
+    }
+  }
+
+  bool isHeld(String filePath) {
+    final entry = _entries[_pathKey(filePath)];
+    if (entry == null) return false;
+    return entry.activeLeases > 0 || entry.graceTimer != null;
+  }
+
+  @visibleForTesting
+  int activeLeaseCount(String filePath) =>
+      _entries[_pathKey(filePath)]?.activeLeases ?? 0;
+
+  @visibleForTesting
+  bool hasPendingGraceTimer(String filePath) =>
+      _entries[_pathKey(filePath)]?.graceTimer != null;
+
+  @visibleForTesting
+  Future<void> flushCompletedForTest() async {
+    final ready = <File>[];
+    final toRemove = <String>[];
+    for (final mapEntry in _entries.entries) {
+      final entry = mapEntry.value;
+      if (entry.activeLeases == 0) {
+        entry.graceTimer?.cancel();
+        entry.graceTimer = null;
+        if (entry.pendingDelete) {
+          ready.add(entry.file);
+        }
+        toRemove.add(mapEntry.key);
+      }
+    }
+    for (final key in toRemove) {
+      _entries.remove(key);
+    }
+    for (final file in ready) {
+      await _deleteFileQuietly(file);
+    }
+  }
+
+  Future<void> _release(
+    String key, {
+    required bool immediately,
+    Duration? gracePeriod,
+  }) async {
+    final entry = _entries[key];
+    if (entry == null) return;
+    entry.activeLeases--;
+    Future<void> finishIfIdle() async {
+      if (!identical(_entries[key], entry) ||
+          entry.activeLeases > 0 ||
+          entry.graceTimer != null) {
+        return;
+      }
+      _entries.remove(key);
+      if (entry.pendingDelete) {
+        await _deleteFileQuietly(entry.file);
+      }
+    }
+
+    final delay = gracePeriod ?? completedGracePeriod;
+    if (!immediately && delay > Duration.zero) {
+      entry.graceTimer?.cancel();
+      entry.graceTimer = Timer(delay, () {
+        entry.graceTimer = null;
+        unawaited(finishIfIdle());
+      });
+    } else {
+      await finishIfIdle();
+    }
+  }
+
+  static String _pathKey(String path) =>
+      Platform.isWindows ? p.normalize(path).toLowerCase() : p.normalize(path);
+
+  static Future<void> _deleteFileQuietly(File file) async {
+    try {
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {
+      // Ignore cleanup failures in temp directory.
+    }
+  }
+}
+
+class ShareTempFileLease {
+  ShareTempFileLease._(this._registry, this._key);
+
+  final ShareTempFileLeaseRegistry _registry;
+  final String _key;
+  bool _released = false;
+
+  Future<void> release({
+    bool immediately = false,
+    Duration? gracePeriod,
+  }) async {
+    if (_released) return;
+    _released = true;
+    await _registry._release(
+      _key,
+      immediately: immediately,
+      gracePeriod: gracePeriod,
+    );
+  }
+}
+
+class _TrackedTempFile {
+  _TrackedTempFile(this.file);
+
+  File file;
+  int activeLeases = 0;
+  bool pendingDelete = false;
+  Timer? graceTimer;
+}
+
 class ShareImageTransferCache {
   ShareImageTransferCache({
     required this.imageBytes,
@@ -47,60 +202,221 @@ class ShareImageTransferCache {
     this.sourceFilePath,
     ShareImagePrepareFunction? prepareImage,
     ShareImageWriteTempFileFunction? writeTempFile,
+    ShareTempFileLeaseRegistry? leaseRegistry,
   }) : _prepareImage =
            prepareImage ?? ImageShareSanitizer.prepareForCopyOrDragInBackground,
-       _writeTempFile = writeTempFile ?? ImageShareSanitizer.writeTempShareFile;
+       _writeTempFile = writeTempFile ?? ImageShareSanitizer.writeTempShareFile,
+       _leaseRegistry = leaseRegistry ?? ShareTempFileLeaseRegistry.instance;
 
   final Uint8List imageBytes;
   final String fileName;
   final String? sourceFilePath;
   final ShareImagePrepareFunction _prepareImage;
   final ShareImageWriteTempFileFunction _writeTempFile;
+  final ShareTempFileLeaseRegistry _leaseRegistry;
 
   final Map<bool, Future<SanitizedShareImage>> _preparedImages = {};
-  final Map<bool, Future<File>> _preparedFiles = {};
+  final Map<bool, Future<File>> _pendingFiles = {};
   final Map<bool, File> _temporaryFiles = {};
+  bool _disposed = false;
+
+  bool get isDisposed => _disposed;
 
   Future<SanitizedShareImage> prepareImage({required bool stripMetadata}) {
-    return _preparedImages.putIfAbsent(
-      stripMetadata,
-      () => _prepareImage(
-        imageBytes,
-        fileName: fileName,
-        stripMetadata: stripMetadata,
-      ),
+    if (_disposed) {
+      return Future<SanitizedShareImage>.error(
+        StateError('ShareImageTransferCache has been disposed'),
+      );
+    }
+
+    final existing = _preparedImages[stripMetadata];
+    if (existing != null) {
+      return existing;
+    }
+
+    late final Future<SanitizedShareImage> future;
+    future = () async {
+      try {
+        final result = await Future.sync(
+          () => _prepareImage(
+            imageBytes,
+            fileName: fileName,
+            stripMetadata: stripMetadata,
+          ),
+        );
+        if (_disposed) {
+          throw StateError('ShareImageTransferCache has been disposed');
+        }
+        return result;
+      } catch (_) {
+        if (identical(_preparedImages[stripMetadata], future)) {
+          _preparedImages.remove(stripMetadata);
+        }
+        rethrow;
+      }
+    }();
+    _preparedImages[stripMetadata] = future;
+    return future;
+  }
+
+  Future<File> prepareFile({required bool stripMetadata}) async {
+    final result = await _prepareFileInternal(
+      stripMetadata: stripMetadata,
+      acquireLease: false,
+      deleteOnRelease: false,
+    );
+    return result.file;
+  }
+
+  /// Prepares the transfer file and atomically acquires a [ShareTempFileLease]
+  /// when returning a cache-owned temporary file, preventing a concurrent
+  /// [dispose] between `prepareFile` completion and lease registration from
+  /// deleting the file prematurely. Returns a `null` lease when reusing the
+  /// original [sourceFilePath].
+  Future<({File file, ShareTempFileLease? lease})> prepareFileWithLease({
+    required bool stripMetadata,
+    bool deleteOnRelease = false,
+  }) {
+    return _prepareFileInternal(
+      stripMetadata: stripMetadata,
+      acquireLease: true,
+      deleteOnRelease: deleteOnRelease,
     );
   }
 
-  Future<File> prepareFile({required bool stripMetadata}) {
-    final sourceFile = _resolveSourceFile(stripMetadata: stripMetadata);
-    if (sourceFile != null) {
-      return Future.value(sourceFile);
+  Future<({File file, ShareTempFileLease? lease})> _prepareFileInternal({
+    required bool stripMetadata,
+    required bool acquireLease,
+    required bool deleteOnRelease,
+  }) async {
+    if (_disposed) {
+      throw StateError('ShareImageTransferCache has been disposed');
     }
 
-    return _preparedFiles.putIfAbsent(stripMetadata, () async {
-      final prepared = await prepareImage(stripMetadata: stripMetadata);
-      final file = await _writeTempFile(prepared);
-      _temporaryFiles[stripMetadata] = file;
-      return file;
-    });
+    final sourceFile = _resolveSourceFile(stripMetadata: stripMetadata);
+    if (sourceFile != null) {
+      return (file: sourceFile, lease: null);
+    }
+
+    final cachedFile = _temporaryFiles[stripMetadata];
+    if (cachedFile != null) {
+      if (await cachedFile.exists()) {
+        if (_disposed) {
+          throw StateError('ShareImageTransferCache has been disposed');
+        }
+        if (identical(_temporaryFiles[stripMetadata], cachedFile)) {
+          final lease = acquireLease
+              ? _leaseRegistry.acquire(
+                  cachedFile,
+                  deleteOnRelease: deleteOnRelease,
+                )
+              : null;
+          return (file: cachedFile, lease: lease);
+        }
+      } else if (identical(_temporaryFiles[stripMetadata], cachedFile)) {
+        _temporaryFiles.remove(stripMetadata);
+      }
+    }
+
+    final existingPending = _pendingFiles[stripMetadata];
+    if (existingPending != null) {
+      final file = await existingPending;
+      if (_disposed) {
+        throw StateError('ShareImageTransferCache has been disposed');
+      }
+      if (await file.exists()) {
+        if (_disposed) {
+          throw StateError('ShareImageTransferCache has been disposed');
+        }
+        if (identical(_temporaryFiles[stripMetadata], file)) {
+          final lease = acquireLease
+              ? _leaseRegistry.acquire(file, deleteOnRelease: deleteOnRelease)
+              : null;
+          return (file: file, lease: lease);
+        }
+      } else if (identical(_temporaryFiles[stripMetadata], file)) {
+        _temporaryFiles.remove(stripMetadata);
+      }
+      return _prepareFileInternal(
+        stripMetadata: stripMetadata,
+        acquireLease: acquireLease,
+        deleteOnRelease: deleteOnRelease,
+      );
+    }
+
+    ShareTempFileLease? acquiredLease;
+    late final Future<File> future;
+    future = () async {
+      File? createdFile;
+      try {
+        final prepared = await prepareImage(stripMetadata: stripMetadata);
+        if (_disposed) {
+          throw StateError('ShareImageTransferCache has been disposed');
+        }
+        createdFile = await _writeTempFile(prepared);
+        final source = sourceFilePath?.trim();
+        if (source != null &&
+            source.isNotEmpty &&
+            ShareTempFileLeaseRegistry._pathKey(p.absolute(source)) ==
+                ShareTempFileLeaseRegistry._pathKey(
+                  createdFile.absolute.path,
+                )) {
+          throw StateError('Temporary writer returned the source image');
+        }
+        if (_disposed) {
+          await _leaseRegistry.requestDelete(createdFile);
+          throw StateError('ShareImageTransferCache has been disposed');
+        }
+        final previous = _temporaryFiles[stripMetadata];
+        _temporaryFiles[stripMetadata] = createdFile;
+        if (acquireLease) {
+          // Acquire synchronously before any further await (including deleting
+          // [previous] or returning to the caller) so a concurrent dispose()
+          // cannot delete [createdFile] before the drag session binds it.
+          acquiredLease = _leaseRegistry.acquire(
+            createdFile,
+            deleteOnRelease: deleteOnRelease,
+          );
+        }
+        if (previous != null && previous.path != createdFile.path) {
+          await _leaseRegistry.requestDelete(previous);
+        }
+        return createdFile;
+      } finally {
+        if (identical(_pendingFiles[stripMetadata], future)) {
+          _pendingFiles.remove(stripMetadata);
+        }
+      }
+    }();
+    _pendingFiles[stripMetadata] = future;
+    final file = await future;
+    return (file: file, lease: acquiredLease);
+  }
+
+  /// Whether [file] is a temporary file owned by this cache (never an original
+  /// user source file).
+  bool ownsTemporaryFile(File file) {
+    final targetKey = ShareTempFileLeaseRegistry._pathKey(file.path);
+    return _temporaryFiles.values.any(
+      (owned) => ShareTempFileLeaseRegistry._pathKey(owned.path) == targetKey,
+    );
   }
 
   void warmUp({required bool stripMetadata}) {
+    if (_disposed) return;
     prepareFile(stripMetadata: stripMetadata).ignore();
   }
 
   Future<void> dispose() async {
-    for (final file in _temporaryFiles.values) {
-      if (await file.exists()) {
-        try {
-          await file.delete();
-        } catch (_) {
-          // ignore cleanup failures in temp directory
-        }
-      }
-    }
+    if (_disposed) return;
+    _disposed = true;
+    final files = _temporaryFiles.values.toList();
     _temporaryFiles.clear();
+    _pendingFiles.clear();
+    _preparedImages.clear();
+    for (final file in files) {
+      await _leaseRegistry.requestDelete(file);
+    }
   }
 
   File? _resolveSourceFile({required bool stripMetadata}) {
@@ -472,13 +788,14 @@ class ImageShareSanitizer {
     Uint8List bytes, {
     required String fileName,
   }) async {
-    final extension = p.extension(fileName).toLowerCase();
-    if (extension == '.png') {
+    final normalizedName = _normalizeShareFileName(fileName);
+    final sanitizedName = p.basenameWithoutExtension(normalizedName).isEmpty
+        ? 'shared.png'
+        : p.setExtension(normalizedName, '.png');
+    if (_looksLikePng(bytes)) {
       return SanitizedShareImage(
         bytes: _sanitizePng(bytes),
-        fileName: p.basenameWithoutExtension(fileName).isEmpty
-            ? 'shared.png'
-            : p.basename(fileName),
+        fileName: sanitizedName,
         mimeType: 'image/png',
       );
     }
@@ -495,7 +812,7 @@ class ImageShareSanitizer {
 
     return SanitizedShareImage(
       bytes: Uint8List.fromList(img.encodePng(_clearStealthAlphaLsb(decoded))),
-      fileName: p.setExtension(p.basename(fileName), '.png'),
+      fileName: sanitizedName,
       mimeType: 'image/png',
     );
   }
@@ -512,6 +829,16 @@ class ImageShareSanitizer {
     }
 
     if (!_clipboardFriendlyExtensions.contains(extension)) {
+      if (_looksLikePng(bytes)) {
+        final pngName = p.basenameWithoutExtension(normalizedFileName).isEmpty
+            ? 'shared.png'
+            : p.setExtension(normalizedFileName, '.png');
+        return SanitizedShareImage(
+          bytes: bytes,
+          fileName: pngName,
+          mimeType: 'image/png',
+        );
+      }
       return _normalizeWithoutProtection(bytes, fileName: normalizedFileName);
     }
 
@@ -546,6 +873,8 @@ class ImageShareSanitizer {
     });
   }
 
+  static int _tempFileSequence = 0;
+
   static Future<File> writeTempShareFile(SanitizedShareImage image) async {
     final tempDir = await getTemporaryDirectory();
     final shareDir = Directory(p.join(tempDir.path, 'nai_launcher_share'));
@@ -553,11 +882,58 @@ class ImageShareSanitizer {
       await shareDir.create(recursive: true);
     }
 
+    final sequence = ++_tempFileSequence;
     final fileName =
-        '${DateTime.now().millisecondsSinceEpoch}_${image.fileName}';
+        'share_${DateTime.now().microsecondsSinceEpoch}_${pid}_${sequence}_${p.basename(image.fileName)}';
     final file = File(p.join(shareDir.path, fileName));
-    await file.writeAsBytes(image.bytes, flush: true);
-    return file;
+    await file.create(exclusive: true);
+    try {
+      return await file.writeAsBytes(image.bytes, flush: true);
+    } catch (_) {
+      await ShareTempFileLeaseRegistry._deleteFileQuietly(file);
+      rethrow;
+    }
+  }
+
+  /// Removes stale temporary files under `<temp>/nai_launcher_share` that are
+  /// not actively held by [leaseRegistry]. Never touches original gallery files.
+  static Future<int> cleanupStaleShareTempFiles({
+    Duration? olderThan,
+    ShareTempFileLeaseRegistry? leaseRegistry,
+  }) async {
+    final registry = leaseRegistry ?? ShareTempFileLeaseRegistry.instance;
+    final tempDir = await getTemporaryDirectory();
+    final shareDir = Directory(p.join(tempDir.path, 'nai_launcher_share'));
+    if (!await shareDir.exists()) {
+      return 0;
+    }
+
+    final cutoff = olderThan == null
+        ? null
+        : DateTime.now().subtract(olderThan);
+    final ownedName = RegExp(r'^share_[0-9]{16,}_[0-9]+_[0-9]+_');
+    var deleted = 0;
+    await for (final entity in shareDir.list(followLinks: false)) {
+      if (entity is! File) continue;
+      if (!ownedName.hasMatch(p.basename(entity.path))) continue;
+      if (registry.isHeld(entity.path)) continue;
+      if (cutoff != null) {
+        try {
+          final stat = await entity.stat();
+          if (stat.modified.isAfter(cutoff)) continue;
+        } catch (_) {
+          continue;
+        }
+      }
+      try {
+        if (registry.isHeld(entity.path)) continue;
+        await entity.delete();
+        deleted++;
+      } catch (_) {
+        // Ignore files still held by external processes.
+      }
+    }
+    return deleted;
   }
 
   static Future<File> writeCachedShareFile(

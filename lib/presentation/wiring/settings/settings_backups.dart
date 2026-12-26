@@ -30,6 +30,7 @@ import '../../providers/theme_provider.dart';
 import '../../ui/settings/settings_contract.dart';
 import 'settings_dialogs.dart';
 import 'settings_edits.dart';
+import 'settings_installation_import.dart';
 import 'settings_values.dart';
 
 final settingsBackupDirectoryProvider = Provider<Future<Directory> Function()>(
@@ -59,7 +60,7 @@ final settingsBackupDataProvider = FutureProvider((ref) async {
   final config = await ref.watch(shortcutConfigNotifierProvider.future);
   final defaults = ShortcutConfig.createDefault();
   return SettingsBackupData(
-    lastImportAt: await service.lastImportAt(),
+    lastImportAt: await installationImportLastAt(service),
     backups: [
       for (final record in (await service.list()).take(5))
         SettingsBackup(
@@ -155,6 +156,7 @@ class SettingsBackupActions {
     }
     await ref.read(settingsEditsProvider.notifier).transaction(() async {
       await service.apply(changes, expected: expected);
+      await clearInstallationImportUndo(service.preferences.storage);
       refresh();
     });
   }
@@ -172,8 +174,7 @@ class SettingsBackupActions {
   Future<void> undoImport() async {
     final service = await ready();
     await ref.read(settingsEditsProvider.notifier).transaction(() async {
-      await service.undoImport();
-      refresh();
+      await undoInstallationImport(this, service);
     });
   }
 

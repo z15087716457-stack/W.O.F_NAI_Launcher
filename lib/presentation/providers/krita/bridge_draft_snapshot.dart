@@ -64,7 +64,12 @@ int? _imageContentHash(Uint8List? bytes) => bytes == null
     : _imageContentHashes[bytes] ??= const ListEquality<int>().hash(bytes);
 
 int _draftParamHash(ImageParams params) => Object.hash(
+  // Both prompts already participate in fieldVersions via their current
+  // document and projection. Hashing the delayed plain-text mirrors again
+  // creates a spurious edit when a just-undone lane finishes synchronizing.
   params.copyWith(
+    prompt: '',
+    negativePrompt: '',
     advancedOptionsExpanded: false,
     sourceImage: null,
     maskImage: null,
@@ -267,14 +272,54 @@ Map<String, dynamic> readBridgeBilling(
       : null;
   final subscription =
       loaded ?? (raw == null ? null : UserSubscription.fromJson(raw));
+  final balanceAnlas = subscription?.trainingStepsLeft == null
+      ? null
+      : subscription!.anlasBalance;
+  final balanceSource = subscription?.trainingStepsLeft == null
+      ? 'unavailable'
+      : 'cached_account';
   final requestSize = AnlasCalculator.billingSize(p);
+  final maxImages = AnlasCalculator.maxImagesFor(p);
+  if (!p.hasValidRequestSize) {
+    return {
+      'estimated_anlas': AnlasCalculator.invalidCost,
+      'balance_anlas': balanceAnlas,
+      'balance_source': balanceSource,
+      'samples': 0,
+      'requests': batchCount,
+      'images_per_request': 0,
+      'max_images_per_request': maxImages,
+      'billing_width': requestSize.width,
+      'billing_height': requestSize.height,
+      'blocked_reason': 'invalid_size',
+      'per_request_anlas': AnlasCalculator.invalidCost,
+      'encoding_anlas': 0,
+    };
+  }
+  if (batchCount <= 0 || batchSize <= 0) {
+    return {
+      'estimated_anlas': 0,
+      'balance_anlas': balanceAnlas,
+      'balance_source': balanceSource,
+      'samples': 0,
+      'requests': batchCount,
+      'images_per_request': 0,
+      'max_images_per_request': maxImages,
+      'billing_width': requestSize.width,
+      'billing_height': requestSize.height,
+      'blocked_reason': null,
+      'per_request_anlas': 0,
+      'encoding_anlas': 0,
+    };
+  }
+  final effectiveBatchSize = AnlasCalculator.batchSizeFor(p, batchSize);
   int estimate(int count, {required int encoding}) =>
       AnlasCalculator.calculateRequestCost(
         width: requestSize.width,
         height: requestSize.height,
         steps: p.steps,
         batchCount: count,
-        batchSize: batchSize,
+        batchSize: effectiveBatchSize,
         smea: p.effectiveSmea,
         smeaDyn: p.effectiveSmeaDyn,
         model: p.withCompatiblePreciseReferenceModel.model,
@@ -296,15 +341,15 @@ Map<String, dynamic> readBridgeBilling(
   final cost = estimate(batchCount, encoding: encoding);
   return {
     'estimated_anlas': cost,
-    'balance_anlas': subscription?.trainingStepsLeft == null
-        ? null
-        : subscription!.anlasBalance,
-    'balance_source': subscription?.trainingStepsLeft == null
-        ? 'unavailable'
-        : 'cached_account',
-    'samples': batchCount * batchSize,
+    'balance_anlas': balanceAnlas,
+    'balance_source': balanceSource,
+    'samples': batchCount * effectiveBatchSize,
     'requests': batchCount,
-    'images_per_request': batchSize,
+    'images_per_request': effectiveBatchSize,
+    'max_images_per_request': maxImages,
+    'billing_width': requestSize.width,
+    'billing_height': requestSize.height,
+    'blocked_reason': null,
     'per_request_anlas': estimate(1, encoding: 0),
     'encoding_anlas': encoding,
   };

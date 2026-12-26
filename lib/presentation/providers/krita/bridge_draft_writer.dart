@@ -5,6 +5,7 @@ import '../../../data/models/character/character_prompt.dart' as char_model;
 import '../../../data/models/image/image_params.dart';
 import '../image_generation_provider.dart';
 import '../character_prompt_provider.dart';
+import '../generation/image_workflow_controller.dart';
 import '../pill_workspace_provider.dart';
 
 /// Shared synchronous writer. Callers validate, back up and compare versions
@@ -28,9 +29,35 @@ final bridgeDraftWriterProvider = Provider<BridgeDraftWriter>((ref) {
       }
     }
 
-    apply<String>('prompt', str('prompt'), notifier.updatePromptImmediately);
-    apply<String>(
+    void writePromptLane(
+      String key,
+      String scope,
+      String? value,
+      void Function(String) setter,
+    ) {
+      if (value == null) return;
+      setter(value);
+      // Guarantee the lane document projection matches the acknowledged value
+      // even when cached ImageParams already held the same string.
+      final provider = pillWorkspaceProvider(scope);
+      if (ref.exists(provider)) {
+        final lane = ref.read(provider);
+        if (lane.projection != value) {
+          ref.read(provider.notifier).syncFromPlainText(value);
+        }
+      }
+      applied.add(key);
+    }
+
+    writePromptLane(
+      'prompt',
+      PillScopes.main,
+      str('prompt'),
+      notifier.updatePromptImmediately,
+    );
+    writePromptLane(
       'negative_prompt',
+      PillScopes.negative,
       str('negative_prompt'),
       notifier.updateNegativePromptImmediately,
     );
@@ -103,7 +130,18 @@ final bridgeDraftWriterProvider = Provider<BridgeDraftWriter>((ref) {
     final h = integer('height');
     if (w != null || h != null) {
       final cur = ref.read(generationParamsNotifierProvider);
-      notifier.updateSize(w ?? cur.width, h ?? cur.height);
+      final nextWidth = w ?? cur.width;
+      final nextHeight = h ?? cur.height;
+      notifier.updateSize(nextWidth, nextHeight);
+      if (ref.exists(imageWorkflowControllerProvider)) {
+        final workflow = ref.read(imageWorkflowControllerProvider);
+        if (cur.sourceImage != null &&
+            workflow.temporaryEnhanceSource == null) {
+          ref
+              .read(imageWorkflowControllerProvider.notifier)
+              .syncTargetSize(nextWidth, nextHeight);
+        }
+      }
       if (w != null) applied.add('width');
       if (h != null) applied.add('height');
     }

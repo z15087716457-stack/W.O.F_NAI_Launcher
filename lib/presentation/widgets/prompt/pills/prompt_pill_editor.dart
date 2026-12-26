@@ -147,11 +147,24 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   int _start(PillDocument doc) =>
       widget.sectionId == null ? 0 : doc.body(widget.sectionId!)?.start ?? 0;
 
-  void _write(String value, {bool userEdit = false, bool composing = false}) {
+  void _write(
+    String value, {
+    bool userEdit = false,
+    bool composing = false,
+    int? beforeCaret,
+    int? caret,
+  }) {
+    _pendingSeed = false;
     final lane = ref.read(_workspace.notifier);
     final id = widget.sectionId;
     if (id == null) {
-      lane.setText(value, userEdit: userEdit, composing: composing);
+      lane.setText(
+        value,
+        userEdit: userEdit,
+        composing: composing,
+        beforeCaret: beforeCaret,
+        caret: caret,
+      );
       return;
     }
     final doc = ref.read(_workspace).document;
@@ -162,6 +175,8 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
       sections: next.sections,
       userEdit: userEdit,
       composing: composing,
+      beforeCaret: beforeCaret,
+      caret: caret,
     );
   }
 
@@ -176,8 +191,9 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     _armSeedIfFresh(document);
     // 挂载即对齐一次投影（库内容可能在停机构间被编辑过）；
     // 有播种时先播种再发射，保证发射的是物化后的投影。
+    final capturedScope = widget.pillScope;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || widget.pillScope != capturedScope) return;
       _runPendingSeed();
       _emitProjectionIfChanged(ref.read(_workspace));
     });
@@ -196,15 +212,19 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     } else {
       notifier.undo();
     }
-    final text = _text(ref.read(_workspace).document);
+    final doc = ref.read(_workspace).document;
+    final text = _text(doc);
+    final historyCaret = notifier.currentHistoryCaret;
+    final targetOffset = historyCaret != null
+        ? (historyCaret - _start(doc)).clamp(0, text.length)
+        : _lastValidOffset.clamp(0, text.length);
     _applyingExternal = true;
     try {
       _controller.value = TextEditingValue(
         text: text,
-        selection: TextSelection.collapsed(
-          offset: _lastValidOffset.clamp(0, text.length),
-        ),
+        selection: TextSelection.collapsed(offset: targetOffset),
       );
+      _lastValidOffset = targetOffset;
     } finally {
       _applyingExternal = false;
     }
@@ -238,9 +258,11 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
       _applyingExternal = false;
       _lastValidOffset = _text(workspace.document).length;
       _lastEmittedProjection = null;
+      _pendingSeed = false;
       _armSeedIfFresh(workspace.document);
+      final capturedScope = widget.pillScope;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        if (!mounted || widget.pillScope != capturedScope) return;
         _runPendingSeed();
         _emitProjectionIfChanged(ref.read(_workspace));
       });
@@ -256,9 +278,11 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     final initial = widget.initialPlainText;
     if (initial == null ||
         initial.isEmpty ||
+        !ref.read(_workspace.notifier).canSeedFromPlainText ||
         document.sections.isNotEmpty ||
         document.text.isNotEmpty ||
-        document.instances.isNotEmpty) {
+        document.instances.isNotEmpty ||
+        document.readings.isNotEmpty) {
       return;
     }
     _pendingSeed = true;
@@ -269,8 +293,10 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     if (!_pendingSeed) return;
     _pendingSeed = false;
     final initial = widget.initialPlainText;
-    if (initial == null) return;
-    ref.read(_workspace.notifier).replaceWithPlainText(initial);
+    if (initial == null || initial.isEmpty) return;
+    if (!ref.read(_workspace.notifier).seedFromPlainText(initial)) {
+      _lastEmittedProjection = null;
+    }
   }
 
   @override
@@ -380,8 +406,11 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
       if (!_applyingUserEdit &&
           !_applyingExternal &&
           _controller.text != localText) {
+        final historyCaret = ref.read(_workspace.notifier).currentHistoryCaret;
         final oldSelection = _controller.selection;
-        final offset = oldSelection.isValid
+        final offset = historyCaret != null
+            ? (historyCaret - _start(next.document)).clamp(0, localText.length)
+            : oldSelection.isValid
             ? oldSelection.extentOffset.clamp(0, localText.length)
             : localText.length;
         _applyingExternal = true;
@@ -482,12 +511,25 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
                     );
                     _applyingUserEdit = true;
                     try {
+                      final base = _start(ref.read(_workspace).document);
+                      final beforeCaret = base + _lastValidOffset;
+                      final editCaret =
+                          value.selection.isValid &&
+                              value.selection.extentOffset >= 0
+                          ? base +
+                                value.selection.extentOffset.clamp(
+                                  0,
+                                  value.text.length,
+                                )
+                          : base + _lastValidOffset;
                       _write(
                         value.text,
                         userEdit: true,
                         composing:
                             value.composing.isValid &&
                             !value.composing.isCollapsed,
+                        beforeCaret: beforeCaret,
+                        caret: editCaret,
                       );
                     } finally {
                       _applyingUserEdit = false;
@@ -1019,6 +1061,7 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
   // ==================== 文本与投影同步 ====================
 
   void _handleControllerChanged() {
+    final previousOffset = _lastValidOffset;
     final selection = _controller.selection;
     if (selection.isValid && selection.extentOffset >= 0) {
       _lastValidOffset = selection.extentOffset.clamp(
@@ -1030,7 +1073,12 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
       }
     }
     if (_applyingExternal) return;
-    _write(_controller.text);
+    final base = _start(ref.read(_workspace).document);
+    _write(
+      _controller.text,
+      beforeCaret: base + previousOffset,
+      caret: base + _lastValidOffset,
+    );
   }
 
   /// 把本框的 scope+最近光标位置同步为块库面板的点击插入目标。
@@ -1052,6 +1100,7 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
 
   void _emitProjectionIfChanged(PillWorkspaceState workspace) {
     if (_pendingSeed) return; // 投影未物化，发射必是陈旧值
+    if (ref.read(_workspace.notifier).hasUnresolvedLibraryBlocks) return;
     if (_lastEmittedProjection == workspace.projection) return;
     _lastEmittedProjection = workspace.projection;
     final onChanged = widget.onChanged;
@@ -1061,6 +1110,9 @@ class _PromptPillEditorState extends ConsumerState<PromptPillEditor> {
     final capturedWorkspace = pillWorkspaceProvider(capturedScope);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.pillScope != capturedScope) return;
+      if (ref.read(capturedWorkspace.notifier).hasUnresolvedLibraryBlocks) {
+        return;
+      }
       if (ref.read(capturedWorkspace).projection != capturedProjection) return;
       onChanged(capturedProjection);
     });

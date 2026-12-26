@@ -131,6 +131,27 @@ void main() {
       },
     );
 
+    test(
+      'local and legacy Comfy upscaling cost zero, cloud cost follows the image size',
+      () {
+        final wf = container.read(imageWorkflowControllerProvider.notifier);
+        wf.replaceSourceImage(_buildPng(width: 512, height: 512));
+        wf.enterUpscaleMode();
+        for (final backend in [
+          UpscaleBackend.local,
+          UpscaleBackend.novelai,
+          UpscaleBackend.local,
+          UpscaleBackend.comfyui,
+        ]) {
+          wf.updateUpscaleBackend(backend);
+          expect(
+            container.read(estimatedCostProvider),
+            backend == UpscaleBackend.novelai ? 1 : 0,
+          );
+        }
+      },
+    );
+
     test('should return zero for comfyui local upscale', () {
       final workflow = container.read(imageWorkflowControllerProvider.notifier);
       final subscription = container.read(

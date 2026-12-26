@@ -25,7 +25,9 @@ class OnlineGalleryDownloadService {
       await Future.wait(
         items.sublist(start, min(start + 3, items.length)).map((item) async {
           try {
-            final detail = item.sourceId == GallerySourceId.aiTag
+            final detail =
+                item.sourceId == GallerySourceId.aiTag ||
+                    item.sourceId == GallerySourceId.codexAtlas
                 ? await resolve(item)
                 : GalleryDetail(item: item, media: [item.cover]);
             if (detail.media.isEmpty ||
@@ -70,13 +72,76 @@ class OnlineGalleryDownloadService {
   }
 
   static String fileName(GalleryItem item, GalleryMedia media, int index) {
-    final extension =
-        media.extension ??
-        p.extension(Uri.parse(media.downloadUrl).path).replaceFirst('.', '');
+    final explicit = (media.extension ?? '').trim().replaceFirst('.', '');
+    final fromUrl = p
+        .extension(Uri.parse(media.downloadUrl).path)
+        .replaceFirst('.', '');
+    final extension = explicit.isNotEmpty ? explicit : fromUrl;
     final safeExtension = RegExp(r'^[a-zA-Z0-9]{1,8}$').hasMatch(extension)
-        ? extension
+        ? extension.toLowerCase()
         : 'webp';
     return '${item.sourceId.key}_${item.id}_p${(index + 1).toString().padLeft(2, '0')}.$safeExtension';
+  }
+
+  /// 根据文件头识别真实媒体扩展名；未知字节返回 null（不干扰合成单测）。
+  static String? detectMediaExtension(List<int> bytes) {
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47 &&
+        bytes[4] == 0x0D &&
+        bytes[5] == 0x0A &&
+        bytes[6] == 0x1A &&
+        bytes[7] == 0x0A) {
+      return 'png';
+    }
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return 'jpg';
+    }
+    if (bytes.length >= 6 &&
+        bytes[0] == 0x47 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x38) {
+      return 'gif';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'webp';
+    }
+    if (bytes.length >= 12 &&
+        bytes[4] == 0x66 &&
+        bytes[5] == 0x74 &&
+        bytes[6] == 0x79 &&
+        bytes[7] == 0x70) {
+      return 'mp4';
+    }
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x1A &&
+        bytes[1] == 0x45 &&
+        bytes[2] == 0xDF &&
+        bytes[3] == 0xA3) {
+      return 'webm';
+    }
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x50 &&
+        bytes[1] == 0x4B &&
+        bytes[2] == 0x03 &&
+        bytes[3] == 0x04) {
+      return 'zip';
+    }
+    return null;
   }
 
   Future<void> saveMedia(
@@ -85,6 +150,23 @@ class OnlineGalleryDownloadService {
     String name,
   ) async {
     final bytes = await mediaBytes(media);
+    final detected = detectMediaExtension(bytes);
+    final plannedExt = p.extension(name).replaceFirst('.', '').toLowerCase();
+    const stillImageExts = {'png', 'jpg', 'jpeg', 'gif', 'webp'};
+    const containerExts = {'mp4', 'webm', 'zip'};
+    if (detected != null) {
+      // 严禁把缩略图/静态图片冒充视频或动态包保存。
+      if (containerExts.contains(plannedExt) &&
+          stillImageExts.contains(detected)) {
+        throw StateError('original_unavailable');
+      }
+      final alignedName =
+          plannedExt == detected || (plannedExt == 'jpeg' && detected == 'jpg')
+          ? name
+          : '${p.basenameWithoutExtension(name)}.$detected';
+      await saveBytes(bytes, directory, alignedName);
+      return;
+    }
     await saveBytes(bytes, directory, name);
   }
 

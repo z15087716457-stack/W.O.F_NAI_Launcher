@@ -330,6 +330,8 @@ class NavTask {
     this.total,
     this.fraction,
     this.phase,
+    this.error,
+    this.cancelled = false,
     this.finished = false,
     this.action = NavTaskAction.none,
   });
@@ -348,7 +350,10 @@ class NavTask {
   /// 阶段名（本地放大的 `phase`，已本地化）；有就显示在百分比前面。
   final String? phase;
 
-  /// 已结束（保留 10 秒）。结束的任务显示勾和“刚刚完成”，不计入“N 个进行中”。
+  final String? error;
+  final bool cancelled;
+
+  /// 已结束（保留 10 秒），不计入“N 个进行中”。
   final bool finished;
   final NavTaskAction action;
 }

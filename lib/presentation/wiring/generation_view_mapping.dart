@@ -286,7 +286,15 @@ GenGroup? generationFocusView(
   bool singleImages = false,
 }) {
   if (singleImages &&
-      (!state.isGenerating || focus?.group.startsWith('img:') == true)) {
+      (!state.isGenerating ||
+          state.isSaving ||
+          focus?.group.startsWith('img:') == true ||
+          (focus != null &&
+              focus.group != 'run:${state.generationRunId}' &&
+              focus.group != 'inflight' &&
+              selectedImage != null &&
+              (state.findImageById(selectedImage) != null ||
+                  pinned.any((image) => image.id == selectedImage))))) {
     final image =
         pinned.where((image) => image.id == selectedImage).firstOrNull ??
         state.findImageById(selectedImage) ??

@@ -113,29 +113,26 @@ class GalleryCategoryRepository {
           galleryFilePathKey(record.filePath),
       };
       const pool = GalleryDeletePoolStore();
-      final pending = {
-        for (final path in await pool.load()) galleryFilePathKey(path): path,
-      };
+      final pendingKeys = (await pool.load()).map(galleryFilePathKey).toSet();
       final moved = {
         for (final entry in matches.entries)
           if (!indexed.contains(galleryFilePathKey(entry.value)))
             entry.key.id!: (
               path: entry.value,
-              deleted: pending.containsKey(
+              deleted: pendingKeys.contains(
                 galleryFilePathKey(entry.key.filePath),
               ),
             ),
       };
-      await pool.addAll([
-        for (final item in moved.values)
-          if (item.deleted) item.path,
-      ]);
-      await data.rebindMovedImages(moved);
-      await pool.removeAll([
-        for (final record in matches.keys)
-          if (moved[record.id]?.deleted == true)
-            pending[galleryFilePathKey(record.filePath)]!,
-      ]);
+      final poolMoves = {
+        for (final entry in matches.entries)
+          if (moved[entry.key.id]?.deleted == true)
+            entry.key.filePath: entry.value,
+      };
+      await pool.relocatePaths(
+        poolMoves,
+        onRelocated: () => data.rebindMovedImages(moved),
+      );
       final updated = archive.copyWith(
         folderPath: target,
         isDefaultArchive: true,
@@ -684,32 +681,20 @@ class GalleryCategoryRepository {
     final canonicalOriginal = await source.resolveSymbolicLinks();
     final moved = await source.rename(target);
     final canonicalTarget = await moved.resolveSymbolicLinks();
-    var indexMoved = false;
     try {
-      if (_dataSource.isInitialized) {
-        await _dataSource.relocateDirectoryRecords(
-          original,
-          target,
-          aliases: {canonicalOriginal: canonicalTarget},
-        );
-        indexMoved = true;
-      }
-      await const GalleryDeletePoolStore().relocateDirectory(
-        original,
-        target,
+      await GalleryDeletePoolStore.relocateDirectoryWithIndex(
+        relocateIndex: _dataSource.isInitialized
+            ? (oldRoot, newRoot, aliases) => _dataSource
+                  .relocateDirectoryRecords(oldRoot, newRoot, aliases: aliases)
+            : null,
+        oldRoot: original,
+        newRoot: target,
         aliases: {canonicalOriginal: canonicalTarget},
       );
     } catch (_) {
       // No scan runs with half-relocated records. A failed durable update
       // returns the directory and index to their original paths.
       await moved.rename(original);
-      if (indexMoved) {
-        await _dataSource.relocateDirectoryRecords(
-          target,
-          original,
-          aliases: {canonicalTarget: canonicalOriginal},
-        );
-      }
       rethrow;
     }
   }

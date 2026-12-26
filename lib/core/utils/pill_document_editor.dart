@@ -109,6 +109,7 @@ abstract final class PillDocumentEditor {
     required int offset,
     required String blockId,
     PillTempContent? temp,
+    String prefix = '',
     bool useNegativeContent = false,
     String? bundleId,
     int rollScopeMask = 1,
@@ -117,6 +118,7 @@ abstract final class PillDocumentEditor {
     final safeOffset = offset.clamp(0, document.text.length);
     final text =
         document.text.substring(0, safeOffset) +
+        prefix +
         marker +
         document.text.substring(safeOffset);
     final instances = Map<String, PillInstance>.of(document.instances);

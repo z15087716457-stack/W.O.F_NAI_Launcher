@@ -425,6 +425,34 @@ void main() {
     );
   });
 
+  test(
+    'save failures stay distinct from network retry and track remaining images',
+    () {
+      final notifier =
+          container.read(imageGenerationNotifierProvider.notifier)
+              as DataGeneration;
+      final images = [
+        for (final id in ['saved', 'a', 'b'])
+          GeneratedImage(id: id, bytes: Uint8List(0), width: 16, height: 16),
+      ];
+      notifier.publish(
+        ImageGenerationState(
+          status: GenerationStatus.completed,
+          history: images,
+          failedSaveIds: const {'a', 'b'},
+        ),
+      );
+      final notice = container.read(provider).canvas.error!;
+      expect(notice.saveIds, ['a', 'b']);
+      expect(notice.retry, isFalse);
+      expect(notice.hint, l.creatorSaveFailed);
+      notifier.updateImageFilePath('b', 'b.png');
+      expect(container.read(provider).canvas.error!.saveIds, ['a']);
+      notifier.removeImages({'a'});
+      expect(container.read(provider).canvas.error, isNull);
+    },
+  );
+
   test('generation error card exposes HTTP status and server reason', () {
     const detail =
         'API_ERROR_400|image field references unknown form part "missing"';
@@ -762,6 +790,66 @@ void main() {
     expect(data.generate.total, 2);
     expect(data.history.batches.first.pending, 2);
   });
+  test('save-in-progress keeps the button blocked until indexing finishes', () {
+    final generation =
+        container.read(imageGenerationNotifierProvider.notifier)
+            as DataGeneration;
+    generation.publish(
+      const ImageGenerationState(
+        status: GenerationStatus.completed,
+        isSaving: true,
+      ),
+    );
+    final saving = container.read(provider).generate;
+    expect(saving.state, GenRunState.blocked);
+    expect(saving.label, l.mp_saving);
+    expect(saving.blocked, l.mp_saving);
+  });
+
+  test(
+    'focused seed follows selected PNG, overrides request fallback, ignores late response',
+    () async {
+      container.read(generationParamsNotifierProvider.notifier).randomizeSeed();
+      final generation =
+          container.read(imageGenerationNotifierProvider.notifier)
+              as DataGeneration;
+      void focus(String id, int run, int? fallback) {
+        final image = GeneratedImage(
+          id: id,
+          bytes: Uint8List(0),
+          width: 512,
+          height: 768,
+          generationRunId: run,
+          seed: fallback,
+        );
+        generation.publish(
+          ImageGenerationState(history: [image], displayImages: [image]),
+        );
+        container
+            .read(generationCanvasGroupSelectionProvider.notifier)
+            .selectGroup('run:$run');
+      }
+
+      focus('raw', 1, 123);
+      expect(container.read(provider).canvas.info!.seed, 123);
+      focus('quote-loading', 2, 99);
+      final image = container.read(generationFocusedImageProvider)!;
+      expect(image.id, 'quote-loading');
+      final ready = container.read(
+        generatedImageMetadataProvider(image).future,
+      );
+      pendingMetadata.complete(const NaiImageMetadata(seed: 2112));
+      expect((await ready)?.seed, 2112);
+      await container.pump();
+      expect(container.read(provider).params.seed, 2112);
+      expect(container.read(provider).canvas.info!.seed, 2112);
+      focus('next', 3, 321);
+      await container.pump();
+      expect(container.read(provider).params.seed, 321);
+      expect(container.read(provider).canvas.info!.seed, 321);
+    },
+  );
+
   test('变体报价跟随当前图片和异步报价更新，0 保留，草稿不变', () async {
     final before = container.read(generationParamsNotifierProvider);
     GeneratedImage source(String id, int run) => GeneratedImage(

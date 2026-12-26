@@ -260,6 +260,30 @@ class _LocalGalleryToolbarState extends ConsumerState<LocalGalleryToolbar> {
       _publishSearchHistory();
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncHistory());
     });
+    ref.listen(localGalleryNotifierProvider.select((s) => s.filterCriteria), (
+      prev,
+      next,
+    ) {
+      final queryChanged = prev != null && prev.searchQuery != next.searchQuery;
+      final clearedAll =
+          prev != null &&
+          prev.hasSessionFilters &&
+          !next.hasSessionFilters &&
+          next.searchQuery.isEmpty;
+      if ((queryChanged || clearedAll) &&
+          _searchController.text != next.searchQuery) {
+        _debounceTimer?.cancel();
+        _searchController.value = TextEditingValue(
+          text: next.searchQuery,
+          selection: TextSelection.collapsed(offset: next.searchQuery.length),
+        );
+        if (next.searchQuery.isEmpty) {
+          _historyDismissed = false;
+        }
+        setState(() {});
+        WidgetsBinding.instance.addPostFrameCallback((_) => _syncHistory());
+      }
+    });
     final state = ref.watch(localGalleryChromeStateProvider);
     final selectionActive = ref.watch(
       localGallerySelectionNotifierProvider.select((s) => s.isActive),

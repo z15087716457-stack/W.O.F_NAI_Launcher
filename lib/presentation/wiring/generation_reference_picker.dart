@@ -19,11 +19,12 @@ import '../ui/refs/refs_contract.dart';
 import '../ui/refs/refs_picker.dart';
 import '../widgets/common/app_toast.dart';
 import 'generation_reference_identity.dart';
+import 'refs_generation_target.dart';
+import 'refs_library_wiring.dart';
 import 'refs_mapping.dart';
 
-final generationLibraryOriginsProvider = StateProvider<Map<String, String>>(
-  (ref) => const {},
-);
+export 'generation_reference_identity.dart'
+    show generationLibraryOriginsProvider;
 
 class GenerationReferenceSelection {
   const GenerationReferenceSelection(this.keys, {required this.replace});
@@ -130,19 +131,36 @@ class _GenerationReferencePickerState
     final params = ref.watch(generationParamsNotifierProvider);
     final spec = ModelSpecs.of(params.model);
     final origins = ref.watch(generationLibraryOriginsProvider);
-    final identity = ref.read(generationReferenceIdentityProvider);
-    final used = (vibe ? identity.vibes : identity.precise)
-        .map((id) => origins[id])
-        .whereType<String>()
-        .toSet();
+    final identity = ref.read(generationReferenceIdentityProvider)
+      ..sync(params);
+    final statuses = vibe
+        ? ref.watch(refsVibeStatusesProvider).valueOrNull
+        : null;
+    final used = <String>{
+      ...(vibe ? identity.vibes : identity.precise)
+          .map((id) => origins[id])
+          .whereType<String>(),
+      ...ref
+          .read(refsGenerationTargetProvider)
+          .tray(widget.kind, statuses: statuses ?? const {})
+          .items
+          .map((item) => item.entryKey)
+          .whereType<String>(),
+    };
     final entries = <RefsEntry>[];
     final categories = <RefsCategory>[];
     if (vibe) {
       final state = ref.watch(vibeLibraryNotifierProvider);
       final storage = ref.watch(vibeLibraryStorageServiceProvider);
       for (final entry in state.entries) {
-        final encoded = entry.vibeEncoding.isNotEmpty;
-        final hasRaw = entry.canReencodeFromRawSource;
+        final status =
+            statuses?[entry.id] ??
+            RefsVibeStatus.fromVibes(
+              entry.isBundle
+                  ? refsBundleVibes(entry)
+                  : [safeVibeReferenceFromEntry(entry)],
+            );
+        final hasRaw = status.hasRaw;
         entries.add(
           RefsEntry(
             key: entry.id,
@@ -154,22 +172,12 @@ class _GenerationReferencePickerState
             source:
                 RefsVibeSource.values.elementAtOrNull(entry.sourceTypeIndex) ??
                 RefsVibeSource.rawImage,
-            encodedFor: entry.encodingModel == null
-                ? null
-                : ModelDisplay.shortNameOf(entry.encodingModel!),
-            encoding: entry.isBundle
-                ? RefsEncoding.unknown
-                : encoded
-                ? entry.encodingModel == null
-                      ? RefsEncoding.unknown
-                      : entry.encodingModel == params.model
-                      ? RefsEncoding.ready
-                      : hasRaw
-                      ? RefsEncoding.reencode
-                      : RefsEncoding.unusable
-                : hasRaw
-                ? RefsEncoding.encodeOnUse
-                : RefsEncoding.unknown,
+            encodedFor:
+                status.encodedFor ??
+                (entry.encodingModel == null
+                    ? null
+                    : ModelDisplay.shortNameOf(entry.encodingModel!)),
+            encoding: status.encoding(params.model),
             hasRaw: hasRaw ? true : null,
             bundleCount: entry.bundledVibeCount,
             categoryId: entry.categoryId,

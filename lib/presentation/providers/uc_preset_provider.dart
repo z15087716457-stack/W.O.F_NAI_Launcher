@@ -57,14 +57,34 @@ class UcPresetState {
 @Riverpod(keepAlive: true)
 class UcPresetNotifier extends _$UcPresetNotifier {
   LocalStorageService get _storage => ref.read(localStorageServiceProvider);
+  ProviderSubscription<AsyncValue<PromptBlockLibraryState>>? _librarySub;
+
+  void _ensureLibraryListener() {
+    if (_librarySub != null) return;
+    _librarySub = ref.listen<AsyncValue<PromptBlockLibraryState>>(
+      promptBlockLibraryNotifierProvider,
+      (_, next) {
+        final library = next.valueOrNull;
+        if (library == null) return;
+        _pruneMissingCustomEntries(library);
+      },
+    );
+  }
 
   @override
   UcPresetState build() {
+    ref.onDispose(() {
+      _librarySub?.close();
+      _librarySub = null;
+    });
     // 读取自定义条目列表
     final customIds = _storage.getUcPresetCustomIds();
 
     // 读取当前选中的自定义条目 ID
     final customId = _storage.getUcPresetCustomId();
+    if (customIds.isNotEmpty || customId != null) {
+      _ensureLibraryListener();
+    }
 
     // 读取 NAI 预设类型
     final storedType = _storage.getUcPresetType();
@@ -75,6 +95,22 @@ class UcPresetNotifier extends _$UcPresetNotifier {
       customEntryId: customId,
       customEntryIds: customIds,
     );
+  }
+
+  void _pruneMissingCustomEntries(PromptBlockLibraryState library) {
+    final existingIds = state.customEntryIds
+        .where((id) => library.blockById(id) != null)
+        .toList();
+    final activeMissing =
+        state.customEntryId != null &&
+        library.blockById(state.customEntryId!) == null;
+    if (!activeMissing && existingIds.length == state.customEntryIds.length) {
+      return;
+    }
+    state = activeMissing
+        ? state.copyWith(clearCustomEntryId: true, customEntryIds: existingIds)
+        : state.copyWith(customEntryIds: existingIds);
+    _save();
   }
 
   /// 设置 NAI 预设类型（清除当前选中的自定义，但保留列表）
@@ -93,6 +129,7 @@ class UcPresetNotifier extends _$UcPresetNotifier {
 
     state = state.copyWith(customEntryId: entryId, customEntryIds: newIds);
     _save();
+    _ensureLibraryListener();
 
     // 记录使用次数
     ref

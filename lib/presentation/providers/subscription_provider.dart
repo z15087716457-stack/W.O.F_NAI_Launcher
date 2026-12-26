@@ -26,6 +26,52 @@ class SubscriptionNotifier extends _$SubscriptionNotifier {
   Future<bool>? _inflightBalanceRefresh;
   bool _balanceRefreshQueued = false;
   Timer? _postBillingRefreshTimer;
+  int _pendingPostBillingSignals = 0;
+  int _lastDeliveredBillingSignals = 0;
+  int _unchangedRefreshesSinceSignal = 0;
+  static const int _maxUnchangedRefreshesBeforeExpiry = 2;
+
+  /// Number of post-billing refresh requests coalesced into the latest balance
+  /// update. Reset once read by [AnlasBalanceWatcher].
+  int consumeCoalescedBillingSignals() {
+    final count = _lastDeliveredBillingSignals;
+    _lastDeliveredBillingSignals = 0;
+    _unchangedRefreshesSinceSignal = 0;
+    return count;
+  }
+
+  /// Accumulates pending post-billing signals across unchanged responses so
+  /// delayed server deductions keep their merged attribution, expiring stale
+  /// signals after [_maxUnchangedRefreshesBeforeExpiry] consecutive unchanged
+  /// refreshes with no new signals or on a balance refill.
+  void _commitBillingSignalsForBalance(int? nextBalance) {
+    final previousBalance = _lastKnownState?.balance;
+    final incoming = _pendingPostBillingSignals;
+    _pendingPostBillingSignals = 0;
+    if (incoming > 0) {
+      _lastDeliveredBillingSignals += incoming;
+      _unchangedRefreshesSinceSignal = 0;
+      return;
+    }
+    if (previousBalance != null &&
+        nextBalance != null &&
+        nextBalance > previousBalance) {
+      _lastDeliveredBillingSignals = 0;
+      _unchangedRefreshesSinceSignal = 0;
+      return;
+    }
+    if (previousBalance != null &&
+        nextBalance != null &&
+        nextBalance == previousBalance &&
+        _lastDeliveredBillingSignals > 0) {
+      _unchangedRefreshesSinceSignal++;
+      if (_unchangedRefreshesSinceSignal >=
+          _maxUnchangedRefreshesBeforeExpiry) {
+        _lastDeliveredBillingSignals = 0;
+        _unchangedRefreshesSinceSignal = 0;
+      }
+    }
+  }
 
   // Paid actions refresh separately. Idle refresh covers changes outside Studio.
   static const Duration _refreshInterval = Duration(minutes: 2);
@@ -59,6 +105,8 @@ class SubscriptionNotifier extends _$SubscriptionNotifier {
       _balanceRefreshQueued = false;
       _lastKnownState = null;
       _hasInitiallyLoaded = false;
+      _lastDeliveredBillingSignals = 0;
+      _unchangedRefreshesSinceSignal = 0;
       _stopAutoRefresh();
       _cancelPostBillingRefresh();
     }
@@ -223,6 +271,7 @@ class SubscriptionNotifier extends _$SubscriptionNotifier {
       if (!_isCurrentAuthSession(authSession)) return;
 
       final subscription = UserSubscription.fromJson(data);
+      _commitBillingSignalsForBalance(subscription.anlasBalance);
       _updateState(SubscriptionState.loaded(subscription));
       _hasInitiallyLoaded = true;
       _startAutoRefresh();
@@ -286,6 +335,7 @@ class SubscriptionNotifier extends _$SubscriptionNotifier {
       return;
     }
 
+    _pendingPostBillingSignals++;
     _postBillingRefreshTimer?.cancel();
     _postBillingRefreshTimer = Timer(delay, () {
       _postBillingRefreshTimer = null;
@@ -296,6 +346,7 @@ class SubscriptionNotifier extends _$SubscriptionNotifier {
   void _cancelPostBillingRefresh() {
     _postBillingRefreshTimer?.cancel();
     _postBillingRefreshTimer = null;
+    _pendingPostBillingSignals = 0;
   }
 
   /// Join an existing refresh. A completed paid action may need a newer read.
@@ -352,6 +403,7 @@ class SubscriptionNotifier extends _$SubscriptionNotifier {
       if (!_isCurrentAuthSession(authSession)) return false;
 
       final subscription = UserSubscription.fromJson(data);
+      _commitBillingSignalsForBalance(subscription.anlasBalance);
       _updateState(SubscriptionState.loaded(subscription));
 
       final accountId = authSession.accountId;
@@ -415,21 +467,44 @@ class AnlasBalanceWatcher extends _$AnlasBalanceWatcher {
     // 检测余额减少
     if (_lastBalance != null && currentBalance != null) {
       final cost = _lastBalance! - currentBalance;
-      if (cost > 0) {
-        // 延迟一点记录，避免刷新时的瞬时状态
-        Future.microtask(() => _recordCost(cost));
+      if (cost > 0 && ref.read(authNotifierProvider).isAuthenticated) {
+        final coalesced = ref
+            .read(subscriptionNotifierProvider.notifier)
+            .consumeCoalescedBillingSignals();
+        final capturedAccount = account;
+        // 延迟一点记录，避免刷新时的瞬时状态；捕获当时账号并标明为差值估算。
+        Future.microtask(
+          () => _recordCost(
+            cost,
+            accountId: capturedAccount,
+            merged: coalesced > 1,
+          ),
+        );
+      } else if (cost < 0) {
+        ref
+            .read(subscriptionNotifierProvider.notifier)
+            .consumeCoalescedBillingSignals();
       }
     }
 
     _lastBalance = currentBalance;
   }
 
-  Future<void> _recordCost(int cost) async {
+  Future<void> _recordCost(
+    int cost, {
+    required String? accountId,
+    required bool merged,
+  }) async {
     try {
       final anlasService = await ref.read(
         anlasStatisticsServiceProvider.future,
       );
-      await anlasService.recordCost(cost);
+      await anlasService.recordCost(
+        cost,
+        accountId: accountId,
+        estimated: true,
+        merged: merged,
+      );
       AppLogger.i('Auto-recorded Anlas cost: $cost', 'AnlasBalanceWatcher');
     } catch (e) {
       AppLogger.e(

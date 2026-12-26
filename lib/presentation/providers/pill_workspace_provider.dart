@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/models/prompt_block/prompt_block.dart';
 
+import '../../core/services/desktop_app_shutdown_service.dart';
 import '../../core/storage/pill_workspace_storage.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/draft_history.dart';
@@ -16,6 +17,7 @@ import 'prompt_block_library_provider.dart';
 import 'pill_roll_coordinator.dart';
 import 'style_explore/deep_round_roll_guard.dart';
 import '../utils/prompt_block_bundle_insertion.dart';
+import '../utils/prompt_block_bundle_undo.dart';
 import '../utils/prompt_block_instance_bundle.dart';
 
 /// 药丸工作区状态：文档 + 最近一次投影结果。
@@ -47,9 +49,15 @@ class PillWorkspaceState {
   int get hashCode => Object.hash(document, projection);
 }
 
-final pillWorkspaceStorageProvider = Provider<PillWorkspaceStorage>(
-  (ref) => PillWorkspaceStorage(),
-);
+final pillWorkspaceStorageProvider = Provider<PillWorkspaceStorage>((ref) {
+  final storage = PillWorkspaceStorage();
+  final unregister = DesktopAppShutdownService.registerCleanup(
+    storage.flush,
+    name: 'Pill workspace storage',
+  );
+  ref.onDispose(unregister);
+  return storage;
+});
 
 /// Observers can notice document-only edits without initializing unopened lanes.
 final pillWorkspaceRevisionProvider = StateProvider<int>((ref) => 0);
@@ -84,54 +92,217 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
   late DraftHistory<PillDocument> _history;
   late PillWorkspaceStorage _storage;
   int _historyBatchDepth = 0;
+  String? _batchTransactionId;
+  bool _hasStoredOrEditedState = false;
   static const Duration _typingPersistDebounce = Duration(milliseconds: 300);
   Timer? _persistTimer;
   PillDocument? _pendingPersistDocument;
+  int? _pendingPersistGeneration;
+  int _projectionSyncCounter = 0;
+  int? _pendingProjectionSyncToken;
+  bool _needsCharacterFlush = false;
+  bool _disposed = false;
 
   bool get canUndo => _history.canUndo;
   bool get canRedo => _history.canRedo;
+  int? get currentHistoryCaret => _history.currentCaret;
+  String? get currentTransactionId => _history.currentTransactionId;
+  String? get nextRedoTransactionId => _history.nextRedoTransactionId;
+
+  String? get _activeTransactionId =>
+      ref.read(promptBlockTransactionCoordinatorProvider).activeTransactionId;
+
+  /// Records that [projection] has been handed off to external prompt/character
+  /// state so shutdown will not re-push a stale projection over later writes.
+  void markProjectionSynced(
+    String projection, {
+    bool characterSavePending = false,
+  }) {
+    if (_disposed) return;
+    if (state.projection == projection) {
+      _pendingProjectionSyncToken = null;
+    }
+    if (characterSavePending) {
+      _needsCharacterFlush = true;
+    }
+  }
 
   /// Leaving an editor ends its typing burst without discarding lane history.
   void closeTypingGroup() {
     _history.closeGroup();
+    final syncToken = _pendingProjectionSyncToken;
+    final capturedProjection = state.projection;
     flushPendingPersist();
-    if (arg == PillScopes.main || arg == PillScopes.negative) {
+    if (syncToken != null) {
+      // PromptPillEditor may blur, deactivate, or switch scopes before its
+      // post-frame callback runs; schedule a microtask fallback so the latest
+      // projection still reaches generation/character state without mutating
+      // providers synchronously during deactivate/didUpdateWidget.
+      Future.microtask(() {
+        if (_disposed || _pendingProjectionSyncToken != syncToken) return;
+        if (hasUnresolvedLibraryBlocks) return;
+        if (state.projection != capturedProjection) return;
+        PillRollCoordinator.syncLaneProjectionIfPresent(
+          ref,
+          arg,
+          capturedProjection,
+          flushPrompt: arg == PillScopes.main || arg == PillScopes.negative,
+        );
+      });
+    } else if (arg == PillScopes.main || arg == PillScopes.negative) {
       ref.read(pillRollCoordinatorProvider).flushPromptPersist();
     }
   }
 
   /// Immediately persists any debounced typing draft for this lane.
   void flushPendingPersist() {
-    _persistTimer?.cancel();
-    _persistTimer = null;
-    final pending = _pendingPersistDocument;
-    _pendingPersistDocument = null;
-    if (pending != null) {
-      _persistNow(pending);
+    unawaited(flushPendingPersistAsync());
+  }
+
+  /// Immediately persists any debounced typing draft and awaits in-flight
+  /// storage writes for this lane.
+  Future<void> flushPendingPersistAsync() async {
+    while (true) {
+      _persistTimer?.cancel();
+      _persistTimer = null;
+      final pending = _pendingPersistDocument;
+      final expectedGen = _pendingPersistGeneration;
+      _pendingPersistDocument = null;
+      _pendingPersistGeneration = null;
+      if (pending != null) {
+        await _persistNow(pending, expectedGeneration: expectedGen);
+        continue;
+      }
+      await _storage.flush(scope: arg);
+      if (_pendingPersistDocument == null) return;
+    }
+  }
+
+  /// Shutdown flush registered with [DesktopAppShutdownService].
+  ///
+  /// Flushes debounced pill documents, awaits in-flight storage writes, and
+  /// commits any unsynced projection before Hive boxes close.
+  Future<void> flushForShutdown() async {
+    if (_disposed) return;
+    final hadPendingDoc = _pendingPersistDocument != null;
+    await flushPendingPersistAsync();
+    if (_disposed) return;
+    final hadUnsyncedProjection = _pendingProjectionSyncToken != null;
+    final shouldSyncProjection =
+        hadUnsyncedProjection && !hasUnresolvedLibraryBlocks;
+    final needsCharFlush =
+        _needsCharacterFlush || hadPendingDoc || shouldSyncProjection;
+    final projection = state.projection;
+    if (hadPendingDoc || shouldSyncProjection || _needsCharacterFlush) {
+      _needsCharacterFlush = false;
+      await PillRollCoordinator.flushLaneProjection(
+        ref,
+        arg,
+        projection,
+        syncProjection: shouldSyncProjection,
+        flushCharacterStore: needsCharFlush,
+      );
     }
   }
 
   /// A compound document operation (for example selection → block) is one
   /// history step, even when existing insertion helpers perform several writes.
-  void editAsSingleStep(VoidCallback edit) {
+  void editAsSingleStep(
+    VoidCallback edit, {
+    int? beforeCaret,
+    int? afterCaret,
+  }) {
     _history.closeGroup();
+    if (beforeCaret != null) _history.setCurrentCaret(beforeCaret);
+    if (_historyBatchDepth == 0) {
+      _batchTransactionId = null;
+    }
     _historyBatchDepth++;
     try {
       edit();
     } finally {
       _historyBatchDepth--;
-      if (_historyBatchDepth == 0) _history.record(state.document);
+      if (_historyBatchDepth == 0) {
+        final txId = _activeTransactionId ?? _batchTransactionId;
+        _batchTransactionId = null;
+        _history.record(state.document, transactionId: txId, caret: afterCaret);
+      }
     }
   }
 
   void undo() {
+    final txId = _history.currentTransactionId;
     final document = _history.undo();
-    if (document != null) _apply(document, recordHistory: false);
+    if (document == null) return;
+    _apply(document, recordHistory: false);
+    if (!hasUnresolvedLibraryBlocks) {
+      PillRollCoordinator.syncLaneProjectionIfPresent(
+        ref,
+        arg,
+        state.projection,
+      );
+    }
+    if (txId != null) {
+      _syncPeerHistory(txId, redo: false);
+    }
   }
 
   void redo() {
+    final txId = _history.nextRedoTransactionId;
     final document = _history.redo();
-    if (document != null) _apply(document, recordHistory: false);
+    if (document == null) return;
+    _apply(document, recordHistory: false);
+    if (!hasUnresolvedLibraryBlocks) {
+      PillRollCoordinator.syncLaneProjectionIfPresent(
+        ref,
+        arg,
+        state.projection,
+      );
+    }
+    if (txId != null) {
+      _syncPeerHistory(txId, redo: true);
+    }
+  }
+
+  void _syncPeerHistory(String txId, {required bool redo}) {
+    final peerScope = peerPromptScope(arg);
+    if (peerScope == null) return;
+    final peerProvider = pillWorkspaceProvider(peerScope);
+    if (!ref.exists(peerProvider)) return;
+    final peer = ref.read(peerProvider.notifier);
+    if (redo) {
+      peer._applyPeerRedo(txId);
+    } else {
+      peer._applyPeerUndo(txId);
+    }
+  }
+
+  void _applyPeerUndo(String txId) {
+    if (_history.currentTransactionId != txId) return;
+    final document = _history.undo();
+    if (document == null) return;
+    _apply(document, recordHistory: false);
+    if (!hasUnresolvedLibraryBlocks) {
+      PillRollCoordinator.syncLaneProjectionIfPresent(
+        ref,
+        arg,
+        state.projection,
+      );
+    }
+  }
+
+  void _applyPeerRedo(String txId) {
+    if (_history.nextRedoTransactionId != txId) return;
+    final document = _history.redo();
+    if (document == null) return;
+    _apply(document, recordHistory: false);
+    if (!hasUnresolvedLibraryBlocks) {
+      PillRollCoordinator.syncLaneProjectionIfPresent(
+        ref,
+        arg,
+        state.projection,
+      );
+    }
   }
 
   /// 最近被移除实例的墓碑缓存（marker → 实例快照）。
@@ -151,19 +322,59 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
   /// 活跃 lane 注册表（P2.5）：roll 协调器据此枚举各工作区。
   /// keep-alive 家族实例一旦建立即常驻；角色删除走 [forgetScope] 摘除。
   static final Set<String> activeScopes = <String>{};
+  static final Map<String, Set<PillWorkspaceNotifier>> _liveNotifiers = {};
 
   /// 从注册表摘除 lane（角色删除/清空时随 `deleteScope` 一并调用）。
-  static void forgetScope(String scope) => activeScopes.remove(scope);
+  ///
+  /// 同时取消该 scope 尚未落盘的防抖写入，避免已删角色在定时器到期或退出刷盘时复活。
+  static void forgetScope(String scope) {
+    activeScopes.remove(scope);
+    final group = _liveNotifiers[scope];
+    if (group != null) {
+      for (final notifier in List.of(group)) {
+        notifier._cancelPendingForDeletedScope();
+      }
+    }
+  }
+
+  void _cancelPendingForDeletedScope() {
+    _persistTimer?.cancel();
+    _persistTimer = null;
+    _pendingPersistDocument = null;
+    _pendingPersistGeneration = null;
+    _pendingProjectionSyncToken = null;
+    _needsCharacterFlush = false;
+  }
 
   @override
   PillWorkspaceState build(String scope) {
+    _disposed = false;
+    _batchTransactionId = null;
+    _pendingPersistDocument = null;
+    _pendingPersistGeneration = null;
+    _pendingProjectionSyncToken = null;
+    _needsCharacterFlush = false;
     activeScopes.add(scope);
-    // 块定义编辑后，未挂载的负面/角色编辑器也要立即更新投影。
-    ref.listen(promptBlockLibraryNotifierProvider, (_, __) {
+    _liveNotifiers
+        .putIfAbsent(scope, () => <PillWorkspaceNotifier>{})
+        .add(this);
+    // 块定义编辑后，未挂载的负面/角色编辑器也要立即更新投影；
+    // 冷启动块库就绪后补物化与同步，避免未就绪期缺词投影覆写存档。
+    ref.listen(promptBlockLibraryNotifierProvider, (previous, next) {
+      if (next.valueOrNull == null) return;
+      // Refreshing an already resolved library must not flush an unrelated
+      // draft edit in the middle of an Agent version check.
+      final resolving =
+          previous?.valueOrNull == null &&
+          _documentNeedsLibrary(state.document);
       final before = state.projection;
+      final materialized = _materializeRolls(state.document);
+      if (materialized != state.document) {
+        _apply(materialized, recordHistory: false);
+      }
       refreshProjection();
       final after = state.projection;
-      if (before != after) {
+      if (before != after || resolving) {
         ref.read(pillRollCoordinatorProvider).syncLaneProjection(arg, after);
       }
     });
@@ -174,10 +385,22 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     final storage = ref.read(pillWorkspaceStorageProvider);
     _storage = storage;
     final restored = storage.tryLoadSync(scope);
+    _hasStoredOrEditedState = restored != null;
     // 挂载即兜底物化：未锁定存档里的随机实例若缺 currentRoll 先 roll 再投影
     final document = _materializeRolls(restored ?? PillDocument.empty());
     _history = DraftHistory(document);
+    final unregisterShutdown = DesktopAppShutdownService.registerStateFlush(
+      flushForShutdown,
+      name: 'Pill workspace ($scope)',
+    );
     ref.onDispose(() {
+      _disposed = true;
+      unregisterShutdown();
+      final group = _liveNotifiers[scope];
+      group?.remove(this);
+      if (group != null && group.isEmpty) {
+        _liveNotifiers.remove(scope);
+      }
       flushPendingPersist();
       _history.dispose();
     });
@@ -193,38 +416,79 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     bool userEdit = false,
     bool composing = false,
     List<PromptSection>? sections,
+    int? beforeCaret,
+    int? caret,
   }) {
     var document = state.document;
     if (text == document.text) {
-      if (userEdit && !composing) _history.record(document, merge: true);
+      if (userEdit && !composing) {
+        _history.record(document, merge: true, caret: caret);
+      }
       return;
     }
     // R02: deleting one face of a paired block removes its peers too.
-    final removed = [
-      for (final entry in document.instances.entries)
-        if (entry.value.bundleId != null && !text.contains(entry.key))
+    final removed = <PromptBlockInstanceBundle>[];
+    int? removedMarkerIndex;
+    for (final entry in document.instances.entries) {
+      if (entry.value.bundleId != null && !text.contains(entry.key)) {
+        removedMarkerIndex ??= document.text.indexOf(entry.key);
+        removed.add(
           readPromptBlockInstanceBundleWithReader(
             ref.read,
             arg,
             entry.key,
             localDocument: document,
           ),
-    ];
-    document = _resurrectMarkers(document, text);
-    var reconciled = PillDocumentEditor.reconcile(document, text);
-    if (sections != null) reconciled = reconciled.copyWith(sections: sections);
-    final plainTyping =
-        userEdit && mapEquals(state.document.instances, reconciled.instances);
-    _apply(
-      reconciled,
-      // Inserting/removing a marker is a structural edit, never part of the
-      // adjacent typing burst. Its snapshot includes the complete instance map.
-      mergeHistory: plainTyping,
-      recordHistory: !composing,
-      debouncePersist: plainTyping,
+        );
+      }
+    }
+    final hasPeerRemoval = removed.any(
+      (bundle) => bundle.members.any((member) => member.scope != arg),
     );
-    for (final bundle in removed) {
-      _removeBundlePeers(bundle);
+    final effectiveBeforeCaret =
+        beforeCaret ??
+        (removedMarkerIndex != null && removedMarkerIndex >= 0
+            ? (removedMarkerIndex + 1).clamp(0, document.text.length)
+            : null);
+    final effectiveCaret =
+        caret ??
+        (removedMarkerIndex != null && removedMarkerIndex >= 0
+            ? removedMarkerIndex.clamp(0, text.length)
+            : null);
+    // Deleting a paired block during IME composition still mutates the opposite
+    // face, so treat it as a shared structural transaction to keep undo atomic.
+    final shouldRecordHistory = !composing || hasPeerRemoval;
+    void applyChange() {
+      if (effectiveBeforeCaret != null && shouldRecordHistory) {
+        _history.setCurrentCaret(effectiveBeforeCaret);
+      }
+      document = _resurrectMarkers(document, text);
+      var reconciled = PillDocumentEditor.reconcile(document, text);
+      if (sections != null) {
+        reconciled = reconciled.copyWith(sections: sections);
+      }
+      final plainTyping =
+          userEdit && mapEquals(state.document.instances, reconciled.instances);
+      _apply(
+        reconciled,
+        // Inserting/removing a marker is a structural edit, never part of the
+        // adjacent typing burst. Its snapshot includes the complete instance map.
+        mergeHistory: plainTyping,
+        recordHistory: shouldRecordHistory,
+        debouncePersist: plainTyping,
+        caret: effectiveCaret,
+      );
+      for (final bundle in removed) {
+        _removeBundlePeers(bundle);
+      }
+    }
+
+    if (hasPeerRemoval) {
+      ref
+          .read(promptBlockTransactionCoordinatorProvider)
+          .runTransaction(applyChange);
+    } else {
+      applyChange();
     }
   }
 
@@ -257,6 +521,7 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     required int offset,
     required String blockId,
     PillTempContent? temp,
+    String prefix = '',
     bool useNegativeContent = false,
     bool countUse = true,
     String? bundleId,
@@ -270,6 +535,7 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     if (temp == null && !useNegativeContent && translationZh != null) {
       insertTranslationAt(
         offset: offset,
+        prefix: prefix,
         source: block!.content,
         zh: translationZh,
         marks: TranslationPill.fromJson({
@@ -293,16 +559,20 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
       }
       return;
     }
+    final safeOffset = offset.clamp(0, state.document.text.length);
+    _history.setCurrentCaret(safeOffset);
     _apply(
       PillDocumentEditor.insertBlock(
         state.document,
-        offset: offset,
+        offset: safeOffset,
+        prefix: prefix,
         blockId: blockId,
         temp: temp,
         useNegativeContent: useNegativeContent,
         bundleId: bundleId,
         rollScopeMask: rollScopeMask,
       ),
+      caret: safeOffset + prefix.length + 1,
     );
     if (countUse && temp == null) {
       unawaited(
@@ -324,8 +594,10 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     final before = state.document;
     final ins = formatPromptTextInsertion(before.text, offset, content);
     if (ins.text.isEmpty) return offset.clamp(0, before.text.length);
+    _history.setCurrentCaret(offset.clamp(0, before.text.length));
     final nextText = before.text.replaceRange(ins.start, ins.end, ins.text);
-    _apply(PillDocumentEditor.reconcile(before, nextText));
+    final afterCaret = ins.start + ins.text.length;
+    _apply(PillDocumentEditor.reconcile(before, nextText), caret: afterCaret);
     if (countUse && blockId != null && blockId.isNotEmpty) {
       unawaited(
         ref
@@ -334,7 +606,7 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
             .onError((_, __) {}),
       );
     }
-    return ins.start + ins.text.length;
+    return afterCaret;
   }
 
   void insertTranslationAt({
@@ -356,6 +628,7 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     if (before != state.document) _history.record(before);
     final marker = PillDocumentEditor.allocateMarker(before);
     final safe = offset.clamp(0, before.text.length);
+    _history.setCurrentCaret(safe);
     final instances = Map<String, PillInstance>.of(before.instances)
       ..[marker] = PillInstance(
         blockId: blockId,
@@ -377,6 +650,7 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
         text: before.text.replaceRange(safe, safe, '$prefix$marker'),
         instances: instances,
       ),
+      caret: safe + prefix.length + 1,
     );
   }
 
@@ -459,22 +733,32 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     if (!split) return marker;
     final id = local.bundleId == null ? null : const Uuid().v4();
     var actual = marker;
-    for (final member in bundle.members) {
-      final lane = member.scope == arg
-          ? this
-          : ref.read(pillWorkspaceProvider(member.scope).notifier);
-      final (document, isolated) = PillDocumentEditor.isolateOccurrence(
-        lane.state.document,
-        member.marker,
-        occurrence: occurrence.clamp(
-          0,
-          lane.state.document.text.split(member.marker).length - 2,
-        ),
-      );
-      final instances = Map<String, PillInstance>.of(document.instances)
-        ..[isolated] = document.instances[isolated]!.copyWith(bundleId: id);
-      lane._apply(document.copyWith(instances: instances));
-      if (member.scope == arg) actual = isolated;
+    void applySplit() {
+      for (final member in bundle.members) {
+        final lane = member.scope == arg
+            ? this
+            : ref.read(pillWorkspaceProvider(member.scope).notifier);
+        final (document, isolated) = PillDocumentEditor.isolateOccurrence(
+          lane.state.document,
+          member.marker,
+          occurrence: occurrence.clamp(
+            0,
+            lane.state.document.text.split(member.marker).length - 2,
+          ),
+        );
+        final instances = Map<String, PillInstance>.of(document.instances)
+          ..[isolated] = document.instances[isolated]!.copyWith(bundleId: id);
+        lane._apply(document.copyWith(instances: instances));
+        if (member.scope == arg) actual = isolated;
+      }
+    }
+
+    if (bundle.members.length > 1) {
+      ref
+          .read(promptBlockTransactionCoordinatorProvider)
+          .runTransaction(applySplit);
+    } else {
+      applySplit();
     }
     return actual;
   }
@@ -701,18 +985,44 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
       marker,
       localDocument: state.document,
     );
-    _apply(PillDocumentEditor.removeMarker(state.document, marker));
-    _removeBundlePeers(bundle);
+    final hasPeers = bundle.members.any((member) => member.scope != arg);
+    void applyRemoval() {
+      final idx = state.document.text.indexOf(marker);
+      if (idx >= 0) {
+        _history.setCurrentCaret(
+          (idx + 1).clamp(0, state.document.text.length),
+        );
+      }
+      final removed = PillDocumentEditor.removeMarker(state.document, marker);
+      _apply(
+        removed,
+        caret: idx >= 0 ? idx.clamp(0, removed.text.length) : null,
+      );
+      _removeBundlePeers(bundle);
+    }
+
+    if (hasPeers) {
+      ref
+          .read(promptBlockTransactionCoordinatorProvider)
+          .runTransaction(applyRemoval);
+    } else {
+      applyRemoval();
+    }
   }
 
   void _removeBundlePeers(PromptBlockInstanceBundle bundle) {
     for (final member in bundle.members) {
       if (member.scope == arg) continue;
       final lane = pillWorkspaceProvider(member.scope);
-      ref.read(lane.notifier).removeMarker(member.marker);
-      ref
-          .read(pillRollCoordinatorProvider)
-          .syncLaneProjection(member.scope, ref.read(lane).projection);
+      final peerNotifier = ref.read(lane.notifier);
+      peerNotifier.removeMarker(member.marker);
+      if (!peerNotifier.hasUnresolvedLibraryBlocks) {
+        PillRollCoordinator.syncLaneProjectionIfPresent(
+          ref,
+          member.scope,
+          ref.read(lane).projection,
+        );
+      }
     }
   }
 
@@ -788,20 +1098,30 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
         ? const Uuid().v4()
         : local.bundleId;
     var actualMarker = marker;
-    for (final member in bundle.members) {
-      final notifier = member.scope == arg
-          ? this
-          : ref.read(pillWorkspaceProvider(member.scope).notifier);
-      final actual = notifier._setTempOccurrence(
-        member.marker,
-        temp,
-        occurrence.clamp(
-          0,
-          notifier.state.document.text.split(member.marker).length - 2,
-        ),
-        bundleId: bundleId,
-      );
-      if (member.scope == arg) actualMarker = actual;
+    void applyTemp() {
+      for (final member in bundle.members) {
+        final notifier = member.scope == arg
+            ? this
+            : ref.read(pillWorkspaceProvider(member.scope).notifier);
+        final actual = notifier._setTempOccurrence(
+          member.marker,
+          temp,
+          occurrence.clamp(
+            0,
+            notifier.state.document.text.split(member.marker).length - 2,
+          ),
+          bundleId: bundleId,
+        );
+        if (member.scope == arg) actualMarker = actual;
+      }
+    }
+
+    if (bundle.members.length > 1) {
+      ref
+          .read(promptBlockTransactionCoordinatorProvider)
+          .runTransaction(applyTemp);
+    } else {
+      applyTemp();
     }
     _syncBundle(bundle);
     return actualMarker;
@@ -827,12 +1147,18 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
 
   void _syncBundle(PromptBlockInstanceBundle bundle) {
     for (final member in bundle.members) {
+      final notifier = member.scope == arg
+          ? this
+          : ref.read(pillWorkspaceProvider(member.scope).notifier);
+      if (notifier.hasUnresolvedLibraryBlocks) continue;
       final projection = member.scope == arg
           ? state.projection
           : ref.read(pillWorkspaceProvider(member.scope)).projection;
-      ref
-          .read(pillRollCoordinatorProvider)
-          .syncLaneProjection(member.scope, projection);
+      PillRollCoordinator.syncLaneProjectionIfPresent(
+        ref,
+        member.scope,
+        projection,
+      );
     }
   }
 
@@ -846,11 +1172,21 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
       marker,
       localDocument: state.document,
     );
-    for (final member in bundle.members) {
-      final notifier = member.scope == arg
-          ? this
-          : ref.read(pillWorkspaceProvider(member.scope).notifier);
-      notifier._replaceTemp(member.marker);
+    void applyRevert() {
+      for (final member in bundle.members) {
+        final notifier = member.scope == arg
+            ? this
+            : ref.read(pillWorkspaceProvider(member.scope).notifier);
+        notifier._replaceTemp(member.marker);
+      }
+    }
+
+    if (bundle.members.length > 1) {
+      ref
+          .read(promptBlockTransactionCoordinatorProvider)
+          .runTransaction(applyRevert);
+    } else {
+      applyRevert();
     }
     _syncBundle(bundle);
   }
@@ -949,19 +1285,42 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
               entry.value,
         )) {
       // Split only after admission. A failed write must leave both lanes intact.
-      final selected = occurrence == null
-          ? bundle
-          : readPromptBlockInstanceBundleWithReader(
-              ref.read,
-              arg,
-              isolateMarkerOccurrence(marker, occurrence: occurrence),
-              localDocument: state.document,
-            );
-      for (final member in selected.members) {
-        final notifier = member.scope == arg
-            ? this
-            : ref.read(pillWorkspaceProvider(member.scope).notifier);
-        notifier._replaceTemp(member.marker, blockId: created.id);
+      // Keep splitting + replacing in one shared transaction and one history
+      // step per lane so a single Ctrl+Z reverts both faces cleanly.
+      late PromptBlockInstanceBundle selected;
+      final lanes = <PillWorkspaceNotifier>[
+        for (final member in bundle.members)
+          member.scope == arg
+              ? this
+              : ref.read(pillWorkspaceProvider(member.scope).notifier),
+      ];
+      void applyBatched(int index) {
+        if (index >= lanes.length) {
+          selected = occurrence == null
+              ? bundle
+              : readPromptBlockInstanceBundleWithReader(
+                  ref.read,
+                  arg,
+                  isolateMarkerOccurrence(marker, occurrence: occurrence),
+                  localDocument: state.document,
+                );
+          for (final member in selected.members) {
+            final notifier = member.scope == arg
+                ? this
+                : ref.read(pillWorkspaceProvider(member.scope).notifier);
+            notifier._replaceTemp(member.marker, blockId: created.id);
+          }
+          return;
+        }
+        lanes[index].editAsSingleStep(() => applyBatched(index + 1));
+      }
+
+      if (bundle.members.length > 1) {
+        ref
+            .read(promptBlockTransactionCoordinatorProvider)
+            .runTransaction(() => applyBatched(0));
+      } else {
+        applyBatched(0);
       }
       _syncBundle(selected);
     }
@@ -995,29 +1354,32 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
       marker,
       localDocument: state.document,
     );
-    for (final member in bundle.members) {
-      final notifier = member.scope == arg
-          ? this
-          : ref.read(pillWorkspaceProvider(member.scope).notifier);
-      notifier._expandOccurrence(
-        member.marker,
-        occurrence.clamp(
-          0,
-          notifier.state.document.text.split(member.marker).length - 2,
-        ),
-        content: member.instance.useNegativeContent
-            ? tempNegativeContent
-            : tempContent,
-      );
+    void applyExpand() {
+      for (final member in bundle.members) {
+        final notifier = member.scope == arg
+            ? this
+            : ref.read(pillWorkspaceProvider(member.scope).notifier);
+        notifier._expandOccurrence(
+          member.marker,
+          occurrence.clamp(
+            0,
+            notifier.state.document.text.split(member.marker).length - 2,
+          ),
+          content: member.instance.useNegativeContent
+              ? tempNegativeContent
+              : tempContent,
+        );
+      }
     }
-    for (final member in bundle.members) {
-      final projection = member.scope == arg
-          ? state.projection
-          : ref.read(pillWorkspaceProvider(member.scope)).projection;
+
+    if (bundle.members.length > 1) {
       ref
-          .read(pillRollCoordinatorProvider)
-          .syncLaneProjection(member.scope, projection);
+          .read(promptBlockTransactionCoordinatorProvider)
+          .runTransaction(applyExpand);
+    } else {
+      applyExpand();
     }
+    _syncBundle(bundle);
   }
 
   void _expandOccurrence(String marker, int occurrence, {String? content}) {
@@ -1084,20 +1446,76 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
   }
 
   /// 用外部纯文本整体重建（剥离任何私有区字符，实例清空）。
-  void replaceWithPlainText(String text) {
+  void replaceWithPlainText(String text, {bool fromExternalSync = false}) {
     _apply(
       PillDocument(
         text: PillDocumentEditor.stripMarkers(text),
         instances: const {},
       ),
+      fromExternalSync: fromExternalSync,
     );
+  }
+
+  /// Whether this lane is a pristine empty lane eligible for one-time plain
+  /// text seeding (never previously persisted, edited, or cleared).
+  bool get canSeedFromPlainText {
+    if (_hasStoredOrEditedState ||
+        _pendingProjectionSyncToken != null ||
+        _history.canUndo ||
+        _history.canRedo) {
+      return false;
+    }
+    final current = state.document;
+    return current.sections.isEmpty &&
+        current.text.isEmpty &&
+        current.instances.isEmpty &&
+        current.readings.isEmpty;
+  }
+
+  /// Whether the current document contains enabled library-backed markers that
+  /// cannot resolve yet because the block library has not finished loading.
+  bool get hasUnresolvedLibraryBlocks {
+    if (ref.read(promptBlockLibraryNotifierProvider).valueOrNull != null) {
+      return false;
+    }
+    return _documentNeedsLibrary(state.document);
+  }
+
+  static bool _documentNeedsLibrary(PillDocument document) {
+    for (final entry in document.instances.entries) {
+      final instance = entry.value;
+      if (!instance.enabled ||
+          instance.temporary ||
+          instance.translation != null) {
+        continue;
+      }
+      if (instance.settings.hasRoll && instance.currentRoll != null) {
+        continue;
+      }
+      if (document.text.contains(entry.key)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// 首次打开空 lane 时的存量播种：若已有存档、历史或编辑（含未投递清空）绝不覆盖。
+  bool seedFromPlainText(String text) {
+    if (text.isEmpty || !canSeedFromPlainText) {
+      return false;
+    }
+    replaceWithPlainText(text, fromExternalSync: true);
+    return true;
   }
 
   /// 外部纯文本写入的统一协调入口（与旧工作区语义一致）：
   /// 与当前投影等价时保留文档结构，否则重建。返回是否发生了重建。
   bool syncFromPlainText(String text) {
-    if (state.projection == text) return false;
-    replaceWithPlainText(text);
+    if (state.projection == text) {
+      _pendingProjectionSyncToken = null;
+      return false;
+    }
+    replaceWithPlainText(text, fromExternalSync: true);
     return true;
   }
 
@@ -1200,6 +1618,9 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
   /// 更新路径绕过用户锁定。保证「L1 显示 = 生成发送 = token 计数」三者
   /// 永远同一份。
   PillDocument _materializeRolls(PillDocument document) {
+    if (ref.read(promptBlockLibraryNotifierProvider).valueOrNull == null) {
+      return document;
+    }
     var changed = false;
     final instances = Map<String, PillInstance>.of(document.instances);
     for (final entry in instances.entries) {
@@ -1254,21 +1675,42 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
     bool mergeHistory = false,
     bool recordHistory = true,
     bool debouncePersist = false,
+    bool fromExternalSync = false,
+    int? caret,
   }) {
+    activeScopes.add(arg);
+    _hasStoredOrEditedState = true;
     document = _materializeRolls(document);
+    final activeTxId = _activeTransactionId;
+    if (_historyBatchDepth > 0 && activeTxId != null) {
+      _batchTransactionId ??= activeTxId;
+    }
     if (recordHistory && _historyBatchDepth == 0) {
-      _history.record(document, merge: mergeHistory);
+      _history.record(
+        document,
+        merge: mergeHistory,
+        transactionId: activeTxId,
+        caret: caret,
+      );
     }
     _recordTombstones(state.document, document);
-    state = PillWorkspaceState(
-      document: document,
-      projection: _project(document),
-    );
+    final nextProjection = _project(document);
+    final projectionChanged = nextProjection != state.projection;
+    state = PillWorkspaceState(document: document, projection: nextProjection);
+    if (fromExternalSync) {
+      _pendingProjectionSyncToken = null;
+      _needsCharacterFlush = false;
+    } else if (projectionChanged) {
+      _pendingProjectionSyncToken = ++_projectionSyncCounter;
+      if (arg.startsWith('char:')) {
+        _needsCharacterFlush = true;
+      }
+    }
     ref.read(pillWorkspaceRevisionProvider.notifier).state++;
     if (debouncePersist) {
       _schedulePersist(document);
     } else {
-      _persistNow(document);
+      unawaited(_persistNow(document));
     }
   }
 
@@ -1287,23 +1729,31 @@ class PillWorkspaceNotifier extends FamilyNotifier<PillWorkspaceState, String> {
 
   void _schedulePersist(PillDocument document) {
     _pendingPersistDocument = document;
+    _pendingPersistGeneration = _storage.scopeGeneration(arg);
     _persistTimer?.cancel();
     _persistTimer = Timer(_typingPersistDebounce, () {
       _persistTimer = null;
       final pending = _pendingPersistDocument;
+      final expectedGen = _pendingPersistGeneration;
       _pendingPersistDocument = null;
+      _pendingPersistGeneration = null;
       if (pending != null) {
-        _persistNow(pending);
+        unawaited(_persistNow(pending, expectedGeneration: expectedGen));
       }
     });
   }
 
-  void _persistNow(PillDocument document) {
+  Future<void> _persistNow(PillDocument document, {int? expectedGeneration}) {
     _persistTimer?.cancel();
     _persistTimer = null;
     _pendingPersistDocument = null;
-    // fire-and-forget：持久化失败不打断编辑，Box 未打开时内部直接跳过。
-    _storage.persist(arg, document);
+    _pendingPersistGeneration = null;
+    // 持久化失败不打断编辑，Box 未打开时内部直接跳过。
+    return _storage.persist(
+      arg,
+      document,
+      expectedGeneration: expectedGeneration,
+    );
   }
 }
 

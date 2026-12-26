@@ -13,6 +13,7 @@ import '../../../core/network/nai_api_endpoint_service.dart';
 import '../../../data/models/image/image_params.dart';
 import '../../../data/services/nai_agent/agent_snapshot_files.dart';
 import '../../../data/providers/auth_provider.dart';
+import '../../wiring/generation_backend.dart';
 import '../subscription_provider.dart';
 import '../image_generation_provider.dart';
 import '../generation/image_workflow_controller.dart';
@@ -27,9 +28,29 @@ import '../generation/cloud_upscale_provider.dart';
 import '../director_tools_notifier.dart';
 import '../krita/krita_bridge_notifier.dart';
 
+/// In-flight prompt-set card actions, keyed by `workspaceId/chatId/setId -> cardId`.
+/// Kept in Riverpod state so sidebar collapse or route changes never lose
+/// running card indicators or cancel an active generation, and so concurrent
+/// prompt-set cards and Pi tools cannot interleave on the shared workbench.
+final agentPromptSetBusyProvider = StateProvider<Map<String, String>>(
+  (ref) => const {},
+);
+
 /// Same native busy boundary for model calls and idle prompt-set buttons.
-bool naiAgentGenerationBusy(Ref ref) =>
+bool naiAgentGenerationBusy(
+  Ref ref, {
+  String? excludePromptSetKey,
+  bool includePromptSetBusy = true,
+}) =>
     ref.read(imageGenerationNotifierProvider).isGenerating ||
+    (ref.exists(generationBackendProvider) &&
+        ref.read(generationBackendProvider).hasActiveSeries) ||
+    (includePromptSetBusy &&
+        ref.exists(agentPromptSetBusyProvider) &&
+        ref
+            .read(agentPromptSetBusyProvider)
+            .keys
+            .any((key) => key != excludePromptSetKey)) ||
     (ref.exists(styleGenerationProvider) &&
         ref.read(styleGenerationProvider).isGenerating) ||
     (ref.exists(exploreRunRunnerProvider) &&
@@ -56,9 +77,26 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
     List<GeneratedImage>,
   )?
   completed,
+  bool isolateTemporaryTool = false,
 }) {
   NaiAgentGenerationInput read(Map<String, dynamic> params) {
-    final current = ref.read(generationRequestParamsProvider);
+    final hasWorkflow = ref.exists(imageWorkflowControllerProvider);
+    final workflowController = hasWorkflow
+        ? ref.read(imageWorkflowControllerProvider.notifier)
+        : null;
+    final workflow = isolateTemporaryTool
+        ? workflowController?.isolatedDraftWorkflow
+        : (hasWorkflow ? ref.read(imageWorkflowControllerProvider) : null);
+    final current =
+        isolateTemporaryTool && workflowController != null && workflow != null
+        ? projectGenerationRequest(
+            workflowController.draftParamsForGeneration(
+              workflowController.isolatedDraftParams,
+            ),
+            workflow,
+            enabled: ref.read(generationImg2ImgEnabledProvider),
+          )
+        : ref.read(generationRequestParamsProvider);
     final requestedRuns = params['requests'] as int?;
     if (requestedRuns != null && requestedRuns > 1) {
       throw const NaiAgentToolError(
@@ -101,9 +139,6 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
       batchSize: size,
     );
     final auth = ref.read(authNotifierProvider);
-    final workflow = ref.exists(imageWorkflowControllerProvider)
-        ? ref.read(imageWorkflowControllerProvider)
-        : null;
     final local = workflow?.isEnhance == true && workflow!.enhance.localUpscale
         ? workflow.upscale
         : null;
@@ -184,8 +219,23 @@ NaiAgentGenerationTools bindNaiAgentGeneration(
           }, backup: true);
       return saved['path'] as String;
     },
-    start: (input) =>
-        startNaiAgentNativeGeneration(ref, input, alive, completed: completed),
+    start: (input) => startNaiAgentNativeGeneration(
+      ref,
+      input,
+      alive,
+      launch:
+          isolateTemporaryTool && ref.exists(imageWorkflowControllerProvider)
+          ? (generation, onBatch) => generation.generate(
+              input.raw,
+              imagesPerRequestOverride: input.batchSize,
+              onBatchEvent: onBatch,
+              workflowOverride: ref
+                  .read(imageWorkflowControllerProvider.notifier)
+                  .isolatedDraftWorkflow,
+            )
+          : null,
+      completed: completed,
+    ),
   );
 }
 

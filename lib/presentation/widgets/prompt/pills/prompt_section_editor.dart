@@ -93,11 +93,18 @@ class _PromptSectionEditorState extends ConsumerState<PromptSectionEditor> {
   }
 
   void _sync(String value) {
+    if (ref.read(_workspace.notifier).hasUnresolvedLibraryBlocks) return;
+    final capturedScope = widget.scope;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || ref.read(_workspace).projection != value) return;
+      if (!mounted ||
+          widget.scope != capturedScope ||
+          ref.read(_workspace.notifier).hasUnresolvedLibraryBlocks ||
+          ref.read(_workspace).projection != value) {
+        return;
+      }
       ref
           .read(pillRollCoordinatorProvider)
-          .syncLaneProjection(widget.scope, value);
+          .syncLaneProjection(capturedScope, value);
     });
   }
 

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/utils/prompt_block_exchange.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block.dart';
+import 'package:nai_launcher/data/models/prompt_block/prompt_block_collection.dart';
 import 'package:nai_launcher/data/models/prompt_block/prompt_block_folder.dart';
 import 'package:nai_launcher/data/repositories/prompt_block_repository.dart';
 
@@ -25,7 +26,12 @@ void main() {
   PromptBlockLibraryData libraryOf({
     List<PromptBlock> blocks = const [],
     List<PromptBlockFolder> folders = const [],
-  }) => PromptBlockLibraryData(blocks: blocks, folders: folders);
+    List<PromptBlockCollection> collections = const [],
+  }) => PromptBlockLibraryData(
+    blocks: blocks,
+    folders: folders,
+    collections: collections,
+  );
 
   group('contentHash', () {
     test('is stable and content-sensitive', () {
@@ -228,8 +234,9 @@ void main() {
           blocks: blocks,
           folders: folders,
         );
-        expect(json['schemaVersion'], 1);
+        expect(json['schemaVersion'], 2);
         expect((json['blocks'] as List).length, 2);
+        expect(json['collections'], isA<List>());
 
         final library = libraryOf(
           blocks: [
@@ -278,6 +285,245 @@ void main() {
         ),
         throwsA(isA<FormatException>()),
       );
+      expect(
+        () => PromptBlockExchange.planLibraryImport(
+          json: {'schemaVersion': 99, 'folders': [], 'blocks': []},
+          library: library,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => PromptBlockExchange.planLibraryImport(
+          json: {
+            'schemaVersion': 2,
+            'folders': [],
+            'blocks': [],
+            'collections': 'not-a-list',
+          },
+          library: library,
+        ),
+        throwsA(isA<FormatException>()),
+      );
     });
+
+    test(
+      'exports and restores nested collection hierarchy, member order and v1 compatibility',
+      () {
+        final now = DateTime.utc(2026, 12, 25);
+        final blocks = [
+          PromptBlock.create(
+            id: 'b1',
+            title: 'B1',
+            content: 'one',
+            isFavorite: true,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          PromptBlock.create(
+            id: 'b2',
+            title: 'B2',
+            content: 'two',
+            isFavorite: true,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          PromptBlock.create(
+            id: 'b-archived',
+            title: 'Archived',
+            content: 'old',
+            isArchived: true,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ];
+        final collections = [
+          PromptBlockCollection.create(
+            id: 'cf-root',
+            name: '收藏根目录',
+            isFolder: true,
+            sortOrder: 0,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          PromptBlockCollection.create(
+            id: 'cf-sub',
+            name: '嵌套目录',
+            parentId: 'cf-root',
+            isFolder: true,
+            sortOrder: 1,
+            createdAt: now,
+            updatedAt: now,
+          ),
+          PromptBlockCollection.create(
+            id: 'col-main',
+            name: '精选',
+            parentId: 'cf-sub',
+            isFolder: false,
+            sortOrder: 2,
+            blockIds: const ['b2', 'b1', 'b2', 'missing', 'b-archived'],
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ];
+
+        final v2Json = PromptBlockExchange.exportLibraryJson(
+          blocks: blocks,
+          folders: const [],
+          collections: collections,
+        );
+        expect(v2Json['schemaVersion'], 2);
+
+        final plan = PromptBlockExchange.planLibraryImport(
+          json: v2Json,
+          library: libraryOf(),
+        );
+        expect(plan.collections.map((c) => c.id), [
+          'cf-root',
+          'cf-sub',
+          'col-main',
+        ]);
+        final importedCol = plan.collections.firstWhere(
+          (c) => c.id == 'col-main',
+        );
+        expect(importedCol.parentId, 'cf-sub');
+        expect(importedCol.sortOrder, 2);
+        // 保持成员次序，去重并剔除缺失或归档块。
+        expect(importedCol.blockIds, ['b2', 'b1']);
+
+        final collidingLeaf = collections.first.copyWith(
+          isFolder: false,
+          blockIds: const ['local-only'],
+        );
+        final recovered = PromptBlockExchange.planLibraryImport(
+          json: v2Json,
+          library: libraryOf(collections: [collidingLeaf]),
+        );
+        expect(recovered.skippedCollections, 1);
+        expect(recovered.collections.first.parentId, isNull);
+        expect(recovered.collections.last.parentId, 'cf-sub');
+        expect(recovered.collections.last.blockIds, ['b2', 'b1']);
+        expect(collidingLeaf.blockIds, ['local-only']);
+        for (final key in ['blocks', 'collections']) {
+          final source = v2Json[key] as List;
+          expect(
+            () => PromptBlockExchange.planLibraryImport(
+              json: {
+                ...v2Json,
+                key: [...source, source.first],
+              },
+              library: libraryOf(),
+            ),
+            throwsFormatException,
+          );
+        }
+
+        // 旧格式 v1（不含 collections 键）兼容导入。
+        final v1Json = <String, dynamic>{
+          'schemaVersion': 1,
+          'folders': <dynamic>[],
+          'blocks': [blocks.first.toJson()],
+        };
+        final v1Plan = PromptBlockExchange.planLibraryImport(
+          json: v1Json,
+          library: libraryOf(),
+        );
+        expect(v1Plan.blocks.map((b) => b.id), ['b1']);
+        expect(v1Plan.collections, isEmpty);
+        expect(v1Plan.skippedCollections, 0);
+      },
+    );
+
+    test(
+      'rejects cyclic folders, cyclic collections and non-folder collection parents',
+      () {
+        final now = DateTime.utc(2026, 12, 25);
+        expect(
+          () => PromptBlockExchange.planLibraryImport(
+            json: {
+              'schemaVersion': 2,
+              'folders': [
+                PromptBlockFolder(
+                  id: 'fA',
+                  name: 'A',
+                  parentId: 'fB',
+                  createdAt: now,
+                  updatedAt: now,
+                ).toJson(),
+                PromptBlockFolder(
+                  id: 'fB',
+                  name: 'B',
+                  parentId: 'fA',
+                  createdAt: now,
+                  updatedAt: now,
+                ).toJson(),
+              ],
+              'blocks': <dynamic>[],
+              'collections': <dynamic>[],
+            },
+            library: libraryOf(),
+          ),
+          throwsA(isA<FormatException>()),
+        );
+
+        expect(
+          () => PromptBlockExchange.planLibraryImport(
+            json: {
+              'schemaVersion': 2,
+              'folders': <dynamic>[],
+              'blocks': <dynamic>[],
+              'collections': [
+                PromptBlockCollection(
+                  id: 'cA',
+                  name: 'CA',
+                  parentId: 'cB',
+                  isFolder: true,
+                  createdAt: now,
+                  updatedAt: now,
+                ).toJson(),
+                PromptBlockCollection(
+                  id: 'cB',
+                  name: 'CB',
+                  parentId: 'cA',
+                  isFolder: true,
+                  createdAt: now,
+                  updatedAt: now,
+                ).toJson(),
+              ],
+            },
+            library: libraryOf(),
+          ),
+          throwsA(isA<FormatException>()),
+        );
+
+        expect(
+          () => PromptBlockExchange.planLibraryImport(
+            json: {
+              'schemaVersion': 2,
+              'folders': <dynamic>[],
+              'blocks': <dynamic>[],
+              'collections': [
+                PromptBlockCollection(
+                  id: 'leaf',
+                  name: 'NotAFolder',
+                  isFolder: false,
+                  createdAt: now,
+                  updatedAt: now,
+                ).toJson(),
+                PromptBlockCollection(
+                  id: 'child',
+                  name: 'Child',
+                  parentId: 'leaf',
+                  isFolder: false,
+                  createdAt: now,
+                  updatedAt: now,
+                ).toJson(),
+              ],
+            },
+            library: libraryOf(),
+          ),
+          throwsA(isA<FormatException>()),
+        );
+      },
+    );
   });
 }

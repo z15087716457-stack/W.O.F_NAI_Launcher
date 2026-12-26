@@ -1,3 +1,5 @@
+import 'package:nai_launcher/presentation/ui/tools/tools_contract.dart';
+import 'package:nai_launcher/presentation/ui/tools/tools_parts.dart';
 // 导演工具的交互。
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,61 @@ import 'tools_test_harness.dart';
 
 void main() {
   setUpAll(loadStudioCaptureFonts);
+
+  testWidgets(
+    'history removal disables upscale but leaves pixel-only actions',
+    (t) async {
+      final sample = ToolsFixture.director();
+      await pumpToolsDirector(
+        t,
+        data: ToolsDirectorData(
+          inputs: sample.inputs,
+          input: sample.input,
+          runs: sample.runs,
+          run: sample.run,
+          variant: sample.variant,
+          canUpscale: false,
+          resultSaved: false,
+        ),
+      );
+      ToolsButton button(String kind) =>
+          t.widget<ToolsButton>(find.byKey(Key('tools-act-$kind')));
+      expect(button('upscale').onTap, isNull);
+      for (final kind in ['copy', 'save', 'continue', 'init']) {
+        expect(button(kind).onTap, isNotNull);
+      }
+    },
+  );
+
+  testWidgets('a preset change replaces focused composing text', (t) async {
+    final sample = ToolsFixture.emotion();
+    Future<void> show(String value) => pumpToolsDirector(
+      t,
+      data: ToolsDirectorData(
+        inputs: sample.inputs,
+        input: sample.input,
+        tool: sample.tool,
+        prompt: value,
+        emotion: sample.emotion,
+      ),
+    );
+    await show('old');
+    final field = find.byKey(const Key('tools-dt-prompt-field'));
+    await t.tap(field);
+    await t.pump();
+    final controller = t.widget<TextField>(field).controller!;
+    controller.value = const TextEditingValue(
+      text: 'old',
+      composing: TextRange(start: 0, end: 3),
+    );
+    expect(t.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    await show('smile');
+    expect(t.widget<TextField>(field).controller, same(controller));
+    expect(controller.text, 'smile');
+    expect(controller.value.composing, TextRange.empty);
+    await show('');
+    expect(controller.text, isEmpty);
+  });
 
   testWidgets('布局：工具清单 256、右栏 320；价格（0 写免费、像素对齐本机免费）', (t) async {
     await pumpToolsDirector(t, data: ToolsFixture.director());

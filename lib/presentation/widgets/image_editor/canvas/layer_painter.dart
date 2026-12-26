@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 
+import '../../../../core/utils/inpaint_focus_region.dart';
 import '../core/editor_state.dart';
 import '../layers/layer.dart';
 import '../tools/pressure_stroke.dart';
@@ -11,6 +12,16 @@ import '../tools/eraser_tool.dart';
 import '../tools/blur_tool.dart';
 import '../tools/clone_stamp_tool.dart';
 import 'inpaint_mask_appearance.dart';
+
+/// Clips a deflated focus interior to canvas pixel bounds, matching
+/// `InpaintFocusRegion.applyToBinaryMask`. Returns null when no repaintable
+/// pixels remain.
+Rect? clipInpaintFocusInterior(Rect? inner, Size canvasSize) =>
+    InpaintFocusRegion.clipInteriorRect(
+      inner,
+      canvasSize.width.round(),
+      canvasSize.height.round(),
+    );
 
 class CheckerboardCacheKey {
   const CheckerboardCacheKey({
@@ -252,9 +263,7 @@ class LayerPainter extends CustomPainter {
       }
     } else {
       final layers = state.layerManager.layers;
-      for (final layer in layers.reversed.where(
-        (layer) => !layer.inpaintMask,
-      )) {
+      for (final layer in state.layerManager.compositingImageLayers()) {
         layer.renderWithCache(
           canvas,
           canvasSize,
@@ -281,18 +290,37 @@ class LayerPainter extends CustomPainter {
       });
       final focus = state.inpaintFocusRegion;
       if (focus != null) {
+        final clippedInner = clipInpaintFocusInterior(inner, canvasSize);
+        final hasValidInner = clippedInner != null && !clippedInner.isEmpty;
         final contextPath = Path()
           ..fillType = PathFillType.evenOdd
           ..addRect(focus)
-          ..addRect(inner ?? Rect.zero);
+          ..addRect(hasValidInner ? clippedInner : Rect.zero);
+        final borderColor = hasValidInner
+            ? const Color(0xFF302018)
+            : const Color(0xFFE5484D);
         canvas.drawPath(
           contextPath,
-          Paint()..color = const Color(0xFF996644).withValues(alpha: 0.25),
+          Paint()
+            ..color =
+                (hasValidInner
+                        ? const Color(0xFF996644)
+                        : const Color(0xFFE5484D))
+                    .withValues(alpha: hasValidInner ? 0.25 : 0.22),
         );
+        if (hasValidInner) {
+          canvas.drawRect(
+            clippedInner,
+            Paint()
+              ..color = Colors.white.withValues(alpha: 0.9)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5 / controller.scale,
+          );
+        }
         canvas.drawRect(
           focus,
           Paint()
-            ..color = const Color(0xFF302018)
+            ..color = borderColor
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2 / controller.scale,
         );
@@ -303,7 +331,7 @@ class LayerPainter extends CustomPainter {
             width: handleSize,
             height: handleSize,
           ),
-          Paint()..color = const Color(0xFF302018),
+          Paint()..color = borderColor,
         );
       }
     }

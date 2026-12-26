@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/prompt_block/pill_document.dart';
 import '../providers/pill_workspace_provider.dart';
-import '../providers/pill_roll_coordinator.dart';
+import 'prompt_block_bundle_undo.dart';
 
 class BundleMember {
   const BundleMember(this.scope, this.marker, this.instance);
@@ -61,18 +61,9 @@ PromptBlockInstanceBundle readPromptBlockInstanceBundleWithReader(
         ? PromptBlockInstanceBundle(null, self)
         : PromptBlockInstanceBundle(self, null);
   }
-  String? positiveScope;
-  String? negativeScope;
-  if (scope == PillScopes.main || scope == PillScopes.negative) {
-    positiveScope = PillScopes.main;
-    negativeScope = PillScopes.negative;
-  } else {
-    final match = RegExp(r'^char:(.+):(pos|neg)$').firstMatch(scope);
-    if (match != null) {
-      positiveScope = PillScopes.charPos(match.group(1)!);
-      negativeScope = PillScopes.charNeg(match.group(1)!);
-    }
-  }
+  final pair = pairedPromptScopes(scope);
+  final positiveScope = pair?.positive;
+  final negativeScope = pair?.negative;
   BundleMember? find(String? targetScope, bool negative) {
     if (targetScope == null) return null;
     final document = targetScope == scope
@@ -110,14 +101,22 @@ void updatePromptBlockBundleScope(
       )
       .instance
       .settings;
+  final coordinator = ref.read(promptBlockTransactionCoordinatorProvider);
+  coordinator.runTransaction(() {
+    for (final member in bundle.members) {
+      final notifier = ref.read(pillWorkspaceProvider(member.scope).notifier);
+      final bit = member.instance.useNegativeContent ? 2 : 1;
+      notifier.editAsSingleStep(() {
+        notifier.updateInstanceRollScopeMask(member.marker, mask);
+        notifier.updateInstanceSettings(
+          member.marker,
+          template.copyWith(mode: mask & bit == 0 ? PillRollMode.fixed : mode),
+        );
+      });
+    }
+  });
   for (final member in bundle.members) {
-    final notifier = ref.read(pillWorkspaceProvider(member.scope).notifier);
-    notifier.updateInstanceRollScopeMask(member.marker, mask);
-    final bit = member.instance.useNegativeContent ? 2 : 1;
-    notifier.updateInstanceSettings(
-      member.marker,
-      template.copyWith(mode: mask & bit == 0 ? PillRollMode.fixed : mode),
-    );
+    coordinator.syncLaneProjection(member.scope);
   }
 }
 
@@ -128,29 +127,42 @@ void rollPromptBlockBundle(
   int? direction,
 }) {
   final bundle = readPromptBlockInstanceBundle(ref, scope, marker);
-  for (final member in bundle.members) {
-    final notifier = ref.read(pillWorkspaceProvider(member.scope).notifier);
-    if (direction == null) {
-      notifier.rollMarker(member.marker);
-    } else {
-      notifier.stepSequence(member.marker, direction);
+  final coordinator = ref.read(promptBlockTransactionCoordinatorProvider);
+  coordinator.runTransaction(() {
+    for (final member in bundle.members) {
+      final notifier = ref.read(pillWorkspaceProvider(member.scope).notifier);
+      if (direction == null) {
+        notifier.rollMarker(member.marker);
+      } else {
+        notifier.stepSequence(member.marker, direction);
+      }
     }
+  });
+  for (final member in bundle.members) {
+    coordinator.syncLaneProjection(member.scope);
   }
 }
 
-void removePromptBlockBundle(WidgetRef ref, String scope, String marker) {
-  final bundle = readPromptBlockInstanceBundle(ref, scope, marker);
-  for (final member in bundle.members) {
-    ref
-        .read(pillWorkspaceProvider(member.scope).notifier)
-        .removeMarker(member.marker);
-  }
+void removePromptBlockBundle(WidgetRef ref, String scope, String marker) =>
+    removePromptBlockBundleWithReader(ref.read, scope, marker);
+
+void removePromptBlockBundleWithReader(
+  T Function<T>(ProviderListenable<T>) read,
+  String scope,
+  String marker,
+) {
+  final bundle = readPromptBlockInstanceBundleWithReader(read, scope, marker);
+  final coordinator = read(promptBlockTransactionCoordinatorProvider);
+  coordinator.runTransaction(() {
+    for (final member in bundle.members) {
+      read(
+        pillWorkspaceProvider(member.scope).notifier,
+      ).removeMarker(member.marker);
+    }
+  });
   // 负面框可能未挂载：删除后显式同步各 lane 的最新投影，且投影写回
   // 会在提交前再核对当前文档，旧的异步回调不能把 UC 内容展开留下。
   for (final member in bundle.members) {
-    final projection = ref.read(pillWorkspaceProvider(member.scope)).projection;
-    ref
-        .read(pillRollCoordinatorProvider)
-        .syncLaneProjection(member.scope, projection);
+    coordinator.syncLaneProjection(member.scope);
   }
 }

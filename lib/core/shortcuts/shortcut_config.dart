@@ -445,18 +445,28 @@ class ShortcutParser {
     return ParsedShortcut(modifiers: modifiers, key: key, raw: shortcut);
   }
 
-  /// 尝试解析别名
+  /// 尝试解析别名（含显示符号与旧存档格式）
   static ShortcutKey? _tryParseAlias(String value) => switch (value) {
-    'left' => ShortcutKey.arrowleft,
-    'right' => ShortcutKey.arrowright,
-    'up' => ShortcutKey.arrowup,
-    'down' => ShortcutKey.arrowdown,
+    'left' || '←' => ShortcutKey.arrowleft,
+    'right' || '→' => ShortcutKey.arrowright,
+    'up' || '↑' => ShortcutKey.arrowup,
+    'down' || '↓' => ShortcutKey.arrowdown,
     'esc' => ShortcutKey.escape,
     'del' => ShortcutKey.delete,
+    'ins' => ShortcutKey.insert,
     'pgup' => ShortcutKey.pageup,
-    'pgdown' => ShortcutKey.pagedown,
+    'pgdown' || 'pgdn' => ShortcutKey.pagedown,
     'plus' || '=' => ShortcutKey.equal,
     'minus' || '-' => ShortcutKey.minus,
+    ',' => ShortcutKey.comma,
+    '.' => ShortcutKey.period,
+    '/' => ShortcutKey.slash,
+    ';' => ShortcutKey.semicolon,
+    "'" => ShortcutKey.quote,
+    '[' => ShortcutKey.bracketleft,
+    ']' => ShortcutKey.bracketright,
+    '\\' => ShortcutKey.backslash,
+    '`' => ShortcutKey.backquote,
     _ => null,
   };
 

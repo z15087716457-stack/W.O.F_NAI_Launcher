@@ -13,6 +13,7 @@ import 'package:nai_launcher/presentation/providers/generation/preview_selection
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/screens/generation/widgets/canvas/canvas_feed_layout.dart';
 import 'package:nai_launcher/presentation/wiring/generation_history_actions.dart';
+import 'package:nai_launcher/presentation/wiring/generation_data_wiring.dart';
 import '../providers/krita/agent_bridge_draft_test.dart'
     show MemoryDraftSettings;
 
@@ -79,6 +80,35 @@ void main() {
     expect(container.read(generationPreviewSelectionProvider), second.id);
     expect(container.read(generationCanvasGroupSelectionProvider)!.subimage, 1);
   });
+  test('钉住后保存的图应从历史和画布读取新路径，不能被旧钉板副本遮住', () async {
+    final first = image('before-save', 1);
+    publish(ImageGenerationState(history: [first], displayImages: [first]));
+    await actions.pin(first.id, true);
+    final path = '${directory.path}/saved.png';
+    await File(path).writeAsBytes(first.bytes);
+    await container
+        .read(imageGenerationNotifierProvider.notifier)
+        .updateImageFilePath(first.id, path);
+    expect(actions.image(first.id).filePath, path);
+    final repository = CanvasPinRepository(
+      storage: container.read(localStorageServiceProvider),
+      directory: directory,
+    );
+    expect((await repository.loadAll()).single.filePath, path);
+    expect(
+      container
+          .read(canvasPinnedNotifierProvider.notifier)
+          .images
+          .single
+          .filePath,
+      path,
+    );
+    expect(
+      container.read(generationImageCatalogProvider)[first.id]?.filePath,
+      path,
+    );
+  });
+
   test('显式钉住的连点串行且幂等，不因 toggle 重复执行撤销', () async {
     final first = image('first', 1);
     publish(ImageGenerationState(history: [first]));

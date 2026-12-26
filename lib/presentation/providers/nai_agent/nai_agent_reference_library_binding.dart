@@ -31,6 +31,7 @@ class _ReferenceData {
     required this.name,
     required this.metadata,
     this.vibes = const [],
+    this.encodings = const [],
     this.image,
     this.file,
     this.fileName,
@@ -43,6 +44,7 @@ class _ReferenceData {
   final String kind, name;
   final Map<String, dynamic> metadata;
   final List<VibeReference> vibes;
+  final List<Map<String, dynamic>?> encodings;
   final Uint8List? image, file;
   final String? fileName;
   final PreciseRefLibraryEntry? precise;
@@ -114,6 +116,9 @@ class NaiAgentReferenceLibraryBinding {
       ref.read(vibeLibraryStorageServiceProvider);
   PreciseRefLibraryStorageService get precise =>
       ref.read(preciseRefLibraryStorageServiceProvider);
+  String? get _currentModel => ref.exists(generationParamsNotifierProvider)
+      ? ref.read(generationParamsNotifierProvider).model
+      : null;
   void _live(NaiAgentCancellation token) {
     token.check();
     if (!isAlive()) {
@@ -179,17 +184,22 @@ class NaiAgentReferenceLibraryBinding {
       }
       _live(token);
       var parsed = [stored.toVibeReference()];
+      var encodings = const <Map<String, dynamic>?>[];
       var invalid = false;
       if (file != null) {
         try {
-          parsed = await VibeFileParser.parseFile(
+          final detailed = await VibeFileParser.parseFileDetailed(
             path.basename(stored.filePath!),
             file,
+            preferredModel: _currentModel,
           );
+          parsed = [for (final item in detailed) item.vibe];
+          encodings = [for (final item in detailed) item.encodings];
         } catch (_) {
           // Keep the actual record readable for cleanup; apply still rejects.
           invalid = true;
           parsed = [stored.toVibeReference()];
+          encodings = const <Map<String, dynamic>?>[];
         }
       }
       // Native legacy entries may retain original pixels/encodings only in
@@ -225,6 +235,7 @@ class NaiAgentReferenceLibraryBinding {
         name: entry.displayName,
         metadata: {..._vibeEntry(entry)}..remove('used_count'),
         vibes: values,
+        encodings: encodings,
         file: file,
         vibeEntry: entry,
         storedVibeEntry: stored,
@@ -323,10 +334,13 @@ class NaiAgentReferenceLibraryBinding {
     }
     final bytes = await files.read(relative);
     _live(token);
-    final values = await VibeFileParser.parseFile(
+    final detailed = await VibeFileParser.parseFileDetailed(
       path.basename(relative),
       bytes,
+      preferredModel: _currentModel,
     );
+    final values = [for (final item in detailed) item.vibe];
+    final encodings = [for (final item in detailed) item.encodings];
     _validateVibes(values);
     _live(token);
     return _ReferenceData(
@@ -334,6 +348,7 @@ class NaiAgentReferenceLibraryBinding {
       name: path.basenameWithoutExtension(relative),
       metadata: const {},
       vibes: values,
+      encodings: encodings,
       file: bytes,
       fileName: path.basename(relative),
     );
@@ -678,8 +693,15 @@ class NaiAgentReferenceLibraryBinding {
                   name: name,
                   vibeData: data.vibes.single,
                 ),
+                preservedEncodings: data.encodings.firstOrNull,
               )
-            : await vibes.saveBundleEntry(data.vibes, name: name);
+            : await vibes.saveBundleEntry(
+                data.vibes,
+                name: name,
+                preservedEncodings: data.encodings.isEmpty
+                    ? null
+                    : data.encodings,
+              );
         saved = _vibeEntry(entry);
       } else {
         final entry = await precise.importFromBytes(
@@ -857,12 +879,23 @@ class NaiAgentReferenceLibraryBinding {
       output = data.file!;
       extension = path.extension(data.fileName!);
     } else {
+      final selectedEncodings = child == null
+          ? (data.encodings.isEmpty ? null : data.encodings)
+          : (child as int) < data.encodings.length
+          ? [data.encodings[child]]
+          : null;
       output = Uint8List.fromList(
         utf8.encode(
           NovelAiVibeCodec.encodeJson(
             selected.length == 1
-                ? NovelAiVibeCodec.buildSingleMap(selected.single)
-                : NovelAiVibeCodec.buildBundleMap(selected),
+                ? NovelAiVibeCodec.buildSingleMap(
+                    selected.single,
+                    preservedEncodings: selectedEncodings?.firstOrNull,
+                  )
+                : NovelAiVibeCodec.buildBundleMap(
+                    selected,
+                    preservedEncodings: selectedEncodings,
+                  ),
           ),
         ),
       );

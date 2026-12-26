@@ -9,14 +9,26 @@ import '../../core/constants/api_constants.dart';
 import '../../core/constants/model_spec.dart';
 import '../../core/services/anlas_calculator.dart';
 import '../../core/enums/precise_ref_type.dart';
+import '../../core/utils/novelai_vibe_codec.dart';
 import '../../data/models/precise_ref/precise_ref_library_entry.dart';
 import '../../data/models/vibe/vibe_library_category.dart';
 import '../../data/models/vibe/vibe_library_entry.dart';
 import '../../data/models/vibe/vibe_reference.dart';
+import '../../data/services/vibe_file_storage_service.dart';
 import '../ui/refs/refs_contract.dart';
 
 String refsBytesFingerprint(Uint8List bytes) =>
     sha256.convert(bytes).toString();
+
+VibeReference safeVibeReferenceFromEntry(VibeLibraryEntry entry) {
+  final safeIndex =
+      VibeSourceType.values.elementAtOrNull(entry.sourceTypeIndex)?.index ??
+      VibeSourceType.rawImage.index;
+  final normalized = safeIndex == entry.sourceTypeIndex
+      ? entry
+      : entry.copyWith(sourceTypeIndex: safeIndex);
+  return normalized.toVibeReference();
+}
 
 String refsVibeFingerprint(VibeReference vibe) => vibe.canReencodeFromRawSource
     ? 'raw:${refsBytesFingerprint(vibe.rawImageData!)}'
@@ -31,15 +43,48 @@ class RefsVibeStatus {
   });
   final List<Uint8List> previews;
   final bool hasRaw;
-  final List<({bool encoded, bool hasRaw, String? model})> encodings;
+  final List<({bool encoded, bool hasRaw, String? model, Set<String> models})>
+  encodings;
   final Set<String> fingerprints;
 
-  factory RefsVibeStatus.fromEntry(VibeLibraryEntry entry) =>
-      RefsVibeStatus.fromVibes(
-        entry.isBundle ? refsBundleVibes(entry) : [entry.toVibeReference()],
-      );
+  factory RefsVibeStatus.fromEntry(VibeLibraryEntry entry) {
+    final filePath = entry.filePath;
+    final fileEncodings = filePath != null && filePath.isNotEmpty
+        ? VibeFileStorageService.readFileEncodingsSync(filePath)
+        : const <Map<String, dynamic>?>[];
+    return RefsVibeStatus.fromVibes(
+      entry.isBundle
+          ? refsBundleVibes(entry)
+          : [safeVibeReferenceFromEntry(entry)],
+      preservedEncodings: fileEncodings,
+    );
+  }
 
-  factory RefsVibeStatus.fromVibes(List<VibeReference> vibes) {
+  factory RefsVibeStatus.fromVibes(
+    List<VibeReference> vibes, {
+    List<Map<String, dynamic>?>? preservedEncodings,
+  }) {
+    final encodings =
+        <({bool encoded, bool hasRaw, String? model, Set<String> models})>[];
+    for (var i = 0; i < vibes.length; i++) {
+      final v = vibes[i];
+      final preserved =
+          preservedEncodings != null && i < preservedEncodings.length
+          ? preservedEncodings[i]
+          : null;
+      final models = <String>{
+        ...NovelAiVibeCodec.extractEncodedModels(preserved),
+        if (v.hasVibeEncoding && v.encodingModel != null)
+          NovelAiVibeCodec.normalizeModelOrNull(v.encodingModel) ??
+              v.encodingModel!,
+      };
+      encodings.add((
+        encoded: v.hasVibeEncoding || models.isNotEmpty,
+        hasRaw: v.canReencodeFromRawSource,
+        model: v.encodingModel,
+        models: models,
+      ));
+    }
     return RefsVibeStatus(
       hasRaw: vibes.any((v) => v.canReencodeFromRawSource),
       previews: vibes
@@ -48,18 +93,15 @@ class RefsVibeStatus {
           .whereType<Uint8List>()
           .where((bytes) => bytes.length <= 256 * 1024)
           .toList(),
-      encodings: [
-        for (final v in vibes)
-          (
-            encoded: v.hasVibeEncoding,
-            hasRaw: v.canReencodeFromRawSource,
-            model: v.encodingModel,
-          ),
-      ],
+      encodings: encodings,
       fingerprints: {
         for (final v in vibes)
           if (v.hasVibeEncoding || v.canReencodeFromRawSource)
             refsVibeFingerprint(v),
+        if (preservedEncodings != null)
+          for (final map in preservedEncodings)
+            for (final encoding in NovelAiVibeCodec.allEncodings(map))
+              'encoded:${sha256.convert(utf8.encode(encoding))}',
       },
     );
   }
@@ -67,14 +109,16 @@ class RefsVibeStatus {
   RefsEncoding encoding(String model) {
     if (!ModelSpecs.of(model).vibetransfer) return RefsEncoding.ready;
     if (encodings.isEmpty) return RefsEncoding.unusable;
+    final normalizedModel =
+        NovelAiVibeCodec.normalizeModelOrNull(model) ?? model;
     final states = [
       for (final e in encodings)
         !e.encoded
             ? (e.hasRaw ? RefsEncoding.encodeOnUse : RefsEncoding.unusable)
-            : e.model == null
-            ? RefsEncoding.unknown
-            : e.model == model
+            : e.models.contains(normalizedModel) || e.model == model
             ? RefsEncoding.ready
+            : e.models.isEmpty && e.model == null
+            ? RefsEncoding.unknown
             : e.hasRaw
             ? RefsEncoding.reencode
             : RefsEncoding.unusable,
@@ -91,10 +135,14 @@ class RefsVibeStatus {
   }
 
   String? get encodedFor {
-    final models = encodings.map((e) => e.model).toSet();
-    return models.length == 1 && models.single != null
-        ? refsShortModel(models.single!)
-        : null;
+    final shortNames = <String>{
+      for (final e in encodings)
+        if (e.models.isNotEmpty)
+          for (final model in e.models) refsShortModel(model)
+        else if (e.model != null)
+          refsShortModel(e.model!),
+    }.toList()..sort();
+    return shortNames.isEmpty ? null : shortNames.join(' / ');
   }
 }
 
@@ -155,7 +203,9 @@ RefsEntry mapVibeEntry(
   inGeneration: inGeneration,
   strength: entry.strength,
   infoExtracted: entry.infoExtracted,
-  source: RefsVibeSource.values[entry.sourceTypeIndex],
+  source:
+      RefsVibeSource.values.elementAtOrNull(entry.sourceTypeIndex) ??
+      RefsVibeSource.rawImage,
   encoding: status?.encoding(model) ?? RefsEncoding.unknown,
   encodedFor: status?.encodedFor,
   hasRaw: status?.hasRaw,

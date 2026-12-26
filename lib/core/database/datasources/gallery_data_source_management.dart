@@ -55,7 +55,12 @@ extension GalleryImageManagementQueries on GalleryDataSource {
           final relative = normalizeGalleryFilePath(old)
               .substring(normalizedRoot.length)
               .replaceFirst(RegExp(r'^[\\/]+'), '');
-          final target = '${mapping.value}${Platform.pathSeparator}$relative';
+          final targetRoot = mapping.value.length > 1
+              ? mapping.value.replaceAll(RegExp(r'[\\/]+$'), '')
+              : mapping.value;
+          final target = relative.isEmpty
+              ? targetRoot
+              : '$targetRoot${Platform.pathSeparator}$relative';
           await txn.update(
             GalleryDataSource._imagesTable,
             {
@@ -112,7 +117,9 @@ extension GalleryImageManagementQueries on GalleryDataSource {
   Future<List<GalleryImageRecord>> readImagesForPaths(
     List<String> paths,
   ) async {
+    if (paths.isEmpty) return const [];
     final records = <GalleryImageRecord>[];
+    final foundKeys = <String>{};
     for (var offset = 0; offset < paths.length; offset += 800) {
       final batch = paths.skip(offset).take(800).toList();
       final rows = await execute(
@@ -123,7 +130,32 @@ extension GalleryImageManagementQueries on GalleryDataSource {
           whereArgs: batch,
         ),
       );
-      records.addAll(rows.map(GalleryImageRecord.fromMap));
+      for (final row in rows) {
+        final record = GalleryImageRecord.fromMap(row);
+        records.add(record);
+        foundKeys.add(galleryFilePathKey(record.filePath));
+      }
+    }
+    if (Platform.isWindows) {
+      final missingKeys = {
+        for (final path in paths)
+          if (!foundKeys.contains(galleryFilePathKey(path)))
+            galleryFilePathKey(path),
+      };
+      if (missingKeys.isNotEmpty) {
+        final rows = await execute(
+          'readImagesForPaths#winAlias',
+          (db) => db.query(GalleryDataSource._imagesTable),
+        );
+        for (final row in rows) {
+          final path = row['file_path'] as String?;
+          if (path == null) continue;
+          final key = galleryFilePathKey(path);
+          if (missingKeys.contains(key) && foundKeys.add(key)) {
+            records.add(GalleryImageRecord.fromMap(row));
+          }
+        }
+      }
     }
     return records;
   }

@@ -155,7 +155,10 @@ void main() {
       await settings.turbo(true);
       final storage = container.read(localStorageServiceProvider);
       final restarted = ProviderContainer(
-        overrides: [localStorageServiceProvider.overrideWithValue(storage)],
+        overrides: [
+          localStorageServiceProvider.overrideWithValue(storage),
+          promptBlockLibraryNotifierProvider.overrideWith(EmptyBlocks.new),
+        ],
       );
       addTearDown(restarted.dispose);
       final restored = restarted.read(generationParamsNotifierProvider);

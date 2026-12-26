@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/database/datasources/gallery_data_source.dart';
 import '../../../core/database/utils/lru_cache.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/utils/gallery_path_utils.dart';
 import '../../../core/utils/isolate_pool.dart';
 import '../../../core/utils/tag_normalizer.dart';
 import 'gallery_sort.dart';
@@ -401,8 +402,26 @@ class GalleryFilterService {
     AppLogger.i('Filter cache cleared', 'GalleryFilterService');
   }
 
+  /// 生成候选文件路径集合的轻量确定性签名，避免等量异源集合误命中缓存。
+  static String candidateSetSignature(List<File> files) {
+    var orderHash = 0x811c9dc5;
+    var sumHash = 0;
+    for (var i = 0; i < files.length; i++) {
+      final key = galleryFilePathKey(files[i].path);
+      var itemHash = 0x811c9dc5;
+      for (var j = 0; j < key.length; j++) {
+        itemHash ^= key.codeUnitAt(j);
+        itemHash = (itemHash * 0x01000193) & 0x7fffffff;
+      }
+      orderHash ^= itemHash ^ (i + 1);
+      orderHash = (orderHash * 0x01000193) & 0x7fffffff;
+      sumHash = (sumHash + itemHash) & 0x7fffffff;
+    }
+    return '${files.length}:${orderHash.toRadixString(16)}:${sumHash.toRadixString(16)}';
+  }
+
   String _buildCacheKey(List<File> allFiles, FilterCriteria criteria) {
-    return '${criteria.cacheKey}|sort:${sort.cacheKey}|files:${allFiles.length}|rev:${_dataSource.dataRevision}';
+    return '${criteria.cacheKey}|sort:${sort.cacheKey}|set:${candidateSetSignature(allFiles)}|rev:${_dataSource.dataRevision}';
   }
 
   /// 异步应用过滤条件
@@ -849,30 +868,56 @@ class GalleryFilterService {
 
   /// 按分类路径过滤
   ///
-  /// 根据分类的文件夹路径过滤文件
+  /// 绝对路径按根目录边界精确匹配（跨根隔离）；相对路径按路径分段序列
+  /// 精确匹配（避免 `anime` 误命中 `other_anime`）。
   Future<List<File>> _filterByCategory(
     List<File> files,
     String categoryFolderPath,
     CancelToken cancelToken,
   ) async {
     try {
-      // 规范化路径分隔符并转换为小写以便比较
-      final normalizedCategoryPath = categoryFolderPath
-          .replaceAll('\\', '/')
-          .toLowerCase();
+      final trimmed = normalizeGalleryFilePath(categoryFolderPath);
+      if (trimmed.isEmpty) return files;
+
+      if (isAbsoluteGalleryPath(trimmed)) {
+        return files.where((file) {
+          if (cancelToken.isCancelled) return false;
+          return galleryPathIsWithin(trimmed, file.path);
+        }).toList();
+      }
+
+      List<String> splitSegments(String raw) {
+        final normalized = raw.replaceAll('\\', '/').toLowerCase();
+        return normalized
+            .split('/')
+            .where((segment) => segment.isNotEmpty && segment != '.')
+            .toList(growable: false);
+      }
+
+      final targetSegments = splitSegments(trimmed);
+      if (targetSegments.isEmpty) return files;
 
       return files.where((file) {
         if (cancelToken.isCancelled) return false;
-
-        // 规范化文件路径
-        final normalizedFilePath = file.path
-            .replaceAll('\\', '/')
-            .toLowerCase();
-
-        // 检查文件路径是否包含分类文件夹路径
-        // 使用 / 确保精确匹配文件夹名（如 "test_batch/" 不匹配 "test_batch_2/"）
-        return normalizedFilePath.contains('$normalizedCategoryPath/') ||
-            normalizedFilePath.endsWith('/$normalizedCategoryPath');
+        final fileSegments = splitSegments(file.path);
+        // 末段是文件名，只匹配目录分段
+        final dirCount = fileSegments.length - 1;
+        if (dirCount < targetSegments.length) return false;
+        for (
+          var start = 0;
+          start <= dirCount - targetSegments.length;
+          start++
+        ) {
+          var matched = true;
+          for (var i = 0; i < targetSegments.length; i++) {
+            if (fileSegments[start + i] != targetSegments[i]) {
+              matched = false;
+              break;
+            }
+          }
+          if (matched) return true;
+        }
+        return false;
       }).toList();
     } catch (e) {
       AppLogger.w('Failed to filter by category: $e', 'GalleryFilterService');

@@ -120,7 +120,6 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
   List<String>? _blockMentionsRecent;
   List<AgentMention> _blockMentions = const [];
   final _recentImages = <String, AgentImage>{};
-  final _promptImports = <String, AgentPromptSetImport>{};
 
   String _promptKey(AgentChatRuntime r, String id) =>
       '${r.workspace.id}/${r.chat.id}/$id';
@@ -135,170 +134,286 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
   ]) async {
     final key = _promptKey(r, id);
     final service = ref.read(agentPromptSetActionsProvider);
+    final busyNotifier = ref.read(agentPromptSetBusyProvider.notifier);
+    final importsNotifier = ref.read(agentPromptSetImportsProvider.notifier);
     void toast(String text) {
       if (mounted) AppToast.info(context, text);
     }
 
     if (action == AgentPromptSetAction.undo) {
-      final entry = _promptImports[key];
-      if (entry == null) return false;
-      final ok = await ref
-          .read(agentDiffUndoProvider)
-          .restoreAll(entry.restores, r.workspace.agentDirectory);
-      if (ok) {
-        _promptImports.remove(key);
-        if (mounted) setState(() => _revision++);
+      if (busyNotifier.state.isNotEmpty) return false;
+      final entry = importsNotifier.latestFor(key);
+      if (entry == null ||
+          !service.ref
+              .read(agentPromptSetImportsProvider)
+              .canUndo(key, service.ref.read(bridgeDraftVersionProvider))) {
+        return false;
       }
-      return ok;
-    }
-    final busyNotifier = ref.read(agentPromptSetBusyProvider.notifier);
-    if (busyNotifier.state.containsKey(key)) return false;
-    final generating = action == AgentPromptSetAction.generate;
-    final account = generating
-        ? ref.read(authNotifierProvider).accountId
-        : null;
-    String endpoint() =>
-        jsonEncode(ref.read(naiApiEndpointServiceProvider).current.toJson());
-    final target = generating ? endpoint() : '';
-    final shownPrice = displayed?.items.elementAtOrNull(index)?.estimatedAnlas;
-    Future<bool> refreshCard() async {
-      if (mounted) await _resources.reloadPromptSet(r.workspace, id);
-      if (mounted) setState(() => _revision++);
-      return true;
-    }
-
-    final set = await NaiAgentPromptSets(r.workspace.agentDirectory).read(id);
-    if (set != null && cardId != null) {
-      index = (set['items'] as List).indexWhere(
-        (item) => item['card_id'] == cardId,
-      );
-    }
-    if (!mounted ||
-        !identical(controller.selected, r) ||
-        set == null ||
-        index < 0 ||
-        index >= (set['items'] as List).length) {
-      return false;
-    }
-    if (busyNotifier.state.containsKey(key)) return false;
-    int? estimate;
-    if (generating) {
-      final settings = set['items'][index]['generation'] as Map?;
+      // Lock the shared workbench via draftBusy only; never show the
+      // generating placeholder (busyIndex) during an undo.
+      busyNotifier.state = {...busyNotifier.state, key: ''};
       try {
-        estimate = service.estimateCard(
-          settings?.cast<String, dynamic>() ?? const {},
-        );
-      } on NaiAgentToolError {
-        estimate = null;
-      }
-      if (estimate == null || estimate < 0) {
-        toast(context.l10n.ag_gateChanged);
-        return refreshCard();
-      }
-      if (account != ref.read(authNotifierProvider).accountId ||
-          target != endpoint() ||
-          displayed != null &&
-              (displayed.revision != set['revision'] ||
-                  shownPrice != estimate)) {
-        return refreshCard();
-      }
-    }
-    switch (action) {
-      case AgentPromptSetAction.import:
-      case AgentPromptSetAction.importWithParams:
-      case AgentPromptSetAction.generate:
-        final token = NaiAgentCancellation();
-        final generation = action == AgentPromptSetAction.generate
-            ? ref.read(
-                agentPromptSetGenerationProvider((
-                  r.workspace.directory.path,
-                  r.workspace.id,
-                  r.chat.id,
-                )),
-              )
-            : null;
-        final blockLibraryFuture = action == AgentPromptSetAction.generate
-            ? ref.read(promptBlockLibraryNotifierProvider.future)
-            : null;
-        busyNotifier.state = {
-          ...busyNotifier.state,
-          key: set['items'][index]['card_id'] as String,
-        };
-        try {
-          final imported = await service.importItem(
-            r.workspace,
-            set,
-            index,
-            toast,
-            includeSettings: action != AgentPromptSetAction.import,
-            check: token.check,
+        final ok = await service.ref
+            .read(agentDiffUndoProvider)
+            .restoreAll(entry.restores, r.workspace.agentDirectory);
+        if (ok) {
+          importsNotifier.undoComplete(
+            key,
+            newDraftVersion: service.ref.read(bridgeDraftVersionProvider),
+            newContentVersion: service.ref
+                .read(bridgeDraftBaseSnapshotProvider)
+                .acknowledgementVersion,
           );
-          if (imported == null) return false;
-          _promptImports[key] = imported;
-          if (mounted) setState(() => _revision++);
-          if (generation != null) {
-            token.check();
-            await blockLibraryFuture;
-            final response = await generation.requestUserGeneration(
-              token,
-              expected: (
-                estimate: estimate!,
-                accountId: account,
-                endpoint: target,
-                draftVersion: imported.version,
-              ),
-            );
-            if (agentMap(response['details'])['status'] == 'cancelled' &&
-                mounted) {
-              toast(context.l10n.ag_cancel);
-            }
-            await recordAgentPromptSetImages(
-              workspace: r.workspace,
-              setId: id,
-              index: index,
-              cardId: set['items'][index]['card_id'] as String?,
-              result: agentMap(response['details']),
-              check: token.check,
-            );
-            if (mounted) {
-              await _resources.reloadPromptSet(r.workspace, id);
-            }
-          }
-          return true;
-        } on NaiAgentToolError catch (error) {
-          if (generating && error.code == 'quote_changed') return refreshCard();
-          if (mounted) AppToast.error(context, error.message);
-          return true; // Already presented the native generation error.
-        } finally {
-          try {
-            final next = Map<String, String>.of(busyNotifier.state)
-              ..remove(key);
-            busyNotifier.state = next;
-          } catch (_) {
-            // ProviderContainer already disposed during teardown.
-          }
           if (mounted) setState(() => _revision++);
         }
-      case AgentPromptSetAction.saveBlock:
-        await service.saveBlock(set, index: index);
-        if (!mounted) return true;
-        toast(
-          context.l10n.ag_psSavedBlock(
-            set['items'][index]['title'] as String,
-            1,
-          ),
-        );
+        return ok;
+      } finally {
+        try {
+          final next = Map<String, String>.of(busyNotifier.state)..remove(key);
+          busyNotifier.state = next;
+        } catch (_) {
+          // ProviderContainer already disposed during teardown.
+        }
+        if (mounted) setState(() => _revision++);
+      }
+    }
+
+    final generating = action == AgentPromptSetAction.generate;
+    final mutating =
+        action == AgentPromptSetAction.import ||
+        action == AgentPromptSetAction.importWithParams ||
+        generating;
+    if (mutating) {
+      if (busyNotifier.state.isNotEmpty) return false;
+      // Reserve the shared workbench lock synchronously before any async IO so
+      // two prompt-set cards (or duplicate clicks) can never interleave.
+      // Only `generate` sets a non-empty cardId for `busyIndex`; imports lock
+      // solely via `draftBusy` (empty string maps to `busyIndex == null`).
+      busyNotifier.state = {
+        ...busyNotifier.state,
+        key: generating ? (cardId ?? '') : '',
+      };
+    } else if (busyNotifier.state.containsKey(key)) {
+      return false;
+    }
+
+    try {
+      // Snapshot the draft version and billing target BEFORE the first async
+      // `set.read(id)` and inside try/finally so setup errors never leak busy.
+      final draftVersionBefore = mutating
+          ? service.ref.read(bridgeDraftVersionProvider)
+          : '';
+      final account = generating
+          ? service.ref.read(authNotifierProvider).accountId
+          : null;
+      String endpoint() => jsonEncode(
+        service.ref.read(naiApiEndpointServiceProvider).current.toJson(),
+      );
+      final target = generating ? endpoint() : '';
+      final shownPrice = displayed?.items
+          .elementAtOrNull(index)
+          ?.estimatedAnlas;
+      Future<bool> refreshCard() async {
+        if (mounted) await _resources.reloadPromptSet(r.workspace, id);
+        if (mounted) setState(() => _revision++);
         return true;
-      case AgentPromptSetAction.copyItem:
-      case AgentPromptSetAction.copyAll:
-        await service.copy(
-          set,
-          action == AgentPromptSetAction.copyItem ? index : null,
+      }
+
+      final set = await NaiAgentPromptSets(r.workspace.agentDirectory).read(id);
+      if (set != null && cardId != null && cardId.isNotEmpty) {
+        index = (set['items'] as List).indexWhere(
+          (item) => item['card_id'] == cardId,
         );
-        if (mounted) toast(context.l10n.ag_copied);
-        return true;
-      case AgentPromptSetAction.undo:
+      }
+      if (!mounted ||
+          !identical(controller.selected, r) ||
+          set == null ||
+          index < 0 ||
+          index >= (set['items'] as List).length) {
         return false;
+      }
+      final settings =
+          (set['items'][index]['generation'] as Map?)
+              ?.cast<String, dynamic>() ??
+          const <String, dynamic>{};
+      int? estimate;
+      if (generating) {
+        try {
+          estimate = service.estimateCard(settings);
+        } on NaiAgentToolError {
+          estimate = null;
+        }
+        if (estimate == null || estimate < 0) {
+          toast(context.l10n.ag_gateChanged);
+          return await refreshCard();
+        }
+        if (account != service.ref.read(authNotifierProvider).accountId ||
+            target != endpoint() ||
+            displayed != null &&
+                (displayed.revision != set['revision'] ||
+                    shownPrice != estimate)) {
+          return await refreshCard();
+        }
+      }
+      switch (action) {
+        case AgentPromptSetAction.import:
+        case AgentPromptSetAction.importWithParams:
+        case AgentPromptSetAction.generate:
+          final token = NaiAgentCancellation();
+          final generation = generating
+              ? service.ref.read(
+                  agentPromptSetGenerationProvider((
+                    r.workspace.directory.path,
+                    r.workspace.id,
+                    r.chat.id,
+                  )),
+                )
+              : null;
+          final blockLibraryFuture = generating
+              ? service.ref.read(promptBlockLibraryNotifierProvider.future)
+              : null;
+          if (generating) {
+            final resolvedCardId =
+                set['items'][index]['card_id'] as String? ?? '';
+            if (busyNotifier.state[key] != resolvedCardId) {
+              busyNotifier.state = {...busyNotifier.state, key: resolvedCardId};
+            }
+          }
+          try {
+            if (generating) {
+              await service.preflightGenerate(
+                settings: settings,
+                expectedEstimate: estimate!,
+                expectedAccountId: account,
+                expectedEndpoint: target,
+                expectedDraftVersion: draftVersionBefore,
+                check: token.check,
+                ownerKey: key,
+              );
+              if (!mounted || !identical(controller.selected, r)) {
+                return false;
+              }
+            }
+            final imported = await service.importItem(
+              r.workspace,
+              set,
+              index,
+              toast,
+              includeSettings: action != AgentPromptSetAction.import,
+              check: token.check,
+              ownerKey: key,
+              expectedDraftVersion: draftVersionBefore,
+            );
+            if (imported == null) return false;
+            importsNotifier.recordImport(key, imported);
+            if (mounted) setState(() => _revision++);
+            if (generation != null) {
+              var admitted = false;
+              token.recordProgress = (_) {
+                admitted = true;
+                return Future<void>.value();
+              };
+              final Map<String, dynamic> response;
+              try {
+                token.check();
+                await blockLibraryFuture;
+                response = await generation.requestUserGeneration(
+                  token,
+                  expected: (
+                    estimate: estimate!,
+                    accountId: account,
+                    endpoint: target,
+                    draftVersion: imported.version,
+                  ),
+                );
+              } catch (_) {
+                // Pre-admission failure: atomically roll back the just-imported
+                // draft ONLY if start() has not admitted a generation and no
+                // newer edit has changed the draft version. Use container-scoped
+                // service.ref so widget unmount mid-flight never skips rollback.
+                if (!admitted) {
+                  try {
+                    if (service.ref.read(bridgeDraftVersionProvider) ==
+                        imported.version) {
+                      final rolledBack = await service.ref
+                          .read(agentDiffUndoProvider)
+                          .restoreAll(
+                            imported.restores,
+                            r.workspace.agentDirectory,
+                          );
+                      if (rolledBack) {
+                        importsNotifier.rollbackComplete(
+                          key,
+                          restoredDraftVersion: service.ref.read(
+                            bridgeDraftVersionProvider,
+                          ),
+                          restoredContentVersion: service.ref
+                              .read(bridgeDraftBaseSnapshotProvider)
+                              .acknowledgementVersion,
+                        );
+                      }
+                    }
+                  } catch (_) {
+                    // Ignore rollback errors if container was disposed.
+                  }
+                }
+                rethrow;
+              }
+              if (agentMap(response['details'])['status'] == 'cancelled' &&
+                  mounted) {
+                toast(context.l10n.ag_cancel);
+              }
+              await recordAgentPromptSetImages(
+                workspace: r.workspace,
+                setId: id,
+                index: index,
+                cardId: set['items'][index]['card_id'] as String?,
+                result: agentMap(response['details']),
+                check: token.check,
+              );
+              if (mounted) {
+                await _resources.reloadPromptSet(r.workspace, id);
+              }
+            }
+            return true;
+          } on NaiAgentToolError catch (error) {
+            if (generating && error.code == 'quote_changed') {
+              return await refreshCard();
+            }
+            if (mounted) AppToast.error(context, error.message);
+            return true; // Already presented the native generation error.
+          }
+        case AgentPromptSetAction.saveBlock:
+          await service.saveBlock(set, index: index);
+          if (!mounted) return true;
+          toast(
+            context.l10n.ag_psSavedBlock(
+              set['items'][index]['title'] as String,
+              1,
+            ),
+          );
+          return true;
+        case AgentPromptSetAction.copyItem:
+        case AgentPromptSetAction.copyAll:
+          await service.copy(
+            set,
+            action == AgentPromptSetAction.copyItem ? index : null,
+          );
+          if (mounted) toast(context.l10n.ag_copied);
+          return true;
+        case AgentPromptSetAction.undo:
+          return false;
+      }
+    } finally {
+      if (mutating) {
+        try {
+          final next = Map<String, String>.of(busyNotifier.state)..remove(key);
+          busyNotifier.state = next;
+        } catch (_) {
+          // ProviderContainer already disposed during teardown.
+        }
+        if (mounted) setState(() => _revision++);
+      }
     }
   }
 
@@ -645,6 +760,8 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
     final c = ref.watch(naiAgentControllerProvider), r = c.selected;
     final l = context.l10n;
     final promptBusy = ref.watch(agentPromptSetBusyProvider);
+    final promptImports = ref.watch(agentPromptSetImportsProvider);
+    final anyPromptBusy = promptBusy.isNotEmpty;
     final hasDraft = ref.exists(generationParamsNotifierProvider);
     late final pricingParams = ref.watch(
       generationRequestParamsProvider.select(
@@ -761,12 +878,21 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
               );
               final id = value['set_id'] as String;
               final key = _promptKey(r, id);
-              final imported = _promptImports[key];
-              int? cardIndex(String? cardId) => cardId == null
-                  ? null
-                  : (value['items'] as List).indexWhere(
-                      (item) => item['card_id'] == cardId,
-                    );
+              final imported = promptImports.latestFor(key);
+              int? cardIndex(String? cardId) {
+                if (cardId == null || cardId.isEmpty) return null;
+                final found = (value['items'] as List).indexWhere(
+                  (item) => item['card_id'] == cardId,
+                );
+                return found >= 0 ? found : null;
+              }
+
+              final cardParams =
+                  hasDraft && ref.exists(imageWorkflowControllerProvider)
+                  ? ref
+                        .read(imageWorkflowControllerProvider.notifier)
+                        .isolatedDraftParams
+                  : params;
               return agentPromptSetData(
                 value,
                 r.workspace,
@@ -774,10 +900,14 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
                 images,
                 unitAnlas: promptPrice,
                 estimateCard: previewPrice,
-                aspect: params.height > 0 ? params.width / params.height : null,
+                aspect: cardParams.height > 0
+                    ? cardParams.width / cardParams.height
+                    : null,
                 importedIndex: cardIndex(imported?.cardId) ?? imported?.index,
-                canUndoImport: imported != null && imported.version == version,
+                canUndoImport:
+                    promptImports.canUndo(key, version) && !anyPromptBusy,
                 busyIndex: cardIndex(promptBusy[key]),
+                draftBusy: anyPromptBusy,
               );
             },
           );
@@ -788,8 +918,7 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         for (final diff in mapping!.diffs.values)
           if (diff.version.isNotEmpty && !_mapper.undone.contains(diff.id))
             diff.version,
-        for (final entry in _promptImports.entries)
-          if (entry.key.startsWith(prefix)) entry.value.version,
+        ...promptImports.activeVersionsForPrefix(prefix),
       };
       // Only an actual change in undo availability affects existing cards.
       if (undoVersions.isNotEmpty) {

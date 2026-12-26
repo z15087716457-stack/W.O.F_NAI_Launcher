@@ -23,6 +23,7 @@ import 'package:nai_launcher/presentation/providers/bulk_operation_provider.dart
 import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
 
 import '../../../helpers/app_logger_test_isolation.dart';
+import '../../../helpers/gallery_test_directory.dart';
 
 class _DatabaseManager extends Mock implements DatabaseManager {}
 
@@ -146,10 +147,12 @@ void main() {
     tearDown(() async {
       container.dispose();
       await const GalleryDeletePoolStore().clear();
+      // The injected service is not owned by the normal provider lifecycle.
+      await service.dispose();
       await dataSource.dispose();
       await ConnectionPoolHolder.dispose();
       await Hive.close();
-      await tempDir.delete(recursive: true);
+      await deleteGalleryTestDirectory(tempDir);
     });
 
     test('BulkOperationNotifier.bulkDelete 后时间线立即减少', () async {

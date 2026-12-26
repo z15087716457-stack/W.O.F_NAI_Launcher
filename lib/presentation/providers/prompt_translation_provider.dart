@@ -16,6 +16,7 @@ import '../../data/models/prompt_block/pill_document.dart';
 import '../prompt_assistant/services/prompt_assistant_service.dart';
 import 'character_prompt_provider.dart';
 import 'image_generation_provider.dart';
+import 'pill_roll_coordinator.dart';
 import 'pill_workspace_provider.dart';
 import '../../data/providers/locale_provider.dart';
 import '../../core/utils/localization_extension.dart';
@@ -280,6 +281,20 @@ class PromptTranslationCoordinator {
     'blocks': blockMap(adjustmentDocuments(negative)),
   };
 
+  void _syncScopesNow(Iterable<String> scopes) {
+    final coordinator = _ref.read(pillRollCoordinatorProvider);
+    for (final scope in scopes) {
+      final lane = pillWorkspaceProvider(scope);
+      if (!_ref.exists(lane)) continue;
+      if (_ref.read(lane.notifier).hasUnresolvedLibraryBlocks) continue;
+      coordinator.syncLaneProjection(
+        scope,
+        _ref.read(lane).projection,
+        immediate: true,
+      );
+    }
+  }
+
   Map<String, dynamic> editAdjustment(
     bool negative,
     String expectedVersion,
@@ -304,11 +319,15 @@ class PromptTranslationCoordinator {
     if (undo.isNotEmpty) {
       _adjustmentUndo.putIfAbsent(negative, () => []).add(undo);
     }
+    final changedScopes = <String>[];
     for (final entry in undo.entries) {
-      _ref
+      if (_ref
           .read(pillWorkspaceProvider(entry.key).notifier)
-          .replaceIfCurrent(entry.value.before, entry.value.after);
+          .replaceIfCurrent(entry.value.before, entry.value.after)) {
+        changedScopes.add(entry.key);
+      }
     }
+    _syncScopesNow(changedScopes);
     return readAdjustment(negative);
   }
 
@@ -346,6 +365,7 @@ class PromptTranslationCoordinator {
     }
     if (cleared > 0) {
       _plainTextUndo[negative] = undo;
+      _syncScopesNow(undo.keys);
     }
     return cleared;
   }
@@ -367,14 +387,17 @@ class PromptTranslationCoordinator {
     if (undo == null) return false;
     final scopes = _scopes(negative, includeDisabled: true).toSet();
     var restored = false;
+    final changedScopes = <String>[];
     for (final entry in undo.entries) {
       if (!scopes.contains(entry.key)) continue;
-      restored =
-          _ref
-              .read(pillWorkspaceProvider(entry.key).notifier)
-              .replaceIfCurrent(entry.value.after, entry.value.before) ||
-          restored;
+      if (_ref
+          .read(pillWorkspaceProvider(entry.key).notifier)
+          .replaceIfCurrent(entry.value.after, entry.value.before)) {
+        restored = true;
+        changedScopes.add(entry.key);
+      }
     }
+    _syncScopesNow(changedScopes);
     return restored;
   }
 
@@ -666,12 +689,16 @@ class PromptTranslationCoordinator {
   bool undoAdjustment(bool negative) {
     if (!canUndoAdjustment(negative)) return false;
     final undo = _adjustmentUndo[negative]!.removeLast();
+    final changedScopes = <String>[];
     for (final entry in undo.entries) {
       final lane = pillWorkspaceProvider(entry.key);
-      _ref
+      if (_ref
           .read(lane.notifier)
-          .replaceIfCurrent(_ref.read(lane).document, entry.value.before);
+          .replaceIfCurrent(_ref.read(lane).document, entry.value.before)) {
+        changedScopes.add(entry.key);
+      }
     }
+    _syncScopesNow(changedScopes);
     return true;
   }
 
@@ -682,16 +709,19 @@ class PromptTranslationCoordinator {
 
   bool undoLast() {
     var restored = false;
+    final changedScopes = <String>[];
     for (final entry in _lastUndo.entries) {
       final lane = pillWorkspaceProvider(entry.key);
       final current = _ref.read(lane).document;
       if (!_sameExceptDisplay(entry.value.after, current)) continue;
-      restored =
-          _ref
-              .read(lane.notifier)
-              .replaceIfCurrent(current, entry.value.before) ||
-          restored;
+      if (_ref
+          .read(lane.notifier)
+          .replaceIfCurrent(current, entry.value.before)) {
+        restored = true;
+        changedScopes.add(entry.key);
+      }
     }
+    _syncScopesNow(changedScopes);
     _lastUndo = {};
     return restored;
   }

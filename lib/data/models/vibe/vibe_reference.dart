@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../core/constants/api_constants.dart';
+
 part 'vibe_reference.freezed.dart';
 part 'vibe_reference.g.dart';
 
@@ -105,9 +107,28 @@ class VibeReference with _$VibeReference {
 
   bool get hasVibeEncoding => vibeEncoding.isNotEmpty;
 
+  /// Whether the current [vibeEncoding] is compatible with [model].
+  ///
+  /// Legacy pre-encoded vibes with no recorded [encodingModel] remain allowed.
+  bool isEncodingCompatibleWithModel(String model) {
+    if (!hasVibeEncoding) return false;
+    final current = encodingModel;
+    if (current == null || current.isEmpty) return true;
+    return ImageModels.resolveBaseModel(current) ==
+        ImageModels.resolveBaseModel(model);
+  }
+
+  /// Whether this reference can either be sent directly or re-encoded for [model].
+  bool isUsableForModel(String model) =>
+      isEncodingCompatibleWithModel(model) || canReencodeFromRawSource;
+
   bool needsEncodingForModel(String model) {
-    return canReencodeFromRawSource &&
-        (!hasVibeEncoding || encodingModel != model);
+    if (!canReencodeFromRawSource) return false;
+    if (!hasVibeEncoding) return true;
+    final current = encodingModel;
+    if (current == null || current.isEmpty) return true;
+    return ImageModels.resolveBaseModel(current) !=
+        ImageModels.resolveBaseModel(model);
   }
 
   VibeReference withEncodedVibe(String encoding, {String? model}) {

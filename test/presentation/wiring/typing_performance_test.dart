@@ -42,10 +42,18 @@ class _CountingPillStorage extends PillWorkspaceStorage {
   PillDocument? lastDocument;
 
   @override
-  Future<void> persist(String scope, PillDocument document) async {
+  Future<void> persist(
+    String scope,
+    PillDocument document, {
+    int? expectedGeneration,
+  }) async {
     persistCalls++;
     lastDocument = document;
-    await super.persist(scope, document);
+    await super.persist(
+      scope,
+      document,
+      expectedGeneration: expectedGeneration,
+    );
   }
 }
 

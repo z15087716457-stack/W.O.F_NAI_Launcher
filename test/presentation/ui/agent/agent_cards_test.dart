@@ -281,7 +281,7 @@ void main() {
     expect(find.textContaining('查看图片 ·'), findsNothing);
   });
 
-  testWidgets('标签结果卡：点一下复制，太多时折叠', (t) async {
+  testWidgets('标签结果卡：点一下复制，默认全展开且末尾可缩回 6 项', (t) async {
     final copied = <String>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -300,6 +300,7 @@ void main() {
     );
     await pumpAgent(
       t,
+      height: 1000,
       data: _view([
         AgentStepsBlock([
           AgentStep(
@@ -321,14 +322,20 @@ void main() {
       ]),
     );
     expect(find.byKey(const Key('agent-step-tags-q')), findsOneWidget);
-    expect(find.byKey(const Key('agent-tags-more-q')), findsOneWidget);
-    expect(find.byKey(const Key('agent-tag-q-tag19')), findsNothing);
+    expect(find.byKey(const Key('agent-tag-q-tag19')), findsOneWidget);
+    expect(find.byKey(const Key('agent-tags-less-q')), findsOneWidget);
+    expect(find.byKey(const Key('agent-tags-more-q')), findsNothing);
     await t.tap(find.byKey(const Key('agent-tag-q-yd_(orange_maru)')));
     await t.pump();
     expect(copied, ['yd_(orange_maru)']);
+    await t.tap(find.byKey(const Key('agent-tags-less-q')));
+    await t.pump();
+    expect(find.byKey(const Key('agent-tag-q-tag19')), findsNothing);
+    expect(find.byKey(const Key('agent-tags-more-q')), findsOneWidget);
     await t.tap(find.byKey(const Key('agent-tags-more-q')));
     await t.pump();
     expect(find.byKey(const Key('agent-tag-q-tag19')), findsOneWidget);
+    expect(find.byKey(const Key('agent-tags-less-q')), findsOneWidget);
   });
 
   testWidgets('共现结果独立于过程折叠，保留输入、相关度和单步明细', (t) async {
@@ -437,7 +444,7 @@ void main() {
     expect(find.text('technical details'), findsOneWidget);
   });
 
-  testWidgets('批量查词合并去重、按查询交错预览，逐步展开，保留失败明细', (t) async {
+  testWidgets('批量查词合并去重、默认展示 30 项且可展开更多或缩回 6 项，保留失败明细', (t) async {
     await t.runAsync(loadStudioCaptureFonts);
     await pumpAgent(
       t,
@@ -472,21 +479,24 @@ void main() {
     expect(find.byKey(const Key('agent-lookup-bulk0')), findsOneWidget);
     expect(find.byKey(const Key('agent-lookup-bulk1')), findsNothing);
     expect(find.text('35 项'), findsOneWidget);
-    expect(find.text('term5'), findsOneWidget);
-    expect(find.text('term6'), findsNothing);
+    expect(find.text('term29'), findsOneWidget);
+    expect(find.text('term30'), findsNothing);
+    expect(find.byKey(const Key('agent-tags-more-bulk0')), findsOneWidget);
+    expect(find.byKey(const Key('agent-tags-less-bulk0')), findsOneWidget);
     expect(
       find.textContaining('查询参数有误 · bad', findRichText: true),
       findsOneWidget,
     );
-    for (var i = 0; i < 2; i++) {
-      await t.tap(find.byKey(const Key('agent-tags-more-bulk0')));
-      await t.pump();
-    }
+    await t.tap(find.byKey(const Key('agent-tags-more-bulk0')));
+    await t.pump();
     expect(find.text('term33'), findsOneWidget);
     expect(find.text('shared'), findsOneWidget);
     await t.tap(find.byKey(const Key('agent-tags-less-bulk0')));
     await t.pump();
+    expect(find.text('term5'), findsOneWidget);
+    expect(find.text('term6'), findsNothing);
     expect(find.text('term33'), findsNothing);
+    expect(find.byKey(const Key('agent-tags-more-bulk0')), findsOneWidget);
     await t.tap(find.byKey(const Key('agent-lookup-details-bulk0')));
     await t.pump();
     expect(find.byKey(const Key('agent-step-bad')), findsOneWidget);

@@ -1646,7 +1646,7 @@
   "set_importInstallation": "從舊版目錄遷移",
   "set_importInstallationHelp": "在同一臺電腦上恢復帳號、偏好、快速鍵和素材目錄。選擇舊版的安裝目錄或 user-data。",
   "set_importInstallationInvalid": "請選擇另一份 Studio 安裝目錄，或其中包含 hive/settings.hive 的 user-data 資料夾。",
-  "set_importInstallationPreview": "找到 {accounts} 個帳號和 {prefs} 項偏好。已有帳號會跳過；下列設定將應用到當前版本。素材繼續從所列目錄讀取，請保留這些目錄。",
+  "set_importInstallationPreview": "找到 {accounts} 個帳號和 {prefs} 項偏好。已有帳號會跳過；下列設定將應用到當前版本。素材繼續從所列目錄讀取，請保留這些目錄。復原匯入時會保留新增帳號。",
   "@set_importInstallationPreview": {
     "placeholders": {
       "accounts": {
@@ -2736,7 +2736,7 @@
   },
   "localGallery_deleteForeverDescription": "檔案會立即從磁碟刪除，無法恢復。",
   "localGallery_trashEmpty": "刪除池是空的",
-  "localGallery_trashHint": "池內檔案仍在磁碟上，下次啟動時徹底刪除；恢復後立即回到圖庫。",
+  "localGallery_trashHint": "下次啟動將徹底刪除當前圖庫來源內的待刪圖片。要保留圖片，請先恢復。",
   "localGallery_trashRestore": "恢復",
   "localGallery_trashRestoreAll": "全部恢復",
   "localGallery_trashRestoreFailed": "恢復失敗",
@@ -3157,6 +3157,9 @@
   "vibe_import_fileParseFailed": "解析檔案失敗",
   "vibe_import_fileSelectionFailed": "檔案選擇失敗",
   "vibe_import_importFailed": "匯入失敗",
+  "gen_referenceCorrupt": "參考圖存檔損壞，已保留原檔案副本。",
+  "gen_referenceOverflow": "參考圖數量超出上限，已優先保留本次編輯，並備份完整存檔。",
+  "gen_referenceStorageError": "參考圖存檔讀寫失敗。請保留當前視窗，檢查儲存空間和權限後重試。",
   "vibe_saveToLibrary_title": "儲存到庫",
   "vibe_saveToLibrary_strength": "參考強度",
   "vibe_saveToLibrary_infoExtracted": "資訊提取",
@@ -9386,6 +9389,10 @@
   "tools_hintMaskFill": "點一下把相近顏色的一片填成遮罩",
   "tools_focusContext": "最小上下文",
   "tools_hintFocus": "框出要精修的地方，模型只看框內和四周一圈，小臉、手更清楚",
+  "tools_focusTooSmall": "請擴大或清除聚焦框",
+  "tools_paintMaskFirst": "請先繪製遮罩再生成",
+  "gen_archiveIncomplete": "返回的圖片有缺失或損壞。已保留可用圖片，未自動重發請求。",
+  "gen_archiveUnreadable": "無法讀取返回的圖片壓縮檔，未自動重發請求。",
   "tools_clearFocus": "清除聚焦",
   "tools_edgeTop": "上",
   "tools_edgeBottom": "下",
@@ -10468,6 +10475,85 @@
       "n": {}
     }
   },
+  "set_gnEstimatedDrops": "餘額差值估算",
+  "set_gnEstimatedDropsDetail": "{count} 次，最大差值 {peak}",
+  "@set_gnEstimatedDropsDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "int"
+      }
+    }
+  },
+  "set_gnEstimatedDropsMergedDetail": "{count} 次，含 {merged} 次合併，最大差值 {peak}",
+  "@set_gnEstimatedDropsMergedDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "merged": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "int"
+      }
+    }
+  },
+  "set_gnAnlasEstimatedSub": "約 {count} 次餘額變動",
+  "@set_gnAnlasEstimatedSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsPreview": "可恢復 {count} 項",
+  "@set_importRefsPreview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsLinked": "已連結 {count} 項",
+  "@set_importRefsLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsAlreadyLinked": "已存在 {count} 項",
+  "@set_importRefsAlreadyLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsMissing": "需重新定位 {count} 項",
+  "@set_importRefsMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsSkipped": "跳過 {count} 項",
+  "@set_importRefsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsDuplicate": "重複記錄",
+  "set_importRefsUnmanaged": "非託管檔案",
+  "set_importRefsOutside": "目錄範圍外",
+  "set_importRefsBroken": "連結失效",
+  "set_importRefsAbsent": "檔案缺失",
   "set_gnMaxSingle": "最大單次消耗",
   "set_gnFreeTip": "免費規則\nV5：單張、≤28 步、≤1MP 時扣電池，不扣 Anlas；電池耗盡後改按 Anlas。\nV4.5 及更早：Opus 小圖不扣 Anlas，不受電池限制。\n閾值只看實際要扣的 Anlas。",
   "set_stDesc": "圖片儲存在哪裡、畫廊讀哪些資料夾，以及佔用與清理。",

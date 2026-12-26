@@ -204,9 +204,25 @@ class GalleryDataSource extends EnhancedBaseDataSource
           'SELECT id FROM $_imagesTable WHERE file_path = ?',
           [filePath],
         );
-        final existingId = existingResult.isNotEmpty
+        var existingId = existingResult.isNotEmpty
             ? (existingResult.first['id'] as num?)?.toInt()
             : null;
+        if (existingId == null && Platform.isWindows) {
+          final targetKey = galleryFilePathKey(filePath);
+          final normalized = normalizeGalleryFilePath(filePath).toLowerCase();
+          final aliasRows = await db.rawQuery(
+            "SELECT id, file_path FROM $_imagesTable "
+            "WHERE LOWER(REPLACE(file_path, '/', '\\')) = ?",
+            [normalized],
+          );
+          for (final row in aliasRows) {
+            final rowPath = row['file_path'] as String?;
+            if (rowPath != null && galleryFilePathKey(rowPath) == targetKey) {
+              existingId = (row['id'] as num?)?.toInt();
+              break;
+            }
+          }
+        }
 
         if (existingId != null) {
           _imageCache.remove(existingId);
@@ -268,8 +284,26 @@ class GalleryDataSource extends EnhancedBaseDataSource
             [filePath],
           );
 
-          if (result.isEmpty) return null;
-          return (result.first['id'] as num?)?.toInt();
+          if (result.isNotEmpty) {
+            return (result.first['id'] as num?)?.toInt();
+          }
+
+          if (Platform.isWindows) {
+            final targetKey = galleryFilePathKey(filePath);
+            final normalized = normalizeGalleryFilePath(filePath).toLowerCase();
+            final aliasRows = await db.rawQuery(
+              "SELECT id, file_path FROM $_imagesTable WHERE is_deleted = 0 "
+              "AND LOWER(REPLACE(file_path, '/', '\\')) = ?",
+              [normalized],
+            );
+            for (final row in aliasRows) {
+              final rowPath = row['file_path'] as String?;
+              if (rowPath != null && galleryFilePathKey(rowPath) == targetKey) {
+                return (row['id'] as num?)?.toInt();
+              }
+            }
+          }
+          return null;
         },
         timeout: const Duration(seconds: 10),
         maxRetries: 3,
@@ -289,6 +323,7 @@ class GalleryDataSource extends EnhancedBaseDataSource
     int imageId,
     String newPath, {
     String? newFileName,
+    bool replaceDeletedAtTarget = false,
   }) async {
     try {
       await executeWrite(
@@ -297,19 +332,31 @@ class GalleryDataSource extends EnhancedBaseDataSource
           final fileName =
               newFileName ?? newPath.split(Platform.pathSeparator).last;
 
-          await db.update(
-            _imagesTable,
-            {
-              'file_path': newPath,
-              'file_name': fileName,
-              'indexed_at': DateTime.now().millisecondsSinceEpoch,
-              // 移动/重命名 = 记录有效，重置软删标记
-              // （否则一致性检查先标删旧路径后，移动后的记录不可见）
-              'is_deleted': 0,
-            },
-            where: 'id = ?',
-            whereArgs: [imageId],
-          );
+          await db.transaction((txn) async {
+            if (replaceDeletedAtTarget) {
+              final staleIds = await _findDeletedIdsMatchingPaths(txn, [
+                newPath,
+              ], excludeId: imageId);
+              await _deleteRowsByIds(txn, staleIds);
+              for (final staleId in staleIds) {
+                _imageCache.remove(staleId);
+              }
+            }
+
+            await txn.update(
+              _imagesTable,
+              {
+                'file_path': newPath,
+                'file_name': fileName,
+                'indexed_at': DateTime.now().millisecondsSinceEpoch,
+                // 移动/重命名 = 记录有效，重置软删标记
+                // （否则一致性检查先标删旧路径后，移动后的记录不可见）
+                'is_deleted': 0,
+              },
+              where: 'id = ?',
+              whereArgs: [imageId],
+            );
+          });
 
           _imageCache.remove(imageId);
         },
@@ -334,6 +381,123 @@ class GalleryDataSource extends EnhancedBaseDataSource
     }
   }
 
+  Future<List<int>> _findDeletedIdsMatchingPaths(
+    DatabaseExecutor txn,
+    List<String> filePaths, {
+    int? excludeId,
+  }) async {
+    if (filePaths.isEmpty) return const [];
+    final wantedKeys = filePaths.map(galleryFilePathKey).toSet();
+    final matchedIds = <int>{};
+
+    for (final paths in chunk(filePaths, 900)) {
+      final placeholders = List.filled(paths.length, '?').join(',');
+      final rows = await txn.rawQuery(
+        'SELECT id, file_path FROM $_imagesTable '
+        'WHERE is_deleted = 1 AND file_path IN ($placeholders)',
+        paths,
+      );
+      for (final row in rows) {
+        final id = (row['id'] as num?)?.toInt();
+        final path = row['file_path'] as String?;
+        if (id == null || id == excludeId || path == null) continue;
+        matchedIds.add(id);
+        wantedKeys.remove(galleryFilePathKey(path));
+      }
+    }
+
+    if (Platform.isWindows && wantedKeys.isNotEmpty) {
+      final deletedRows = await txn.rawQuery(
+        'SELECT id, file_path FROM $_imagesTable WHERE is_deleted = 1',
+      );
+      for (final row in deletedRows) {
+        final id = (row['id'] as num?)?.toInt();
+        final path = row['file_path'] as String?;
+        if (id == null || id == excludeId || path == null) continue;
+        if (wantedKeys.contains(galleryFilePathKey(path))) {
+          matchedIds.add(id);
+        }
+      }
+    }
+
+    return matchedIds.toList(growable: false);
+  }
+
+  Future<void> _deleteRowsByIds(Transaction txn, List<int> ids) async {
+    if (ids.isEmpty) return;
+    for (final batchIds in chunk(ids, 900)) {
+      final placeholders = List.filled(batchIds.length, '?').join(',');
+      await txn.rawDelete(
+        'DELETE FROM $_ftsIndexTable WHERE image_id IN ($placeholders)',
+        batchIds,
+      );
+      await txn.rawDelete(
+        'DELETE FROM $_imagesTable WHERE id IN ($placeholders) AND is_deleted = 1',
+        batchIds,
+      );
+    }
+  }
+
+  /// 彻底删除已确认清除的软删数据库记录（按规范路径键匹配），避免旧行
+  /// 占用 `file_path` 唯一约束导致后续同名新图无法入库或显示旧尺寸。
+  Future<int> purgeDeletedImageRowsByPaths(List<String> filePaths) async {
+    if (filePaths.isEmpty) return 0;
+    final deletedIds = await executeWrite(
+      'purgeDeletedImageRowsByPaths',
+      (db) => db.transaction((txn) async {
+        final ids = await _findDeletedIdsMatchingPaths(txn, filePaths);
+        await _deleteRowsByIds(txn, ids);
+        return ids;
+      }),
+      timeout: const Duration(seconds: 30),
+      maxRetries: 3,
+    );
+    if (deletedIds.isNotEmpty) {
+      for (final id in deletedIds) {
+        _imageCache.remove(id);
+      }
+      _markDataChanged();
+    }
+    return deletedIds.length;
+  }
+
+  /// 分页读取活跃记录的轻量版本信息（路径、大小、修改时间），
+  /// 用于启动时快速识别总数未变但内容已变更的离线变动。
+  Future<List<({int id, String filePath, int fileSize, int modifiedAtMs})>>
+  getActiveFileVersionPage({required int afterId, int limit = 5000}) async {
+    return execute(
+      'getActiveFileVersionPage',
+      (db) async {
+        final rows = await db.rawQuery(
+          '''
+          SELECT id, file_path, file_size, modified_at
+          FROM $_imagesTable
+          WHERE is_deleted = 0 AND id > ?
+          ORDER BY id ASC
+          LIMIT ?
+          ''',
+          [afterId, limit],
+        );
+        final page =
+            <({int id, String filePath, int fileSize, int modifiedAtMs})>[];
+        for (final row in rows) {
+          final id = (row['id'] as num?)?.toInt();
+          final filePath = row['file_path'] as String?;
+          if (id == null || filePath == null) continue;
+          page.add((
+            id: id,
+            filePath: filePath,
+            fileSize: (row['file_size'] as num?)?.toInt() ?? 0,
+            modifiedAtMs: (row['modified_at'] as num?)?.toInt() ?? 0,
+          ));
+        }
+        return page;
+      },
+      timeout: const Duration(seconds: 30),
+      maxRetries: 2,
+    );
+  }
+
   Future<Map<String, int?>> getImageIdsByPaths(
     List<String> filePaths, {
     bool includeDeleted = false,
@@ -343,6 +507,7 @@ class GalleryDataSource extends EnhancedBaseDataSource
     return _trackQuery('getImageIdsByPaths', () async {
       try {
         final result = <String, int?>{};
+        final keyToId = <String, int>{};
         const batchSize = 900;
         final chunks = chunk(filePaths, batchSize);
 
@@ -359,9 +524,10 @@ class GalleryDataSource extends EnhancedBaseDataSource
 
               for (final row in dbResult) {
                 final path = row['file_path'] as String?;
-                if (path == null) continue;
                 final id = (row['id'] as num?)?.toInt();
+                if (path == null || id == null) continue;
                 result[path] = id;
+                keyToId[galleryFilePathKey(path)] = id;
               }
             },
             timeout: const Duration(seconds: 30),
@@ -369,8 +535,40 @@ class GalleryDataSource extends EnhancedBaseDataSource
           );
         }
 
+        if (Platform.isWindows) {
+          final missingKeys = <String>{
+            for (final path in filePaths)
+              if (!result.containsKey(path) &&
+                  !keyToId.containsKey(galleryFilePathKey(path)))
+                galleryFilePathKey(path),
+          };
+          if (missingKeys.isNotEmpty) {
+            await execute(
+              'getImageIdsByPaths#winAlias',
+              (db) async {
+                final rows = await db.rawQuery(
+                  includeDeleted
+                      ? 'SELECT id, file_path FROM $_imagesTable'
+                      : 'SELECT id, file_path FROM $_imagesTable WHERE is_deleted = 0',
+                );
+                for (final row in rows) {
+                  final path = row['file_path'] as String?;
+                  final id = (row['id'] as num?)?.toInt();
+                  if (path == null || id == null) continue;
+                  final key = galleryFilePathKey(path);
+                  if (missingKeys.contains(key)) {
+                    keyToId.putIfAbsent(key, () => id);
+                  }
+                }
+              },
+              timeout: const Duration(seconds: 30),
+              maxRetries: 2,
+            );
+          }
+        }
+
         for (final path in filePaths) {
-          result.putIfAbsent(path, () => null);
+          result.putIfAbsent(path, () => keyToId[galleryFilePathKey(path)]);
         }
 
         return result;
@@ -686,18 +884,47 @@ class GalleryDataSource extends EnhancedBaseDataSource
 
               // 构建路径到 ID 的映射
               final pathToIdMap = <String, int>{};
+              final keyToIdMap = <String, int>{};
               for (final row in existingResults) {
                 final path = row['file_path'] as String?;
                 final id = (row['id'] as num?)?.toInt();
                 if (path != null && id != null) {
                   pathToIdMap[path] = id;
+                  keyToIdMap[galleryFilePathKey(path)] = id;
+                }
+              }
+
+              if (Platform.isWindows) {
+                final missingKeys = {
+                  for (final record in batch)
+                    if (!pathToIdMap.containsKey(record.filePath) &&
+                        !keyToIdMap.containsKey(
+                          galleryFilePathKey(record.filePath),
+                        ))
+                      galleryFilePathKey(record.filePath),
+                };
+                if (missingKeys.isNotEmpty) {
+                  final aliasRows = await txn.rawQuery(
+                    'SELECT id, file_path FROM $_imagesTable',
+                  );
+                  for (final row in aliasRows) {
+                    final path = row['file_path'] as String?;
+                    final id = (row['id'] as num?)?.toInt();
+                    if (path == null || id == null) continue;
+                    final key = galleryFilePathKey(path);
+                    if (missingKeys.contains(key)) {
+                      keyToIdMap.putIfAbsent(key, () => id);
+                    }
+                  }
                 }
               }
 
               // 2. 批量插入/更新
               for (final record in batch) {
                 final dateYmd = _formatDateYmd(record.modifiedAt);
-                final existingId = pathToIdMap[record.filePath];
+                final existingId =
+                    pathToIdMap[record.filePath] ??
+                    keyToIdMap[galleryFilePathKey(record.filePath)];
 
                 if (existingId != null) {
                   _imageCache.remove(existingId);
@@ -782,22 +1009,50 @@ class GalleryDataSource extends EnhancedBaseDataSource
     await executeWrite(operation, (db) async {
       final ids = <int>{};
       await db.transaction((txn) async {
+        final missingKeys = filePaths.map(galleryFilePathKey).toSet();
         for (final paths in chunk(filePaths, 900)) {
           final where =
               "file_path IN (${List.filled(paths.length, '?').join(',')})";
           final rows = await txn.query(
             _imagesTable,
-            columns: ['id'],
+            columns: ['id', 'file_path'],
             where: where,
             whereArgs: paths,
           );
-          ids.addAll(rows.map((row) => row['id'] as int));
+          for (final row in rows) {
+            ids.add(row['id'] as int);
+            missingKeys.remove(galleryFilePathKey(row['file_path'] as String));
+          }
           await txn.update(
             _imagesTable,
             {'is_deleted': deleted ? 1 : 0},
             where: where,
             whereArgs: paths,
           );
+        }
+        if (Platform.isWindows && missingKeys.isNotEmpty) {
+          final aliasRows = await txn.query(
+            _imagesTable,
+            columns: ['id', 'file_path'],
+          );
+          final aliasIds = <int>[];
+          for (final row in aliasRows) {
+            final path = row['file_path'] as String?;
+            if (path != null &&
+                missingKeys.contains(galleryFilePathKey(path))) {
+              final id = row['id'] as int;
+              ids.add(id);
+              aliasIds.add(id);
+            }
+          }
+          for (final batchIds in chunk(aliasIds, 900)) {
+            await txn.update(
+              _imagesTable,
+              {'is_deleted': deleted ? 1 : 0},
+              where: 'id IN (${List.filled(batchIds.length, '?').join(',')})',
+              whereArgs: batchIds,
+            );
+          }
         }
       });
       for (final id in ids) {

@@ -9,7 +9,11 @@ import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/model_spec.dart';
 import '../../../core/nai_agent/agent_tool.dart';
 import '../../../core/nai_agent/generation_validation.dart';
+import '../../../core/network/nai_api_endpoint_service.dart';
 import '../../../data/models/character/character_prompt.dart';
+import '../../../data/models/image/image_params.dart'
+    show ImageParams, ImageGenerationAction;
+import '../../../data/providers/auth_provider.dart';
 import '../../providers/character_prompt_provider.dart';
 import '../../../core/nai_agent/generation_tools.dart';
 import '../../../core/nai_agent/prompt_set_tools.dart';
@@ -22,16 +26,185 @@ import '../../providers/krita/bridge_draft_snapshot.dart';
 import '../../providers/krita/bridge_draft_writer.dart';
 import '../../providers/nai_agent/nai_agent_generation_binding.dart';
 import '../../providers/prompt_block_library_provider.dart';
+import '../../providers/subscription_provider.dart';
 import 'agent_diff_undo.dart';
 import 'agent_thread_mapper.dart';
 
+export '../../providers/nai_agent/nai_agent_generation_binding.dart'
+    show agentPromptSetBusyProvider;
+
 class AgentPromptSetImport {
-  const AgentPromptSetImport(this.index, this.restores, {this.cardId});
+  const AgentPromptSetImport(
+    this.index,
+    this.restores, {
+    this.cardId,
+    this.beforeVersion = '',
+    this.contentVersion = '',
+  });
   final String? cardId;
   final int index;
   final List<AgentDiffRestore> restores;
+  final String beforeVersion;
+  final String contentVersion;
   String get version => restores.first.version;
+
+  AgentPromptSetImport rebindVersion(String nextVersion) =>
+      AgentPromptSetImport(
+        index,
+        [
+          for (final r in restores)
+            AgentDiffRestore(
+              id: r.id,
+              version: nextVersion,
+              backup: r.backup,
+              field: r.field,
+              characterId: r.characterId,
+              characterIndex: r.characterIndex,
+              params: r.params,
+            ),
+        ],
+        cardId: cardId,
+        beforeVersion: beforeVersion,
+        contentVersion: contentVersion,
+      );
 }
+
+class AgentPromptSetImportRecord {
+  const AgentPromptSetImportRecord(this.key, this.entry);
+  final String key;
+  final AgentPromptSetImport entry;
+}
+
+class AgentPromptSetImportsState {
+  const AgentPromptSetImportsState({
+    this.latestByKey = const {},
+    this.chain = const [],
+  });
+
+  final Map<String, AgentPromptSetImport> latestByKey;
+  final List<AgentPromptSetImportRecord> chain;
+
+  AgentPromptSetImport? latestFor(String key) => latestByKey[key];
+
+  bool canUndo(String key, String? currentDraftVersion) {
+    if (currentDraftVersion == null || currentDraftVersion.isEmpty) {
+      return false;
+    }
+    if (chain.isEmpty) return false;
+    final top = chain.last;
+    return top.key == key && top.entry.version == currentDraftVersion;
+  }
+
+  Set<String> activeVersionsForPrefix(String prefix) => {
+    for (final record in chain)
+      if (record.key.startsWith(prefix) && record.entry.version.isNotEmpty)
+        record.entry.version,
+  };
+}
+
+class AgentPromptSetImportsNotifier
+    extends Notifier<AgentPromptSetImportsState> {
+  static const int _maxChainDepth = 32;
+  static const int _maxLatestEntries = 32;
+
+  @override
+  AgentPromptSetImportsState build() => const AgentPromptSetImportsState();
+
+  AgentPromptSetImport? latestFor(String key) => state.latestFor(key);
+
+  void recordImport(String key, AgentPromptSetImport entry) {
+    final nextChain =
+        state.chain.isNotEmpty &&
+            entry.beforeVersion.isNotEmpty &&
+            state.chain.last.entry.version == entry.beforeVersion
+        ? [...state.chain, AgentPromptSetImportRecord(key, entry)]
+        : [AgentPromptSetImportRecord(key, entry)];
+    if (nextChain.length > _maxChainDepth) {
+      nextChain.removeRange(0, nextChain.length - _maxChainDepth);
+    }
+    final latest = Map<String, AgentPromptSetImport>.of(state.latestByKey)
+      ..remove(key);
+    latest[key] = entry;
+    if (latest.length > _maxLatestEntries) {
+      final chainKeys = {for (final record in nextChain) record.key};
+      final evictable = latest.keys
+          .where((k) => !chainKeys.contains(k))
+          .toList();
+      for (final oldKey in evictable) {
+        if (latest.length <= _maxLatestEntries) break;
+        latest.remove(oldKey);
+      }
+      while (latest.length > _maxLatestEntries) {
+        latest.remove(latest.keys.first);
+      }
+    }
+    state = AgentPromptSetImportsState(
+      latestByKey: Map.unmodifiable(latest),
+      chain: List.unmodifiable(nextChain),
+    );
+  }
+
+  void undoComplete(
+    String key, {
+    required String newDraftVersion,
+    required String newContentVersion,
+  }) {
+    if (state.chain.isEmpty || state.chain.last.key != key) {
+      final latest = Map<String, AgentPromptSetImport>.of(state.latestByKey)
+        ..remove(key);
+      state = AgentPromptSetImportsState(
+        latestByKey: Map.unmodifiable(latest),
+        chain: state.chain,
+      );
+      return;
+    }
+    final popped = state.chain.last;
+    final remaining = state.chain.sublist(0, state.chain.length - 1);
+    final latest = Map<String, AgentPromptSetImport>.of(state.latestByKey);
+    if (remaining.isNotEmpty) {
+      final previous = remaining.last;
+      if (popped.entry.beforeVersion.isNotEmpty &&
+          previous.entry.version == popped.entry.beforeVersion &&
+          previous.entry.contentVersion.isNotEmpty &&
+          previous.entry.contentVersion == newContentVersion) {
+        final rebound = previous.entry.rebindVersion(newDraftVersion);
+        remaining[remaining.length - 1] = AgentPromptSetImportRecord(
+          previous.key,
+          rebound,
+        );
+        latest[previous.key] = rebound;
+      }
+    }
+    final priorForKey = remaining.where((r) => r.key == key).lastOrNull;
+    if (priorForKey != null) {
+      latest[key] = priorForKey.entry;
+    } else {
+      latest.remove(key);
+    }
+    state = AgentPromptSetImportsState(
+      latestByKey: Map.unmodifiable(latest),
+      chain: List.unmodifiable(remaining),
+    );
+  }
+
+  void rollbackComplete(
+    String key, {
+    required String restoredDraftVersion,
+    required String restoredContentVersion,
+  }) => undoComplete(
+    key,
+    newDraftVersion: restoredDraftVersion,
+    newContentVersion: restoredContentVersion,
+  );
+}
+
+/// Container-scoped prompt-set import undo state and reversible chain.
+/// Survives widget unmount/remount (e.g. StyleLabWiring route switches) and
+/// preserves LIFO undo across cards without ever overwriting intervening edits.
+final agentPromptSetImportsProvider =
+    NotifierProvider<AgentPromptSetImportsNotifier, AgentPromptSetImportsState>(
+      AgentPromptSetImportsNotifier.new,
+    );
 
 final agentPromptSetActionsProvider = Provider(
   (ref) => AgentPromptSetActions(ref),
@@ -42,10 +215,12 @@ class AgentPromptSetActions {
   AgentPromptSetActions(this.ref);
   final Ref ref;
 
-  int estimateCard(Map<String, dynamic> settings) {
+  ImageParams _projectedCardParams(Map<String, dynamic> settings) {
     // Start from stored Full settings. Turbo's fixed 14 steps belong to the
     // request, never to the draft inherited by a card that changes models.
-    final current = ref.read(generationParamsNotifierProvider);
+    final controller = ref.read(imageWorkflowControllerProvider.notifier);
+    final current = controller.isolatedDraftParams;
+    final draftWorkflow = controller.isolatedDraftWorkflow;
     final model = settings['model'] as String? ?? current.model;
     final samplers = Samplers.samplersForModel(
       ImageModels.baseModelForTurboModel(model) ?? model,
@@ -71,14 +246,84 @@ class AgentPromptSetActions {
       nSamples: 1,
     );
     final effective = projectGenerationRequest(
-      ref
-          .read(imageWorkflowControllerProvider.notifier)
-          .paramsForGeneration(draft),
-      ref.read(imageWorkflowControllerProvider),
+      controller.draftParamsForGeneration(draft),
+      draftWorkflow,
       enabled: ref.read(generationImg2ImgEnabledProvider),
     );
     validateAgentRequest(effective);
+    return effective;
+  }
+
+  int estimateCard(Map<String, dynamic> settings) {
+    final effective = _projectedCardParams(settings);
     return readBridgeBilling(ref, effective)['estimated_anlas'] as int;
+  }
+
+  /// Validates account, busy state, source requirements, quote stability, and
+  /// balance (including network refresh when cached balance is insufficient)
+  /// BEFORE importing a card onto the shared workbench draft.
+  Future<void> preflightGenerate({
+    required Map<String, dynamic> settings,
+    required int expectedEstimate,
+    required String? expectedAccountId,
+    required String expectedEndpoint,
+    required String expectedDraftVersion,
+    required void Function() check,
+    String? ownerKey,
+  }) async {
+    String currentEndpoint() =>
+        jsonEncode(ref.read(naiApiEndpointServiceProvider).current.toJson());
+
+    ({Map<String, dynamic> billing, String? blocked}) evaluate() {
+      check();
+      final effective = _projectedCardParams(settings);
+      if (effective.action != ImageGenerationAction.generate &&
+              effective.sourceImage == null ||
+          effective.action == ImageGenerationAction.infill &&
+              effective.maskImage == null) {
+        throw const NaiAgentToolError(
+          'source_missing',
+          'This image action requires a source image and, for infill, a mask',
+        );
+      }
+      final billing = readBridgeBilling(ref, effective);
+      final auth = ref.read(authNotifierProvider);
+      if (auth.accountId != expectedAccountId ||
+          currentEndpoint() != expectedEndpoint ||
+          ref.read(bridgeDraftVersionProvider) != expectedDraftVersion ||
+          billing['estimated_anlas'] != expectedEstimate) {
+        throw const NaiAgentToolError(
+          'quote_changed',
+          'Review the refreshed card before generating',
+        );
+      }
+      String? blocked;
+      if (!auth.isAuthenticated || auth.accountId == null) {
+        blocked = 'account_unavailable';
+      } else if (billing['balance_anlas'] == null) {
+        blocked = 'balance_unavailable';
+      } else if ((billing['estimated_anlas'] as int) < 0) {
+        blocked = 'invalid_price';
+      } else if ((billing['balance_anlas'] as int) <
+          (billing['estimated_anlas'] as int)) {
+        blocked = 'insufficient_balance';
+      } else if (naiAgentGenerationBusy(ref, excludePromptSetKey: ownerKey)) {
+        blocked = 'busy';
+      }
+      return (billing: billing, blocked: blocked);
+    }
+
+    var result = evaluate();
+    if (result.blocked == 'insufficient_balance') {
+      await refreshBalanceBeforeBlocking(ref);
+      result = evaluate();
+    }
+    if (result.blocked != null) {
+      throw NaiAgentToolError(
+        result.blocked!,
+        'Generation is not ready: ${result.blocked}',
+      );
+    }
   }
 
   Map<String, dynamic> merged(Map<String, dynamic> set, int index) {
@@ -116,10 +361,12 @@ class AgentPromptSetActions {
     void Function(String) toast, {
     void Function()? check,
     bool includeSettings = false,
+    String? ownerKey,
+    String? expectedDraftVersion,
   }) async {
     void guard() {
       check?.call();
-      if (naiAgentGenerationBusy(ref)) {
+      if (naiAgentGenerationBusy(ref, excludePromptSetKey: ownerKey)) {
         throw const NaiAgentToolError(
           'busy',
           'Generation is active; draft was not changed',
@@ -128,7 +375,20 @@ class AgentPromptSetActions {
     }
 
     guard();
-    final before = readBridgeDraft(ref);
+    final beforeVersion = ref.read(bridgeDraftVersionProvider);
+    if (expectedDraftVersion != null &&
+        expectedDraftVersion.isNotEmpty &&
+        beforeVersion != expectedDraftVersion) {
+      return null;
+    }
+    // A temporary upscale owns its displayed image size. Undo must recover
+    // the sidebar size that was used for the card estimate.
+    final before = readBridgeDraft(
+      ref,
+      imageOverride: ref
+          .read(imageWorkflowControllerProvider.notifier)
+          .isolatedDraftParams,
+    );
     final originalCharacters = ref.read(characterPromptNotifierProvider);
     CharacterPromptConfig? nextCharacters;
     final patch = merged(set, index);
@@ -217,7 +477,7 @@ class AgentPromptSetActions {
     }
     validateAgentPatch(patch, current: before.fields);
     final ok = await guardedAgentUndo(
-      expected: before.acknowledgementVersion,
+      expected: beforeVersion,
       version: () {
         guard();
         return ref.read(bridgeDraftVersionProvider);
@@ -226,7 +486,15 @@ class AgentPromptSetActions {
         await backupBridgeDraft(workspace.agentDirectory, before);
       },
       apply: () {
-        ref.read(bridgeDraftWriterProvider)(patch);
+        final applied = ref.read(bridgeDraftWriterProvider)(patch);
+        if (applied.contains('width') || applied.contains('height')) {
+          ref
+              .read(imageWorkflowControllerProvider.notifier)
+              .markDraftSizeOverridden(
+                width: applied.contains('width'),
+                height: applied.contains('height'),
+              );
+        }
         if (nextCharacters case final config?) {
           ref
               .read(characterPromptNotifierProvider.notifier)
@@ -236,29 +504,38 @@ class AgentPromptSetActions {
     );
     if (!ok) return null;
     final version = ref.read(bridgeDraftVersionProvider);
+    final contentVersion = ref
+        .read(bridgeDraftBaseSnapshotProvider)
+        .acknowledgementVersion;
     final backup =
         jsonDecode(jsonEncode(before.toJson())) as Map<String, dynamic>;
     final params = {
       ...patch.keys.where(promptCardGenerationKeys.contains),
       if (patch.containsKey('model')) 'sampler',
     };
-    return AgentPromptSetImport(index, [
-      if (params.isNotEmpty)
-        AgentDiffRestore(
-          id: 'prompt-set/${set['set_id']}/params',
-          version: version,
-          backup: backup,
-          field: 'params',
-          params: params.toList(),
-        ),
-      for (final field in patch.keys.where((key) => !params.contains(key)))
-        AgentDiffRestore(
-          id: 'prompt-set/${set['set_id']}/$field',
-          version: version,
-          backup: backup,
-          field: field,
-        ),
-    ], cardId: item['card_id'] as String?);
+    return AgentPromptSetImport(
+      index,
+      [
+        if (params.isNotEmpty)
+          AgentDiffRestore(
+            id: 'prompt-set/${set['set_id']}/params',
+            version: version,
+            backup: backup,
+            field: 'params',
+            params: params.toList(),
+          ),
+        for (final field in patch.keys.where((key) => !params.contains(key)))
+          AgentDiffRestore(
+            id: 'prompt-set/${set['set_id']}/$field',
+            version: version,
+            backup: backup,
+            field: field,
+          ),
+      ],
+      cardId: item['card_id'] as String?,
+      beforeVersion: beforeVersion,
+      contentVersion: contentVersion,
+    );
   }
 
   CharacterPrompt _importCharacter(
@@ -344,13 +621,6 @@ class AgentPromptSetActions {
   );
 }
 
-/// In-flight prompt-set card actions, keyed by `workspaceId/chatId/setId -> cardId`.
-/// Kept in Riverpod state so sidebar collapse or route changes never lose
-/// running card indicators or cancel an active generation.
-final agentPromptSetBusyProvider = StateProvider<Map<String, String>>(
-  (ref) => const {},
-);
-
 /// Separate binding for idle UI actions, still owned by the current chat.
 /// Approval has no dependency on a running Pi turn, and stays alive across
 /// sidebar/route rebuilds so in-flight card generations finish and persist.
@@ -365,8 +635,9 @@ final agentPromptSetGenerationProvider =
         ref,
         Directory(key.$1),
         NaiAgentConversationOwner(key.$2, key.$3),
-        () => naiAgentGenerationBusy(ref),
+        () => naiAgentGenerationBusy(ref, includePromptSetBusy: false),
         () => alive,
+        isolateTemporaryTool: true,
         completed: (result, produced) async {
           if (result['status'] != 'completed') return result;
           final records = <Map<String, dynamic>>[];

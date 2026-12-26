@@ -47,10 +47,14 @@ class GalleryFileChanges {
     addPath(event.path);
     if (event is FileSystemMoveEvent && event.destination != null) {
       addPath(event.destination!);
+      final sourcePath = normalizeGalleryFilePath(event.path);
+      final destPath = normalizeGalleryFilePath(event.destination!);
+      final sourceKey = galleryFilePathKey(sourcePath);
+      final destKey = galleryFilePathKey(destPath);
       if (event.isDirectory &&
-          directories.contains(normalizeGalleryFilePath(event.path))) {
-        directoryMoves[normalizeGalleryFilePath(event.path)] =
-            normalizeGalleryFilePath(event.destination!);
+          directories.any((dir) => galleryFilePathKey(dir) == sourceKey) &&
+          directories.any((dir) => galleryFilePathKey(dir) == destKey)) {
+        directoryMoves[sourcePath] = destPath;
       }
     }
     return accepted;

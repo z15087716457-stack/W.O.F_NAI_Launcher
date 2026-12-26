@@ -469,18 +469,28 @@ class PromptBlockLibraryNotifier extends _$PromptBlockLibraryNotifier {
   int transferConflictCount(
     List<String> ids,
     PromptBlockTransferTarget target,
+  ) => transferConflictIds(ids, target).length;
+
+  /// 目标中会被同源替换的目标块 ID 集合，供确认前后核对冲突未变化。
+  Set<String> transferConflictIds(
+    List<String> ids,
+    PromptBlockTransferTarget target,
   ) {
     final current = state.valueOrNull;
-    if (current == null) return 0;
+    if (current == null) return const {};
     final destination = _blocksInTransferTarget(current, target);
-    return ids.where((id) {
+    final result = <String>{};
+    for (final id in ids) {
       final source = current.blockById(id);
-      return source != null &&
-          destination.any(
-            (item) =>
-                item.id != source.id && item.lineageKey == source.lineageKey,
-          );
-    }).length;
+      if (source == null) continue;
+      for (final item in destination) {
+        if (item.id != source.id && item.lineageKey == source.lineageKey) {
+          result.add(item.id);
+          break;
+        }
+      }
+    }
+    return result;
   }
 
   List<PromptBlock> _blocksInTransferTarget(
@@ -829,70 +839,122 @@ class PromptBlockLibraryNotifier extends _$PromptBlockLibraryNotifier {
 
   /// 执行交换计划：新建条目写入，update 条目仅在 [updateChanged] 为真时
   /// 用来源内容刷新（用户显式确认过才覆盖）。
+  ///
+  /// 写入前在串行队列中重新读取最新库快照并校验冲突；外部 TXT 更新会清空过期显式
+  /// `atoms`、同步译文待复核标记，保证正文、随机抽词与编辑改名一致。
   Future<PromptBlockExchangeResult> applyExchangePlan(
     PromptBlockExchangePlan plan, {
     bool updateChanged = false,
-  }) async {
-    final repository = ref.read(promptBlockRepositoryProvider);
-    final data = await repository.load();
-    final now = DateTime.now();
+  }) {
+    return _mutate((repository) async {
+      final data = await repository.load();
+      final now = DateTime.now();
 
-    final folders = data.folders.toList();
-    final chainIds = <List<String>, String?>{};
-    final nextOrder = <String?, int>{
-      for (final folder in data.folders)
-        folder.id: _maxOrder(data.blocks.where((b) => b.folderId == folder.id)),
-      null: _maxOrder(data.blocks.where((b) => b.folderId == null)),
-    };
+      final existingSources = <String>{
+        for (final block in data.blocks)
+          if (block.sourcePath != null && block.sourcePath!.isNotEmpty)
+            PromptBlockExchange.normalizeSourcePath(block.sourcePath!),
+      };
 
-    var created = 0;
-    var updated = 0;
-    final toWrite = <PromptBlock>[];
-    for (final item in plan.items) {
-      switch (item.action) {
-        case PromptBlockExchangeAction.create:
-          final folderId = await _resolveFolderChain(
-            repository,
-            folders,
-            chainIds,
-            item.folderChain,
-          );
-          toWrite.add(
-            PromptBlock.create(
-              title: item.file.title,
-              content: item.file.content,
-              folderId: folderId,
-              sortOrder: nextOrder[folderId] ?? 0,
-              sourcePath: item.file.path,
-              sourceHash: item.file.hash,
-              importedAt: now,
-            ),
-          );
-          nextOrder[folderId] = (nextOrder[folderId] ?? -1) + 1;
-          created++;
-        case PromptBlockExchangeAction.skipUnchanged:
-          break;
-        case PromptBlockExchangeAction.update:
-          if (!updateChanged || item.existingBlock == null) break;
-          toWrite.add(
-            item.existingBlock!.copyWith(
-              content: item.file.content,
-              sourceHash: item.file.hash,
-              importedAt: now,
-              updatedAt: now,
-            ),
-          );
-          updated++;
+      // 先完整校验所有待写条目与最新库状态是否冲突，再落盘，避免半写入。
+      final resolvedUpdates = <PromptBlockExchangeItem, PromptBlock>{};
+      for (final item in plan.items) {
+        switch (item.action) {
+          case PromptBlockExchangeAction.create:
+            if (!existingSources.add(
+              PromptBlockExchange.normalizeSourcePath(item.file.path),
+            )) {
+              throw StateError(currentL10n.bridge_conflict);
+            }
+          case PromptBlockExchangeAction.skipUnchanged:
+            break;
+          case PromptBlockExchangeAction.update:
+            if (!updateChanged || item.existingBlock == null) break;
+            final expected = item.existingBlock!;
+            final current = data.getBlock(expected.id);
+            if (current == null || current != expected) {
+              throw StateError(currentL10n.bridge_conflict);
+            }
+            resolvedUpdates[item] = current;
+        }
       }
-    }
-    if (toWrite.isNotEmpty) {
-      await _mutate((repository) => repository.importBlocks(toWrite));
-    }
-    return PromptBlockExchangeResult(
-      created: created,
-      updated: updated,
-      skipped: plan.items.length - created - updated,
-    );
+
+      final folders = data.folders.toList();
+      final newFolders = <PromptBlockFolder>[];
+      final chainIds = <String, String?>{};
+      final nextOrder = <String?, int>{
+        for (final folder in data.folders)
+          folder.id: _maxOrder(
+            data.blocks.where((b) => b.folderId == folder.id),
+          ),
+        null: _maxOrder(data.blocks.where((b) => b.folderId == null)),
+      };
+
+      var created = 0;
+      var updated = 0;
+      final toWrite = <PromptBlock>[];
+      for (final item in plan.items) {
+        switch (item.action) {
+          case PromptBlockExchangeAction.create:
+            final folderId = _resolveFolderChainInMemory(
+              folders,
+              newFolders,
+              chainIds,
+              item.folderChain,
+              now: now,
+            );
+            toWrite.add(
+              PromptBlock.create(
+                title: item.file.title,
+                content: item.file.content,
+                folderId: folderId,
+                sortOrder: nextOrder[folderId] ?? 0,
+                sourcePath: item.file.path,
+                sourceHash: item.file.hash,
+                importedAt: now,
+                createdAt: now,
+                updatedAt: now,
+              ),
+            );
+            nextOrder[folderId] = (nextOrder[folderId] ?? -1) + 1;
+            created++;
+          case PromptBlockExchangeAction.skipUnchanged:
+            break;
+          case PromptBlockExchangeAction.update:
+            final current = resolvedUpdates[item];
+            if (current == null) break;
+            final contentChanged = item.file.content != current.content;
+            toWrite.add(
+              current.copyWith(
+                content: item.file.content,
+                // 外部 TXT 只有纯文本，刷新正文后必须清掉旧的显式词片，
+                // 否则随机抽词与后续仅改标题保存都会回读/反写过期片段。
+                atoms: contentChanged ? null : current.atoms,
+                sourceHash: item.file.hash,
+                importedAt: now,
+                updatedAt: now,
+                readingTranslationNeedsReview:
+                    current.readingTranslationNeedsReview ||
+                    (current.readingTranslationZh != null &&
+                        current.readingTranslationZh!.isNotEmpty &&
+                        contentChanged),
+              ),
+            );
+            updated++;
+        }
+      }
+      if (newFolders.isNotEmpty || toWrite.isNotEmpty) {
+        await repository.importLibraryEntities(
+          folders: newFolders,
+          blocks: toWrite,
+        );
+      }
+      return PromptBlockExchangeResult(
+        created: created,
+        updated: updated,
+        skipped: plan.items.length - created - updated,
+      );
+    });
   }
 
   /// 导出整库备份 JSON 结构（不落盘，由界面选择保存位置）。
@@ -901,46 +963,51 @@ class PromptBlockLibraryNotifier extends _$PromptBlockLibraryNotifier {
     return PromptBlockExchange.exportLibraryJson(
       blocks: data.blocks,
       folders: data.folders,
+      collections: data.collections,
     );
   }
 
-  /// 导入库备份：同 ID 实体跳过，不覆盖既有内容。
+  /// 导入库备份：同 ID 实体跳过，不覆盖既有内容；补齐收藏集目录、成员与排序，
+  /// 并在串行事务中一次性原子写入，校验或落盘失败不留半导入数据。
   Future<PromptBlockLibraryImportSummary> importLibrary(
     Map<String, dynamic> json,
-  ) async {
-    final repository = ref.read(promptBlockRepositoryProvider);
-    final plan = PromptBlockExchange.planLibraryImport(
-      json: json,
-      library: await repository.load(),
-    );
-    if (plan.folders.isNotEmpty) {
-      await repository.importFolders(plan.folders);
-    }
-    if (plan.blocks.isNotEmpty) {
-      await repository.importBlocks(plan.blocks);
-    }
-    await refresh();
-    return PromptBlockLibraryImportSummary(
-      importedFolders: plan.folders.length,
-      importedBlocks: plan.blocks.length,
-      skippedFolders: plan.skippedFolders,
-      skippedBlocks: plan.skippedBlocks,
-    );
+  ) {
+    return _mutate((repository) async {
+      final plan = PromptBlockExchange.planLibraryImport(
+        json: json,
+        library: await repository.load(),
+      );
+      if (plan.folders.isNotEmpty ||
+          plan.blocks.isNotEmpty ||
+          plan.collections.isNotEmpty) {
+        await repository.importLibraryEntities(
+          folders: plan.folders,
+          blocks: plan.blocks,
+          collections: plan.collections,
+        );
+      }
+      return PromptBlockLibraryImportSummary(
+        importedFolders: plan.folders.length,
+        importedBlocks: plan.blocks.length,
+        importedCollections: plan.collections.length,
+        skippedFolders: plan.skippedFolders,
+        skippedBlocks: plan.skippedBlocks,
+        skippedCollections: plan.skippedCollections,
+      );
+    });
   }
 
-  /// 逐级确保文件夹链存在，返回末端文件夹 ID（空链为 null 即根目录）。
-  ///
-  /// [folders] 是内存中的文件夹快照副本，新建的文件夹会追加进去，
-  /// 避免同一链条重复建夹。
-  Future<String?> _resolveFolderChain(
-    PromptBlockRepository repository,
+  /// 在内存中逐级确保文件夹链存在，待所有块准备完毕后再原子落盘。
+  String? _resolveFolderChainInMemory(
     List<PromptBlockFolder> folders,
-    Map<List<String>, String?> chainIds,
-    List<String> chain,
-  ) async {
+    List<PromptBlockFolder> newFolders,
+    Map<String, String?> chainIds,
+    List<String> chain, {
+    required DateTime now,
+  }) {
     if (chain.isEmpty) return null;
-    final cached = chainIds[chain];
-    if (cached != null) return cached;
+    final key = chain.join('\u0000');
+    if (chainIds.containsKey(key)) return chainIds[key];
 
     String? parentId;
     for (final name in chain) {
@@ -950,15 +1017,23 @@ class PromptBlockLibraryNotifier extends _$PromptBlockLibraryNotifier {
           .where((f) => f.parentId == parentId && f.name == trimmed)
           .firstOrNull;
       if (existing == null) {
-        existing = await repository.createFolder(
+        var maxSort = -1;
+        for (final sibling in folders.where((f) => f.parentId == parentId)) {
+          if (sibling.sortOrder > maxSort) maxSort = sibling.sortOrder;
+        }
+        existing = PromptBlockFolder.create(
           name: trimmed,
           parentId: parentId,
+          sortOrder: maxSort + 1,
+          createdAt: now,
+          updatedAt: now,
         );
         folders.add(existing);
+        newFolders.add(existing);
       }
       parentId = existing.id;
     }
-    chainIds[chain] = parentId;
+    chainIds[key] = parentId;
     return parentId;
   }
 
@@ -1029,12 +1104,16 @@ class PromptBlockLibraryImportSummary {
   PromptBlockLibraryImportSummary({
     required this.importedFolders,
     required this.importedBlocks,
+    this.importedCollections = 0,
     required this.skippedFolders,
     required this.skippedBlocks,
+    this.skippedCollections = 0,
   });
 
   final int importedFolders;
   final int importedBlocks;
+  final int importedCollections;
   final int skippedFolders;
   final int skippedBlocks;
+  final int skippedCollections;
 }

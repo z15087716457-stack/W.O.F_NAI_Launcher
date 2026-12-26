@@ -146,19 +146,21 @@ extension _ImageEditorScreenCompression on _ImageEditorScreenState {
 
   Future<Uint8List?> _prepareInpaintSourceAtCompressionTarget() async {
     final target = _activeCompressionTarget;
-    final imageLayers = _state.layerManager.layers
-        .where(
-          (layer) =>
-              !layer.inpaintMask && layer.id != _sourceLayerId && layer.visible,
-        )
-        .toList();
+    final imageLayers = _state.layerManager.compositingImageLayers();
+    final hasExtraLayers = imageLayers.any(
+      (layer) => layer.id != _sourceLayerId,
+    );
+    final sourceVisible =
+        _sourceLayerId != null &&
+        imageLayers.any((layer) => layer.id == _sourceLayerId);
+    final needsComposite = hasExtraLayers || !sourceVisible;
     Uint8List? source;
     if (_hasOutpaintChanges) {
       source = await _materializeVirtualOutpaintSourceIfNeeded(
-        targetWidth: imageLayers.isEmpty
+        targetWidth: !needsComposite
             ? target.width
             : _state.canvasSize.width.round(),
-        targetHeight: imageLayers.isEmpty
+        targetHeight: !needsComposite
             ? target.height
             : _state.canvasSize.height.round(),
       );
@@ -166,15 +168,32 @@ extension _ImageEditorScreenCompression on _ImageEditorScreenState {
       source = _inpaintWorkingSourceImage;
     }
     if (source == null) return null;
-    if (imageLayers.isNotEmpty) {
-      final codec = await ui.instantiateImageCodec(source);
-      final image = (await codec.getNextFrame()).image;
-      codec.dispose();
+    if (needsComposite) {
+      ui.Image? sourceImage;
+      if (sourceVisible) {
+        final codec = await ui.instantiateImageCodec(source);
+        sourceImage = (await codec.getNextFrame()).image;
+        codec.dispose();
+      }
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
-      canvas.drawImage(image, Offset.zero, Paint());
-      for (final layer in imageLayers.reversed) {
-        layer.render(canvas, _state.canvasSize);
+      for (final layer in imageLayers) {
+        if (layer.id == _sourceLayerId && sourceImage != null) {
+          final paint = Paint()..filterQuality = FilterQuality.none;
+          if (layer.opacity < 1.0) {
+            paint.color = Color.fromRGBO(255, 255, 255, layer.opacity);
+          }
+          if (layer.blendMode != LayerBlendMode.normal) {
+            paint.blendMode = layer.blendMode.toFlutterBlendMode();
+          }
+          canvas.drawImage(sourceImage, Offset.zero, paint);
+        } else {
+          layer.render(
+            canvas,
+            _state.canvasSize,
+            filterQuality: FilterQuality.none,
+          );
+        }
       }
       final picture = recorder.endRecording();
       final merged = await picture.toImage(
@@ -184,7 +203,7 @@ extension _ImageEditorScreenCompression on _ImageEditorScreenState {
       picture.dispose();
       final data = await merged.toByteData(format: ui.ImageByteFormat.png);
       merged.dispose();
-      image.dispose();
+      sourceImage?.dispose();
       if (data != null) source = data.buffer.asUint8List();
     }
 

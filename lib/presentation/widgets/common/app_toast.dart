@@ -40,7 +40,7 @@ class AppToast {
     VoidCallback? onUndo,
   }) => _manager(overlay)?.add(message, ToastType.success, onUndo: onUndo);
   static void errorOnOverlay(OverlayState? overlay, String message) =>
-      _onOverlay(overlay, message, ToastType.error);
+      showOnOverlay(overlay, message, ToastType.error);
 
   static _ToastStackManager? _manager(OverlayState? overlay) {
     if (overlay == null || !overlay.mounted) return null;
@@ -70,14 +70,14 @@ class AppToast {
     );
   }
 
-  static void _onOverlay(
+  static ToastController? showOnOverlay(
     OverlayState? overlay,
     String message,
     ToastType type,
   ) => _manager(overlay)?.add(message, type);
   static void _show(BuildContext context, String message, ToastType type) {
     if (Platform.isWindows) {
-      _onOverlay(Overlay.maybeOf(context, rootOverlay: true), message, type);
+      showOnOverlay(Overlay.maybeOf(context, rootOverlay: true), message, type);
       return;
     }
     final scheme = Theme.of(context).colorScheme;

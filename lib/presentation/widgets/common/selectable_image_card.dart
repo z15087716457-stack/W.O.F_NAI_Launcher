@@ -10,26 +10,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_icons.dart';
 
 import '../../../core/utils/image_save_utils.dart';
-import '../../../core/utils/image_share_sanitizer.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/nai_resolution_adapter.dart';
 import '../../../data/models/image/image_stream_chunk.dart';
 import '../../../data/repositories/gallery_folder_repository.dart';
+import '../../../data/services/gallery/gallery_image_writer.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../providers/share_image_settings_provider.dart';
 import '../../providers/image_generation_provider.dart';
+import '../../services/image_clipboard_service.dart';
 import '../../themes/theme_extension.dart';
-import '../../utils/clipboard_image.dart';
 import 'pro_context_menu.dart';
 import 'image_action_menu.dart';
 import 'app_toast.dart';
 import 'decoded_memory_image.dart';
 
-typedef ImageClipboardWriter = Future<void> Function(Uint8List bytes);
-
-final imageClipboardWriterProvider = Provider<ImageClipboardWriter>(
-  (ref) => writeImageBytesToClipboardAsPng,
-);
+export '../../services/image_clipboard_service.dart'
+    show ImageClipboardWriter, imageClipboardWriterProvider;
 
 /// 可选择的图像卡片组件
 ///
@@ -261,7 +257,7 @@ class SelectableImageCard extends ConsumerStatefulWidget {
 
   /// 画布工具条等外部调用：保存图像字节到画廊目录（原子保存+去重+toast）。
   ///
-  /// 与卡片实例的 [_saveImage] 走同一套 ImageSaveUtils 管线（未分类路径、
+  /// 与卡片实例的 [_createSaveImageAction] 走同一套 GalleryImageWriter 管线（未分类路径、
   /// 字节级去重、独占防冲突）；无 filePath 回写（外部调用无 imageIdentity）。
   static Future<void> saveImageBytesToGallery(
     BuildContext context,
@@ -276,16 +272,7 @@ class SelectableImageCard extends ConsumerStatefulWidget {
         return;
       }
       final seed = await ImageSaveUtils.resolveSeed(bytes: bytes);
-      final identicalPath = await ImageSaveUtils.findIdenticalGalleryFile(
-        rootPath: rootPath,
-        bytes: bytes,
-        seed: seed,
-      );
-      if (identicalPath != null) {
-        AppToast.successOnOverlay(overlay, l10n.toast_savedTo(rootPath));
-        return;
-      }
-      await ImageSaveUtils.saveBytesToGalleryPath(
+      await GalleryImageWriter.saveManual(
         rootPath: rootPath,
         bytes: bytes,
         seed: seed,
@@ -296,10 +283,7 @@ class SelectableImageCard extends ConsumerStatefulWidget {
     }
   }
 
-  /// 画布工具条等外部调用：复制图像字节到剪贴板（统一规范化 PNG）。
-  ///
-  /// 与卡片实例的复制流一致：走 ShareImageTransferCache 的元数据剥离设置
-  /// 与跨平台 PNG 规范化。
+  /// 画布工具条等外部调用：复制图像字节到剪贴板（统一脱敏与规范化 PNG）。
   static Future<void> copyImageBytesToClipboard(
     BuildContext context,
     WidgetRef ref,
@@ -308,16 +292,9 @@ class SelectableImageCard extends ConsumerStatefulWidget {
     final l10n = context.l10n;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     try {
-      final stripMetadata = ref
-          .read(shareImageSettingsProvider)
-          .effectiveStripMetadataForCopyAndDrag;
-      final clipboardWriter = ref.read(imageClipboardWriterProvider);
-      final cache = ShareImageTransferCache(
-        imageBytes: bytes,
-        fileName: 'generated.png',
-      );
-      final shareImage = await cache.prepareImage(stripMetadata: stripMetadata);
-      await clipboardWriter(shareImage.bytes);
+      await ref
+          .read(imageClipboardServiceProvider)
+          .copyBytes(() async => bytes, fileName: 'generated.png');
       AppToast.successOnOverlay(overlay, l10n.image_copiedToClipboard);
     } catch (e) {
       AppToast.errorOnOverlay(overlay, l10n.image_copyFailed(e.toString()));
@@ -356,7 +333,6 @@ class _SelectableImageCardState extends ConsumerState<SelectableImageCard>
   PointerDeviceKind? _lastTapKind;
   Timer? _legacyTapResetTimer;
   Timer? _doubleTapResetTimer;
-  ShareImageTransferCache? _shareTransferCache;
 
   @override
   void initState() {
@@ -374,8 +350,6 @@ class _SelectableImageCardState extends ConsumerState<SelectableImageCard>
     _glossAnimation = Tween<double>(begin: -1.5, end: 1.5).animate(
       CurvedAnimation(parent: _glossController, curve: Curves.easeInOut),
     );
-
-    _shareTransferCache = _createShareTransferCache();
   }
 
   @override
@@ -390,15 +364,6 @@ class _SelectableImageCardState extends ConsumerState<SelectableImageCard>
 
     if (widget.streamPreview?.isNotEmpty == true) {
       _lastStreamPreviewBytes = widget.streamPreview;
-    }
-
-    if (oldWidget.imageBytes != widget.imageBytes ||
-        oldWidget.sourceFilePath != widget.sourceFilePath) {
-      final previousCache = _shareTransferCache;
-      _shareTransferCache = _createShareTransferCache();
-      if (previousCache != null) {
-        unawaited(previousCache.dispose());
-      }
     }
 
     if (oldWidget.imageBytes != widget.imageBytes ||
@@ -445,18 +410,11 @@ class _SelectableImageCardState extends ConsumerState<SelectableImageCard>
     _completionPlaceholderFallbackTimer?.cancel();
     _legacyTapResetTimer?.cancel();
     _doubleTapResetTimer?.cancel();
-    final cache = _shareTransferCache;
-    if (cache != null) {
-      unawaited(cache.dispose());
-    }
     super.dispose();
   }
 
   void _onHoverEnter() {
     _isPointerInside = true;
-    if (widget.shareWarmupEnabled) {
-      _warmShareTransferCache();
-    }
     if (!widget.hoverEffectsEnabled || !widget.dragPreparationReady) {
       return;
     }
@@ -1579,61 +1537,44 @@ class _SelectableImageCardState extends ConsumerState<SelectableImageCard>
   VoidCallback _createSaveImageAction(BuildContext context) {
     final l10n = context.l10n;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    return () => unawaited(_saveImage(l10n: l10n, overlay: overlay));
-  }
-
-  Future<void> _saveImage({
-    required AppLocalizations l10n,
-    required OverlayState? overlay,
-  }) async {
-    try {
-      final rootPath = await GalleryFolderRepository.instance.getRootPath();
-      if (rootPath == null || rootPath.isEmpty) {
-        AppToast.errorOnOverlay(overlay, l10n.toast_saveDirNotSet);
-        return;
-      }
-
-      final bytes = widget.imageBytes!;
-      final seed = await ImageSaveUtils.resolveSeed(bytes: bytes);
-
-      // 去重：字节一致的文件今日已存在则视为已保存，不再另存副本
-      final identicalPath = await ImageSaveUtils.findIdenticalGalleryFile(
-        rootPath: rootPath,
-        bytes: bytes,
-        seed: seed,
-      );
-      if (identicalPath != null) {
-        _reportSavedPath(identicalPath);
-        AppToast.successOnOverlay(overlay, l10n.toast_savedTo(rootPath));
-        return;
-      }
-
-      // 统一解析 seed 并原子保存：未分类路径 + 独占防冲突 + 失败清理
-      final savedPath = await ImageSaveUtils.saveBytesToGalleryPath(
-        rootPath: rootPath,
-        bytes: bytes,
-        seed: seed,
-      );
-      _reportSavedPath(savedPath);
-
-      AppToast.successOnOverlay(overlay, l10n.toast_savedTo(rootPath));
-    } catch (e) {
-      AppToast.errorOnOverlay(overlay, l10n.image_saveFailed(e.toString()));
-    }
-  }
-
-  /// 保存成功后把文件路径回写到生成状态（若卡片关联的是生成图像），
-  /// 让「打开文件夹」等入口能直接定位原文件，避免重复另存。
-  void _reportSavedPath(String path) {
     final identity = widget.imageIdentity;
-    if (identity is! String || identity.isEmpty) return;
-    try {
-      ref
-          .read(imageGenerationNotifierProvider.notifier)
-          .updateImageFilePath(identity, path);
-    } catch (_) {
-      // 卡片脱离生成页上下文时静默跳过（路径仅影响定位优化，不影响保存结果）
-    }
+    final bytes = widget.imageBytes;
+    final id = identity is String && identity.isNotEmpty ? identity : null;
+    final container = ProviderScope.containerOf(context, listen: false);
+    return () async {
+      if (bytes == null) return;
+      try {
+        GeneratedImage? current;
+        if (id != null && container.exists(imageGenerationNotifierProvider)) {
+          await container
+              .read(imageGenerationNotifierProvider.notifier)
+              .pendingSave(id);
+          current = container
+              .read(imageGenerationNotifierProvider)
+              .findImageById(id);
+        }
+        final rootPath = await GalleryFolderRepository.instance.getRootPath();
+        if (rootPath == null || rootPath.isEmpty) {
+          AppToast.errorOnOverlay(overlay, l10n.toast_saveDirNotSet);
+          return;
+        }
+        final payload = current?.bytesForSave ?? bytes;
+        final savedPath = await GalleryImageWriter.saveManual(
+          rootPath: rootPath,
+          bytes: payload,
+          seed: await ImageSaveUtils.resolveSeed(bytes: payload),
+          knownPath: current?.filePath,
+        );
+        if (current != null && id != null && mounted) {
+          await container
+              .read(imageGenerationNotifierProvider.notifier)
+              .updateImageFilePath(id, savedPath);
+        }
+        AppToast.successOnOverlay(overlay, l10n.toast_savedTo(rootPath));
+      } catch (e) {
+        AppToast.errorOnOverlay(overlay, l10n.image_saveFailed(e.toString()));
+      }
+    };
   }
 
   void _copyImage(BuildContext context) {
@@ -1643,21 +1584,14 @@ class _SelectableImageCardState extends ConsumerState<SelectableImageCard>
   VoidCallback _createCopyImageAction(BuildContext context) {
     final l10n = context.l10n;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    final stripMetadata = ref
-        .read(shareImageSettingsProvider)
-        .effectiveStripMetadataForCopyAndDrag;
-    final clipboardWriter = ref.read(imageClipboardWriterProvider);
-    final cache = _shareTransferCache ?? _createShareTransferCache();
-    if (cache != null) {
-      _shareTransferCache = cache;
-    }
+    final container = ProviderScope.containerOf(context, listen: false);
+    final bytes = widget.imageBytes;
 
     return () {
       unawaited(
         _copyPreparedImage(
-          cache: cache,
-          stripMetadata: stripMetadata,
-          clipboardWriter: clipboardWriter,
+          bytes: bytes,
+          container: container,
           overlay: overlay,
           l10n: l10n,
         ),
@@ -1666,46 +1600,22 @@ class _SelectableImageCardState extends ConsumerState<SelectableImageCard>
   }
 
   static Future<void> _copyPreparedImage({
-    required ShareImageTransferCache? cache,
-    required bool stripMetadata,
-    required ImageClipboardWriter clipboardWriter,
+    required Uint8List? bytes,
+    required ProviderContainer container,
     required OverlayState? overlay,
     required AppLocalizations l10n,
   }) async {
     try {
-      if (cache == null) {
+      if (bytes == null) {
         throw StateError(l10n.toast_imageDataUnavailable);
       }
-      final shareImage = await cache.prepareImage(stripMetadata: stripMetadata);
-
-      // 复制到剪贴板（原 Windows 端走 PowerShell + System.Drawing）。
-      // 统一规范化为 PNG 写入，避免 jpg/webp 原始字节被当成 PNG 导致粘贴失败。
-      await clipboardWriter(shareImage.bytes);
+      await container
+          .read(imageClipboardServiceProvider)
+          .copyBytes(() async => bytes, fileName: 'generated.png');
       AppToast.successOnOverlay(overlay, l10n.image_copiedToClipboard);
     } catch (e) {
       AppToast.errorOnOverlay(overlay, l10n.image_copyFailed(e.toString()));
     }
-  }
-
-  ShareImageTransferCache? _createShareTransferCache() {
-    final imageBytes = widget.imageBytes;
-    if (imageBytes == null) {
-      return null;
-    }
-    return ShareImageTransferCache(
-      imageBytes: imageBytes,
-      fileName: 'generated.png',
-      sourceFilePath: widget.sourceFilePath,
-    );
-  }
-
-  void _warmShareTransferCache() {
-    final cache = _shareTransferCache;
-    if (cache == null) return;
-    final stripMetadata = ref
-        .read(shareImageSettingsProvider)
-        .effectiveStripMetadataForCopyAndDrag;
-    cache.warmUp(stripMetadata: stripMetadata);
   }
 
   Future<void> _saveToLibrary(BuildContext context) async {

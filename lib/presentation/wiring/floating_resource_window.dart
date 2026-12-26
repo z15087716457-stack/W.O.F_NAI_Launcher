@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/localization_extension.dart';
+import '../../data/services/gallery/unified_gallery_service.dart'
+    show GalleryQueryPage;
 import '../providers/floating_resource_windows_provider.dart';
 import '../ui/kit/ui_block_pill.dart';
 import '../ui/kit/ui_colors.dart';
@@ -439,26 +441,30 @@ class _GalleryBody extends ConsumerStatefulWidget {
 class _GalleryBodyState extends ConsumerState<_GalleryBody> {
   var _pages = 1;
   String? _lastQuery;
+  FloatingResourceScope? _lastScope;
 
   @override
   Widget build(BuildContext context) {
     final query = ref.watch(floatingResourceQueryProvider(widget.id));
-    if (query?.query != _lastQuery) {
+    if (query?.query != _lastQuery || query?.scope != _lastScope) {
       _lastQuery = query?.query;
+      _lastScope = query?.scope;
       _pages = 1;
     }
     final first = ref.watch(
       floatingGalleryPageProvider((id: widget.id, page: 0)),
     );
     return _async(context, first, (p) => p.records.isEmpty, (page) {
-      final records = [
-        for (var i = 0; i < _pages; i++)
-          ...?ref
-              .watch(floatingGalleryPageProvider((id: widget.id, page: i)))
-              .valueOrNull
-              ?.records,
-      ];
-      final more = page.totalCount > records.length;
+      final loadedPages = <GalleryQueryPage>[];
+      for (var i = 0; i < _pages; i++) {
+        final loaded = ref
+            .watch(floatingGalleryPageProvider((id: widget.id, page: i)))
+            .valueOrNull;
+        if (loaded != null) loadedPages.add(loaded);
+      }
+      final records = [for (final loaded in loadedPages) ...loaded.records];
+      final lastPage = loadedPages.isNotEmpty ? loadedPages.last : page;
+      final more = lastPage.nextOffset != null;
       return LayoutBuilder(
         builder: (context, constraints) {
           final cols = ((constraints.maxWidth - 16 + 6) / (78 + 6))

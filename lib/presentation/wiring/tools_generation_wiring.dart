@@ -258,6 +258,29 @@ int imageUpscaleCost(Ref ref, GeneratedImage image) =>
       inputHeight: image.height,
     );
 
+/// Dismiss only the sheet that launched the admitted request.
+Future<void> runWorkbenchGeneration(
+  WidgetRef ref,
+  GenerationOperations operations, {
+  bool Function()? alive,
+  void Function()? onStarted,
+}) {
+  final activeSheet = ref.read(toolsSheetProvider);
+  final sheetNotifier = ref.read(toolsSheetProvider.notifier);
+  return operations.backend.generate(
+    confirm: operations.confirm,
+    alive: alive ?? () => operations.mounted,
+    onStarted:
+        onStarted ??
+        () {
+          if (activeSheet?.sheet == GenToolSheet.enhance &&
+              identical(sheetNotifier.state, activeSheet)) {
+            sheetNotifier.state = null;
+          }
+        },
+  );
+}
+
 class ToolsGenerationSheetWiring extends ConsumerWidget {
   const ToolsGenerationSheetWiring({super.key});
 
@@ -315,10 +338,15 @@ class ToolsGenerationSheetWiring extends ConsumerWidget {
     void run() => operations.run(() async {
       if (!valid()) return;
       if (session.sheet == GenToolSheet.enhance) {
-        await operations.backend.generate(
-          confirm: operations.confirm,
+        await runWorkbenchGeneration(
+          ref,
+          operations,
           alive: valid,
-          onStarted: () => ref.read(toolsSheetProvider.notifier).state = null,
+          onStarted: () {
+            if (identical(ref.read(toolsSheetProvider), session)) {
+              ref.read(toolsSheetProvider.notifier).state = null;
+            }
+          },
         );
       } else {
         final data = toolsUpscaleViewForAction(ref, session.image);
@@ -331,7 +359,6 @@ class ToolsGenerationSheetWiring extends ConsumerWidget {
             if (valid()) ref.read(toolsSheetProvider.notifier).state = null;
           },
         );
-        if (valid()) ref.read(toolsSheetProvider.notifier).state = null;
       }
     });
     if (session.sheet == GenToolSheet.enhance) {

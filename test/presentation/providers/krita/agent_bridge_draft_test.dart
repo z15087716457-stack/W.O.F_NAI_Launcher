@@ -126,6 +126,51 @@ void main() {
           .cast<Map<String, dynamic>>();
       expect(characters.single['prompt'], 'raw character');
       expect(characters.single['uc'], 'raw uc');
+      // A destructive edit must not bypass the projection check, even with
+      // correct version stamps and an otherwise valid scalar change.
+      final beforeSteps = container
+          .read(generationParamsNotifierProvider)
+          .steps;
+      final destructive = await peer.rpc(
+        'set_params',
+        payload: {
+          'characters': [
+            {...characters.single, 'prompt': 'plain replacement'},
+          ],
+          'steps': beforeSteps == 30 ? 31 : 30,
+          '_expected': draft['field_versions'],
+        },
+      );
+      expect(destructive['code'], 'conflict');
+      expect(
+        container.read(generationParamsNotifierProvider).steps,
+        beforeSteps,
+      );
+      expect(
+        container
+            .read(pillWorkspaceProvider(PillScopes.charPos('kept')))
+            .document,
+        document,
+      );
+      final invalid = await peer.rpc(
+        'set_params',
+        payload: {
+          'prompt': 'must not commit',
+          'steps': 999,
+          'width': 4096,
+          'height': 4096,
+          '_expected': draft['field_versions'],
+        },
+      );
+      expect(invalid['code'], 'invalid_request');
+      expect(
+        container.read(generationParamsNotifierProvider).prompt,
+        draft['fields']['prompt'],
+      );
+      expect(
+        container.read(generationParamsNotifierProvider).steps,
+        beforeSteps,
+      );
       final result = await peer.rpc(
         'set_params',
         payload: {

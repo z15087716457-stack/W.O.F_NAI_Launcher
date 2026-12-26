@@ -232,7 +232,7 @@ void main() {
             secondsPerPercent: 6000,
           ),
         );
-        // 30 秒内电量变化 -> minGap (50s) 内覆盖上一条
+        // 30 秒内电量变化 -> 保留首条锚点，不因连续快速采样丢失消耗记录
         await store.record(
           'acc-a',
           OpusBatterySample(
@@ -259,9 +259,10 @@ void main() {
         );
 
         final map = container.read(opusBatteryHistoryProvider).requireValue;
-        expect(map['acc-a'], hasLength(2));
-        expect(map['acc-a']![0].regular, 78.5);
-        expect(map['acc-a']![1].regular, 74.0);
+        expect(map['acc-a'], hasLength(3));
+        expect(map['acc-a']![0].regular, 80.0);
+        expect(map['acc-a']![1].regular, 78.5);
+        expect(map['acc-a']![2].regular, 74.0);
         expect(map['acc-b'], hasLength(1));
 
         // 验证 JSON 编解码与重读持久化一致
@@ -269,7 +270,7 @@ void main() {
         final decoded = OpusBatteryHistoryStore.decode(
           prefs.getString(OpusBatteryHistoryStore.storageKey),
         );
-        expect(decoded['acc-a'], hasLength(2));
+        expect(decoded['acc-a'], hasLength(3));
         expect(decoded['acc-a']!.last.regular, 74.0);
       },
     );

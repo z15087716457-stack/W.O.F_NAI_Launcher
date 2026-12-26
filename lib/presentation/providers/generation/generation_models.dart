@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-
 import '../../../data/models/image/image_stream_chunk.dart';
 import '../../../data/models/image/image_params.dart';
 
@@ -106,9 +105,13 @@ class StreamPreviewSlot {
 class ImageGenerationState {
   /// 从点击生成到完成保持不变，连接画布占位、预览帧与最终图片。
   final int? generationRunId;
+  final bool isSaving;
   final GenerationStatus status;
   final List<GeneratedImage> currentImages;
   final List<GeneratedImage> history;
+
+  /// A save failure is recoverable from memory and never authorizes generation.
+  final Set<String> failedSaveIds;
   final String? errorMessage;
   final double progress;
   final int currentImage; // 当前第几张 (1-based)
@@ -136,9 +139,11 @@ class ImageGenerationState {
 
   const ImageGenerationState({
     this.generationRunId,
+    this.isSaving = false,
     this.status = GenerationStatus.idle,
     this.currentImages = const [],
     this.history = const [],
+    this.failedSaveIds = const {},
     this.errorMessage,
     this.progress = 0.0,
     this.currentImage = 0,
@@ -155,9 +160,11 @@ class ImageGenerationState {
 
   ImageGenerationState copyWith({
     int? generationRunId,
+    bool? isSaving,
     GenerationStatus? status,
     List<GeneratedImage>? currentImages,
     List<GeneratedImage>? history,
+    Set<String>? failedSaveIds,
     String? errorMessage,
     double? progress,
     int? currentImage,
@@ -173,8 +180,23 @@ class ImageGenerationState {
     int? displayWidth,
     int? displayHeight,
   }) {
+    var failed = failedSaveIds ?? this.failedSaveIds;
+    if (failed.isNotEmpty &&
+        (currentImages != null || history != null || displayImages != null)) {
+      failed = failed.intersection({
+        for (final list in [
+          currentImages ?? this.currentImages,
+          history ?? this.history,
+          displayImages ?? this.displayImages,
+        ])
+          for (final image in list)
+            if (image.filePath == null) image.id,
+      });
+    }
     return ImageGenerationState(
+      failedSaveIds: failed,
       generationRunId: generationRunId ?? this.generationRunId,
+      isSaving: isSaving ?? this.isSaving,
       status: status ?? this.status,
       currentImages: currentImages ?? this.currentImages,
       history: history ?? this.history,
@@ -200,7 +222,7 @@ class ImageGenerationState {
     );
   }
 
-  bool get isGenerating => status == GenerationStatus.generating;
+  bool get isGenerating => isSaving || status == GenerationStatus.generating;
   bool get hasImages => displayImages.isNotEmpty;
 
   /// 是否有流式预览图像
@@ -313,6 +335,7 @@ List<GeneratedImage> trimGenerationHistory(
 
     final entryBytes =
         entry.bytes.length +
+        (entry.retrySaveBytes?.length ?? 0) +
         (entry.originalBytes?.length ?? 0) +
         (entry.inpaintMaskBytes?.length ?? 0);
 

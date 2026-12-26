@@ -384,8 +384,45 @@ class BlocksActions {
 
   Future<void> delete(List<String> ids) async {
     final service = backend;
+    final idSet = ids.toSet();
+    final qualityState = ref.read(qualityPresetNotifierProvider);
+    final ucState = ref.read(ucPresetNotifierProvider);
+    final affectedPresets = <String>[
+      if (qualityState.isCustom && idSet.contains(qualityState.customEntryId))
+        context.l10n.gen_qualityPreset,
+      if (ucState.isCustom && idSet.contains(ucState.customEntryId))
+        context.l10n.ucPreset_label,
+    ];
+    if (affectedPresets.isNotEmpty) {
+      final confirmed = await ThemedConfirmDialog.show(
+        context: context,
+        title: context.l10n.common_confirm,
+        content:
+            '${context.l10n.common_delete}: ${affectedPresets.join(' / ')}',
+      );
+      if (!confirmed || !alive() || !context.mounted) return;
+    }
     final deletion = await run(() => service.delete(ids));
-    if (deletion == null || (!alive() || !context.mounted)) return;
+    if (deletion == null) return;
+    for (final block in deletion.blocks) {
+      if (ref
+              .read(qualityPresetNotifierProvider)
+              .customEntryIds
+              .contains(block.id) ||
+          ref.read(qualityPresetNotifierProvider).customEntryId == block.id) {
+        ref
+            .read(qualityPresetNotifierProvider.notifier)
+            .removeCustomEntry(block.id);
+      }
+      if (ref
+              .read(ucPresetNotifierProvider)
+              .customEntryIds
+              .contains(block.id) ||
+          ref.read(ucPresetNotifierProvider).customEntryId == block.id) {
+        ref.read(ucPresetNotifierProvider.notifier).removeCustomEntry(block.id);
+      }
+    }
+    if (!alive() || !context.mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       undoSnackBar(
         content: Text(context.l10n.promptBlockLibrary_deleted),
@@ -415,7 +452,8 @@ class BlocksActions {
       return;
     }
     final snapshots = [for (final id in ids.toSet()) service.requireBlock(id)];
-    final conflicts = service.notifier.transferConflictCount(ids, target);
+    final conflictIds = service.notifier.transferConflictIds(ids, target);
+    final conflicts = conflictIds.length;
     if (conflicts > 0) {
       final confirmed = await ThemedConfirmDialog.show(
         context: context,
@@ -429,6 +467,14 @@ class BlocksActions {
         if (!snapshots.every((b) => service.library.blockById(b.id) == b)) {
           throw StateError(context.l10n.bridge_conflict);
         }
+        final currentConflicts = service.notifier.transferConflictIds(
+          ids,
+          target,
+        );
+        if (currentConflicts.length != conflictIds.length ||
+            !currentConflicts.every(conflictIds.contains)) {
+          throw StateError(context.l10n.bridge_conflict);
+        }
         await service.notifier.transferBlocks(
           ids,
           target,
@@ -436,6 +482,7 @@ class BlocksActions {
               ? PromptBlockTransferMode.move
               : PromptBlockTransferMode.copy,
           sourceCollectionId: sourceCollectionId,
+          replaceConflicts: conflicts > 0,
         );
       }),
     );

@@ -33,6 +33,7 @@ class _PreparedSnapshot {
   _PreparedSnapshot(
     this.image,
     this.workflow,
+    this.img2ImgEnabled,
     this.documents,
     this.config,
     this.quality,
@@ -45,6 +46,7 @@ class _PreparedSnapshot {
   );
   final ImageParams image;
   final ImageWorkflowState workflow;
+  final bool img2ImgEnabled;
   final Map<String, PillDocument> documents;
   final character.CharacterPromptConfig config;
   final PromptPresetMode quality;
@@ -106,6 +108,7 @@ NaiAgentSnapshotTool bindNaiAgentSnapshots(
       'image_workflow': encodeImageWorkflowConfiguration(
         controller.snapshotDraftWorkflow,
         image,
+        img2ImgEnabled: ref.read(generationImg2ImgEnabledProvider),
       ),
       'blocks': blocks,
       'auto_format': ref.read(autoFormatPromptSettingsProvider),
@@ -125,6 +128,7 @@ NaiAgentSnapshotTool bindNaiAgentSnapshots(
       'image_workflow': encodeImageWorkflowConfiguration(
         ref.read(imageWorkflowControllerProvider),
         ref.read(generationParamsNotifierProvider),
+        img2ImgEnabled: ref.read(generationImg2ImgEnabledProvider),
       ),
     },
     prepare: (snapshot, check, imported) async {
@@ -136,6 +140,10 @@ NaiAgentSnapshotTool bindNaiAgentSnapshots(
         snapshot['image_workflow'],
         image,
         legacyPreferences: ref.read(imageWorkflowControllerProvider),
+      );
+      final img2ImgEnabled = decodeImageWorkflowImg2ImgEnabled(
+        snapshot['image_workflow'],
+        image,
       );
       final savedDraft = _map(snapshot['draft']);
       final fields = _map(savedDraft['fields']);
@@ -329,6 +337,7 @@ NaiAgentSnapshotTool bindNaiAgentSnapshots(
       return _PreparedSnapshot(
         image,
         workflow,
+        img2ImgEnabled,
         {
           for (final e in documents.entries)
             e.key: e.value.copyWith(
@@ -391,7 +400,11 @@ NaiAgentSnapshotTool bindNaiAgentSnapshots(
       }
       ref
           .read(imageWorkflowControllerProvider.notifier)
-          .restoreConfiguration(saved.image, saved.workflow);
+          .restoreConfiguration(
+            saved.image,
+            saved.workflow,
+            img2ImgEnabled: saved.img2ImgEnabled,
+          );
     },
   );
 }

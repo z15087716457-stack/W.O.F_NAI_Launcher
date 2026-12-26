@@ -97,9 +97,13 @@ class RecordingGeneration extends IdleGeneration {
     GenerationBatchCallback? onBatchEvent,
     int? imagesPerRequestOverride,
     ImageOperation? operation,
+    ImageWorkflowState? workflowOverride,
   }) async {
     requests.add(params);
   }
+
+  void show(GeneratedImage image) =>
+      state = ImageGenerationState(history: [image], displayImages: [image]);
 
   void setGenerating() =>
       state = const ImageGenerationState(status: GenerationStatus.generating);
@@ -157,6 +161,124 @@ void main() {
     await Hive.close();
     await directory.delete(recursive: true);
   });
+  testWidgets(
+    'oversized cloud input is refused before draft backup or closing the tool',
+    (tester) async {
+      final recorder =
+          container.read(imageGenerationNotifierProvider.notifier)
+              as RecordingGeneration;
+      recorder.show(
+        GeneratedImage(
+          id: 'large',
+          bytes: Uint8List.fromList([1]),
+          width: 2048,
+          height: 2048,
+        ),
+      );
+      container
+          .read(imageWorkflowControllerProvider.notifier)
+          .updateUpscaleBackend(UpscaleBackend.novelai);
+      late GenerationOperations ops;
+      late String limit;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Consumer(
+              builder: (context, ref, _) {
+                ops = GenerationOperations(ref, context, () => context.mounted);
+                limit = AppLocalizations.of(
+                  context,
+                )!.img2img_cloudUpscaleSizeLimit;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      var started = false;
+      await expectLater(
+        ops.upscale('large', onStarted: () => started = true),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', limit)),
+      );
+      expect(started, isFalse);
+      expect(platform.backups, isEmpty);
+      expect(
+        container.read(imageWorkflowControllerProvider).upscale.backend,
+        UpscaleBackend.novelai,
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  for (final retry in [false, true]) {
+    test(
+      'endpoint change invalidates approval even if account id survives, retry=$retry',
+      () async {
+        final generation =
+            container.read(imageGenerationNotifierProvider.notifier)
+                as RecordingGeneration;
+        if (retry) {
+          generation.fail(container.read(generationParamsNotifierProvider));
+        }
+        var confirmed = false;
+        Future<bool> confirm(int _) async {
+          confirmed = true;
+          container
+              .read(naiApiEndpointServiceProvider)
+              .setCurrent(
+                NaiApiEndpointConfig.fromInput(
+                  mainBaseUrl: 'https://different.example/v1',
+                ),
+              );
+          return true;
+        }
+
+        if (retry) {
+          await backend.retry(confirm: confirm);
+        } else {
+          await backend.generate(confirm: confirm);
+        }
+        expect(confirmed, isTrue);
+        expect(generation.requests, isEmpty);
+        expect(platform.backups, isEmpty);
+      },
+    );
+  }
+
+  test(
+    'upscale approvals cannot overlap or start with a deleted selection',
+    () async {
+      var valid = true;
+      var confirms = 0, starts = 0;
+      final response = Completer<bool>();
+      Future<void> submit() => backend.submitUpscale(
+        valid: () => valid,
+        confirm: () {
+          confirms++;
+          return response.future;
+        },
+        start: () {
+          starts++;
+        },
+      );
+      final first = submit();
+      await submit();
+      expect(confirms, 1);
+      valid = false;
+      response.complete(true);
+      await first;
+      expect(starts, 0);
+      expect(platform.backups, isEmpty);
+      valid = true;
+      await submit();
+      expect(confirms, 2);
+      expect(starts, 1);
+    },
+  );
+
   testWidgets('手动提交中转生图请求时零余额仍进入生成后端', (tester) async {
     container
         .read(naiApiEndpointServiceProvider)

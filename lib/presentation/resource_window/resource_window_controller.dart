@@ -719,6 +719,60 @@ class ResourceWindowController extends ChangeNotifier {
     });
   }
 
+  int _exportDragSequence = 0;
+  final _exportDragCleanups = <VoidCallback>[];
+
+  void _bindGalleryExportDragLease(Uri uri, DragSession session) {
+    if (uri.scheme != 'file') return;
+    final leaseId = '$windowId:${++_exportDragSequence}';
+
+    void notify(String operation, [Map<String, Object?> extra = const {}]) {
+      if (_disposed) return;
+      unawaited(
+        call('gallery.viewer', {
+          'operation': operation,
+          'windowId': windowId,
+          'leaseId': leaseId,
+          'uri': uri.toString(),
+          ...extra,
+        }).then<void>((_) {}, onError: (Object _, StackTrace __) {}),
+      );
+    }
+
+    bool isCancelled(DropOperation op) =>
+        op == DropOperation.none ||
+        op == DropOperation.forbidden ||
+        op == DropOperation.userCancelled;
+
+    notify('exportDragStart');
+    try {
+      final completed = session.dragCompleted;
+      final current = completed.value;
+      if (current != null) {
+        notify('exportDragEnd', {'cancelled': isCancelled(current)});
+        return;
+      }
+
+      late VoidCallback listener;
+      late VoidCallback cleanup;
+      listener = () {
+        final op = completed.value;
+        if (op == null) return;
+        cleanup();
+        notify('exportDragEnd', {'cancelled': isCancelled(op)});
+      };
+      cleanup = () {
+        completed.removeListener(listener);
+        _exportDragCleanups.remove(cleanup);
+      };
+      _exportDragCleanups.add(cleanup);
+      completed.addListener(listener);
+    } catch (_) {
+      // Test doubles without ValueListenable fall back to completed drop grace.
+      notify('exportDragEnd', {'cancelled': false});
+    }
+  }
+
   Widget dragWrap(ResourceItem item, Widget child) {
     if (galleryTrash) return child;
     final kind = _kind;
@@ -728,15 +782,15 @@ class ResourceWindowController extends ChangeNotifier {
         onPointerDown: (_) => unawaited(prepareExport(item.id)),
         child: DragItemWidget(
           allowedOperations: () => [DropOperation.copy],
-          dragItemProvider: (_) async {
+          dragItemProvider: (request) async {
             if (_replacing) return null;
             if (kind == FloatingResourceKind.gallery) {
               // No disk/IPC await during OLE startup. If prewarming is unfinished,
               // this gesture is declined; a later gesture can use the ready URI.
               final uri = _exportUris[item.id];
-              return uri == null
-                  ? null
-                  : ResourceWindowDrag.createGalleryItem(uri);
+              if (uri == null) return null;
+              _bindGalleryExportDragLease(uri, request.session);
+              return ResourceWindowDrag.createGalleryItem(uri);
             }
             return ResourceWindowDrag.createItem(
               ResourceDragReference(switch (kind) {
@@ -936,6 +990,9 @@ class ResourceWindowController extends ChangeNotifier {
     _selectionEpoch++;
     _debounce?.cancel();
     _layoutDebounce?.cancel();
+    for (final cleanup in _exportDragCleanups.toList()) {
+      cleanup();
+    }
     super.dispose();
   }
 }

@@ -6,17 +6,21 @@ import 'dart:typed_data';
 import '../../../core/utils/inpaint_focus_region.dart';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/api_constants.dart';
 import '../../../core/constants/model_spec.dart';
+import '../../../core/network/request_builders/nai_image_request_builder.dart';
+import '../../../core/services/desktop_app_shutdown_service.dart';
 import '../../../core/services/effective_vibe_references.dart';
 import '../../../core/enums/precise_ref_type.dart';
 import '../../../core/enums/quality_tag_preset.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/nai_api_utils.dart';
+import '../../../core/utils/pill_document_editor.dart';
 import '../../../core/utils/vibe_performance_diagnostics.dart';
 import '../../../data/datasources/remote/nai_image_enhancement_api_service.dart';
 import '../../../data/models/image/image_params.dart';
@@ -24,16 +28,54 @@ import '../../../data/models/vibe/vibe_library_entry.dart';
 import '../../../data/models/vibe/vibe_reference.dart';
 import '../../../data/services/vibe_library_storage_service.dart';
 import '../pill_workspace_provider.dart';
+import '../prompt_block_library_provider.dart';
 import '../quality_preset_provider.dart';
 import '../subscription_provider.dart';
 import '../uc_preset_provider.dart';
 
 part 'generation_params_notifier.g.dart';
 
+/// 最近一次参考图生成状态恢复的异常或冲突摘要。
+///
+/// 供日志、测试以及上层界面接线展示告警（例如存档损坏已隔离副本，或异步恢复与
+/// 当前会话新增冲突导致部分旧存档未能载入）。
+class GenerationStateRestoreReport {
+  const GenerationStateRestoreReport({
+    this.corruptBackupPath,
+    this.overflowBackupPath,
+    this.corruptReason,
+    this.omittedVibeNames = const [],
+    this.omittedPreciseReferenceCount = 0,
+  });
+
+  /// 损坏存档被隔离后的同目录副本路径（底层存储不支持文件时可能为空）。
+  final String? corruptBackupPath;
+  final String? overflowBackupPath;
+
+  /// 存档损坏时的简要原因说明。
+  final String? corruptReason;
+
+  /// 因与当前编辑合并后超出上限而未能载入的旧 Vibe 名称列表。
+  final List<String> omittedVibeNames;
+
+  /// 因与当前编辑合并后超出上限而未能载入的旧精准参考数量。
+  final int omittedPreciseReferenceCount;
+
+  bool get hadCorruption => corruptReason != null || corruptBackupPath != null;
+
+  bool get hadCapacityConflict =>
+      omittedVibeNames.isNotEmpty || omittedPreciseReferenceCount > 0;
+
+  bool get hasIssues => hadCorruption || hadCapacityConflict;
+}
+
 /// 图像生成参数 Notifier
 @Riverpod(keepAlive: true)
 class GenerationParamsNotifier extends _$GenerationParamsNotifier {
+  static const int maxVibeReferences = 16;
+
   late LocalStorageService _storage;
+  late VibeLibraryStorageService _vibeStorage;
 
   /// Vibe 编码缓存 - 内存缓存，避免重复 API 调用
   /// Key: 图片数据的 SHA256 哈希值
@@ -47,10 +89,15 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
   Timer? _promptPersistTimer;
   String? _pendingLastPrompt;
   String? _pendingLastNegativePrompt;
+  Future<void>? _promptPersistInFlight;
+  int _pendingPromptMicrotasks = 0;
+  int _lastPromptWriteGen = 0;
+  int _lastNegativePromptWriteGen = 0;
 
   Timer? _generationStateSaveDebounceTimer;
   Future<void>? _generationStateSaveInFlight;
   Future<void>? _generationStateRestoreInFlight;
+  Future<void>? _disposeFlushFuture;
   bool _hasQueuedGenerationStateSave = false;
   bool _isRestoringGenerationState = false;
   bool _hasRestoredGenerationState = false;
@@ -59,10 +106,41 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
   bool _restoreSavedPreciseRefs = true;
   bool _restoreSavedNormalize = true;
 
+  int _generationStateDirtyRevision = 0;
+  int _generationStatePersistedRevision = 0;
+  List<VibeReference> _latestVibeReferences = const [];
+  List<PreciseReference> _latestPreciseReferences = const [];
+  bool _latestNormalizeVibeStrength = true;
+  GenerationStateRestoreReport? _lastGenerationStateRestoreReport;
+  final referenceStorageFailed = ValueNotifier<bool>(false);
+
+  /// 最近一次生成状态恢复的异常或容量冲突摘要（正常无冲突时为 null）。
+  GenerationStateRestoreReport? get lastGenerationStateRestoreReport =>
+      _lastGenerationStateRestoreReport;
+
+  /// 清除最近一次恢复告警摘要（供 UI 展示后调用）。
+  void clearGenerationStateRestoreReport() {
+    _lastGenerationStateRestoreReport = null;
+  }
+
   /// 获取最近使用的 Vibes (最多 5 个用于显示)
   List<VibeLibraryEntry> get recentVibes => _recentVibes.take(5).toList();
 
+  void _recordGenerationStateSnapshot({required bool dirty}) {
+    _latestVibeReferences = List<VibeReference>.unmodifiable(
+      state.vibeReferencesV4.take(maxVibeReferences),
+    );
+    _latestPreciseReferences = List<PreciseReference>.unmodifiable(
+      state.preciseReferences.take(ModelSpec.maxPreciseReferences),
+    );
+    _latestNormalizeVibeStrength = state.normalizeVibeStrength;
+    if (dirty) {
+      _generationStateDirtyRevision++;
+    }
+  }
+
   void _scheduleGenerationStateSave({bool immediate = false}) {
+    _recordGenerationStateSnapshot(dirty: true);
     if (_isRestoringGenerationState) {
       _hasQueuedGenerationStateSave = true;
       return;
@@ -70,6 +148,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
 
     if (immediate) {
       _generationStateSaveDebounceTimer?.cancel();
+      _generationStateSaveDebounceTimer = null;
       unawaited(saveGenerationState());
       return;
     }
@@ -78,6 +157,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     _generationStateSaveDebounceTimer = Timer(
       const Duration(milliseconds: 300),
       () {
+        _generationStateSaveDebounceTimer = null;
         unawaited(saveGenerationState());
       },
     );
@@ -153,31 +233,198 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     _promptPersistTimer = Timer(_promptPersistDebounce, flushPromptPersist);
   }
 
+  /// Serializes prompt/negativePrompt writes and coalesces superseded values so
+  /// an older slow write can never overwrite a newer edit.
+  Future<void> _enqueuePromptWrite({String? prompt, String? negativePrompt}) {
+    final promptGen = prompt != null ? ++_lastPromptWriteGen : null;
+    final negativeGen = negativePrompt != null
+        ? ++_lastNegativePromptWriteGen
+        : null;
+    final previous = _promptPersistInFlight;
+    Future<void> run() async {
+      final writes = <Future<void>>[];
+      if (prompt != null && _lastPromptWriteGen == promptGen) {
+        writes.add(_storage.setLastPrompt(prompt));
+      }
+      if (negativePrompt != null &&
+          _lastNegativePromptWriteGen == negativeGen) {
+        writes.add(_storage.setLastNegativePrompt(negativePrompt));
+      }
+      if (writes.isNotEmpty) {
+        await Future.wait(writes);
+      }
+    }
+
+    final next =
+        (previous == null
+                ? run()
+                : previous.catchError((Object _) {}).then((_) => run()))
+            .catchError((Object error, StackTrace stack) {
+              AppLogger.w(
+                'Failed to persist prompt draft: $error',
+                'GenerationParams',
+              );
+            });
+    _promptPersistInFlight = next;
+    next.whenComplete(() {
+      if (identical(_promptPersistInFlight, next)) {
+        _promptPersistInFlight = null;
+      }
+    });
+    return next;
+  }
+
   /// Immediately persists any debounced prompt/negativePrompt edits.
   void flushPromptPersist() {
-    _promptPersistTimer?.cancel();
-    _promptPersistTimer = null;
-    final prompt = _pendingLastPrompt;
-    final negativePrompt = _pendingLastNegativePrompt;
-    _pendingLastPrompt = null;
-    _pendingLastNegativePrompt = null;
-    if (prompt != null) {
-      unawaited(_storage.setLastPrompt(prompt));
+    unawaited(_flushPromptPersistAsync());
+  }
+
+  Future<void> _flushPromptPersistAsync() async {
+    while (true) {
+      if (!_isDisposed && _pendingPromptMicrotasks > 0) {
+        await Future<void>.microtask(() {});
+        continue;
+      }
+      _promptPersistTimer?.cancel();
+      _promptPersistTimer = null;
+      final prompt = _pendingLastPrompt;
+      final negativePrompt = _pendingLastNegativePrompt;
+      _pendingLastPrompt = null;
+      _pendingLastNegativePrompt = null;
+      if (prompt != null || negativePrompt != null) {
+        await _enqueuePromptWrite(
+          prompt: prompt,
+          negativePrompt: negativePrompt,
+        );
+        continue;
+      }
+      final inFlight = _promptPersistInFlight;
+      if (inFlight != null) {
+        await inFlight;
+        continue;
+      }
+      if (!_isDisposed && ref.exists(pillWorkspaceStorageProvider)) {
+        await ref.read(pillWorkspaceStorageProvider).flush();
+        if (_pendingPromptMicrotasks > 0 ||
+            _pendingLastPrompt != null ||
+            _pendingLastNegativePrompt != null ||
+            _promptPersistInFlight != null) {
+          continue;
+        }
+      }
+      return;
     }
-    if (negativePrompt != null) {
-      unawaited(_storage.setLastNegativePrompt(negativePrompt));
+  }
+
+  /// 立即刷盘所有待写的提示词与参考图生成状态（供应用退出或窗口关闭前收尾）。
+  Future<void> flushPendingGenerationState() async {
+    await _flushPromptPersistAsync();
+    if (_isDisposed) {
+      await _disposeFlushFuture;
+      return;
     }
+
+    final hadTimer = _generationStateSaveDebounceTimer != null;
+    _generationStateSaveDebounceTimer?.cancel();
+    _generationStateSaveDebounceTimer = null;
+
+    final pendingRestore = _generationStateRestoreInFlight;
+    if (pendingRestore != null) {
+      await pendingRestore;
+    }
+
+    final needsSave =
+        hadTimer ||
+        _hasQueuedGenerationStateSave ||
+        _generationStateSaveInFlight != null ||
+        _generationStateDirtyRevision > _generationStatePersistedRevision;
+    if (!needsSave || _isDisposed) {
+      return;
+    }
+
+    await saveGenerationState();
+  }
+
+  void _flushGenerationStateOnDispose() {
+    final hadDebounceTimer = _generationStateSaveDebounceTimer != null;
+    _generationStateSaveDebounceTimer?.cancel();
+    _generationStateSaveDebounceTimer = null;
+
+    final hasUnsavedEdits =
+        hadDebounceTimer ||
+        _hasQueuedGenerationStateSave ||
+        _generationStateDirtyRevision > _generationStatePersistedRevision;
+    if (!hasUnsavedEdits) {
+      return;
+    }
+
+    final canPersistWithoutRestore =
+        _hasRestoredGenerationState ||
+        (!_restoreSavedVibes &&
+            !_restoreSavedPreciseRefs &&
+            !_restoreSavedNormalize);
+    if (!canPersistWithoutRestore) {
+      return;
+    }
+
+    final targetRevision = _generationStateDirtyRevision;
+    final saveInput = _buildGenerationStateSaveInput(
+      vibeReferences: _latestVibeReferences,
+      preciseReferences: _latestPreciseReferences,
+      normalizeVibeStrength: _latestNormalizeVibeStrength,
+    );
+    final stateJson = _encodeGenerationStateJson(saveInput);
+
+    if (_generationStateSaveInFlight == null &&
+        _vibeStorage.trySaveGenerationStateJsonSync(stateJson)) {
+      _hasQueuedGenerationStateSave = false;
+      _generationStatePersistedRevision = targetRevision;
+      return;
+    }
+
+    final previousSave = _generationStateSaveInFlight;
+    _hasQueuedGenerationStateSave = false;
+    _disposeFlushFuture = Future<void>(() async {
+      try {
+        if (previousSave != null) {
+          await previousSave.catchError((Object _) {});
+        }
+        if (targetRevision <= _generationStatePersistedRevision) {
+          return;
+        }
+        await _vibeStorage.saveGenerationStateJson(stateJson);
+        if (targetRevision > _generationStatePersistedRevision) {
+          _generationStatePersistedRevision = targetRevision;
+        }
+      } catch (e, stackTrace) {
+        AppLogger.e(
+          'Failed to flush generation state on dispose',
+          e,
+          stackTrace,
+        );
+      }
+    });
+    unawaited(_disposeFlushFuture);
   }
 
   @override
   ImageParams build() {
-    // Capture storage once during build so onDispose flushing never calls ref.read.
+    _isDisposed = false;
+    // Capture storages once during build so onDispose flushing never calls ref.read.
     final storage = ref.read(localStorageServiceProvider);
     _storage = storage;
+    final vibeStorage = ref.read(vibeLibraryStorageServiceProvider);
+    _vibeStorage = vibeStorage;
+    final unregisterShutdown = DesktopAppShutdownService.registerCleanup(
+      flushPendingGenerationState,
+      name: 'Generation state',
+    );
     ref.onDispose(() {
       _isDisposed = true;
+      unregisterShutdown();
       flushPromptPersist();
-      _generationStateSaveDebounceTimer?.cancel();
+      _flushGenerationStateOnDispose();
+      referenceStorageFailed.dispose();
     });
 
     // 从本地存储加载默认参数和上次使用的参数
@@ -217,17 +464,83 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
 
   /// 更新提示词
   void updatePrompt(String prompt) {
+    _pendingPromptMicrotasks++;
     // 使用 Future.microtask 延迟更新，避免在 widget tree 构建期间修改 provider
-    Future.microtask(() => updatePromptImmediately(prompt));
+    Future.microtask(() {
+      try {
+        if (!_isDisposed) updatePromptImmediately(prompt);
+      } finally {
+        _pendingPromptMicrotasks--;
+      }
+    });
+  }
+
+  /// Returns the current projected text for [scope] when the lane is already
+  /// live or persisted on disk and all referenced library blocks are resolved.
+  /// Returns null when no document exists yet or the block library is loading.
+  String? _laneProjection(String scope) {
+    final provider = pillWorkspaceProvider(scope);
+    if (ref.exists(provider)) {
+      if (ref.read(provider.notifier).hasUnresolvedLibraryBlocks) return null;
+      return ref.read(provider).projection;
+    }
+    final stored = ref.read(pillWorkspaceStorageProvider).tryLoadSync(scope);
+    if (stored == null) return null;
+    final library = stored.instances.isEmpty
+        ? null
+        : ref.read(promptBlockLibraryNotifierProvider).valueOrNull;
+    if (stored.instances.values.any(
+          (instance) =>
+              instance.enabled &&
+              !instance.temporary &&
+              instance.translation == null &&
+              !(instance.settings.hasRoll && instance.currentRoll != null),
+        ) &&
+        library == null) {
+      return null;
+    }
+    return PillDocumentEditor.project(stored, (instance) {
+      if (instance.temporary) return instance.tempProjection;
+      if (instance.translation case final translation?) {
+        return translation.source;
+      }
+      if (instance.settings.hasRoll) return instance.currentRoll;
+      final block = library?.blockById(instance.blockId);
+      return instance.useNegativeContent
+          ? block?.negativeContent
+          : block?.content;
+    });
   }
 
   /// Commit outside widget build (e.g. a guarded bridge transaction), so its
   /// reply and acknowledgement refer to the same committed document.
   void updatePromptImmediately(String prompt) {
-    if (state.prompt == prompt) return;
+    if (state.prompt == prompt) {
+      if (_pendingLastPrompt != null) {
+        _pendingLastPrompt = null;
+        if (_pendingLastNegativePrompt == null) {
+          _promptPersistTimer?.cancel();
+          _promptPersistTimer = null;
+        }
+        unawaited(_enqueuePromptWrite(prompt: prompt));
+      }
+      // Only return early when both the cached prompt and the lane document
+      // projection agree (prevents stale cache writes from leaving updated
+      // unmounted block projections intact).
+      final laneProjection = _laneProjection(PillScopes.main);
+      if (laneProjection == null || laneProjection == prompt) return;
+      ref
+          .read(pillWorkspaceNotifierProvider.notifier)
+          .syncFromPlainText(prompt);
+      return;
+    }
     _pendingLastPrompt = null;
+    if (_pendingLastNegativePrompt == null) {
+      _promptPersistTimer?.cancel();
+      _promptPersistTimer = null;
+    }
     state = state.copyWith(prompt: prompt);
-    _storage.setLastPrompt(prompt);
+    unawaited(_enqueuePromptWrite(prompt: prompt));
     // 外部写入与药丸工作区文档保持一致：
     // 所有外部路径（Krita/元数据导入/画廊复用/反推/随机/快捷键）都以本方法为
     // 唯一汇点，在这里完成一次文档事务；投影等价时保留药丸结构。
@@ -236,16 +549,42 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
 
   /// 更新负向提示词
   void updateNegativePrompt(String negativePrompt) {
+    _pendingPromptMicrotasks++;
     // 使用 Future.microtask 延迟更新，避免在 widget tree 构建期间修改 provider
-    Future.microtask(() => updateNegativePromptImmediately(negativePrompt));
+    Future.microtask(() {
+      try {
+        if (!_isDisposed) updateNegativePromptImmediately(negativePrompt);
+      } finally {
+        _pendingPromptMicrotasks--;
+      }
+    });
   }
 
   /// Synchronous counterpart for transactions outside widget build.
   void updateNegativePromptImmediately(String negativePrompt) {
-    if (state.negativePrompt == negativePrompt) return;
+    if (state.negativePrompt == negativePrompt) {
+      if (_pendingLastNegativePrompt != null) {
+        _pendingLastNegativePrompt = null;
+        if (_pendingLastPrompt == null) {
+          _promptPersistTimer?.cancel();
+          _promptPersistTimer = null;
+        }
+        unawaited(_enqueuePromptWrite(negativePrompt: negativePrompt));
+      }
+      final laneProjection = _laneProjection(PillScopes.negative);
+      if (laneProjection == null || laneProjection == negativePrompt) return;
+      ref
+          .read(pillWorkspaceProvider(PillScopes.negative).notifier)
+          .syncFromPlainText(negativePrompt);
+      return;
+    }
     _pendingLastNegativePrompt = null;
+    if (_pendingLastPrompt == null) {
+      _promptPersistTimer?.cancel();
+      _promptPersistTimer = null;
+    }
     state = state.copyWith(negativePrompt: negativePrompt);
-    _storage.setLastNegativePrompt(negativePrompt);
+    unawaited(_enqueuePromptWrite(negativePrompt: negativePrompt));
     // 药丸工作区负向 lane 对称同步（P3，与正向 updatePrompt 同规）。
     ref
         .read(pillWorkspaceProvider(PillScopes.negative).notifier)
@@ -255,27 +594,37 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
   /// 药丸工作区投影写回。异步提交前再次核对当前投影，避免删除实例后
   /// 先前排队的旧文本把已删除的 UC 块重新写成纯文本。
   void updatePromptFromPill(String prompt) {
+    _pendingPromptMicrotasks++;
     Future.microtask(() {
-      if (_isDisposed ||
-          ref.read(pillWorkspaceNotifierProvider).projection != prompt ||
-          state.prompt == prompt) {
-        return;
+      try {
+        if (_isDisposed ||
+            ref.read(pillWorkspaceNotifierProvider).projection != prompt ||
+            state.prompt == prompt) {
+          return;
+        }
+        state = state.copyWith(prompt: prompt);
+        _schedulePromptPersist(prompt: prompt);
+      } finally {
+        _pendingPromptMicrotasks--;
       }
-      state = state.copyWith(prompt: prompt);
-      _schedulePromptPersist(prompt: prompt);
     });
   }
 
   void updateNegativePromptFromPill(String negativePrompt) {
+    _pendingPromptMicrotasks++;
     Future.microtask(() {
-      if (_isDisposed ||
-          ref.read(pillWorkspaceProvider(PillScopes.negative)).projection !=
-              negativePrompt ||
-          state.negativePrompt == negativePrompt) {
-        return;
+      try {
+        if (_isDisposed ||
+            ref.read(pillWorkspaceProvider(PillScopes.negative)).projection !=
+                negativePrompt ||
+            state.negativePrompt == negativePrompt) {
+          return;
+        }
+        state = state.copyWith(negativePrompt: negativePrompt);
+        _schedulePromptPersist(negativePrompt: negativePrompt);
+      } finally {
+        _pendingPromptMicrotasks--;
       }
-      state = state.copyWith(negativePrompt: negativePrompt);
-      _schedulePromptPersist(negativePrompt: negativePrompt);
     });
   }
 
@@ -382,6 +731,10 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     _restoreSavedVibes = false;
     _restoreSavedPreciseRefs = false;
     _restoreSavedNormalize = false;
+    _promptPersistTimer?.cancel();
+    _promptPersistTimer = null;
+    _pendingLastPrompt = null;
+    _pendingLastNegativePrompt = null;
     final storage = ref.read(localStorageServiceProvider);
 
     state = ImageParams(
@@ -392,6 +745,21 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
       width: storage.getDefaultWidth(),
       height: storage.getDefaultHeight(),
     );
+    unawaited(
+      _enqueuePromptWrite(
+        prompt: state.prompt,
+        negativePrompt: state.negativePrompt,
+      ),
+    );
+    if (ref.exists(pillWorkspaceNotifierProvider)) {
+      ref
+          .read(pillWorkspaceNotifierProvider.notifier)
+          .syncFromPlainText(state.prompt);
+    }
+    final negativeLane = pillWorkspaceProvider(PillScopes.negative);
+    if (ref.exists(negativeLane)) {
+      ref.read(negativeLane.notifier).syncFromPlainText(state.negativePrompt);
+    }
     _scheduleGenerationStateSave(immediate: true);
   }
 
@@ -404,12 +772,28 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     _restoreSavedVibes = false;
     _restoreSavedPreciseRefs = false;
     _restoreSavedNormalize = false;
-    state = snapshot.withCompatiblePreciseReferenceModel.copyWith(
+    _promptPersistTimer?.cancel();
+    _promptPersistTimer = null;
+    _pendingLastPrompt = null;
+    _pendingLastNegativePrompt = null;
+    final clampedSnapshot = snapshot.copyWith(
+      vibeReferencesV4: snapshot.vibeReferencesV4
+          .take(maxVibeReferences)
+          .toList(),
+      preciseReferences: snapshot.preciseReferences
+          .take(ModelSpec.maxPreciseReferences)
+          .toList(),
+    );
+    state = clampedSnapshot.withCompatiblePreciseReferenceModel.copyWith(
       advancedOptionsExpanded: state.advancedOptionsExpanded,
     );
     _storage.setDefaultModel(state.model);
-    _storage.setLastPrompt(state.prompt);
-    _storage.setLastNegativePrompt(state.negativePrompt);
+    unawaited(
+      _enqueuePromptWrite(
+        prompt: state.prompt,
+        negativePrompt: state.negativePrompt,
+      ),
+    );
     _storage.setDefaultWidth(state.width);
     _storage.setDefaultHeight(state.height);
     _storage.setDefaultSteps(state.steps);
@@ -422,7 +806,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     for (final vibe in state.vibeReferencesV4) {
       _primeVibeEncodingCache(vibe);
     }
-    _scheduleGenerationStateSave();
+    _scheduleGenerationStateSave(immediate: true);
   }
 
   /// 更新生成动作
@@ -617,35 +1001,6 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     _vibeEncodingCache.putIfAbsent(cacheKey, () => vibe.vibeEncoding);
   }
 
-  bool _isSameVibeSource(VibeReference left, VibeReference right) {
-    if (left.vibeEncoding.isNotEmpty && right.vibeEncoding.isNotEmpty) {
-      return left.vibeEncoding == right.vibeEncoding;
-    }
-
-    if (left.rawImageData != null && right.rawImageData != null) {
-      return _calculateImageHash(left.rawImageData!) ==
-          _calculateImageHash(right.rawImageData!);
-    }
-
-    return left.displayName == right.displayName &&
-        left.bundleSource == right.bundleSource;
-  }
-
-  bool _isSameVibeList(List<VibeReference> left, List<VibeReference> right) {
-    if (identical(left, right)) {
-      return true;
-    }
-    if (left.length != right.length) {
-      return false;
-    }
-    for (var i = 0; i < left.length; i++) {
-      if (!_isSameVibeSource(left[i], right[i])) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   /// 显示缓存命中通知
   void _showCacheHitNotification(String vibeName) {
     // 使用 AppLogger 记录，UI 层可以监听并显示 Toast
@@ -660,11 +1015,12 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
   /// [vibeName] Vibe 名称（用于日志）
   ///
   /// 返回编码后的 vibe 字符串，如果出错返回 null
-  Future<String?> encodeVibeWithCache(
+  Future<String?> _encodeVibeWithCacheOrThrow(
     Uint8List imageData, {
     required String model,
     double informationExtracted = 1.0,
     String? vibeName,
+    bool Function()? isCurrent,
   }) async {
     final cacheKey = _buildVibeEncodingCacheKey(
       imageData,
@@ -673,29 +1029,59 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     );
 
     // 检查缓存
-    if (_vibeEncodingCache.containsKey(cacheKey)) {
+    final cached = _vibeEncodingCache[cacheKey];
+    if (cached != null && cached.isNotEmpty) {
       AppLogger.i('Vibe 编码缓存命中: ${vibeName ?? 'unknown'}', 'VibeCache');
       _showCacheHitNotification(vibeName ?? 'unknown');
-      return _vibeEncodingCache[cacheKey];
+      return cached;
     }
 
     // 缓存未命中，调用 API
+    final apiService = ref.read(naiImageEnhancementApiServiceProvider);
+    final String encoding;
     try {
-      final apiService = ref.read(naiImageEnhancementApiServiceProvider);
-      final encoding = await apiService.encodeVibe(
+      encoding = await apiService.encodeVibe(
         imageData,
         model: model,
         informationExtracted: informationExtracted,
       );
-      ref
-          .read(subscriptionNotifierProvider.notifier)
-          .schedulePostBillingRefresh();
+    } finally {
+      if (!_isDisposed &&
+          isCurrent?.call() != false &&
+          ref.exists(subscriptionNotifierProvider)) {
+        ref
+            .read(subscriptionNotifierProvider.notifier)
+            .schedulePostBillingRefresh();
+      }
+    }
+    if (_isDisposed || isCurrent?.call() == false) return null;
+    if (encoding.trim().isEmpty) {
+      AppLogger.w('Vibe 编码返回空结果: ${vibeName ?? 'unknown'}', 'VibeCache');
+      return null;
+    }
 
-      // 存入缓存
-      _vibeEncodingCache[cacheKey] = encoding;
-      AppLogger.i('Vibe 编码已缓存: ${vibeName ?? 'unknown'}', 'VibeCache');
+    // 存入缓存
+    _vibeEncodingCache[cacheKey] = encoding;
+    AppLogger.i('Vibe 编码已缓存: ${vibeName ?? 'unknown'}', 'VibeCache');
 
-      return encoding;
+    return encoding;
+  }
+
+  Future<String?> encodeVibeWithCache(
+    Uint8List imageData, {
+    required String model,
+    double informationExtracted = 1.0,
+    String? vibeName,
+    bool Function()? isCurrent,
+  }) async {
+    try {
+      return await _encodeVibeWithCacheOrThrow(
+        imageData,
+        model: model,
+        informationExtracted: informationExtracted,
+        vibeName: vibeName,
+        isCurrent: isCurrent,
+      );
     } catch (e, stack) {
       AppLogger.e('Vibe 编码失败: ${vibeName ?? 'unknown'}', e, stack, 'VibeCache');
       return null;
@@ -727,11 +1113,48 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
   /// 获取缓存大小
   int get vibeEncodingCacheSize => _vibeEncodingCache.length;
 
+  /// Syncs newly completed encodings back to the live draft without replacing
+  /// the draft with a submitted snapshot. Strength may change without
+  /// invalidating the encoding; other edits invalidate that slot.
+  void _syncEncodedVibesToDraft({
+    required List<VibeReference> originalVibes,
+    required List<VibeReference> encodedVibes,
+    required String resolvedModel,
+  }) {
+    if (_isDisposed || state.model != resolvedModel) return;
+    final current = state.vibeReferencesV4;
+    List<VibeReference>? updated;
+    for (
+      var i = 0;
+      i < current.length && i < originalVibes.length && i < encodedVibes.length;
+      i++
+    ) {
+      final original = originalVibes[i];
+      final encoded = encodedVibes[i];
+      if (identical(original, encoded)) continue;
+      final live = current[i];
+      if (!live.enabled ||
+          live.copyWith(strength: original.strength) != original) {
+        continue;
+      }
+      updated ??= [...current];
+      updated[i] = live.withEncodedVibe(
+        encoded.vibeEncoding,
+        model: resolvedModel,
+      );
+    }
+    if (updated != null) {
+      state = state.copyWith(vibeReferencesV4: updated);
+      _scheduleGenerationStateSave(immediate: true);
+    }
+  }
+
   Future<List<VibeReference>> ensureVibeReferencesEncoded(
     List<VibeReference> vibes, {
     String? model,
     ImageParams? requestParams,
     bool syncCurrentState = true,
+    bool Function()? isCurrent,
   }) async {
     if (vibes.isEmpty) {
       return vibes;
@@ -749,15 +1172,21 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     if (!spec.encodedVibes || effective.isEmpty) return vibes;
     var changed = false;
     final encodedVibes = <VibeReference>[];
+    final completedEncodings = <int, String>{};
 
-    for (final vibe in vibes) {
+    for (var i = 0; i < vibes.length; i++) {
+      final vibe = vibes[i];
+      if (_isDisposed || isCurrent?.call() == false) return vibes;
       if (!vibe.enabled || !vibe.needsEncodingForModel(resolvedModel)) {
+        if (vibe.enabled && vibe.vibeEncoding.isNotEmpty) {
+          completedEncodings[i] = vibe.vibeEncoding;
+        }
         encodedVibes.add(vibe);
         continue;
       }
 
       final rawImageData = vibe.rawImageData;
-      if (rawImageData == null) {
+      if (rawImageData == null || rawImageData.isEmpty) {
         encodedVibes.add(vibe);
         continue;
       }
@@ -771,29 +1200,69 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
         encodedVibes.add(
           vibe.withEncodedVibe(cachedEncoding, model: resolvedModel),
         );
+        completedEncodings[i] = cachedEncoding;
         changed = true;
         continue;
       }
 
-      final encoding = await encodeVibeWithCache(
-        rawImageData,
-        model: resolvedModel,
-        informationExtracted: vibe.infoExtracted,
-        vibeName: vibe.displayName,
-      );
-      if (encoding != null && encoding.isNotEmpty) {
+      final String? encoding;
+      try {
+        encoding = await _encodeVibeWithCacheOrThrow(
+          rawImageData,
+          model: resolvedModel,
+          informationExtracted: vibe.infoExtracted,
+          vibeName: vibe.displayName,
+          isCurrent: isCurrent,
+        );
+      } catch (error, stackTrace) {
+        if (_isDisposed || isCurrent?.call() == false) return vibes;
+        AppLogger.e(
+          'Vibe 编码失败: ${vibe.displayName}',
+          error,
+          stackTrace,
+          'VibeCache',
+        );
+        if (changed && syncCurrentState) {
+          _syncEncodedVibesToDraft(
+            originalVibes: vibes,
+            encodedVibes: encodedVibes,
+            resolvedModel: resolvedModel,
+          );
+        }
+        throw VibeEncodingFailure.from(
+          error,
+          vibeIndex: i,
+          vibeName: vibe.displayName,
+          vibeEncodingMap: completedEncodings,
+        );
+      }
+      if (_isDisposed || isCurrent?.call() == false) return vibes;
+      if (encoding != null && encoding.trim().isNotEmpty) {
         encodedVibes.add(vibe.withEncodedVibe(encoding, model: resolvedModel));
+        completedEncodings[i] = encoding;
         changed = true;
       } else {
-        encodedVibes.add(vibe);
+        if (changed && syncCurrentState) {
+          _syncEncodedVibesToDraft(
+            originalVibes: vibes,
+            encodedVibes: encodedVibes,
+            resolvedModel: resolvedModel,
+          );
+        }
+        throw VibeEncodingFailure.emptyResult(
+          vibeIndex: i,
+          vibeName: vibe.displayName,
+          vibeEncodingMap: completedEncodings,
+        );
       }
     }
 
-    if (changed &&
-        syncCurrentState &&
-        _isSameVibeList(state.vibeReferencesV4, vibes)) {
-      state = state.copyWith(vibeReferencesV4: encodedVibes);
-      _scheduleGenerationStateSave(immediate: true);
+    if (changed && syncCurrentState) {
+      _syncEncodedVibesToDraft(
+        originalVibes: vibes,
+        encodedVibes: encodedVibes,
+        resolvedModel: resolvedModel,
+      );
     }
 
     return changed ? encodedVibes : vibes;
@@ -909,14 +1378,14 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
       }
 
       // 添加所有新的（先添加 toAdd，再添加 toReorder 到末尾）
-      final availableSlots = 16 - newVibes.length;
+      final availableSlots = max(0, maxVibeReferences - newVibes.length);
       final canAdd = toAdd.take(availableSlots).toList();
       addedCount = canAdd.length + toReorder.length;
       newVibes = [...newVibes, ...canAdd, ...toReorder];
 
       // 限制最多 16 个（如果超过，保留后 16 个）
-      if (newVibes.length > 16) {
-        newVibes = newVibes.sublist(newVibes.length - 16);
+      if (newVibes.length > maxVibeReferences) {
+        newVibes = newVibes.sublist(newVibes.length - maxVibeReferences);
       }
 
       for (final vibe in newVibes) {
@@ -1357,32 +1826,107 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
 
   // ==================== 状态持久化 ====================
 
+  bool _isSamePreciseReference(PreciseReference left, PreciseReference right) {
+    return left.type == right.type &&
+        _bytesEqualForGenerationState(left.image, right.image);
+  }
+
+  ({List<VibeReference> items, List<String> omittedNames}) _mergeRestoredVibes({
+    required List<VibeReference> restored,
+    required List<VibeReference> current,
+  }) {
+    final keptCurrent = current.take(maxVibeReferences).toList();
+    final uniqueRestored = <VibeReference>[];
+    for (final vibe in restored) {
+      if (_findVibeIndex(keptCurrent, vibe) >= 0 ||
+          _findVibeIndex(uniqueRestored, vibe) >= 0) {
+        continue;
+      }
+      uniqueRestored.add(vibe);
+    }
+
+    final availableForRestored = max(0, maxVibeReferences - keptCurrent.length);
+    final keptRestored = uniqueRestored.take(availableForRestored).toList();
+    final omittedNames = uniqueRestored
+        .skip(availableForRestored)
+        .map((vibe) => vibe.displayName)
+        .toList();
+
+    return (
+      items: [...keptRestored, ...keptCurrent],
+      omittedNames: omittedNames,
+    );
+  }
+
+  ({List<PreciseReference> items, int omittedCount})
+  _mergeRestoredPreciseReferences({
+    required List<PreciseReference> restored,
+    required List<PreciseReference> current,
+  }) {
+    const limit = ModelSpec.maxPreciseReferences;
+    final keptCurrent = current.take(limit).toList();
+    final candidateRestored = <PreciseReference>[];
+    for (final reference in restored) {
+      final matchesCurrent = keptCurrent.any(
+        (existing) => _isSamePreciseReference(existing, reference),
+      );
+      if (matchesCurrent) {
+        continue;
+      }
+      candidateRestored.add(reference);
+    }
+
+    final availableForRestored = max(0, limit - keptCurrent.length);
+    final keptRestored = candidateRestored.take(availableForRestored).toList();
+    final omittedCount = max(0, candidateRestored.length - keptRestored.length);
+
+    return (
+      items: [...keptRestored, ...keptCurrent],
+      omittedCount: omittedCount,
+    );
+  }
+
   /// 保存当前 Vibe 和精准参考状态
   Future<void> saveGenerationState() async {
     flushPromptPersist();
+    _generationStateSaveDebounceTimer?.cancel();
+    _generationStateSaveDebounceTimer = null;
     await restoreGenerationState();
     if (_isDisposed || !_hasRestoredGenerationState) {
       return;
     }
 
-    final activeSave = _generationStateSaveInFlight;
-    if (activeSave != null) {
-      _hasQueuedGenerationStateSave = true;
-      return VibePerformanceDiagnostics.measure(
-        'generation.awaitActiveStateSave',
-        () async => activeSave,
-        details: {
-          'vibes': state.vibeReferencesV4.length,
-          'preciseRefs': state.preciseReferences.length,
-        },
-      );
-    }
+    while (!_isDisposed) {
+      final activeSave = _generationStateSaveInFlight;
+      if (activeSave != null) {
+        _hasQueuedGenerationStateSave = true;
+        await VibePerformanceDiagnostics.measure(
+          'generation.awaitActiveStateSave',
+          () async => activeSave,
+          details: {
+            'vibes': state.vibeReferencesV4.length,
+            'preciseRefs': state.preciseReferences.length,
+          },
+        );
+        if (!_hasQueuedGenerationStateSave) {
+          return;
+        }
+        continue;
+      }
 
-    final saveOperation = _runGenerationStateSaveLoop().whenComplete(() {
-      _generationStateSaveInFlight = null;
-    });
-    _generationStateSaveInFlight = saveOperation;
-    return saveOperation;
+      final saveOperation = _runGenerationStateSaveLoop();
+      _generationStateSaveInFlight = saveOperation;
+      try {
+        await saveOperation;
+      } finally {
+        if (identical(_generationStateSaveInFlight, saveOperation)) {
+          _generationStateSaveInFlight = null;
+        }
+      }
+      if (!_hasQueuedGenerationStateSave) {
+        return;
+      }
+    }
   }
 
   Future<void> _runGenerationStateSaveLoop() async {
@@ -1403,8 +1947,12 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
           return;
         }
 
-        await _saveGenerationStateSnapshot();
-      } while (_hasQueuedGenerationStateSave);
+        final attemptRevision = _generationStateDirtyRevision;
+        await _saveGenerationStateSnapshot(attemptRevision);
+        if (!_isDisposed && _generationStateDirtyRevision > attemptRevision) {
+          _hasQueuedGenerationStateSave = true;
+        }
+      } while (!_isDisposed && _hasQueuedGenerationStateSave);
     } finally {
       span.finish(
         details: {
@@ -1415,7 +1963,7 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     }
   }
 
-  Future<void> _saveGenerationStateSnapshot() async {
+  Future<void> _saveGenerationStateSnapshot(int snapshotRevision) async {
     if (_isDisposed) {
       return;
     }
@@ -1429,7 +1977,6 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     );
     var jsonChars = 0;
     try {
-      final storageService = ref.read(vibeLibraryStorageServiceProvider);
       final saveInput = _buildGenerationStateSaveInput(
         vibeReferences: state.vibeReferencesV4,
         preciseReferences: state.preciseReferences,
@@ -1440,14 +1987,55 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
       );
       jsonChars = stateJson.length;
 
-      await storageService.saveGenerationStateJson(stateJson);
+      // 编码期间若已销毁或产生了更新的编辑，放弃写入过时快照，交由下一轮或销毁刷盘落盘最新状态。
+      if (_isDisposed || _generationStateDirtyRevision != snapshotRevision) {
+        if (!_isDisposed) {
+          _hasQueuedGenerationStateSave = true;
+        }
+        return;
+      }
+
+      await _vibeStorage.saveGenerationStateJson(stateJson);
+      if (!_isDisposed) referenceStorageFailed.value = false;
+      if (snapshotRevision > _generationStatePersistedRevision) {
+        _generationStatePersistedRevision = snapshotRevision;
+      }
 
       AppLogger.d('Generation state saved', 'GenerationParams');
     } catch (e, stackTrace) {
+      if (!_isDisposed) referenceStorageFailed.value = true;
       AppLogger.e('Failed to save generation state', e, stackTrace);
     } finally {
       span.finish(details: {'jsonChars': jsonChars});
     }
+  }
+
+  Future<void> _handleCorruptGenerationState({
+    required String? rawContent,
+    required Object error,
+    required StackTrace stackTrace,
+  }) async {
+    AppLogger.e('Corrupt generation state detected', error, stackTrace);
+    final backupPath = await _vibeStorage.quarantineCorruptGenerationState(
+      rawContent: rawContent,
+    );
+    if (_isDisposed) return;
+
+    if (backupPath == null) {
+      // Never unblock writes until the unreadable original is safe.
+      referenceStorageFailed.value = true;
+      return;
+    }
+    _lastGenerationStateRestoreReport = GenerationStateRestoreReport(
+      corruptBackupPath: backupPath,
+      corruptReason: error.toString(),
+    );
+    _hasRestoredGenerationState = true;
+    _recordGenerationStateSnapshot(dirty: false);
+    AppLogger.w(
+      'Corrupt generation state quarantined to $backupPath',
+      'GenerationParams',
+    );
   }
 
   /// 恢复保存的 Vibe 和精准参考状态
@@ -1468,17 +2056,35 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
     var jsonChars = 0;
     var restoredVibeCount = 0;
     var restoredPreciseRefCount = 0;
+    String? loadedStateJson;
 
     try {
-      final storageService = ref.read(vibeLibraryStorageServiceProvider);
-      final stateJson = await storageService.loadGenerationStateJson();
+      final quarantineBefore = _vibeStorage.quarantinedGenerationStateCount;
+      final stateJson = await _vibeStorage.loadGenerationStateJson();
       if (_isDisposed) return;
 
-      if (stateJson == null || stateJson.isEmpty) {
+      if (_vibeStorage.quarantinedGenerationStateCount != quarantineBefore) {
+        _lastGenerationStateRestoreReport = GenerationStateRestoreReport(
+          corruptBackupPath: _vibeStorage.lastQuarantinedGenerationStatePath,
+          corruptReason: 'Generation state file could not be decoded as UTF-8',
+        );
         _hasRestoredGenerationState = true;
+        _recordGenerationStateSnapshot(dirty: false);
+        AppLogger.w(
+          'Corrupt generation state quarantined during load: '
+              '${_vibeStorage.lastQuarantinedGenerationStatePath}',
+          'GenerationParams',
+        );
+        return;
+      }
+
+      if (stateJson == null) {
+        _hasRestoredGenerationState = true;
+        _recordGenerationStateSnapshot(dirty: false);
         AppLogger.d('No saved generation state found', 'GenerationParams');
         return;
       }
+      loadedStateJson = stateJson;
       jsonChars = stateJson.length;
 
       final stateData = await Isolate.run(
@@ -1557,35 +2163,102 @@ class GenerationParamsNotifier extends _$GenerationParamsNotifier {
         );
       }
 
-      for (final vibe in restoredVibes) {
+      // 合并加载期间的新增项：优先保留当前会话新增/编辑内容，去重并严格遵守上限；
+      // 显式替换、清空与开关修改以用户操作为准，避免旧存档覆盖或清空复活。
+      final mergedVibesResult = _restoreSavedVibes
+          ? _mergeRestoredVibes(
+              restored: restoredVibes,
+              current: state.vibeReferencesV4,
+            )
+          : (
+              items: state.vibeReferencesV4.take(maxVibeReferences).toList(),
+              omittedNames: const <String>[],
+            );
+
+      final mergedPreciseResult = _restoreSavedPreciseRefs
+          ? _mergeRestoredPreciseReferences(
+              restored: preciseRefs,
+              current: state.preciseReferences,
+            )
+          : (
+              items: state.preciseReferences
+                  .take(ModelSpec.maxPreciseReferences)
+                  .toList(),
+              omittedCount: 0,
+            );
+
+      for (final vibe in mergedVibesResult.items) {
         _primeVibeEncodingCache(vibe);
       }
 
-      // 合并加载期间的新增项；显式替换、清空与开关修改以用户操作为准。
       _applyPreciseCompatibleState(
         state.copyWith(
-          vibeReferencesV4: _restoreSavedVibes
-              ? [...restoredVibes, ...state.vibeReferencesV4].take(16).toList()
-              : state.vibeReferencesV4,
-          preciseReferences: _restoreSavedPreciseRefs
-              ? [...preciseRefs, ...state.preciseReferences]
-              : state.preciseReferences,
+          vibeReferencesV4: mergedVibesResult.items,
+          preciseReferences: mergedPreciseResult.items,
           normalizeVibeStrength: _restoreSavedNormalize
               ? stateData['normalizeVibeStrength'] as bool? ?? true
               : state.normalizeVibeStrength,
         ),
       );
+      _recordGenerationStateSnapshot(dirty: false);
       restoredVibeCount = restoredVibes.length;
       restoredPreciseRefCount = preciseRefs.length;
 
+      final damaged = stateData['damaged'] == true;
+      if (damaged ||
+          mergedVibesResult.omittedNames.isNotEmpty ||
+          mergedPreciseResult.omittedCount > 0) {
+        final backup = await _vibeStorage.backupGenerationStateBeforeRewrite(
+          stateJson,
+          damaged: damaged,
+        );
+        if (_isDisposed) return;
+        _lastGenerationStateRestoreReport = GenerationStateRestoreReport(
+          overflowBackupPath: damaged ? null : backup,
+          corruptBackupPath: damaged ? backup : null,
+          omittedVibeNames: List<String>.unmodifiable(
+            mergedVibesResult.omittedNames,
+          ),
+          omittedPreciseReferenceCount: mergedPreciseResult.omittedCount,
+        );
+        AppLogger.w(
+          'Generation state restore omitted '
+              '${mergedVibesResult.omittedNames.length} vibe(s) '
+              '(${mergedVibesResult.omittedNames.join(', ')}) and '
+              '${mergedPreciseResult.omittedCount} precise reference(s) '
+              'to preserve in-flight edits within capacity limits',
+          'GenerationParams',
+        );
+      } else {
+        _lastGenerationStateRestoreReport = null;
+      }
+
       _hasRestoredGenerationState = true;
-      shouldRewriteGenerationState = true;
+      // Do not rewrite an unchanged, healthy draft just because it was opened.
+      shouldRewriteGenerationState =
+          _lastGenerationStateRestoreReport != null ||
+          stateData['legacy'] == true ||
+          _generationStateDirtyRevision > 0;
 
       AppLogger.d(
-        'Generation state restored: ${restoredVibes.length} vibes, ${preciseRefs.length} precise refs',
+        'Generation state restored: ${mergedVibesResult.items.length} vibes, '
+            '${mergedPreciseResult.items.length} precise refs',
         'GenerationParams',
       );
+    } on FormatException catch (e, stackTrace) {
+      await _handleCorruptGenerationState(
+        rawContent: loadedStateJson,
+        error: e,
+        stackTrace: stackTrace,
+      );
+    } on TypeError catch (e, stackTrace) {
+      await _handleCorruptGenerationState(
+        rawContent: loadedStateJson,
+        error: e,
+        stackTrace: stackTrace,
+      );
     } catch (e, stackTrace) {
+      if (!_isDisposed) referenceStorageFailed.value = true;
       AppLogger.e('Failed to restore generation state', e, stackTrace);
     } finally {
       _isRestoringGenerationState = false;
@@ -1769,6 +2442,7 @@ Map<String, Object?> _buildGenerationStateSaveInput({
 }) {
   return {
     'vibeReferences': vibeReferences
+        .take(GenerationParamsNotifier.maxVibeReferences)
         .map((vibe) {
           return <String, Object?>{
             'displayName': vibe.displayName,
@@ -1785,6 +2459,7 @@ Map<String, Object?> _buildGenerationStateSaveInput({
         })
         .toList(growable: false),
     'preciseReferences': preciseReferences
+        .take(ModelSpec.maxPreciseReferences)
         .map((reference) {
           return <String, Object?>{
             'type': reference.type.toApiString(
@@ -1864,106 +2539,135 @@ String _encodeGenerationStateJson(Map<String, Object?> input) {
 }
 
 Map<String, Object?> _decodeGenerationStateJson(String jsonString) {
-  final rawStateData = jsonDecode(jsonString) as Map<String, dynamic>;
-
-  final restoredVibes = <Map<String, Object?>>[];
-  final vibeRefsData = rawStateData['vibeReferences'] as List?;
-  if (vibeRefsData != null) {
-    for (var i = 0; i < vibeRefsData.length; i++) {
-      final raw = vibeRefsData[i];
-      if (raw is! Map) {
-        continue;
-      }
-
-      final refData = Map<String, dynamic>.from(raw);
-      final thumbnailBytes = _decodeGenerationStateBase64(
-        refData['thumbnailBase64'] as String?,
-      );
-      final rawImageBytes = _decodeGenerationStateBase64(
-        refData['rawImageDataBase64'] as String?,
-      );
-
-      restoredVibes.add(<String, Object?>{
-        'displayName': refData['displayName'] as String? ?? 'Vibe ${i + 1}',
-        'vibeEncoding': refData['vibeEncoding'] as String? ?? '',
-        'thumbnail': thumbnailBytes ?? rawImageBytes,
-        'rawImageData': rawImageBytes,
-        'strength': (refData['strength'] as num?)?.toDouble() ?? 0.6,
-        'infoExtracted': (refData['infoExtracted'] as num?)?.toDouble() ?? 0.7,
-        'encodingModel': refData['encodingModel'] as String?,
-        'sourceType': refData['sourceType'] as String?,
-        'enabled': refData['enabled'] as bool? ?? true,
-        'bundleSource': refData['bundleSource'] as String?,
-      });
-    }
-  } else {
-    final legacyVibeEncodings =
-        (rawStateData['vibeEntryIds'] as List?)?.whereType<String>().toList() ??
-        const <String>[];
-
-    for (var i = 0; i < legacyVibeEncodings.length; i++) {
-      final encoding = legacyVibeEncodings[i];
-      if (encoding.isEmpty) {
-        continue;
-      }
-
-      restoredVibes.add(<String, Object?>{
-        'displayName': 'Vibe ${i + 1}',
-        'vibeEncoding': encoding,
-        'sourceType': VibeSourceType.naiv4vibe.name,
-        'enabled': true,
-      });
-    }
-  }
-
-  final restoredPreciseRefs = <Map<String, Object?>>[];
-  final preciseRefsData = rawStateData['preciseReferences'] as List?;
-  if (preciseRefsData != null) {
-    for (final raw in preciseRefsData) {
-      if (raw is! Map) {
-        continue;
-      }
-
-      final refData = Map<String, dynamic>.from(raw);
-      final imageBytes = _decodeGenerationStateBase64(
-        refData['imageBase64'] as String?,
-      );
-      if (imageBytes == null || imageBytes.isEmpty) {
-        continue;
-      }
-
-      restoredPreciseRefs.add(<String, Object?>{
-        'type': refData['type'] as String?,
-        if (refData.containsKey('preferSameOutfit'))
-          'preferSameOutfit': refData['preferSameOutfit'] as bool?,
-        'strength': (refData['strength'] as num?)?.toDouble() ?? 1.0,
-        'fidelity': (refData['fidelity'] as num?)?.toDouble() ?? 1.0,
-        'enabled': refData['enabled'] as bool? ?? true,
-        'image': (refData['isNormalizedPng'] as bool? ?? false)
-            ? NAIApiUtils.markNormalizedPreciseReferencePng(imageBytes)
-            : imageBytes,
-        'isNormalizedPng': refData['isNormalizedPng'] as bool? ?? false,
-      });
-    }
-  }
-
-  return {
-    'vibeReferences': restoredVibes,
-    'preciseReferences': restoredPreciseRefs,
-    'normalizeVibeStrength':
-        rawStateData['normalizeVibeStrength'] as bool? ?? true,
-  };
-}
-
-Uint8List? _decodeGenerationStateBase64(String? value) {
-  if (value == null || value.isEmpty) {
-    return null;
-  }
-
   try {
-    return base64Decode(value);
-  } catch (_) {
-    return null;
+    final decoded = jsonDecode(jsonString);
+    if (decoded is! Map) {
+      throw const FormatException(
+        'Generation state root must be a JSON object',
+      );
+    }
+    final rawStateData = Map<String, dynamic>.from(decoded);
+    final rawVibesField = rawStateData['vibeReferences'];
+    if (rawVibesField != null && rawVibesField is! List) {
+      throw const FormatException('vibeReferences must be a JSON array');
+    }
+    final rawPreciseField = rawStateData['preciseReferences'];
+    if (rawPreciseField != null && rawPreciseField is! List) {
+      throw const FormatException('preciseReferences must be a JSON array');
+    }
+    final rawNormalizeField = rawStateData['normalizeVibeStrength'];
+    if (rawNormalizeField != null && rawNormalizeField is! bool) {
+      throw const FormatException('normalizeVibeStrength must be a boolean');
+    }
+
+    var damaged = false;
+    Uint8List? decodeBytes(String? value) {
+      if (value == null || value.isEmpty) return null;
+      try {
+        return base64Decode(value);
+      } on FormatException {
+        damaged = true;
+        return null;
+      }
+    }
+
+    final restoredVibes = <Map<String, Object?>>[];
+    final vibeRefsData = rawVibesField as List?;
+    if (vibeRefsData != null) {
+      for (var i = 0; i < vibeRefsData.length; i++) {
+        final raw = vibeRefsData[i];
+        if (raw is! Map) {
+          damaged = true;
+          continue;
+        }
+
+        final refData = Map<String, dynamic>.from(raw);
+        final thumbnailBytes = decodeBytes(
+          refData['thumbnailBase64'] as String?,
+        );
+        final rawImageBytes = decodeBytes(
+          refData['rawImageDataBase64'] as String?,
+        );
+
+        restoredVibes.add(<String, Object?>{
+          'displayName': refData['displayName'] as String? ?? 'Vibe ${i + 1}',
+          'vibeEncoding': refData['vibeEncoding'] as String? ?? '',
+          'thumbnail': thumbnailBytes ?? rawImageBytes,
+          'rawImageData': rawImageBytes,
+          'strength': (refData['strength'] as num?)?.toDouble() ?? 0.6,
+          'infoExtracted':
+              (refData['infoExtracted'] as num?)?.toDouble() ?? 0.7,
+          'encodingModel': refData['encodingModel'] as String?,
+          'sourceType': refData['sourceType'] as String?,
+          'enabled': refData['enabled'] as bool? ?? true,
+          'bundleSource': refData['bundleSource'] as String?,
+        });
+      }
+    } else {
+      final legacyVibeEncodings =
+          (rawStateData['vibeEntryIds'] as List?)
+              ?.whereType<String>()
+              .toList() ??
+          const <String>[];
+
+      for (var i = 0; i < legacyVibeEncodings.length; i++) {
+        final encoding = legacyVibeEncodings[i];
+        if (encoding.isEmpty) {
+          continue;
+        }
+
+        restoredVibes.add(<String, Object?>{
+          'displayName': 'Vibe ${i + 1}',
+          'vibeEncoding': encoding,
+          'sourceType': VibeSourceType.naiv4vibe.name,
+          'enabled': true,
+        });
+      }
+    }
+
+    final restoredPreciseRefs = <Map<String, Object?>>[];
+    final preciseRefsData = rawPreciseField as List?;
+    if (preciseRefsData != null) {
+      for (final raw in preciseRefsData) {
+        if (raw is! Map) {
+          damaged = true;
+          continue;
+        }
+
+        final refData = Map<String, dynamic>.from(raw);
+        final imageBytes = decodeBytes(refData['imageBase64'] as String?);
+        if (imageBytes == null || imageBytes.isEmpty) {
+          damaged = true;
+          continue;
+        }
+
+        restoredPreciseRefs.add(<String, Object?>{
+          'type': refData['type'] as String?,
+          if (refData.containsKey('preferSameOutfit'))
+            'preferSameOutfit': refData['preferSameOutfit'] as bool?,
+          'strength': (refData['strength'] as num?)?.toDouble() ?? 1.0,
+          'fidelity': (refData['fidelity'] as num?)?.toDouble() ?? 1.0,
+          'enabled': refData['enabled'] as bool? ?? true,
+          'image': (refData['isNormalizedPng'] as bool? ?? false)
+              ? NAIApiUtils.markNormalizedPreciseReferencePng(imageBytes)
+              : imageBytes,
+          'isNormalizedPng': refData['isNormalizedPng'] as bool? ?? false,
+        });
+      }
+    }
+
+    return {
+      'damaged': damaged,
+      'legacy':
+          rawStateData.containsKey('vibeEntryIds') && rawVibesField == null,
+      'vibeReferences': restoredVibes,
+      'preciseReferences': restoredPreciseRefs,
+      'normalizeVibeStrength': rawNormalizeField as bool? ?? true,
+    };
+  } on FormatException {
+    rethrow;
+  } on TypeError catch (e) {
+    throw FormatException('Invalid generation state field type: $e');
   }
 }
 

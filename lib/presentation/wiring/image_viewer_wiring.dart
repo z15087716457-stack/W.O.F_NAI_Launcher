@@ -291,6 +291,8 @@ class _ImageViewerWiringState extends ConsumerState<ImageViewerWiring> {
 
   Future<void> _action(String key, ViewerAction action) async {
     if (_closing ||
+        widget.session.libraryReadOnly &&
+            !readOnlyGalleryActions.contains(action) ||
         key != backend.currentKey ||
         !_actionsPending.add('$key:${action.name}')) {
       return;
@@ -509,12 +511,7 @@ class _ImageViewerWiringState extends ConsumerState<ImageViewerWiring> {
       }
     }
     if (widget.session.libraryReadOnly) {
-      actions.retainAll({
-        ViewerAction.copyImage,
-        ViewerAction.copyPath,
-        ViewerAction.copyAllPrompts,
-        ViewerAction.showInFolder,
-      });
+      actions.retainAll(readOnlyGalleryActions);
     }
     final data = ViewerViewData(
       mode: widget.session.mode,
@@ -626,7 +623,8 @@ class _ImageViewerWiringState extends ConsumerState<ImageViewerWiring> {
             onSaveVibe: (key, index) => unawaited(
               _run(() async {
                 final vibes = backend.metadata?.vibeReferences;
-                if (key != backend.currentKey ||
+                if (widget.session.libraryReadOnly ||
+                    key != backend.currentKey ||
                     vibes == null ||
                     index < 0 ||
                     index >= vibes.length) {

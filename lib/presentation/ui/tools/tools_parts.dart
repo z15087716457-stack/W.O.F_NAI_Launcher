@@ -86,6 +86,18 @@ class ToolsPrice extends StatelessWidget {
         ),
       );
     }
+    if (cost != null && cost! < 0) {
+      return Text(
+        '—',
+        maxLines: 1,
+        style: UiText.sans(
+          size,
+          weight: FontWeight.w600,
+          color: c.error,
+          height: 1.2,
+        ),
+      );
+    }
     final ink = color ?? c.muted;
     return GenAnlas(
       cost == null ? '…' : '$cost',
@@ -208,6 +220,17 @@ class ToolsButtonCost extends StatelessWidget {
     if (cost == 0) {
       return Text(
         l.tools_free,
+        style: UiText.sans(
+          12.5,
+          weight: FontWeight.w600,
+          color: ink,
+          height: 1.2,
+        ),
+      );
+    }
+    if (cost != null && cost! < 0) {
+      return Text(
+        '—',
         style: UiText.sans(
           12.5,
           weight: FontWeight.w600,

@@ -13,6 +13,11 @@ enum GeneratedImageKind { completed, failedStreamSnapshot }
 class GeneratedImage {
   final String id;
   final Uint8List bytes;
+
+  /// Only retained when auto-save failed after adding request metadata.
+  /// The canvas still displays the unmodified server response.
+  final Uint8List? retrySaveBytes;
+  Uint8List get bytesForSave => retrySaveBytes ?? bytes;
   final DateTime createdAt;
   final int width;
   final int height;
@@ -41,6 +46,7 @@ class GeneratedImage {
   GeneratedImage({
     required this.id,
     required this.bytes,
+    this.retrySaveBytes,
     required this.width,
     required this.height,
     DateTime? createdAt,
@@ -80,7 +86,9 @@ class GeneratedImage {
       metadata: metadata,
       seed:
           metadata?.seed ??
-          (sourceParams != null && sourceParams.seed >= 0
+          (sourceParams != null &&
+                  sourceParams.nSamples == 1 &&
+                  sourceParams.seed >= 0
               ? sourceParams.seed
               : null),
       operation:
@@ -99,17 +107,21 @@ class GeneratedImage {
   }
 
   /// 创建已保存到文件的图像副本
-  GeneratedImage copyWithFilePath(String path) {
+  GeneratedImage copyWithFilePath(String path, {Uint8List? savedBytes}) =>
+      withSavePayload(savedBytes ?? bytesForSave, filePath: path);
+
+  /// A sequence retries the exact prepared PNG, even before it has a path.
+  GeneratedImage withSavePayload(Uint8List payload, {String? filePath}) {
     return GeneratedImage(
       id: id,
-      bytes: bytes,
+      bytes: payload,
       width: width,
       height: height,
       createdAt: createdAt,
       kind: kind,
       metadata: metadata,
       seed: seed,
-      filePath: path,
+      filePath: filePath,
       operation: operation,
       originalBytes: originalBytes,
       inpaintMaskBytes: inpaintMaskBytes,
@@ -122,6 +134,7 @@ class GeneratedImage {
   /// 回填批次归属（生成服务产出的图像由 provider 统一打 runId/batchIndex），
   /// 或在超出内存预算时释放旧条目的对比快照字节。
   GeneratedImage copyWith({
+    Uint8List? retrySaveBytes,
     int? generationRunId,
     int? batchIndex,
     bool clearComparisonBytes = false,
@@ -129,6 +142,7 @@ class GeneratedImage {
     return GeneratedImage(
       id: id,
       bytes: bytes,
+      retrySaveBytes: retrySaveBytes ?? this.retrySaveBytes,
       width: width,
       height: height,
       createdAt: createdAt,

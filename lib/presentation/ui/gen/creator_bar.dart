@@ -21,8 +21,14 @@ const _repeat =
     'M16 2l3.5 3.5L16 9M19.5 5.5H8a5 5 0 0 0-5 5v1M8 22l-3.5-3.5L8 15M4.5 18.5H16a5 5 0 0 0 5-5v-1';
 
 class CreatorBar extends StatefulWidget {
-  const CreatorBar({super.key, required this.unitCost, required this.open});
+  const CreatorBar({
+    super.key,
+    required this.unitCost,
+    this.oneTimeCost = 0,
+    required this.open,
+  });
   final int unitCost;
+  final int oneTimeCost;
   final Future<CreatorSession?> Function(
     CreatorPlan plan,
     bool Function() alive,
@@ -377,7 +383,11 @@ class _CreatorBarState extends State<CreatorBar> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    l.creatorBudget(plan.count * widget.unitCost),
+                    l.creatorBudget(
+                      widget.unitCost +
+                          (plan.count - 1) *
+                              (widget.unitCost - widget.oneTimeCost),
+                    ),
                     style: UiText.sans(12, color: c.muted),
                   ),
                 ),

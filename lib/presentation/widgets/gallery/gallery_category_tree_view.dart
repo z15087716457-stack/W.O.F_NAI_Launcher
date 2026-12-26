@@ -23,7 +23,7 @@ import '../../ui/kit/ui_glyph.dart';
 import '../../../core/storage/local_storage_service.dart';
 import '../../utils/gallery_category_label.dart';
 import '../../utils/internal_drag_protocol.dart'
-    show galleryInternalDragPathsFromLocalData;
+    show galleryInternalDragPathsFromLocalData, isGalleryInternalDragLocalData;
 import '../../ui/kit/ui_context_menu.dart';
 import '../common/studio_icons.dart';
 
@@ -45,6 +45,9 @@ class GalleryCategoryTreeView extends StatefulWidget {
   final void Function(String imagePath, String? categoryId)? onImageDrop;
   final void Function(List<String> paths, String? categoryId)? onBatchImageDrop;
   final VoidCallback? onSyncWithFileSystem;
+
+  final Future<void> Function(List<String> paths, ImageCollection? collection)?
+  onFavoriteDrop;
 
   /// 收藏集（渲染在「收藏」下方，'collection:<id>' 选中态；支持文件夹
   /// 无限嵌套，isFolder 节点为纯组织容器）
@@ -85,6 +88,7 @@ class GalleryCategoryTreeView extends StatefulWidget {
     this.onCategoryReorder,
     this.onImageDrop,
     this.onBatchImageDrop,
+    this.onFavoriteDrop,
     this.onSyncWithFileSystem,
     this.collections = const [],
     this.onCreateCollection,
@@ -173,16 +177,18 @@ class _GalleryCategoryTreeViewState extends State<GalleryCategoryTreeView> {
           onTap: () => widget.onCategorySelected(null),
         ),
       ),
-      _CategoryItem(
-        key: const Key('gallery-sidebar-favorites'),
-        icon: widget.selectedCategoryId == 'favorites'
-            ? StudioIcons.galleryHeartFilled
-            : StudioIcons.galleryHeart,
-        label: l10n.common_favorite,
-        count: widget.favoriteCount,
-        isSelected: widget.selectedCategoryId == 'favorites',
-        showChevronSlot: false,
-        onTap: () => widget.onCategorySelected('favorites'),
+      _favoriteTarget(
+        child: _CategoryItem(
+          key: const Key('gallery-sidebar-favorites'),
+          icon: widget.selectedCategoryId == 'favorites'
+              ? StudioIcons.galleryHeartFilled
+              : StudioIcons.galleryHeart,
+          label: l10n.common_favorite,
+          count: widget.favoriteCount,
+          isSelected: widget.selectedCategoryId == 'favorites',
+          showChevronSlot: false,
+          onTap: () => widget.onCategorySelected('favorites'),
+        ),
       ),
       if (widget.stackCount != null)
         _CategoryItem(
@@ -593,7 +599,20 @@ class _GalleryCategoryTreeViewState extends State<GalleryCategoryTreeView> {
       showDragHandle: widget.onCollectionReorder != null,
     );
 
-    return _buildDraggableCollection(theme, collection, row);
+    return _favoriteTarget(
+      collection: collection,
+      child: _buildDraggableCollection(theme, collection, row),
+    );
+  }
+
+  Widget _favoriteTarget({ImageCollection? collection, required Widget child}) {
+    final onDrop = widget.onFavoriteDrop;
+    if (onDrop == null) return child;
+    return _FavoriteDropTarget(
+      key: ValueKey('gallery-favorite-target-${collection?.id ?? 'root'}'),
+      onDrop: (paths) => onDrop(paths, collection),
+      child: child,
+    );
   }
 
   /// 收藏集/文件夹的拖拽包装（拖出本体）
@@ -1068,6 +1087,70 @@ class _GalleryCategoryTreeViewState extends State<GalleryCategoryTreeView> {
     } catch (e) {
       return null;
     }
+  }
+}
+
+class _FavoriteDropTarget extends StatefulWidget {
+  const _FavoriteDropTarget({
+    super.key,
+    required this.onDrop,
+    required this.child,
+  });
+
+  final Future<void> Function(List<String>) onDrop;
+  final Widget child;
+
+  @override
+  State<_FavoriteDropTarget> createState() => _FavoriteDropTargetState();
+}
+
+class _FavoriteDropTargetState extends State<_FavoriteDropTarget> {
+  bool _active = false;
+
+  void _highlight(bool value) {
+    if (mounted && _active != value) setState(() => _active = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return DropRegion(
+      formats: const [],
+      hitTestBehavior: HitTestBehavior.opaque,
+      onDropOver: (event) {
+        final session = event.session;
+        final valid =
+            session.allowedOperations.contains(DropOperation.copy) &&
+            session.items.isNotEmpty &&
+            session.items.every(
+              (item) => isGalleryInternalDragLocalData(item.localData),
+            );
+        _highlight(valid);
+        return valid ? DropOperation.copy : DropOperation.none;
+      },
+      onDropLeave: (_) => _highlight(false),
+      onDropEnded: (_) => _highlight(false),
+      onPerformDrop: (event) async {
+        _highlight(false);
+        if (!mounted || event.acceptedOperation != DropOperation.copy) return;
+        final paths = <String>{};
+        for (final item in event.session.items) {
+          final batch = galleryInternalDragPathsFromLocalData(item.localData);
+          if (batch == null) return;
+          paths.addAll(batch);
+        }
+        if (paths.isNotEmpty) await widget.onDrop(paths.toList());
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          color: _active ? color.withValues(alpha: .12) : null,
+          border: _active ? Border.all(color: color, width: 1.5) : null,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: widget.child,
+      ),
+    );
   }
 }
 

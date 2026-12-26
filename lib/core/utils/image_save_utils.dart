@@ -12,6 +12,7 @@ import '../constants/api_constants.dart';
 import '../enums/quality_tag_preset.dart';
 import '../services/effective_vibe_references.dart';
 import 'app_logger.dart';
+import 'gallery_path_utils.dart';
 import 'gallery_storage_layout.dart';
 import 'prompt_semantics_utils.dart';
 
@@ -34,11 +35,14 @@ class ImageSaveUtils {
     required int actualSeed,
     List<Map<String, dynamic>>? charCaptions,
     List<Map<String, dynamic>>? charNegCaptions,
-    bool useCoords = false,
+    bool? useCoords,
+    String? promptOverride,
   }) {
     final spec = params.modelSpec;
+    final effectivePromptText = promptOverride ?? params.prompt;
+    final effectiveUseCoords = useCoords ?? params.useCoords;
     final commentJson = <String, dynamic>{
-      'prompt': params.prompt,
+      'prompt': effectivePromptText,
       'uc': params.negativePrompt,
       'seed': actualSeed,
       'steps': params.steps,
@@ -54,16 +58,30 @@ class ImageSaveUtils {
       'sm_dyn': params.smeaDyn,
       'model': params.model,
       'quality_toggle': params.effectiveQualityToggle,
-      if (params.isV5Model)
+      if (params.isV5Model) ...{
         'tag_hint_qt': QualityTags.toTagHintValue(
           params.effectiveQualityTagPreset,
         ),
+        'tag_hint_uc_preset': UcPresets.toTagHintValue(
+          UcPresets.effectiveTypeForModel(
+            params.model,
+            UcPresets.getPresetTypeFromInt(
+              params.ucPreset,
+              model: params.model,
+            ),
+          ),
+        ),
+      },
+      if (spec.transparency)
+        'tag_hint_transparent_background': params.transparentBackground,
+      if (spec.v4Prompts && params.furryMode) 'furry_mode': true,
+      if (spec.maxEnhance && params.upscaledEnhance) 'upscaled_enhance': true,
       'uc_preset': params.ucPreset,
       // NAI官方格式字段
       'version': params.isV4Model ? 1 : 'v3',
       'legacy_v3_extend': false,
-      // img2img参数
-      if (params.isImg2Img) ...{
+      // img2img / inpainting 参数
+      if (params.isImg2Img || params.isInpainting) ...{
         'strength': params.strength,
         'noise': params.noise,
       },
@@ -71,19 +89,51 @@ class ImageSaveUtils {
 
     // V4多角色提示词
     if (params.isV4Model) {
+      final effectiveCharacters = params.effectiveCharactersForRequest;
+      final resolvedCharCaptions =
+          charCaptions ??
+          [
+            for (final char in effectiveCharacters)
+              {
+                'char_caption': char.prompt,
+                if (char.positionX != null && char.positionY != null)
+                  'centers': [
+                    {'x': char.positionX, 'y': char.positionY},
+                  ],
+              },
+          ];
+      final resolvedCharNegCaptions =
+          charNegCaptions ??
+          [
+            for (final char in effectiveCharacters)
+              {
+                'char_caption': char.negativePrompt,
+                if (char.positionX != null && char.positionY != null)
+                  'centers': [
+                    {'x': char.positionX, 'y': char.positionY},
+                  ],
+              },
+          ];
+      final baseCaption =
+          params.furryMode &&
+              !effectivePromptText.trimLeft().toLowerCase().startsWith(
+                'fur dataset,',
+              )
+          ? 'fur dataset, $effectivePromptText'
+          : effectivePromptText;
       commentJson['v4_prompt'] = {
         'caption': {
-          'base_caption': params.prompt,
-          'char_captions': charCaptions ?? const [],
+          'base_caption': baseCaption,
+          'char_captions': resolvedCharCaptions,
         },
-        'use_coords': useCoords,
+        'use_coords': effectiveUseCoords,
         'use_order': true,
         'legacy_uc': false,
       };
       commentJson['v4_negative_prompt'] = {
         'caption': {
           'base_caption': params.negativePrompt,
-          'char_captions': charNegCaptions ?? const [],
+          'char_captions': resolvedCharNegCaptions,
         },
         'use_coords': false,
         'use_order': false,
@@ -139,6 +189,40 @@ class ImageSaveUtils {
     return commentJson;
   }
 
+  /// Reconstructs a full [NaiImageMetadata] snapshot (with [NaiImageMetadata.rawJson])
+  /// from an effective [ImageParams] frame using the shared [buildCommentJson] converter.
+  static NaiImageMetadata metadataFromImageParams({
+    required ImageParams params,
+    required int actualSeed,
+    String? promptOverride,
+    bool? useCoords,
+    bool includePreciseReferenceImages = false,
+  }) {
+    final commentJson = buildCommentJson(
+      params: params,
+      actualSeed: actualSeed,
+      promptOverride: promptOverride,
+      useCoords: useCoords,
+    );
+    if (includePreciseReferenceImages) {
+      final preciseReferences = params.effectivePreciseReferencesForRequest;
+      if (preciseReferences.isNotEmpty) {
+        commentJson['director_reference_images'] = [
+          for (final reference in preciseReferences)
+            base64Encode(reference.image),
+        ];
+      }
+    }
+    final metadataMap = buildMetadata(
+      commentJson: commentJson,
+      params: params.copyWith(prompt: promptOverride ?? params.prompt),
+    );
+    return NaiImageMetadata.fromNaiComment(
+      metadataMap,
+      rawJson: jsonEncode(metadataMap),
+    );
+  }
+
   /// 构建完整的元数据 Map
   ///
   /// [commentJson] - Comment字段的JSON对象
@@ -165,7 +249,7 @@ class ImageSaveUtils {
     int? actualSeed,
     List<Map<String, dynamic>>? charCaptions,
     List<Map<String, dynamic>>? charNegCaptions,
-    bool useCoords = false,
+    bool? useCoords,
     bool useStealth = false,
     bool preserveExistingNovelAiMetadata = false,
   }) async {
@@ -237,7 +321,7 @@ class ImageSaveUtils {
     required int actualSeed,
     List<Map<String, dynamic>>? charCaptions,
     List<Map<String, dynamic>>? charNegCaptions,
-    bool useCoords = false,
+    bool? useCoords,
     bool useStealth = false,
     bool preserveExistingNovelAiMetadata = true,
   }) async {
@@ -720,6 +804,7 @@ class ImageSaveUtils {
     required Uint8List bytes,
     int? seed,
     DateTime? now,
+    Set<String> excludedPathKeys = const {},
   }) async {
     final time = now ?? DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
@@ -736,6 +821,12 @@ class ImageSaveUtils {
     var suffix = 2;
     File file;
     while (true) {
+      // A missing file can still have a pending deletion or a hidden index row.
+      if (excludedPathKeys.contains(galleryFilePathKey(candidate))) {
+        candidate = p.join(dir.path, '$baseName-$suffix.png');
+        suffix++;
+        continue;
+      }
       try {
         // 阶段一：独占创建。仅此阶段捕获“路径已存在”，
         // 其他 FileSystemException（权限、只读等）直接抛出，避免无限循环。
@@ -750,7 +841,7 @@ class ImageSaveUtils {
     // 阶段二：写入。失败时尽力删除占位文件，再抛出原始写入异常。
     // 写入异常不进入创建阶段的冲突重试，避免清理失败时误判为名称冲突而循环。
     try {
-      await file.writeAsBytes(bytes);
+      await file.writeAsBytes(bytes, flush: true);
     } catch (e) {
       try {
         await file.delete();
@@ -776,6 +867,7 @@ class ImageSaveUtils {
     required int? seed,
     DateTime? now,
     bool matchWithoutSeed = false,
+    Set<String> excludedPathKeys = const {},
   }) async {
     final hasSeed = seed != null && seed >= 0;
     if (!hasSeed && !matchWithoutSeed) return null;
@@ -793,6 +885,10 @@ class ImageSaveUtils {
       if (!await dir.exists()) continue;
       await for (final entity in dir.list(followLinks: false)) {
         if (entity is! File) continue;
+        if (excludedPathKeys.isNotEmpty &&
+            excludedPathKeys.contains(galleryFilePathKey(entity.path))) {
+          continue;
+        }
         final name = p.basename(entity.path);
         if (hasSeed &&
             !name.endsWith(plainSuffix) &&
@@ -800,15 +896,20 @@ class ImageSaveUtils {
           continue;
         }
         if (!hasSeed && p.extension(name).toLowerCase() != '.png') continue;
-        try {
-          if (await entity.length() != bytes.length) continue;
-          if (await _fileBytesEqual(entity, bytes)) return entity.path;
-        } catch (_) {
-          // 单个候选读取失败不影响其余候选
-        }
+        if (await fileMatchesBytes(entity, bytes)) return entity.path;
       }
     }
     return null;
+  }
+
+  /// Missing, unreadable and replaced files are never a successful save.
+  static Future<bool> fileMatchesBytes(File file, Uint8List bytes) async {
+    try {
+      if (await file.length() != bytes.length) return false;
+      return await _fileBytesEqual(file, bytes);
+    } on FileSystemException {
+      return false;
+    }
   }
 
   /// 逐块比对文件内容与内存字节，避免一次性读入大文件
@@ -825,7 +926,7 @@ class ImageSaveUtils {
         }
         offset += read;
       }
-      return true;
+      return offset == bytes.length && await raf.readByte() == -1;
     } finally {
       await raf.close();
     }

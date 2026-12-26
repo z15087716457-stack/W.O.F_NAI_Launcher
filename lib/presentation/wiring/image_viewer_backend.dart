@@ -150,6 +150,7 @@ class ImageViewerBackend extends ChangeNotifier {
       _keys.removeAt(index);
       if (index < _start) _start--;
       if (index < _end) _end--;
+      _windowSerial++;
       undoKey = key;
       _undoPosition = index;
       undoId = '${++_undoSerial}';
@@ -187,6 +188,7 @@ class ImageViewerBackend extends ChangeNotifier {
         _keys.insert(target, key);
         if (target < _start) _start++;
         if (target <= _end) _end++;
+        _windowSerial++;
       }
       dismissUndo();
       if (selection == _selectionSerial) await select(key, resetWindow: true);

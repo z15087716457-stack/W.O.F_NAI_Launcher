@@ -1,7 +1,6 @@
 import 'package:nai_launcher/core/utils/primary_activator.dart';
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
@@ -24,7 +23,11 @@ import '../../../data/models/vibe/vibe_library_entry.dart';
 import '../../../data/models/vibe/vibe_reference.dart';
 import '../../../data/services/vibe_library_storage_service.dart';
 import '../../../data/services/vibe_metadata_service.dart';
-import '../../providers/generation/image_workflow_controller.dart';
+import '../../../core/constants/model_spec.dart';
+import '../../providers/krita/bridge_draft_snapshot.dart';
+import '../../ui/gen/gen_contract.dart';
+import '../../wiring/generation_backend.dart';
+import '../../wiring/generation_reference_imports.dart';
 import '../../providers/image_generation_provider.dart';
 import '../../providers/precise_ref_library_provider.dart';
 import '../../providers/vibe_library_provider.dart';
@@ -417,18 +420,39 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
       return;
     }
 
-    // 保存 context 相关数据后再进行异步操作
+    // The destination picker may stay open while another window edits the
+    // draft. Do not turn the old drop into an import on top of the new draft.
+    final backend = ref.read(generationBackendProvider);
+    final sameAccount = backend.captureAccount();
+    final version = ref.read(bridgeDraftVersionProvider);
+    final preferredModel = ref.read(generationParamsNotifierProvider).model;
+    bool stillCurrent() =>
+        mounted &&
+        widget.enabled &&
+        sameAccount() &&
+        ref.read(bridgeDraftVersionProvider) == version;
+
     final l10n = context.l10n;
     final detectedMetadata = await detectImportableDroppedImageMetadata(
       fileName,
       bytes,
     );
 
-    // 检测是否包含 Vibe 元数据（仅 PNG）
-    final detectedVibe = await _detectVibeMetadata(fileName, bytes);
+    if (!mounted) return;
 
-    // 检测是否为 bundle（多个 vibes）
-    final detectedVibes = await _detectAllVibesInPng(fileName, bytes);
+    // 检测是否包含 Vibe 元数据（仅 PNG）
+    final detectedVibe = await _detectVibeMetadata(
+      fileName,
+      bytes,
+      preferredModel: preferredModel,
+    );
+
+    // 检测是否为 bundle（多个 vibes），同时保留完整多模型编码映射
+    final detectedVibeItems = await _detectAllVibesInPng(
+      fileName,
+      bytes,
+      preferredModel: preferredModel,
+    );
 
     if (!mounted) return;
 
@@ -439,35 +463,62 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
       fileName: fileName,
       metadata: detectedMetadata,
       detectedVibe: detectedVibe,
-      isBundle: detectedVibes.length > 1,
+      isBundle: detectedVibeItems.length > 1,
     );
 
     if (destination == null || !mounted) return;
 
-    final notifier = ref.read(generationParamsNotifierProvider.notifier);
-
-    await _handleDestination(
-      destination.destination,
-      fileName,
-      bytes,
-      detectedVibe,
-      detectedVibes,
-      detectedMetadata,
-      notifier,
-      l10n,
-      destination.selection,
-    );
+    if (destination.destination == ImageDestination.saveToVibeLibrary) {
+      await _handleSaveToVibeLibrary(detectedVibeItems, l10n);
+      return;
+    }
+    if (backend.busy) {
+      _showError(l10n.bridge_busy);
+      return;
+    }
+    if (!stillCurrent()) {
+      _showError(l10n.bridge_conflict);
+      return;
+    }
+    try {
+      await _handleDestination(
+        destination.destination,
+        fileName,
+        bytes,
+        detectedVibe,
+        detectedMetadata,
+        l10n,
+        destination.selection,
+        stillCurrent,
+      );
+    } catch (error, stack) {
+      if (!mounted) return;
+      final reason = error is StateError ? error.message : null;
+      if (reason == l10n.bridge_conflict ||
+          reason == l10n.toast_styleReferenceLimit(16)) {
+        _showError(reason!);
+      } else if (backend.busy || reason == l10n.kritaBridge_busyGenerating) {
+        _showError(l10n.bridge_busy);
+      } else {
+        AppLogger.e('Draft import failed', error, stack, 'DropHandler');
+        _showError(l10n.vibe_import_importFailed);
+      }
+    }
   }
 
   Future<VibeReference?> _detectVibeMetadata(
     String fileName,
-    Uint8List bytes,
-  ) async {
+    Uint8List bytes, {
+    String? preferredModel,
+  }) async {
     if (!fileName.toLowerCase().endsWith('.png')) return null;
 
     try {
       final vibeService = VibeMetadataService();
-      final vibe = await vibeService.extractVibeFromImage(bytes);
+      final vibe = await vibeService.extractVibeFromImage(
+        bytes,
+        preferredModel: preferredModel,
+      );
       if (vibe != null) {
         AppLogger.i(
           'Detected pre-encoded Vibe in dropped image: ${vibe.displayName}',
@@ -481,26 +532,30 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
     }
   }
 
-  /// 检测 PNG 中所有 Vibe 数据（支持 Bundle）
-  Future<List<VibeReference>> _detectAllVibesInPng(
+  /// 检测 PNG 中所有 Vibe 数据及多模型编码映射（支持 Bundle）
+  Future<List<ParsedVibeItem>> _detectAllVibesInPng(
     String fileName,
-    Uint8List bytes,
-  ) async {
-    if (!fileName.toLowerCase().endsWith('.png')) return [];
+    Uint8List bytes, {
+    String? preferredModel,
+  }) async {
+    if (!fileName.toLowerCase().endsWith('.png')) return const [];
 
     try {
       final vibeService = VibeMetadataService();
-      final vibes = await vibeService.extractAllVibesFromImage(bytes);
-      if (vibes.isNotEmpty) {
+      final items = await vibeService.extractAllVibesDetailedFromImage(
+        bytes,
+        preferredModel: preferredModel,
+      );
+      if (items.isNotEmpty) {
         AppLogger.i(
-          'Detected ${vibes.length} Vibes in dropped image: ${vibes.map((v) => v.displayName).join(", ")}',
+          'Detected ${items.length} Vibes in dropped image: ${items.map((item) => item.vibe.displayName).join(", ")}',
           'DropHandler',
         );
       }
-      return vibes;
+      return items;
     } catch (e) {
       AppLogger.d('Failed to detect all Vibes: $e', 'DropHandler');
-      return [];
+      return const [];
     }
   }
 
@@ -509,107 +564,105 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
     String fileName,
     Uint8List bytes,
     VibeReference? detectedVibe,
-    List<VibeReference> detectedVibes,
-    NaiImageMetadata? detectedMetadata,
-    GenerationParamsNotifier notifier,
+    NaiImageMetadata? metadata,
     AppLocalizations l10n,
     OfficialMetadataImportSelection? selection,
+    bool Function() stillCurrent,
   ) async {
+    final params = ref.read(generationParamsNotifierProvider);
+    final imports = ref.read(generationReferenceImportsProvider);
+    final spec = ModelSpecs.of(params.model);
+    final backend = ref.read(generationBackendProvider);
     switch (destination) {
       case ImageDestination.img2img:
-        await _handleImg2Img(bytes, l10n);
-        break;
-
-      case ImageDestination.vibeTransfer:
-        await _handleVibeTransfer(fileName, bytes, notifier, l10n);
-        break;
-
-      case ImageDestination.vibeTransferReuse:
-        if (detectedVibe != null) {
-          await _handleVibeReuse(detectedVibe, notifier, l10n);
-        }
-        break;
-
-      case ImageDestination.vibeTransferRaw:
-        await _handleVibeTransfer(
-          fileName,
-          bytes,
-          notifier,
-          l10n,
-          forceRaw: true,
+        await imports.files(
+          GenDropTarget.img2img,
+          () async => [GenerationReferenceFile(fileName, bytes)],
+          alive: stillCurrent,
+          onApplied: () => AppToast.success(context, l10n.drop_addedToImg2Img),
         );
-        break;
-
-      case ImageDestination.saveToVibeLibrary:
-        if (detectedVibes.isNotEmpty) {
-          await _handleSaveToVibeLibrary(detectedVibes, l10n);
+      case ImageDestination.vibeTransfer:
+      case ImageDestination.vibeTransferReuse:
+      case ImageDestination.vibeTransferRaw:
+        if (!spec.vibetransfer) {
+          _showError(l10n.resourceWindow_errorUnsupported);
+          return;
         }
-        break;
-
-      case ImageDestination.characterReference:
-        await _handleCharacterReference(bytes, notifier, l10n);
-        break;
-
-      case ImageDestination.extractMetadata:
-        await _handleExtractMetadata(detectedMetadata, bytes, l10n, selection);
-        break;
-    }
-  }
-
-  Future<void> _handleImg2Img(Uint8List bytes, AppLocalizations l10n) async {
-    await ref
-        .read(imageWorkflowControllerProvider.notifier)
-        .replaceSourceImageAsync(bytes);
-
-    if (mounted) {
-      AppToast.success(context, l10n.drop_addedToImg2Img);
-    }
-  }
-
-  Future<void> _handleVibeTransfer(
-    String fileName,
-    Uint8List bytes,
-    GenerationParamsNotifier notifier,
-    AppLocalizations l10n, {
-    bool forceRaw = false,
-  }) async {
-    try {
-      final currentState = ref.read(generationParamsNotifierProvider);
-      final currentCount = currentState.vibeReferencesV4.length;
-      const maxCount = 16;
-
-      final vibes = await VibeFileParser.parseFile(fileName, bytes);
-
-      if (currentCount + vibes.length > maxCount) {
-        if (mounted) {
-          AppToast.warning(
+        final reuse = destination == ImageDestination.vibeTransferReuse;
+        final raw = destination == ImageDestination.vibeTransferRaw;
+        final previous = params.vibeReferencesV4.length;
+        var added = 0;
+        await imports.vibes(
+          () async {
+            final values = reuse && detectedVibe != null
+                ? [detectedVibe]
+                : await VibeFileParser.parseFile(
+                    fileName,
+                    bytes,
+                    preferredModel: params.model,
+                  );
+            added = values.length;
+            if (added == 0) throw FormatException(l10n.vibeParseFailed);
+            return [
+              for (final vibe in values)
+                if (raw && vibe.vibeEncoding.isNotEmpty)
+                  vibe.copyWith(
+                    vibeEncoding: '',
+                    rawImageData: bytes,
+                    sourceType: VibeSourceType.rawImage,
+                  )
+                else
+                  vibe,
+            ];
+          },
+          alive: stillCurrent,
+          onApplied: () => AppToast.success(
             context,
-            context.l10n.toast_styleReferenceLimit(maxCount),
-          );
+            reuse
+                ? previous > 0
+                      ? l10n.toast_appendedPreencodedVibe
+                      : l10n.toast_addedPreencodedVibe
+                : _buildVibeMessage(previous, added, l10n),
+          ),
+        );
+      case ImageDestination.characterReference:
+        if (!spec.characterReferences) {
+          _showError(l10n.resourceWindow_errorUnsupported);
+          return;
         }
+        if (params.preciseReferences.length >= ModelSpec.maxPreciseReferences) {
+          _showError(l10n.gen_preciseLimit(ModelSpec.maxPreciseReferences));
+          return;
+        }
+        await backend.captureDraft(alive: stillCurrent)(() {
+          unawaited(
+            appendDroppedCharacterReference(
+              notifier: ref.read(generationParamsNotifierProvider.notifier),
+              image: bytes,
+            ),
+          );
+          AppToast.success(context, l10n.drop_addedToCharacterRef);
+        });
+      case ImageDestination.extractMetadata:
+        if (metadata == null || !metadata.hasData || selection == null) {
+          _showError(l10n.metadataImport_noDataFound);
+          return;
+        }
+        late Future<int> applied;
+        await backend.captureDraft(alive: stillCurrent)(() {
+          applied = MetadataImportCoordinator.applyOfficialSelection(
+            read: ref.read,
+            metadata: metadata,
+            selection: selection,
+          );
+        });
+        final count = await applied;
+        if (mounted) {
+          AppToast.success(context, l10n.metadataImport_appliedCount(count));
+        }
+      case ImageDestination.saveToVibeLibrary:
+        // Library-only writes are handled before checking the generation lock.
         return;
-      }
-
-      for (final vibe in vibes) {
-        final vibeToAdd = forceRaw && vibe.vibeEncoding.isNotEmpty
-            ? vibe.copyWith(
-                vibeEncoding: '',
-                rawImageData: bytes,
-                sourceType: VibeSourceType.rawImage,
-              )
-            : vibe;
-        notifier.addVibeReference(vibeToAdd);
-      }
-
-      if (mounted) {
-        final message = _buildVibeMessage(currentCount, vibes.length, l10n);
-        AppToast.success(context, message);
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        AppLogger.d('Error parsing vibe file: $e', 'DropHandler');
-      }
-      _showError(e.toString());
     }
   }
 
@@ -626,40 +679,14 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
         : l10n.drop_addedMultipleToVibe(addedCount);
   }
 
-  Future<void> _handleVibeReuse(
-    VibeReference vibe,
-    GenerationParamsNotifier notifier,
-    AppLocalizations l10n,
-  ) async {
-    final currentState = ref.read(generationParamsNotifierProvider);
-    const maxCount = 16;
-
-    if (currentState.vibeReferencesV4.length >= maxCount) {
-      if (mounted) {
-        AppToast.warning(
-          context,
-          context.l10n.toast_styleReferenceLimit(maxCount),
-        );
-      }
-      return;
-    }
-
-    notifier.addVibeReference(vibe);
-
-    if (mounted) {
-      final message = currentState.vibeReferencesV4.isNotEmpty
-          ? l10n.toast_appendedPreencodedVibe
-          : l10n.toast_addedPreencodedVibe;
-      AppToast.success(context, message);
-    }
-  }
-
-  /// 保存预编码 Vibe 到库（支持 Bundle）
+  /// 保存预编码 Vibe 到库（支持 Bundle，保留多模型编码）
   Future<void> _handleSaveToVibeLibrary(
-    List<VibeReference> vibes,
+    List<ParsedVibeItem> items,
     AppLocalizations l10n,
   ) async {
-    if (vibes.isEmpty) return;
+    if (items.isEmpty) return;
+    final vibes = [for (final item in items) item.vibe];
+    final preservedEncodings = [for (final item in items) item.encodings];
 
     // 检查是否有有效的编码数据
     final invalidVibes = vibes.where((v) => v.vibeEncoding.isEmpty).toList();
@@ -739,6 +766,7 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
           await storageService.saveBundleEntry(
             vibes,
             name: nameController.text.trim(),
+            preservedEncodings: preservedEncodings,
           );
         } else {
           // 保存单个 Vibe
@@ -746,7 +774,10 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
             name: nameController.text.trim(),
             vibeData: vibes.first,
           );
-          await storageService.saveEntry(entry);
+          await storageService.saveEntry(
+            entry,
+            preservedEncodings: preservedEncodings.firstOrNull,
+          );
         }
 
         // 刷新库
@@ -765,57 +796,6 @@ class _GlobalDropHandlerState extends ConsumerState<GlobalDropHandler> {
           AppToast.error(context, context.l10n.image_saveFailed(e.toString()));
         }
       }
-    }
-  }
-
-  Future<void> _handleCharacterReference(
-    Uint8List bytes,
-    GenerationParamsNotifier notifier,
-    AppLocalizations l10n,
-  ) async {
-    await appendDroppedCharacterReference(notifier: notifier, image: bytes);
-
-    if (mounted) {
-      AppToast.success(context, l10n.drop_addedToCharacterRef);
-    }
-  }
-
-  Future<void> _handleExtractMetadata(
-    NaiImageMetadata? detectedMetadata,
-    Uint8List bytes,
-    AppLocalizations l10n,
-    OfficialMetadataImportSelection? selection,
-  ) async {
-    if (selection == null) return;
-    try {
-      final metadata =
-          detectedMetadata ??
-          await ImageMetadataService().getMetadataFromBytes(bytes);
-
-      if (metadata == null || !metadata.hasData) {
-        if (mounted) {
-          AppToast.warning(context, l10n.metadataImport_noDataFound);
-        }
-        return;
-      }
-
-      if (!mounted) return;
-
-      final appliedCount =
-          await MetadataImportCoordinator.applyOfficialSelection(
-            read: ref.read,
-            metadata: metadata,
-            selection: selection,
-          );
-
-      if (!mounted) return;
-
-      AppToast.success(context, l10n.metadataImport_appliedCount(appliedCount));
-    } catch (e) {
-      if (kDebugMode) {
-        AppLogger.d('Error extracting metadata: $e', 'DropHandler');
-      }
-      _showError(l10n.toast_extractMetadataFailed(e.toString()));
     }
   }
 

@@ -12,6 +12,7 @@ import '../../models/gallery/local_image_record.dart';
 import '../../models/gallery/nai_image_metadata.dart';
 import '../image_metadata_service.dart';
 import '../metadata/hash_calculator.dart';
+import 'gallery_delete_pool_store.dart';
 import 'scan_config.dart';
 import 'scan_state_manager.dart';
 import 'tag_index_import_service.dart';
@@ -191,14 +192,21 @@ class GalleryStreamScanner {
   }) => _scanLock.synchronized(() async {
     final result = GalleryFileIndexUpdate();
     for (final move in directoryMoves.entries) {
-      await _dataSource.relocateDirectoryRecords(move.key, move.value);
+      await GalleryDeletePoolStore.relocateDirectoryWithIndex(
+        relocateIndex: (oldRoot, newRoot, aliases) => _dataSource
+            .relocateDirectoryRecords(oldRoot, newRoot, aliases: aliases),
+        oldRoot: move.key,
+        newRoot: move.value,
+      );
     }
     final records = await _dataSource.readImagesForPaths(paths);
-    final byPath = {for (final record in records) record.filePath: record};
+    final byPath = {
+      for (final record in records) galleryFilePathKey(record.filePath): record,
+    };
     final missing = <String, GalleryImageRecord>{};
     for (final path in paths) {
       final stat = await File(path).stat();
-      final record = byPath[path];
+      final record = byPath[galleryFilePathKey(path)];
       if (stat.type == FileSystemEntityType.file && record?.isDeleted != true) {
         result.files[path] = stat;
       } else if (record != null && !record.isDeleted) {
@@ -209,7 +217,7 @@ class GalleryStreamScanner {
     final metadata = <NaiImageMetadata?>[];
     for (final entry in result.files.entries) {
       final path = entry.key, stat = entry.value;
-      var existing = byPath[path];
+      var existing = byPath[galleryFilePathKey(path)];
       if (existing == null) {
         final source = missing.values
             .where(
@@ -587,12 +595,14 @@ class GalleryStreamScanner {
 
   /// 路径到文件ID的映射（用于移动检测）
   final Map<String, int> _pathToId = {};
+  final Map<String, String> _existingByKey = {};
 
   /// 预加载现有记录（按主键 id 分页读取轻量签名，避免主线程长帧阻塞）
   Future<int> _preloadExistingRecords() async {
     _existingMap.clear();
     _signatureToPath.clear();
     _pathToId.clear();
+    _existingByKey.clear();
     _deletedPathKeys.clear();
     var metadataCount = 0;
 
@@ -628,6 +638,7 @@ class GalleryStreamScanner {
           img.lastScannedAt,
         );
         _pathToId[img.filePath] = img.id;
+        _existingByKey[galleryFilePathKey(img.filePath)] = img.filePath;
 
         // 建立签名映射（用于检测移动/重命名）
         final signature = '${img.fileSize}:${img.modifiedAtMs}';
@@ -761,8 +772,13 @@ class GalleryStreamScanner {
       );
     }
 
-    // 【修复】在 try 外获取 existing，确保 catch 块也能访问
-    final existing = _existingMap[path];
+    // 【修复】在 try 外获取 existing，确保 catch 块也能访问；
+    // Windows 下通过规范路径键命中仅大小写/分隔符不同的已有记录。
+    final pathKey = galleryFilePathKey(path);
+    final existingKey = _existingByKey[pathKey];
+    final existing =
+        _existingMap[path] ??
+        (existingKey != null ? _existingMap[existingKey] : null);
 
     try {
       // 阶段1: 索引检查
@@ -855,7 +871,9 @@ class GalleryStreamScanner {
       if (isMoved) {
         final oldImageId = _pathToId[movedFromPath];
         // 【修复】检查目标路径是否已存在于数据库中，避免 UNIQUE 约束冲突
-        final targetPathExists = _existingMap.containsKey(path);
+        final targetPathExists =
+            _existingMap.containsKey(path) ||
+            _existingByKey.containsKey(pathKey);
         if (oldImageId != null && !targetPathExists) {
           AppLogger.d(
             '[StreamScan] Detected move/rename: $movedFromPath -> $path',
@@ -871,6 +889,7 @@ class GalleryStreamScanner {
 
           // 更新本地缓存
           final oldRecord = _existingMap.remove(movedFromPath);
+          _existingByKey.remove(galleryFilePathKey(movedFromPath));
           if (oldRecord != null) {
             _existingMap[path] = (
               fileSize,
@@ -879,6 +898,7 @@ class GalleryStreamScanner {
               oldRecord.$4,
               DateTime.now(),
             );
+            _existingByKey[pathKey] = path;
           }
           _pathToId.remove(movedFromPath);
           _pathToId[path] = oldImageId;

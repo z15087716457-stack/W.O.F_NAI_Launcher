@@ -48,10 +48,18 @@ class SettingsShortcutActions {
         keys.length > 5) {
       throw const FormatException('Invalid shortcut');
     }
+    String serialized = '';
+    if (normalized.isNotEmpty) {
+      final parsed = ShortcutParser.parse(normalized.join('+'));
+      if (parsed == null) {
+        throw const FormatException('Unsupported shortcut');
+      }
+      serialized = ShortcutParser.serialize(parsed);
+    }
     await ref
         .read(shortcutConfigNotifierProvider.notifier)
         .updateBinding(
-          binding.copyWith(customShortcut: normalized.join('+'), enabled: true),
+          binding.copyWith(customShortcut: serialized, enabled: true),
         );
     if (context.mounted) {
       ref.read(settingsShortcutOrderProvider.notifier).state = {

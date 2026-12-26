@@ -56,8 +56,22 @@ class _RefsPickerState extends State<RefsPicker> {
     };
   }
 
+  bool _canPick(RefsEntry e) =>
+      widget.data.kind != RefsKind.vibe ||
+      (widget.data.model.vibeUsable && e.encoding != RefsEncoding.unusable);
+
+  @override
+  void didUpdateWidget(covariant RefsPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_picked.isEmpty) return;
+    final valid = widget.data.entries.where(_canPick).map((e) => e.key).toSet();
+    _picked.removeWhere((id) => !valid.contains(id));
+  }
+
   void _toggle(String key) {
     final d = widget.data;
+    final entry = d.entries.where((e) => e.key == key).firstOrNull;
+    if (entry == null || !_canPick(entry)) return;
     if (d.single) return widget.actions.onConfirm([key], replace: true);
     setState(() {
       if (!_picked.remove(key)) _picked.add(key);
@@ -221,6 +235,7 @@ class _RefsPickerState extends State<RefsPicker> {
                               _RecentThumb(
                                 entry: e,
                                 picked: _picked.contains(e.key),
+                                enabled: _canPick(e),
                                 onTap: () => _toggle(e.key),
                               ),
                           ],
@@ -262,6 +277,7 @@ class _RefsPickerState extends State<RefsPicker> {
                           kind: d.kind,
                           model: d.model,
                           picked: _picked.contains(list[i].key),
+                          enabled: _canPick(list[i]),
                           single: d.single,
                           onTap: () => _toggle(list[i].key),
                         ),
@@ -354,10 +370,12 @@ class _RecentThumb extends StatelessWidget {
   const _RecentThumb({
     required this.entry,
     required this.picked,
+    required this.enabled,
     required this.onTap,
   });
   final RefsEntry entry;
   final bool picked;
+  final bool enabled;
   final VoidCallback onTap;
 
   @override
@@ -365,52 +383,55 @@ class _RecentThumb extends StatelessWidget {
     final c = context.ui;
     return UiPressable(
       key: Key('refs-picker-recent-${entry.key}'),
-      onTap: onTap,
+      onTap: enabled ? onTap : null,
       builder: (_, hover) => Tooltip(
         message: entry.name,
-        child: Container(
-          width: 62,
-          height: 76,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: c.control,
-            borderRadius: BorderRadius.circular(7),
-          ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(7),
-            border: Border.all(
-              color: picked ? c.accent : c.line,
-              width: picked ? 2 : 1,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.45,
+          child: Container(
+            width: 62,
+            height: 76,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: c.control,
+              borderRadius: BorderRadius.circular(7),
             ),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              RefsImage(entry.thumb),
-              if (entry.inGeneration)
-                Positioned(
-                  left: 3,
-                  top: 3,
-                  child: Container(
-                    height: 16,
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      context.l10n.refs_inUse,
-                      style: UiText.sans(
-                        9.5,
-                        weight: FontWeight.w600,
-                        color: Colors.white,
-                        height: 1.1,
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(
+                color: picked ? c.accent : c.line,
+                width: picked ? 2 : 1,
+              ),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RefsImage(entry.thumb),
+                if (entry.inGeneration)
+                  Positioned(
+                    left: 3,
+                    top: 3,
+                    child: Container(
+                      height: 16,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: c.accent,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        context.l10n.refs_inUse,
+                        style: UiText.sans(
+                          9.5,
+                          weight: FontWeight.w600,
+                          color: Colors.white,
+                          height: 1.1,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -426,6 +447,7 @@ class _PickerCard extends StatefulWidget {
     required this.kind,
     required this.model,
     required this.picked,
+    required this.enabled,
     required this.single,
     required this.onTap,
   });
@@ -433,6 +455,7 @@ class _PickerCard extends StatefulWidget {
   final RefsKind kind;
   final RefsModel model;
   final bool picked;
+  final bool enabled;
   final bool single;
   final VoidCallback onTap;
 
@@ -456,130 +479,136 @@ class _PickerCardState extends State<_PickerCard> {
         : RefsTypeChip(e.type);
     final showChip =
         !vibe ||
+        e.encoding == RefsEncoding.unusable ||
         (widget.model.vibeUsable &&
             e.encoding != RefsEncoding.ready &&
             e.encoding != RefsEncoding.unknown);
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      cursor: SystemMouseCursors.click,
+      cursor: widget.enabled
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.forbidden,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    if (picked) ...[
-                      BoxShadow(
-                        color: c.accent.withValues(alpha: .16),
-                        spreadRadius: 5,
-                      ),
-                      BoxShadow(color: c.accent, spreadRadius: 2),
-                    ] else if (_hover)
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: c.dark ? .45 : .14,
+        onTap: widget.enabled ? widget.onTap : null,
+        child: Opacity(
+          opacity: widget.enabled ? 1 : 0.55,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      if (picked) ...[
+                        BoxShadow(
+                          color: c.accent.withValues(alpha: .16),
+                          spreadRadius: 5,
                         ),
-                        blurRadius: 22,
-                        offset: const Offset(0, 10),
-                      ),
-                  ],
+                        BoxShadow(color: c.accent, spreadRadius: 2),
+                      ] else if (_hover)
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: c.dark ? .45 : .14,
+                          ),
+                          blurRadius: 22,
+                          offset: const Offset(0, 10),
+                        ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(color: c.control),
+                        RefsImage(
+                          e.thumb,
+                          alignment: vibe
+                              ? Alignment.center
+                              : const Alignment(0, -.6),
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: c.ink.withValues(alpha: .07),
+                            ),
+                          ),
+                        ),
+                        if (!widget.single)
+                          Positioned(
+                            left: 7,
+                            top: 7,
+                            child: RefsPickMark(on: picked),
+                          ),
+                        if (e.favorite)
+                          const Positioned(
+                            right: 7,
+                            top: 7,
+                            child: RefsStarButton(on: true),
+                          ),
+                        if (e.isBundle)
+                          Positioned(
+                            right: 7,
+                            bottom: 7,
+                            child: RefsDarkBadge(
+                              glyph: UiGlyphs.stack,
+                              text: '${e.bundleCount}',
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Stack(
-                    fit: StackFit.expand,
+              ),
+              SizedBox(
+                height: _PickerCard.caption,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 7, 2, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
                     children: [
-                      ColoredBox(color: c.control),
-                      RefsImage(
-                        e.thumb,
-                        alignment: vibe
-                            ? Alignment.center
-                            : const Alignment(0, -.6),
-                      ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: c.ink.withValues(alpha: .07),
+                      SizedBox(
+                        height: 18.85,
+                        child: Text(
+                          e.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.sans(
+                            13,
+                            weight: FontWeight.w600,
+                            color: c.ink,
+                            height: 1.45,
                           ),
                         ),
                       ),
-                      if (!widget.single)
-                        Positioned(
-                          left: 7,
-                          top: 7,
-                          child: RefsPickMark(on: picked),
+                      SizedBox(
+                        height: 18,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: showChip
+                              ? chip
+                              : Text(
+                                  '${RefsFormat.two(e.strength)} · '
+                                  '${RefsFormat.two(vibe ? e.infoExtracted : e.fidelity)}',
+                                  style: UiText.mono(
+                                    11,
+                                    weight: FontWeight.w500,
+                                    color: c.muted,
+                                  ),
+                                ),
                         ),
-                      if (e.favorite)
-                        const Positioned(
-                          right: 7,
-                          top: 7,
-                          child: RefsStarButton(on: true),
-                        ),
-                      if (e.isBundle)
-                        Positioned(
-                          right: 7,
-                          bottom: 7,
-                          child: RefsDarkBadge(
-                            glyph: UiGlyphs.stack,
-                            text: '${e.bundleCount}',
-                          ),
-                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-            ),
-            SizedBox(
-              height: _PickerCard.caption,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(2, 7, 2, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    SizedBox(
-                      height: 18.85,
-                      child: Text(
-                        e.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: UiText.sans(
-                          13,
-                          weight: FontWeight.w600,
-                          color: c.ink,
-                          height: 1.45,
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      height: 18,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: showChip
-                            ? chip
-                            : Text(
-                                '${RefsFormat.two(e.strength)} · '
-                                '${RefsFormat.two(vibe ? e.infoExtracted : e.fidelity)}',
-                                style: UiText.mono(
-                                  11,
-                                  weight: FontWeight.w500,
-                                  color: c.muted,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

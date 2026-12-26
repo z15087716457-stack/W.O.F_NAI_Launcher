@@ -71,17 +71,29 @@ class PillRollCoordinator {
   }
 
   /// 块库编辑等非 roll 变更也可调用，确保未挂载编辑器的 lane 同步到生成状态。
-  void syncLaneProjection(String scope, String projection) {
+  void syncLaneProjection(
+    String scope,
+    String projection, {
+    bool immediate = false,
+  }) {
     if (scope == PillScopes.main) {
-      _ref
-          .read(generationParamsNotifierProvider.notifier)
-          .updatePromptFromPill(projection);
+      final notifier = _ref.read(generationParamsNotifierProvider.notifier);
+      if (immediate) {
+        notifier.updatePromptImmediately(projection);
+      } else {
+        notifier.updatePromptFromPill(projection);
+      }
+      _markLaneProjectionSynced(scope, projection);
       return;
     }
     if (scope == PillScopes.negative) {
-      _ref
-          .read(generationParamsNotifierProvider.notifier)
-          .updateNegativePromptFromPill(projection);
+      final notifier = _ref.read(generationParamsNotifierProvider.notifier);
+      if (immediate) {
+        notifier.updateNegativePromptImmediately(projection);
+      } else {
+        notifier.updateNegativePromptFromPill(projection);
+      }
+      _markLaneProjectionSynced(scope, projection);
       return;
     }
     final charMatch = _charScopePattern.firstMatch(scope);
@@ -91,15 +103,172 @@ class PillRollCoordinator {
     final config = _ref.read(characterPromptNotifierProvider);
     for (final character in config.characters) {
       if (character.id != id) continue;
-      final updated = isPositive
-          ? character.copyWith(prompt: projection)
-          : character.copyWith(negativePrompt: projection);
-      _ref
-          .read(characterPromptNotifierProvider.notifier)
-          .updateCharacter(updated);
+      final current = isPositive ? character.prompt : character.negativePrompt;
+      if (current != projection) {
+        final updated = isPositive
+            ? character.copyWith(prompt: projection)
+            : character.copyWith(negativePrompt: projection);
+        _ref
+            .read(characterPromptNotifierProvider.notifier)
+            .updateCharacter(updated, syncPillLanes: false);
+      }
+      _markLaneProjectionSynced(
+        scope,
+        projection,
+        characterSavePending: current != projection,
+      );
       return;
     }
     // 角色已删：lane 是残留（forgetScope 之外的路径），静默跳过
+  }
+
+  void _markLaneProjectionSynced(
+    String scope,
+    String projection, {
+    bool characterSavePending = false,
+  }) {
+    final provider = pillWorkspaceProvider(scope);
+    if (_ref.exists(provider)) {
+      _ref
+          .read(provider.notifier)
+          .markProjectionSynced(
+            projection,
+            characterSavePending: characterSavePending,
+          );
+    }
+  }
+
+  /// Microtask fallback used when an editor blurs, deactivates, or switches
+  /// scopes before its post-frame projection callback has fired.
+  static void syncLaneProjectionIfPresent(
+    Ref ref,
+    String scope,
+    String projection, {
+    bool flushPrompt = false,
+  }) {
+    if (scope == PillScopes.main || scope == PillScopes.negative) {
+      if (!ref.exists(generationParamsNotifierProvider)) return;
+      final notifier = ref.read(generationParamsNotifierProvider.notifier);
+      if (scope == PillScopes.main) {
+        notifier.updatePromptFromPill(projection);
+      } else {
+        notifier.updateNegativePromptFromPill(projection);
+      }
+      final provider = pillWorkspaceProvider(scope);
+      if (ref.exists(provider)) {
+        ref.read(provider.notifier).markProjectionSynced(projection);
+      }
+      if (flushPrompt) {
+        // Run after update*FromPill's microtask populates _pendingLastPrompt.
+        Future.microtask(() {
+          if (ref.exists(generationParamsNotifierProvider)) {
+            ref
+                .read(generationParamsNotifierProvider.notifier)
+                .flushPromptPersist();
+          }
+        });
+      }
+      return;
+    }
+
+    final charMatch = _charScopePattern.firstMatch(scope);
+    if (charMatch == null) return;
+    if (!ref.exists(characterPromptNotifierProvider)) return;
+    final id = charMatch.group(1)!;
+    final isPositive = charMatch.group(2) == 'pos';
+    final config = ref.read(characterPromptNotifierProvider);
+    for (final character in config.characters) {
+      if (character.id != id) continue;
+      final updated = isPositive
+          ? character.copyWith(prompt: projection)
+          : character.copyWith(negativePrompt: projection);
+      ref
+          .read(characterPromptNotifierProvider.notifier)
+          .updateCharacter(updated, syncPillLanes: false);
+      final provider = pillWorkspaceProvider(scope);
+      if (ref.exists(provider)) {
+        ref
+            .read(provider.notifier)
+            .markProjectionSynced(projection, characterSavePending: true);
+      }
+      return;
+    }
+  }
+
+  /// Flushes any unsynced projection and pending plain-text persistence for
+  /// [scope] before storage boxes close (exit / restart).
+  ///
+  /// When [syncProjection] is false, this never pushes [projection] over newer
+  /// external writes; it only drains already-queued persistence.
+  static Future<void> flushLaneProjection(
+    Ref ref,
+    String scope,
+    String projection, {
+    required bool syncProjection,
+    required bool flushCharacterStore,
+  }) async {
+    if (scope == PillScopes.main || scope == PillScopes.negative) {
+      if (!ref.exists(generationParamsNotifierProvider)) return;
+      // Drain any update*FromPill microtask already queued before shutdown.
+      await Future<void>.microtask(() {});
+      if (!ref.exists(generationParamsNotifierProvider)) return;
+      final notifier = ref.read(generationParamsNotifierProvider.notifier);
+      if (syncProjection) {
+        final params = ref.read(generationParamsNotifierProvider);
+        final current = scope == PillScopes.main
+            ? params.prompt
+            : params.negativePrompt;
+        if (current != projection) {
+          if (scope == PillScopes.main) {
+            notifier.updatePromptFromPill(projection);
+          } else {
+            notifier.updateNegativePromptFromPill(projection);
+          }
+          await Future<void>.microtask(() {});
+        }
+        final provider = pillWorkspaceProvider(scope);
+        if (ref.exists(provider)) {
+          ref.read(provider.notifier).markProjectionSynced(projection);
+        }
+      }
+      await notifier.flushPendingGenerationState();
+      return;
+    }
+
+    final charMatch = _charScopePattern.firstMatch(scope);
+    if (charMatch == null) return;
+    if (!ref.exists(characterPromptNotifierProvider)) return;
+    final id = charMatch.group(1)!;
+    final isPositive = charMatch.group(2) == 'pos';
+
+    if (syncProjection) {
+      final config = ref.read(characterPromptNotifierProvider);
+      for (final character in config.characters) {
+        if (character.id != id) continue;
+        final current = isPositive
+            ? character.prompt
+            : character.negativePrompt;
+        if (current != projection) {
+          final updated = isPositive
+              ? character.copyWith(prompt: projection)
+              : character.copyWith(negativePrompt: projection);
+          ref
+              .read(characterPromptNotifierProvider.notifier)
+              .updateCharacter(updated, syncPillLanes: false);
+        }
+        final provider = pillWorkspaceProvider(scope);
+        if (ref.exists(provider)) {
+          ref.read(provider.notifier).markProjectionSynced(projection);
+        }
+        break;
+      }
+    }
+
+    if (syncProjection || flushCharacterStore) {
+      await ref
+          .read(characterPromptNotifierProvider.notifier)
+          .flushPendingSave();
+    }
   }
 }
 

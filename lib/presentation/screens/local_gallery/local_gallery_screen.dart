@@ -27,6 +27,7 @@ import '../../../core/utils/file_explorer_utils.dart';
 import '../../../core/utils/gallery_path_utils.dart';
 import '../../../core/utils/zip_utils.dart';
 import '../../../data/models/gallery/gallery_category.dart';
+import '../../../data/models/gallery/image_collection.dart';
 import '../../../data/models/gallery/local_image_record.dart';
 import '../../../data/models/gallery/nai_image_metadata.dart';
 import '../../../data/repositories/gallery_category_repository.dart';
@@ -513,6 +514,7 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
                     .reorderCategories(parentId, oldIndex, newIndex),
                 onImageDrop: _handleImageDrop,
                 onBatchImageDrop: _handleBatchImageDrop,
+                onFavoriteDrop: _handleFavoriteDrop,
                 onSyncWithFileSystem: _handleSyncWithFileSystem,
                 collections: collectionState.collections,
                 onCreateCollection: _createCollection,
@@ -683,10 +685,16 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
           .refresh(scan: false);
       await ref.read(galleryCategoryNotifierProvider.notifier).refresh();
       if (mounted) {
-        AppToast.success(
-          context,
-          context.l10n.localGallery_trashRestored(restored.length),
-        );
+        final requestedCount = paths.map(galleryFilePathKey).toSet().length;
+        final restoredCount = restored.map(galleryFilePathKey).toSet().length;
+        if (restoredCount < requestedCount) {
+          AppToast.warning(context, context.l10n.localGallery_trashSkipped);
+        } else {
+          AppToast.success(
+            context,
+            context.l10n.localGallery_trashRestored(restored.length),
+          );
+        }
       }
     } catch (error) {
       if (mounted) {
@@ -708,11 +716,19 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     if (!confirmed || !mounted || _trashBusy) return;
     setState(() => _trashBusy = true);
     try {
-      final removed = await ref.read(galleryTrashServiceProvider).purge(paths);
+      final trash = ref.read(galleryTrashServiceProvider);
+      final removed = await trash.purge(paths);
+      final released = await trash.releaseReplaced(paths);
       ref.read(localGallerySelectionNotifierProvider.notifier).exit();
       await ref.read(localGalleryNotifierProvider.notifier).reloadTimeline();
       if (mounted) {
-        if (removed.length < paths.toSet().length) {
+        final cleared = {
+          ...removed,
+          ...released,
+        }.map(galleryFilePathKey).toSet();
+        if (cleared.length < paths.map(galleryFilePathKey).toSet().length) {
+          AppToast.warning(context, l.localGallery_trashSkipped);
+        } else if (released.isNotEmpty) {
           AppToast.warning(context, l.localGallery_trashSkipped);
         } else {
           AppToast.success(
@@ -939,6 +955,17 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
     if (id == 'stacks' && !stacks.enabled) unawaited(stacks.enable(true));
     final categoryState = ref.read(galleryCategoryNotifierProvider);
     final category = id != null ? categoryState.categories.findById(id) : null;
+    final categoryBase = category != null && !category.isExternal
+        ? await GalleryCategoryRepository.instance.getRootPath()
+        : null;
+    if (!mounted || request != _categoryRequest) return;
+    final resolvedCategoryPath = category == null
+        ? null
+        : category.isExternal || isAbsoluteGalleryPath(category.folderPath)
+        ? category.folderPath
+        : categoryBase == null || categoryBase.isEmpty
+        ? category.folderPath
+        : path.join(categoryBase, category.folderPath);
     final collection = id != null && isCollectionSelectedId(id)
         ? id.substring(collectionSelectedIdPrefix.length)
         : null;
@@ -952,7 +979,7 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
           filterCriteria: criteria.copyWith(
             showFavoritesOnly: id == 'favorites',
             categoryId: category?.id,
-            categoryFolderPath: category?.folderPath,
+            categoryFolderPath: resolvedCategoryPath,
             clearCategoryId: category == null,
             clearCategoryFolderPath: category == null,
             collectionId: collection,
@@ -995,6 +1022,39 @@ class _LocalGalleryScreenState extends ConsumerState<_LocalGalleryContents> {
           .read(galleryCategoryNotifierProvider.notifier)
           .createCategory(name, parentId: parentId);
     }
+  }
+
+  ToastController? _favoriteDropNotice;
+
+  Future<void> _handleFavoriteDrop(
+    List<String> paths,
+    ImageCollection? collection,
+  ) async {
+    final added = await ref
+        .read(localGalleryNotifierProvider.notifier)
+        .addFavorites(paths, collectionId: collection?.id);
+    if (!mounted) return;
+    final l = context.l10n;
+    _favoriteDropNotice?.dismiss();
+    _favoriteDropNotice = null;
+    if (added == null) {
+      AppToast.error(context, l.localGallery_addToCollectionFailed);
+      return;
+    }
+    final message = switch ((collection, added)) {
+      (null, 0) => l.online_favorited,
+      (null, _) => l.ag_galleryFavorite(added),
+      (_, 0) => l.localGallery_alreadyInCollection,
+      (final target?, _) => l.localGallery_addedToCollection(
+        added,
+        target.name,
+      ),
+    };
+    _favoriteDropNotice = AppToast.showOnOverlay(
+      Overlay.maybeOf(context, rootOverlay: true),
+      message,
+      added == 0 ? ToastType.info : ToastType.success,
+    );
   }
 
   Future<void> _handleImageDrop(String imagePath, String? categoryId) async {

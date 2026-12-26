@@ -10,9 +10,11 @@ import 'package:path/path.dart' as p;
 import 'package:nai_launcher/core/utils/app_support_directory.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:synchronized/synchronized.dart';
 
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/display_thumbnail_utils.dart';
+import '../../core/utils/file_name_sanitizer.dart';
 import '../../core/utils/vibe_performance_diagnostics.dart';
 import '../models/vibe/vibe_library_category.dart';
 import '../models/vibe/vibe_library_entry.dart';
@@ -20,6 +22,7 @@ import '../models/vibe/vibe_reference.dart';
 import 'vibe_file_storage_service.dart';
 
 part 'vibe_library_storage_categories.dart';
+part 'vibe_library_workbench_save.dart';
 part 'vibe_library_storage_lifecycle.dart';
 part 'vibe_library_storage_types.dart';
 part 'vibe_library_storage_service.g.dart';
@@ -372,13 +375,7 @@ class VibeLibraryStorageService
 
         final vibe = vibes.single;
         return _firstStoredEntryWhere((entry) {
-          final sameDisplayName = entry.displayName == vibe.displayName;
-          final sameEncoding = entry.vibeEncoding == vibe.vibeEncoding;
-          final sameRawImage = _bytesEqual(
-            entry.rawImageData,
-            vibe.rawImageData,
-          );
-          return sameDisplayName && (sameEncoding || sameRawImage);
+          return matchesOriginalVibe(entry, vibe);
         });
       },
       details: {'vibes': vibes.length},
@@ -411,7 +408,10 @@ class VibeLibraryStorageService
   Future<VibeLibraryEntry?> getEntryRecord(String id) => _readStoredEntry(id);
 
   /// 保存条目（新增或更新）
-  Future<VibeLibraryEntry> saveEntry(VibeLibraryEntry entry) async {
+  Future<VibeLibraryEntry> saveEntry(
+    VibeLibraryEntry entry, {
+    Map<String, dynamic>? preservedEncodings,
+  }) async {
     try {
       var entryToSave = entry.normalizedForLibraryStorage();
       final filePath = entryToSave.filePath;
@@ -420,12 +420,21 @@ class VibeLibraryStorageService
         final previous = await _readStoredEntry(entry.id);
         final previousPath = previous?.filePath;
         if (previousPath != null && previousPath.isNotEmpty) {
-          entryToSave = await _replaceEntryFile(entryToSave, previousPath, [
-            entryToSave.toVibeReference(),
-          ], bundle: false);
+          entryToSave = await _replaceEntryFile(
+            entryToSave,
+            previousPath,
+            [entryToSave.toVibeReference()],
+            bundle: false,
+            preservedEncodings: preservedEncodings == null
+                ? null
+                : [preservedEncodings],
+          );
           stored = true;
         } else {
-          entryToSave = await _saveEntryFile(entryToSave);
+          entryToSave = await _saveEntryFile(
+            entryToSave,
+            preservedEncodings: preservedEncodings,
+          );
         }
       }
 
@@ -445,6 +454,7 @@ class VibeLibraryStorageService
     String previousPath,
     List<VibeReference> vibes, {
     required bool bundle,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) async {
     late VibeLibraryEntry saved;
     await _fileStorage.replaceLibraryFile(
@@ -452,6 +462,7 @@ class VibeLibraryStorageService
       name: entry.name,
       vibes: vibes,
       bundle: bundle,
+      preservedEncodings: preservedEncodings,
       onCommit: (path) async {
         saved = entry.copyWith(
           filePath: path,
@@ -524,7 +535,9 @@ class VibeLibraryStorageService
           : entry.updateStrength(strength).updateInfoExtracted(infoExtracted);
 
       final filePath = updatedEntry.filePath;
+      Uint8List? previous;
       if (!updatedEntry.isBundle && filePath != null && filePath.isNotEmpty) {
+        previous = await File(filePath).readAsBytes();
         await _fileStorage.overwriteVibeFile(
           filePath,
           updatedEntry.toVibeReference(),
@@ -532,7 +545,14 @@ class VibeLibraryStorageService
         );
       }
 
-      await _putStoredEntry(updatedEntry);
+      try {
+        await _putStoredEntry(updatedEntry);
+      } catch (_) {
+        if (previous != null) {
+          await _fileStorage.restoreVibeFileBytes(filePath!, previous);
+        }
+        rethrow;
+      }
       await _upsertDisplayEntryIfReady(updatedEntry);
       await _deleteDisplayThumbnailCache(updatedEntry.id);
       return await getEntry(updatedEntry.id) ?? updatedEntry;
@@ -574,8 +594,6 @@ class VibeLibraryStorageService
           )
           .normalizedForLibraryStorage();
 
-      await _fileStorage.overwriteBundleFile(filePath, updatedVibes);
-
       final previews = updatedVibes
           .where((v) => v.thumbnail != null)
           .take(4)
@@ -600,7 +618,20 @@ class VibeLibraryStorageService
             .toList(growable: false),
       );
 
-      await _putStoredEntry(updatedEntry);
+      // The writer can fail after replacing the file as well as before it.
+      // Keep both writes within the rollback boundary.
+      final previous = await File(filePath).readAsBytes();
+      try {
+        await _fileStorage.overwriteBundleFile(filePath, updatedVibes);
+        await _putStoredEntry(updatedEntry);
+      } catch (_) {
+        final file = File(filePath);
+        if (!await file.exists() ||
+            !listEquals(previous, await file.readAsBytes())) {
+          await _fileStorage.restoreVibeFileBytes(filePath, previous);
+        }
+        rethrow;
+      }
       await _upsertDisplayEntryIfReady(updatedEntry);
       await _deleteDisplayThumbnailCache(updatedEntry.id);
       return await getEntry(updatedEntry.id) ?? updatedEntry;
@@ -617,6 +648,7 @@ class VibeLibraryStorageService
     String? categoryId,
     List<String>? tags,
     VibeLibraryEntry? replaceEntry,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) async {
     try {
       if (vibes.isEmpty) throw ArgumentError('vibes cannot be empty');
@@ -662,11 +694,13 @@ class VibeLibraryStorageService
           previousPath,
           vibes,
           bundle: true,
+          preservedEncodings: preservedEncodings,
         );
       } else {
         final filePath = await _fileStorage.saveBundleToFile(
           vibes,
           bundleName: name,
+          preservedEncodings: preservedEncodings,
         );
         entry = entry.copyWith(
           name: p.basenameWithoutExtension(filePath),
@@ -687,8 +721,11 @@ class VibeLibraryStorageService
 
   Future<VibeLibraryEntry?> getEntrySnapshot(String id) => _readStoredEntry(id);
 
-  /// 根据 ID 获取条目
-  Future<VibeLibraryEntry?> getEntry(String id) async {
+  /// 根据 ID 获取条目；传入 [preferredModel] 时优先从磁盘文件选取该模型对应的编码。
+  Future<VibeLibraryEntry?> getEntry(
+    String id, {
+    String? preferredModel,
+  }) async {
     final span = VibePerformanceDiagnostics.start(
       'storage.getEntry',
       details: {'id': id},
@@ -709,7 +746,10 @@ class VibeLibraryStorageService
       if (filePath == null || filePath.isEmpty) return entry;
       hasFile = true;
 
-      final vibeData = await _fileStorage.loadVibeFromFile(filePath);
+      final vibeData = await _fileStorage.loadVibeFromFile(
+        filePath,
+        preferredModel: preferredModel,
+      );
       if (vibeData == null) {
         fileMissing = true;
         AppLogger.w('Entry file missing or invalid: $filePath', _tag);
@@ -739,7 +779,10 @@ class VibeLibraryStorageService
           )
           .copyWith(filePath: filePath);
       if (entry.isBundle) {
-        final bundleVibes = await _fileStorage.extractVibesFromBundle(filePath);
+        final bundleVibes = await _fileStorage.extractVibesFromBundle(
+          filePath,
+          preferredModel: preferredModel,
+        );
         if (bundleVibes.isNotEmpty) {
           mergedEntry = mergedEntry.copyWith(
             bundledVibeNames: bundleVibes
@@ -786,7 +829,11 @@ class VibeLibraryStorageService
   }
 
   /// 读取 bundle 条目中的指定子 Vibe。
-  Future<VibeReference?> loadBundleChildVibe(String id, int childIndex) async {
+  Future<VibeReference?> loadBundleChildVibe(
+    String id,
+    int childIndex, {
+    String? preferredModel,
+  }) async {
     if (childIndex < 0) return null;
 
     try {
@@ -796,7 +843,11 @@ class VibeLibraryStorageService
       final filePath = entry.filePath;
       if (filePath == null || filePath.isEmpty) return null;
 
-      return await _fileStorage.extractVibeFromBundle(filePath, childIndex);
+      return await _fileStorage.extractVibeFromBundle(
+        filePath,
+        childIndex,
+        preferredModel: preferredModel,
+      );
     } catch (e, stackTrace) {
       AppLogger.e('Failed to load bundle child vibe', e, stackTrace, _tag);
       return null;
@@ -1212,9 +1263,54 @@ class VibeLibraryStorageService
     }
   }
 
+  /// 获取当前已索引的 Vibe 条目 ID 集合（仅元数据）。
+  Future<Set<String>> getAllEntryIds() async {
+    await _ensureInit();
+    return _entriesBox!.keys.whereType<String>().toSet();
+  }
+
+  /// 按 ID 列表读取当前已索引的 Vibe 元数据快照（仅内存副本，用于撤销失败回滚）。
+  Future<Map<String, VibeLibraryEntry>> getEntriesByIds(
+    Iterable<String> ids,
+  ) async {
+    final targetIds = ids.toSet();
+    if (targetIds.isEmpty) return const {};
+    await _ensureInit();
+    return {
+      for (final id in targetIds)
+        if (_entriesBox!.get(id) case final entry?) id: entry,
+    };
+  }
+
+  /// 仅移除指定 ID 的 Vibe Hive 索引、展示缓存与缩略图缓存；绝不移动或删除磁盘原件。
+  Future<void> unlinkEntryMetadata(Iterable<String> ids) async {
+    final targetIds = ids.toSet();
+    if (targetIds.isEmpty) return;
+    await _ensureInit();
+    await _entriesBox!.deleteAll(targetIds);
+    for (final id in targetIds) {
+      await _deleteDisplayEntryIfReady(id);
+      await _deleteDisplayThumbnailCache(id);
+    }
+  }
+
+  /// 撤销中途失败时恢复已卸载的 Vibe 元数据索引；绝不触碰磁盘原件。
+  Future<void> restoreEntryMetadata(
+    Map<String, VibeLibraryEntry> entries,
+  ) async {
+    if (entries.isEmpty) return;
+    await _ensureInit();
+    await _entriesBox!.putAll(entries);
+    for (final entry in entries.values) {
+      await _upsertDisplayEntryIfReady(entry);
+      await _deleteDisplayThumbnailCache(entry.id);
+    }
+  }
+
   /// 扫描文件夹并同步到 Hive
   Future<VibeFolderSyncResult> syncWithFileSystem({
     bool removeMissingEntries = true,
+    void Function(String id)? onEntryAdded,
   }) async {
     final span = VibePerformanceDiagnostics.start(
       'storage.syncWithFileSystem',
@@ -1228,7 +1324,9 @@ class VibeLibraryStorageService
       final result = await _fileStorage.syncFolderToHive(
         existingEntries: existingEntries,
         onUpsertEntry: (entry) async {
+          final isNew = !_entriesBox!.containsKey(entry.id);
           await _entriesBox!.put(entry.id, entry);
+          if (isNew) onEntryAdded?.call(entry.id);
           await _upsertDisplayEntryIfReady(entry);
           await _deleteDisplayThumbnailCache(entry.id);
         },
@@ -1400,15 +1498,26 @@ class VibeLibraryStorageService
     }
   }
 
-  Future<VibeLibraryEntry> _saveEntryFile(VibeLibraryEntry entry) async {
+  Future<VibeLibraryEntry> _saveEntryFile(
+    VibeLibraryEntry entry, {
+    Map<String, dynamic>? preservedEncodings,
+    List<Map<String, dynamic>?>? bundledPreservedEncodings,
+  }) async {
     try {
       final vibeData = entry.toVibeReference();
       final savedPath = entry.isBundle
           ? await _fileStorage.saveBundleToFile(
               _buildBundleVibeReferences(entry),
               bundleName: entry.name,
+              preservedEncodings:
+                  bundledPreservedEncodings ??
+                  (preservedEncodings == null ? null : [preservedEncodings]),
             )
-          : await _fileStorage.saveVibeToFile(vibeData, customName: entry.name);
+          : await _fileStorage.saveVibeToFile(
+              vibeData,
+              customName: entry.name,
+              preservedEncodings: preservedEncodings,
+            );
 
       if (savedPath.isEmpty) {
         throw StateError('Saved vibe file path is empty');
@@ -1478,38 +1587,96 @@ class VibeLibraryStorageService
   static const String _generationStateKey = 'generation_state';
   static const String _generationStateFileName = 'generation_state.json';
   String? _generationStateFilePath;
+  // All provider containers in this isolate share the same state file.
+  static final _generationStateIo = Lock();
+  int _generationStateWriteSeq = 0;
+  String? _lastQuarantinedGenerationStatePath;
+  int _quarantinedGenerationStateCount = 0;
 
-  Future<File?> _resolveGenerationStateFile({
+  String? get lastQuarantinedGenerationStatePath =>
+      _lastQuarantinedGenerationStatePath;
+  int get quarantinedGenerationStateCount => _quarantinedGenerationStateCount;
+
+  Future<T> _enqueueGenerationStateIo<T>(Future<T> Function() action) =>
+      _generationStateIo.synchronized(action);
+
+  File _buildGenerationStateTempFile(File target) {
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final name =
+        '.${p.basename(target.path)}.$pid.$stamp.${++_generationStateWriteSeq}.tmp';
+    return File(p.join(target.parent.path, name));
+  }
+
+  Future<void> _renameGenerationStateWithRetry(File src, String dest) async {
+    const delays = [15, 40, 80];
+    for (var i = 0; ; i++) {
+      try {
+        await src.rename(dest);
+        return;
+      } on FileSystemException catch (e) {
+        final code = e.osError?.errorCode;
+        final retryable = Platform.isWindows && (code == 5 || code == 32);
+        if (!retryable || i >= delays.length) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: delays[i]));
+      }
+    }
+  }
+
+  Future<void> _writeGenerationStateFileAtomically(
+    File target,
+    String content,
+  ) async {
+    await target.parent.create(recursive: true);
+    final tmp = _buildGenerationStateTempFile(target);
+    try {
+      await tmp.writeAsBytes(utf8.encode(content), flush: true);
+      await _renameGenerationStateWithRetry(tmp, target.path);
+    } catch (_) {
+      try {
+        if (await tmp.exists()) await tmp.delete();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  File _backupFile(Directory dir, String reason) {
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    return File(p.join(dir.path, 'generation_state.$reason.$stamp.json'));
+  }
+
+  /// Keep the complete original before dropping any unreadable or excess item.
+  Future<String> backupGenerationStateBeforeRewrite(
+    String original, {
+    required bool damaged,
+  }) => _enqueueGenerationStateIo(() async {
+    final file = await _resolveGenerationStateFile(createDirectory: true);
+    final backup = _backupFile(file.parent, damaged ? 'corrupt' : 'overflow');
+    await _writeGenerationStateFileAtomically(backup, original);
+    return backup.path;
+  });
+
+  Future<String?> _quarantineCorruptFileLocked(File file) async {
+    if (!await file.exists()) return null;
+    final backup = _backupFile(file.parent, 'corrupt');
+    await _renameGenerationStateWithRetry(file, backup.path);
+    await _removeLegacyGenerationStatePreference();
+    _lastQuarantinedGenerationStatePath = backup.path;
+    _quarantinedGenerationStateCount++;
+    AppLogger.w('Quarantined corrupt generation state to ${backup.path}', _tag);
+    return backup.path;
+  }
+
+  Future<File> _resolveGenerationStateFile({
     required bool createDirectory,
   }) async {
-    try {
-      final cachedPath = _generationStateFilePath;
-      if (cachedPath != null) {
-        final file = File(cachedPath);
-        if (createDirectory) {
-          await file.parent.create(recursive: true);
-        }
-        return file;
-      }
-
-      final appDir = await getApplicationSupportDirectory();
-      final dir = Directory(p.join(appDir.path, 'generation_state'));
-      if (createDirectory) {
-        await dir.create(recursive: true);
-      }
-
-      final file = File(p.join(dir.path, _generationStateFileName));
-      _generationStateFilePath = file.path;
-      return file;
-    } catch (e, stackTrace) {
-      AppLogger.e(
-        'Failed to resolve generation state file, falling back to SharedPreferences',
-        e,
-        stackTrace,
-        _tag,
-      );
-      return null;
-    }
+    final path = _generationStateFilePath ??= p.join(
+      (await getApplicationSupportDirectory()).path,
+      'generation_state',
+      _generationStateFileName,
+    );
+    final file = File(path);
+    if (createDirectory) await file.parent.create(recursive: true);
+    return file;
   }
 
   /// 保存生成参数中的 Vibe 和精准参考状态
@@ -1519,150 +1686,165 @@ class VibeLibraryStorageService
     required bool normalizeVibeStrength,
   }) async {
     try {
-      final stateData = {
-        'vibeReferences': vibeReferences,
-        'preciseReferences': preciseReferences,
-        'normalizeVibeStrength': normalizeVibeStrength,
-        'savedAt': DateTime.now().toIso8601String(),
-      };
-      await saveGenerationStateJson(jsonEncode(stateData));
+      await saveGenerationStateJson(
+        jsonEncode({
+          'vibeReferences': vibeReferences,
+          'preciseReferences': preciseReferences,
+          'normalizeVibeStrength': normalizeVibeStrength,
+          'savedAt': DateTime.now().toIso8601String(),
+        }),
+      );
       AppLogger.d(
         'Generation state saved: ${vibeReferences.length} vibes, ${preciseReferences.length} precise refs',
-        'VibeLibrary',
+        _tag,
       );
     } catch (e, stackTrace) {
-      AppLogger.e(
-        'Failed to save generation state',
-        e,
-        stackTrace,
-        'VibeLibrary',
-      );
+      AppLogger.e('Failed to save generation state', e, stackTrace, _tag);
     }
   }
 
-  /// 保存已序列化的生成状态。
-  ///
-  /// 生成状态可能包含多张 Vibe/Precise Reference 图片。独立文件比
-  /// SharedPreferences 更适合承载这类较大 payload，旧 SharedPreferences
-  /// 键仍保留为读取兼容 fallback。
-  Future<void> saveGenerationStateJson(String stateJson) async {
-    final span = VibePerformanceDiagnostics.start(
-      'storage.saveGenerationStateJson',
-      details: {'chars': stateJson.length},
-    );
-    var target = 'none';
+  /// 仅在目标路径已解析且无在途异步 IO 时执行同目录同步原子写盘，供销毁前最后刷盘使用。
+  bool trySaveGenerationStateJsonSync(String stateJson) {
+    final cachedPath = _generationStateFilePath;
+    if (cachedPath == null || _generationStateIo.locked) return false;
+    final target = File(cachedPath);
+    File? tmp;
     try {
-      final file = await _resolveGenerationStateFile(createDirectory: true);
-      if (file != null) {
-        try {
-          await file.writeAsString(stateJson);
-          target = 'file';
-          unawaited(_removeLegacyGenerationStatePreference());
-          AppLogger.d('Generation state JSON saved to file', 'VibeLibrary');
-          return;
-        } catch (e, stackTrace) {
-          AppLogger.e(
-            'Failed to write generation state file, falling back to SharedPreferences',
-            e,
-            stackTrace,
-            'VibeLibrary',
-          );
-        }
-      }
-
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_generationStateKey, stateJson);
-      target = 'sharedPreferences';
-      AppLogger.d(
-        'Generation state JSON saved to SharedPreferences',
-        'VibeLibrary',
-      );
-    } catch (e, stackTrace) {
-      AppLogger.e(
-        'Failed to save generation state JSON',
-        e,
-        stackTrace,
-        'VibeLibrary',
-      );
-    } finally {
-      span.finish(details: {'target': target});
+      target.parent.createSync(recursive: true);
+      tmp = _buildGenerationStateTempFile(target);
+      tmp.writeAsBytesSync(utf8.encode(stateJson), flush: true);
+      tmp.renameSync(target.path);
+      AppLogger.d('Generation state JSON saved synchronously to file', _tag);
+      return true;
+    } catch (e) {
+      try {
+        if (tmp != null && tmp.existsSync()) tmp.deleteSync();
+      } catch (_) {}
+      AppLogger.w('Synchronous generation state flush failed: $e', _tag);
+      return false;
     }
+  }
+
+  /// 保存已序列化的生成状态（同目录临时文件落盘并原子替换）。
+  Future<void> saveGenerationStateJson(String stateJson) {
+    return _enqueueGenerationStateIo(() async {
+      final span = VibePerformanceDiagnostics.start(
+        'storage.saveGenerationStateJson',
+        details: {'chars': stateJson.length},
+      );
+      var target = 'none';
+      try {
+        final file = await _resolveGenerationStateFile(createDirectory: true);
+        // A fallback preference would be hidden by the old file at next launch.
+        await _writeGenerationStateFileAtomically(file, stateJson);
+        target = 'file';
+        await _removeLegacyGenerationStatePreference();
+      } finally {
+        span.finish(details: {'target': target});
+      }
+    });
+  }
+
+  /// 隔离损坏的参考图生成状态存档，保留同目录原始副本并解除主档阻塞。
+  Future<String?> quarantineCorruptGenerationState({String? rawContent}) {
+    return _enqueueGenerationStateIo(() async {
+      try {
+        final file = await _resolveGenerationStateFile(createDirectory: false);
+        if (await file.exists()) {
+          if (rawContent == null || await file.readAsString() != rawContent) {
+            return null; // Changed since the failed decode. Reload on next save.
+          }
+          return await _quarantineCorruptFileLocked(file);
+        }
+        final prefs = await SharedPreferences.getInstance();
+        if (rawContent == null ||
+            prefs.getString(_generationStateKey) != rawContent) {
+          return null;
+        }
+        final backup = _backupFile(file.parent, 'corrupt');
+        await _writeGenerationStateFileAtomically(backup, rawContent);
+        await prefs.remove(_generationStateKey);
+        _lastQuarantinedGenerationStatePath = backup.path;
+        _quarantinedGenerationStateCount++;
+        return backup.path;
+      } catch (e, stackTrace) {
+        AppLogger.e(
+          'Failed to quarantine corrupt generation state',
+          e,
+          stackTrace,
+          _tag,
+        );
+        return null;
+      }
+    });
   }
 
   /// 加载生成参数状态
   Future<Map<String, dynamic>?> loadGenerationState() async {
     try {
       final jsonString = await loadGenerationStateJson();
-      if (jsonString != null) {
-        final stateData = jsonDecode(jsonString) as Map<String, dynamic>;
-        AppLogger.d('Generation state loaded', 'VibeLibrary');
-        return stateData;
-      }
-      return null;
+      if (jsonString == null) return null;
+      final stateData = jsonDecode(jsonString) as Map<String, dynamic>;
+      AppLogger.d('Generation state loaded', _tag);
+      return stateData;
     } catch (e, stackTrace) {
-      AppLogger.e(
-        'Failed to load generation state',
-        e,
-        stackTrace,
-        'VibeLibrary',
-      );
+      AppLogger.e('Failed to load generation state', e, stackTrace, _tag);
       return null;
     }
   }
 
   /// 加载已序列化的生成状态。
-  Future<String?> loadGenerationStateJson() async {
-    final span = VibePerformanceDiagnostics.start(
-      'storage.loadGenerationStateJson',
-    );
-    var source = 'missing';
-    var chars = 0;
-    try {
-      final file = await _resolveGenerationStateFile(createDirectory: false);
-      if (file != null) {
+  Future<String?> loadGenerationStateJson() {
+    return _enqueueGenerationStateIo(() async {
+      final span = VibePerformanceDiagnostics.start(
+        'storage.loadGenerationStateJson',
+      );
+      var source = 'missing';
+      var chars = 0;
+      try {
+        final file = await _resolveGenerationStateFile(createDirectory: false);
+        // Only a definitively absent file can fall back to legacy preferences.
         try {
-          if (await file.exists()) {
-            final jsonString = await file.readAsString();
+          final bytes = await file.readAsBytes();
+          try {
+            final jsonString = utf8.decode(bytes);
             source = 'file';
             chars = jsonString.length;
-            AppLogger.d(
-              'Generation state JSON loaded from file',
-              'VibeLibrary',
-            );
             return jsonString;
+          } on FormatException {
+            source = 'corrupt_file';
+            await _quarantineCorruptFileLocked(file);
+            return null;
           }
-        } catch (e, stackTrace) {
-          AppLogger.e(
-            'Failed to read generation state file, falling back to SharedPreferences',
-            e,
-            stackTrace,
-            'VibeLibrary',
+        } on PathNotFoundException {
+          if (await FileSystemEntity.type(file.path) !=
+              FileSystemEntityType.notFound) {
+            rethrow;
+          }
+        }
+        final prefs = await SharedPreferences.getInstance();
+        final jsonString = prefs.getString(_generationStateKey);
+        if (jsonString != null) {
+          source = 'sharedPreferences';
+          chars = jsonString.length;
+          AppLogger.d(
+            'Generation state JSON loaded from SharedPreferences',
+            _tag,
           );
         }
-      }
-
-      final prefs = await SharedPreferences.getInstance();
-      final jsonString = prefs.getString(_generationStateKey);
-      if (jsonString != null) {
-        source = 'sharedPreferences';
-        chars = jsonString.length;
-        AppLogger.d(
-          'Generation state JSON loaded from SharedPreferences',
-          'VibeLibrary',
+        return jsonString;
+      } catch (e, stackTrace) {
+        AppLogger.e(
+          'Failed to load generation state JSON',
+          e,
+          stackTrace,
+          _tag,
         );
+        rethrow;
+      } finally {
+        span.finish(details: {'source': source, 'chars': chars});
       }
-      return jsonString;
-    } catch (e, stackTrace) {
-      AppLogger.e(
-        'Failed to load generation state JSON',
-        e,
-        stackTrace,
-        'VibeLibrary',
-      );
-      return null;
-    } finally {
-      span.finish(details: {'source': source, 'chars': chars});
-    }
+    });
   }
 
   Future<void> _removeLegacyGenerationStatePreference() async {
@@ -1676,29 +1858,24 @@ class VibeLibraryStorageService
         'Failed to remove legacy generation state preference',
         e,
         stackTrace,
-        'VibeLibrary',
+        _tag,
       );
     }
   }
 
   /// 清除保存的生成状态
-  Future<void> clearGenerationState() async {
-    try {
-      final file = await _resolveGenerationStateFile(createDirectory: false);
-      if (file != null && await file.exists()) {
-        await file.delete();
+  Future<void> clearGenerationState() {
+    return _enqueueGenerationStateIo(() async {
+      try {
+        final file = await _resolveGenerationStateFile(createDirectory: false);
+        if (await file.exists()) await file.delete();
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_generationStateKey);
+        AppLogger.d('Generation state cleared', _tag);
+      } catch (e, stackTrace) {
+        AppLogger.e('Failed to clear generation state: $e', _tag, stackTrace);
       }
-
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_generationStateKey);
-      AppLogger.d('Generation state cleared', 'VibeLibrary');
-    } catch (e, stackTrace) {
-      AppLogger.e(
-        'Failed to clear generation state: $e',
-        'VibeLibrary',
-        stackTrace,
-      );
-    }
+    });
   }
 }
 

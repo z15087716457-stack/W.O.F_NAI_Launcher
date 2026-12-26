@@ -8,6 +8,7 @@ import '../../../core/database/dictionary_downloader.dart';
 import '../../../core/database/dictionary_revision.dart';
 import '../../../core/database/dictionary_update_checker.dart';
 import '../../../core/services/desktop_app_shutdown_service.dart';
+import '../../providers/update_task_busy_provider.dart';
 import '../../ui/settings/settings_contract.dart';
 import 'settings_inventory.dart';
 
@@ -57,7 +58,10 @@ class SettingsDictionaryUpdater extends Notifier<SettingsDictionaryUpdate> {
       _checked?.sources ?? dictionarySources;
   @override
   SettingsDictionaryUpdate build() {
+    _disposed = false;
+    _cancelled = false;
     final unregister = DesktopAppShutdownService.registerCleanup(() async {
+      _cancelled = true;
       _job?.cancel();
       _checker?.cancel();
       await _running;
@@ -173,16 +177,25 @@ class SettingsDictionaryUpdater extends Notifier<SettingsDictionaryUpdate> {
     }
   }
 
+  bool get _startBlocked =>
+      _disposed || DesktopAppShutdownService.isShuttingDown;
+
+  bool get _installAborted => _cancelled || _startBlocked;
+
   Future<void> start(SettingsDictionaryKind kind) {
+    if (_startBlocked) return Future.value();
     if (state.busy || _checking != null) {
       return _running ?? _checking ?? Future.value();
     }
     _cancelled = false;
     state = _view(kind: kind, phase: SettingsDictionaryPhase.downloading);
-    return _running = _install(
-      kind,
-      _sources[DictionaryKind.values.byName(kind.name)]!,
-    );
+    notifyUpdateTaskBusyChanged();
+    late final Future<void> work;
+    work = _install(kind, _sources[DictionaryKind.values.byName(kind.name)]!)
+        .whenComplete(() {
+          if (identical(_running, work)) _running = null;
+        });
+    return _running = work;
   }
 
   Future<void> _install(
@@ -192,10 +205,10 @@ class SettingsDictionaryUpdater extends Notifier<SettingsDictionaryUpdate> {
     try {
       final context = await ref.read(dictionaryUpdateContextProvider)();
       _store = context.store;
-      if (_cancelled || _disposed) return;
+      if (_installAborted) return;
       final coreKind = DictionaryKind.values.byName(kind.name);
       final seed = await context.seed(coreKind);
-      if (_cancelled || _disposed) return;
+      if (_installAborted) return;
       final job = _job = ref.read(dictionaryDownloaderFactoryProvider)(_store!);
       final result = await job.install(source, seed, (p) {
         if (!_disposed) {
@@ -230,7 +243,9 @@ class SettingsDictionaryUpdater extends Notifier<SettingsDictionaryUpdate> {
       }
     } finally {
       _job = null;
-      if (!_disposed && _cancelled && state.busy) {
+      if (!_disposed &&
+          (_cancelled || DesktopAppShutdownService.isShuttingDown) &&
+          state.busy) {
         state = _view(kind: kind, phase: SettingsDictionaryPhase.cancelled);
       }
     }

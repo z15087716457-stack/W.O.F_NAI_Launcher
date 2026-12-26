@@ -19,6 +19,7 @@ import '../thumbnail_cache_limit_provider.dart';
 import '../canvas_settings_provider.dart';
 import '../notification_settings_provider.dart';
 import '../share_image_settings_provider.dart';
+import '../workspace_text_settings_provider.dart';
 import '../generation/generation_settings_notifiers.dart' as generation;
 
 /// Applies persisted Agent preferences to live hosts without restarting a run.
@@ -68,6 +69,8 @@ NaiAgentSettingsTools bindNaiAgentSettings(
     ref.invalidate(shareImageSettingsProvider);
     ref.invalidate(autocomplete.autocompleteSettingsProvider);
     ref.invalidate(generation.autocompleteSettingsProvider);
+    ref.invalidate(generation.cooccurrenceSettingsProvider);
+    ref.invalidate(promptAutocompleteEnabledProvider);
     ref.invalidate(generation.promptWeightScrollSettingsProvider);
     ref.invalidate(generation.promptWeightScrollModifierSettingsProvider);
   },

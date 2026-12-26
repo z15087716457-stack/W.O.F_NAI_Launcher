@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -131,7 +132,14 @@ ThumbnailSize resolveThumbnailTier(
   required ThumbnailSize tier,
 }) {
   final multiplier = quality == GalleryThumbnailQuality.hd ? 1.5 : 1.0;
-  if (imageAspect <= 0 || !imageAspect.isFinite) {
+  if (imageAspect <= 0 ||
+      !imageAspect.isFinite ||
+      cardWidth <= 0 ||
+      !cardWidth.isFinite ||
+      cardHeight <= 0 ||
+      !cardHeight.isFinite ||
+      devicePixelRatio <= 0 ||
+      !devicePixelRatio.isFinite) {
     return (width: null, height: null);
   }
   if (imageAspect <= cardWidth / cardHeight) {
@@ -152,6 +160,39 @@ ThumbnailSize resolveThumbnailTier(
       math.min(fitted, (cardHeight * devicePixelRatio * multiplier).ceil()),
     ),
   );
+}
+
+/// 将封面解码尺寸统一按宽度单轴并按 [step] 像素向上对齐（封顶到当前档位实际拟合宽），
+/// 既保证 `BoxFit.cover` 双轴清晰不拉伸，也消除浮点宽高比微差导致的宽/高轴切换，
+/// 让同一张图在主行封面与展开抽屉略有宽差时仍可直接命中 Flutter `ImageCache`。
+({int? width, int? height}) thumbnailCoverCacheDecodeSize({
+  required double cardWidth,
+  required double cardHeight,
+  required double imageAspect,
+  required double devicePixelRatio,
+  required GalleryThumbnailQuality quality,
+  required ThumbnailSize tier,
+  int step = 64,
+}) {
+  if (imageAspect <= 0 ||
+      !imageAspect.isFinite ||
+      cardWidth <= 0 ||
+      !cardWidth.isFinite ||
+      cardHeight <= 0 ||
+      !cardHeight.isFinite ||
+      devicePixelRatio <= 0 ||
+      !devicePixelRatio.isFinite) {
+    return (width: null, height: null);
+  }
+  final multiplier = quality == GalleryThumbnailQuality.hd ? 1.5 : 1.0;
+  final fittedWidth = _fittedThumbnailSize(tier, imageAspect).width;
+  final rawWidth =
+      (math.max(cardWidth, cardHeight * imageAspect) *
+              devicePixelRatio *
+              multiplier)
+          .ceil();
+  final bucket = step > 1 ? ((rawWidth + step - 1) ~/ step) * step : rawWidth;
+  return (width: math.max(1, math.min(fittedWidth, bucket)), height: null);
 }
 
 /// 缩略图信息
@@ -327,26 +368,125 @@ class ThumbnailCacheService {
   /// LRU 追踪：缩略图路径 -> 最后访问时间
   final Map<String, DateTime> _lastAccessTimes = {};
 
-  /// 已核验缩略图路径内存热点缓存：(原图归一化路径, 档位) -> (缩略图路径, 原图修改时间戳)。
+  /// 已核验缩略图路径内存热点缓存：(原图归一化路径, 档位) -> (缩略图路径, 原图大小, 原图修改时间戳)。
   /// 避免卡片重新挂载（如展开堆叠/快速回滚）时每张图再走 2~3 次磁盘 stat 导致首帧灰块。
   static const int _maxVerifiedPathEntries = 24000;
   final LinkedHashMap<
     (String, ThumbnailSize),
-    ({String thumbPath, int originalModifiedMs})
+    ({String thumbPath, int originalSize, int originalModifiedUs})
   >
   _verifiedPaths = LinkedHashMap();
 
-  /// 同步查询已核验的缩略图磁盘路径（零磁盘 IO；未核验或原图更新后返回 null）。
+  static const String _sourceVersionPrefix = 'WOFV1:';
+  static const List<int> _sourceVersionPrefixBytes = [
+    0x57, // W
+    0x4F, // O
+    0x46, // F
+    0x56, // V
+    0x31, // 1
+    0x3A, // :
+  ];
+
+  static bool _matchesVersionPrefix(List<int> bytes) {
+    if (bytes.isEmpty) return false;
+    final checkLen = math.min(bytes.length, _sourceVersionPrefixBytes.length);
+    for (var i = 0; i < checkLen; i++) {
+      if (bytes[i] != _sourceVersionPrefixBytes[i]) return false;
+    }
+    return true;
+  }
+
+  static String _sourceVersionTag(FileStat original) =>
+      '$_sourceVersionPrefix${original.size}:${original.modified.microsecondsSinceEpoch}';
+
+  /// 将源图版本写入 JPEG COM 段（FF FE），零额外 sidecar 文件，兼容现有 LRU 与清理逻辑。
+  static Uint8List _embedSourceVersionInJpeg(
+    Uint8List jpegBytes,
+    String versionTag,
+  ) {
+    if (jpegBytes.length < 4 || jpegBytes[0] != 0xFF || jpegBytes[1] != 0xD8) {
+      return jpegBytes;
+    }
+    final payload = utf8.encode(versionTag);
+    final segmentLength = payload.length + 2;
+    if (segmentLength > 0xFFFF) return jpegBytes;
+    final out = Uint8List(jpegBytes.length + 4 + payload.length);
+    out[0] = 0xFF;
+    out[1] = 0xD8;
+    out[2] = 0xFF;
+    out[3] = 0xFE;
+    out[4] = (segmentLength >> 8) & 0xFF;
+    out[5] = segmentLength & 0xFF;
+    out.setRange(6, 6 + payload.length, payload);
+    out.setRange(6 + payload.length, out.length, jpegBytes, 2);
+    return out;
+  }
+
+  static Future<String?> _readSourceVersionFromJpeg(File file) async {
+    RandomAccessFile? raf;
+    try {
+      raf = await file.open();
+      final header = await raf.read(128);
+      return _parseSourceVersionFromHeader(header);
+    } on FileSystemException {
+      return null;
+    } finally {
+      await raf?.close();
+    }
+  }
+
+  static String? _readSourceVersionFromJpegSync(File file) {
+    RandomAccessFile? raf;
+    try {
+      raf = file.openSync();
+      final header = raf.readSync(128);
+      return _parseSourceVersionFromHeader(header);
+    } on FileSystemException {
+      return null;
+    } finally {
+      raf?.closeSync();
+    }
+  }
+
+  static String? _parseSourceVersionFromHeader(List<int> header) {
+    if (header.length < 6 ||
+        header[0] != 0xFF ||
+        header[1] != 0xD8 ||
+        header[2] != 0xFF ||
+        header[3] != 0xFE) {
+      return null;
+    }
+    final segmentLength = (header[4] << 8) | header[5];
+    final payloadLength = segmentLength - 2;
+    if (payloadLength <= 0 || header.length < 6 + payloadLength) {
+      // 已写入 WOFV1 标记但长度损坏或被截断时返回空串，触发失效而非回落旧 mtime 规则。
+      return _matchesVersionPrefix(header.sublist(6)) ? '' : null;
+    }
+    try {
+      final tag = utf8.decode(header.sublist(6, 6 + payloadLength));
+      return tag.startsWith(_sourceVersionPrefix) ? tag : null;
+    } on FormatException {
+      return _matchesVersionPrefix(header.sublist(6, 6 + payloadLength))
+          ? ''
+          : null;
+    }
+  }
+
+  /// 同步查询已核验的缩略图磁盘路径（零磁盘 IO；未核验或原图版本变化后返回 null）。
   String? peekVerifiedThumbnailPath(
     String originalPath, {
     ThumbnailSize size = defaultSize,
     DateTime? originalModifiedAt,
+    int? originalSize,
   }) {
     final key = (galleryFilePathKey(originalPath), size);
     final entry = _verifiedPaths[key];
     if (entry == null) return null;
     if (originalModifiedAt != null &&
-        originalModifiedAt.millisecondsSinceEpoch > entry.originalModifiedMs) {
+        originalModifiedAt.microsecondsSinceEpoch != entry.originalModifiedUs) {
+      return null;
+    }
+    if (originalSize != null && originalSize != entry.originalSize) {
       return null;
     }
     return entry.thumbPath;
@@ -356,13 +496,15 @@ class ThumbnailCacheService {
     String originalPath,
     ThumbnailSize size,
     String thumbPath,
-    int originalModifiedMs,
+    int originalSize,
+    int originalModifiedUs,
   ) {
     final key = (galleryFilePathKey(originalPath), size);
     _verifiedPaths.remove(key);
     _verifiedPaths[key] = (
       thumbPath: thumbPath,
-      originalModifiedMs: originalModifiedMs,
+      originalSize: originalSize,
+      originalModifiedUs: originalModifiedUs,
     );
     while (_verifiedPaths.length > _maxVerifiedPathEntries) {
       _verifiedPaths.remove(_verifiedPaths.keys.first);
@@ -468,7 +610,11 @@ class ThumbnailCacheService {
     final cachedStat = await file.stat();
     if (cachedStat.type == FileSystemEntityType.file) {
       final originalStat = await File(originalPath).stat();
-      if (_isCurrentThumbnail(cachedStat, originalStat)) {
+      if (_isCurrentThumbnail(
+        cachedStat,
+        originalStat,
+        persistedVersion: await _readSourceVersionFromJpeg(file),
+      )) {
         _stats.recordHit();
         // 记录访问时间用于 LRU
         _lastAccessTimes[galleryFilePathKey(thumbnailPath)] = DateTime.now();
@@ -476,7 +622,8 @@ class ThumbnailCacheService {
           originalPath,
           size,
           thumbnailPath,
-          originalStat.modified.millisecondsSinceEpoch,
+          originalStat.size,
+          originalStat.modified.microsecondsSinceEpoch,
         );
         // AppLogger.d('Thumbnail cache HIT: $thumbnailPath', 'ThumbnailCache');
         return thumbnailPath;
@@ -503,14 +650,19 @@ class ThumbnailCacheService {
     final cachedStat = file.statSync();
     if (cachedStat.type == FileSystemEntityType.file) {
       final originalStat = File(originalPath).statSync();
-      if (_isCurrentThumbnail(cachedStat, originalStat)) {
+      if (_isCurrentThumbnail(
+        cachedStat,
+        originalStat,
+        persistedVersion: _readSourceVersionFromJpegSync(file),
+      )) {
         _stats.recordHit();
         _lastAccessTimes[galleryFilePathKey(thumbnailPath)] = DateTime.now();
         _recordVerifiedThumbnail(
           originalPath,
           size,
           thumbnailPath,
-          originalStat.modified.millisecondsSinceEpoch,
+          originalStat.size,
+          originalStat.modified.microsecondsSinceEpoch,
         );
         return thumbnailPath;
       }
@@ -521,9 +673,20 @@ class ThumbnailCacheService {
     return null;
   }
 
-  static bool _isCurrentThumbnail(FileStat cached, FileStat original) =>
-      original.type == FileSystemEntityType.file &&
-      !original.modified.isAfter(cached.modified);
+  static bool _isCurrentThumbnail(
+    FileStat cached,
+    FileStat original, {
+    String? persistedVersion,
+  }) {
+    if (original.type != FileSystemEntityType.file) return false;
+    // 新版缩略图均带 WOFV1:size:modifiedUs 标记，按源图版本精确相等判断，
+    // 防止同路径旧时间戳覆盖（含回拨 mtime）命中旧缓存；损坏标记（''）直接失效。
+    if (persistedVersion != null) {
+      return persistedVersion == _sourceVersionTag(original);
+    }
+    // 兼容升级前遗留的无标记 v2 磁盘缓存，避免升级后全库缓存失效与悬浮预热闪灰。
+    return !original.modified.isAfter(cached.modified);
+  }
 
   /// 异步获取或生成缩略图
   ///
@@ -644,15 +807,34 @@ class ThumbnailCacheService {
         await thumbDir.create(recursive: true);
       }
 
+      final originalStatBefore = await File(originalPath).stat();
+      if (originalStatBefore.type != FileSystemEntityType.file) {
+        throw FileSystemException('Original file not found', originalPath);
+      }
       final thumbBytes = await _renderThumbnail(originalPath, size);
-      await File(thumbnailPath).writeAsBytes(thumbBytes);
-      _recentFailureTimes.remove(key);
-      _recordVerifiedThumbnail(
-        originalPath,
-        size,
-        thumbnailPath,
-        DateTime.now().millisecondsSinceEpoch,
+      final originalStatAfter = await File(originalPath).stat();
+      final effectiveStat = originalStatAfter.type == FileSystemEntityType.file
+          ? originalStatAfter
+          : originalStatBefore;
+      final versionedBytes = _embedSourceVersionInJpeg(
+        thumbBytes,
+        _sourceVersionTag(originalStatBefore),
       );
+      await File(thumbnailPath).writeAsBytes(versionedBytes);
+      _recentFailureTimes.remove(key);
+      if (effectiveStat.size == originalStatBefore.size &&
+          effectiveStat.modified.microsecondsSinceEpoch ==
+              originalStatBefore.modified.microsecondsSinceEpoch) {
+        _recordVerifiedThumbnail(
+          originalPath,
+          size,
+          thumbnailPath,
+          originalStatBefore.size,
+          originalStatBefore.modified.microsecondsSinceEpoch,
+        );
+      } else {
+        _invalidateVerifiedThumbnail(originalPath, size: size);
+      }
 
       stopwatch.stop();
       _stats.recordGenerated();

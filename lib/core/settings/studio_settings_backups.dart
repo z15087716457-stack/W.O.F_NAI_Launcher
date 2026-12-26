@@ -88,7 +88,7 @@ class StudioSettingsBackups {
         ? null
         : ShortcutConfig.fromJson(
             Map<String, dynamic>.from(value['shortcuts'] as Map),
-          );
+          ).withCurrentDefaults();
     if (rawPreferences.isEmpty && shortcuts == null) {
       throw const FormatException('Empty settings file');
     }
@@ -130,7 +130,11 @@ class StudioSettingsBackups {
     StudioSettingsSnapshot expected,
     String reason,
   ) async {
-    decode(encode(changes));
+    final normalized = decode(encode(changes));
+    final normalizedExpected = StudioSettingsSnapshot(
+      expected.preferences,
+      expected.shortcuts?.withCurrentDefaults(),
+    );
     if (!_unchanged(expected)) {
       throw StateError('Settings changed before confirmation');
     }
@@ -140,11 +144,13 @@ class StudioSettingsBackups {
     }
     final prepared = _PreparedPreferences(preferences, saved);
     var appliedPublic = false;
+    var attemptedShortcuts = false;
+    Map<String, dynamic>? committedShortcutsJson;
     try {
-      if (changes.preferences.isNotEmpty) {
+      if (normalized.preferences.isNotEmpty) {
         await prepared.apply(
-          changes.preferences,
-          expected: expected.preferences,
+          normalized.preferences,
+          expected: normalizedExpected.preferences,
           beforeWrite: () {
             if (!_equal.equals(
               readShortcuts().toJson(),
@@ -156,38 +162,59 @@ class StudioSettingsBackups {
         );
         appliedPublic = true;
       }
-      if (changes.shortcuts != null) {
+      if (normalized.shortcuts != null) {
         if (!_equal.equals(
           readShortcuts().toJson(),
           expected.shortcuts?.toJson(),
         )) {
           throw StateError('Shortcuts changed while importing');
         }
-        await writeShortcuts(changes.shortcuts!);
+        attemptedShortcuts = true;
+        await writeShortcuts(normalized.shortcuts!);
+        committedShortcutsJson = readShortcuts().toJson();
+        if (!_equal.equals(
+          committedShortcutsJson,
+          normalized.shortcuts!.toJson(),
+        )) {
+          throw StateError('Persisted shortcuts differed from imported config');
+        }
       }
       if (reason == 'import') {
+        final after = StudioSettingsSnapshot(
+          normalized.preferences,
+          committedShortcutsJson == null
+              ? null
+              : ShortcutConfig.fromJson(
+                  Map<String, dynamic>.from(committedShortcutsJson),
+                ).withCurrentDefaults(),
+        );
         await preferences.storage.setSetting(_lastImport, {
           'backup': p.basename(saved.path),
           'at': DateTime.now().toUtc().toIso8601String(),
-          'after': jsonDecode(encode(changes)),
+          'after': jsonDecode(encode(after)),
         });
       }
     } catch (_) {
       if (appliedPublic) {
         final current = preferences.capture();
         final own = <String, Object?>{
-          for (final entry in changes.preferences.entries)
+          for (final entry in normalized.preferences.entries)
             if (_equal.equals(current[entry.key], entry.value))
               entry.key: expected.preferences[entry.key],
         };
         if (own.isNotEmpty) await prepared.apply(own, expected: current);
       }
-      if (changes.shortcuts != null &&
-          _equal.equals(
-            readShortcuts().toJson(),
-            changes.shortcuts!.toJson(),
-          )) {
-        await writeShortcuts(expected.shortcuts!);
+      final rollbackShortcuts = normalizedExpected.shortcuts;
+      if (attemptedShortcuts && rollbackShortcuts != null) {
+        final currentShortcutsJson = readShortcuts().toJson();
+        final canRollback = committedShortcutsJson == null
+            // writeShortcuts 自身抛错（可能半写入）：只要磁盘内容已偏离预期快照就必须回滚。
+            ? !_equal.equals(currentShortcutsJson, rollbackShortcuts.toJson())
+            // writeShortcuts 已返回：仅当未被外部并发改写时才回滚。
+            : _equal.equals(currentShortcutsJson, committedShortcutsJson);
+        if (canRollback) {
+          await writeShortcuts(rollbackShortcuts);
+        }
       }
       rethrow;
     }

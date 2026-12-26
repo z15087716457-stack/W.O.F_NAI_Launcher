@@ -13,6 +13,7 @@ import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/gallery/local_image_record.dart';
 import '../../providers/share_image_settings_provider.dart';
 import '../../utils/internal_drag_protocol.dart';
+import '../../utils/share_drag_temp_file_binder.dart';
 
 class DraggableMemoryImage extends ConsumerStatefulWidget {
   const DraggableMemoryImage({
@@ -119,7 +120,7 @@ class _DraggableMemoryImageState extends ConsumerState<DraggableMemoryImage> {
       onPointerCancel: (_) => setState(() => _isDragging = false),
       child: DragItemWidget(
         allowedOperations: () => [DropOperation.copy],
-        dragItemProvider: (_) => _createDragItem(),
+        dragItemProvider: _createDragItem,
         liftBuilder: (context, child) => _buildDragFeedback(context),
         dragBuilder: (context, child) => _buildDragFeedback(context),
         child: DraggableWidget(
@@ -165,7 +166,7 @@ class _DraggableMemoryImageState extends ConsumerState<DraggableMemoryImage> {
     );
   }
 
-  Future<DragItem> _createDragItem() async {
+  Future<DragItem> _createDragItem(DragItemRequest request) async {
     final stripMetadata = ref
         .read(shareImageSettingsProvider)
         .effectiveStripMetadataForCopyAndDrag;
@@ -216,11 +217,48 @@ class _DraggableMemoryImageState extends ConsumerState<DraggableMemoryImage> {
       stripMetadata: stripMetadata,
     );
     item.add(Formats.png(image.bytes));
-    final transferFile = await transferCache.prepareFile(
+    if (isShareDragSessionCancelled(request.session)) {
+      return item;
+    }
+    final prepared = await transferCache.prepareFileWithLease(
       stripMetadata: stripMetadata,
+      deleteOnRelease: false,
     );
-    item.add(Formats.fileUri(transferFile.uri));
+    final lease = prepared.lease;
+    if (lease != null) {
+      _bindAcquiredLeaseToDragSession(lease: lease, session: request.session);
+    }
+    item.add(Formats.fileUri(prepared.file.uri));
     return item;
+  }
+
+  static void _bindAcquiredLeaseToDragSession({
+    required ShareTempFileLease lease,
+    required DragSession session,
+  }) {
+    void finish(DropOperation op) {
+      lease.release(immediately: isShareDragOperationCancelled(op));
+    }
+
+    try {
+      final completed = session.dragCompleted;
+      final current = completed.value;
+      if (current != null) {
+        finish(current);
+        return;
+      }
+
+      late VoidCallback listener;
+      listener = () {
+        final op = completed.value;
+        if (op == null) return;
+        completed.removeListener(listener);
+        finish(op);
+      };
+      completed.addListener(listener);
+    } catch (_) {
+      lease.release(immediately: false);
+    }
   }
 
   ShareImageTransferCache _createTransferCache() {

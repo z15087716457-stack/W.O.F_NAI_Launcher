@@ -103,52 +103,9 @@ class GalleryStacks extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
-  bool Function(String id)? _isPanelPredicate;
-
-  /// 由时间线视图同步当前视口宽度与卡片尺寸下的“下侧大抽屉”判定。
-  void setPanelPredicate(bool Function(String id)? predicate) {
-    _isPanelPredicate = predicate;
-  }
-
-  /// 判断图组 [id] 当前是否以“下侧全宽抽屉”形式展开（否则为行内展开）。
-  bool isPanel(String id) {
-    final predicate = _isPanelPredicate;
-    if (predicate != null) return predicate(id);
-    return (book.sizes[id] ?? 0) > 6;
-  }
-
-  /// 仅当视口变窄导致多个已展开小图组转为下侧抽屉时，收敛为只保留最近打开的一个抽屉。
-  bool enforceSinglePanel({bool notify = true}) {
-    String? latestPanel;
-    var panelCount = 0;
-    for (final id in open) {
-      if (isPanel(id)) {
-        panelCount++;
-        latestPanel = id;
-      }
-    }
-    if (panelCount <= 1) return false;
-    open = {
-      for (final id in open)
-        if (!isPanel(id) || id == latestPanel) id,
-    };
-    if (notify) _publish();
-    return true;
-  }
-
   void toggle(String id) {
-    if (open.contains(id)) {
-      open = {...open}..remove(id);
-    } else if (isPanel(id)) {
-      // 下侧大抽屉互斥：同一时间只保留一组大抽屉，已打开的行内小图组保持不变。
-      open = {
-        for (final other in open)
-          if (!isPanel(other)) other,
-        id,
-      };
-    } else {
-      open = {...open, id};
-    }
+    // 所有图组统一纯向下展开且严格单开互斥：展开新组自动收起旧组。
+    open = open.contains(id) ? const {} : {id};
     _publish();
   }
 

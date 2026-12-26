@@ -11,6 +11,7 @@ extension GalleryDataSourceDimensions on GalleryDataSource {
 
     return _trackQuery('getImageDimensionsByPaths', () async {
       final result = <String, (int, int)>{};
+      final byKey = <String, (int, int)>{};
       try {
         for (final batch in chunk(filePaths, 900)) {
           await execute(
@@ -21,11 +22,53 @@ extension GalleryDataSourceDimensions on GalleryDataSource {
                   SELECT file_path, width, height FROM ${GalleryDataSource._imagesTable}
                   WHERE file_path IN ($placeholders) ${includeDeleted ? '' : 'AND +is_deleted = 0'}
                   ''', batch);
-              GalleryDataSourceDimensions._collectDimensions(rows, result);
+              GalleryDataSourceDimensions._collectDimensions(
+                rows,
+                result,
+                byKey: byKey,
+              );
             },
             timeout: const Duration(seconds: 30),
             maxRetries: 3,
           );
+        }
+        if (Platform.isWindows) {
+          final missingKeys = {
+            for (final path in filePaths)
+              if (!result.containsKey(path) &&
+                  !byKey.containsKey(galleryFilePathKey(path)))
+                galleryFilePathKey(path),
+          };
+          if (missingKeys.isNotEmpty) {
+            await execute(
+              'getImageDimensionsByPaths#winAlias',
+              (db) async {
+                final rows = await db.rawQuery('''
+                    SELECT file_path, width, height FROM ${GalleryDataSource._imagesTable}
+                    WHERE width > 0 AND height > 0 ${includeDeleted ? '' : 'AND is_deleted = 0'}
+                    ''');
+                for (final row in rows) {
+                  final path = row['file_path'] as String?;
+                  final width = (row['width'] as num?)?.toInt();
+                  final height = (row['height'] as num?)?.toInt();
+                  if (path == null || width == null || height == null) continue;
+                  if (width <= 0 || height <= 0) continue;
+                  final key = galleryFilePathKey(path);
+                  if (missingKeys.contains(key)) {
+                    byKey.putIfAbsent(key, () => (width, height));
+                  }
+                }
+              },
+              timeout: const Duration(seconds: 30),
+              maxRetries: 2,
+            );
+          }
+          for (final path in filePaths) {
+            if (!result.containsKey(path)) {
+              final matched = byKey[galleryFilePathKey(path)];
+              if (matched != null) result[path] = matched;
+            }
+          }
         }
       } catch (e, stack) {
         AppLogger.e(
@@ -70,8 +113,9 @@ extension GalleryDataSourceDimensions on GalleryDataSource {
 
   static void _collectDimensions(
     List<Map<String, Object?>> rows,
-    Map<String, (int, int)> result,
-  ) {
+    Map<String, (int, int)> result, {
+    Map<String, (int, int)>? byKey,
+  }) {
     for (final row in rows) {
       final path = row['file_path'] as String?;
       final width = (row['width'] as num?)?.toInt();
@@ -79,6 +123,7 @@ extension GalleryDataSourceDimensions on GalleryDataSource {
       if (path == null || width == null || height == null) continue;
       if (width <= 0 || height <= 0) continue;
       result[path] = (width, height);
+      if (byKey != null) byKey[galleryFilePathKey(path)] = (width, height);
     }
   }
 }

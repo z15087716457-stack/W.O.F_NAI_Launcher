@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/data/models/gallery/local_image_record.dart';
 import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
+import 'package:nai_launcher/data/services/gallery/unified_gallery_service.dart';
 import 'package:nai_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
 import 'package:nai_launcher/presentation/providers/local_gallery_focus_provider.dart';
 import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
@@ -21,6 +23,23 @@ class _Gallery extends LocalGalleryNotifier {
   Completer<void>? gate;
   List<LocalImageRecord>? response;
   int loads = 0;
+  final viewed = <String>[];
+
+  @override
+  Future<void> recordViewed(String path) async => viewed.add(path);
+
+  void show(List<LocalImageRecord> images) {
+    for (final image in images) {
+      records[image.path] = image;
+    }
+    state = state.copyWith(
+      totalCount: images.length,
+      timeline: GalleryTimeline([
+        for (final r in images)
+          GalleryTimelineEntry(path: r.path, modifiedAt: r.modifiedAt),
+      ], datasetId: state.timeline.datasetId + 1),
+    );
+  }
 
   @override
   LocalGalleryState build() => const LocalGalleryState();
@@ -85,7 +104,11 @@ void main() {
     dir.deleteSync(recursive: true);
   });
 
-  Future<void> open(WidgetTester t) async {
+  Future<void> open(
+    WidgetTester t, {
+    ValueChanged<String>? onOpen,
+    ValueChanged<int>? onReveal,
+  }) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(1200, 1100);
     addTearDown(t.view.resetPhysicalSize);
@@ -99,7 +122,8 @@ void main() {
               width: 340,
               child: GalleryInspectorPanel(
                 onAction: (_, _) async {},
-                onOpenViewer: (_) {},
+                onOpenViewer: onOpen ?? (_) {},
+                onReveal: onReveal,
                 onClose: () {},
                 onFavoriteMenu: (_, _) {},
               ),
@@ -114,6 +138,65 @@ void main() {
   void expectPrompt(WidgetTester t, String value) {
     expect(t.widget<PromptSection>(find.byType(PromptSection)).content, value);
   }
+
+  testWidgets('preview arrows follow live results without opening the viewer', (
+    t,
+  ) async {
+    final first = original.copyWith(path: '${dir.path}/first.png');
+    final last = original.copyWith(path: '${dir.path}/last.png');
+    final opened = <String>[];
+    final revealed = <int>[];
+    container.read(localGalleryNotifierProvider);
+    gallery.show([first, original, last]);
+    await open(t, onOpen: opened.add, onReveal: revealed.add);
+    final preview = find.byKey(const Key('gallery-inspector-preview'));
+    final prev = find.byKey(const Key('gallery-inspector-prev'));
+    final next = find.byKey(const Key('gallery-inspector-next'));
+    expect(prev, findsNothing);
+    expect(next, findsNothing);
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: t.getCenter(preview));
+    addTearDown(mouse.removePointer);
+    await t.pumpAndSettle();
+    expect(prev, findsOneWidget);
+    expect(next, findsOneWidget);
+    expect(gallery.loads, 1);
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(gallery.viewed, [last.path]);
+    expect(revealed, [2]);
+    await t.tap(next);
+    await t.pumpAndSettle();
+    expect(opened, isEmpty);
+    expect(gallery.viewed, [last.path]);
+    expect(container.read(localGalleryFocusNotifierProvider), last.path);
+    // Two clicks before paint use the updated focus, not the previous frame.
+    await t.tap(prev);
+    await t.tap(prev);
+    await t.pumpAndSettle();
+    expect(container.read(localGalleryFocusNotifierProvider), first.path);
+    expect(gallery.viewed, [last.path, original.path, first.path]);
+    expect(revealed, [2, 0]);
+    await t.tap(prev);
+    await t.pumpAndSettle();
+    expect(opened, isEmpty);
+    await t.tap(preview);
+    await t.pumpAndSettle();
+    expect(opened, [first.path]);
+
+    gallery.show([last, first]);
+    await t.pumpAndSettle();
+    await t.tap(prev);
+    await t.pumpAndSettle();
+    expect(gallery.viewed.last, last.path);
+    gallery.show([last]);
+    await t.pumpAndSettle();
+    expect(prev, findsNothing);
+    expect(next, findsNothing);
+    await t.tap(preview);
+    expect(opened, [first.path, last.path]);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets(
     'same-path metadata backfill updates seed and prompt without rereading',

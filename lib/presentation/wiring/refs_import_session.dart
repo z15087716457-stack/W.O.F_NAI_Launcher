@@ -10,9 +10,14 @@ import '../utils/dropped_file_reader.dart';
 import 'refs_mapping.dart';
 
 class RefsImportSession {
-  RefsImportSession(this.draft, this.sources);
+  RefsImportSession(
+    this.draft,
+    this.sources, {
+    this.preservedEncodings = const {},
+  });
   final RefsImportDraft draft;
   final Map<String, List<VibeReference>> sources;
+  final Map<String, List<Map<String, dynamic>?>> preservedEncodings;
   static var _nextRowId = 0;
 
   static Future<RefsImportSession> prepare(
@@ -24,21 +29,33 @@ class RefsImportSession {
   }) async {
     final rows = <RefsImportRow>[];
     final sources = <String, List<VibeReference>>{};
+    final preservedEncodings = <String, List<Map<String, dynamic>?>>{};
     final reserved = {for (final name in names) name.trim().toLowerCase()};
     for (var i = 0; i < files.length; i++) {
       if (isCurrent?.call() == false) break;
       final file = files[i];
-      final vibes = await VibeFileParser.parseFile(file.fileName, file.bytes);
+      final parsed = await VibeFileParser.parseFileDetailed(
+        file.fileName,
+        file.bytes,
+        preferredModel: model,
+      );
       if (isCurrent?.call() == false) break;
-      if (vibes.isEmpty) continue;
+      if (parsed.isEmpty) continue;
+      final vibes = [for (final item in parsed) item.vibe];
+      final encodings = [for (final item in parsed) item.encodings];
       final bundle =
           p.extension(file.fileName).toLowerCase() == '.naiv4vibebundle' ||
           vibes.length > 1;
       final name = p.basenameWithoutExtension(file.fileName);
-      final models = vibes.map((v) => v.encodingModel).toSet();
+      final shortModels = <String>{
+        for (final item in parsed)
+          for (final encodedModel in item.encodedModels)
+            refsShortModel(encodedModel),
+      }.toList()..sort();
       final thumb = vibes.first.thumbnail;
       final id = '${_nextRowId++}:${file.fileName}';
       sources[id] = vibes;
+      preservedEncodings[id] = encodings;
       rows.add(
         RefsImportRow(
           id: id,
@@ -54,14 +71,12 @@ class RefsImportSession {
           thumb: thumb == null
               ? null
               : ResizeImage(MemoryImage(thumb), width: 240),
-          encodedFor: models.length == 1 && models.single != null
-              ? refsShortModel(models.single!)
-              : null,
-          encodedForCurrent: vibes.every(
-            (v) =>
-                !v.hasVibeEncoding ||
-                v.encodingModel == null ||
-                v.encodingModel == model,
+          encodedFor: shortModels.isEmpty ? null : shortModels.join(' / '),
+          encodedForCurrent: parsed.every(
+            (item) =>
+                !item.vibe.hasVibeEncoding ||
+                item.encodedModels.isEmpty ||
+                item.hasEncodingForModel(model),
           ),
           duplicate: reserved.contains(name.trim().toLowerCase()),
           bundle: bundle
@@ -84,6 +99,7 @@ class RefsImportSession {
     return RefsImportSession(
       RefsImportDraft(rows: rows, categoryId: categoryId),
       sources,
+      preservedEncodings: preservedEncodings,
     );
   }
 
@@ -98,20 +114,54 @@ class RefsImportSession {
         : all;
   }
 
+  List<Map<String, dynamic>?>? encodingsFor(RefsImportRowPlan row) {
+    final all = preservedEncodings[row.id];
+    if (all == null) return null;
+    return row.bundle == RefsBundleImport.pick
+        ? [
+            for (final i in row.picked.toSet())
+              if (i >= 0 && i < all.length) all[i],
+          ]
+        : all;
+  }
+
   Future<RefsImportPlan> resolveSkippedRows(
     RefsImportPlan plan,
     VibeImportService importer,
   ) async {
     final rows = <RefsImportRowPlan>[];
+    final plannedNames = <String>{};
     for (final row in plan.rows) {
+      final source = draft.rows.where((source) => source.id == row.id).first;
+      final isSplitBundle =
+          source.kind == RefsImportKind.bundle &&
+          row.bundle != RefsBundleImport.whole;
       if (row.duplicate != RefsDuplicate.skip) {
+        if (!isSplitBundle) {
+          plannedNames.add(row.name.trim().toLowerCase());
+        } else {
+          final all = sources[row.id]!;
+          final indexes = row.bundle == RefsBundleImport.pick
+              ? row.picked.toSet()
+              : List.generate(all.length, (i) => i);
+          for (final index in indexes) {
+            if (index >= 0 && index < all.length) {
+              plannedNames.add(
+                '${row.name} - ${all[index].displayName}'.trim().toLowerCase(),
+              );
+            }
+          }
+        }
         rows.add(row);
         continue;
       }
-      final source = draft.rows.where((source) => source.id == row.id).first;
-      if (source.kind != RefsImportKind.bundle ||
-          row.bundle == RefsBundleImport.whole) {
-        if (!await importer.hasEntryNamed(row.name)) rows.add(row);
+      if (!isSplitBundle) {
+        final key = row.name.trim().toLowerCase();
+        if (!plannedNames.contains(key) &&
+            !await importer.hasEntryNamed(row.name)) {
+          plannedNames.add(key);
+          rows.add(row);
+        }
         continue;
       }
       final all = sources[row.id]!;
@@ -120,11 +170,12 @@ class RefsImportSession {
           : List.generate(all.length, (i) => i);
       final keep = <int>[];
       for (final index in indexes) {
-        if (index >= 0 &&
-            index < all.length &&
-            !await importer.hasEntryNamed(
-              '${row.name} - ${all[index].displayName}',
-            )) {
+        if (index < 0 || index >= all.length) continue;
+        final childName = '${row.name} - ${all[index].displayName}';
+        final key = childName.trim().toLowerCase();
+        if (!plannedNames.contains(key) &&
+            !await importer.hasEntryNamed(childName)) {
+          plannedNames.add(key);
           keep.add(index);
         }
       }
@@ -203,6 +254,7 @@ class RefsImportSession {
           RefsDuplicate.overwrite => ConflictResolution.replace,
           RefsDuplicate.skip => ConflictResolution.skip,
         },
+        preservedEncodings: encodingsFor(row),
       );
       success += result.successCount;
       failed += result.failCount;

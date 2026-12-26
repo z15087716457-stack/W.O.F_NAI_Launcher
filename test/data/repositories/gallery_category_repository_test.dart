@@ -1,13 +1,21 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:nai_launcher/core/constants/storage_keys.dart';
+import 'package:nai_launcher/core/database/connection_pool_holder.dart';
+import 'package:nai_launcher/core/database/datasources/gallery_data_source.dart';
+import 'package:nai_launcher/core/utils/app_logger.dart';
 import 'package:nai_launcher/core/utils/gallery_storage_layout.dart';
 import 'package:nai_launcher/data/models/gallery/gallery_category.dart';
 import 'package:nai_launcher/data/repositories/gallery_category_repository.dart';
+import 'package:nai_launcher/data/repositories/gallery_folder_repository.dart';
+import 'package:nai_launcher/data/services/gallery/gallery_delete_pool_store.dart';
 import 'package:nai_launcher/data/services/gallery/gallery_file_changes.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   late Directory hiveTempDir;
@@ -307,4 +315,250 @@ void main() {
     expect(await File(copyRes!).exists(), isTrue);
     expect(p.isWithin(extDir.path, copyRes), isTrue);
   });
+
+  group('delete pool migration protection', () {
+    const poolStore = GalleryDeletePoolStore();
+    late Directory dbTempDir;
+    late Directory newOutputDir;
+    late GalleryDataSource dataSource;
+
+    setUpAll(() async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      await AppLogger.initialize(isTestEnvironment: true);
+    });
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      dbTempDir = await Directory.systemTemp.createTemp(
+        'nai_launcher_gallery_cat_pool_db_',
+      );
+      newOutputDir = await Directory(
+        p.join(dbTempDir.path, 'new_output'),
+      ).create(recursive: true);
+      await GalleryFolderRepository.instance.ensureSourcesMigrated();
+      await ConnectionPoolHolder.initialize(
+        dbPath: p.join(dbTempDir.path, 'gallery.db'),
+        maxConnections: 2,
+      );
+      dataSource = GalleryDataSource();
+      await dataSource.initialize();
+    });
+
+    tearDown(() async {
+      await dataSource.dispose();
+      await ConnectionPoolHolder.dispose();
+      await _deleteDirWithRetry(dbTempDir);
+    });
+
+    test(
+      'recognizeMovedArchive keeps legacy null-stamp pool entry protected from cleanup',
+      () async {
+        final oldUncat = await Directory(
+          galleryUncategorizedPath(galleryRoot.path),
+        ).create(recursive: true);
+        final legacyFile = File(p.join(oldUncat.path, 'legacy_protected.png'));
+        await legacyFile.writeAsBytes(List<int>.filled(64, 7));
+        final stat = await legacyFile.stat();
+
+        final imageId = await dataSource.upsertImage(
+          filePath: legacyFile.path,
+          fileName: p.basename(legacyFile.path),
+          fileSize: stat.size,
+          width: 24,
+          height: 24,
+          createdAt: stat.modified,
+          modifiedAt: stat.modified,
+        );
+        await dataSource.batchMarkAsDeleted([legacyFile.path]);
+
+        final categories = GalleryCategoryRepository.forTesting();
+        await categories.saveCategories([
+          GalleryCategory.create(
+            name: galleryUncategorizedFolderName,
+            folderPath: galleryUncategorizedFolderName,
+          ),
+        ]);
+
+        // 旧版 v0 列表格式（无文件特征）在迁移前后都不得获得物理删除授权
+        SharedPreferences.setMockInitialValues({
+          StorageKeys.galleryDeletePool: jsonEncode([legacyFile.path]),
+        });
+        expect(await poolStore.cleanupPendingFiles(), 0);
+        expect(await legacyFile.exists(), isTrue);
+
+        final newUncat = await oldUncat.rename(
+          galleryUncategorizedPath(newOutputDir.path),
+        );
+        final movedFile = File(p.join(newUncat.path, 'legacy_protected.png'));
+        await Hive.box(
+          StorageKeys.settingsBox,
+        ).put(StorageKeys.imageSavePath, newOutputDir.path);
+
+        expect(await categories.recognizeMovedArchive(), isTrue);
+        final row = await dataSource.readImageForManagement(imageId);
+        expect(row?.filePath, movedFile.path);
+        expect(row?.isDeleted, isTrue);
+        expect(await poolStore.load(), [movedFile.path]);
+
+        expect(await poolStore.cleanupPendingFiles(), 0);
+        expect(await movedFile.exists(), isTrue);
+        expect(await poolStore.load(), [movedFile.path]);
+      },
+    );
+
+    test(
+      'recognizeMovedArchive preserves replaced file stamp while cleaning unreplaced pending file',
+      () async {
+        final oldUncat = await Directory(
+          galleryUncategorizedPath(galleryRoot.path),
+        ).create(recursive: true);
+        final replacedFile = File(p.join(oldUncat.path, 'replaced.png'));
+        final normalFile = File(p.join(oldUncat.path, 'normal.png'));
+        await replacedFile.writeAsBytes(List<int>.filled(96, 3));
+        await normalFile.writeAsBytes(List<int>.filled(48, 5));
+
+        final replacedStat = await replacedFile.stat();
+        final normalStat = await normalFile.stat();
+
+        for (final entry in [
+          (replacedFile, replacedStat),
+          (normalFile, normalStat),
+        ]) {
+          await dataSource.upsertImage(
+            filePath: entry.$1.path,
+            fileName: p.basename(entry.$1.path),
+            fileSize: entry.$2.size,
+            width: 32,
+            height: 32,
+            createdAt: entry.$2.modified,
+            modifiedAt: entry.$2.modified,
+          );
+        }
+        await dataSource.batchMarkAsDeleted([
+          replacedFile.path,
+          normalFile.path,
+        ]);
+
+        final categories = GalleryCategoryRepository.forTesting();
+        await categories.saveCategories([
+          GalleryCategory.create(
+            name: galleryUncategorizedFolderName,
+            folderPath: galleryUncategorizedFolderName,
+          ),
+        ]);
+
+        // replacedFile 池特征为旧值（模拟已被替换），normalFile 为当前文件真实特征
+        SharedPreferences.setMockInitialValues({
+          StorageKeys.galleryDeletePool: jsonEncode({
+            replacedFile.path: '12:1000',
+            normalFile.path:
+                '${normalStat.size}:${normalStat.modified.microsecondsSinceEpoch}',
+          }),
+        });
+
+        final newUncat = await oldUncat.rename(
+          galleryUncategorizedPath(newOutputDir.path),
+        );
+        final movedReplaced = File(p.join(newUncat.path, 'replaced.png'));
+        final movedNormal = File(p.join(newUncat.path, 'normal.png'));
+        await Hive.box(
+          StorageKeys.settingsBox,
+        ).put(StorageKeys.imageSavePath, newOutputDir.path);
+
+        expect(await categories.recognizeMovedArchive(), isTrue);
+        expect(await poolStore.cleanupPendingFiles(), 1);
+        expect(await movedNormal.exists(), isFalse);
+        expect(await movedReplaced.exists(), isTrue);
+        expect(await poolStore.load(), [movedReplaced.path]);
+      },
+    );
+
+    test(
+      'renameCategory preserves legacy null-stamp and replaced pending files',
+      () async {
+        final oldDir = await Directory(
+          p.join(galleryRoot.path, 'cat_before'),
+        ).create(recursive: true);
+        final legacyFile = File(p.join(oldDir.path, 'legacy.png'));
+        final replacedFile = File(p.join(oldDir.path, 'replaced.png'));
+        final normalFile = File(p.join(oldDir.path, 'normal.png'));
+        await legacyFile.writeAsBytes(List<int>.filled(32, 1));
+        await replacedFile.writeAsBytes(List<int>.filled(32, 2));
+        await normalFile.writeAsBytes(List<int>.filled(32, 3));
+
+        for (final file in [legacyFile, replacedFile, normalFile]) {
+          final stat = await file.stat();
+          await dataSource.upsertImage(
+            filePath: file.path,
+            fileName: p.basename(file.path),
+            fileSize: stat.size,
+            width: 16,
+            height: 16,
+            createdAt: stat.modified,
+            modifiedAt: stat.modified,
+          );
+        }
+        await dataSource.batchMarkAsDeleted([
+          legacyFile.path,
+          replacedFile.path,
+          normalFile.path,
+        ]);
+
+        SharedPreferences.setMockInitialValues({
+          StorageKeys.galleryDeletePool: jsonEncode([legacyFile.path]),
+        });
+        await poolStore.addAll([replacedFile.path, normalFile.path]);
+
+        // 替换 replacedFile 后重命名分类目录
+        await replacedFile.writeAsBytes(List<int>.filled(128, 9));
+        replacedFile.setLastModifiedSync(
+          DateTime.now().add(const Duration(seconds: 5)),
+        );
+
+        final category = GalleryCategory.create(
+          name: 'cat_before',
+          folderPath: 'cat_before',
+        );
+        final renamed = await repository.renameCategory(category, 'cat_after', [
+          category,
+        ]);
+        expect(renamed, isNotNull);
+
+        final movedLegacy = File(
+          p.join(galleryRoot.path, 'cat_after', 'legacy.png'),
+        );
+        final movedReplaced = File(
+          p.join(galleryRoot.path, 'cat_after', 'replaced.png'),
+        );
+        final movedNormal = File(
+          p.join(galleryRoot.path, 'cat_after', 'normal.png'),
+        );
+
+        expect(await poolStore.cleanupPendingFiles(), 1);
+        expect(await movedNormal.exists(), isFalse);
+        expect(await movedLegacy.exists(), isTrue);
+        expect(await movedReplaced.exists(), isTrue);
+        expect(await movedReplaced.length(), 128);
+        expect(
+          await poolStore.load(),
+          unorderedEquals([movedLegacy.path, movedReplaced.path]),
+        );
+      },
+    );
+  });
+}
+
+Future<void> _deleteDirWithRetry(Directory directory) async {
+  for (var attempt = 0; attempt < 10; attempt++) {
+    try {
+      if (await directory.exists()) {
+        await directory.delete(recursive: true);
+      }
+      return;
+    } on FileSystemException {
+      if (attempt == 9) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
 }

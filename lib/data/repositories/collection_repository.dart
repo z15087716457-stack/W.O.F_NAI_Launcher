@@ -200,6 +200,10 @@ class CollectionRepository {
     }
   }
 
+  /// 拖入收藏根或具体收藏集，所有成员必须仍在库内。
+  Future<int?> addFavoritePaths(Set<String> paths, {String? collectionId}) =>
+      _dataSource.addFavoritePaths(paths, collectionId: collectionId);
+
   /// 添加图片到集合（按路径解析为 image_id 链接；已存在跳过）
   Future<CollectionAddResult> addImagesToCollection(
     String collectionId,

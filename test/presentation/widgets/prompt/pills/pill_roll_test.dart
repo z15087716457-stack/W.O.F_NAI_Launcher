@@ -1230,7 +1230,7 @@ class _FakeCharacterPromptNotifier extends CharacterPromptNotifier {
   CharacterPromptConfig build() => _initial;
 
   @override
-  void updateCharacter(CharacterPrompt character) {
+  void updateCharacter(CharacterPrompt character, {bool syncPillLanes = true}) {
     state = state.updateCharacter(character);
   }
 

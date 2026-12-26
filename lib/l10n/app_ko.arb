@@ -1645,7 +1645,7 @@
   "set_importInstallation": "이전 설치 폴더에서 가져오기",
   "set_importInstallationHelp": "이 PC의 계정, 환경설정, 단축키, 자료 폴더를 복원합니다. 이전 설치 폴더 또는 user-data를 선택하세요.",
   "set_importInstallationInvalid": "다른 Studio 설치 폴더 또는 hive/settings.hive가 있는 user-data 폴더를 선택하세요.",
-  "set_importInstallationPreview": "계정 {accounts}개와 설정 {prefs}개를 찾았습니다. 기존 계정은 건너뛰고 아래 설정을 적용합니다. 자료는 계속 표시된 폴더에서 읽으므로 해당 폴더를 유지하세요.",
+  "set_importInstallationPreview": "계정 {accounts}개와 설정 {prefs}개를 찾았습니다. 기존 계정은 건너뛰고 아래 설정을 적용합니다. 자료는 계속 표시된 폴더에서 읽으므로 해당 폴더를 유지하세요. 가져오기를 취소해도 추가된 계정은 유지됩니다.",
   "@set_importInstallationPreview": {
     "placeholders": {
       "accounts": {
@@ -2721,7 +2721,7 @@
   },
   "localGallery_deleteForeverDescription": "파일이 디스크에서 즉시 삭제되며 복구할 수 없습니다.",
   "localGallery_trashEmpty": "휴지통이 비어 있습니다",
-  "localGallery_trashHint": "휴지통의 파일은 아직 디스크에 있으며 다음 실행 때 완전히 삭제됩니다. 복원한 파일은 즉시 갤러리로 돌아갑니다.",
+  "localGallery_trashHint": "다음 실행 시 현재 갤러리 폴더에서 삭제 대기 중인 이미지를 영구 삭제합니다. 보관할 이미지는 먼저 복원하세요.",
   "localGallery_trashRestore": "복원",
   "localGallery_trashRestoreAll": "모두 복원",
   "localGallery_trashRestoreFailed": "복원하지 못했습니다",
@@ -3182,6 +3182,9 @@
   "vibe_import_fileParseFailed": "파일을 분석하지 못했습니다",
   "vibe_import_fileSelectionFailed": "파일을 선택하지 못했습니다",
   "vibe_import_importFailed": "가져오지 못했습니다",
+  "gen_referenceCorrupt": "참조 이미지 저장 파일이 손상되어 원본 사본을 보관했습니다.",
+  "gen_referenceOverflow": "참조 이미지 수가 한도를 초과하여 현재 편집 내용을 우선하고 원본 전체를 백업했습니다.",
+  "gen_referenceStorageError": "참조 이미지를 읽거나 저장할 수 없습니다. 이 창을 열어 두고 저장 공간과 권한을 확인하세요.",
   "vibe_saveToLibrary_title": "라이브러리에 저장",
   "vibe_saveToLibrary_strength": "강도",
   "vibe_saveToLibrary_infoExtracted": "정보 추출량",
@@ -9386,6 +9389,10 @@
   "tools_hintMaskFill": "클릭하면 비슷한 색 영역을 마스크로 채웁니다",
   "tools_focusContext": "최소 컨텍스트",
   "tools_hintFocus": "다듬을 부분을 지정하면 모델이 그 영역과 주변만 보므로 작은 얼굴과 손이 더 선명해집니다",
+  "tools_focusTooSmall": "집중 영역을 넓히거나 해제하세요",
+  "tools_paintMaskFirst": "마스크를 그린 후 생성하세요",
+  "gen_archiveIncomplete": "일부 이미지가 누락되었거나 손상되었습니다. 정상 이미지는 유지하고 요청은 다시 보내지 않았습니다.",
+  "gen_archiveUnreadable": "이미지 압축 파일을 읽을 수 없습니다. 요청은 다시 보내지 않았습니다.",
   "tools_clearFocus": "집중 해제",
   "tools_edgeTop": "위",
   "tools_edgeBottom": "아래",
@@ -10468,6 +10475,85 @@
       "n": {}
     }
   },
+  "set_gnEstimatedDrops": "잔액 감소 추정치",
+  "set_gnEstimatedDropsDetail": "{count}회, 최대 감소량 {peak}",
+  "@set_gnEstimatedDropsDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "int"
+      }
+    }
+  },
+  "set_gnEstimatedDropsMergedDetail": "{count}회(병합 {merged}회), 최대 감소량 {peak}",
+  "@set_gnEstimatedDropsMergedDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "merged": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "int"
+      }
+    }
+  },
+  "set_gnAnlasEstimatedSub": "잔액 변동 약 {count}회",
+  "@set_gnAnlasEstimatedSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsPreview": "복원 가능 {count}개",
+  "@set_importRefsPreview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsLinked": "연결됨 {count}개",
+  "@set_importRefsLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsAlreadyLinked": "기존 {count}개",
+  "@set_importRefsAlreadyLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsMissing": "위치 재지정 필요 {count}개",
+  "@set_importRefsMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsSkipped": "건너뜀 {count}개",
+  "@set_importRefsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsDuplicate": "중복",
+  "set_importRefsUnmanaged": "관리 대상 외 파일",
+  "set_importRefsOutside": "지정 폴더 외부",
+  "set_importRefsBroken": "끊어진 링크",
+  "set_importRefsAbsent": "누락된 파일",
   "set_gnMaxSingle": "최대 단일 요청",
   "set_gnFreeTip": "무료 조건\nV5: 1장·28스텝·1MP 이하는 배터리를 쓰고 Anlas는 차감하지 않습니다. 배터리가 소진되면 Anlas로 과금됩니다.\nV4.5 이전: Opus 소형 이미지는 무료이며 배터리도 쓰지 않습니다.\n기준은 실제로 차감되는 Anlas만 봅니다.",
   "set_stDesc": "이미지 저장 위치, 갤러리가 읽는 폴더, 용량과 정리.",

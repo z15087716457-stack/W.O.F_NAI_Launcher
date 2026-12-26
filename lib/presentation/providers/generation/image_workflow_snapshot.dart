@@ -6,13 +6,19 @@ import 'image_workflow_controller.dart';
 /// Persistent generation configuration, excluding canvas-tool/job/UI ownership.
 Map<String, dynamic> encodeImageWorkflowConfiguration(
   ImageWorkflowState? workflow,
-  ImageParams image,
-) {
+  ImageParams image, {
+  bool? img2ImgEnabled,
+}) {
   final value = _reconcile(workflow, image);
   final enhance = value.enhance, upscale = value.upscale;
+  final resolvedImg2ImgEnabled =
+      img2ImgEnabled ??
+      (image.sourceImage != null ||
+          image.action != ImageGenerationAction.generate);
   return {
     'version': 1,
     'mode': value.mode.name,
+    'img2ImgEnabled': resolvedImg2ImgEnabled,
     'sourceWidth': value.sourceWidth,
     'sourceHeight': value.sourceHeight,
     'sourceImageWidth': value.sourceImageWidth,
@@ -159,6 +165,16 @@ ImageWorkflowState decodeImageWorkflowConfiguration(
     );
   }
   return value;
+}
+
+/// Restores the saved img2img toggle when present, or infers it clearly from
+/// legacy snapshots that predate explicit toggle persistence.
+bool decodeImageWorkflowImg2ImgEnabled(Object? json, ImageParams image) {
+  if (json is Map && json.containsKey('img2ImgEnabled')) {
+    return _boolean(json, 'img2ImgEnabled');
+  }
+  return image.sourceImage != null ||
+      image.action != ImageGenerationAction.generate;
 }
 
 ImageWorkflowState _reconcile(ImageWorkflowState? state, ImageParams image) {

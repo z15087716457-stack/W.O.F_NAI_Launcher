@@ -504,9 +504,15 @@ class VibeLibraryNotifier extends _$VibeLibraryNotifier {
   // ============================================================
 
   /// 保存条目（新增或更新）
-  Future<VibeLibraryEntry?> saveEntry(VibeLibraryEntry entry) async {
+  Future<VibeLibraryEntry?> saveEntry(
+    VibeLibraryEntry entry, {
+    Map<String, dynamic>? preservedEncodings,
+  }) async {
     try {
-      final saved = await _storage.saveEntry(entry);
+      final saved = await _storage.saveEntry(
+        entry,
+        preservedEncodings: preservedEncodings,
+      );
       final entries = [...state.entries];
       final index = entries.indexWhere((e) => e.id == entry.id);
       final displayEntry = saved.toDisplayEntry();
@@ -616,6 +622,7 @@ class VibeLibraryNotifier extends _$VibeLibraryNotifier {
     required String name,
     String? categoryId,
     List<String>? tags,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) async {
     try {
       final saved = await _storage.saveBundleEntry(
@@ -623,6 +630,7 @@ class VibeLibraryNotifier extends _$VibeLibraryNotifier {
         name: name,
         categoryId: categoryId,
         tags: tags,
+        preservedEncodings: preservedEncodings,
       );
       final entries = [...state.entries, saved.toDisplayEntry()];
       state = state.copyWith(entries: entries);

@@ -56,7 +56,7 @@ class _EditHsvPanelState extends State<EditHsvPanel> {
 
   Future<void> _read() async {
     final layer = widget.state.layerManager.activeLayer;
-    if (layer == null || layer.locked) {
+    if (layer == null || widget.state.isLayerLocked(layer)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => widget.onClose());
       return;
     }
@@ -99,7 +99,9 @@ class _EditHsvPanelState extends State<EditHsvPanel> {
     int width,
     int height,
   ) async {
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    final buffer = await ui.ImmutableBuffer.fromUint8List(
+      premultiplyRgbaBytes(bytes),
+    );
     final descriptor = ui.ImageDescriptor.raw(
       buffer,
       width: width,

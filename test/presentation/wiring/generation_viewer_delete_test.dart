@@ -136,6 +136,35 @@ void main() {
   ImageViewerPage viewer(WidgetTester t) =>
       t.widget<ImageViewerPage>(find.byType(ImageViewerPage));
 
+  testWidgets(
+    'external history removal drops stale actions and closes the empty viewer',
+    (t) async {
+      await open(t, selected: 'middle');
+      final stale = viewer(t).actions;
+      generation.publish(
+        ImageGenerationState(history: [images.first, images.last]),
+      );
+      await settle(t);
+      expect(viewer(t).data.currentKey, 'last');
+      expect(viewer(t).data.items.map((item) => item.key), ['first', 'last']);
+      stale.onDelete('middle');
+      generation.publish(const ImageGenerationState());
+      // Window restoration is serialized by the platform outside the widget
+      // clock. Pump both queues until it has actually popped the viewer route.
+      for (
+        var i = 0;
+        i < 30 && find.byType(GenerationViewerWiring).evaluate().isNotEmpty;
+        i++
+      ) {
+        await settle(t);
+      }
+      expect(find.byType(GenerationViewerWiring), findsNothing);
+      expect(find.byType(ImageViewerPage), findsNothing);
+      expect(find.text('viewer-home'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
   for (final selected in ['first', 'middle', 'last']) {
     testWidgets('deleting selected $selected selects a surviving neighbor', (
       t,

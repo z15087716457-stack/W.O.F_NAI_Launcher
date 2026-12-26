@@ -7,7 +7,7 @@ part of 'reference_panel_notifier.dart';
 // **************************************************************************
 
 String _$referencePanelNotifierHash() =>
-    r'7ee0d67976b34e8d3333bf508b965397ff27b105';
+    r'be8e1270ea24b677df69b2ffda54d2d43465a8fa';
 
 /// 引用面板 UI 状态
 ///

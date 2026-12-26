@@ -9,7 +9,6 @@ import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/constants/api_constants.dart';
-import '../../../core/constants/model_spec.dart';
 import '../../../core/models/image_generation_artifact.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/error_mappers/api_error_mapper.dart';
@@ -20,6 +19,7 @@ import '../../../core/network/request_builders/nai_image_request_builder.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/inpaint_mask_utils.dart';
 import '../../../core/utils/isolate_pool.dart';
+import '../../../core/utils/localization_extension.dart';
 import '../../../core/utils/nai_api_utils.dart';
 import '../../../core/utils/zip_utils.dart';
 import '../../models/image/image_params.dart';
@@ -187,25 +187,17 @@ class NAIImageGenerationApiService {
   /// - V3: 需要映射到 ddim_v3
   /// - V4+: 不原生支持 DDIM，回退到 Euler Ancestral
   String _mapSamplerForModel(String sampler, String model) {
-    if (sampler == Samplers.ddim || sampler == Samplers.ddimV3) {
-      // V3 模型需要使用 ddim_v3
-      if (model.contains('diffusion-3')) {
-        AppLogger.i('Mapping DDIM to DDIM v3 for model: $model', 'ImgGen');
-        return Samplers.ddimV3;
-      }
-
-      // V4 及以后版本不原生支持 DDIM
-      if (ModelSpecs.of(model).isV4OrLater || model == 'N/A') {
-        AppLogger.w(
-          'Model $model does not support DDIM sampler, '
-              'falling back to Euler Ancestral',
-          'ImgGen',
-        );
-        return Samplers.kEulerAncestral;
-      }
+    final mapped = NAIImageRequestBuilder.resolveSamplerForModel(
+      sampler,
+      model,
+    );
+    if (mapped != sampler) {
+      AppLogger.i(
+        'Mapped sampler $sampler -> $mapped for model: $model',
+        'ImgGen',
+      );
     }
-
-    return sampler;
+    return mapped;
   }
 
   // ==================== 图像生成 API ====================
@@ -523,11 +515,15 @@ class NAIImageGenerationApiService {
         return;
       }
 
+      final effectiveSampler = _mapSamplerForModel(
+        effectiveParams.sampler,
+        effectiveParams.model,
+      );
       final buildStopwatch = Stopwatch()..start();
       final requestBuildResult = await NAIImageRequestBuilder(
         params: effectiveParams,
         encodeVibe: _enhancementService.encodeVibe,
-      ).build(sampler: effectiveParams.sampler, isStream: true);
+      ).build(sampler: effectiveSampler, isStream: true);
       buildStopwatch.stop();
       if (_enablePipelineTracing) {
         AppLogger.i(
@@ -678,10 +674,12 @@ class NAIImageGenerationApiService {
       bool firstPreviewLogged = false;
       final firstPreviewStopwatch = Stopwatch()..start();
       final serverLatencyStopwatch = Stopwatch(); // 测量从请求到第一数据的延迟
-      final buffer = <int>[];
+      final buffer = _StreamByteBuffer();
+      bool isZipFallback = false;
       int messageCount = 0;
       final latestPreviews = <int, Uint8List>{};
       final completedSamples = <int>{};
+      var invalidSample = false;
       final expectedSamples = effectiveParams.nSamples <= 0
           ? 1
           : effectiveParams.nSamples;
@@ -689,6 +687,7 @@ class NAIImageGenerationApiService {
 
       await for (final chunk in responseStream) {
         if (cancelToken.isCancelled) {
+          buffer.clear();
           yield ImageStreamChunk.error('Cancelled');
           return;
         }
@@ -704,26 +703,26 @@ class NAIImageGenerationApiService {
           }
         }
 
-        buffer.addAll(chunk);
+        buffer.add(chunk);
+
+        // 若响应首部为 ZIP 文件头 ("PK")，直接缓冲原始字节块，待流结束后逐条解包。
+        if (!isZipFallback &&
+            messageCount == 0 &&
+            buffer.startsWithZipHeader()) {
+          isZipFallback = true;
+          continue;
+        }
+        if (isZipFallback) {
+          continue;
+        }
 
         // 尝试解析完整的消息（带长度前缀）
-        while (buffer.length >= 4) {
-          // 读取 4 字节长度前缀 (big-endian)
-          final msgLength =
-              (buffer[0] << 24) |
-              (buffer[1] << 16) |
-              (buffer[2] << 8) |
-              buffer[3];
-
-          // 检查是否收到完整消息
-          if (buffer.length < 4 + msgLength) {
+        while (true) {
+          final msgBytes = buffer.takeFramedMessage();
+          if (msgBytes == null) {
             // 数据不完整，等待更多数据
             break;
           }
-
-          // 提取 MessagePack 数据
-          final msgBytes = Uint8List.fromList(buffer.sublist(4, 4 + msgLength));
-          buffer.removeRange(0, 4 + msgLength);
 
           try {
             final decoded = msgpack.deserialize(msgBytes);
@@ -739,7 +738,12 @@ class NAIImageGenerationApiService {
               // NovelAI 流式消息格式:
               // {event_type, samp_ix, step_ix, gen_id, sigma, image}
               final eventType = msg['event_type']?.toString();
-              final sampleIndex = _optionalInt(msg['samp_ix']) ?? 0;
+              final sample = msg['samp_ix'];
+              final sampleIndex = sample is int
+                  ? sample
+                  : sample == null
+                  ? 0
+                  : int.tryParse(sample.toString()) ?? -1;
               final stepIx = _optionalInt(msg['step_ix']);
               final imageData = msg['image'];
 
@@ -758,6 +762,15 @@ class NAIImageGenerationApiService {
                 return;
               }
 
+              // A bogus slot must never count towards completeness or replace
+              // an earlier valid final. Still drain the stream for valid peers.
+              if (sampleIndex < 0 ||
+                  sampleIndex >= expectedSamples ||
+                  (eventType == 'final' &&
+                      completedSamples.contains(sampleIndex))) {
+                invalidSample = true;
+                continue;
+              }
               // 提取图像数据
               Uint8List? imageBytes;
               if (imageData is Uint8List) {
@@ -874,36 +887,133 @@ class NAIImageGenerationApiService {
         'Stream',
       );
 
+      if (cancelToken.isCancelled) {
+        buffer.clear();
+        yield ImageStreamChunk.error('Cancelled');
+        return;
+      }
+
       // 流结束但没有收到完成消息，尝试从 buffer 解析最终结果
       if (buffer.isNotEmpty) {
+        final bytes = buffer.takeRemainingBytes();
         try {
-          final bytes = Uint8List.fromList(buffer);
-
           // 检查是否为 ZIP 格式（非流式回退）
-          if (bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B) {
-            // ZIP 文件头 "PK"
-            AppLogger.d('Stream fallback: parsing as ZIP', 'Stream');
-            final compositeStopwatch = Stopwatch()..start();
-            final images = ZipUtils.extractAllImages(bytes);
-            if (images.isNotEmpty) {
-              final compositedImage = await _compositeInpaintImage(
-                images.first,
-                params,
-                requestBuildResult,
-              );
-              compositeStopwatch.stop();
-              if (_enablePipelineTracing) {
-                AppLogger.i(
-                  '[Pipeline:$stageName] ZIP fallback composite: ${compositeStopwatch.elapsedMilliseconds}ms TOTAL:${pipelineStopwatch.elapsedMilliseconds}ms',
-                  'PipelineTrace',
+          final looksLikeZip =
+              isZipFallback ||
+              (messageCount == 0 &&
+                  bytes.length >= 2 &&
+                  bytes[0] == 0x50 &&
+                  bytes[1] == 0x4B);
+          if (looksLikeZip) {
+            AppLogger.d(
+              'Stream fallback: parsing as ZIP (${bytes.length} bytes)',
+              'Stream',
+            );
+            final batch = ZipUtils.openImageBatch(bytes);
+            var deliveredCount = 0;
+            var corruptedCount = 0;
+            String? firstEntryError;
+            try {
+              if (batch.archiveError != null) {
+                AppLogger.e(
+                  'Stream ZIP fallback failed to decode archive: ${batch.archiveError}',
+                  'Stream',
+                );
+                yield ImageStreamChunk.failed(
+                  GenerationArchiveFailure(currentL10n.gen_archiveUnreadable),
+                );
+                return;
+              }
+
+              final totalEntries = batch.totalImageEntries;
+              for (var i = 0; i < totalEntries; i++) {
+                if (cancelToken.isCancelled) {
+                  yield ImageStreamChunk.error('Cancelled');
+                  return;
+                }
+
+                final entry = batch.readEntry(i);
+                if (!entry.isValid) {
+                  corruptedCount++;
+                  firstEntryError ??= '${entry.name}: ${entry.error}';
+                  AppLogger.w(
+                    'Stream ZIP fallback skipped corrupt entry ${entry.name} (slot ${entry.slotIndex}): ${entry.error}',
+                    'Stream',
+                  );
+                  continue;
+                }
+
+                final compositeStopwatch = Stopwatch()..start();
+                late final ImageGenerationArtifact compositedImage;
+                try {
+                  compositedImage = await _compositeInpaintImage(
+                    entry.data!,
+                    params,
+                    requestBuildResult,
+                  );
+                } catch (e) {
+                  if (cancelToken.isCancelled) {
+                    yield ImageStreamChunk.error('Cancelled');
+                    return;
+                  }
+                  corruptedCount++;
+                  firstEntryError ??= '${entry.name}: $e';
+                  AppLogger.w(
+                    'Stream ZIP fallback failed to composite entry ${entry.name} (slot ${entry.slotIndex}): $e',
+                    'Stream',
+                  );
+                  continue;
+                }
+                compositeStopwatch.stop();
+
+                if (cancelToken.isCancelled) {
+                  yield ImageStreamChunk.error('Cancelled');
+                  return;
+                }
+
+                completedSamples.add(entry.slotIndex);
+                deliveredCount++;
+                if (_enablePipelineTracing) {
+                  AppLogger.i(
+                    '[Pipeline:$stageName] ZIP fallback composite: ${compositeStopwatch.elapsedMilliseconds}ms (sample ${entry.slotIndex}, $deliveredCount/$expectedSamples) TOTAL:${pipelineStopwatch.elapsedMilliseconds}ms',
+                    'PipelineTrace',
+                  );
+                }
+                yield ImageStreamChunk.complete(
+                  compositedImage.displayImageBytes,
+                  sampleIndex: entry.slotIndex,
+                  vibeEncodings: requestBuildResult.vibeEncodingMap,
                 );
               }
-              yield ImageStreamChunk.complete(
-                compositedImage.displayImageBytes,
-                vibeEncodings: requestBuildResult.vibeEncodingMap,
-              );
-              return;
+            } finally {
+              batch.close();
             }
+
+            if (deliveredCount > expectedSamples) {
+              AppLogger.w(
+                'Stream ZIP fallback returned more images than expected '
+                    '($deliveredCount/$expectedSamples)',
+                'Stream',
+              );
+            }
+
+            if (corruptedCount > 0 ||
+                deliveredCount == 0 ||
+                deliveredCount < expectedSamples) {
+              final detail = corruptedCount > 0
+                  ? 'ZIP response contained $corruptedCount corrupted image '
+                        'entry(ies) ($deliveredCount/$expectedSamples valid)'
+                        '${firstEntryError == null ? '' : ': $firstEntryError'}'
+                  : 'ZIP response returned $deliveredCount/$expectedSamples '
+                        'image(s)';
+              AppLogger.w('Stream ZIP fallback incomplete: $detail', 'Stream');
+              yield ImageStreamChunk.failed(
+                GenerationArchiveFailure(
+                  '$deliveredCount/$expectedSamples · ${currentL10n.gen_archiveIncomplete}',
+                ),
+              );
+            }
+            return;
           }
 
           // 尝试作为带长度前缀的 MessagePack 解析
@@ -957,6 +1067,10 @@ class NAIImageGenerationApiService {
           AppLogger.e('Failed to parse final stream data: $e', 'Stream');
           yield ImageStreamChunk.error('Failed to parse response');
         }
+      } else if (invalidSample) {
+        yield ImageStreamChunk.failed(
+          GenerationArchiveFailure(currentL10n.gen_archiveIncomplete),
+        );
       } else if (completedSamples.length < expectedSamples) {
         AppLogger.w(
           'Stream ended without final image for all samples '
@@ -1098,6 +1212,107 @@ class NAIImageGenerationApiService {
     if (value is int) return value;
     if (value is num) return value.toInt();
     return null;
+  }
+}
+
+/// A received archive or stream has damaged image slots. Replaying could bill
+/// twice, even when none of its image entries were usable.
+class GenerationArchiveFailure extends GenerationFailure {
+  const GenerationArchiveFailure(super.message);
+}
+
+/// 流式响应紧凑字节缓冲区，避免 `List<int>` 的 8 倍内存开销与频繁头部搬移。
+class _StreamByteBuffer {
+  static final Uint8List _emptyBytes = Uint8List(0);
+
+  final BytesBuilder _pending = BytesBuilder(copy: false);
+  Uint8List _head = _emptyBytes;
+  int _offset = 0;
+
+  int get length => (_head.length - _offset) + _pending.length;
+
+  bool get isNotEmpty => length > 0;
+
+  void add(List<int> chunk) {
+    if (chunk.isEmpty) return;
+    _pending.add(chunk is Uint8List ? chunk : Uint8List.fromList(chunk));
+  }
+
+  void _materializeIfNeeded(int count) {
+    final availableInHead = _head.length - _offset;
+    if (availableInHead >= count || _pending.isEmpty) return;
+    final pendingBytes = _pending.takeBytes();
+    if (availableInHead == 0) {
+      _head = pendingBytes;
+      _offset = 0;
+      return;
+    }
+    final merged = Uint8List(availableInHead + pendingBytes.length);
+    merged.setRange(0, availableInHead, _head, _offset);
+    merged.setRange(availableInHead, merged.length, pendingBytes);
+    _head = merged;
+    _offset = 0;
+  }
+
+  bool startsWithZipHeader() {
+    if (length < 2) return false;
+    _materializeIfNeeded(2);
+    return _head[_offset] == 0x50 && _head[_offset + 1] == 0x4B;
+  }
+
+  Uint8List? takeFramedMessage() {
+    if (length < 4) return null;
+    _materializeIfNeeded(4);
+    final msgLength = ByteData.sublistView(
+      _head,
+      _offset,
+      _offset + 4,
+    ).getUint32(0);
+    if (length < 4 + msgLength) return null;
+    _materializeIfNeeded(4 + msgLength);
+    final payload = Uint8List.sublistView(
+      _head,
+      _offset + 4,
+      _offset + 4 + msgLength,
+    );
+    _offset += 4 + msgLength;
+    if (_offset >= _head.length) {
+      _head = _emptyBytes;
+      _offset = 0;
+    }
+    return payload;
+  }
+
+  Uint8List takeRemainingBytes() {
+    if (_pending.isNotEmpty) {
+      final pendingBytes = _pending.takeBytes();
+      final availableInHead = _head.length - _offset;
+      if (availableInHead == 0) {
+        _head = _emptyBytes;
+        _offset = 0;
+        return pendingBytes;
+      }
+      final merged = Uint8List(availableInHead + pendingBytes.length);
+      merged.setRange(0, availableInHead, _head, _offset);
+      merged.setRange(availableInHead, merged.length, pendingBytes);
+      _head = _emptyBytes;
+      _offset = 0;
+      return merged;
+    }
+    final availableInHead = _head.length - _offset;
+    if (availableInHead == 0) return _emptyBytes;
+    final result = _offset == 0
+        ? _head
+        : Uint8List.fromList(Uint8List.sublistView(_head, _offset));
+    _head = _emptyBytes;
+    _offset = 0;
+    return result;
+  }
+
+  void clear() {
+    _pending.clear();
+    _head = _emptyBytes;
+    _offset = 0;
   }
 }
 

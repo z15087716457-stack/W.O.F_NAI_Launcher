@@ -184,8 +184,10 @@ class GalleryItem {
     final preview = previewFileUrl ?? sampleUrl ?? fileUrl ?? '';
     final display =
         sampleUrl ?? largeFileUrl ?? fileUrl ?? previewFileUrl ?? '';
-    final download =
-        fileUrl ?? largeFileUrl ?? sampleUrl ?? previewFileUrl ?? '';
+    // 视频缺少真实文件地址时不得回退到缩略图作为下载地址。
+    final download = isVideo
+        ? (fileUrl ?? largeFileUrl ?? sampleUrl ?? '')
+        : (fileUrl ?? largeFileUrl ?? sampleUrl ?? previewFileUrl ?? '');
     return GalleryMedia(
       id: '$id:0',
       previewUrl: preview,
@@ -209,7 +211,10 @@ class GalleryItem {
     return extension == 'webm' || extension == 'mp4';
   }
 
-  bool get isAnimated => fileExt?.toLowerCase() == 'gif';
+  bool get isAnimated {
+    final extension = fileExt?.toLowerCase();
+    return extension == 'gif' || extension == 'zip';
+  }
 
   bool get hasValidPreview => previewUrl.isNotEmpty;
   bool get hasFile => downloadUrl.isNotEmpty;
@@ -218,6 +223,7 @@ class GalleryItem {
     final extension = fileExt?.toLowerCase();
     if (extension == 'webm' || extension == 'mp4') return 'Video';
     if (extension == 'gif') return 'GIF';
+    if (extension == 'zip') return 'Ugoira';
     return null;
   }
 

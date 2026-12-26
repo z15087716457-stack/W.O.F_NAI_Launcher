@@ -11,10 +11,12 @@ import '../../../core/constants/api_constants.dart';
 import '../../../core/utils/localization_extension.dart';
 import '../../../data/models/gallery/local_image_record.dart';
 import '../../../data/models/gallery/nai_image_metadata.dart';
+import '../../providers/gallery_stacks_provider.dart';
 import '../../providers/krita/krita_bridge_notifier.dart';
 import '../../providers/local_gallery_focus_provider.dart';
 import '../../providers/local_gallery_provider.dart';
 import '../../themes/studio_typography.dart';
+import '../../ui/kit/ui_controls.dart';
 import '../../utils/local_gallery_metadata_resolver.dart';
 import '../common/app_toast.dart';
 import '../common/studio_icons.dart';
@@ -104,6 +106,31 @@ class _GalleryInspectorPanelState extends ConsumerState<GalleryInspectorPanel> {
         _loading = false;
       });
     }());
+  }
+
+  void _selectImage(String path) {
+    final timeline = ref.read(localGalleryNotifierProvider).timeline;
+    if (timeline.indexOfPath(path) < 0) return;
+    ref.read(localGalleryFocusNotifierProvider.notifier).focus(path);
+    unawaited(
+      ref.read(localGalleryNotifierProvider.notifier).recordViewed(path),
+    );
+    final stacks = ref.read(galleryStacksProvider);
+    final group = stackFor(ref, path);
+    if (group != null && stacks.enabled && !stacks.open.contains(group.id)) {
+      stacks.toggle(group.id);
+    }
+    // Expansion changes the grid layout. Only reveal the most recent click.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ref.read(localGalleryFocusNotifierProvider) != path) {
+        return;
+      }
+      final index = ref
+          .read(localGalleryNotifierProvider)
+          .timeline
+          .indexOfPath(path);
+      if (index >= 0) widget.onReveal?.call(index);
+    });
   }
 
   Future<void> _copy(String text, String message) async {
@@ -303,8 +330,9 @@ class _GalleryInspectorPanelState extends ConsumerState<GalleryInspectorPanel> {
               // 矮窗口压缩预览，给参数与提示词留出空间
               height: (constraints.maxHeight * 0.4).clamp(150.0, 250.0),
               onOpen: () => widget.onOpenViewer(record.path),
+              onSelect: _selectImage,
             ),
-            StackInspector(path: record.path, onReveal: widget.onReveal),
+            StackInspector(path: record.path, onSelect: _selectImage),
             const SizedBox(height: 12),
             SelectableText(
               p.basename(record.path),
@@ -614,53 +642,168 @@ class _HeaderButton extends StatelessWidget {
   }
 }
 
-class _Preview extends StatelessWidget {
+// Follow the filtered strip in stack mode and the current result order in
+// flat mode. The timeline's path index avoids walking the gallery on hover.
+final _previewNeighbors =
+    Provider.autoDispose<({String? previous, String? next})>((ref) {
+      const empty = (previous: null, next: null);
+      final path = ref.watch(localGalleryFocusNotifierProvider);
+      if (path == null) return empty;
+      final timeline = ref.watch(
+        localGalleryNotifierProvider.select((s) => s.timeline),
+      );
+      final source = timeline.indexOfPath(path);
+      if (source < 0) return empty;
+      final id = ref.watch(
+        galleryStacksProvider.select(
+          (s) => s.enabled ? s.book.idFor(path) : null,
+        ),
+      );
+      final group = id == null
+          ? null
+          : ref.watch(galleryVisibleStacksProvider)[id];
+      final entries = group?.members ?? timeline.entries;
+      final index =
+          group?.paths.indexOf(timeline.entries[source].path) ?? source;
+      if (index < 0) return empty;
+      return (
+        previous: index > 0 ? entries[index - 1].path : null,
+        next: index + 1 < entries.length ? entries[index + 1].path : null,
+      );
+    });
+
+class _Preview extends ConsumerStatefulWidget {
   const _Preview({
     required this.path,
     required this.height,
     required this.onOpen,
+    required this.onSelect,
   });
 
   final String path;
   final double height;
   final VoidCallback onOpen;
+  final ValueChanged<String> onSelect;
+
+  @override
+  ConsumerState<_Preview> createState() => _PreviewState();
+}
+
+class _PreviewState extends ConsumerState<_Preview> {
+  bool _hovered = false;
+
+  void _step(bool previous) {
+    // A second click can arrive before the first one has repainted.
+    final neighbors = ref.read(_previewNeighbors);
+    final path = previous ? neighbors.previous : neighbors.next;
+    if (path != null) widget.onSelect(path);
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        return MouseRegion(
-          cursor: SystemMouseCursors.zoomIn,
-          child: GestureDetector(
-            key: const Key('gallery-inspector-preview'),
-            onTap: onOpen,
-            child: Container(
-              height: height,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Image(
-                image: ResizeImage(
-                  FileImage(File(path)),
-                  width: (width * dpr * 1.25).round(),
-                  policy: ResizeImagePolicy.fit,
-                ),
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => Icon(
-                  Icons.broken_image_outlined,
-                  color: colors.onSurfaceVariant,
+    final neighbors = _hovered ? ref.watch(_previewNeighbors) : null;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Container(
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            MouseRegion(
+              cursor: SystemMouseCursors.zoomIn,
+              child: GestureDetector(
+                key: const Key('gallery-inspector-preview'),
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onOpen,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => Image(
+                    image: ResizeImage(
+                      FileImage(File(widget.path)),
+                      width: (constraints.maxWidth * dpr * 1.25).round(),
+                      policy: ResizeImagePolicy.fit,
+                    ),
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.broken_image_outlined,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
             ),
+            if (neighbors != null &&
+                (neighbors.previous != null || neighbors.next != null))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _PreviewArrow(
+                      previous: true,
+                      onTap: neighbors.previous == null
+                          ? null
+                          : () => _step(true),
+                    ),
+                    _PreviewArrow(
+                      previous: false,
+                      onTap: neighbors.next == null ? null : () => _step(false),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PreviewArrow extends StatelessWidget {
+  const _PreviewArrow({required this.previous, required this.onTap});
+
+  final bool previous;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final enabled = onTap != null;
+    return Semantics(
+      label: previous ? l.imageViewer_previous : l.imageViewer_next,
+      button: true,
+      enabled: enabled,
+      child: UiPressable(
+        key: Key(
+          previous ? 'gallery-inspector-prev' : 'gallery-inspector-next',
+        ),
+        onTap: onTap,
+        builder: (context, hover) => SizedBox.square(
+          dimension: 38,
+          child: RotatedBox(
+            quarterTurns: previous ? 2 : 0,
+            child: Icon(
+              StudioIcons.galleryChevronRight,
+              size: hover ? 22 : 20,
+              color: enabled ? Colors.white : Colors.white38,
+              shadows: [
+                Shadow(
+                  color: enabled ? Colors.black87 : Colors.black38,
+                  blurRadius: 3,
+                ),
+              ],
+            ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

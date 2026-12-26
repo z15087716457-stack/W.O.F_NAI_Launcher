@@ -14,6 +14,13 @@ class LayerManager extends ChangeNotifier {
   /// 图层列表（从底到顶排列）
   final List<Layer> _layers = [];
   List<Layer> get layers => List.unmodifiable(_layers);
+  bool _isDisposed = false;
+
+  /// Visible non-mask image/3D layers in bottom-to-top compositing order.
+  /// Shared by preview painting and export/upload compositing.
+  List<Layer> compositingImageLayers() => _layers
+      .where((layer) => layer.visible && !layer.inpaintMask)
+      .toList(growable: false);
 
   /// 当前活动图层ID
   String? _activeLayerId;
@@ -148,7 +155,9 @@ class LayerManager extends ChangeNotifier {
     Uint8List imageBytes, {
     String? name,
     int? index,
+    bool Function()? isAlive,
   }) async {
+    if (_isDisposed || (isAlive != null && !isAlive())) return null;
     final layerName = name ?? 'Imported Image ${_layers.length + 1}';
     final layer = Layer(name: layerName);
 
@@ -159,6 +168,11 @@ class LayerManager extends ChangeNotifier {
       // 解码失败，清理资源
       layer.dispose();
       AppLogger.w('Failed to add layer from image: $e', 'ImageEditor');
+      return null;
+    }
+
+    if (_isDisposed || (isAlive != null && !isAlive())) {
+      layer.dispose();
       return null;
     }
 
@@ -174,11 +188,21 @@ class LayerManager extends ChangeNotifier {
     return layer;
   }
 
-  Future<bool> replaceLayerImage(String layerId, Uint8List imageBytes) async {
+  Future<bool> replaceLayerImage(
+    String layerId,
+    Uint8List imageBytes, {
+    bool Function()? isAlive,
+  }) async {
+    if (_isDisposed || (isAlive != null && !isAlive())) return false;
     final layer = getLayerById(layerId);
     if (layer == null) return false;
 
     await layer.setBaseImage(imageBytes);
+    if (_isDisposed ||
+        (isAlive != null && !isAlive()) ||
+        getLayerById(layerId) != layer) {
+      return false;
+    }
     _markContentChanged();
     return true;
   }
@@ -202,11 +226,18 @@ class LayerManager extends ChangeNotifier {
   /// 替换图层底图(3D 图层再编辑用),保留图层其余状态
   Future<Layer?> replaceLayerBaseImage(
     String layerId,
-    Uint8List imageBytes,
-  ) async {
+    Uint8List imageBytes, {
+    bool Function()? isAlive,
+  }) async {
+    if (_isDisposed || (isAlive != null && !isAlive())) return null;
     final layer = getLayerById(layerId);
     if (layer == null) return null;
     await layer.setBaseImage(imageBytes);
+    if (_isDisposed ||
+        (isAlive != null && !isAlive()) ||
+        getLayerById(layerId) != layer) {
+      return null;
+    }
     _markContentChanged();
     return layer;
   }
@@ -690,6 +721,7 @@ class LayerManager extends ChangeNotifier {
   }
 
   void _markStructureChanged() {
+    if (_isDisposed) return;
     if (_isBatchMode) {
       _pendingStructureChange = true;
       _pendingContentChange = true;
@@ -701,6 +733,7 @@ class LayerManager extends ChangeNotifier {
   }
 
   void _markContentChanged() {
+    if (_isDisposed) return;
     if (_isBatchMode) {
       _pendingContentChange = true;
       return;
@@ -808,6 +841,7 @@ class LayerManager extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
     _snapshotManager.dispose();
     activeLayerNotifier.dispose();
     uiUpdateNotifier.dispose();

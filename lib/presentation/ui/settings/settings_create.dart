@@ -282,9 +282,8 @@ class _TodayUsage extends StatelessWidget {
     final g = data.generation;
     final bars = g.hourlyUsage;
     final peak = bars.fold<int>(1, math.max);
-    final start = data.now.subtract(
-      Duration(hours: math.max(0, bars.length - 1)),
-    );
+    final isCalendarDay = bars.length == 24;
+    final currentHour = data.now.hour;
     final battery = g.battery;
     final used = g.batteryUsedToday;
     Widget tile({
@@ -389,7 +388,9 @@ class _TodayUsage extends StatelessWidget {
                   key: const Key('today-anlas'),
                   label: l.set_gnUsed,
                   value: anlas,
-                  sub: l.set_gnAnlasBilled(g.billedToday),
+                  sub: g.billedToday == 0 && g.estimatedDropsToday > 0
+                      ? l.set_gnAnlasEstimatedSub(g.estimatedDropsToday)
+                      : l.set_gnAnlasBilled(g.billedToday),
                 ),
               ],
             ),
@@ -402,13 +403,19 @@ class _TodayUsage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               spacing: 4,
               children: [
-                for (final b in bars)
+                for (var i = 0; i < bars.length; i++)
                   Expanded(
                     child: Container(
-                      height: 4 + 34 * b / peak,
+                      height: 4 + 34 * bars[i] / peak,
                       decoration: BoxDecoration(
                         color: c.accent.withValues(
-                          alpha: b / peak > .7 ? .8 : .35,
+                          alpha: isCalendarDay && i > currentHour
+                              ? .12
+                              : bars[i] / peak > .7
+                              ? .8
+                              : i == currentHour
+                              ? .55
+                              : .35,
                         ),
                         borderRadius: BorderRadius.circular(2),
                       ),
@@ -420,12 +427,16 @@ class _TodayUsage extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
+              Text('00:00', style: UiText.sans(11, color: c.faint)),
+              const Spacer(),
               Text(
-                '${SettingsFormat.two(start.hour)}:00',
+                isCalendarDay && currentHour < 23
+                    ? '23:00'
+                    : isCalendarDay
+                    ? l.set_gnNow
+                    : '${SettingsFormat.two(math.max(0, bars.length - 1))}:00',
                 style: UiText.sans(11, color: c.faint),
               ),
-              const Spacer(),
-              Text(l.set_gnNow, style: UiText.sans(11, color: c.faint)),
             ],
           ),
         ],
@@ -462,6 +473,7 @@ class _TodayUsage extends StatelessWidget {
               ],
             ),
             Row(
+              key: const Key('today-max-single'),
               children: [
                 Expanded(
                   child: Text(
@@ -470,11 +482,42 @@ class _TodayUsage extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '${g.maxSingleToday}',
+                  g.maxSingleToday > 0 || g.estimatedDropsToday == 0
+                      ? '${g.maxSingleToday}'
+                      : '—',
                   style: UiText.mono(12, color: c.ink),
                 ),
               ],
             ),
+            if (g.estimatedDropsToday > 0)
+              Row(
+                key: const Key('today-estimated-drops'),
+                children: [
+                  Expanded(
+                    child: Text(
+                      l.set_gnEstimatedDrops,
+                      style: UiText.sans(12, color: c.ink),
+                    ),
+                  ),
+                  Flexible(
+                    flex: 2,
+                    child: Text(
+                      g.mergedDropsToday > 0
+                          ? l.set_gnEstimatedDropsMergedDetail(
+                              g.estimatedDropsToday,
+                              g.mergedDropsToday,
+                              g.maxEstimatedDropToday,
+                            )
+                          : l.set_gnEstimatedDropsDetail(
+                              g.estimatedDropsToday,
+                              g.maxEstimatedDropToday,
+                            ),
+                      style: UiText.mono(12, color: c.ink),
+                      textAlign: TextAlign.end,
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ],

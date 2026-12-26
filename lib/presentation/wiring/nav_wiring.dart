@@ -10,6 +10,7 @@ import '../../core/utils/localization_extension.dart';
 import '../../core/utils/subscription_expiry_utils.dart';
 import '../../data/models/auth/saved_account.dart';
 import '../../data/models/upscale/local_upscale_models.dart';
+import '../widgets/common/local_upscale_labels.dart';
 import '../../data/models/user/user_subscription.dart';
 import '../../l10n/app_localizations.dart';
 import '../../data/providers/account_manager_provider.dart';
@@ -206,7 +207,17 @@ NavTask? navTaskData(
     },
   };
   if (kind == null) return null;
+  final cancelled =
+      local?.error == LocalUpscaleError.cancelled ||
+      task.cloud?.cancelled == true;
+  final error = cancelled
+      ? null
+      : local?.error != null
+      ? localUpscaleErrorLabel(l10n, local!.error!)
+      : task.cloud?.error;
   return NavTask(
+    cancelled: cancelled,
+    error: error,
     id: task.id,
     kind: kind,
     done: bulk?.currentProgress,

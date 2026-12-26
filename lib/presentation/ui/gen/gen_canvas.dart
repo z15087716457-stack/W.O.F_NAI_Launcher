@@ -182,107 +182,109 @@ class _GenCanvasState extends State<GenCanvas> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-            if (scope.slots.panelBackdrop == null)
-              Positioned.fill(child: CustomPaint(painter: _Ticks(c))),
-            if (cv.positioning)
-              GenPositionBoard(reserveCaption: widget.reserveCaption)
-            else if (scope.slots.canvas case final b?)
-              b(context, GenCanvas._tile)
-            else if (!empty)
-              const GenSimpleStage(),
-            if (cv.showWelcome)
-              if (scope.slots.emptyCanvas case final welcome?)
-                welcome(context)
-              else
-                const _Empty(),
-            if (!cv.positioning && WindowChromeScope.dragOf(context))
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: math.max(
-                  GenCanvas.windowDragHeight,
-                  WindowChromeScope.heightOf(context),
-                ),
-                child: const WindowDragArea(key: Key('gen-canvas-window-drag')),
-              ),
-            if (!cv.positioning) ...[
-              if (scope.slots.viewerControls case final controls?)
-                Positioned(top: 10, right: 10, child: controls),
-              if (bar) ...[
+              if (scope.slots.panelBackdrop == null)
+                Positioned.fill(child: CustomPaint(painter: _Ticks(c))),
+              if (cv.positioning)
+                GenPositionBoard(reserveCaption: widget.reserveCaption)
+              else if (scope.slots.canvas case final b?)
+                b(context, GenCanvas._tile)
+              else if (!empty)
+                const GenSimpleStage(),
+              if (cv.showWelcome)
+                if (scope.slots.emptyCanvas case final welcome?)
+                  welcome(context)
+                else
+                  const _Empty(),
+              if (!cv.positioning && WindowChromeScope.dragOf(context))
                 Positioned(
-                  top: GenCanvas._topBarOffset,
+                  top: 0,
                   left: 0,
                   right: 0,
-                  child: _CanvasBarViewport(
-                    child: SizeChangedLayoutNotifier(
-                      key: _topBarKey,
-                      child: _TopBar(
-                        enhanceLink: _enhanceLink,
-                        upscaleLink: _upscaleLink,
+                  height: math.max(
+                    GenCanvas.windowDragHeight,
+                    WindowChromeScope.heightOf(context),
+                  ),
+                  child: const WindowDragArea(
+                    key: Key('gen-canvas-window-drag'),
+                  ),
+                ),
+              if (!cv.positioning) ...[
+                if (scope.slots.viewerControls case final controls?)
+                  Positioned(top: 10, right: 10, child: controls),
+                if (bar) ...[
+                  Positioned(
+                    top: GenCanvas._topBarOffset,
+                    left: 0,
+                    right: 0,
+                    child: _CanvasBarViewport(
+                      child: SizeChangedLayoutNotifier(
+                        key: _topBarKey,
+                        child: _TopBar(
+                          enhanceLink: _enhanceLink,
+                          upscaleLink: _upscaleLink,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-              if (bar ||
-                  scope.slots.canvasNotice != null ||
-                  scope.slots.artTray != null)
-                Positioned.fill(
-                  child: _BottomBars(
-                    infoKey: _infoBarKey,
-                    actionKey: _actionBarKey,
-                    canvasLink: _canvasLink,
-                    focusPadding: _focusPadding,
-                    showBars: bar,
-                    notice: scope.slots.canvasNotice,
-                    artTray: scope.slots.artTray,
-                    allowArtOverlay: sheet == null,
-                  ),
-                ),
-              if (strip && sheet == null)
-                const Positioned(
-                  top: GenCanvas.sheetTop,
-                  left: 16,
-                  right: 16,
-                  child: Center(child: _UpscaleStrip()),
-                ),
-              if (sheet != null && scope.slots.toolSheet != null) ...[
-                Positioned(
-                  top: GenCanvas.sheetTop,
-                  left: 16,
-                  right: 16,
-                  bottom: 16,
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: scope.slots.toolSheet,
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  child: CompositedTransformFollower(
-                    link: sheet == GenToolSheet.enhance
-                        ? _enhanceLink
-                        : _upscaleLink,
-                    showWhenUnlinked: false,
-                    targetAnchor: Alignment.bottomCenter,
-                    followerAnchor: Alignment.topCenter,
-                    offset: const Offset(0, 9),
-                    child: const IgnorePointer(
-                      child: GenSheetCaret(key: Key('gen-sheet-caret')),
+                ],
+                if (bar ||
+                    scope.slots.canvasNotice != null ||
+                    scope.slots.artTray != null)
+                  Positioned.fill(
+                    child: _BottomBars(
+                      infoKey: _infoBarKey,
+                      actionKey: _actionBarKey,
+                      canvasLink: _canvasLink,
+                      focusPadding: _focusPadding,
+                      showBars: bar,
+                      notice: scope.slots.canvasNotice,
+                      artTray: scope.slots.artTray,
+                      allowArtOverlay: sheet == null,
                     ),
                   ),
-                ),
+                if (strip && sheet == null)
+                  const Positioned(
+                    top: GenCanvas.sheetTop,
+                    left: 16,
+                    right: 16,
+                    child: Center(child: _UpscaleStrip()),
+                  ),
+                if (sheet != null && scope.slots.toolSheet != null) ...[
+                  Positioned(
+                    top: GenCanvas.sheetTop,
+                    left: 16,
+                    right: 16,
+                    bottom: 16,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: scope.slots.toolSheet,
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    child: CompositedTransformFollower(
+                      link: sheet == GenToolSheet.enhance
+                          ? _enhanceLink
+                          : _upscaleLink,
+                      showWhenUnlinked: false,
+                      targetAnchor: Alignment.bottomCenter,
+                      followerAnchor: Alignment.topCenter,
+                      offset: const Offset(0, 9),
+                      child: const IgnorePointer(
+                        child: GenSheetCaret(key: Key('gen-sheet-caret')),
+                      ),
+                    ),
+                  ),
+                ],
+                if (cv.error case final e?)
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: info != null && !empty ? 64 : 24,
+                    child: Center(child: _ErrorCard(error: e)),
+                  ),
               ],
-              if (cv.error case final e?)
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: info != null && !empty ? 64 : 24,
-                  child: Center(child: _ErrorCard(error: e)),
-                ),
-            ],
             ],
           ),
         ),
@@ -1542,11 +1544,7 @@ class _BottomBars extends StatelessWidget {
               )
             : Stack(
                 children: [
-                  Positioned(
-                    left: 16,
-                    bottom: baseInfoBottom,
-                    child: info,
-                  ),
+                  Positioned(left: 16, bottom: baseInfoBottom, child: info),
                   Positioned(right: 16, bottom: _bottom, child: actions),
                 ],
               );
@@ -1588,10 +1586,7 @@ class _BottomNoticeLayout extends MultiChildLayoutDelegate {
       rightTop = size.height - bottom - rightSize.height;
       positionChild(
         _BottomItem.actions,
-        Offset(
-          stacked ? 8 : size.width - margin - rightSize.width,
-          rightTop,
-        ),
+        Offset(stacked ? 8 : size.width - margin - rightSize.width, rightTop),
       );
     }
 
@@ -1952,10 +1947,11 @@ class _DisplayPopover extends StatelessWidget {
                 key: const Key('gen-channel-details'),
                 label: l.channel_title,
                 child: ChannelSettingsSection(
-                settings: channel,
-                onChanged: onChannel,
-                anchorY: cv.channelTop,
-                generating: scope.data.generate.state == GenRunState.generating,
+                  settings: channel,
+                  onChanged: onChannel,
+                  anchorY: cv.channelTop,
+                  generating:
+                      scope.data.generate.state == GenRunState.generating,
                 ),
               ),
             ],
@@ -2110,7 +2106,25 @@ class _ErrorCard extends StatelessWidget {
                 Row(
                   spacing: 6,
                   children: [
-                    if (error.retry)
+                    if (error.saveIds.isNotEmpty)
+                      Flexible(
+                        child: UiBtn(
+                          key: const Key('gen-retry-save'),
+                          size: UiBtnSize.small,
+                          tone: UiBtnTone.primary,
+                          onTap: () =>
+                              scope.actions.onSaveImages(error.saveIds),
+                          children: [
+                            Flexible(
+                              child: Text(
+                                l.creatorRetrySave,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (error.retry)
                       UiBtn(
                         key: const Key('gen-retry'),
                         size: UiBtnSize.small,
@@ -2290,16 +2304,18 @@ class GenPositionBoard extends StatelessWidget {
         if (unplaced.isNotEmpty && !chars.aiPosition)
           Container(
             key: const Key('gen-position-tray'),
-            margin: const EdgeInsets.only(bottom: 20),
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 20),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: c.raised,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: c.line),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 10,
+              runSpacing: 8,
               children: [
                 Text(
                   l.gen_positionUnplaced,
@@ -2531,13 +2547,17 @@ class _Chip extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                name,
-                style: UiText.sans(
-                  12,
-                  weight: FontWeight.w600,
-                  color: c.ink,
-                  height: 1.2,
+              Flexible(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(
+                    12,
+                    weight: FontWeight.w600,
+                    color: c.ink,
+                    height: 1.2,
+                  ),
                 ),
               ),
             ],

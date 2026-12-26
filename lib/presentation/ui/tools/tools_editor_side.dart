@@ -159,6 +159,35 @@ class _InpaintSettings extends StatelessWidget {
                   ]
                 : [Text(l.tools_focusNone, style: faint)],
           ),
+          if (i.focusInteriorEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Container(
+                key: const Key('tools-inpaint-focus-warning'),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: c.error.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: c.error.withValues(alpha: .35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 6,
+                  children: [
+                    Text(
+                      l.tools_focusTooSmall,
+                      style: UiText.sans(11.5, color: c.error, height: 1.4),
+                    ),
+                    ToolsButton(
+                      key: const Key('tools-inpaint-clear-focus'),
+                      small: true,
+                      onTap: scope.actions.onClearFocus,
+                      children: [Text(l.tools_clearFocus)],
+                    ),
+                  ],
+                ),
+              ),
+            ),
           _Row(
             label: l.tools_output,
             children: [

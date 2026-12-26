@@ -8,6 +8,12 @@ import '../../core/utils/image_share_sanitizer.dart';
 import '../providers/share_image_settings_provider.dart';
 import '../utils/clipboard_image.dart';
 
+typedef ImageClipboardWriter = Future<void> Function(Uint8List bytes);
+
+final imageClipboardWriterProvider = Provider<ImageClipboardWriter>(
+  (ref) => writeImageBytesToClipboardAsPng,
+);
+
 /// Copies original image bytes, applying the shared privacy policy before the
 /// PNG clipboard writer. Neither thumbnails nor file-path clipboard formats.
 class ImageClipboardService {
@@ -40,5 +46,6 @@ final imageClipboardServiceProvider = Provider(
     stripMetadata: () => ref
         .read(shareImageSettingsProvider)
         .effectiveStripMetadataForCopyAndDrag,
+    write: (bytes) => ref.read(imageClipboardWriterProvider)(bytes),
   ),
 );

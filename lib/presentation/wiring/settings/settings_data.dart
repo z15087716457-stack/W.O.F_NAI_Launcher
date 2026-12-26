@@ -179,10 +179,13 @@ SettingsViewData settingsViewData(
   final needsGeneration = page == SettingsPageId.generation;
   final needsAccounts = isOverview || page == SettingsPageId.account;
   final needsTodayUsed = needsAccounts || needsGeneration;
+  final activeAccountId = ref.watch(
+    authNotifierProvider.select((s) => s.accountId),
+  );
   final todayCost = needsTodayUsed
       ? ref.watch(
               anlasStatisticsServiceProvider.select(
-                (v) => v.valueOrNull?.todayCost,
+                (v) => v.valueOrNull?.todayCostFor(activeAccountId),
               ),
             ) ??
             0
@@ -190,8 +193,16 @@ SettingsViewData settingsViewData(
   final metrics = needsGeneration
       ? ref.watch(anlasUsageMetricsProvider).valueOrNull?.at(now)
       : null;
+  final accountMetrics = needsGeneration
+      ? (ref.exists(anlasUsageMetricsProvider)
+            ? ref
+                  .read(anlasUsageMetricsProvider.notifier)
+                  .metricsFor(activeAccountId)
+                  .at(now)
+            : metrics)
+      : null;
   final metricsTodayCost =
-      metrics?.hourly.fold<int>(0, (sum, value) => sum + value) ?? 0;
+      accountMetrics?.hourly.fold<int>(0, (sum, value) => sum + value) ?? 0;
   final todayUsed = todayCost > metricsTodayCost ? todayCost : metricsTodayCost;
   final accounts = needsAccounts
       ? settingsAccountsData(settingsAccountFacts(ref), todayUsed: todayUsed)
@@ -366,14 +377,17 @@ SettingsViewData settingsViewData(
               images: ref.watch(imagesPerRequestProvider),
               cost: ref.watch(estimatedCostProvider),
             ),
-      hourlyUsage: metrics?.hourly ?? const [],
-      warningsToday: metrics?.warnings ?? 0,
-      maxSingleToday: metrics?.maxDeduction ?? 0,
+      hourlyUsage: accountMetrics?.hourly ?? const [],
+      warningsToday: accountMetrics?.warnings ?? 0,
+      maxSingleToday: accountMetrics?.maxDeduction ?? 0,
+      estimatedDropsToday: accountMetrics?.estimatedDrops ?? 0,
+      maxEstimatedDropToday: accountMetrics?.maxEstimatedDrop ?? 0,
+      mergedDropsToday: accountMetrics?.mergedDrops ?? 0,
       battery: battery,
       batteryUsedToday: batteryToday?.used,
       batteryRechargedToday: batteryToday?.recharged ?? 0,
-      exhaustedToday: metrics?.exhaustedConfirms ?? 0,
-      billedToday: metrics?.billedCount ?? 0,
+      exhaustedToday: accountMetrics?.exhaustedConfirms ?? 0,
+      billedToday: accountMetrics?.billedCount ?? 0,
       translationModel: translation.isConfigured ? translation.model : null,
       ragTagsReady: ragSettings.enabled && (ragStatus?.available ?? false),
     ),

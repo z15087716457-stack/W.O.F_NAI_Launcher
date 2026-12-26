@@ -4,14 +4,16 @@ import 'vibe_import_service.dart';
 import 'vibe_library_storage_service.dart';
 
 /// VibeLibraryNotifier 的导入仓库适配器
-/// 实现 VibeLibraryImportRepository 接口以适配 VibeImportService
+/// 实现 MultiModelVibeLibraryImportRepository 接口以适配 VibeImportService
 class VibeLibraryNotifierImportRepository
-    implements VibeLibraryImportRepository {
+    implements MultiModelVibeLibraryImportRepository {
   VibeLibraryNotifierImportRepository({
     required this.onGetAllEntries,
     required this.onFindEntryByName,
     required this.onSaveEntry,
     this.onSaveBundleEntry,
+    this.onSaveEntryWithEncodings,
+    this.onSaveBundleEntryWithEncodings,
   });
 
   final Future<List<VibeLibraryEntry>> Function() onGetAllEntries;
@@ -25,6 +27,20 @@ class VibeLibraryNotifierImportRepository
     VibeLibraryEntry? replaceEntry,
   })?
   onSaveBundleEntry;
+  final Future<VibeLibraryEntry?> Function(
+    VibeLibraryEntry entry, {
+    Map<String, dynamic>? preservedEncodings,
+  })?
+  onSaveEntryWithEncodings;
+  final Future<VibeLibraryEntry?> Function(
+    List<VibeReference> vibes, {
+    required String name,
+    String? categoryId,
+    List<String>? tags,
+    VibeLibraryEntry? replaceEntry,
+    List<Map<String, dynamic>?>? preservedEncodings,
+  })?
+  onSaveBundleEntryWithEncodings;
 
   @override
   Future<List<VibeLibraryEntry>> getAllEntries() async {
@@ -39,6 +55,22 @@ class VibeLibraryNotifierImportRepository
   @override
   Future<VibeLibraryEntry> saveEntry(VibeLibraryEntry entry) async {
     final saved = await onSaveEntry(entry);
+    if (saved == null) {
+      throw StateError('Failed to save entry: ${entry.name}');
+    }
+    return saved;
+  }
+
+  @override
+  Future<VibeLibraryEntry> saveEntryWithEncodings(
+    VibeLibraryEntry entry, {
+    Map<String, dynamic>? preservedEncodings,
+  }) async {
+    final saver = onSaveEntryWithEncodings;
+    if (saver == null) {
+      return saveEntry(entry);
+    }
+    final saved = await saver(entry, preservedEncodings: preservedEncodings);
     if (saved == null) {
       throw StateError('Failed to save entry: ${entry.name}');
     }
@@ -70,6 +102,39 @@ class VibeLibraryNotifierImportRepository
     }
     return saved;
   }
+
+  @override
+  Future<VibeLibraryEntry> saveBundleEntryWithEncodings(
+    List<VibeReference> vibes, {
+    required String name,
+    String? categoryId,
+    List<String>? tags,
+    VibeLibraryEntry? replaceEntry,
+    List<Map<String, dynamic>?>? preservedEncodings,
+  }) async {
+    final saver = onSaveBundleEntryWithEncodings;
+    if (saver == null) {
+      return saveBundleEntry(
+        vibes,
+        name: name,
+        categoryId: categoryId,
+        tags: tags,
+        replaceEntry: replaceEntry,
+      );
+    }
+    final saved = await saver(
+      vibes,
+      name: name,
+      categoryId: categoryId,
+      tags: tags,
+      replaceEntry: replaceEntry,
+      preservedEncodings: preservedEncodings,
+    );
+    if (saved == null) {
+      throw StateError('Failed to save bundle entry: $name');
+    }
+    return saved;
+  }
 }
 
 /// 直接使用存储层的导入仓库。
@@ -77,7 +142,7 @@ class VibeLibraryNotifierImportRepository
 /// 批量导入期间避免每保存一个条目就触发 provider 全量重建，
 /// 导入完成后再统一 reload UI。
 class VibeLibraryStorageImportRepository
-    implements VibeLibraryImportRepository {
+    implements MultiModelVibeLibraryImportRepository {
   VibeLibraryStorageImportRepository(this._storage);
 
   final VibeLibraryStorageService _storage;
@@ -98,6 +163,14 @@ class VibeLibraryStorageImportRepository
   }
 
   @override
+  Future<VibeLibraryEntry> saveEntryWithEncodings(
+    VibeLibraryEntry entry, {
+    Map<String, dynamic>? preservedEncodings,
+  }) {
+    return _storage.saveEntry(entry, preservedEncodings: preservedEncodings);
+  }
+
+  @override
   Future<VibeLibraryEntry> saveBundleEntry(
     List<VibeReference> vibes, {
     required String name,
@@ -111,6 +184,25 @@ class VibeLibraryStorageImportRepository
       categoryId: categoryId,
       tags: tags,
       replaceEntry: replaceEntry,
+    );
+  }
+
+  @override
+  Future<VibeLibraryEntry> saveBundleEntryWithEncodings(
+    List<VibeReference> vibes, {
+    required String name,
+    String? categoryId,
+    List<String>? tags,
+    VibeLibraryEntry? replaceEntry,
+    List<Map<String, dynamic>?>? preservedEncodings,
+  }) {
+    return _storage.saveBundleEntry(
+      vibes,
+      name: name,
+      categoryId: categoryId,
+      tags: tags,
+      replaceEntry: replaceEntry,
+      preservedEncodings: preservedEncodings,
     );
   }
 }

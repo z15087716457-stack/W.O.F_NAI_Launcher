@@ -35,7 +35,10 @@ class Storage extends VibeLibraryStorageService {
   final entries = <String, VibeLibraryEntry>{};
   Completer<void>? wait;
   @override
-  Future<VibeLibraryEntry?> getEntry(String id) async {
+  Future<VibeLibraryEntry?> getEntry(
+    String id, {
+    String? preferredModel,
+  }) async {
     await wait?.future;
     return entries[id];
   }

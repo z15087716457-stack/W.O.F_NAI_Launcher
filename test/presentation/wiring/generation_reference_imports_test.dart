@@ -39,7 +39,10 @@ class ImportStorage extends VibeLibraryStorageService {
   @override
   Future<VibeLibraryEntry?> findMatchingEntry(VibeReference vibe) async => null;
   @override
-  Future<VibeLibraryEntry> saveEntry(VibeLibraryEntry entry) async {
+  Future<VibeLibraryEntry> saveEntry(
+    VibeLibraryEntry entry, {
+    Map<String, dynamic>? preservedEncodings,
+  }) async {
     entries[entry.id] = entry;
     return entry;
   }
@@ -70,8 +73,10 @@ class ImportDecoder extends GenerationReferenceDecoder {
   }
 
   @override
-  Future<List<VibeReference>> vibes(GenerationReferenceFile file) async =>
-      parseVibes != null
+  Future<List<VibeReference>> vibes(
+    GenerationReferenceFile file, {
+    String? preferredModel,
+  }) async => parseVibes != null
       ? await parseVibes!(file)
       : [VibeReference(displayName: file.name, vibeEncoding: 'offline-data')];
 }
@@ -536,7 +541,9 @@ void main() {
       final prodContainer = ProviderContainer(
         overrides: [
           localStorageServiceProvider.overrideWithValue(MemoryDraftSettings()),
-          characterPromptRepositoryProvider.overrideWithValue(MemoryCharacters()),
+          characterPromptRepositoryProvider.overrideWithValue(
+            MemoryCharacters(),
+          ),
           promptBlockLibraryNotifierProvider.overrideWith(EmptyBlocks.new),
           imageGenerationNotifierProvider.overrideWith(RecordingGeneration.new),
           authNotifierProvider.overrideWith(SwitchingAuth.new),
@@ -550,18 +557,16 @@ void main() {
       prodContainer
           .read(generationParamsNotifierProvider.notifier)
           .updateModel(ImageModels.animeDiffusionV5Full);
-      final prodImports = prodContainer.read(generationReferenceImportsProvider);
+      final prodImports = prodContainer.read(
+        generationReferenceImportsProvider,
+      );
       final rawPng = Uint8List.fromList(
         img.encodePng(img.Image(width: 64, height: 32)),
       );
       await prodImports.files(
         GenDropTarget.precise,
         () async => [
-          GenerationReferenceFile(
-            'hero.png',
-            rawPng,
-            preferSameOutfit: true,
-          ),
+          GenerationReferenceFile('hero.png', rawPng, preferSameOutfit: true),
         ],
       );
       await Future<void>.delayed(const Duration(milliseconds: 50));

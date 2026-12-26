@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/desktop_app_shutdown_service.dart';
+import '../../../core/network/generation_failure.dart';
 import '../../../data/datasources/remote/nai_image_enhancement_api_service.dart';
 import '../../../data/models/image/image_operation.dart';
 import '../image_generation_provider.dart';
@@ -20,10 +21,12 @@ class CloudUpscaleState {
     this.running = false,
     this.error,
     this.completed = false,
+    this.cancelled = false,
   });
   final bool running;
   final String? error;
   final bool completed;
+  final bool cancelled;
 }
 
 final cloudUpscaleTaskProvider =
@@ -39,6 +42,14 @@ class CloudUpscaleTask extends Notifier<CloudUpscaleState> {
   @override
   CloudUpscaleState build() {
     _disposed = false;
+    listenSelf((previous, next) {
+      if (_disposed || previous == null || previous.running == next.running) {
+        return;
+      }
+      ref.read(upscaleFailureProvider.notifier).state = next.error == null
+          ? null
+          : (local: null, cloud: next.error);
+    });
     final remove = DesktopAppShutdownService.registerCleanup(() async {
       cancel();
       await _pending;
@@ -95,14 +106,16 @@ class CloudUpscaleTask extends Notifier<CloudUpscaleState> {
       return result;
     } catch (error) {
       if (!_disposed) {
-        state = CloudUpscaleState(error: token.isCancelled ? null : '$error');
+        state = token.isCancelled
+            ? const CloudUpscaleState(cancelled: true)
+            : CloudUpscaleState(error: GenerationFailure.from(error).message);
       }
       return null;
     } finally {
       _cancellation = null;
       if (!_disposed) {
         workflow.setToolRunning(false);
-        if (state.running) state = const CloudUpscaleState();
+        if (state.running) state = const CloudUpscaleState(cancelled: true);
         if (ref.exists(subscriptionNotifierProvider)) {
           ref
               .read(subscriptionNotifierProvider.notifier)
@@ -134,11 +147,21 @@ class CloudUpscaleTask extends Notifier<CloudUpscaleState> {
     if (source == null) return;
     final frozen = Uint8List.fromList(source);
     final controller = ref.read(imageWorkflowControllerProvider.notifier);
+    final revision = controller.sourceRevision;
     final selection = ref.read(generationPreviewSelectionProvider);
     final focus = ref.read(generationCanvasGroupSelectionProvider);
     final display = generation.displayImages;
     final current = generation.currentImages;
+    var sourceChanged = false;
     var selectionChanged = false;
+    final sourceSub = ref.listen(generationParamsNotifierProvider, (
+      previous,
+      next,
+    ) {
+      if (!identical(previous?.sourceImage, next.sourceImage)) {
+        sourceChanged = true;
+      }
+    });
     final selectionSub = ref.listen(generationPreviewSelectionProvider, (a, b) {
       if (a != b) selectionChanged = true;
     });
@@ -169,10 +192,12 @@ class CloudUpscaleTask extends Notifier<CloudUpscaleState> {
         !token.isCancelled &&
         !ref.read(imageGenerationNotifierProvider).isGenerating &&
         (image != null ||
-            identical(
-              ref.read(generationParamsNotifierProvider).sourceImage,
-              source,
-            ));
+            (!sourceChanged &&
+                controller.sourceRevision == revision &&
+                identical(
+                  ref.read(generationParamsNotifierProvider).sourceImage,
+                  source,
+                )));
     bool canReplace() =>
         canApply() &&
         !selectionChanged &&
@@ -208,7 +233,7 @@ class CloudUpscaleTask extends Notifier<CloudUpscaleState> {
             canApply: canApply,
             canReplaceDisplay: canReplace,
             onRegistered: (result, displayed) {
-              if (!displayed || _disposed) return;
+              if (!displayed || !canApply()) return;
               ref
                   .read(generationPreviewSelectionProvider.notifier)
                   .select(result.id);
@@ -222,13 +247,16 @@ class CloudUpscaleTask extends Notifier<CloudUpscaleState> {
               );
             },
           );
-      if (!_disposed) state = const CloudUpscaleState(completed: true);
+      if (canApply()) state = const CloudUpscaleState(completed: true);
     } catch (error) {
       if (!_disposed) {
-        state = CloudUpscaleState(error: token.isCancelled ? null : '$error');
+        state = token.isCancelled
+            ? const CloudUpscaleState(cancelled: true)
+            : CloudUpscaleState(error: GenerationFailure.from(error).message);
       }
     } finally {
       accountSubscription?.close();
+      sourceSub.close();
       selectionSub.close();
       focusSub.close();
       _cancellation = null;
@@ -241,7 +269,7 @@ class CloudUpscaleTask extends Notifier<CloudUpscaleState> {
       }
       if (!_disposed) {
         controller.setToolRunning(false);
-        if (state.running) state = const CloudUpscaleState();
+        if (state.running) state = const CloudUpscaleState(cancelled: true);
       }
     }
   }

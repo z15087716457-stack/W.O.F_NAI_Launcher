@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/api_constants.dart';
 import '../../../data/models/prompt_block/pill_document.dart';
 import '../../../data/models/character/character_prompt.dart';
 import '../../providers/character_prompt_provider.dart';
@@ -29,12 +30,44 @@ Future<bool> guardedAgentUndo({
 
 final agentDiffUndoProvider = Provider((ref) => AgentDiffUndo(ref));
 
+CharacterPromptConfig _parseCharacterConfig(Map<String, dynamic> raw) {
+  final entries = raw['characters'];
+  if (entries is! List) return CharacterPromptConfig.fromJson(raw);
+  return CharacterPromptConfig(
+    globalAiChoice: raw['globalAiChoice'] as bool? ?? true,
+    characters: [
+      for (final item in entries)
+        if (item is CharacterPrompt)
+          item
+        else if (item is Map)
+          _parseCharacterPrompt(Map<String, dynamic>.from(item))
+        else
+          throw FormatException(
+            'Unexpected character entry type: ${item.runtimeType}',
+          ),
+    ],
+  );
+}
+
+CharacterPrompt _parseCharacterPrompt(Map<String, dynamic> raw) {
+  final customPosition = raw['customPosition'];
+  if (customPosition is CharacterPosition) {
+    return CharacterPrompt.fromJson({
+      ...raw,
+      'customPosition': customPosition.toJson(),
+    });
+  }
+  return CharacterPrompt.fromJson(raw);
+}
+
 /// One restore folded into a patch plus the pill documents it brings back.
 class _Plan {
   final patch = <String, dynamic>{};
   final documents = <String, PillDocument>{};
+  final restoredCharacters = <String, CharacterPrompt>{};
   CharacterPromptConfig? characters;
   String? customQualityId, customUcId;
+  UcPresetType? ucPresetType;
 }
 
 class AgentDiffUndo {
@@ -61,13 +94,14 @@ class AgentDiffUndo {
     final plan = _Plan();
     // Character edits build on one working copy so several lanes combine.
     List<Map<String, dynamic>>? characters;
+    final removedCharacterIds = <String>{};
     for (final diff in diffs) {
       final fields = agentMap(diff.backup['fields']);
       final docs = agentMap(diff.backup['documents']);
       if (diff.field == 'characters') {
         final config = agentMap(agentMap(docs['characters'])['config']);
         if (config.isNotEmpty) {
-          plan.characters = CharacterPromptConfig.fromJson(config);
+          plan.characters = _parseCharacterConfig(config);
         }
         plan.patch['characters'] = agentMaps(fields['characters']);
         for (final lane in agentMap(
@@ -102,7 +136,15 @@ class AgentDiffUndo {
             if (key == 'quality_preset' && preset['mode'] == 'custom') {
               plan.customQualityId = id;
             }
-            if (key == 'uc_preset') plan.customUcId = id;
+            if (key == 'uc_preset') {
+              plan.customUcId = id;
+              final rawType = preset['type'];
+              if (id != null && rawType is String) {
+                plan.ucPresetType = UcPresetType.values
+                    .where((t) => t.name == rawType)
+                    .firstOrNull;
+              }
+            }
           }
         }
         continue;
@@ -126,34 +168,81 @@ class AgentDiffUndo {
       }
       characters ??= agentMaps(readBridgeDraft(ref).fields['characters']);
       final current = characters;
-      final old = agentMaps(
-        fields['characters'],
-      ).where((c) => c['id'] == diff.characterId).firstOrNull;
+      final oldChars = agentMaps(fields['characters']);
+      final oldIndex = oldChars.indexWhere((c) => c['id'] == diff.characterId);
+      final old = oldIndex >= 0 ? oldChars[oldIndex] : null;
       final key = diff.field.split('/').last;
       final index = current.indexWhere((c) => c['id'] == diff.characterId);
-      if (index < 0) {
-        if (old == null) return false;
-        current.insert(
-          (diff.characterIndex ?? current.length).clamp(0, current.length),
-          Map.of(old),
-        );
-      } else {
-        current[index] = {...current[index], key: old?[key] ?? ''};
+      if (old == null) {
+        if (removedCharacterIds.contains(diff.characterId)) {
+          continue;
+        }
+        if (index < 0) return false;
+        current.removeAt(index);
+        removedCharacterIds.add(diff.characterId!);
+        plan.patch['characters'] = current;
+        continue;
       }
-      plan.patch['characters'] = current;
       final lane = agentMap(
         agentMap(agentMap(docs['characters'])['lanes'])[diff.characterId],
       );
-      final document = agentMap(
-        lane[key == 'prompt' ? 'positive' : 'negative'],
-      );
-      if (document.isNotEmpty) {
-        plan.documents[key == 'prompt'
-            ? PillScopes.charPos(diff.characterId!)
-            : PillScopes.charNeg(diff.characterId!)] = PillDocument.fromJson(
-          document,
+      if (index < 0) {
+        final oldOrder = {
+          for (final (i, c) in oldChars.indexed)
+            if (c['id'] is String) c['id'] as String: i,
+        };
+        final anchor = current.indexWhere((c) {
+          final order = oldOrder[c['id']];
+          return order != null && order > oldIndex;
+        });
+        final int insertAt;
+        if (anchor >= 0) {
+          insertAt = anchor;
+        } else {
+          final prev = current.lastIndexWhere((c) {
+            final order = oldOrder[c['id']];
+            return order != null && order < oldIndex;
+          });
+          insertAt = prev >= 0
+              ? prev + 1
+              : (diff.characterIndex ?? current.length).clamp(
+                  0,
+                  current.length,
+                );
+        }
+        current.insert(insertAt, Map<String, dynamic>.of(old));
+        final configMap = agentMap(agentMap(docs['characters'])['config']);
+        if (configMap.isNotEmpty) {
+          final saved = _parseCharacterConfig(
+            configMap,
+          ).characters.where((c) => c.id == diff.characterId).firstOrNull;
+          if (saved != null) {
+            plan.restoredCharacters[diff.characterId!] = saved;
+          }
+        }
+        for (final side in ['positive', 'negative']) {
+          final document = agentMap(lane[side]);
+          if (document.isNotEmpty) {
+            plan.documents[side == 'positive'
+                    ? PillScopes.charPos(diff.characterId!)
+                    : PillScopes.charNeg(diff.characterId!)] =
+                PillDocument.fromJson(document);
+          }
+        }
+      } else {
+        current[index] = {...current[index], key: old[key] ?? ''};
+        final document = agentMap(
+          lane[key == 'prompt' ? 'positive' : 'negative'],
         );
+        if (document.isNotEmpty) {
+          plan.documents[key == 'prompt'
+              ? PillScopes.charPos(diff.characterId!)
+              : PillScopes.charNeg(diff.characterId!)] = PillDocument.fromJson(
+            document,
+          );
+        }
       }
+      plan.patch['characters'] = current;
     }
     return guardedAgentUndo(
       expected: version,
@@ -167,12 +256,32 @@ class AgentDiffUndo {
           ref.read(qualityPresetNotifierProvider.notifier).setCustomEntry(id);
         }
         if (plan.customUcId case final id?) {
-          ref.read(ucPresetNotifierProvider.notifier).setCustomEntry(id);
+          final ucNotifier = ref.read(ucPresetNotifierProvider.notifier);
+          if (plan.ucPresetType case final presetType?) {
+            ucNotifier.setPresetType(presetType);
+          }
+          ucNotifier.setCustomEntry(id);
         }
         if (plan.characters case final config?) {
           ref
               .read(characterPromptNotifierProvider.notifier)
               .restoreAgentSnapshot(config);
+        } else if (plan.restoredCharacters.isNotEmpty) {
+          final currentConfig = ref.read(characterPromptNotifierProvider);
+          ref
+              .read(characterPromptNotifierProvider.notifier)
+              .restoreAgentSnapshot(
+                currentConfig.copyWith(
+                  characters: [
+                    for (final c in currentConfig.characters)
+                      plan.restoredCharacters[c.id]?.copyWith(
+                            prompt: c.prompt,
+                            negativePrompt: c.negativePrompt,
+                          ) ??
+                          c,
+                  ],
+                ),
+              );
         }
         for (final MapEntry(:key, :value) in plan.documents.entries) {
           ref.read(pillWorkspaceProvider(key).notifier).restoreDocument(value);

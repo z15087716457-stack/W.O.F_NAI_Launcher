@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../core/services/desktop_app_shutdown_service.dart';
 import '../../data/models/character/character_prompt.dart';
 import '../../data/repositories/character_prompt_repository.dart';
 import 'pill_workspace_provider.dart';
@@ -17,23 +18,72 @@ part 'character_prompt_provider.g.dart';
 /// Requirements: 1.4
 @Riverpod(keepAlive: true)
 class CharacterPromptNotifier extends _$CharacterPromptNotifier {
-  late final CharacterPromptRepository _repository;
+  late CharacterPromptRepository _repository;
+  Future<void>? _saveInFlight;
+  int _saveGeneration = 0;
+  bool _isDisposed = false;
 
   @override
   CharacterPromptConfig build() {
+    _isDisposed = false;
     _repository = ref.read(characterPromptRepositoryProvider);
+    final unregisterShutdown = DesktopAppShutdownService.registerCleanup(
+      flushPendingSave,
+      name: 'Character prompt',
+    );
+    ref.onDispose(() {
+      _isDisposed = true;
+      unregisterShutdown();
+    });
     // 同步加载配置（应用启动时 Hive box 已打开）
     final loaded = _repository.load();
     final normalized = loaded.normalizeCustomPositions();
     if (normalized != loaded) {
-      unawaited(_repository.save(normalized));
+      unawaited(_enqueueSave(normalized));
     }
     return normalized;
   }
 
+  /// 串行保存配置到本地存储：合并被取代的中间快照，避免慢写覆盖新状态。
+  Future<void> _enqueueSave(CharacterPromptConfig snapshot) {
+    final generation = ++_saveGeneration;
+    final previous = _saveInFlight;
+    Future<void> run() async {
+      if (_saveGeneration != generation) return;
+      await _repository.save(snapshot);
+    }
+
+    final next =
+        (previous == null
+                ? run()
+                : previous.catchError((Object _) {}).then((_) => run()))
+            .catchError((Object _) {});
+    _saveInFlight = next;
+    next.whenComplete(() {
+      if (identical(_saveInFlight, next)) {
+        _saveInFlight = null;
+      }
+    });
+    return next;
+  }
+
   /// 保存配置到本地存储
-  Future<void> _saveConfig() async {
-    await _repository.save(state);
+  Future<void> _saveConfig() => _enqueueSave(state);
+
+  /// 等待在途角色配置写盘完成（供退出/重启前收尾调用，不重复发起写入）。
+  Future<void> flushPendingSave() async {
+    while (true) {
+      final pending = _saveInFlight;
+      if (pending != null) {
+        await pending;
+        continue;
+      }
+      if (!_isDisposed && ref.exists(pillWorkspaceStorageProvider)) {
+        await ref.read(pillWorkspaceStorageProvider).flush();
+        if (_saveInFlight != null) continue;
+      }
+      return;
+    }
   }
 
   /// 添加新角色
@@ -83,14 +133,53 @@ class CharacterPromptNotifier extends _$CharacterPromptNotifier {
     }
   }
 
+  /// 同步外部角色正文更新到已挂载或磁盘已有存档的药丸 lane：
+  /// - 仅在正向或负向正文实际变化时触发，单纯改名/启用/性别/位置变更绝不触碰药丸文档；
+  /// - 走 `syncFromPlainText`：投影等价时完整保留结构化文档并清空过期待同步标记，
+  ///   防止失焦微任务或重启重挂编辑器时旧投影反覆写外部编辑。
+  void _syncCharacterPillLanes(
+    CharacterPrompt? previous,
+    CharacterPrompt next,
+  ) {
+    final posChanged = previous == null || previous.prompt != next.prompt;
+    final negChanged =
+        previous == null || previous.negativePrompt != next.negativePrompt;
+    if (!posChanged && !negChanged) return;
+    if (posChanged) {
+      _syncPillLaneIfTracked(PillScopes.charPos(next.id), next.prompt);
+    }
+    if (negChanged) {
+      _syncPillLaneIfTracked(PillScopes.charNeg(next.id), next.negativePrompt);
+    }
+  }
+
+  void _syncPillLaneIfTracked(String scope, String text) {
+    final provider = pillWorkspaceProvider(scope);
+    if (ref.exists(provider)) {
+      ref.read(provider.notifier).syncFromPlainText(text);
+      return;
+    }
+    final storage = ref.read(pillWorkspaceStorageProvider);
+    if (storage.tryLoadSync(scope) == null) return;
+    ref.read(provider.notifier).syncFromPlainText(text);
+  }
+
   /// 更新角色
   ///
   /// [character] 更新后的角色数据
+  /// [syncPillLanes] 外部修改角色正文时同步药丸 lane；来自药丸投影回写时传 false 避免回环。
   ///
   /// Requirements: 2.2, 2.3, 2.4, 2.5
-  void updateCharacter(CharacterPrompt character) {
+  void updateCharacter(CharacterPrompt character, {bool syncPillLanes = true}) {
+    final previous = state.findCharacterById(character.id);
     state = state.updateCharacter(character).normalizeCustomPositions();
     _saveConfig();
+    if (syncPillLanes && previous != null) {
+      final updated = state.findCharacterById(character.id);
+      if (updated != null) {
+        _syncCharacterPillLanes(previous, updated);
+      }
+    }
   }
 
   /// 重新排序角色
@@ -138,7 +227,8 @@ class CharacterPromptNotifier extends _$CharacterPromptNotifier {
   ///
   /// 用于随机生成时一次性设置所有角色
   void replaceAll(List<CharacterPrompt> characters) {
-    final removedIds = state.characters.map((c) => c.id).toSet()
+    final previousById = {for (final c in state.characters) c.id: c};
+    final removedIds = previousById.keys.toSet()
       ..removeAll(characters.map((c) => c.id));
     state = CharacterPromptConfig(
       characters: characters,
@@ -146,23 +236,34 @@ class CharacterPromptNotifier extends _$CharacterPromptNotifier {
     ).normalizeCustomPositions();
     _saveConfig();
     _deletePillLanes(removedIds);
+    for (final next in state.characters) {
+      _syncCharacterPillLanes(previousById[next.id], next);
+    }
   }
 
   /// Restores metadata and global coordinate mode as well as character text.
   /// Call only after the complete snapshot has been validated and backed up.
   void restoreAgentSnapshot(CharacterPromptConfig config) {
-    final removedIds = state.characters.map((c) => c.id).toSet()
+    final previousById = {for (final c in state.characters) c.id: c};
+    final removedIds = previousById.keys.toSet()
       ..removeAll(config.characters.map((c) => c.id));
     state = config;
     _saveConfig();
     _deletePillLanes(removedIds);
+    for (final next in state.characters) {
+      _syncCharacterPillLanes(previousById[next.id], next);
+    }
   }
 
   /// 追加多个角色并保留现有角色及其位置设置。
   void appendAll(List<CharacterPrompt> characters) {
     if (characters.isEmpty) return;
+    final previousById = {for (final c in state.characters) c.id: c};
     state = state.copyWith(characters: [...state.characters, ...characters]);
     _saveConfig();
+    for (final next in characters) {
+      _syncCharacterPillLanes(previousById[next.id], next);
+    }
   }
 
   /// 向上移动角色

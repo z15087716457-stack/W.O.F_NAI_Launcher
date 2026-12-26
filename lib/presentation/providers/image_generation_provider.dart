@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 import '../../data/models/image/image_operation.dart';
@@ -10,7 +9,10 @@ import 'package:image/image.dart' as img;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../core/network/generation_failure.dart';
+import '../../core/network/request_builders/nai_image_request_builder.dart'
+    show VibeEncodingFailure;
 import '../../core/services/anlas_calculator.dart';
+import '../../core/services/desktop_app_shutdown_service.dart';
 import '../../core/utils/localization_extension.dart';
 import 'generation/image_workflow_controller.dart';
 import 'generation/local_upscale_provider.dart';
@@ -24,6 +26,7 @@ import '../../core/utils/prompt_input_normalization.dart';
 import '../../core/utils/prompt_preset_resolution.dart';
 import '../../core/services/character_conversion_service.dart';
 import '../../data/services/image_metadata_service.dart';
+import '../../data/services/gallery/gallery_image_writer.dart';
 import '../../data/models/upscale/local_upscale_models.dart';
 import '../../data/datasources/remote/nai_image_generation_api_service.dart';
 import '../../data/models/character/character_prompt.dart' as ui_character;
@@ -161,6 +164,9 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   int _activeGenerationRunId = 0;
   ImageOperation? _activeImageOperation;
   UpscaleWorkflowSettings? _activeLocalEnhance;
+  // Covers the handoff from publishing the last enhanced slot to the normal
+  // batch save. A synchronous cancel in that window takes over the save once.
+  bool _enhancementAwaitingCommit = false;
   GenerationRetryRequest? _lastRequest;
   GenerationRetryRequest? get lastRequest => _lastRequest;
 
@@ -184,6 +190,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   int _startGenerationRun({ImageOperation? operation}) {
     _activeImageOperation = operation;
     _activeLocalEnhance = null;
+    _enhancementAwaitingCommit = false;
     _pendingFinalImages.clear();
     _isCancelled = false;
     _lastRequest = null;
@@ -486,7 +493,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     final charCaptions = <Map<String, dynamic>>[];
     final charNegCaptions = <Map<String, dynamic>>[];
 
-    for (final char in params.characters) {
+    for (final char in params.effectiveCharactersForRequest) {
       final useCharacterPosition =
           params.useCoords && char.positionX != null && char.positionY != null;
       final x = useCharacterPosition ? char.positionX!.clamp(0.0, 1.0) : 0.5;
@@ -542,22 +549,36 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     return 'NovelAI';
   }
 
-  Future<ImageParams> _prepareVibesForGeneration(
+  Future<ImageParams?> _prepareVibesForGeneration(
     ImageParams params, {
+    required int generationRunId,
     bool syncCurrentState = true,
   }) async {
     if (!AnlasCalculator.usesVibeReferences(params)) {
       return params;
     }
 
+    String? account() => ref.exists(authNotifierProvider)
+        ? ref.read(authNotifierProvider).accountId
+        : null;
+    final owner = account();
+    bool isCurrent() =>
+        !_shouldAbortGenerationRun(generationRunId) && account() == owner;
     final notifier = ref.read(generationParamsNotifierProvider.notifier);
     final encodedVibes = await notifier.ensureVibeReferencesEncoded(
       params.vibeReferencesV4,
       model: params.model,
       requestParams: params,
       syncCurrentState: syncCurrentState,
+      isCurrent: isCurrent,
     );
 
+    if (_shouldAbortGenerationRun(generationRunId)) return null;
+    if (account() != owner) {
+      _lastRequest = null;
+      cancel();
+      return null;
+    }
     if (identical(encodedVibes, params.vibeReferencesV4)) {
       return params;
     }
@@ -576,11 +597,15 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         preserveSnapshot
             ? params
             : preparePromptParams(params, resolvePresets: resolvePresets),
+        generationRunId: generationRunId,
         syncCurrentState: !preserveSnapshot,
       );
     } catch (error) {
       // 准备参数时占位已经出现；失败必须结束加载，旧请求不能改写新请求。
       if (!_shouldAbortGenerationRun(generationRunId)) {
+        // A rejected reference is not a submitted prompt snapshot. Repeating
+        // the incomplete snapshot would also skip prompt preparation.
+        _lastRequest = null;
         state = state.copyWith(
           status: GenerationStatus.error,
           errorMessage: error.toString(),
@@ -721,12 +746,14 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     GenerationBatchCallback? onBatchEvent,
     int? imagesPerRequestOverride,
     ImageOperation? operation,
+    ImageWorkflowState? workflowOverride,
   }) => _withPostBillingRefresh(
     () => _generate(
       params,
       onBatchEvent: onBatchEvent,
       imagesPerRequestOverride: imagesPerRequestOverride,
       operation: operation,
+      workflowOverride: workflowOverride,
     ),
   );
 
@@ -805,17 +832,21 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     return frame;
   }
 
-  Future<bool> saveCreatorFrame(CreatorFrame frame) async {
-    final path = state.findImageById(frame.image.id)?.filePath;
-    if (path != null && path.isNotEmpty && await File(path).exists()) {
-      return true;
+  Future<GeneratedImage> saveCreatorFrame(CreatorFrame frame) async {
+    final current = state.findImageById(frame.image.id);
+    final path = current?.filePath;
+    if (current != null &&
+        path != null &&
+        await GalleryImageWriter.matches(path, current.bytes)) {
+      return current;
     }
     final saved = await _saveImagesToGallery(
       [frame.image],
       frame.params,
       saveImages: true,
+      freezeSequenceFrame: true,
     );
-    return saved.single.filePath?.isNotEmpty == true;
+    return saved.single;
   }
 
   /// Independent style drafts own their characters, presets and references.
@@ -876,6 +907,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     state = state.copyWith(
       generationRunId: generationRunId,
       status: GenerationStatus.generating,
+      isSaving: false,
       progress: 0.0,
       currentImage: 1,
       totalImages: 1,
@@ -909,7 +941,11 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       onPrepared: onPrepared,
       onCreatorFrame: onCreatorFrame,
     );
-    if (failure != null && failure.stopsRun) throw failure;
+    // A creator session must save a delivered frame before propagating a
+    // late terminal status. Other explore callers receive the error directly.
+    if (failure != null && failure.stopsRun && onCreatorFrame == null) {
+      throw failure;
+    }
     stopwatch.stop();
 
     // 与生成前快照比 id 找新图：currentImages 优先，history 兜底。
@@ -975,9 +1011,11 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     ];
 
     _activeImageOperation = operation;
+    // Explicit source actions already own their params. An unrelated canvas
+    // tool (especially upscale) must not become their retry pricing mode.
     final requestWorkflow =
         workflowOverride ??
-        (ref.exists(imageWorkflowControllerProvider)
+        (operation == null && ref.exists(imageWorkflowControllerProvider)
             ? ref.read(imageWorkflowControllerProvider)
             : null) ??
         const ImageWorkflowState();
@@ -1031,6 +1069,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     state = state.copyWith(
       generationRunId: generationRunId,
       currentImages: withOriginal([]),
+      isSaving: false,
       status: GenerationStatus.generating,
       progress: 0.0,
       currentImage: 1,
@@ -1039,61 +1078,6 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       batchWidth: effectiveParams.width,
       batchHeight: effectiveParams.height,
     );
-
-    if (_activeLocalEnhance != null) {
-      try {
-        final models = await ref.read(localUpscaleModelsProvider.future);
-        if (_shouldAbortGenerationRun(generationRunId)) return;
-        if (!models.any(
-          (model) =>
-              model.installed && model.id == _activeLocalEnhance!.localModel,
-        )) {
-          state = state.copyWith(
-            status: GenerationStatus.error,
-            errorMessage: currentL10n.localUpscale_notInstalled,
-            clearStreamPreview: true,
-          );
-          return;
-        }
-      } catch (_) {
-        if (_shouldAbortGenerationRun(generationRunId)) return;
-        state = state.copyWith(
-          status: GenerationStatus.error,
-          errorMessage: currentL10n.localUpscale_modelMissing,
-          clearStreamPreview: true,
-        );
-        return;
-      }
-    }
-
-    final preparedParams = await _prepareGenerationParams(
-      effectiveParams,
-      generationRunId,
-      preserveSnapshot: preparedPrompt,
-      resolvePresets: resolvePresets,
-    );
-    if (preparedParams == null || _shouldAbortGenerationRun(generationRunId)) {
-      return;
-    }
-    // 一次点击对应一次请求。多图共享一组参数，失败重试复用实际发送的种子。
-    final ImageParams request;
-    if (batchSize == 1) {
-      request = _materializeRandomSeed(preparedParams.copyWith(nSamples: 1));
-    } else if (operation == ImageOperation.variations &&
-        (!retry || preparedParams.seed == -1)) {
-      // Official variations pair the noise seed with its successor.
-      final noiseSeed = Random().nextInt(_randomSeedExclusiveUpperBound);
-      request = preparedParams.copyWith(
-        nSamples: batchSize,
-        seed: noiseSeed + 1,
-        extraNoiseSeed: noiseSeed,
-      );
-    } else {
-      request = _materializeRandomSeed(
-        preparedParams.copyWith(nSamples: batchSize),
-      );
-    }
-    _lastRequest = _lastRequest!.withParams(request);
 
     Future<void> emit(
       GenerationBatchEventKind kind, {
@@ -1118,6 +1102,66 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     );
 
     const complete = GenerationBatchEventKind.complete;
+
+    if (_activeLocalEnhance != null) {
+      try {
+        final models = await ref.read(localUpscaleModelsProvider.future);
+        if (_shouldAbortGenerationRun(generationRunId)) return;
+        if (!models.any(
+          (model) =>
+              model.installed && model.id == _activeLocalEnhance!.localModel,
+        )) {
+          _lastRequest = null;
+          state = state.copyWith(
+            status: GenerationStatus.error,
+            errorMessage: currentL10n.localUpscale_notInstalled,
+            clearStreamPreview: true,
+          );
+          await emit(complete, error: state.errorMessage);
+          return;
+        }
+      } catch (_) {
+        if (_shouldAbortGenerationRun(generationRunId)) return;
+        _lastRequest = null;
+        state = state.copyWith(
+          status: GenerationStatus.error,
+          errorMessage: currentL10n.localUpscale_modelMissing,
+          clearStreamPreview: true,
+        );
+        return emit(complete, error: state.errorMessage);
+      }
+    }
+
+    final preparedParams = await _prepareGenerationParams(
+      effectiveParams,
+      generationRunId,
+      preserveSnapshot: preparedPrompt,
+      resolvePresets: resolvePresets,
+    );
+    if (_shouldAbortGenerationRun(generationRunId)) return;
+    if (preparedParams == null) {
+      return emit(complete, error: state.errorMessage);
+    }
+    // 一次点击对应一次请求。多图共享一组参数，失败重试复用实际发送的种子。
+    final ImageParams request;
+    if (batchSize == 1) {
+      request = _materializeRandomSeed(preparedParams.copyWith(nSamples: 1));
+    } else if (operation == ImageOperation.variations &&
+        (!retry || preparedParams.seed == -1)) {
+      // Official variations pair the noise seed with its successor.
+      final noiseSeed = Random().nextInt(_randomSeedExclusiveUpperBound);
+      request = preparedParams.copyWith(
+        nSamples: batchSize,
+        seed: noiseSeed + 1,
+        extraNoiseSeed: noiseSeed,
+      );
+    } else {
+      request = _materializeRandomSeed(
+        preparedParams.copyWith(nSamples: batchSize),
+      );
+    }
+    _lastRequest = _lastRequest!.withParams(request);
+
     await emit(GenerationBatchEventKind.start);
     if (_shouldAbortGenerationRun(generationRunId)) {
       return emit(complete, error: 'cancelled');
@@ -1179,6 +1223,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         return;
       }
       _pendingFinalImages.clear();
+      _enhancementAwaitingCommit = false;
       if (generated.isNotEmpty) {
         state = state.copyWith(
           currentImages: withOriginal(generated),
@@ -1209,13 +1254,17 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     );
     if (_shouldAbortGenerationRun(generationRunId)) return;
     if (!retryable) _lastRequest = null;
+    // A manual retry may have finished while the gallery index was updating.
+    final completedImages = withOriginal([
+      for (final image in allImages) state.findImageById(image.id) ?? image,
+    ]);
     state = state.copyWith(
       status: lastBatchError == null
           ? GenerationStatus.completed
           : GenerationStatus.error,
       errorMessage: lastBatchError?.message,
-      currentImages: withOriginal(allImages),
-      displayImages: withOriginal(allImages),
+      currentImages: completedImages,
+      displayImages: completedImages,
       displayWidth: allImages.isEmpty
           ? preparedParams.width
           : allImages.first.width,
@@ -1293,13 +1342,21 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       try {
         final source = ImageSaveUtils.hasEmbeddedNovelAiMetadata(raw.bytes)
             ? raw.bytes
-            : await ImageSaveUtils.rebuildImageBytesWithMetadata(
-                imageBytes: raw.bytes,
-                params: params,
-                actualSeed: params.seed,
-              );
+            : await (() {
+                final (charCaptions, charNegCaptions) = _buildCharacterCaptions(
+                  params,
+                );
+                return ImageSaveUtils.rebuildImageBytesWithMetadata(
+                  imageBytes: raw.bytes,
+                  params: params,
+                  actualSeed: raw.metadata?.seed ?? params.seed,
+                  charCaptions: charCaptions,
+                  charNegCaptions: charNegCaptions,
+                  useCoords: params.useCoords,
+                );
+              })();
         if (_shouldAbortGenerationRun(runId)) break;
-        upscaled = await ref
+        final output = await ref
             .read(localUpscaleTaskProvider.notifier)
             .processGenerated(
               source,
@@ -1307,6 +1364,23 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
               scale: settings.localScale,
               seedvr2Options: settings.selectedSeedvr2Options,
             );
+        if (_shouldAbortGenerationRun(runId)) break;
+        if (ref.read(localUpscaleTaskProvider).error ==
+            LocalUpscaleError.cancelled) {
+          // Cancel before removing this raw slot. All returned images, including
+          // unprocessed ones, must remain available on the canvas and in history.
+          cancel();
+          break;
+        }
+        if (output != null) {
+          final bytes = await ImageSaveUtils.inheritSourceMetadata(
+            imageBytes: output.bytes,
+            sourceBytes: source,
+            width: output.width,
+            height: output.height,
+          );
+          upscaled = LocalUpscaleResult(bytes, output.width, output.height);
+        }
       } catch (error, stackTrace) {
         AppLogger.e(
           'Local enhancement failed',
@@ -1331,6 +1405,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
               batchIndex: raw.batchIndex,
             );
       result.add(completed);
+      _enhancementAwaitingCommit = true;
       state = state.copyWith(
         currentImages: [...state.currentImages, completed],
         history: _prependCompletedHistory([completed]),
@@ -1568,33 +1643,37 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     return null;
   }
 
+  final _pendingSaves = <String, Future<void>>{};
+
+  Future<void>? pendingSave(String imageId) => _pendingSaves[imageId];
+
   Future<List<GeneratedImage>> _saveImagesToGallery(
     List<GeneratedImage> images,
     ImageParams params, {
     required bool saveImages,
+    bool freezeSequenceFrame = false,
     String? saveDirectoryPath,
     bool syncToGalleryIndex = true,
   }) async {
     if (!saveImages) return images;
     final results = [...images];
-
+    final writing = Completer<void>();
+    final unregister = DesktopAppShutdownService.registerCleanup(
+      () => writing.future,
+      name: 'Generated image writes',
+    );
+    for (final image in images) {
+      _pendingSaves[image.id] = writing.future;
+    }
+    final failed = <String>{};
+    final savedImages = <GeneratedImage>[];
+    final savedFilePaths = <String>[];
+    var savedCount = 0;
     try {
-      final saveDirPath =
-          saveDirectoryPath ??
-          await GalleryFolderRepository.instance.getRootPath();
-      if (saveDirPath == null) return images;
-      final saveDir = Directory(saveDirPath);
-      if (!await saveDir.exists()) {
-        await saveDir.create(recursive: true);
-      }
-
       final (charCaptions, charNegCaptions) = _buildCharacterCaptions(params);
 
-      int savedCount = 0;
-      final savedFilePaths = <String>[];
-      final savedImages = <GeneratedImage>[];
-
       for (final (index, image) in images.indexed) {
+        Uint8List? payload;
         try {
           // 从图片元数据中提取实际的 seed（文件名与元数据嵌入共用）
           final hasEmbeddedMetadata = ImageSaveUtils.hasEmbeddedNovelAiMetadata(
@@ -1613,40 +1692,84 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
             }
           }
 
-          // 原子保存：未分类路径 + 独占防冲突 + 失败清理，全部在工具内完成
-          final filePath = await ImageSaveUtils.saveBytesToGalleryPath(
-            rootPath: saveDirPath,
-            bytes:
-                hasEmbeddedMetadata || image.operation == ImageOperation.upscale
-                ? image.bytes
-                : await ImageSaveUtils.rebuildImageBytesWithMetadata(
-                    imageBytes: image.bytes,
-                    params: params.copyWith(
-                      width: image.width,
-                      height: image.height,
-                    ),
-                    actualSeed: actualSeed,
-                    charCaptions: charCaptions,
-                    charNegCaptions: charNegCaptions,
-                    useCoords: params.useCoords,
-                    useStealth: false,
+          // Keep exactly the payload associated with this request, even
+          // when resolving or creating the destination subsequently fails.
+          final bytes =
+              hasEmbeddedMetadata || image.operation == ImageOperation.upscale
+              ? image.bytes
+              : await ImageSaveUtils.rebuildImageBytesWithMetadata(
+                  imageBytes: image.bytes,
+                  params: params.copyWith(
+                    width: image.width,
+                    height: image.height,
                   ),
+                  actualSeed: actualSeed,
+                  charCaptions: charCaptions,
+                  charNegCaptions: charNegCaptions,
+                  useCoords: params.useCoords,
+                );
+          payload = bytes;
+          final saveDirPath = saveDirectoryPath ??=
+              await GalleryFolderRepository.instance.getRootPath();
+          if (saveDirPath == null || saveDirPath.isEmpty) {
+            throw StateError(currentL10n.imageViewer_notSaved);
+          }
+          final filePath = await GalleryImageWriter.writeNew(
+            rootPath: saveDirPath,
+            bytes: bytes,
             seed: actualSeed,
           );
           savedCount++;
           savedFilePaths.add(filePath);
 
           // 更新 filePath 到 GeneratedImage
-          final updatedImage = image.copyWithFilePath(filePath);
-          _updateImageInState(image.id, updatedImage);
+          final updatedImage = image.copyWithFilePath(
+            filePath,
+            savedBytes: bytes,
+          );
           results[index] = updatedImage;
           savedImages.add(updatedImage);
         } catch (e) {
+          if (payload != null && !identical(payload, image.bytes)) {
+            // The sequence owns the prepared frame until it is written.
+            // Ordinary auto-save keeps the server response on the canvas.
+            results[index] = freezeSequenceFrame
+                ? image.withSavePayload(payload)
+                : image.copyWith(retrySaveBytes: payload);
+          }
+          failed.add(image.id);
           AppLogger.e('自动保存图像失败: $e');
+        }
+        if (!_disposed && state.findImageById(image.id) != null) {
+          _updateImageInState(image.id, results[index]);
+        }
+        final saved = results[index];
+        if (saved.filePath != null) {
+          await _recordPinSave(saved.id, saved.filePath!, saved.bytes);
         }
       }
 
-      if (savedCount > 0) {
+      if (!_disposed && failed.isNotEmpty) {
+        final missing = failed.where((id) {
+          final image = state.findImageById(id);
+          return image != null && image.filePath == null;
+        });
+        state = state.copyWith(
+          errorMessage: state.errorMessage,
+          failedSaveIds: {...state.failedSaveIds, ...missing},
+        );
+      }
+    } finally {
+      for (final image in images) {
+        if (_pendingSaves[image.id] == writing.future) {
+          _pendingSaves.remove(image.id);
+        }
+      }
+      writing.complete();
+      unregister();
+    }
+    try {
+      if (!_disposed && savedCount > 0) {
         if (syncToGalleryIndex) {
           // 【优化】使用即时添加新图像，避免全量扫描延迟
           final galleryNotifier = ref.read(
@@ -1686,7 +1809,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         AppLogger.d('自动保存完成: $savedCount 张图像', 'AutoSave');
       }
     } catch (e) {
-      AppLogger.e('自动保存失败: $e');
+      AppLogger.e('图片已写入，图库同步失败: $e');
     }
     return results;
   }
@@ -1797,13 +1920,18 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     (List<GeneratedImage>, GenerationFailure?, ImageParams) finish(
       GenerationFailure? interruption,
     ) {
-      final partial = finalImages.length < batchSize;
+      // A surplus image at slot 2 cannot fill a hole at slot 1.
+      final partial = initialSlots.any(
+        (slot) => !finalImages.containsKey(slot.imageNumber - currentStart),
+      );
       if (partial) {
         _appendFailedStreamSnapshotsForCurrentSlots(generationRunId);
       }
       return (
         _orderedFinalImages(),
-        partial || interruption?.stopsRun == true
+        partial ||
+                interruption?.stopsRun == true ||
+                interruption is GenerationArchiveFailure
             ? interruption ?? GenerationFailure.missingImages
             : null,
         resultParams,
@@ -1847,6 +1975,8 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
             );
           }
           acceptFinal(chunk.sampleIndex, chunk.finalImage!);
+          // Keep surplus results, but never replace a requested preview slot.
+          if (chunk.sampleIndex < 0 || chunk.sampleIndex >= batchSize) continue;
           final slot = StreamPreviewSlot(
             imageNumber: imageNumber,
             totalImages: total,
@@ -1867,7 +1997,12 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
         return (const <GeneratedImage>[], null, requestParams);
       }
       final failure = GenerationFailure.from(error);
+      if (failure is VibeEncodingFailure) {
+        _applyVibeEncodings(resultParams, failure.vibeEncodingMap);
+        throw failure;
+      }
       if (finalImages.isNotEmpty) return finish(failure);
+      if (failure is GenerationArchiveFailure) throw failure;
       // 仅服务端明确拒绝流式且尚无进度时切换协议。断流时请求可能已计费。
       if (receivedProgress || !_isStreamingNotAllowed(failure.message)) {
         throw failure;
@@ -1912,7 +2047,11 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   }) async {
     if (_shouldAbortGenerationRun(generationRunId)) return null;
     try {
-      final (images, _, actualParams) = await _generateBatchWithStream(
+      final (
+        images,
+        interruption,
+        actualParams,
+      ) = await _generateBatchWithStream(
         params,
         current,
         total,
@@ -1926,11 +2065,23 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       );
       if (_shouldAbortGenerationRun(generationRunId)) return null;
       _pendingFinalImages.clear();
+      _enhancementAwaitingCommit = false;
       // A response may carry new Vibe encodings. Keep them on this canvas.
       onPrepared?.call(actualParams);
       _lastRequest = null;
+      final terminal =
+          interruption is GenerationArchiveFailure ||
+              interruption?.stopsRun == true
+          ? interruption
+          : null;
       state = state.copyWith(
-        status: GenerationStatus.completed,
+        isSaving:
+            onCreatorFrame == null &&
+            ref.read(imageSaveSettingsNotifierProvider).autoSave,
+        status: terminal == null
+            ? GenerationStatus.completed
+            : GenerationStatus.error,
+        errorMessage: terminal?.message,
         currentImages: generatedList,
         displayImages: generatedList,
         displayWidth: generatedList.first.width,
@@ -1943,12 +2094,20 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
       );
       _retainSharePreparationCacheForCurrentHistory();
       if (onCreatorFrame != null) {
-        onCreatorFrame((image: generatedList.single, params: actualParams));
+        onCreatorFrame((image: generatedList.first, params: actualParams));
       } else {
-        await _autoSaveIfEnabled(generatedList, actualParams);
+        try {
+          await _autoSaveIfEnabled(generatedList, actualParams);
+        } finally {
+          if (!_disposed &&
+              _isCurrentGenerationRun(generationRunId) &&
+              state.isSaving) {
+            state = state.copyWith(isSaving: false);
+          }
+        }
       }
       _preloadMetadataInBackground(generatedList);
-      return null;
+      return terminal;
     } catch (error) {
       if (_shouldAbortGenerationRun(generationRunId)) return null;
       final failure = GenerationFailure.from(error);
@@ -1968,27 +2127,39 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
 
   /// 取消当前请求并停止后续生成。
   void cancel() {
-    if (!state.isGenerating && _otherCanvasBusy) return;
+    if (state.isSaving || (!state.isGenerating && _otherCanvasBusy)) return;
     final generationRunId = _activeGenerationRunId;
     final apiService = ref.exists(naiImageGenerationApiServiceProvider)
         ? ref.read(naiImageGenerationApiServiceProvider)
         : null;
 
+    // Completed enhancements were already published, but their batch has
+    // not reached auto-save yet. The remaining slots still hold the raw PNGs.
     final pendingImages = _orderedFinalImages();
     _pendingFinalImages.clear();
-    if (pendingImages.isNotEmpty) {
+    if (pendingImages.isNotEmpty || _enhancementAwaitingCommit) {
+      _enhancementAwaitingCommit = false;
       final retained = [...state.currentImages, ...pendingImages];
       state = state.copyWith(
         currentImages: retained,
         displayImages: retained,
         displayWidth: retained.first.width,
         displayHeight: retained.first.height,
-        history: _style ? const [] : _prependCompletedHistory(pendingImages),
+        history: _style ? const [] : _prependCompletedHistory(retained),
       );
       _retainSharePreparationCacheForCurrentHistory();
       final submitted = _lastRequest?.params;
-      if (!_style && submitted != null && _activeLocalEnhance == null) {
-        unawaited(_autoSaveIfEnabled(pendingImages, submitted));
+      if (!_style && submitted != null) {
+        final completed = retained
+            .where(
+              (image) =>
+                  image.generationRunId == generationRunId &&
+                  !image.isVariationOriginal &&
+                  image.canSave &&
+                  image.filePath == null,
+            )
+            .toList();
+        unawaited(_autoSaveIfEnabled(completed, submitted));
       }
     }
 
@@ -2018,6 +2189,8 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   void clearError() {
     if (state.status == GenerationStatus.error) {
       state = state.copyWith(status: GenerationStatus.idle, errorMessage: null);
+    } else if (state.failedSaveIds.isNotEmpty) {
+      state = state.copyWith(failedSaveIds: const {});
     }
   }
 
@@ -2053,21 +2226,37 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
   }
 
   /// 更新指定生成图像的本地文件路径。
-  void updateImageFilePath(String imageId, String filePath) {
-    GeneratedImage? image;
-    for (final candidate in [
-      ...state.currentImages,
-      ...state.history,
-      ...state.displayImages,
-    ]) {
-      if (candidate.id == imageId) {
-        image = candidate;
-        break;
-      }
+  Future<void> updateImageFilePath(
+    String imageId,
+    String filePath, {
+    Uint8List? savedBytes,
+  }) async {
+    if (_disposed) return;
+    final image = state.findImageById(imageId);
+    if (image != null && image.filePath != filePath) {
+      _updateImageInState(
+        imageId,
+        image.copyWithFilePath(filePath, savedBytes: savedBytes),
+      );
     }
+    await _recordPinSave(imageId, filePath, savedBytes ?? image?.bytesForSave);
+  }
 
-    if (image == null || image.filePath == filePath) return;
-    _updateImageInState(imageId, image.copyWithFilePath(filePath));
+  Future<void> _recordPinSave(String id, String path, Uint8List? bytes) async {
+    if (_style || _disposed || !ref.exists(canvasPinnedNotifierProvider)) {
+      return;
+    }
+    try {
+      await ref
+          .read(canvasPinnedNotifierProvider.notifier)
+          .recordGallerySave(id, path, bytes);
+    } catch (error) {
+      // A pin index error does not invalidate a completed gallery write.
+      AppLogger.w(
+        'Failed to update pinned image after saving: $error',
+        'Generation',
+      );
+    }
   }
 
   /// 更新状态中的单个图像
@@ -2094,6 +2283,7 @@ class ImageGenerationNotifier extends _$ImageGenerationNotifier {
     );
 
     state = state.copyWith(
+      errorMessage: state.errorMessage,
       currentImages: updatedCurrentImages,
       history: updatedHistory,
       displayImages: updatedDisplayImages,

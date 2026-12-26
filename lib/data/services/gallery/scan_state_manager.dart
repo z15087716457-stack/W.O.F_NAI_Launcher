@@ -470,7 +470,10 @@ class ScanStateManager {
 
   /// 初始化
   Future<void> initialize() async {
-    if (_box != null) return;
+    if (_box?.isOpen == true) return;
+    // Hive.close() invalidates the box even when the manager survives.
+    // A newly opened root must not inherit the previous root's log.
+    if (_box != null) _logs.clear();
     _box = await Hive.openBox<String>(
       _hiveBoxName,
       compactionStrategy: (entries, deletedEntries) => deletedEntries > 20,
@@ -510,6 +513,7 @@ class ScanStateManager {
         return false;
       }
 
+      if (_box?.isOpen == false) await initialize();
       _isScanning = true;
       _currentScanType = type;
       _existingInDatabase = existingInDatabase;
@@ -738,6 +742,7 @@ class ScanStateManager {
   /// 清除检查点（私有）
   Future<void> _clearCheckpoint() async {
     try {
+      if (_box?.isOpen == false) await initialize();
       await _box?.delete(_checkpointKey);
     } catch (e) {
       AppLogger.w('Failed to clear checkpoint: $e', 'ScanStateManager');
@@ -804,6 +809,7 @@ class ScanStateManager {
 
   /// 清除所有日志
   Future<void> clearLogs() async {
+    if (_box?.isOpen == false) await initialize();
     _logs.clear();
     await _box?.delete(_logsKey);
     logInfo('日志已清除');

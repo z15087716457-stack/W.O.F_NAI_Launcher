@@ -844,6 +844,9 @@ class SettingsGenerationData {
     this.batteryRechargedToday = 0,
     this.exhaustedToday = 0,
     this.billedToday = 0,
+    this.estimatedDropsToday = 0,
+    this.maxEstimatedDropToday = 0,
+    this.mergedDropsToday = 0,
   });
 
   /// 按当前生图参数估算一次的消耗；null = 拿不到（不显示那一行）。
@@ -853,6 +856,9 @@ class SettingsGenerationData {
   final List<int> hourlyUsage;
   final int warningsToday;
   final int maxSingleToday;
+  final int estimatedDropsToday;
+  final int maxEstimatedDropToday;
+  final int mergedDropsToday;
 
   /// 提示词翻译当前用的模型显示名；null = 未配置。
   final String? translationModel;

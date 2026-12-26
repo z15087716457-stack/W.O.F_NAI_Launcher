@@ -1,3 +1,5 @@
+import 'package:nai_launcher/data/models/vibe/vibe_reference.dart';
+import 'package:nai_launcher/presentation/providers/nai_agent/nai_agent_generation_binding.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -17,6 +19,7 @@ import 'package:nai_launcher/data/datasources/remote/nai_image_generation_api_se
 import 'package:nai_launcher/data/providers/auth_provider.dart';
 import 'package:nai_launcher/data/repositories/character_prompt_repository.dart';
 import 'package:nai_launcher/data/services/gallery/unified_gallery_service.dart';
+import 'package:nai_launcher/data/services/metadata/unified_metadata_parser.dart';
 import 'package:nai_launcher/presentation/providers/image_generation_provider.dart';
 import 'package:nai_launcher/presentation/providers/image_save_settings_provider.dart';
 import 'package:nai_launcher/presentation/providers/krita/krita_bridge_notifier.dart';
@@ -127,6 +130,92 @@ void main() {
     );
   }
 
+  test('Vibe encoding is authorized once for the entire series', () async {
+    final params = scope.read(generationParamsNotifierProvider.notifier);
+    params.updateSteps(20);
+    params.updateSize(832, 1216);
+    params.setVibeReferences([
+      VibeReference(
+        displayName: 'pending',
+        vibeEncoding: '',
+        rawImageData: Uint8List.fromList(
+          img.encodePng(img.Image(width: 64, height: 64)),
+        ),
+      ),
+    ]);
+    final quote = backend.singleQuote();
+    expect(quote, 2);
+    int? approved;
+    final session = await backend.openSeries(
+      plan: const CreatorPlan(count: 20),
+      unitCost: quote,
+      alive: () => true,
+      confirm: (cost) async {
+        approved = cost;
+        return false;
+      },
+    );
+    expect(approved, 2);
+    expect(session, isNull);
+    expect(requests, isEmpty);
+  });
+
+  for (final code in [401, 402, 429]) {
+    test(
+      'terminal $code following a completed frame preserves that image and stops subsequent sends',
+      () async {
+        var sends = 0;
+        final png = Uint8List.fromList(
+          img.encodePng(img.Image(width: 512, height: 768)),
+        );
+        when(() => api.generateImageStream(any())).thenAnswer((_) {
+          sends++;
+          return Stream.fromIterable([
+            ImageStreamChunk.complete(png, sampleIndex: 0),
+            ImageStreamChunk.error('API_ERROR_$code'),
+          ]);
+        });
+        final series = (await start())!;
+        for (var i = 0; i < 2; i++) {
+          await expectLater(
+            series.next(() => true),
+            throwsA(
+              isA<StateError>().having(
+                (e) => e.message,
+                'status',
+                contains('$code'),
+              ),
+            ),
+          );
+        }
+        final generation = scope.read(imageGenerationNotifierProvider);
+        expect(generation.status, GenerationStatus.error);
+        expect(generation.history, hasLength(1));
+        expect(File(generation.history.single.filePath!).existsSync(), isTrue);
+        expect(sends, 1);
+        series.close();
+      },
+    );
+  }
+
+  test('Agent cannot claim the gap between creator frames', () async {
+    final check = Provider<bool Function()>(
+      (ref) =>
+          () => naiAgentGenerationBusy(ref),
+    );
+    final busy = scope.read(check);
+    expect(busy(), isFalse);
+    final series = (await start())!;
+    expect(busy(), isTrue);
+    await series.next(() => true);
+    expect(scope.read(imageGenerationNotifierProvider).isGenerating, isFalse);
+    expect(busy(), isTrue);
+    await series.next(() => true);
+    series.close();
+    expect(busy(), isFalse);
+    expect(requests, hasLength(2));
+  });
+
   test(
     'frozen one-at-a-time requests actually save before returning, without changing the draft',
     () async {
@@ -225,6 +314,14 @@ void main() {
           .single;
       expect(original.filePath, isNull);
       expect(requests, hasLength(1));
+      final frozen = UnifiedMetadataParser.parseFromImageBytes(
+        original.bytes,
+      ).metadata!;
+      expect(frozen.seed, requests.first.seed);
+      expect(frozen.prompt, contains('night, sky'));
+      scope
+          .read(generationParamsNotifierProvider.notifier)
+          .updatePromptImmediately('draft changed during retry');
       c.togglePause();
       await until(() => c.paused);
       expect(c.retrySave, isTrue);
@@ -242,6 +339,12 @@ void main() {
           .single;
       expect(saved.id, original.id);
       expect(saved.bytes, original.bytes);
+      expect(saved.bytes, same(original.bytes));
+      expect(await File(saved.filePath!).readAsBytes(), original.bytes);
+      expect(
+        scope.read(imageGenerationNotifierProvider).failedSaveIds,
+        isEmpty,
+      );
       expect(saved.filePath, endsWith('-${requests.first.seed}.png'));
       expect(File(saved.filePath!).existsSync(), isTrue);
       billing.verified = true;

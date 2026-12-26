@@ -187,7 +187,10 @@ class _LoadedStorageService extends VibeLibraryStorageService {
 
 class _WarmStorage extends _LoadedStorageService {
   @override
-  Future<VibeLibraryEntry> saveEntry(VibeLibraryEntry entry) async => entry;
+  Future<VibeLibraryEntry> saveEntry(
+    VibeLibraryEntry entry, {
+    Map<String, dynamic>? preservedEncodings,
+  }) async => entry;
 }
 
 class _EmptyStorage extends _LoadedStorageService {

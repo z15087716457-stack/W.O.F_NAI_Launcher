@@ -152,7 +152,10 @@ class _FakeVibeLibraryStorageService extends VibeLibraryStorageService {
   }
 
   @override
-  Future<VibeLibraryEntry?> getEntry(String id) async {
+  Future<VibeLibraryEntry?> getEntry(
+    String id, {
+    String? preferredModel,
+  }) async {
     if (actualEntry != null && actualEntry!.id == id) {
       return actualEntry;
     }

@@ -23,7 +23,9 @@ class ImageExporterNew {
       canvasSize,
       transparentBackground: transparentBackground,
     );
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final byteData = await image.toByteData(
+      format: ui.ImageByteFormat.rawStraightRgba,
+    );
     final width = image.width;
     final height = image.height;
     image.dispose();

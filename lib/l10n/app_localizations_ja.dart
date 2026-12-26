@@ -4805,7 +4805,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String set_importInstallationPreview(int accounts, int prefs) {
-    return 'アカウント $accounts 件と設定 $prefs 件が見つかりました。登録済みのアカウントはスキップし、以下の設定を適用します。素材は引き続き表示されたフォルダーから読み込みます。';
+    return 'アカウント $accounts 件と設定 $prefs 件が見つかりました。登録済みのアカウントはスキップし、以下の設定を適用します。素材は引き続き表示されたフォルダーから読み込みます。インポートを取り消しても、追加したアカウントは残ります。';
   }
 
   @override
@@ -7054,7 +7054,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get localGallery_trashHint =>
-      'ゴミ箱内のファイルはディスクに残っており、次回起動時に完全に削除されます。復元するとすぐにギャラリーへ戻ります。';
+      '次回起動時に、登録中のフォルダにある削除待ちの画像を完全に削除します。残す画像は復元してください。';
 
   @override
   String get localGallery_trashRestore => '復元';
@@ -7803,6 +7803,17 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get vibe_import_importFailed => 'インポートに失敗しました';
+
+  @override
+  String get gen_referenceCorrupt => '参照画像の保存データが破損しています。元のファイルのコピーを保存しました。';
+
+  @override
+  String get gen_referenceOverflow =>
+      '参照画像が上限を超えたため、今回の編集を優先し、元のデータをすべてバックアップしました。';
+
+  @override
+  String get gen_referenceStorageError =>
+      '参照画像を読み書きできません。このウィンドウを開いたまま空き容量とアクセス権を確認してください。';
 
   @override
   String get vibe_saveToLibrary_title => 'ライブラリに保存';
@@ -18328,6 +18339,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tools_hintFocus => '仕上げたい部分を囲むと、モデルは枠内と周囲だけを見るので小さな顔や手がきれいになります';
 
   @override
+  String get tools_focusTooSmall => 'フォーカス枠を広げるか解除してください';
+
+  @override
+  String get tools_paintMaskFirst => 'マスクを描いてから生成してください';
+
+  @override
+  String get gen_archiveIncomplete =>
+      '一部の画像が不足しているか破損しています。正常な画像は保持し、再送信はしていません。';
+
+  @override
+  String get gen_archiveUnreadable => '画像アーカイブを読み取れません。リクエストは再送信していません。';
+
+  @override
   String get tools_clearFocus => 'フォーカス解除';
 
   @override
@@ -20423,6 +20447,64 @@ class AppLocalizationsJa extends AppLocalizations {
   String set_gnTimes(Object n) {
     return '$n 回';
   }
+
+  @override
+  String get set_gnEstimatedDrops => '残高差分の推定';
+
+  @override
+  String set_gnEstimatedDropsDetail(int count, int peak) {
+    return '$count 回、最大差分 $peak';
+  }
+
+  @override
+  String set_gnEstimatedDropsMergedDetail(int count, int merged, int peak) {
+    return '$count 回（統合 $merged 回）、最大差分 $peak';
+  }
+
+  @override
+  String set_gnAnlasEstimatedSub(int count) {
+    return '残高変動 約 $count 回';
+  }
+
+  @override
+  String set_importRefsPreview(int count) {
+    return '復元可能 $count 件';
+  }
+
+  @override
+  String set_importRefsLinked(int count) {
+    return 'リンク済み $count 件';
+  }
+
+  @override
+  String set_importRefsAlreadyLinked(int count) {
+    return '既存 $count 件';
+  }
+
+  @override
+  String set_importRefsMissing(int count) {
+    return '再指定が必要 $count 件';
+  }
+
+  @override
+  String set_importRefsSkipped(int count) {
+    return 'スキップ $count 件';
+  }
+
+  @override
+  String get set_importRefsDuplicate => '重複';
+
+  @override
+  String get set_importRefsUnmanaged => '管理外のファイル';
+
+  @override
+  String get set_importRefsOutside => '指定フォルダ外';
+
+  @override
+  String get set_importRefsBroken => 'リンク切れ';
+
+  @override
+  String get set_importRefsAbsent => 'ファイルなし';
 
   @override
   String get set_gnMaxSingle => '最大 1 回の消費';

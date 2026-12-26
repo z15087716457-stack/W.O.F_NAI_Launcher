@@ -16,6 +16,8 @@ import 'package:nai_launcher/data/services/gallery/gallery_filter_service.dart';
 import 'package:nai_launcher/data/services/gallery/unified_gallery_service.dart';
 import 'package:nai_launcher/presentation/providers/local_gallery_provider.dart';
 
+import '../../../helpers/gallery_test_directory.dart';
+
 /// 注入已初始化服务的 GalleryService notifier（绕开 DatabaseManager 全量初始化）
 class _InjectedGalleryService extends GalleryService {
   _InjectedGalleryService(this._injected);
@@ -111,10 +113,11 @@ void main() {
     tearDown(() async {
       container.dispose();
       await GalleryDeletePoolStoreTestReset.reset();
-      await ConnectionPoolHolder.getInstanceOrNull()?.dispose();
+      await service.dispose();
       await dataSource.dispose();
+      await ConnectionPoolHolder.dispose();
       await Hive.close();
-      await tempDir.delete(recursive: true);
+      await deleteGalleryTestDirectory(tempDir);
     });
 
     test('bulkDelete 后时间线立即不含被删路径（不重扫）', () async {

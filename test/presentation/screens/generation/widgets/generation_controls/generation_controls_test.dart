@@ -437,6 +437,7 @@ class _CaptureGeneration extends ImageGenerationNotifier {
     GenerationBatchCallback? onBatchEvent,
     int? imagesPerRequestOverride,
     ImageOperation? operation,
+    ImageWorkflowState? workflowOverride,
   }) async {
     submitted = params;
     batchSizeOverride = imagesPerRequestOverride;

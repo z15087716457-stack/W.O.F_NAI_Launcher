@@ -580,6 +580,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     final globalShortcuts = <String, VoidCallback>{
       for (final entry in globalNavigationShortcutBranches.entries)
         entry.key: () {
+          FocusManager.instance.primaryFocus?.unfocus();
           ref.read(navActivityProvider.notifier).setCurrentBranch(entry.value);
           widget.navigationShell.goBranch(entry.value.index);
         },

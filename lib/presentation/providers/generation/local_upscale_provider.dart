@@ -173,6 +173,12 @@ class AdvancedUpscaleInstall extends Notifier<AdvancedUpscaleInstallState> {
   }
 }
 
+typedef UpscaleFailure = ({LocalUpscaleError? local, String? cloud});
+
+/// Both backends share one workbench. A new task supersedes the previous
+/// failure, while the navigation log retains each task's own terminal state.
+final upscaleFailureProvider = StateProvider<UpscaleFailure?>((ref) => null);
+
 class LocalUpscaleTaskState {
   const LocalUpscaleTaskState({
     this.running = false,
@@ -200,6 +206,17 @@ class LocalUpscaleTask extends Notifier<LocalUpscaleTaskState> {
   @override
   LocalUpscaleTaskState build() {
     _disposed = false;
+    listenSelf((previous, next) {
+      if (_disposed || previous == null) return;
+      if (next.running && previous.running) return;
+      if (!next.running && !previous.running) return;
+      final error = next.error;
+      ref
+          .read(upscaleFailureProvider.notifier)
+          .state = error == null || error == LocalUpscaleError.cancelled
+          ? null
+          : (local: error, cloud: null);
+    });
     final removeCleanup = DesktopAppShutdownService.registerCleanup(() async {
       _cancellation?.cancel();
       await _pending;
@@ -448,7 +465,7 @@ class LocalUpscaleTask extends Notifier<LocalUpscaleTaskState> {
             canApply: canApply,
             canReplaceDisplay: canReplace,
             onRegistered: (image, displayed) {
-              if (!displayed || _disposed) return;
+              if (!displayed || !canApply()) return;
               ref
                   .read(generationPreviewSelectionProvider.notifier)
                   .select(image.id);
@@ -469,11 +486,19 @@ class LocalUpscaleTask extends Notifier<LocalUpscaleTaskState> {
         );
       }
     } on LocalUpscaleException catch (error) {
-      if (!_disposed) state = LocalUpscaleTaskState(error: error.code);
+      if (!_disposed) {
+        state = LocalUpscaleTaskState(
+          error: cancellation.isCancelled
+              ? LocalUpscaleError.cancelled
+              : error.code,
+        );
+      }
     } catch (_) {
       if (!_disposed) {
-        state = const LocalUpscaleTaskState(
-          error: LocalUpscaleError.processFailed,
+        state = LocalUpscaleTaskState(
+          error: cancellation.isCancelled
+              ? LocalUpscaleError.cancelled
+              : LocalUpscaleError.processFailed,
         );
       }
     } finally {

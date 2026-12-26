@@ -217,4 +217,164 @@ void main() {
       expect(data.total, 299);
     },
   );
+
+  test(
+    'V3: deleting before window during in-flight forward loadMore does not skip boundary key k7',
+    () async {
+      final keys = [for (var i = 0; i < 12; i++) 'k$i'];
+      Completer<List<ImageDetailData>>? pendingLoad;
+      var loadRound = 0;
+      final data = ImageViewerBackend(
+        keys: keys,
+        initialKey: 'k0',
+        pageSize: 3,
+        load: (batch) {
+          loadRound++;
+          if (loadRound == 2) {
+            pendingLoad = Completer<List<ImageDetailData>>();
+            return pendingLoad!.future;
+          }
+          return Future.value(batch.map(source).toList());
+        },
+        readMetadata: (_) async => null,
+        deleteImage: (_) async => true,
+      );
+      addTearDown(data.dispose);
+
+      await data.initialize();
+      final inflight = data.loadMore(forward: true);
+      expect(pendingLoad, isNotNull);
+
+      expect(await data.delete('k0'), isTrue);
+      pendingLoad!.complete(['k4', 'k5', 'k6'].map(source).toList());
+      await inflight;
+
+      // 连续继续向后分页，键列表与 sources 均必须完整覆盖 k1..k9，不得跳过或重复 k7。
+      await data.loadMore(forward: true);
+      await data.loadMore(forward: true);
+      final ids = data.sources.map((i) => i.identifier).toList();
+      expect(data.keys.contains('k7'), isTrue);
+      expect(
+        ids,
+        containsAll(['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9']),
+      );
+      expect(ids.toSet().length, ids.length);
+    },
+  );
+
+  test(
+    'V3: deleting before window during in-flight backward loadMore keeps sources aligned',
+    () async {
+      final keys = [for (var i = 0; i < 12; i++) 'k$i'];
+      Completer<List<ImageDetailData>>? pendingLoad;
+      var loadRound = 0;
+      final data = ImageViewerBackend(
+        keys: keys,
+        initialKey: 'k8',
+        pageSize: 3,
+        load: (batch) {
+          loadRound++;
+          if (loadRound == 2) {
+            pendingLoad = Completer<List<ImageDetailData>>();
+            return pendingLoad!.future;
+          }
+          return Future.value(batch.map(source).toList());
+        },
+        readMetadata: (_) async => null,
+        deleteImage: (_) async => true,
+      );
+      addTearDown(data.dispose);
+
+      await data.initialize();
+      final inflight = data.loadMore(forward: false);
+      expect(pendingLoad, isNotNull);
+
+      expect(await data.delete('k0'), isTrue);
+      pendingLoad!.complete(['k2', 'k3', 'k4'].map(source).toList());
+      await inflight;
+
+      await data.loadMore(forward: false);
+      await data.loadMore(forward: false);
+      final ids = data.sources.map((i) => i.identifier).toList();
+      expect(ids.toSet().length, ids.length);
+      expect(
+        ids,
+        containsAll([
+          'k1',
+          'k2',
+          'k3',
+          'k4',
+          'k5',
+          'k6',
+          'k7',
+          'k8',
+          'k9',
+          'k10',
+          'k11',
+        ]),
+      );
+    },
+  );
+
+  test(
+    'V3: undoDelete during in-flight forward loadMore invalidates stale window bounds',
+    () async {
+      final keys = [for (var i = 0; i < 12; i++) 'k$i'];
+      Completer<List<ImageDetailData>>? pendingLoad;
+      final restoreGate = Completer<void>();
+      var loadRound = 0;
+      final data = ImageViewerBackend(
+        keys: keys,
+        initialKey: 'k0',
+        pageSize: 3,
+        load: (batch) {
+          loadRound++;
+          if (loadRound == 2) {
+            pendingLoad = Completer<List<ImageDetailData>>();
+            return pendingLoad!.future;
+          }
+          return Future.value(batch.map(source).toList());
+        },
+        readMetadata: (_) async => null,
+        deleteImage: (_) async => true,
+        restoreImage: (_) => restoreGate.future,
+      );
+      addTearDown(data.dispose);
+
+      await data.initialize();
+      expect(await data.delete('k0'), isTrue);
+
+      final inflight = data.loadMore(forward: true);
+      expect(pendingLoad, isNotNull);
+
+      // 恢复期间切换选中项，使 undoDelete 跳过 resetWindow，真实检验过期窗口守卫。
+      final undoing = data.undoDelete();
+      await data.select('k2');
+      restoreGate.complete();
+      await undoing;
+
+      pendingLoad!.complete(['k4', 'k5', 'k6'].map(source).toList());
+      await inflight;
+
+      await data.loadMore(forward: true);
+      await data.loadMore(forward: true);
+      final ids = data.sources.map((i) => i.identifier).toList();
+      expect(ids.toSet().length, ids.length);
+      expect(
+        ids,
+        containsAll([
+          'k0',
+          'k1',
+          'k2',
+          'k3',
+          'k4',
+          'k5',
+          'k6',
+          'k7',
+          'k8',
+          'k9',
+        ]),
+      );
+    },
+  );
 }

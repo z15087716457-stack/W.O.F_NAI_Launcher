@@ -267,6 +267,27 @@ class AuthNotifier extends _$AuthNotifier {
   /// 检查已存储的认证状态
   Future<void> _checkExistingAuth() async {
     final request = _beginSession();
+    try {
+      await _checkExistingAuthBody(request);
+    } catch (e, stackTrace) {
+      if (!_ownsSession(request)) return;
+      AppLogger.e(
+        'Startup auth check failed: exception=${e.runtimeType}',
+        e,
+        stackTrace,
+        'Auth',
+      );
+      ref.read(naiApiEndpointServiceProvider).resetToOfficial();
+      final (code, status) = AuthState.parseError(e);
+      state = AuthState(
+        status: AuthStatus.error,
+        errorCode: code,
+        httpStatusCode: status,
+      );
+    }
+  }
+
+  Future<void> _checkExistingAuthBody(int request) async {
     // 0. 检查自动登录设置（默认启用，确保重启后自动恢复登录）
     final prefs = await SharedPreferences.getInstance();
     if (!_ownsSession(request)) return;
@@ -376,14 +397,12 @@ class AuthNotifier extends _$AuthNotifier {
       }
     }
 
-    // 2. 尝试使用保存的账号自动登录
+    // 2. 尝试使用保存的账号自动登录（优先显式默认账号，未指定时回退最近使用）
     final accountManager = ref.read(accountManagerNotifierProvider.notifier);
-    final accounts = accountManager.sortedAccounts;
-    // 注意：sortedAccounts 已按 lastUsedAt 排序，第一个就是最近登录的账号
+    final defaultAccount = accountManager.defaultAccount;
 
-    if (accounts.isNotEmpty) {
-      // 使用最近登录的账号（accounts 已按 lastUsedAt 降序排序）
-      final lastUsedAccount = accounts.first;
+    if (defaultAccount != null) {
+      final lastUsedAccount = defaultAccount;
       AppLogger.auth(
         'Attempting auto-login with account: ${lastUsedAccount.displayName}',
       );
@@ -658,8 +677,6 @@ class AuthNotifier extends _$AuthNotifier {
         allowAnyTokenFormat: endpoint.isThirdParty,
       );
       if (!_ownsSession(request)) return false;
-      await _enableAutoLoginForSavedSession();
-      if (!_ownsSession(request)) return false;
       await ref
           .read(secureStorageServiceProvider)
           .saveAuth(
@@ -770,8 +787,6 @@ class AuthNotifier extends _$AuthNotifier {
 
       ref.read(guestSessionNotifierProvider.notifier).clear();
       AppLogger.auth('Credentials login successful for: $email');
-      await _enableAutoLoginForSavedSession();
-      if (!_ownsSession(request)) return false;
       return true;
     } catch (e) {
       if (!_ownsSession(request)) return false;
@@ -878,8 +893,6 @@ class AuthNotifier extends _$AuthNotifier {
       );
 
       ref.read(guestSessionNotifierProvider.notifier).clear();
-      await _enableAutoLoginForSavedSession();
-      if (!_ownsSession(request)) return const AddAccountResult(success: false);
       AppLogger.auth('tryAddAccount: Success for: $email');
       return AddAccountResult.ok();
     } catch (e) {
@@ -974,17 +987,6 @@ class AuthNotifier extends _$AuthNotifier {
       AppLogger.w(
         '[AuthNotifier] error cleared, state now: status=${state.status}',
         'AUTH',
-      );
-    }
-  }
-
-  Future<void> _enableAutoLoginForSavedSession() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(autoLoginPreferenceKey) != true) {
-      await prefs.setBool(autoLoginPreferenceKey, true);
-      AppLogger.i(
-        'Auto-login enabled after successful saved session login',
-        'Auth',
       );
     }
   }

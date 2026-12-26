@@ -591,6 +591,8 @@ class GenerationImg2ImgEnabled extends Notifier<bool> {
     _pending = _pending.then((_) => _persist(storage, value));
   }
 
+  Future<void> flush() => _pending;
+
   Future<void> _persist(LocalStorageService storage, bool value) async {
     try {
       await storage.setSetting(StorageKeys.generationImg2ImgEnabled, value);
@@ -602,6 +604,9 @@ class GenerationImg2ImgEnabled extends Notifier<bool> {
 
 class ImageWorkflowController extends Notifier<ImageWorkflowState> {
   int _sourceImageRequestId = 0;
+  int _temporaryToolToken = 0;
+  int? _toolAppliedWidth;
+  int? _toolAppliedHeight;
   bool _isDisposed = false;
   ImageParams? _toolParamsSnapshot;
   ImageWorkflowState? _toolWorkflowSnapshot;
@@ -610,6 +615,73 @@ class ImageWorkflowController extends Notifier<ImageWorkflowState> {
   ImageWorkflowState get draftWorkflow => state.temporaryEnhanceSource != null
       ? (_toolWorkflowSnapshot ?? state)
       : state;
+
+  /// Ownership token for the currently active temporary canvas enhance session.
+  /// Returns null when no temporary enhance session is active (including
+  /// persistent sidebar enhance mode).
+  int? captureTemporaryEnhanceToken() =>
+      !_isDisposed && state.temporaryEnhanceSource != null
+      ? _temporaryToolToken
+      : null;
+
+  /// Releases a temporary enhance session only if it is still owned by [token]
+  /// and no tool run is active. Never touches persistent sidebar enhance mode
+  /// or a newer temporary tool session.
+  bool releaseTemporaryEnhance(int token) {
+    if (_isDisposed ||
+        state.isToolRunning ||
+        token != _temporaryToolToken ||
+        state.temporaryEnhanceSource == null) {
+      return false;
+    }
+    closeTemporaryTool();
+    return true;
+  }
+
+  /// Draft params projection isolated from any active temporary canvas tool.
+  /// Preserves explicit size edits made after opening a temporary upscale tool,
+  /// while never inheriting the temporary tool's source image or flags.
+  ImageParams get isolatedDraftParams {
+    final saved = _toolParamsSnapshot;
+    if (saved == null || !identical(_params.sourceImage, _toolSource)) {
+      return _params;
+    }
+    return snapshotDraftParams.copyWith(
+      width: _params.width == _toolAppliedWidth ? saved.width : _params.width,
+      height: _params.height == _toolAppliedHeight
+          ? saved.height
+          : _params.height,
+    );
+  }
+
+  /// Draft workflow isolated from any active temporary canvas tool
+  /// (enhance or upscale), keeping the snapshot's own enhance/upscale
+  /// settings so they always stay aligned with the live draft params.
+  ImageWorkflowState get isolatedDraftWorkflow =>
+      state.temporaryEnhanceSource != null ||
+          (_toolParamsSnapshot != null &&
+              identical(_params.sourceImage, _toolSource))
+      ? (_toolWorkflowSnapshot ?? state)
+      : state;
+
+  /// Records that the draft width/height were explicitly written after a
+  /// temporary upscale tool opened, so [isolatedDraftParams] preserves the new
+  /// value even when it happens to match the upscale image's dimensions.
+  void markDraftSizeOverridden({bool width = false, bool height = false}) {
+    if (width) _toolAppliedWidth = null;
+    if (height) _toolAppliedHeight = null;
+  }
+
+  /// Draft counterpart of [paramsForGeneration] that reads
+  /// [isolatedDraftWorkflow] so enhance flags and local-upscale gating share
+  /// the exact same workflow source.
+  ImageParams draftParamsForGeneration(ImageParams draft) {
+    final target = isolatedDraftWorkflow;
+    if (target.isEnhance && target.enhance.localUpscale) {
+      return draft.copyWith(enhanceWorkflow: false, upscaledEnhance: false);
+    }
+    return draft;
+  }
 
   /// Saving configuration must not adopt a toolbar's temporary image as the
   /// sidebar source. Keep current prompt/seed/reference edits in that projection.
@@ -642,14 +714,24 @@ class ImageWorkflowController extends Notifier<ImageWorkflowState> {
 
   /// The caller validates, backs up and rechecks the draft and workflow first.
   /// Clear temporary ownership so closing a former tool cannot undo the load.
-  void restoreConfiguration(ImageParams params, ImageWorkflowState workflow) {
+  void restoreConfiguration(
+    ImageParams params,
+    ImageWorkflowState workflow, {
+    bool? img2ImgEnabled,
+  }) {
     if (state.isToolRunning) {
       throw StateError('Cannot restore an active image workflow');
     }
     _sourceImageRequestId++;
+    _temporaryToolToken++;
+    _toolAppliedWidth = null;
+    _toolAppliedHeight = null;
     _toolParamsSnapshot = null;
     _toolWorkflowSnapshot = null;
     _toolSource = null;
+    if (img2ImgEnabled != null) {
+      ref.read(generationImg2ImgEnabledProvider.notifier).set(img2ImgEnabled);
+    }
     _paramsNotifier.restoreAgentSnapshot(params);
     state = ImageWorkflowState(
       mode: workflow.mode,
@@ -726,8 +808,11 @@ class ImageWorkflowController extends Notifier<ImageWorkflowState> {
     if (state.temporaryEnhanceSource != null || _toolSource != null) {
       closeTemporaryTool();
     }
+    _temporaryToolToken++;
     if (mode == ImageWorkflowMode.enhance) {
       _toolWorkflowSnapshot = state;
+      _toolAppliedWidth = null;
+      _toolAppliedHeight = null;
       final size = _resolveImageSize(image);
       state = ImageWorkflowState(
         mode: ImageWorkflowMode.enhance,
@@ -753,10 +838,17 @@ class ImageWorkflowController extends Notifier<ImageWorkflowState> {
     replaceSourceImage(image, autoAdapt: false);
     _toolSource = _params.sourceImage;
     enterUpscaleMode();
+    _toolAppliedWidth = _params.width;
+    _toolAppliedHeight = _params.height;
   }
 
   void closeTemporaryTool() {
     if (state.isToolRunning) return;
+    _temporaryToolToken++;
+    final retainWidth = _toolAppliedWidth == null;
+    final retainHeight = _toolAppliedHeight == null;
+    _toolAppliedWidth = null;
+    _toolAppliedHeight = null;
     if (state.temporaryEnhanceSource != null) {
       final draft = _toolWorkflowSnapshot ?? _buildDefaultState();
       _toolWorkflowSnapshot = null;
@@ -775,7 +867,12 @@ class ImageWorkflowController extends Notifier<ImageWorkflowState> {
       final enhance = state.enhance;
       final upscale = state.upscale;
       _sourceImageRequestId++;
-      _paramsNotifier.restoreImageToolFields(params);
+      _paramsNotifier.restoreImageToolFields(
+        params.copyWith(
+          width: retainWidth ? _params.width : params.width,
+          height: retainHeight ? _params.height : params.height,
+        ),
+      );
       state = workflow.copyWith(enhance: enhance, upscale: upscale);
     } else if (state.isEnhance || state.isUpscale) {
       enterBaseMode(clearMask: false);
@@ -1364,6 +1461,24 @@ class ImageWorkflowController extends Notifier<ImageWorkflowState> {
     }
   }
 
+  /// Synchronize an explicit external target size (e.g. bridge set_params)
+  /// without mutating original source image pixel dimensions. Keeps the base
+  /// snapshot aligned so enhance/upscale/inpaint/base transitions and
+  /// clearSourceImage restore the confirmed size.
+  void syncTargetSize(int width, int height) {
+    if (state.temporaryEnhanceSource != null || _params.sourceImage == null) {
+      return;
+    }
+    state = state.copyWith(
+      sourceWidth: width,
+      sourceHeight: height,
+      baseWidth: width,
+      baseHeight: height,
+      baseStrength: state.baseStrength ?? _params.strength,
+      baseNoise: state.baseNoise ?? _params.noise,
+    );
+  }
+
   void enterUpscaleMode() {
     if (state.isToolRunning) return;
     if (state.temporaryEnhanceSource != null) closeTemporaryTool();
@@ -1675,6 +1790,9 @@ class ImageWorkflowController extends Notifier<ImageWorkflowState> {
     final actualSourceHeight = hasReplacementSource
         ? (importInfo?.originalHeight ?? sourceHeight)
         : (state.sourceImageHeight ?? state.sourceHeight);
+    final nextIsOutpaint = hasReplacementSource
+        ? sourceIsOutpaint
+        : state.isOutpaint;
     state = state.copyWith(
       mode: ImageWorkflowMode.inpaint,
       sourceWidth: hasReplacementSource
@@ -1686,7 +1804,7 @@ class ImageWorkflowController extends Notifier<ImageWorkflowState> {
       sourceImageWidth: hasReplacementSource ? actualSourceWidth : null,
       sourceImageHeight: hasReplacementSource ? actualSourceHeight : null,
       isPanelExpanded: true,
-      isOutpaint: hasReplacementSource && sourceIsOutpaint,
+      isOutpaint: nextIsOutpaint,
     );
 
     _applySourceSizeToParams();

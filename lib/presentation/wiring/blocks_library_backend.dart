@@ -120,23 +120,25 @@ class BlocksLibraryBackend {
       if (id != null && requireBlock(id) != before) {
         throw StateError(currentL10n.bridge_conflict);
       }
-      final keepPlain =
+      // A custom roll pool (including an explicitly empty pool) can differ
+      // from the rendered text. A title-only edit must preserve both.
+      final keepPositive =
           before != null &&
-          before.atoms == null &&
           draft.atoms != null &&
           const ListEquality<String>().equals(draft.atoms, before.atomsOrSplit);
-      final atoms = keepPlain ? null : draft.atoms;
-      final content = keepPlain
+      final atoms = keepPositive ? before.atoms : draft.atoms;
+      final content = keepPositive
           ? before.content
           : atoms?.join(', ') ?? draft.text ?? '';
       final keepNegative =
           before != null &&
-          before.negativeAtoms == null &&
           const ListEquality<String>().equals(
             draft.negativeAtoms,
             before.negativeAtomsOrSplit,
           );
-      final negativeAtoms = keepNegative ? null : draft.negativeAtoms;
+      final negativeAtoms = keepNegative
+          ? before.negativeAtoms
+          : draft.negativeAtoms;
       final negative = keepNegative
           ? before.negativeContent
           : draft.negativeAtoms.join(', ');

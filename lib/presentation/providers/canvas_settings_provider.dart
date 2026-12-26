@@ -195,6 +195,28 @@ class CanvasPinnedNotifier extends _$CanvasPinnedNotifier {
   /// toggle a removed image back into the pin board.
   Future<void> remove(String imageId) => _enqueue(() => _remove(imageId));
 
+  /// A private pin copy is not the gallery original. Keep both the bytes
+  /// and its saved path current without resurrecting a concurrently removed pin.
+  Future<void> recordGallerySave(
+    String id,
+    String path,
+    Uint8List? savedBytes,
+  ) => _enqueue(() async {
+    if (_disposed || !state.contains(id)) return;
+    final image = _images[id];
+    if (image == null ||
+        (image.filePath == path &&
+            (savedBytes == null || identical(image.bytes, savedBytes)))) {
+      return;
+    }
+    final updated = await _repo.addPin(
+      image.copyWithFilePath(path, savedBytes: savedBytes),
+    );
+    if (_disposed) return;
+    _images[id] = updated;
+    state = {...state};
+  });
+
   Future<void> _remove(String imageId) async {
     if (_disposed || !state.contains(imageId)) return;
     await _repo.removePin(imageId);

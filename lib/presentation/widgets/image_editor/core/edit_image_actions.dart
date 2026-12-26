@@ -7,6 +7,26 @@ import '../layers/model3d_layer_data.dart';
 import 'editor_state.dart';
 import 'history_manager.dart';
 
+/// Converts straight (unassociated) RGBA8888 bytes to premultiplied RGBA8888
+/// bytes expected by `ui.PixelFormat.rgba8888` image decoding APIs.
+Uint8List premultiplyRgbaBytes(Uint8List straight) {
+  final out = Uint8List.fromList(straight);
+  for (var i = 0; i + 3 < out.length; i += 4) {
+    final a = out[i + 3];
+    if (a == 255) continue;
+    if (a == 0) {
+      out[i] = 0;
+      out[i + 1] = 0;
+      out[i + 2] = 0;
+      continue;
+    }
+    out[i] = (out[i] * a + 127) ~/ 255;
+    out[i + 1] = (out[i + 1] * a + 127) ~/ 255;
+    out[i + 2] = (out[i + 2] * a + 127) ~/ 255;
+  }
+  return out;
+}
+
 class LayerRasterSnapshot {
   LayerRasterSnapshot(Layer layer)
     : image = layer.baseImage?.clone(),
@@ -47,7 +67,7 @@ class ReplaceEditRasterAction extends EditorAction {
   @override
   void execute(EditorState state) {
     final layer = state.layerManager.getLayerById(layerId);
-    if (layer == null) return;
+    if (layer == null || state.isLayerLocked(layer)) return;
     _before ??= LayerRasterSnapshot(layer);
     layer.clearStrokes();
     layer.setBaseImageSync(image.clone(), null);
@@ -89,7 +109,7 @@ class ReplaceModel3dLayerAction extends EditorAction {
   @override
   void execute(EditorState state) {
     final layer = state.layerManager.getLayerById(layerId);
-    if (layer == null) return;
+    if (layer == null || state.isLayerLocked(layer)) return;
     _before ??= LayerRasterSnapshot(layer);
     layer.clearStrokes();
     layer.setBaseImageSync(image.clone(), bytes);

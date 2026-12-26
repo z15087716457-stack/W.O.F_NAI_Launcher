@@ -41,24 +41,26 @@ class _ImageQuote {
   final String accountId, endpoint;
   final int cost;
   bool reserved = false;
-  Map<String, dynamic> toJson({bool automatic = false}) => {
-    'quote_id': id,
-    'expires_at': expires.toIso8601String(),
-    ...summary,
-    ...params,
-    'requests': 1,
-    'per_request_anlas': cost,
-    'estimated_anlas': cost,
-    'can_run':
-        summary['balance_anlas'] is int && summary['balance_anlas'] >= cost,
-    if (summary['balance_anlas'] == null)
-      'blocked_reason': 'balance_unavailable',
-    if (summary['balance_anlas'] is int && summary['balance_anlas'] < cost)
-      'blocked_reason': 'insufficient_balance',
-    'authorization': automatic
-        ? 'full_access_policy'
-        : 'explicit_user_button_required',
-  };
+  Map<String, dynamic> toJson({bool automatic = false, int? verifiedBalance}) {
+    final balance = verifiedBalance ?? summary['balance_anlas'] as int?;
+    return {
+      'quote_id': id,
+      'expires_at': expires.toIso8601String(),
+      ...summary,
+      'balance_anlas': balance,
+      ...params,
+      'requests': 1,
+      'per_request_anlas': cost,
+      'estimated_anlas': cost,
+      'can_run': balance != null && balance >= cost,
+      if (balance == null) 'blocked_reason': 'balance_unavailable',
+      if (balance != null && balance < cost)
+        'blocked_reason': 'insufficient_balance',
+      'authorization': automatic
+          ? 'full_access_policy'
+          : 'explicit_user_button_required',
+    };
+  }
 }
 
 /// Studio's current cost policy owns authorization; model flags never do.
@@ -81,6 +83,7 @@ class NaiAgentImageActions {
   final bool Function() isBusy, isAlive;
   final NaiAgentConversationOwner? owner;
   final _quotes = <String, _ImageQuote>{};
+  _ImageQuote? _pendingApproval;
   String? activeId;
   bool isPixelJob = false;
   NaiAgentCancellation? _activeToken;
@@ -108,9 +111,11 @@ class NaiAgentImageActions {
     }
   }
 
-  void _admit(NaiAgentCancellation token) {
+  void _admit(NaiAgentCancellation token, {_ImageQuote? owner}) {
     _check(token);
-    if (isBusy() || activeId != null) {
+    if (isBusy() ||
+        activeId != null ||
+        (_pendingApproval != null && !identical(owner, _pendingApproval))) {
       throw const NaiAgentToolError('busy', 'Studio image task is active');
     }
   }
@@ -141,11 +146,16 @@ class NaiAgentImageActions {
   }
 
   void _validQuote(_ImageQuote q, NaiAgentCancellation token) {
-    _admit(token);
+    _admit(token, owner: q);
     _checkTerms(q);
   }
 
-  void _checkTerms(_ImageQuote q) {
+  bool _needsBalanceRefresh(int cost) {
+    final sub = _subscription;
+    return sub?.trainingStepsLeft == null || sub!.anlasBalance < cost;
+  }
+
+  void _checkTerms(_ImageQuote q, {bool checkBalance = true}) {
     final auth = ref.read(authNotifierProvider), subscription = _subscription;
     if (!_quotes.containsKey(q.id) || !q.expires.isAfter(DateTime.now())) {
       throw const NaiAgentToolError(
@@ -162,6 +172,7 @@ class NaiAgentImageActions {
         'Account, endpoint or image price changed',
       );
     }
+    if (!checkBalance) return;
     if (subscription?.trainingStepsLeft == null) {
       throw const NaiAgentToolError(
         'balance_unavailable',
@@ -266,9 +277,16 @@ class NaiAgentImageActions {
           'Read a fresh quote in this chat',
         );
       }
-      _validQuote(q, token);
+      _admit(token);
+      _checkTerms(q, checkBalance: false);
       q.reserved = true;
+      _pendingApproval = q;
       try {
+        if (_needsBalanceRefresh(q.cost)) {
+          await refreshBalanceBeforeBlocking(ref);
+        }
+        _validQuote(q, token);
+        final verifiedBalance = _subscription!.anlasBalance;
         final automatic = naiAgentCanAutoApproveCost(ref, q.cost);
         final accepted =
             automatic ||
@@ -276,7 +294,7 @@ class NaiAgentImageActions {
                 .read(naiAgentImageApprovalsProvider)
                 .request(
                   owner!,
-                  q.toJson(),
+                  q.toJson(verifiedBalance: verifiedBalance),
                   q.expires,
                   token,
                   () => _validQuote(q, token),
@@ -294,7 +312,14 @@ class NaiAgentImageActions {
         final backup = await files.export(
           'image-request.json',
           Uint8List.fromList(
-            utf8.encode(jsonEncode(q.toJson(automatic: automatic))),
+            utf8.encode(
+              jsonEncode(
+                q.toJson(
+                  automatic: automatic,
+                  verifiedBalance: _subscription!.anlasBalance,
+                ),
+              ),
+            ),
           ),
           () => _validQuote(q, token),
           companions: {_sourceName(q.source.bytes): q.source.bytes},
@@ -310,6 +335,7 @@ class NaiAgentImageActions {
         );
       } finally {
         q.reserved = false;
+        if (identical(_pendingApproval, q)) _pendingApproval = null;
       }
     }
     _admit(token);
@@ -378,6 +404,21 @@ class NaiAgentImageActions {
         'No active NovelAI account',
       );
     }
+    if (_needsBalanceRefresh(cost)) {
+      final endpoint = _endpoint;
+      await refreshBalanceBeforeBlocking(ref);
+      _admit(token);
+      final current = ref.read(authNotifierProvider);
+      if (!current.isAuthenticated ||
+          current.accountId != auth.accountId ||
+          endpoint != _endpoint ||
+          _cost(tool, source) != cost) {
+        throw const NaiAgentToolError(
+          'quote_changed',
+          'Account, endpoint or image price changed',
+        );
+      }
+    }
     _quotes.removeWhere(
       (_, q) => !q.expires.isAfter(DateTime.now()) && !q.reserved,
     );
@@ -438,7 +479,7 @@ class NaiAgentImageActions {
     String? backup,
     _ImageQuote? quote,
   }) async {
-    _admit(token);
+    _admit(token, owner: quote);
     final nativeToken = CancelToken();
     unawaited(token.whenCancelled.then((_) => nativeToken.cancel()));
     activeId = const Uuid().v4();

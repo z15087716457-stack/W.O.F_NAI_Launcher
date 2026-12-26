@@ -498,21 +498,25 @@ class _Img2ImgSection extends StatelessWidget {
             else
               Tooltip(
                 message: m.enabled ? l.gen_refPause : l.gen_refResume,
-                child: UiPressable(
-                  key: const Key('gen-img2img-enabled'),
-                  onTap: () => a.onImg2ImgChanged(
-                    GenImg2Img(
-                      image: m.image,
-                      width: m.width,
-                      height: m.height,
-                      strength: m.strength,
-                      noise: m.noise,
-                      enabled: !m.enabled,
-                      mask: m.mask,
-                      inpaintStrength: m.inpaintStrength,
+                child: Semantics(
+                  button: true,
+                  toggled: m.enabled,
+                  child: UiPressable(
+                    key: const Key('gen-img2img-enabled'),
+                    onTap: () => a.onImg2ImgChanged(
+                      GenImg2Img(
+                        image: m.image,
+                        width: m.width,
+                        height: m.height,
+                        strength: m.strength,
+                        noise: m.noise,
+                        enabled: !m.enabled,
+                        mask: m.mask,
+                        inpaintStrength: m.inpaintStrength,
+                      ),
                     ),
+                    builder: (context, _) => UiSwitch(value: m.enabled),
                   ),
-                  builder: (context, _) => UiSwitch(value: m.enabled),
                 ),
               ),
           ],
@@ -967,6 +971,14 @@ class _VibeItem extends StatelessWidget {
                             ),
                           ],
                         ),
+                        GenVibeState.unavailable => Tooltip(
+                          message: l.refs_unusable,
+                          child: UiMini(
+                            l.refs_unusable,
+                            tone: UiMiniTone.error,
+                            glyph: UiGlyphs.alert,
+                          ),
+                        ),
                         GenVibeState.pending => Tooltip(
                           message: l.gen_encodeTip(v.encodeCost),
                           child: UiPressable(
@@ -1122,7 +1134,10 @@ class _PreciseSection extends StatelessWidget {
               : p.hasUnsupportedOutfit
               ? l.gen_preciseOutfitUnsupported
               : l.gen_preciseDesc,
-          warn: p.suspendedForInpaint || p.hasUnsupportedOutfit,
+          warn:
+              p.suspendedForInpaint ||
+              p.hasUnsupportedOutfit ||
+              p.hasOverLimitStrength,
           open: open,
           onToggle: onToggle,
           images: [for (final x in p.list.take(3)) x.thumb],
@@ -1158,6 +1173,11 @@ class _PreciseSection extends StatelessWidget {
                 _Warn(
                   l.gen_preciseOutfitUnsupported,
                   key: const Key('gen-precise-outfit-warn'),
+                ),
+              if (!p.suspendedForInpaint && p.hasOverLimitStrength)
+                _Warn(
+                  '${l.gen_strength} ≤ ${p.strengthMax}',
+                  key: const Key('gen-precise-strength-warn'),
                 ),
               if (conflict)
                 _Warn(

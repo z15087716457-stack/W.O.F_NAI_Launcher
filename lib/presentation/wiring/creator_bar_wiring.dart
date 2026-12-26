@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/services/anlas_calculator.dart';
+import '../providers/generation/image_workflow_controller.dart';
 import '../providers/cost_estimate_provider.dart';
 import '../ui/gen/creator_bar.dart';
 import 'generation_backend.dart';
@@ -14,6 +16,11 @@ class CreatorBarWiring extends ConsumerWidget {
     final quote = ref.watch(estimatedCostForBatchSizeProvider(1));
     return CreatorBar(
       unitCost: quote,
+      oneTimeCost: ref.watch(
+        generationRequestParamsProvider.select(
+          AnlasCalculator.resolveVibeEncodingCost,
+        ),
+      ),
       open: (settings, alive) {
         final ops = GenerationOperations(ref, context, alive);
         return ops.backend.openSeries(

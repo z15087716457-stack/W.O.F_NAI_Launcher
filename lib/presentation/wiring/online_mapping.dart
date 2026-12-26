@@ -178,7 +178,9 @@ OnlineDetail onlineDetail(
         OnlineMedia(
           thumb: onlineImage(media.previewUrl),
           image: onlineImage(
-            item.isVideo ? media.previewUrl : media.displayUrl,
+            item.isVideo || item.fileExt?.toLowerCase() == 'zip'
+                ? media.previewUrl
+                : media.displayUrl,
           ),
           width: media.width,
           height: media.height,

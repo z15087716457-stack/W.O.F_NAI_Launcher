@@ -80,7 +80,8 @@ OpusBatteryUsage opusBatteryUsage(
   var used = 0.0, recharged = 0.0;
   for (var i = 1; i < samples.length; i++) {
     final a = samples[i - 1], b = samples[i];
-    if (!b.at.isAfter(from) || !a.at.isBefore(to)) continue;
+    // Never attribute intervals that straddle the window boundary into [from, to).
+    if (a.at.isBefore(from) || b.at.isAfter(to)) continue;
     final seconds = b.at.difference(a.at).inSeconds;
     if (seconds <= 0) continue;
     final capacity = math.max(0.0, 100 - a.regular);
@@ -171,7 +172,13 @@ class OpusBatteryHistoryStore
         final gap = sample.at.difference(last.at);
         if (gap.isNegative) return;
         if (sample.sameLevel(last) && gap < idleGap) return;
-        if (gap < minGap) list.removeLast();
+        // Measure minGap against the previous anchor sample so continuous
+        // fast sessions (e.g. every 30s) never collapse to a single sample.
+        if (list.length >= 2 &&
+            sample.at.difference(list[list.length - 2].at) < minGap &&
+            last.exhausted == sample.exhausted) {
+          list.removeLast();
+        }
       }
       list.add(sample);
       final cutoff = sample.at.subtract(const Duration(days: keepDays));

@@ -32,6 +32,23 @@ GeneratedImage image(
 );
 
 void main() {
+  test('single history selection remains single during a different run', () {
+    final state = ImageGenerationState(
+      history: [image('a', run: 1, slot: 0), image('b', run: 1, slot: 1)],
+      status: GenerationStatus.generating,
+      generationRunId: 2,
+    );
+    for (final single in [true, false]) {
+      final group = generationFocusView(
+        state,
+        focus: const CanvasFocus(group: 'run:1', subimage: 1),
+        selectedImage: 'b',
+        singleImages: single,
+      );
+      expect(group!.tiles.map((t) => t.id), single ? ['b'] : ['a', 'b']);
+    }
+  });
+
   test(
     'canvas decode buckets use screen pixels and preserve the original provider for detail',
     () {

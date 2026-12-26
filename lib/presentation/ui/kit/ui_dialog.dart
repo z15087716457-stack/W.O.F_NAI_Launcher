@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../widgets/navigation/retained_branch_viewport.dart';
 import 'ui_colors.dart';
 import 'ui_text.dart';
 
@@ -32,6 +33,7 @@ class UiModal extends StatefulWidget {
 class _UiModalState extends State<UiModal> {
   final _portal = OverlayPortalController();
   final _focus = FocusNode(debugLabel: 'ui-modal');
+  bool _branchDismissScheduled = false;
 
   @override
   void initState() {
@@ -58,8 +60,12 @@ class _UiModalState extends State<UiModal> {
   void _open() {
     if (!mounted) return;
     _portal.show();
+    if (!RetainedBranchViewport.isActive(context)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.dialog != null && !_focus.hasFocus) {
+      if (mounted &&
+          widget.dialog != null &&
+          RetainedBranchViewport.isActive(context) &&
+          !_focus.hasFocus) {
         _focus.requestFocus();
       }
     });
@@ -67,18 +73,33 @@ class _UiModalState extends State<UiModal> {
 
   @override
   Widget build(BuildContext context) {
+    final branchActive = RetainedBranchViewport.isActive(context);
+    if (!branchActive && widget.dialog != null && !_branchDismissScheduled) {
+      _branchDismissScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _branchDismissScheduled = false;
+        if (mounted &&
+            widget.dialog != null &&
+            !RetainedBranchViewport.isActive(context)) {
+          widget.onDismiss();
+        }
+      });
+    }
     if (!widget.contained) {
       return OverlayPortal(
         controller: _portal,
-        overlayChildBuilder: (context) =>
-            widget.dialog == null ? const SizedBox.shrink() : _layer(context),
+        overlayChildBuilder: (context) => widget.dialog == null || !branchActive
+            ? const SizedBox.shrink()
+            : _layer(context),
         child: widget.child,
       );
     }
     return OverlayPortal.overlayChildLayoutBuilder(
       controller: _portal,
       overlayChildBuilder: (context, info) {
-        if (widget.dialog == null) return const SizedBox.shrink();
+        if (widget.dialog == null || !branchActive) {
+          return const SizedBox.shrink();
+        }
         final rect = MatrixUtils.transformRect(
           info.childPaintTransform,
           Offset.zero & info.childSize,

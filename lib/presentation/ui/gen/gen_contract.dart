@@ -550,6 +550,7 @@ class GenCharactersData with _GenValue {
     this.aiPosition = true,
     this.max = 6,
     this.freeform = false,
+    this.overLimitCount = 0,
   });
 
   final List<GenCharacter> list;
@@ -562,8 +563,17 @@ class GenCharactersData with _GenValue {
 
   /// V5 自由坐标；false = V4.5 的 5 × 5 网格（`spec.freeformCharacterPosition`）。
   final bool freeform;
+
+  /// 当前草稿超出模型上限的角色数量（> 0 时界面需明确提示，不得静默丢弃）。
+  final int overLimitCount;
   @override
-  List<Object?> get _values => [list, aiPosition, max, freeform];
+  List<Object?> get _values => [
+    list,
+    aiPosition,
+    max,
+    freeform,
+    overLimitCount,
+  ];
 }
 
 // ───────────────────────── 参考图 ─────────────────────────
@@ -613,7 +623,7 @@ class GenImg2Img with _GenValue {
 
 enum GenMask { none, ready }
 
-enum GenVibeState { encoded, pending, encoding }
+enum GenVibeState { encoded, pending, encoding, unavailable }
 
 /// 一个风格迁移参考（`VibeReference`）。
 @immutable
@@ -732,6 +742,7 @@ class GenPreciseData with _GenValue {
     this.strengthMax = 1,
     this.suspendedForInpaint = false,
     this.hasUnsupportedOutfit = false,
+    this.hasOverLimitStrength = false,
   });
   final List<GenPrecise> list;
 
@@ -756,6 +767,9 @@ class GenPreciseData with _GenValue {
   /// 当前模型不支持服装参考，但列表中有启用的服装条目（V4.5）。
   final bool hasUnsupportedOutfit;
 
+  /// 当前草稿中有启用的精准参考强度超过模型上限（如 V5 切回 V4.5）。
+  final bool hasOverLimitStrength;
+
   @override
   List<Object?> get _values => [
     list,
@@ -766,6 +780,7 @@ class GenPreciseData with _GenValue {
     strengthMax,
     suspendedForInpaint,
     hasUnsupportedOutfit,
+    hasOverLimitStrength,
   ];
 }
 
@@ -1221,6 +1236,7 @@ class GenError with _GenValue {
     this.hint,
     this.detail,
     this.retry = true,
+    this.saveIds = const [],
   });
   final String title;
   final String? hint;
@@ -1229,8 +1245,11 @@ class GenError with _GenValue {
   final String? detail;
   final bool retry;
 
+  /// Local disk retry only. Never forward these to the generation endpoint.
+  final List<String> saveIds;
+
   @override
-  List<Object?> get _values => [title, hint, detail, retry];
+  List<Object?> get _values => [title, hint, detail, retry, saveIds];
 }
 
 @immutable

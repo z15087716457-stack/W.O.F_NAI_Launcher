@@ -298,9 +298,9 @@ class StackActionsMenu extends ConsumerWidget {
 }
 
 class StackInspector extends ConsumerStatefulWidget {
-  const StackInspector({super.key, required this.path, this.onReveal});
+  const StackInspector({super.key, required this.path, required this.onSelect});
   final String path;
-  final ValueChanged<int>? onReveal;
+  final ValueChanged<String> onSelect;
   @override
   ConsumerState<StackInspector> createState() => _StackInspectorState();
 }
@@ -413,23 +413,7 @@ class _StackInspectorState extends ConsumerState<StackInspector> {
               return Padding(
                 padding: const EdgeInsets.only(right: 5, bottom: 6),
                 child: GestureDetector(
-                  onTap: () {
-                    ref
-                        .read(localGalleryFocusNotifierProvider.notifier)
-                        .focus(item);
-                    final notifier = ref.read(
-                      localGalleryNotifierProvider.notifier,
-                    );
-                    unawaited(notifier.recordViewed(item));
-                    if (enabled && !open) s.toggle(group.id);
-                    final source = ref
-                        .read(localGalleryNotifierProvider)
-                        .timeline
-                        .indexOfPath(item);
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) widget.onReveal?.call(source);
-                    });
-                  },
+                  onTap: () => widget.onSelect(item),
                   child: MouseRegion(
                     cursor: SystemMouseCursors.click,
                     child: ClipRRect(

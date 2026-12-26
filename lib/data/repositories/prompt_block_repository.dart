@@ -279,6 +279,19 @@ class PromptBlockRepository {
   Future<void> importFolders(Iterable<PromptBlockFolder> folders) =>
       _storage.putFolders(folders);
 
+  /// 原子导入文件夹、块与收藏集；任意写入失败时不残留半导入实体。
+  Future<void> importLibraryEntities({
+    Iterable<PromptBlockFolder> folders = const [],
+    Iterable<PromptBlock> blocks = const [],
+    Iterable<PromptBlockCollection> collections = const [],
+    void Function()? beforeWrite,
+  }) => _storage.importLibraryEntities(
+    folders: folders,
+    blocks: blocks,
+    collections: collections,
+    beforeWrite: beforeWrite,
+  );
+
   PromptBlockLibraryData get currentLibrary {
     final data = _storage.currentLibrary;
     return PromptBlockLibraryData(

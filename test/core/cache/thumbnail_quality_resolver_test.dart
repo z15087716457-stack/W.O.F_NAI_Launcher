@@ -68,6 +68,40 @@ void main() {
         expect(capped, (width: 602, height: null));
       },
     );
+    test(
+      'cache decode size quantizes nearby widths to share ImageCache without upscaling',
+      () {
+        const portrait = 832 / 1216;
+        final cover = thumbnailCoverCacheDecodeSize(
+          cardWidth: 165,
+          cardHeight: 241,
+          imageAspect: portrait,
+          devicePixelRatio: 1,
+          quality: GalleryThumbnailQuality.hd,
+          tier: ThumbnailSize.large,
+        );
+        final drawer = thumbnailCoverCacheDecodeSize(
+          cardWidth: 140,
+          cardHeight: 205,
+          imageAspect: portrait,
+          devicePixelRatio: 1,
+          quality: GalleryThumbnailQuality.hd,
+          tier: ThumbnailSize.large,
+        );
+        expect(cover, (width: 256, height: null));
+        expect(drawer, cover);
+
+        final capped = thumbnailCoverCacheDecodeSize(
+          cardWidth: 1000,
+          cardHeight: 1000,
+          imageAspect: portrait,
+          devicePixelRatio: 2,
+          quality: GalleryThumbnailQuality.hd,
+          tier: ThumbnailSize.large,
+        );
+        expect(capped, (width: 602, height: null));
+      },
+    );
     test('sd always resolves to the small tier', () {
       expect(
         resolveThumbnailTier(1000, 4, GalleryThumbnailQuality.sd),

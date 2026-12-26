@@ -22,6 +22,34 @@ void main() {
   setUpAll(AppLoggerTestIsolation.setUp);
   tearDownAll(AppLoggerTestIsolation.tearDown);
 
+  test(
+    'a detached window flushes editing state only, hiding does not',
+    () async {
+      final calls = <String>[];
+      addTearDown(
+        DesktopAppShutdownService.registerStateFlush(() async {
+          calls.add('flush');
+        }),
+      );
+      addTearDown(
+        DesktopAppShutdownService.registerCleanup(() async {
+          calls.add('cleanup');
+        }),
+      );
+      const channel = MethodChannel('com.nailauncher/window_control');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final observer = WindowStateObserver();
+      await observer.didChangeAppLifecycleState(AppLifecycleState.hidden);
+      expect(calls, isEmpty);
+      await observer.didChangeAppLifecycleState(AppLifecycleState.detached);
+      expect(calls, ['flush']);
+      expect(DesktopAppShutdownService.isShuttingDown, isFalse);
+    },
+  );
+
   test('all owners start cancelling before either finishes', () async {
     final first = Completer<void>();
     final second = Completer<void>();
@@ -133,6 +161,50 @@ void main() {
   );
 
   test(
+    'state flushes finish before regular cleanups and stay isolated on error',
+    () async {
+      final flushRelease = Completer<void>();
+      final calls = <String>[];
+      addTearDown(
+        DesktopAppShutdownService.registerStateFlush(() {
+          calls.add('flush:throw');
+          throw StateError('fixture flush failure');
+        }, name: 'Failing flush'),
+      );
+      addTearDown(
+        DesktopAppShutdownService.registerStateFlush(() async {
+          calls.add('flush:start');
+          await flushRelease.future;
+          calls.add('flush:done');
+        }, name: 'Slow flush'),
+      );
+      addTearDown(
+        DesktopAppShutdownService.registerCleanup(() async {
+          calls.add('cleanup:run');
+        }, name: 'Regular cleanup'),
+      );
+
+      var finished = false;
+      final shuttingDown = DesktopAppShutdownService.prepareBackgroundShutdown()
+          .then((_) => finished = true);
+      expect(calls, ['flush:throw', 'flush:start']);
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, ['flush:throw', 'flush:start']);
+      expect(finished, isFalse);
+
+      flushRelease.complete();
+      await shuttingDown;
+      expect(finished, isTrue);
+      expect(calls, [
+        'flush:throw',
+        'flush:start',
+        'flush:done',
+        'cleanup:run',
+      ]);
+    },
+  );
+
+  test(
     'full quit hides first, keeps stores until drained, then exits once',
     () async {
       final directory = await Directory.systemTemp.createTemp('app_quit_');
@@ -187,6 +259,11 @@ void main() {
           started.complete();
           await release.future;
           await box.put('draft', 'saved before closing');
+          addTearDown(
+            DesktopAppShutdownService.registerStateFlush(() async {
+              await box.put('late-draft', 'new editor also saved');
+            }),
+          );
           calls.add('owner:saved');
         }, name: 'Fixture owner'),
       );
@@ -255,6 +332,10 @@ void main() {
         AppLifecycleState.detached,
       );
       expect(calls.last, 'exit:7');
+      expect(
+        Hive.box(StorageKeys.settingsBox).get('late-draft'),
+        'new editor also saved',
+      );
     },
   );
 }

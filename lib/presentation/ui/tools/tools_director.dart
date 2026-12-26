@@ -1026,7 +1026,7 @@ class _ResultActions extends StatelessWidget {
     final run = d.currentRun;
     final ok = run != null && !d.running;
     final now = d.now ?? DateTime.now();
-    Widget btn(String key, Widget icon, String label, VoidCallback onTap) =>
+    Widget btn(String key, Widget icon, String label, VoidCallback? onTap) =>
         ToolsButton(
           key: Key('tools-act-$key'),
           small: true,
@@ -1055,6 +1055,7 @@ class _ResultActions extends StatelessWidget {
           ),
         Expanded(
           child: Text(
+            "${d.resultSaved == false ? '${l.imageViewer_unsaved} · ' : ''}"
             '${ToolsFormat.toolName(l, run.tool)} · '
             '${ToolsFormat.ago(l, run.time, now)} · '
             '${run.cost == null || run.cost == 0 ? l.tools_free : l.tools_anlasN(run.cost!)}',
@@ -1088,7 +1089,7 @@ class _ResultActions extends StatelessWidget {
         'upscale',
         GenNaiIcon('upscale', size: 14, color: c.ink),
         l.tools_upscale,
-        a.onUpscale,
+        d.canUpscale ? a.onUpscale : null,
       ),
       ToolsButton(
         key: const Key('tools-act-init'),

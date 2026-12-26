@@ -12,26 +12,28 @@ import '../../../providers/gallery_stacks_provider.dart';
 import '../../../providers/local_gallery_provider.dart';
 import 'gallery_timeline_layout.dart';
 
-const stackHeaderHeight = 39.0;
-const stackPanelGap = 8.0;
+/// 封面底边与抽屉连接带之间的微间隙（保证封面 1px 描边不被压住，视觉总桥接 22px）。
+const stackPanelTopGap = 2.0;
 
-double galleryStackEntryAspect(GalleryTimelineEntry e) =>
-    (e.aspectRatio ?? 1).clamp(.35, 3.0);
+/// 连接带高度：容纳像素滴落、顶部两小横、倒三角锚标及右上角微操作按钮。
+const stackJunctionHeight = 20.0;
 
-/// 图少且在当前视口宽度下放得下时行内展开，否则展开为下侧全宽抽屉。
-bool isGalleryStackInline(
-  GalleryStack group, {
-  required double contentWidth,
-  required double tileSize,
-}) {
-  final n = group.members.length;
-  if (n > 6 || contentWidth <= 0 || contentWidth / n < 97) return false;
-  final ratio = group.members.fold<double>(
-    0,
-    (v, item) => v + galleryStackEntryAspect(item),
-  );
-  return ratio * tileSize <= contentWidth * 1.35;
-}
+/// 抽屉内部四边留白。
+const stackDrawerPaddingX = 10.0;
+const stackDrawerPaddingTop = 8.0;
+const stackDrawerPaddingBottom = 10.0;
+
+/// 紧凑单行抽屉的最小宽度，为连接带与右上角微按钮留出舒适空间。
+const stackDrawerMinWidth = 224.0;
+
+/// 抽屉成员区域顶边相对抽屉 `bounds.top` 的偏移量。
+const stackDrawerContentOffset = stackJunctionHeight + stackDrawerPaddingTop;
+
+/// 多行大组滚过封面后浮现的极简吸顶条高度。
+const stackStickyBarHeight = 32.0;
+
+/// 抽屉底部与下一行普通图片之间的附加呼吸间距。
+const stackPanelGap = 4.0;
 
 class StackFrame {
   StackFrame(
@@ -39,30 +41,38 @@ class StackFrame {
     this.bounds,
     this.first,
     this.last, {
+    required this.anchorRelX,
+    required this.compact,
     this.coverIndex = -1,
     Rect? fullBounds,
-    this.inline = false,
-    this.footer = false,
   }) : fullBounds = fullBounds ?? bounds;
 
   final GalleryStack group;
   final Rect bounds;
   final Rect fullBounds;
+
+  /// 封面中心横坐标相对 `bounds.left` 的偏移，用于精确锚定像素连接效。
+  final double anchorRelX;
+
+  /// 单行未撑满时采用封面正下方居中紧凑抽屉；满行或多行自动铺满整行。
+  final bool compact;
   final int first, last;
   final int coverIndex;
-  final bool inline, footer;
 }
 
 typedef StackPanelMetrics = ({
   GalleryTimelineLayout layout,
-  bool footer,
+  double drawerWidth,
+  double tilesInsetX,
+  bool compact,
+  double firstRowHeight,
   double fullHeight,
 });
 
 /// 折叠态基准排版缓存：与 `open` 无关，仅在数据集、视图模式、宽度或分组变化时重建。
 ///
-/// 展开、收起或切换抽屉时复用折叠态槽位、路径索引与干净分组的矩形，
-/// 将 5 万张图场景的单次展开从全库重排（~440ms）降至局部/虚拟投影（<1ms）。
+/// 所有图组统一走下侧抽屉展开：等高行/方格全程 O(1) 虚拟切片，零全库重排与断行跳图；
+/// 瀑布流仅重排受影响的单个日期分组并复用其余分组。
 class GalleryStackBase {
   GalleryStackBase._({
     required this.source,
@@ -104,14 +114,7 @@ class GalleryStackBase {
 
   bool get hasStacks => slotStacks.isNotEmpty && !baseLayout.isEmpty;
 
-  /// 判断某图组在当前宽度/字号下是否为下侧大抽屉（非行内展开）。
-  bool isPanel(GalleryStack group) => !isGalleryStackInline(
-    group,
-    contentWidth: contentWidth,
-    tileSize: tileSize,
-  );
-
-  /// 所在分组的折叠槽位数（用于评估砌墙无分组超大单段动画成本）。
+  /// 所在分组的折叠槽位数（用于评估瀑布流无分组超大单段动画成本）。
   int sectionSlotCountFor(String groupId) {
     final secIdx = sectionByGroupId[groupId];
     if (secIdx == null) return 0;
@@ -121,22 +124,96 @@ class GalleryStackBase {
 
   StackPanelMetrics panelMetrics(GalleryStack group) =>
       _panelCache.putIfAbsent(group.id, () {
+        final padX = math.min(stackDrawerPaddingX, contentWidth * 0.15);
+        final innerMaxWidth = math.max(1.0, contentWidth - padX * 2);
         final sub = computeGalleryTimelineLayout(
           entries: group.members,
           viewMode: viewMode,
           groupMode: GalleryGroupMode.none,
-          width: width,
+          width: innerMaxWidth,
           tileSize: tileSize,
           gap: gap,
-          leftPadding: galleryTimelineLeftPadding,
-          rightPadding: galleryTimelineRightPadding,
+          leftPadding: 0,
+          rightPadding: 0,
           topPadding: 0,
           bottomPadding: 0,
         );
-        final footer = sub.extent > tileSize * 1.65;
-        final fullHeight = stackHeaderHeight + sub.extent + (footer ? 36 : 6);
-        return (layout: sub, footer: footer, fullHeight: fullHeight);
+
+        var singleRow = false;
+        var rowWidth = innerMaxWidth;
+        if (sub.tiles.isNotEmpty && sub.tiles.length <= 24) {
+          final firstTop = sub.tiles.first.top;
+          singleRow = sub.tiles.every((t) => (t.top - firstTop).abs() < 0.5);
+          if (singleRow) {
+            var minLeft = double.infinity;
+            var maxRight = 0.0;
+            for (final r in sub.tiles) {
+              if (r.left < minLeft) minLeft = r.left;
+              if (r.right > maxRight) maxRight = r.right;
+            }
+            rowWidth = (maxRight - minLeft).clamp(0.0, innerMaxWidth);
+          }
+        }
+
+        final compact = singleRow && rowWidth + padX * 2 < contentWidth - 12.0;
+        final drawerWidth = compact
+            ? (rowWidth + padX * 2)
+                  .clamp(
+                    math.min(stackDrawerMinWidth, contentWidth),
+                    contentWidth,
+                  )
+                  .toDouble()
+            : contentWidth;
+        final tilesInsetX = compact
+            ? ((drawerWidth - rowWidth) / 2)
+                  .clamp(0.0, math.max(0.0, drawerWidth - rowWidth))
+                  .toDouble()
+            : padX;
+        var firstRowHeight = tileSize;
+        if (sub.tiles.isNotEmpty) {
+          final firstTop = sub.tiles.first.top;
+          firstRowHeight = 0.0;
+          for (var i = 0; i < sub.tiles.length && i < 32; i++) {
+            final t = sub.tiles[i];
+            if ((t.top - firstTop).abs() >= 0.5) break;
+            if (t.bottom > firstRowHeight) firstRowHeight = t.bottom;
+          }
+          if (firstRowHeight <= 0) firstRowHeight = sub.tiles.first.bottom;
+        }
+        final fullHeight =
+            stackJunctionHeight +
+            stackDrawerPaddingTop +
+            sub.extent +
+            stackDrawerPaddingBottom;
+        return (
+          layout: sub,
+          drawerWidth: drawerWidth,
+          tilesInsetX: tilesInsetX,
+          compact: compact,
+          firstRowHeight: firstRowHeight,
+          fullHeight: fullHeight,
+        );
       });
+
+  ({double drawerLeft, double anchorRelX}) _horizontalPlacement(
+    StackPanelMetrics metrics,
+    Rect coverRect,
+  ) {
+    final maxLeft =
+        galleryTimelineLeftPadding +
+        math.max(0.0, contentWidth - metrics.drawerWidth);
+    final drawerLeft = metrics.compact
+        ? (coverRect.center.dx - metrics.drawerWidth / 2).clamp(
+            galleryTimelineLeftPadding,
+            maxLeft,
+          )
+        : galleryTimelineLeftPadding;
+    final edgeGuard = math.min(22.0, metrics.drawerWidth / 2);
+    final anchorRelX = (coverRect.center.dx - drawerLeft)
+        .clamp(edgeGuard, math.max(edgeGuard, metrics.drawerWidth - edgeGuard))
+        .toDouble();
+    return (drawerLeft: drawerLeft, anchorRelX: anchorRelX);
+  }
 
   static GalleryStackBase build({
     required LocalGalleryState state,
@@ -216,7 +293,6 @@ class GalleryStackBase {
         layout: rawLayout,
         covers: const {},
         frames: const {},
-        inline: const {},
         panelFrames: const [],
         lookupIndex: (path, src) => src.indexOfPath(path),
       );
@@ -280,7 +356,6 @@ class GalleryStackBase {
       layout: baseLayout,
       covers: slotStacks,
       frames: const {},
-      inline: const {},
       panelFrames: const [],
       lookupIndex: (path, _) => slotByPathKey[galleryFilePathKey(path)] ?? -1,
     );
@@ -315,36 +390,27 @@ class GalleryStackBase {
   }) {
     if (!hasStacks || open.isEmpty) return collapsed;
 
-    final active = <({int slot, GalleryStack group, bool inline})>[];
-    var hasInline = false;
+    final active = <({int slot, GalleryStack group})>[];
     for (final id in open) {
       final slot = slotByGroupId[id];
       if (slot == null) continue;
-      final group = slotStacks[slot]!;
-      final inline = isGalleryStackInline(
-        group,
-        contentWidth: contentWidth,
-        tileSize: tileSize,
-      );
-      if (inline) hasInline = true;
-      active.add((slot: slot, group: group, inline: inline));
+      active.add((slot: slot, group: slotStacks[slot]!));
     }
     if (active.isEmpty) return collapsed;
     active.sort((a, b) => a.slot.compareTo(b.slot));
 
-    // 快速通道 1：justified / grid 仅含下侧抽屉 -> O(1) 虚拟切片，零全库重排与拷贝
-    if (!hasInline &&
-        (viewMode == GalleryViewMode.justified ||
-            viewMode == GalleryViewMode.grid)) {
+    // 等高行与方格视图全程走 O(1) 虚拟切片，零重排、零断行跳图
+    if (viewMode == GalleryViewMode.justified ||
+        viewMode == GalleryViewMode.grid) {
       return _resolveVirtualPanels(active, drawerHeights);
     }
 
-    // 快速通道 2：行内展开或瀑布流 -> 仅重排受影响的日期分组，其余分组 O(1) 复用并平移
-    return _resolveIncrementalSections(active, drawerHeights);
+    // 瀑布流仅重排受影响的日期分组，其余分组 O(1) 复用并平移
+    return _resolveMasonrySections(active, drawerHeights);
   }
 
   GalleryStackLayout _resolveVirtualPanels(
-    List<({int slot, GalleryStack group, bool inline})> panels,
+    List<({int slot, GalleryStack group})> panels,
     Map<String, double>? drawerHeights,
   ) {
     final shifts = <_OpenShift>[];
@@ -352,7 +418,6 @@ class GalleryStackBase {
     final panelFrames = <StackFrame>[];
     final openMemberIndex = <String, int>{};
 
-    // 按原始行对抽屉分组（通常只有 1 个抽屉；单测可能同时打开多个）
     final chunks = <_TileChunk>[];
     final sectionExtraBefore = <int, int>{};
     final sectionExtraInside = <int, int>{};
@@ -406,13 +471,12 @@ class GalleryStackBase {
       }
 
       // 收集同一行内所有已打开的下侧抽屉
-      final rowPanels = <({int slot, GalleryStack group, bool inline})>[];
+      final rowPanels = <({int slot, GalleryStack group})>[];
       while (pIndex < panels.length && panels[pIndex].slot <= rowEnd) {
         rowPanels.add(panels[pIndex]);
         pIndex++;
       }
 
-      // 当前行内，抽屉按槽位依次紧跟在对应封面之后插入
       var panelCursorBottom = rowBottom + cumulativeDy;
       final rowDy = cumulativeDy;
       for (final item in rowPanels) {
@@ -428,23 +492,27 @@ class GalleryStackBase {
         final gapScale = fullHeight > 0
             ? (animHeight / fullHeight).clamp(0.0, 1.0)
             : 1.0;
-        final gapY = drawerHeights == null
+        final topGap = drawerHeights == null
+            ? stackPanelTopGap
+            : stackPanelTopGap * gapScale;
+        final bottomGap = drawerHeights == null
             ? stackPanelGap
             : stackPanelGap * gapScale;
+        final place = _horizontalPlacement(cached, baseTiles[s]);
 
         final fullBounds = Rect.fromLTWH(
-          galleryTimelineLeftPadding,
-          panelCursorBottom + stackPanelGap,
-          contentWidth,
+          place.drawerLeft,
+          panelCursorBottom + stackPanelTopGap,
+          cached.drawerWidth,
           fullHeight,
         );
         final bounds = Rect.fromLTWH(
-          galleryTimelineLeftPadding,
-          panelCursorBottom + gapY,
-          contentWidth,
+          place.drawerLeft,
+          panelCursorBottom + topGap,
+          cached.drawerWidth,
           animHeight,
         );
-        panelCursorBottom = bounds.bottom;
+        panelCursorBottom = bounds.bottom + bottomGap;
 
         final slotTime = slots[s].modifiedAt;
         final memberEntries = [
@@ -468,10 +536,10 @@ class GalleryStackBase {
           bounds,
           first,
           last,
+          anchorRelX: place.anchorRelX,
+          compact: cached.compact,
           coverIndex: coverDisplayIndex,
           fullBounds: fullBounds,
-          inline: false,
-          footer: cached.footer,
         );
         frames[g.id] = frame;
         panelFrames.add(frame);
@@ -480,7 +548,6 @@ class GalleryStackBase {
             slot: s,
             extra: memberEntries.length,
             group: g,
-            inline: false,
             members: memberEntries,
           ),
         );
@@ -489,7 +556,8 @@ class GalleryStackBase {
             displayStart: first,
             displayEnd: last + 1,
             subLayout: cached.layout,
-            contentTop: bounds.top + stackHeaderHeight,
+            contentLeft: bounds.left + cached.tilesInsetX,
+            contentTop: bounds.top + stackDrawerContentOffset,
             clipBottom: bounds.bottom,
           ),
         );
@@ -509,10 +577,8 @@ class GalleryStackBase {
       sectionDeltaInside[secIdx] = (sectionDeltaInside[secIdx] ?? 0) + addedDy;
     }
 
-    // 最后一个抽屉行之后的全部基础槽位
     addBaseChunk(cursorSlot, slots.length, cumulativeDy);
 
-    // 汇总每个分组的索引偏移和纵坐标偏移（仅 O(分组数)，复用 sectionPaths）
     var runningExtra = 0;
     var runningDy = 0.0;
     for (var s = 0; s < baseSections.length; s++) {
@@ -555,7 +621,6 @@ class GalleryStackBase {
       layout: composed,
       covers: _VirtualCovers(slotStacks, shifts),
       frames: frames,
-      inline: const {},
       panelFrames: panelFrames,
       lookupIndex: (path, _) {
         final key = galleryFilePathKey(path);
@@ -568,26 +633,18 @@ class GalleryStackBase {
     );
   }
 
-  GalleryStackLayout _resolveIncrementalSections(
-    List<({int slot, GalleryStack group, bool inline})> active,
+  GalleryStackLayout _resolveMasonrySections(
+    List<({int slot, GalleryStack group})> active,
     Map<String, double>? drawerHeights,
   ) {
-    final activeBySection =
-        <int, List<({int slot, GalleryStack group, bool inline})>>{};
+    final activeBySection = <int, List<({int slot, GalleryStack group})>>{};
     for (final item in active) {
       final secIdx = sectionByGroupId[item.group.id]!;
       (activeBySection[secIdx] ??= []).add(item);
     }
 
-    final columns = math.max(
-      1,
-      ((contentWidth + gap) / (tileSize + gap)).floor(),
-    );
-    final cell = (contentWidth + gap) / columns - gap;
-
     final shifts = <_OpenShift>[];
     final frames = <String, StackFrame>{};
-    final inlineMap = <int, StackFrame>{};
     final panelFrames = <StackFrame>[];
     final openMemberIndex = <String, int>{};
     final chunks = <_TileChunk>[];
@@ -598,7 +655,6 @@ class GalleryStackBase {
     final baseSections = baseLayout.sections;
     final grouped = baseLayout.headerHeight > 0;
 
-    // 合并相邻的干净分组为单个 _BaseSliceChunk，保证 chunk 总数极小（通常 3~5 个）
     int? cleanStartSlot;
     int? cleanStartDisplay;
     double? cleanMinTop;
@@ -658,7 +714,7 @@ class GalleryStackBase {
       final secAspects = Float64List(secLen);
       secAspects.setRange(0, secLen, slotAspects, sec.start);
 
-      final spans = <int, int>{};
+      final secSlotTiles = List<Rect>.filled(secLen, Rect.zero);
       final afterRow = <int, double Function(double)>{};
       final panels =
           <
@@ -666,67 +722,61 @@ class GalleryStackBase {
             ({
               Rect bounds,
               Rect fullBounds,
+              double anchorRelX,
+              double contentLeft,
+              bool compact,
               GalleryTimelineLayout layout,
-              bool footer,
             })
           >{};
-      final inlineSlots = <int>{};
 
       for (final item in dirtyItems) {
         final slot = item.slot;
         final g = item.group;
-        if (item.inline) {
-          inlineSlots.add(slot);
-          final n = g.members.length;
-          final ratio = g.members.fold<double>(
-            0,
-            (v, e) => v + galleryStackEntryAspect(e),
+        final cached = panelMetrics(g);
+        final fullHeight = cached.fullHeight;
+        final animHeight = drawerHeights == null
+            ? fullHeight
+            : (drawerHeights[g.id] ?? fullHeight).clamp(0.0, fullHeight);
+        final gapScale = fullHeight > 0
+            ? (animHeight / fullHeight).clamp(0.0, 1.0)
+            : 1.0;
+        final topGap = drawerHeights == null
+            ? stackPanelTopGap
+            : stackPanelTopGap * gapScale;
+        final bottomGap = drawerHeights == null
+            ? stackPanelGap
+            : stackPanelGap * gapScale;
+        afterRow[slot] = (bottom) {
+          final coverRect = secSlotTiles[slot - sec.start];
+          final place = _horizontalPlacement(cached, coverRect);
+          final fullBounds = Rect.fromLTWH(
+            place.drawerLeft,
+            bottom + stackPanelTopGap,
+            cached.drawerWidth,
+            fullHeight,
           );
-          secAspects[slot - sec.start] = math.max(ratio, n * 80 / tileSize);
-          spans[slot] = math
-              .max((n * 99 / cell).ceil(), ratio.round())
-              .clamp(1, math.min(columns, n));
-        } else {
-          final cached = panelMetrics(g);
-          final fullHeight = cached.fullHeight;
-          final animHeight = drawerHeights == null
-              ? fullHeight
-              : (drawerHeights[g.id] ?? fullHeight).clamp(0.0, fullHeight);
-          final gapScale = fullHeight > 0
-              ? (animHeight / fullHeight).clamp(0.0, 1.0)
-              : 1.0;
-          final gapY = drawerHeights == null
-              ? stackPanelGap
-              : stackPanelGap * gapScale;
-          afterRow[slot] = (bottom) {
-            final fullBounds = Rect.fromLTWH(
-              galleryTimelineLeftPadding,
-              bottom + stackPanelGap,
-              contentWidth,
-              fullHeight,
-            );
-            final bounds = Rect.fromLTWH(
-              galleryTimelineLeftPadding,
-              bottom + gapY,
-              contentWidth,
-              animHeight,
-            );
-            panels[slot] = (
-              bounds: bounds,
-              fullBounds: fullBounds,
-              layout: cached.layout,
-              footer: cached.footer,
-            );
-            return bounds.bottom;
-          };
-        }
+          final bounds = Rect.fromLTWH(
+            place.drawerLeft,
+            bottom + topGap,
+            cached.drawerWidth,
+            animHeight,
+          );
+          panels[slot] = (
+            bounds: bounds,
+            fullBounds: fullBounds,
+            anchorRelX: place.anchorRelX,
+            contentLeft: bounds.left + cached.tilesInsetX,
+            compact: cached.compact,
+            layout: cached.layout,
+          );
+          return bounds.bottom + bottomGap;
+        };
       }
 
       final headerTop = sec.headerTop + cumulativeDy;
       final contentTop = grouped
           ? headerTop + baseLayout.headerHeight
           : headerTop;
-      final secSlotTiles = List<Rect>.filled(secLen, Rect.zero);
       final secResult = layoutGalleryTimelineSection(
         start: 0,
         end: secLen,
@@ -739,9 +789,6 @@ class GalleryStackBase {
         tileSize: tileSize,
         gap: gap,
         leftPadding: galleryTimelineLeftPadding,
-        spans: spans.isEmpty
-            ? const {}
-            : {for (final e in spans.entries) e.key - sec.start: e.value},
         afterRow: afterRow.isEmpty
             ? const {}
             : {for (final e in afterRow.entries) e.key - sec.start: e.value},
@@ -755,20 +802,15 @@ class GalleryStackBase {
         final rect = secSlotTiles[i - sec.start];
         final g = slotStacks[i];
         final panel = panels[i];
-        final isInline = inlineSlots.contains(i);
-        if (g == null || (!isInline && panel == null)) {
+        if (g == null || panel == null) {
           expandedRects.add(rect);
           continue;
         }
         final slot = slots[i];
         final coverDisplayIndex = secDisplayStart + expandedRects.length;
-        if (!isInline) {
-          expandedRects.add(rect);
-        }
+        expandedRects.add(rect);
         final first = secDisplayStart + expandedRects.length;
-        final members = panel == null
-            ? [g.cover, ...g.members.where((e) => e != g.cover)]
-            : g.members;
+        final members = g.members;
         final memberEntries = [
           for (final e in members)
             GalleryTimelineEntry(
@@ -780,58 +822,34 @@ class GalleryStackBase {
             ),
         ];
 
-        var x = rect.left;
-        final sum = isInline
-            ? members.fold<double>(0, (v, e) => v + galleryStackEntryAspect(e))
-            : 0.0;
         for (var k = 0; k < members.length; k++) {
-          final e = members[k];
-          openMemberIndex[galleryFilePathKey(e.path)] = first + k;
-          if (panel != null) {
-            expandedRects.add(
-              panel.layout.tiles[k].translate(
-                0,
-                panel.bounds.top + stackHeaderHeight,
-              ),
-            );
-          } else {
-            final available = rect.width - 2 * (members.length - 1);
-            final w =
-                available *
-                (viewMode == GalleryViewMode.grid
-                    ? 1 / members.length
-                    : galleryStackEntryAspect(e) / sum);
-            expandedRects.add(Rect.fromLTWH(x, rect.top, w, rect.height));
-            x += w + 2;
-          }
+          openMemberIndex[galleryFilePathKey(members[k].path)] = first + k;
+          expandedRects.add(
+            panel.layout.tiles[k].translate(
+              panel.contentLeft,
+              panel.bounds.top + stackDrawerContentOffset,
+            ),
+          );
         }
         final last = secDisplayStart + expandedRects.length - 1;
         final frame = StackFrame(
           g,
-          panel?.bounds ?? rect,
+          panel.bounds,
           first,
           last,
-          coverIndex: isInline ? first : coverDisplayIndex,
-          fullBounds: panel?.fullBounds ?? rect,
-          inline: panel == null,
-          footer: panel?.footer ?? false,
+          anchorRelX: panel.anchorRelX,
+          compact: panel.compact,
+          coverIndex: coverDisplayIndex,
+          fullBounds: panel.fullBounds,
         );
         frames[g.id] = frame;
-        if (frame.inline) {
-          for (var idx = first; idx <= last; idx++) {
-            inlineMap[idx] = frame;
-          }
-        } else {
-          panelFrames.add(frame);
-        }
-        final extra = isInline ? members.length - 1 : members.length;
-        secExtra += extra;
+        panelFrames.add(frame);
+        secExtra += members.length;
         shifts.add(
           _OpenShift(
             slot: i,
-            extra: extra,
+            extra: members.length,
             group: g,
-            inline: isInline,
             members: memberEntries,
           ),
         );
@@ -889,7 +907,6 @@ class GalleryStackBase {
       layout: composed,
       covers: _VirtualCovers(slotStacks, shifts),
       frames: frames,
-      inline: inlineMap,
       panelFrames: panelFrames,
       lookupIndex: (path, _) {
         final key = galleryFilePathKey(path);
@@ -910,7 +927,6 @@ class GalleryStackLayout {
   GalleryStackLayout(this.entries, this.layout)
     : covers = const {},
       frames = const {},
-      inline = const {},
       _panelFrames = const [],
       _lookupIndex = _defaultIndexLookup;
 
@@ -919,7 +935,6 @@ class GalleryStackLayout {
     required this.layout,
     required this.covers,
     required this.frames,
-    required this.inline,
     required List<StackFrame> panelFrames,
     required int Function(String path, GalleryTimeline source) lookupIndex,
   }) : _panelFrames = panelFrames,
@@ -932,7 +947,6 @@ class GalleryStackLayout {
   final GalleryTimelineLayout layout;
   final Map<int, GalleryStack> covers;
   final Map<String, StackFrame> frames;
-  final Map<int, StackFrame> inline;
   final List<StackFrame> _panelFrames;
   final int Function(String path, GalleryTimeline source) _lookupIndex;
 
@@ -975,13 +989,11 @@ class _OpenShift {
     required this.slot,
     required this.extra,
     required this.group,
-    required this.inline,
     required this.members,
   });
   final int slot;
   final int extra;
   final GalleryStack group;
-  final bool inline;
   final List<GalleryTimelineEntry> members;
 }
 
@@ -1014,18 +1026,11 @@ class _VirtualEntries extends ListBase<GalleryTimelineEntry> {
     var delta = 0;
     for (final s in _shifts) {
       final start = s.slot + delta;
-      if (s.inline) {
-        if (index < start) return _slots[index - delta];
-        final end = start + s.members.length;
-        if (index < end) return s.members[index - start];
-        delta += s.extra;
-      } else {
-        if (index <= start) return _slots[index - delta];
-        final first = start + 1;
-        final end = first + s.members.length;
-        if (index < end) return s.members[index - first];
-        delta += s.extra;
-      }
+      if (index <= start) return _slots[index - delta];
+      final first = start + 1;
+      final end = first + s.members.length;
+      if (index < end) return s.members[index - first];
+      delta += s.extra;
     }
     return _slots[index - delta];
   }
@@ -1046,29 +1051,17 @@ class _VirtualCovers extends MapBase<int, GalleryStack> {
     var delta = 0;
     for (final s in _shifts) {
       final start = s.slot + delta;
-      if (s.inline) {
-        if (key < start) return _slotStacks[key - delta];
-        if (key < start + s.members.length) return null;
-        delta += s.extra;
-      } else {
-        if (key <= start) return _slotStacks[key - delta];
-        if (key <= start + s.members.length) return null;
-        delta += s.extra;
-      }
+      if (key <= start) return _slotStacks[key - delta];
+      if (key <= start + s.members.length) return null;
+      delta += s.extra;
     }
     return _slotStacks[key - delta];
   }
 
   @override
   Iterable<int> get keys sync* {
-    final inlineSlots = {
-      for (final s in _shifts)
-        if (s.inline) s.slot,
-    };
     for (final slot in _slotStacks.keys) {
-      if (!inlineSlots.contains(slot)) {
-        yield _slotToDisplay(slot, _shifts);
-      }
+      yield _slotToDisplay(slot, _shifts);
     }
   }
 
@@ -1177,17 +1170,19 @@ class _PanelChunk extends _TileChunk {
     required super.displayStart,
     required super.displayEnd,
     required this.subLayout,
+    required this.contentLeft,
     required this.contentTop,
     required this.clipBottom,
   }) : super(minTop: contentTop, maxBottom: clipBottom);
 
   final GalleryTimelineLayout subLayout;
+  final double contentLeft;
   final double contentTop;
   final double clipBottom;
 
   @override
   Rect tileAt(int localIndex) =>
-      subLayout.tiles[localIndex].translate(0, contentTop);
+      subLayout.tiles[localIndex].translate(contentLeft, contentTop);
 
   @override
   void collectIndices(double top, double bottom, List<int> out) {

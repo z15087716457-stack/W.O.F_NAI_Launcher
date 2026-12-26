@@ -120,6 +120,24 @@ abstract class VibeLibraryImportRepository {
   });
 }
 
+/// 可选扩展接口：支持在导入保存时完整透传多模型 `encodings` 映射。
+abstract class MultiModelVibeLibraryImportRepository
+    implements VibeLibraryImportRepository {
+  Future<VibeLibraryEntry> saveEntryWithEncodings(
+    VibeLibraryEntry entry, {
+    Map<String, dynamic>? preservedEncodings,
+  });
+
+  Future<VibeLibraryEntry> saveBundleEntryWithEncodings(
+    List<VibeReference> vibes, {
+    required String name,
+    String? categoryId,
+    List<String>? tags,
+    VibeLibraryEntry? replaceEntry,
+    List<Map<String, dynamic>?>? preservedEncodings,
+  });
+}
+
 class VibeImportService {
   VibeImportService({required VibeLibraryImportRepository repository})
     : _repository = repository;
@@ -146,10 +164,10 @@ class VibeImportService {
     for (final file in files) {
       try {
         final bytes = await _readPlatformFileBytes(file);
-        final references = await VibeFileParser.parseFile(file.name, bytes);
+        final parsed = await VibeFileParser.parseFileDetailed(file.name, bytes);
         final prepared = await _prepareFileSources(
           fileName: file.name,
-          references: references,
+          items: parsed,
           onBundleOption: onBundleOption,
         );
         sourceItems.addAll(prepared);
@@ -214,16 +232,23 @@ class VibeImportService {
 
     for (final image in images) {
       try {
-        final references = await VibeFileParser.parseFile(
+        final parsed = await VibeFileParser.parseFileDetailed(
           image.source,
           image.bytes,
         );
-        for (final vibe in references) {
+        for (final item in parsed) {
+          final vibe = item.vibe;
           AppLogger.d(
             'Prepared vibe import: ${vibe.displayName}, sourceType=${vibe.sourceType.name}, thumbnail: ${vibe.thumbnail != null ? '${vibe.thumbnail!.length} bytes' : 'null'}',
             'VibeImportService',
           );
-          sourceItems.add(_ParsedSource(source: image.source, reference: vibe));
+          sourceItems.add(
+            _ParsedSource(
+              source: image.source,
+              reference: vibe,
+              preservedEncodings: item.encodings,
+            ),
+          );
         }
       } catch (e, stackTrace) {
         AppLogger.e(
@@ -269,10 +294,14 @@ class VibeImportService {
 
     for (final item in items) {
       try {
-        final references = await _parseEncodingItem(item);
-        for (final reference in references) {
+        final parsed = await _parseEncodingItem(item);
+        for (final parsedItem in parsed) {
           sourceItems.add(
-            _ParsedSource(source: item.source, reference: reference),
+            _ParsedSource(
+              source: item.source,
+              reference: parsedItem.vibe,
+              preservedEncodings: parsedItem.encodings,
+            ),
           );
         }
       } catch (e, stackTrace) {
@@ -313,6 +342,7 @@ class VibeImportService {
     String? categoryId,
     List<String>? tags,
     ConflictResolution conflictResolution = ConflictResolution.rename,
+    List<Map<String, dynamic>?>? preservedEncodings,
   }) {
     return _importParsedSources(
       references.isEmpty
@@ -324,16 +354,22 @@ class VibeImportService {
                 reference: references.first,
                 preferredName: name,
                 bundledReferences: references,
+                bundledPreservedEncodings: preservedEncodings,
               ),
             ]
           : [
-              for (final reference in references)
+              for (var i = 0; i < references.length; i++)
                 _ParsedSource(
                   source: name,
-                  reference: reference,
+                  reference: references[i],
                   preferredName: references.length == 1 && !splitNames
                       ? name
-                      : '$name - ${reference.displayName}',
+                      : '$name - ${references[i].displayName}',
+                  preservedEncodings:
+                      preservedEncodings != null &&
+                          i < preservedEncodings.length
+                      ? preservedEncodings[i]
+                      : null,
                 ),
             ],
       categoryId: categoryId,
@@ -443,17 +479,34 @@ class VibeImportService {
         final bundledReferences = source.bundledReferences;
         final VibeLibraryEntry saved;
         if (bundledReferences != null && bundledReferences.isNotEmpty) {
-          saved = await _repository.saveBundleEntry(
-            bundledReferences,
-            name: resolvedName,
-            categoryId: categoryId,
-            tags: tags,
-            replaceEntry:
-                conflictEntry != null &&
-                    conflictResolution == ConflictResolution.replace
-                ? conflictEntry
-                : null,
-          );
+          final replaceTarget =
+              conflictEntry != null &&
+                  conflictResolution == ConflictResolution.replace
+              ? conflictEntry
+              : null;
+          final multiRepo = _repository is MultiModelVibeLibraryImportRepository
+              ? _repository
+              : null;
+          if (multiRepo != null &&
+              source.bundledPreservedEncodings != null &&
+              source.bundledPreservedEncodings!.any((e) => e != null)) {
+            saved = await multiRepo.saveBundleEntryWithEncodings(
+              bundledReferences,
+              name: resolvedName,
+              categoryId: categoryId,
+              tags: tags,
+              replaceEntry: replaceTarget,
+              preservedEncodings: source.bundledPreservedEncodings,
+            );
+          } else {
+            saved = await _repository.saveBundleEntry(
+              bundledReferences,
+              name: resolvedName,
+              categoryId: categoryId,
+              tags: tags,
+              replaceEntry: replaceTarget,
+            );
+          }
         } else {
           final entry = _buildEntry(
             source.reference,
@@ -471,7 +524,17 @@ class VibeImportService {
             'VibeImportService',
           );
 
-          saved = await _repository.saveEntry(entry);
+          final multiRepo = _repository is MultiModelVibeLibraryImportRepository
+              ? _repository
+              : null;
+          if (multiRepo != null && source.preservedEncodings != null) {
+            saved = await multiRepo.saveEntryWithEncodings(
+              entry,
+              preservedEncodings: source.preservedEncodings,
+            );
+          } else {
+            saved = await _repository.saveEntry(entry);
+          }
         }
 
         importedEntries.add(saved);
@@ -519,7 +582,7 @@ class VibeImportService {
     return File(path).readAsBytes();
   }
 
-  Future<List<VibeReference>> _parseEncodingItem(
+  Future<List<ParsedVibeItem>> _parseEncodingItem(
     VibeEncodingImportItem item,
   ) async {
     final normalized = item.encoding.trim();
@@ -528,33 +591,23 @@ class VibeImportService {
     }
 
     if (normalized.startsWith('{')) {
-      final jsonObject = jsonDecode(normalized) as Map<String, dynamic>;
-
-      if (jsonObject.containsKey('vibes')) {
-        final bundleBytes = Uint8List.fromList(utf8.encode(normalized));
-        return VibeFileParser.fromBundle(
-          '${item.source}.naiv4vibebundle',
-          bundleBytes,
-          defaultStrength: item.defaultStrength,
-        );
-      }
-
-      final vibeBytes = Uint8List.fromList(utf8.encode(normalized));
-      final single = await VibeFileParser.fromNaiV4Vibe(
-        '${item.source}.naiv4vibe',
-        vibeBytes,
+      final bytes = Uint8List.fromList(utf8.encode(normalized));
+      return VibeFileParser.fromJsonDetailed(
+        '${item.source}.json',
+        bytes,
         defaultStrength: item.defaultStrength,
       );
-      return <VibeReference>[single];
     }
 
     final displayName = item.displayName ?? item.source;
-    return <VibeReference>[
-      VibeReference(
-        displayName: displayName,
-        vibeEncoding: normalized,
-        strength: item.defaultStrength,
-        sourceType: VibeSourceType.naiv4vibe,
+    return <ParsedVibeItem>[
+      ParsedVibeItem(
+        vibe: VibeReference(
+          displayName: displayName,
+          vibeEncoding: normalized,
+          strength: item.defaultStrength,
+          sourceType: VibeSourceType.naiv4vibe,
+        ),
       ),
     ];
   }
@@ -600,16 +653,17 @@ class VibeImportService {
 
   Future<List<_ParsedSource>> _prepareFileSources({
     required String fileName,
-    required List<VibeReference> references,
+    required List<ParsedVibeItem> items,
     required BundleImportOptionCallback? onBundleOption,
   }) async {
-    if (references.isEmpty) {
+    if (items.isEmpty) {
       return const <_ParsedSource>[];
     }
 
+    final references = [for (final item in items) item.vibe];
     final isBundle = _isBundleFile(fileName, references);
-    if (!isBundle || references.length <= 1) {
-      return _mapToParsedSources(fileName, references);
+    if (!isBundle || items.length <= 1) {
+      return _mapToParsedSources(fileName, items);
     }
 
     final option = onBundleOption == null
@@ -623,17 +677,24 @@ class VibeImportService {
       references,
       option.configuredReferences,
     );
+    final configuredItems = [
+      for (var i = 0; i < configuredReferences.length; i++)
+        ParsedVibeItem(
+          vibe: configuredReferences[i],
+          encodings: i < items.length ? items[i].encodings : null,
+        ),
+    ];
 
     if (option.keepAsBundle) {
-      return _createBundleSource(fileName, configuredReferences);
+      return _createBundleSource(fileName, configuredItems);
     }
 
-    final filteredReferences = _filterReferencesByIndices(
-      configuredReferences,
+    final filteredItems = _filterItemsByIndices(
+      configuredItems,
       option.selectedIndices,
     );
 
-    return _mapToParsedSources(fileName, filteredReferences);
+    return _mapToParsedSources(fileName, filteredItems);
   }
 
   List<VibeReference> _normalizeConfiguredReferences(
@@ -648,9 +709,10 @@ class VibeImportService {
 
   List<_ParsedSource> _createBundleSource(
     String fileName,
-    List<VibeReference> references,
+    List<ParsedVibeItem> items,
   ) {
     final bundleName = _suggestBundleName(fileName);
+    final references = [for (final item in items) item.vibe];
     final anchorReference = references.first.copyWith(displayName: bundleName);
     return <_ParsedSource>[
       _ParsedSource(
@@ -658,6 +720,7 @@ class VibeImportService {
         reference: anchorReference,
         preferredName: bundleName,
         bundledReferences: references,
+        bundledPreservedEncodings: [for (final item in items) item.encodings],
         // 不设置 bundleFileName，让 saveEntry 自动保存文件
         // 否则 saveEntry 会认为文件已存在而跳过保存
         bundleFileName: null,
@@ -665,25 +728,29 @@ class VibeImportService {
     ];
   }
 
-  List<VibeReference> _filterReferencesByIndices(
-    List<VibeReference> references,
+  List<ParsedVibeItem> _filterItemsByIndices(
+    List<ParsedVibeItem> items,
     List<int>? selectedIndices,
   ) {
-    if (selectedIndices == null) return references;
+    if (selectedIndices == null) return items;
 
     return selectedIndices
-        .where((index) => index >= 0 && index < references.length)
-        .map((index) => references[index])
+        .where((index) => index >= 0 && index < items.length)
+        .map((index) => items[index])
         .toList();
   }
 
   List<_ParsedSource> _mapToParsedSources(
     String fileName,
-    List<VibeReference> references,
+    List<ParsedVibeItem> items,
   ) {
-    return references
+    return items
         .map(
-          (reference) => _ParsedSource(source: fileName, reference: reference),
+          (item) => _ParsedSource(
+            source: fileName,
+            reference: item.vibe,
+            preservedEncodings: item.encodings,
+          ),
         )
         .toList();
   }
@@ -877,6 +944,8 @@ class _ParsedSource {
     this.preferredName,
     this.bundledReferences,
     this.bundleFileName,
+    this.preservedEncodings,
+    this.bundledPreservedEncodings,
   });
 
   final String source;
@@ -884,4 +953,6 @@ class _ParsedSource {
   final String? preferredName;
   final List<VibeReference>? bundledReferences;
   final String? bundleFileName;
+  final Map<String, dynamic>? preservedEncodings;
+  final List<Map<String, dynamic>?>? bundledPreservedEncodings;
 }

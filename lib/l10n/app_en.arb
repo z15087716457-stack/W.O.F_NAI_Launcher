@@ -1704,7 +1704,7 @@
   "set_importInstallation": "Migrate from an older installation",
   "set_importInstallationHelp": "Restore accounts, preferences, shortcuts and asset folders on this PC. Choose the old installation or its user-data folder.",
   "set_importInstallationInvalid": "Choose a different Studio installation or its user-data folder containing hive/settings.hive.",
-  "set_importInstallationPreview": "Found {accounts} accounts and {prefs} preferences. Existing accounts are skipped. The settings below will be applied. Keep the listed folders available for your assets.",
+  "set_importInstallationPreview": "Found {accounts} accounts and {prefs} preferences. Existing accounts are skipped. The settings below will be applied. Keep the listed folders available for your assets. Undoing the import keeps the added accounts.",
   "@set_importInstallationPreview": {
     "placeholders": {
       "accounts": {
@@ -2728,7 +2728,7 @@
   },
   "localGallery_deleteForeverDescription": "The files will be deleted from disk immediately and cannot be recovered.",
   "localGallery_trashEmpty": "Trash is empty",
-  "localGallery_trashHint": "Files in the trash are still on disk and will be removed permanently on the next launch. Restored files return to the gallery immediately.",
+  "localGallery_trashHint": "Trashed images in active gallery folders are permanently deleted at next launch. Restore any you want to keep.",
   "localGallery_trashRestore": "Restore",
   "localGallery_trashRestoreAll": "Restore all",
   "localGallery_trashRestoreFailed": "Failed to restore",
@@ -3189,6 +3189,9 @@
   "vibe_import_fileParseFailed": "Failed to parse file",
   "vibe_import_fileSelectionFailed": "File selection failed",
   "vibe_import_importFailed": "Import failed",
+  "gen_referenceCorrupt": "The reference archive was damaged. A copy of the original was kept.",
+  "gen_referenceOverflow": "The reference limit was reached. Your current edits take priority. A full backup was saved.",
+  "gen_referenceStorageError": "Cannot read or save references. Keep this window open and check storage space and permissions.",
   "vibe_saveToLibrary_title": "Save to Library",
   "vibe_saveToLibrary_strength": "Strength",
   "vibe_saveToLibrary_infoExtracted": "Information Extracted",
@@ -9393,6 +9396,10 @@
   "tools_hintMaskFill": "Click to fill a similar-colored area with mask",
   "tools_focusContext": "Min context",
   "tools_hintFocus": "Box the part to refine; the model only sees the box and a margin, so small faces and hands come out sharper",
+  "tools_focusTooSmall": "Enlarge or clear the focus area",
+  "tools_paintMaskFirst": "Paint a mask before generating",
+  "gen_archiveIncomplete": "Some images are missing or damaged. Valid images were kept. The request was not repeated.",
+  "gen_archiveUnreadable": "The image archive could not be read. The request was not repeated.",
   "tools_clearFocus": "Clear focus",
   "tools_edgeTop": "Top",
   "tools_edgeBottom": "Bottom",
@@ -10477,6 +10484,85 @@
       "n": {}
     }
   },
+  "set_gnEstimatedDrops": "Estimated balance drops",
+  "set_gnEstimatedDropsDetail": "{count} recorded, largest drop {peak}",
+  "@set_gnEstimatedDropsDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "int"
+      }
+    }
+  },
+  "set_gnEstimatedDropsMergedDetail": "{count} recorded, {merged} combined, largest drop {peak}",
+  "@set_gnEstimatedDropsMergedDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "merged": {
+        "type": "int"
+      },
+      "peak": {
+        "type": "int"
+      }
+    }
+  },
+  "set_gnAnlasEstimatedSub": "≈ {count} balance changes",
+  "@set_gnAnlasEstimatedSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsPreview": "{count} recoverable",
+  "@set_importRefsPreview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsLinked": "{count} linked",
+  "@set_importRefsLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsAlreadyLinked": "{count} already linked",
+  "@set_importRefsAlreadyLinked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsMissing": "{count} need relocation",
+  "@set_importRefsMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsSkipped": "{count} skipped",
+  "@set_importRefsSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "set_importRefsDuplicate": "Duplicates",
+  "set_importRefsUnmanaged": "Unmanaged files",
+  "set_importRefsOutside": "Outside known folders",
+  "set_importRefsBroken": "Broken links",
+  "set_importRefsAbsent": "Missing files",
   "set_gnMaxSingle": "Largest single request",
   "set_gnFreeTip": "Free rules\nV5: a single image up to 28 steps and 1MP uses the battery, not Anlas; once the battery is empty it's billed in Anlas.\nV4.5 and older: small Opus images are free and don't use the battery.\nThe threshold only counts the Anlas actually charged.",
   "set_stDesc": "Where images are saved, which folders the gallery reads, and cleanup.",

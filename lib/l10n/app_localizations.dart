@@ -9568,7 +9568,7 @@ abstract class AppLocalizations {
   /// No description provided for @set_importInstallationPreview.
   ///
   /// In en, this message translates to:
-  /// **'Found {accounts} accounts and {prefs} preferences. Existing accounts are skipped. The settings below will be applied. Keep the listed folders available for your assets.'**
+  /// **'Found {accounts} accounts and {prefs} preferences. Existing accounts are skipped. The settings below will be applied. Keep the listed folders available for your assets. Undoing the import keeps the added accounts.'**
   String set_importInstallationPreview(int accounts, int prefs);
 
   /// No description provided for @set_importMissingFolder.
@@ -13683,7 +13683,7 @@ abstract class AppLocalizations {
   /// No description provided for @localGallery_trashHint.
   ///
   /// In en, this message translates to:
-  /// **'Files in the trash are still on disk and will be removed permanently on the next launch. Restored files return to the gallery immediately.'**
+  /// **'Trashed images in active gallery folders are permanently deleted at next launch. Restore any you want to keep.'**
   String get localGallery_trashHint;
 
   /// No description provided for @localGallery_trashRestore.
@@ -15023,6 +15023,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import failed'**
   String get vibe_import_importFailed;
+
+  /// No description provided for @gen_referenceCorrupt.
+  ///
+  /// In en, this message translates to:
+  /// **'The reference archive was damaged. A copy of the original was kept.'**
+  String get gen_referenceCorrupt;
+
+  /// No description provided for @gen_referenceOverflow.
+  ///
+  /// In en, this message translates to:
+  /// **'The reference limit was reached. Your current edits take priority. A full backup was saved.'**
+  String get gen_referenceOverflow;
+
+  /// No description provided for @gen_referenceStorageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read or save references. Keep this window open and check storage space and permissions.'**
+  String get gen_referenceStorageError;
 
   /// No description provided for @vibe_saveToLibrary_title.
   ///
@@ -33696,6 +33714,30 @@ abstract class AppLocalizations {
   /// **'Box the part to refine; the model only sees the box and a margin, so small faces and hands come out sharper'**
   String get tools_hintFocus;
 
+  /// No description provided for @tools_focusTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Enlarge or clear the focus area'**
+  String get tools_focusTooSmall;
+
+  /// No description provided for @tools_paintMaskFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Paint a mask before generating'**
+  String get tools_paintMaskFirst;
+
+  /// No description provided for @gen_archiveIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Some images are missing or damaged. Valid images were kept. The request was not repeated.'**
+  String get gen_archiveIncomplete;
+
+  /// No description provided for @gen_archiveUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The image archive could not be read. The request was not repeated.'**
+  String get gen_archiveUnreadable;
+
   /// No description provided for @tools_clearFocus.
   ///
   /// In en, this message translates to:
@@ -37529,6 +37571,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n}×'**
   String set_gnTimes(Object n);
+
+  /// No description provided for @set_gnEstimatedDrops.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated balance drops'**
+  String get set_gnEstimatedDrops;
+
+  /// No description provided for @set_gnEstimatedDropsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} recorded, largest drop {peak}'**
+  String set_gnEstimatedDropsDetail(int count, int peak);
+
+  /// No description provided for @set_gnEstimatedDropsMergedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} recorded, {merged} combined, largest drop {peak}'**
+  String set_gnEstimatedDropsMergedDetail(int count, int merged, int peak);
+
+  /// No description provided for @set_gnAnlasEstimatedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {count} balance changes'**
+  String set_gnAnlasEstimatedSub(int count);
+
+  /// No description provided for @set_importRefsPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} recoverable'**
+  String set_importRefsPreview(int count);
+
+  /// No description provided for @set_importRefsLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} linked'**
+  String set_importRefsLinked(int count);
+
+  /// No description provided for @set_importRefsAlreadyLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} already linked'**
+  String set_importRefsAlreadyLinked(int count);
+
+  /// No description provided for @set_importRefsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} need relocation'**
+  String set_importRefsMissing(int count);
+
+  /// No description provided for @set_importRefsSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} skipped'**
+  String set_importRefsSkipped(int count);
+
+  /// No description provided for @set_importRefsDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates'**
+  String get set_importRefsDuplicate;
+
+  /// No description provided for @set_importRefsUnmanaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmanaged files'**
+  String get set_importRefsUnmanaged;
+
+  /// No description provided for @set_importRefsOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside known folders'**
+  String get set_importRefsOutside;
+
+  /// No description provided for @set_importRefsBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'Broken links'**
+  String get set_importRefsBroken;
+
+  /// No description provided for @set_importRefsAbsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing files'**
+  String get set_importRefsAbsent;
 
   /// No description provided for @set_gnMaxSingle.
   ///

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import '../../core/constants/api_constants.dart';
+import '../../core/constants/model_spec.dart';
 import '../../core/enums/quality_tag_preset.dart';
 import '../../data/models/gallery/nai_image_metadata.dart';
 import '../../data/models/metadata/metadata_import_options.dart';
@@ -41,6 +44,84 @@ class MetadataImportTarget {
 
 class MetadataImportApplier {
   MetadataImportApplier._();
+
+  static Map<String, dynamic>? _extractCommentMap(NaiImageMetadata metadata) {
+    final raw = metadata.rawJson;
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final nested =
+          decoded['Comment'] ?? decoded['comment'] ?? decoded['params'];
+      if (nested is String && nested.isNotEmpty) {
+        final comment = jsonDecode(nested);
+        if (comment is Map) return Map<String, dynamic>.from(comment);
+      } else if (nested is Map) {
+        return Map<String, dynamic>.from(nested);
+      }
+      return Map<String, dynamic>.from(decoded);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Reads explicit Furry mode markers from raw metadata; missing defaults to false.
+  static bool recordedFurryMode(NaiImageMetadata metadata) {
+    final comment = _extractCommentMap(metadata);
+    if (comment == null) return false;
+    final explicit = comment['furry_mode'] ?? comment['furryMode'];
+    if (explicit is bool) return explicit;
+    if (explicit is int) return explicit == 1;
+    if (explicit is String) {
+      final lower = explicit.toLowerCase();
+      if (lower == 'true' || lower == '1') return true;
+      if (lower == 'false' || lower == '0') return false;
+    }
+    final v4Prompt = comment['v4_prompt'];
+    if (v4Prompt is Map) {
+      final caption = v4Prompt['caption'];
+      if (caption is Map) {
+        final base = caption['base_caption'];
+        if (base is String &&
+            base.trimLeft().toLowerCase().startsWith('fur dataset,')) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Reads explicit V5 transparent background hint; missing defaults to false.
+  static bool recordedTransparentBackground(NaiImageMetadata metadata) {
+    final comment = _extractCommentMap(metadata);
+    if (comment == null) return false;
+    final raw = comment['tag_hint_transparent_background'];
+    if (raw is bool) return raw;
+    if (raw is int) return raw == 1;
+    if (raw is String) {
+      final lower = raw.toLowerCase();
+      if (lower == 'true' || lower == '1') return true;
+      if (lower == 'false' || lower == '0') return false;
+    }
+    return false;
+  }
+
+  static bool recordedUpscaledEnhance(NaiImageMetadata metadata) {
+    final comment = _extractCommentMap(metadata);
+    if (comment == null) return false;
+    final raw = comment['upscaled_enhance'];
+    if (raw is bool) return raw;
+    if (raw is int) return raw == 1;
+    if (raw is String) {
+      final lower = raw.toLowerCase();
+      return lower == 'true' || lower == '1';
+    }
+    return false;
+  }
+
+  /// Model default noise schedule when metadata omits `noise_schedule`.
+  static String defaultNoiseScheduleForModel(String model) =>
+      ModelSpecs.of(model).isV4OrLater ? 'karras' : 'native';
 
   /// Only recorded fields can restore a preset. Matching words in the prompt
   /// are not evidence that the user selected one in the source application.
@@ -109,7 +190,12 @@ class MetadataImportApplier {
     required bool importQualityPreset,
     required String currentModel,
   }) {
-    final prompt = metadata.prompt;
+    var prompt = metadata.prompt;
+    if (recordedFurryMode(metadata) &&
+        prompt.trimLeft().toLowerCase().startsWith('fur dataset,')) {
+      final trimmedLeft = prompt.trimLeft();
+      prompt = trimmedLeft.substring('fur dataset,'.length).trimLeft();
+    }
     final preset = recordedQualityPreset(metadata);
     if (!importQualityPreset ||
         preset == null ||

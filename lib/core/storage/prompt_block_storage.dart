@@ -418,6 +418,27 @@ class PromptBlockStorage {
     if (keys.isNotEmpty) await box.deleteAll(keys);
   }
 
+  /// 文件夹、块、收藏集共用一个 Hive 写入批次，任一记录编码失败都不发布。
+  Future<void> importLibraryEntities({
+    Iterable<PromptBlockFolder> folders = const [],
+    Iterable<PromptBlock> blocks = const [],
+    Iterable<PromptBlockCollection> collections = const [],
+    void Function()? beforeWrite,
+  }) async {
+    final values = <String, String>{
+      for (final folder in folders)
+        folderKey(folder.id): jsonEncode(folder.toJson()),
+      for (final block in blocks)
+        blockKey(block.id): jsonEncode(block.toJson()),
+      for (final collection in collections)
+        collectionKey(collection.id): jsonEncode(collection.toJson()),
+    };
+    if (values.isEmpty) return;
+    final box = await _getBox();
+    beforeWrite?.call();
+    await box.putAll(values);
+  }
+
   /// 清空块库并重新写入 schema。仅供明确的库级清理或测试使用。
   Future<void> clear() async {
     final box = await _getBox();

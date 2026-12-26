@@ -204,7 +204,9 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
         if (!mounted) return;
         await _favorites.bindSource(GallerySourceId.aiTag);
         if (!mounted) return;
-        final remembered = ref.read(onlineGalleryPreferencesProvider).lastSource;
+        final remembered = ref
+            .read(onlineGalleryPreferencesProvider)
+            .lastSource;
         if (remembered != null) {
           final target = gallerySource(remembered);
           if (ref.read(onlineGalleryNotifierProvider).currentSourceId !=
@@ -631,7 +633,8 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
         ? 0
         : codexState.activeMediaIndex.clamp(0, imgs.length - 1);
     final activeImg = imgs.isNotEmpty ? imgs[mediaIdx] : null;
-    final prompt = promptOverride ??
+    final prompt =
+        promptOverride ??
         (activeImg != null && activeImg.rawTag.isNotEmpty
             ? activeImg.rawTag
             : entry.tags);
@@ -702,7 +705,10 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
           negativeContent: neg,
         );
     if (mounted) {
-      AppToast.success(context, context.l10n.codex_relaySavedBlock(block.title));
+      AppToast.success(
+        context,
+        context.l10n.codex_relaySavedBlock(block.title),
+      );
     }
   }
 
@@ -719,29 +725,35 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
     final imgs = entry.normalizedImages;
     if (imgs.isEmpty) return;
     final idx = mediaIndex.clamp(0, imgs.length - 1);
-    final im = imgs[idx];
-    final allowOrig =
-        original &&
-        entry.allowsOriginal(book) &&
-        im.hasOriginal &&
-        im.original.isNotEmpty;
-    final url = _codex.repository.imageUrl(
-      entry.effectiveAssetCodexId,
-      allowOrig ? im.original : im.path,
-      original: allowOrig,
-      assetRev: entry.assetRev,
-      book: book,
-    );
-    if (url.isEmpty) return;
-    final media = GalleryMedia(
-      id: '${entry.id}#$idx',
-      previewUrl: url,
-      displayUrl: url,
-      downloadUrl: url,
-      width: im.width > 0 ? im.width : entry.imageWidth,
-      height: im.height > 0 ? im.height : entry.imageHeight,
-      extension: allowOrig ? 'png' : null,
-    );
+    final mediaList = <GalleryMedia>[
+      for (var i = 0; i < imgs.length; i++)
+        () {
+          final img = imgs[i];
+          final useOrig =
+              original &&
+              entry.allowsOriginal(book) &&
+              img.hasOriginal &&
+              img.original.isNotEmpty;
+          final imgUrl = _codex.repository.imageUrl(
+            entry.effectiveAssetCodexId,
+            useOrig ? img.original : img.path,
+            original: useOrig,
+            assetRev: entry.assetRev,
+            book: book,
+          );
+          return GalleryMedia(
+            id: '${entry.id}#$i',
+            previewUrl: imgUrl,
+            displayUrl: imgUrl,
+            downloadUrl: imgUrl,
+            width: img.width > 0 ? img.width : entry.imageWidth,
+            height: img.height > 0 ? img.height : entry.imageHeight,
+            extension: useOrig ? 'png' : null,
+          );
+        }(),
+    ];
+    final media = mediaList[idx];
+    if (media.downloadUrl.isEmpty) return;
     final item = GalleryItem(
       id: entry.stableKey.hashCode & 0x7fffffff,
       sourceId: GallerySourceId.codexAtlas,
@@ -755,9 +767,9 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
         context,
         ref.read(onlineGalleryDownloadServiceProvider),
         [item],
-        (it) async => GalleryDetail(item: it, media: [media]),
+        (it) async => GalleryDetail(item: it, media: mediaList),
         all: false,
-        mediaIndex: 0,
+        mediaIndex: idx,
       );
     } finally {
       _downloading = false;
@@ -945,7 +957,8 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
     onSendRelay: (mode) => _run(() => _codexSendRelay(mode)),
     onSaveRelayAsBlock: (title) => _run(() => _codexSaveRelayAsBlock(title)),
     onDownloadEntry: (key, {original = false, mediaIndex = 0}) => _run(
-      () => _codexDownloadEntry(key, original: original, mediaIndex: mediaIndex),
+      () =>
+          _codexDownloadEntry(key, original: original, mediaIndex: mediaIndex),
     ),
     onOpenUrl: (url) => _run(() => _platform.open(url)),
     onAddPoolItemToNegativePlan: (itemId) {
@@ -1073,9 +1086,14 @@ class _OnlineWiringState extends ConsumerState<OnlineWiring>
           codexActions: isCodex ? _buildCodexActions() : null,
           onSourceChanged: (source) => _run(() async {
             _returnFromAuthor();
-            unawaited(_preferences.setLastSource(source));
-            await _gallery.setActiveSource(gallerySource(source));
-            if (mounted && source == OnlineSource.codexAtlas) {
+            final target = gallerySource(source);
+            await _gallery.setActiveSource(target);
+            if (!mounted) return;
+            if (ref.read(onlineGalleryNotifierProvider).currentSourceId ==
+                target) {
+              unawaited(_preferences.setLastSource(source));
+            }
+            if (source == OnlineSource.codexAtlas) {
               unawaited(_codex.ensureBootstrapped());
             }
           }),

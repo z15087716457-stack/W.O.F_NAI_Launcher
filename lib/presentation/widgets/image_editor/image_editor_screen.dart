@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
+import '../../../core/constants/api_constants.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../../core/utils/editor_compression_utils.dart';
 import '../../../core/utils/inpaint_mask_utils.dart';
@@ -159,6 +160,8 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   double? _toolsStrength;
   double _toolsMaskCoverage = 0;
   int _toolsMaskRegions = 0;
+  bool _toolsMaskMeasured = false;
+  bool _toolsMaskHasPixels = false;
   String? _toolsAdjustLayer;
   ui.Image? _toolsOriginal, _toolsPreview;
   static const bool _useVirtualOutpaint = true;
@@ -169,7 +172,14 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   EditorCompressionTarget? _compressionTarget;
   bool _isInitialized = false;
   bool _didStartInitialization = false;
+  int _initGeneration = 0;
   bool _isOutpaintCommitPending = false;
+
+  bool _isInitActive(int generation) =>
+      mounted &&
+      !_toolsDisposing &&
+      !_state.isDisposed &&
+      generation == _initGeneration;
   String? _sourceLayerId;
   Uint8List? _outpaintSourceImage;
   int? _outpaintSourceWidth;
@@ -386,8 +396,10 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
     super.initState();
     _state = EditorState(inpaint: _isInpaintMode);
     _state.historyManager.addListener(() {
+      if (!mounted || _toolsDisposing || _state.isDisposed) return;
       _toolsEditRevision++;
-      if (mounted) unawaited(_toolsMeasureMask());
+      _toolsMaskMeasured = false;
+      unawaited(_toolsMeasureMask());
     });
     _isOutpaintCommitPending = widget.initialOutpaintCommitPending;
   }
@@ -402,10 +414,12 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   }
 
   Future<void> _initializeCanvas() async {
+    final generation = ++_initGeneration;
     if (widget.initialImage != null) {
       // 从已有图像初始化
-      await _loadInitialImage();
+      await _loadInitialImage(generation);
     } else {
+      if (!_isInitActive(generation)) return;
       // 显示尺寸选择对话框或使用默认尺寸
       final size = widget.initialSize ?? const Size(1024, 1024);
       _state.initNewCanvas(
@@ -415,12 +429,12 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       _localizeDefaultLayerName();
 
       // 加载已有蒙版（如果有）
-      await _loadExistingMask();
+      await _loadExistingMask(generation);
     }
 
-    _initializeCompressionPlan();
+    if (!_isInitActive(generation)) return;
 
-    if (!mounted) return;
+    _initializeCompressionPlan();
 
     setState(() {
       _isInitialized = true;
@@ -443,7 +457,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
 
     // 适应视口
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
+      if (_isInitActive(generation)) {
         _state.canvasController.fitToViewport(
           _state.canvasSize,
           padding: 64,
@@ -455,22 +469,27 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
     });
   }
 
-  Future<void> _loadInitialImage() async {
+  Future<void> _loadInitialImage(int generation) async {
+    if (!_isInitActive(generation)) return;
     final defaultDrawingLayerName = context.l10n.editor_defaultDrawingLayerName;
     final baseLayerName = context.l10n.editor_baseLayerName;
     ui.Codec? codec;
+    ui.Image? image;
     try {
       final editorImage = await NaiResolutionAdapter.prepareImageForEditorAsync(
         widget.initialImage!,
         alignForInpaint: _isInpaintMode,
       );
+      if (!_isInitActive(generation)) return;
       var workingBytes = editorImage?.bytes ?? widget.initialImage!;
       if (editorImage?.resizeMode == NaiEditorResizeMode.medium) {
         workingBytes = await _resizeEditorImageWithMedium(
           workingBytes,
           width: editorImage!.width,
           height: editorImage.height,
+          generation: generation,
         );
+        if (!_isInitActive(generation)) return;
       }
       _initialSourceWidth = editorImage?.originalWidth;
       _initialSourceHeight = editorImage?.originalHeight;
@@ -482,8 +501,10 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       }
 
       codec = await ui.instantiateImageCodec(workingBytes);
+      if (!_isInitActive(generation)) return;
       final frame = await codec.getNextFrame();
-      final image = frame.image;
+      image = frame.image;
+      if (!_isInitActive(generation)) return;
       _initialSourceWidth ??= image.width;
       _initialSourceHeight ??= image.height;
       _inpaintWorkingSourceWidth ??= image.width;
@@ -499,8 +520,11 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
         workingBytes,
         name: baseLayerName,
         index: _isInpaintMode ? 0 : null,
+        isAlive: () => _isInitActive(generation),
       );
+      if (!_isInitActive(generation)) return;
       _sourceLayerId = sourceLayer?.id;
+      _state.lockedSourceLayerId = _sourceLayerId;
       _state.inpaintSourceLayerId = _isInpaintMode ? _sourceLayerId : null;
       if (!_isInpaintMode && sourceLayer != null) {
         for (final layer
@@ -530,10 +554,9 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       _state.layerManager.setActiveLayer(layer1.id);
 
       // 加载已有蒙版
-      await _loadExistingMask();
-
-      image.dispose();
+      await _loadExistingMask(generation);
     } catch (e) {
+      if (!_isInitActive(generation)) return;
       AppLogger.w('Failed to load initial image: $e', 'ImageEditor');
       _state.initNewCanvas(
         widget.initialSize ?? const Size(1024, 1024),
@@ -541,6 +564,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       );
       _localizeDefaultLayerName();
     } finally {
+      image?.dispose();
       codec?.dispose();
     }
   }
@@ -549,6 +573,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
     Uint8List sourceBytes, {
     required int width,
     required int height,
+    int? generation,
   }) async {
     ui.Codec? sourceCodec;
     ui.Image? sourceImage;
@@ -556,8 +581,10 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
     ui.Picture? picture;
     try {
       sourceCodec = await ui.instantiateImageCodec(sourceBytes);
+      if (generation != null && !_isInitActive(generation)) return sourceBytes;
       final frame = await sourceCodec.getNextFrame();
       sourceImage = frame.image;
+      if (generation != null && !_isInitActive(generation)) return sourceBytes;
 
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder);
@@ -574,9 +601,11 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       );
       picture = recorder.endRecording();
       targetImage = await picture.toImage(width, height);
+      if (generation != null && !_isInitActive(generation)) return sourceBytes;
       final byteData = await targetImage.toByteData(
         format: ui.ImageByteFormat.png,
       );
+      if (generation != null && !_isInitActive(generation)) return sourceBytes;
       if (byteData == null) {
         throw StateError('Failed to encode the editor working image');
       }
@@ -592,8 +621,8 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
     }
   }
 
-  Future<void> _loadExistingMask() async {
-    if (widget.existingMask == null) return;
+  Future<void> _loadExistingMask(int generation) async {
+    if (widget.existingMask == null || !_isInitActive(generation)) return;
 
     try {
       final resizedMask = InpaintMaskUtils.resizeMaskBytes(
@@ -606,11 +635,15 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
         overlayAlpha: 255,
       );
 
+      if (!_isInitActive(generation)) return;
+
       // 将已有蒙版添加为图层
       final layer = await _addMaskLayerAboveSource(
         overlayBytes,
         name: context.l10n.editor_existingMaskLayerName,
+        isAlive: () => _isInitActive(generation),
       );
+      if (!_isInitActive(generation)) return;
 
       if (layer != null) {
         AppLogger.i(
@@ -621,12 +654,15 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
         AppLogger.w('Failed to load existing mask as layer', 'ImageEditor');
       }
     } catch (e) {
-      AppLogger.e('Error loading existing mask: $e', 'ImageEditor');
+      if (_isInitActive(generation)) {
+        AppLogger.e('Error loading existing mask: $e', 'ImageEditor');
+      }
     }
   }
 
   @override
   void dispose() {
+    _initGeneration++;
     _toolsDisposing = true;
     _toolsMaskTicket++;
     _toolsResetAdjust();
@@ -729,6 +765,32 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
     if (!await _flushActiveModelLayer() || !mounted) return;
     if (!_isInpaintMode) _state.editSelection.commit();
 
+    final virtualOutpaintMaskRects =
+        _virtualOutpaintFrame?.outpaintMaskRects ?? const <Rect>[];
+    final target = _activeCompressionTarget;
+    final focusRegion = _isInpaintMode ? _toolsFocusRegion() : null;
+    final scaledFocusRegion = _toolsScaledFocusRegion(focusRegion, target);
+    if (_isInpaintMode) {
+      if (focusRegion != null &&
+          _isFocusInteriorEmpty(
+            focusRegion,
+            _state.canvasSize,
+            target: target,
+            scaled: scaledFocusRegion,
+          )) {
+        await _showInvalidFocusDialog();
+        return;
+      }
+      if (generate &&
+          !_hasMaskContent() &&
+          virtualOutpaintMaskRects.isEmpty &&
+          focusRegion == null) {
+        _markMeasuredMaskEmpty();
+        AppToast.warning(context, context.l10n.tools_paintMaskFirst);
+        return;
+      }
+    }
+
     final editRevision = _toolsEditRevision;
 
     bool loadingDialogShown = false;
@@ -745,7 +807,6 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
         ),
       );
 
-      final target = _activeCompressionTarget;
       final compressionApplied = _compressionApplied;
       final hasCanvasImageChanges =
           _state.historyManager.canUndo ||
@@ -754,8 +815,6 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       final hasImageChanges =
           hasCanvasImageChanges || (!_isInpaintMode && compressionApplied);
 
-      final virtualOutpaintMaskRects =
-          _virtualOutpaintFrame?.outpaintMaskRects ?? const <Rect>[];
       final hasMaskChanges =
           _hasMaskContent() ||
           virtualOutpaintMaskRects.isNotEmpty ||
@@ -788,6 +847,22 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
         );
       }
 
+      if (_isInpaintMode && generate) {
+        final hasValidExportedMask =
+            maskImage != null && InpaintMaskUtils.hasMaskedPixels(maskImage);
+        if (!hasValidExportedMask) {
+          if (mounted && loadingDialogShown) {
+            Navigator.of(context, rootNavigator: true).pop();
+            loadingDialogShown = false;
+          }
+          _markMeasuredMaskEmpty();
+          if (mounted) {
+            AppToast.warning(context, context.l10n.tools_paintMaskFirst);
+          }
+          return;
+        }
+      }
+
       final inpaintSource = _isInpaintMode
           ? await _prepareInpaintSourceAtCompressionTarget()
           : null;
@@ -809,12 +884,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
             inpaintStrength: _isInpaintMode ? _toolsStrength : null,
             modifiedImage: modifiedImage,
             maskImage: maskImage,
-            inpaintFocusRegion: _state.inpaintFocusRegion == null
-                ? null
-                : InpaintFocusRegion.fromRect(
-                    _state.inpaintFocusRegion!,
-                    context: _state.inpaintContextSize.round(),
-                  ),
+            inpaintFocusRegion: scaledFocusRegion,
             hasImageChanges: !_isInpaintMode && hasImageChanges,
             hasMaskChanges: _isInpaintMode && hasMaskChanges,
             outpaintSourceImage: _isInpaintMode && _hasOutpaintChanges
@@ -917,13 +987,17 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   Future<Layer?> _addMaskLayerAboveSource(
     Uint8List imageBytes, {
     required String name,
+    bool Function()? isAlive,
   }) async {
     final layer = await _state.layerManager.addLayerFromImage(
       imageBytes,
       name: name,
       index: _resolveMaskLayerInsertIndex(),
+      isAlive: isAlive,
     );
-    if (layer != null) layer.inpaintMask = true;
+    if (layer != null && (isAlive == null || isAlive())) {
+      layer.inpaintMask = true;
+    }
     return layer;
   }
 
@@ -1233,7 +1307,10 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
                 maskLayer = await _addMaskLayerAboveSource(
                   overlayBytes,
                   name: maskLayerName,
+                  isAlive: () =>
+                      mounted && !_toolsDisposing && !_state.isDisposed,
                 );
+                if (!mounted || _toolsDisposing || _state.isDisposed) return;
                 if (maskLayer == null) {
                   throw Exception('Unable to add outpaint mask layer.');
                 }
@@ -1248,7 +1325,10 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
               final replaced = await _state.layerManager.replaceLayerImage(
                 sourceLayerId,
                 result.sourceImage,
+                isAlive: () =>
+                    mounted && !_toolsDisposing && !_state.isDisposed,
               );
+              if (!mounted || _toolsDisposing || _state.isDisposed) return;
               if (!replaced) {
                 throw Exception('Unable to replace current source image.');
               }
@@ -1469,6 +1549,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
     ui.Codec? codec;
     ui.Image? sourceImage;
     ui.Image? targetImage;
+    ui.Picture? picture;
     try {
       codec = await ui.instantiateImageCodec(imageBytes);
       final frame = await codec.getNextFrame();
@@ -1508,10 +1589,8 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
         Rect.fromLTWH(0, 0, targetWidth.toDouble(), targetHeight.toDouble()),
         Paint()..filterQuality = FilterQuality.high,
       );
-      targetImage = await recorder.endRecording().toImage(
-        targetWidth,
-        targetHeight,
-      );
+      picture = recorder.endRecording();
+      targetImage = await picture.toImage(targetWidth, targetHeight);
       final byteData = await targetImage.toByteData(
         format: ui.ImageByteFormat.png,
       );
@@ -1521,6 +1600,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
       return byteData.buffer.asUint8List();
     } finally {
       targetImage?.dispose();
+      picture?.dispose();
       sourceImage?.dispose();
       codec?.dispose();
     }

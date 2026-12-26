@@ -718,7 +718,11 @@ class NavTasksPopover extends StatelessWidget {
             for (final t in finished)
               _TaskRow(
                 key: ValueKey('main-nav-task-${t.id}'),
-                icon: UiGlyph(UiGlyphs.check, size: 16, color: c.ok),
+                icon: t.cancelled
+                    ? UiGlyph(UiGlyphs.close, size: 16, color: c.faint)
+                    : t.error != null
+                    ? UiGlyph(UiGlyphs.alert, size: 16, color: c.error)
+                    : UiGlyph(UiGlyphs.check, size: 16, color: c.ok),
                 title: (t.total ?? t.done) == null
                     ? t.kind.label(context)
                     : l.navShell_taskImages(
@@ -726,7 +730,9 @@ class NavTasksPopover extends StatelessWidget {
                         t.total ?? t.done!,
                       ),
                 titleWeight: FontWeight.w400,
-                subtitle: l.navShell_taskJustDone,
+                subtitle: t.cancelled
+                    ? l.localUpscale_cancelled
+                    : t.error ?? l.navShell_taskJustDone,
                 action: t.action == NavTaskAction.undo
                     ? _Link(
                         l.navShell_taskUndo,
@@ -813,7 +819,15 @@ class _TaskRow extends StatelessWidget {
                   ],
                 ),
                 if (subtitle case final s?)
-                  Text(s, style: UiText.sans(11, color: c.faint))
+                  Tooltip(
+                    message: s,
+                    child: Text(
+                      s,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: UiText.sans(11, color: c.faint),
+                    ),
+                  )
                 else ...[
                   const SizedBox(height: 5),
                   UiProgressBar(value: fraction),

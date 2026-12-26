@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/pill_roll_coordinator.dart';
 import '../providers/pill_workspace_provider.dart';
 import '../utils/prompt_block_bundle_insertion.dart';
+import '../utils/prompt_block_bundle_undo.dart';
 import 'blocks_preferences.dart';
 import 'generation_backend.dart';
 
@@ -24,6 +25,8 @@ Future<void> insertGenerationDockBlock(
             ref.read(pillActiveEditorTargetProvider) == target,
       );
   await write(() {
+    final coordinator = ref.read(promptBlockTransactionCoordinatorProvider);
+    coordinator.seedScopeFromPlainTextIfUnmounted(scope);
     final lane = pillWorkspaceProvider(scope);
     final offset = (target?.caret ?? ref.read(lane).document.text.length).clamp(
       0,
@@ -43,37 +46,25 @@ Future<void> insertGenerationDockBlock(
         );
       }
     } else {
-      insertPromptBlockBundle(ref, scope: scope, offset: offset, blockId: id);
+      insertPromptBlockBundle(
+        ref,
+        scope: scope,
+        offset: offset,
+        blockId: id,
+        appendAsTag: target == null,
+      );
     }
     ref
         .read(pillRollCoordinatorProvider)
         .syncLaneProjection(scope, ref.read(lane).projection);
-    if (scope == PillScopes.main || scope == PillScopes.negative) {
-      final paired = pillWorkspaceProvider(
-        scope == PillScopes.main ? PillScopes.negative : PillScopes.main,
-      );
+    final otherScope = peerPromptScope(scope);
+    if (otherScope != null && ref.exists(pillWorkspaceProvider(otherScope))) {
       ref
           .read(pillRollCoordinatorProvider)
           .syncLaneProjection(
-            scope == PillScopes.main ? PillScopes.negative : PillScopes.main,
-            ref.read(paired).projection,
+            otherScope,
+            ref.read(pillWorkspaceProvider(otherScope)).projection,
           );
-    } else {
-      final match = RegExp(r'^char:(.+):(pos|neg)$').firstMatch(scope);
-      if (match != null) {
-        final charId = match.group(1)!;
-        final otherScope = match.group(2) == 'pos'
-            ? PillScopes.charNeg(charId)
-            : PillScopes.charPos(charId);
-        if (ref.exists(pillWorkspaceProvider(otherScope))) {
-          ref
-              .read(pillRollCoordinatorProvider)
-              .syncLaneProjection(
-                otherScope,
-                ref.read(pillWorkspaceProvider(otherScope)).projection,
-              );
-        }
-      }
     }
   });
   await recent.recordUse(id);

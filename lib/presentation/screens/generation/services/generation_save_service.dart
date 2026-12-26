@@ -1,10 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:nai_launcher/presentation/widgets/common/studio_material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/model_spec.dart';
+import '../../../../core/services/desktop_app_shutdown_service.dart';
 import '../../../../core/utils/localization_extension.dart';
 import '../../../../core/utils/image_save_utils.dart';
 import '../../../../data/models/gallery/nai_image_metadata.dart';
@@ -12,6 +13,8 @@ import '../../../../data/models/image/image_params.dart';
 import '../../../../data/repositories/gallery_folder_repository.dart';
 import '../../../../data/services/image_metadata_service.dart';
 import '../../../../data/services/gallery/gallery_file_changes.dart';
+import '../../../../data/services/gallery/gallery_image_writer.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../../providers/image_generation_provider.dart';
 import '../../../providers/local_gallery_provider.dart';
 import '../../../utils/image_viewer_opener.dart';
@@ -88,94 +91,107 @@ class GenerationSaveService {
   /// 从详情页保存图像
   ///
   /// 使用 [ImageSaveUtils] 确保元数据完整嵌入
-  static Future<void> saveImageFromDetail(
+  static Future<String?> saveImageFromDetail(
     BuildContext context,
     WidgetRef ref,
-    ImageDetailData image,
-  ) async {
-    if (!image.showSaveButton) return;
+    ImageDetailData image, {
+    String? knownPath,
+  }) async {
+    if (!image.showSaveButton) return null;
     final pending = _pendingSaves[image.identifier];
     if (pending != null) return pending;
-    final task = _saveImageFromDetail(context, ref, image);
+    final task = _saveImageFromDetail(context, ref, image, knownPath);
     _pendingSaves[image.identifier] = task;
-    try {
+    final unregister = DesktopAppShutdownService.registerCleanup(() async {
       await task;
+    }, name: 'Manual image save');
+    try {
+      return await task;
     } finally {
+      unregister();
       _pendingSaves.remove(image.identifier);
     }
   }
 
-  static final _pendingSaves = <String, Future<void>>{};
+  static final _pendingSaves = <String, Future<String?>>{};
 
-  static Future<void> _saveImageFromDetail(
+  static Future<String?> _saveImageFromDetail(
     BuildContext context,
     WidgetRef ref,
     ImageDetailData image,
+    String? fallbackPath,
   ) async {
     try {
+      final writing = ref
+          .read(imageGenerationNotifierProvider.notifier)
+          .pendingSave(image.identifier);
+      if (writing != null) await writing;
+      if (!context.mounted) return null;
       final current = ref
           .read(imageGenerationNotifierProvider)
-          .mergedPanelImages;
+          .findImageById(image.identifier);
       final knownPath =
-          current
-              .where((candidate) => candidate.id == image.identifier)
-              .firstOrNull
-              ?.filePath ??
-          image.fileInfo?.path;
-      if (knownPath != null && await File(knownPath).exists()) {
-        if (context.mounted) {
-          ref
-              .read(imageGenerationNotifierProvider.notifier)
-              .updateImageFilePath(image.identifier, knownPath);
-          AppToast.success(context, context.l10n.image_imageSaved(knownPath));
-        }
-        return;
+          current?.filePath ?? fallbackPath ?? image.fileInfo?.path;
+      if (current != null &&
+          image is GeneratedImageDetailData &&
+          !identical(current.bytesForSave, image.imageBytes)) {
+        image = GeneratedImageDetailData(
+          id: current.id,
+          imageBytes: current.bytesForSave,
+          metadata: current.metadata ?? image.metadata,
+        );
       }
       final saveDirPath = await GalleryFolderRepository.instance.getRootPath();
-      if (saveDirPath == null) return;
-      final path = await saveToDirectory(image, rootPath: saveDirPath);
-
-      if (context.mounted) {
-        ref
-            .read(imageGenerationNotifierProvider.notifier)
-            .updateImageFilePath(image.identifier, path);
-        await ref
-            .read(localGalleryNotifierProvider.notifier)
-            .applyFileChanges(GalleryFileChanges()..files.add(path));
-        if (context.mounted) {
-          AppToast.success(context, context.l10n.image_imageSaved(saveDirPath));
+      if (saveDirPath == null || saveDirPath.isEmpty) {
+        throw StateError(currentL10n.imageViewer_notSaved);
+      }
+      final (path, savedBytes) = await _writeToDirectory(
+        image,
+        rootPath: saveDirPath,
+        knownPath: knownPath,
+      );
+      if (!context.mounted) return path;
+      await ref
+          .read(imageGenerationNotifierProvider.notifier)
+          .updateImageFilePath(image.identifier, path, savedBytes: savedBytes);
+      if (context.mounted && path != knownPath) {
+        try {
+          await ref
+              .read(localGalleryNotifierProvider.notifier)
+              .applyFileChanges(GalleryFileChanges()..files.add(path));
+        } catch (e) {
+          // The file is already durable. Never ask for another disk write
+          // when only indexing failed.
+          AppLogger.w('Gallery index update failed: $e', 'GenerationSave');
         }
       }
+      if (context.mounted) {
+        AppToast.success(context, context.l10n.image_imageSaved(path));
+      }
+      return path;
     } catch (e) {
       if (context.mounted) {
         AppToast.error(context, context.l10n.image_saveFailed(e.toString()));
       }
+      return null;
     }
   }
 
-  static final _pendingWrites = <String, Future<String>>{};
-
-  /// Shared file operation, also used with a temporary root by offline tests.
   static Future<String> saveToDirectory(
     ImageDetailData image, {
     required String rootPath,
-  }) async {
-    final key = '$rootPath:${image.identifier}';
-    final pending = _pendingWrites[key];
-    if (pending != null) return pending;
-    final task = _writeToDirectory(image, rootPath);
-    _pendingWrites[key] = task;
-    try {
-      return await task;
-    } finally {
-      _pendingWrites.remove(key);
-    }
-  }
+    String? knownPath,
+  }) async => (await _writeToDirectory(
+    image,
+    rootPath: rootPath,
+    knownPath: knownPath,
+  )).$1;
 
-  static Future<String> _writeToDirectory(
-    ImageDetailData image,
-    String rootPath,
-  ) async {
+  static Future<(String, Uint8List)> _writeToDirectory(
+    ImageDetailData image, {
+    required String rootPath,
+    String? knownPath,
+  }) async {
     final imageBytes = await image.getImageBytes();
 
     // 获取已有元数据（如果图像已包含）
@@ -207,21 +223,13 @@ class GenerationSaveService {
       metadata: existingMetadata,
       bytes: imageBytes,
     );
-    final identicalPath = await ImageSaveUtils.findIdenticalGalleryFile(
+    final path = await GalleryImageWriter.saveManual(
       rootPath: rootPath,
       bytes: finalBytes,
       seed: seed,
-      matchWithoutSeed: true,
+      knownPath: knownPath,
     );
-    final path =
-        identicalPath ??
-        await ImageSaveUtils.saveBytesToGalleryPath(
-          rootPath: rootPath,
-          bytes: finalBytes,
-          seed: seed,
-        );
-
-    return path;
+    return (path, finalBytes);
   }
 
   /// 从元数据构建 Comment JSON
@@ -234,7 +242,8 @@ class GenerationSaveService {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is Map) {
-          final nested = decoded['Comment'] ?? decoded['comment'];
+          final nested =
+              decoded['Comment'] ?? decoded['comment'] ?? decoded['params'];
           final comment = nested is String
               ? jsonDecode(nested)
               : nested ?? decoded;

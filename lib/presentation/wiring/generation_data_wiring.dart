@@ -56,6 +56,7 @@ import '../ui/gen/gen_contract.dart';
 import '../widgets/bridge/agent_bridge_indicator.dart';
 import '../utils/official_image_variations.dart';
 import '../utils/generation_error_presentation.dart';
+import '../widgets/common/local_upscale_labels.dart';
 import 'generation_backend.dart';
 import 'generation_drop_wiring.dart';
 import 'generation_reference_identity.dart';
@@ -119,7 +120,7 @@ final generationImageCatalogProvider = Provider<Map<String, GeneratedImage>>((
   ref.watch(canvasPinnedNotifierProvider);
   final pins = ref.read(canvasPinnedNotifierProvider.notifier).images;
   return {
-    for (final image in [...panel, ...display, ...pins]) image.id: image,
+    for (final image in [...pins, ...display, ...panel]) image.id: image,
   };
 });
 
@@ -599,10 +600,14 @@ final _generationCharactersViewProvider =
       final projectedCharacters = ref.watch(
         _generationProjectedCharactersProvider,
       );
+      final overLimitCount = projectedCharacters.length > spec.maxCharacters
+          ? projectedCharacters.length - spec.maxCharacters
+          : 0;
       return GenCharactersData(
         aiPosition: globalAiChoice,
         max: spec.maxCharacters,
         freeform: spec.freeformCharacterPosition,
+        overLimitCount: overLimitCount,
         list: [
           for (final role in projectedCharacters)
             GenCharacter(
@@ -641,7 +646,7 @@ final _generationCharactersViewProvider =
       );
     });
 
-final _generationFocusedImageProvider = Provider.autoDispose<GeneratedImage?>((
+final generationFocusedImageProvider = Provider.autoDispose<GeneratedImage?>((
   ref,
 ) {
   final focus = ref.watch(generationFocusViewProvider);
@@ -749,6 +754,39 @@ final _generationImageViewProvider = Provider.autoDispose<GenImageData>((ref) {
   );
 });
 
+// Prefer the per-file seed over the request's seed (shared by multi-sample
+// requests). The request seed is a fallback only for a known single frame.
+int? _validSeed(int? seed) =>
+    seed != null && seed >= 0 && seed <= 0xffffffff ? seed : null;
+
+final generationFocusedSeedProvider = Provider.autoDispose<int?>((ref) {
+  final image = ref.watch(generationFocusedImageProvider);
+  if (image == null) return null;
+  final metadata = ref.watch(generatedImageMetadataProvider(image)).valueOrNull;
+  return _validSeed(metadata?.seed) ??
+      _validSeed(image.metadata?.seed) ??
+      _validSeed(image.seed);
+});
+
+Future<int?> resolveFocusedSeed(WidgetRef ref, BuildContext context) async {
+  final image = ref.read(generationFocusedImageProvider);
+  if (image == null) return null;
+  final metadata = await ref.read(generatedImageMetadataProvider(image).future);
+  if (!context.mounted) return null;
+  final selected = ref.read(generationFocusedImageProvider);
+  if (selected?.id != image.id || !identical(selected?.bytes, image.bytes)) {
+    throw StateError(AppLocalizations.of(context)!.bridge_conflict);
+  }
+  final seed =
+      _validSeed(metadata?.seed) ??
+      _validSeed(image.metadata?.seed) ??
+      _validSeed(image.seed);
+  if (seed == null) {
+    throw StateError(AppLocalizations.of(context)!.metadataImport_noDataFound);
+  }
+  return seed;
+}
+
 final _generationParamsViewProvider = Provider.autoDispose<GenParamsData>((
   ref,
 ) {
@@ -770,9 +808,7 @@ final _generationParamsViewProvider = Provider.autoDispose<GenParamsData>((
       ),
     ),
   );
-  final lastSeed = ref.watch(
-    _generationFocusedImageProvider.select((img) => img?.metadata?.seed),
-  );
+  final lastSeed = ref.watch(generationFocusedSeedProvider);
   return generationParamsView(
     ref.read(generationParamsNotifierProvider),
     lastSeed: lastSeed,
@@ -802,6 +838,7 @@ final _generationGenerateViewProvider = Provider.autoDispose
         imageGenerationNotifierProvider.select(
           (g) => (
             isGenerating: g.isGenerating,
+            isSaving: g.isSaving,
             progress: g.progress,
             totalImages: g.totalImages,
             done: g.streamPreviewSlots.isNotEmpty
@@ -852,14 +889,20 @@ final _generationGenerateViewProvider = Provider.autoDispose
               count: count,
               now: now,
             );
-      final runState = gen.isGenerating
+      final runState = gen.isSaving
+          ? GenRunState.blocked
+          : gen.isGenerating
           ? GenRunState.generating
           : busy || !isAuthenticated || promptEmpty
           ? GenRunState.blocked
           : GenRunState.ready;
       return GenGenerateData(
         state: runState,
-        label: gen.isGenerating ? l.generation_generating : generatedLabel,
+        label: gen.isSaving
+            ? l.mp_saving
+            : gen.isGenerating
+            ? l.generation_generating
+            : generatedLabel,
         cost: cost,
         officialEstimate: isThirdParty,
         insufficient: insufficient,
@@ -867,7 +910,9 @@ final _generationGenerateViewProvider = Provider.autoDispose
         total: gen.isGenerating ? remaining : count,
         progress: gen.isGenerating ? gen.progress.clamp(0.0, 1.0) : null,
         blocked: runState == GenRunState.blocked
-            ? busy
+            ? gen.isSaving
+                  ? l.mp_saving
+                  : busy
                   ? l.kritaBridge_busyGenerating
                   : !isAuthenticated
                   ? l.onlineGallery_pleaseLogin
@@ -877,7 +922,7 @@ final _generationGenerateViewProvider = Provider.autoDispose
     });
 
 final _generationFocusInfoProvider = Provider.autoDispose<GenFocusInfo?>((ref) {
-  final image = ref.watch(_generationFocusedImageProvider);
+  final image = ref.watch(generationFocusedImageProvider);
   if (image == null) return null;
   final pinned = ref.watch(
     canvasPinnedNotifierProvider.select((pins) => pins.contains(image.id)),
@@ -894,7 +939,7 @@ final _generationFocusInfoProvider = Provider.autoDispose<GenFocusInfo?>((ref) {
     tileId: image.id,
     width: image.width,
     height: image.height,
-    seed: image.metadata?.seed,
+    seed: ref.watch(generationFocusedSeedProvider),
     pinned: pinned,
     canUseAsInput: image.canUseAsGenerationInput,
     canCompareOriginal: image.canCompareOriginal,
@@ -912,7 +957,7 @@ final _generationUpscaleViewProvider = Provider.autoDispose
       final local = ref.watch(localUpscaleTaskProvider);
       final cloud = ref.watch(cloudUpscaleTaskProvider);
       final size = ref.watch(
-        _generationFocusedImageProvider.select(
+        generationFocusedImageProvider.select(
           (img) => img == null ? null : (img.width, img.height),
         ),
       );
@@ -957,15 +1002,36 @@ final _generationUpscaleViewProvider = Provider.autoDispose
 
 final _generationErrorViewProvider = Provider.autoDispose
     .family<GenError?, AppLocalizations>((ref, l) {
+      final upscale = ref.watch(upscaleFailureProvider);
+      if (upscale != null) {
+        final reason = upscale.local != null
+            ? localUpscaleErrorLabel(l, upscale.local!)
+            : upscale.cloud!;
+        return GenError(
+          title: l.enhance_upscaleFailed(reason.split('\n').first),
+          hint: l.tools_upscale,
+          detail: reason,
+          retry: false,
+        );
+      }
       final err = ref.watch(
         imageGenerationNotifierProvider.select(
           (g) => (
             isError: g.status == GenerationStatus.error,
             message: g.errorMessage,
+            failedSaves: g.failedSaveIds,
           ),
         ),
       );
-      if (!err.isError) return null;
+      if (!err.isError) {
+        if (err.failedSaves.isEmpty) return null;
+        return GenError(
+          title: '${l.imageViewer_unsaved} · ${err.failedSaves.length}',
+          hint: l.creatorSaveFailed,
+          retry: false,
+          saveIds: err.failedSaves.toList(growable: false),
+        );
+      }
       final (title, hint) = generationErrorPresentation(err.message, l);
       final retry = ref
           .read(imageGenerationNotifierProvider.notifier)
@@ -1019,7 +1085,7 @@ final generationViewDataProvider = Provider.autoDispose
       );
       final focus = ref.watch(generationFocusViewProvider);
       final focusedId = ref.watch(
-        _generationFocusedImageProvider.select((img) => img?.id),
+        generationFocusedImageProvider.select((img) => img?.id),
       );
       final toolSheet = ref.watch(toolsSheetProvider);
       final now = ref.watch(generationClockProvider)();

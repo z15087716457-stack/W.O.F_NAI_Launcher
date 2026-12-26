@@ -254,9 +254,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   ) {
     final l10n = context.l10n;
     final busy = authState.isLoading;
+    final preferredDefault = accounts
+        .where((account) => account.isDefault)
+        .firstOrNull;
     final selected = accounts.firstWhere(
       (account) => account.id == _selectedId,
-      orElse: () => accounts.first,
+      orElse: () => preferredDefault ?? accounts.first,
     );
     final errorCode = authState.errorCode;
     final showError = errorCode != null && !busy;
@@ -472,10 +475,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       position: studioAnchorFromContext(anchor, offset: const Offset(0, 4)),
       width: 176,
       items: [
-        StudioContextMenuItem(
-          value: 'pick',
-          label: l10n.settings_changeAvatar,
-        ),
+        StudioContextMenuItem(value: 'pick', label: l10n.settings_changeAvatar),
         if (account.avatarPath != null)
           StudioContextMenuItem(
             value: 'remove',

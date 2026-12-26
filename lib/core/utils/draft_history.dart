@@ -5,11 +5,15 @@ import 'package:flutter/widgets.dart';
 /// Immediate snapshot history. Only consecutive user edits share a 500 ms
 /// group; programmatic replacements and undo/redo always close that group.
 class DraftHistory<T> {
-  DraftHistory(T initial, {bool Function(T, T)? sameContent})
+  DraftHistory(T initial, {bool Function(T, T)? sameContent, int? initialCaret})
     : _values = [initial],
+      _transactionIds = [null],
+      _carets = [initialCaret],
       _sameContent = sameContent ?? ((a, b) => a == b);
 
   final List<T> _values;
+  final List<String?> _transactionIds;
+  final List<int?> _carets;
   final bool Function(T, T) _sameContent;
   int _index = 0;
   bool _groupOpen = false;
@@ -18,23 +22,49 @@ class DraftHistory<T> {
   bool get canUndo => _index > 0;
   bool get canRedo => _index + 1 < _values.length;
 
+  /// Shared transaction id of the current entry (null for standalone edits).
+  String? get currentTransactionId => _transactionIds[_index];
+
+  /// Shared transaction id of the next redo entry, if any.
+  String? get nextRedoTransactionId =>
+      canRedo ? _transactionIds[_index + 1] : null;
+
+  /// Recorded caret offset associated with the current entry, if any.
+  int? get currentCaret => _carets[_index];
+
+  /// Updates caret metadata on the current snapshot without creating a step.
+  void setCurrentCaret(int? caret) => _carets[_index] = caret;
+
   /// Background annotations belong to this snapshot, not a new user action.
   void updateCurrent(T value) => _values[_index] = value;
 
-  void record(T value, {bool merge = false}) {
-    if (!merge) closeGroup();
+  void record(
+    T value, {
+    bool merge = false,
+    String? transactionId,
+    int? caret,
+  }) {
+    final allowMerge =
+        merge && transactionId == null && _transactionIds[_index] == null;
+    if (!allowMerge) closeGroup();
     if (_sameContent(value, _values[_index])) {
       _values[_index] = value;
+      if (caret != null) _carets[_index] = caret;
       return;
     }
     _values.removeRange(_index + 1, _values.length);
-    if (merge && _groupOpen && _index > 0) {
+    _transactionIds.removeRange(_index + 1, _transactionIds.length);
+    _carets.removeRange(_index + 1, _carets.length);
+    if (allowMerge && _groupOpen && _index > 0) {
       _values[_index] = value;
+      _carets[_index] = caret;
     } else {
       _values.add(value);
+      _transactionIds.add(transactionId);
+      _carets.add(caret);
       _index++;
     }
-    if (merge) {
+    if (allowMerge) {
       _groupOpen = true;
       _groupTimer?.cancel();
       _groupTimer = Timer(const Duration(milliseconds: 500), closeGroup);

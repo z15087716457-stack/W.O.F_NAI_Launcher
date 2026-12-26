@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:dio_http2_adapter/dio_http2_adapter.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -101,6 +102,8 @@ Dio imageGenerationDioClient(Ref ref) {
 class AuthInterceptor extends Interceptor {
   final Ref _ref;
   final String? proxyAddress;
+  @visibleForTesting
+  final HttpClientAdapter Function(String? proxyAddress)? retryAdapterFactory;
   static const _sessionRevisionKey = 'nai.authSessionRevision';
 
   /// 是否正在刷新中（防止并发刷新）
@@ -112,7 +115,7 @@ class AuthInterceptor extends Interceptor {
   );
   static final RegExp _allWhitespaceRegex = RegExp(r'\s+');
 
-  AuthInterceptor(this._ref, {this.proxyAddress});
+  AuthInterceptor(this._ref, {this.proxyAddress, this.retryAdapterFactory});
 
   @override
   void onRequest(
@@ -179,7 +182,10 @@ class AuthInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
     final revision = err.requestOptions.extra[_sessionRevisionKey];
-    if (err.response?.statusCode != 401 ||
+    // 仅允许对明确 HTTP 401 拒绝的请求尝试刷新；断流、超时、取消等状态不明的失败绝不重发。
+    if (err.type != DioExceptionType.badResponse ||
+        err.response?.statusCode != 401 ||
+        err.requestOptions.cancelToken?.isCancelled == true ||
         err.requestOptions.path.contains(ApiConstants.loginEndpoint) ||
         revision is! int ||
         _isRefreshing) {
@@ -190,6 +196,27 @@ class AuthInterceptor extends Interceptor {
     if (!session.isAuthenticated || !_ownsSession(revision, session)) {
       handler.next(err);
       return;
+    }
+
+    final Object? retryData;
+    final originalData = err.requestOptions.data;
+    if (originalData is FormData) {
+      try {
+        retryData = originalData.clone();
+      } catch (error, stack) {
+        AppLogger.w(
+          'Cannot clone FormData for 401 retry: $error\n$stack',
+          'DIO',
+        );
+        handler.next(err);
+        return;
+      }
+    } else if (originalData is Stream) {
+      // 一次性原始流无法安全重放，避免盲重发。
+      handler.next(err);
+      return;
+    } else {
+      retryData = originalData;
     }
 
     _isRefreshing = true;
@@ -205,24 +232,42 @@ class AuthInterceptor extends Interceptor {
         return;
       }
 
+      if (err.requestOptions.cancelToken?.isCancelled == true) {
+        handler.next(err);
+        return;
+      }
+
       final storage = _ref.read(secureStorageServiceProvider);
       final retryRevision = storage.authRevision;
       final token = await storage.getAccessToken();
-      if (!_ownsSession(retryRevision, session) ||
+      if (err.requestOptions.cancelToken?.isCancelled == true ||
+          !_ownsSession(retryRevision, session) ||
           token == null ||
           token.isEmpty) {
         handler.next(err);
         return;
       }
-      err.requestOptions.headers['Authorization'] =
-          'Bearer ${_normalizeToken(token)}';
+      final retryHeaders = Map<String, dynamic>.from(
+        err.requestOptions.headers,
+      );
+      retryHeaders['Authorization'] = 'Bearer ${_normalizeToken(token)}';
+      final retryExtra = Map<String, dynamic>.from(err.requestOptions.extra)
+        ..remove(_sessionRevisionKey);
+      final retryOptions = err.requestOptions.copyWith(
+        data: retryData,
+        headers: retryHeaders,
+        extra: retryExtra,
+      );
       // 不安装认证拦截器，重试只执行一次，并原样返回服务端／网络错误。
       final retry = Dio()
-        ..httpClientAdapter = ProxyService.httpAdapter(proxyAddress);
+        ..httpClientAdapter = (retryAdapterFactory ?? ProxyService.httpAdapter)(
+          proxyAddress,
+        );
       try {
-        handler.resolve(await retry.fetch(err.requestOptions));
+        handler.resolve(await retry.fetch(retryOptions));
       } on DioException catch (retryError) {
-        if (retryError.response?.statusCode == 401 &&
+        if (retryError.type == DioExceptionType.badResponse &&
+            retryError.response?.statusCode == 401 &&
             _ownsSession(retryRevision, session)) {
           await _logoutAfterUnauthorized(retryError.requestOptions);
         }

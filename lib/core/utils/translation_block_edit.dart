@@ -36,9 +36,18 @@ abstract final class TranslationBlockEdit {
         if (markers.length < 2 || markers.toSet().length != markers.length) {
           throw const FormatException('Merge needs distinct markers');
         }
-        if (doc.sections.isNotEmpty &&
-            !doc.bodies.any((b) => markers.every((m) => b.text.contains(m)))) {
-          throw const FormatException('Cannot merge across prompt sections');
+        final sectionBodies = doc.bodies;
+        PromptSectionBody? targetBody;
+        if (doc.sections.isNotEmpty) {
+          for (final body in sectionBodies) {
+            if (markers.every((m) => body.text.contains(m))) {
+              targetBody = body;
+              break;
+            }
+          }
+          if (targetBody == null) {
+            throw const FormatException('Cannot merge across prompt sections');
+          }
         }
         final values = markers.map(instance).toList();
         if (values.any((value) => value.enabled != values.first.enabled)) {
@@ -46,42 +55,95 @@ abstract final class TranslationBlockEdit {
             'Cannot merge enabled and disabled blocks',
           );
         }
-        // Position is the first block in document order, not the supplied order.
+        // Work strictly within the selected section body so shared markers in
+        // other sections are never erased or rewritten.
+        final rangeStart = targetBody?.start ?? 0;
+        final rangeEnd = targetBody?.end ?? doc.text.length;
+        var segment = doc.text.substring(rangeStart, rangeEnd);
+        // Position is the first block in document order within the target body.
         final ordered = [...markers]
-          ..sort((a, b) => doc!.text.indexOf(a).compareTo(doc.text.indexOf(b)));
+          ..sort((a, b) => segment.indexOf(a).compareTo(segment.indexOf(b)));
         final first = ordered.first;
-        var body = doc.text;
-        for (final marker in ordered.skip(1)) {
-          // Remove only the delimiter adjacent to the removed occurrence. Do not
-          // reformat unrelated text, weights, line breaks or library blocks.
-          body = body.replaceAllMapped(
-            RegExp(',[ \\t]*${RegExp.escape(marker)}'),
-            (_) => '',
-          );
-          body = body.replaceAllMapped(
-            RegExp('${RegExp.escape(marker)},[ \\t]*'),
-            (_) => '',
-          );
-          body = body.replaceAll(marker, '');
-        }
-        final instances = Map<String, PillInstance>.of(doc.instances);
-        for (final marker in ordered.skip(1)) {
-          instances.remove(marker);
-        }
+        final last = ordered.last;
         final base = instance(first);
+        final lastInstance = instance(last);
         final source = text(op['source']);
+        final firstOutside =
+            doc.text.substring(0, rangeStart).contains(first) ||
+            doc.text.substring(rangeEnd).contains(first);
+
+        for (final marker in ordered.skip(1)) {
+          // Remove only the delimiter adjacent to the removed occurrence inside
+          // this section body. Never touch unrelated sections or library blocks.
+          final escaped = RegExp.escape(marker);
+          final leadingComma = RegExp(',[ \\t]*$escaped');
+          final trailingComma = RegExp('$escaped,[ \\t]*');
+          if (leadingComma.hasMatch(segment)) {
+            segment = segment.replaceFirst(leadingComma, '');
+          } else if (trailingComma.hasMatch(segment)) {
+            segment = segment.replaceFirst(trailingComma, '');
+          } else {
+            segment = segment.replaceFirst(marker, '');
+          }
+        }
+
         // Real batches can keep commas inside source rather than between markers.
         // Preserve the outgoing boundary at the surviving document position.
-        final boundary = RegExp(
-          r'[,，][ \t]*$',
-        ).firstMatch(base.translation!.source)?.group(0);
-        if (boundary != null && !RegExp(r'[,，]\s*$').hasMatch(source)) {
-          body = body.replaceAllMapped(
-            RegExp('${RegExp.escape(first)}(?=[^,，\\n])'),
-            (_) => '$first$boundary',
-          );
+        final boundary =
+            RegExp(
+              r'[,，][ \t]*$',
+            ).firstMatch(lastInstance.translation!.source)?.group(0) ??
+            RegExp(
+              r'[,，][ \t]*$',
+            ).firstMatch(base.translation!.source)?.group(0);
+        final hasTrailingSep = RegExp(r'[,，]\s*$').hasMatch(source);
+        final remainingBefore = doc.text.substring(0, rangeStart);
+        final remainingAfter = doc.text.substring(rangeEnd);
+        final escapedFirst = RegExp.escape(first);
+        final firstIndex = segment.indexOf(first);
+        if (firstIndex >= 0 && !hasTrailingSep) {
+          final afterPos = firstIndex + first.length;
+          final nextChar = afterPos < segment.length ? segment[afterPos] : '';
+          final outsideNext = remainingAfter.isNotEmpty
+              ? remainingAfter[0]
+              : '';
+          final needsBoundary =
+              nextChar.isNotEmpty &&
+              nextChar != ',' &&
+              nextChar != '，' &&
+              nextChar != '\n';
+          final needsTrailingBoundary =
+              nextChar.isEmpty &&
+              boundary != null &&
+              outsideNext != ',' &&
+              outsideNext != '，' &&
+              outsideNext != '\n';
+          if (needsBoundary) {
+            final sep = boundary ?? ', ';
+            segment = segment.replaceFirst(
+              RegExp('$escapedFirst(?=[^,，\\n])'),
+              '$first$sep',
+            );
+          } else if (needsTrailingBoundary) {
+            segment = '$segment$boundary';
+          }
         }
-        instances[first] = base.copyWith(
+
+        final instances = Map<String, PillInstance>.of(doc.instances);
+        final survivingMarker = firstOutside
+            ? PillDocumentEditor.allocateMarker(doc)
+            : first;
+        if (survivingMarker != first) {
+          segment = segment.replaceFirst(first, survivingMarker);
+        }
+        for (final marker in ordered.skip(1)) {
+          if (!remainingBefore.contains(marker) &&
+              !segment.contains(marker) &&
+              !remainingAfter.contains(marker)) {
+            instances.remove(marker);
+          }
+        }
+        instances[survivingMarker] = base.copyWith(
           translation: base.translation!.copyWith(
             source: source,
             zh: text(op['translation']),
@@ -90,7 +152,25 @@ abstract final class TranslationBlockEdit {
             translationEdited: true,
           ),
         );
-        doc = doc.copyWith(text: body, instances: instances);
+        final nextText = remainingBefore + segment + remainingAfter;
+        final nextSections = doc.sections.isEmpty
+            ? doc.sections
+            : [
+                for (final section in doc.sections)
+                  if (section.offset <= rangeStart)
+                    section
+                  else
+                    section.copyWith(
+                      offset:
+                          section.offset +
+                          (segment.length - (rangeEnd - rangeStart)),
+                    ),
+              ];
+        doc = doc.copyWith(
+          text: nextText,
+          sections: nextSections,
+          instances: instances,
+        );
       } else {
         final marker = op['marker'] as String;
         final base = instance(marker);

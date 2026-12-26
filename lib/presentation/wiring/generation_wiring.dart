@@ -18,11 +18,13 @@ import '../providers/character_prompt_provider.dart';
 import '../providers/canvas_channel_provider.dart';
 import '../providers/pill_workspace_provider.dart';
 import '../providers/image_generation_provider.dart';
+import '../providers/generation/local_upscale_provider.dart';
 import '../providers/image_save_settings_provider.dart';
 import '../providers/krita/krita_bridge_notifier.dart';
 import '../providers/prompt_translation_provider.dart';
 import '../providers/prompt_translation_mode_provider.dart';
 import '../widgets/common/undo_snack_bar.dart';
+import '../widgets/common/app_toast.dart';
 import '../providers/opus_battery_provider.dart';
 import '../providers/settings_navigation_provider.dart';
 import '../providers/subscription_provider.dart';
@@ -125,8 +127,9 @@ class _GenerationRouteState extends ConsumerState<GenerationRoute> {
                   contextType: ShortcutContext.generation,
                   autofocus: true,
                   shortcuts: {
-                    ShortcutIds.generateImage: () =>
-                        operations.run(operations.generate),
+                    ShortcutIds.generateImage: () => operations.run(
+                      () => runWorkbenchGeneration(ref, operations),
+                    ),
                     ShortcutIds.cancelGeneration: stop,
                     ShortcutIds.clearPrompt: clear,
                     ShortcutIds.togglePromptMode: () =>
@@ -196,27 +199,39 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        unawaited(
-          ref
-              .read(generationParamsNotifierProvider.notifier)
-              .restoreGenerationState(),
-        );
-      }
+      if (mounted) unawaited(_restoreReferences());
     });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!TickerMode.valuesOf(context).enabled) {
-      PromptBlockPaletteButton.closeFloating();
-      _translationAdjustment.close();
+  VoidCallback? _unsubscribeStorage;
+
+  Future<void> _restoreReferences() async {
+    final notifier = ref.read(generationParamsNotifierProvider.notifier);
+    final failed = notifier.referenceStorageFailed;
+    void warn() {
+      if (mounted && failed.value) {
+        AppToast.warning(context, context.l10n.gen_referenceStorageError);
+      }
     }
+
+    failed.addListener(warn);
+    _unsubscribeStorage = () => failed.removeListener(warn);
+    warn();
+    await notifier.restoreGenerationState();
+    if (!mounted) return;
+    final report = notifier.lastGenerationStateRestoreReport;
+    if (report == null || !report.hasIssues) return;
+    final path = report.corruptBackupPath ?? report.overflowBackupPath;
+    final message = report.hadCorruption
+        ? context.l10n.gen_referenceCorrupt
+        : context.l10n.gen_referenceOverflow;
+    AppToast.warning(context, path == null ? message : '$message\n$path');
+    notifier.clearGenerationStateRestoreReport();
   }
 
   @override
   void dispose() {
+    _unsubscribeStorage?.call();
     // 积木悬浮窗不随页面点击关闭；离开生成页时一并收起。
     PromptBlockPaletteButton.closeFloating();
     _translationAdjustment.close();
@@ -487,15 +502,22 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
         onParamChanged: (param, value) =>
             run(() => settings.param(param, value)),
         onSeedChanged: (value) => run(() => settings.seed(value)),
-        onSeedPinned: (value) => run(
-          () => settings.pinSeed(value, lastSeed: currentData().params.seed),
-        ),
+        onSeedPinned: (value) => run(() async {
+          if (!value) return settings.pinSeed(false);
+          if (ref.read(generationParamsNotifierProvider).seed != -1) return;
+          final seed = await resolveFocusedSeed(ref, context);
+          if (!mounted ||
+              ref.read(generationParamsNotifierProvider).seed != -1) {
+            return;
+          }
+          await settings.pinSeed(true, lastSeed: seed);
+        }),
         onSamplerChanged: (value) => run(() => settings.sampler(value)),
         onNoiseChanged: (value) => run(() => settings.noise(value)),
         onVarietyChanged: (value) => run(() => settings.variety(value)),
         onDecrispChanged: (value) => run(() => settings.decrisp(value)),
         onSmeaChanged: (value) => run(() => settings.smea(value)),
-        onGenerate: () => run(operations.generate),
+        onGenerate: () => run(() => runWorkbenchGeneration(ref, operations)),
         onStop: () {
           ref.read(imageGenerationNotifierProvider.notifier).cancel();
           if (ref.read(kritaBridgeNotifierProvider).isBridgeGenerating) {
@@ -535,8 +557,13 @@ class _GenerationWiringState extends ConsumerState<GenerationWiring> {
         onBackdropChanged: (value) => run(() => operations.backdrop(value)),
         onZoomToFillChanged: operations.zoomToFill,
         onRetry: () => run(operations.retry),
-        onDismissError: () =>
-            ref.read(imageGenerationNotifierProvider.notifier).clearError(),
+        onDismissError: () {
+          if (ref.read(upscaleFailureProvider) != null) {
+            ref.read(upscaleFailureProvider.notifier).state = null;
+          } else {
+            ref.read(imageGenerationNotifierProvider.notifier).clearError();
+          }
+        },
         onFocusBatch: (id) => focus(() => history.focusBatch(id)),
         onAutoSaveChanged: (value) => run(
           () => ref

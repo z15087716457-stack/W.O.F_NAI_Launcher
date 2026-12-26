@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image/image.dart' as img;
 import 'package:nai_launcher/core/utils/image_save_utils.dart';
 import 'package:nai_launcher/data/models/gallery/nai_image_metadata.dart';
@@ -13,6 +14,7 @@ void main() {
   late Directory root;
   late Uint8List png;
   setUp(() async {
+    SharedPreferences.setMockInitialValues({});
     root = await Directory.systemTemp.createTemp('canvas_save_test_');
     png = Uint8List.fromList(img.encodePng(img.Image(width: 16, height: 16)));
   });
@@ -62,6 +64,10 @@ void main() {
     final paths = await Future.wait([
       GenerationSaveService.saveToDirectory(image, rootPath: root.path),
       GenerationSaveService.saveToDirectory(image, rootPath: root.path),
+      GenerationSaveService.saveToDirectory(
+        GeneratedImageDetailData(id: 'another-id', imageBytes: png),
+        rootPath: root.path,
+      ),
     ]);
     final again = await GenerationSaveService.saveToDirectory(
       image,

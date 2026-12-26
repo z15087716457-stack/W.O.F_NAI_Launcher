@@ -82,6 +82,8 @@ class VibeImportHandler {
         pickedFiles = result.files.length;
         final notifier = ref.read(generationParamsNotifierProvider.notifier);
 
+        final model = ref.read(generationParamsNotifierProvider).model;
+
         for (final file in result.files) {
           Uint8List? bytes;
           final String fileName = file.name;
@@ -95,7 +97,15 @@ class VibeImportHandler {
 
           if (bytes != null) {
             try {
-              var vibes = await VibeFileParser.parseFile(fileName, bytes);
+              final detailed = await VibeFileParser.parseFileDetailed(
+                fileName,
+                bytes,
+                preferredModel: model,
+              );
+              var vibes = [for (final item in detailed) item.vibe];
+              final preservedEncodings = [
+                for (final item in detailed) item.encodings,
+              ];
               parsedFiles++;
               parsedVibes += vibes.length;
 
@@ -125,7 +135,11 @@ class VibeImportHandler {
                     encodedFiles++;
                     // 编码成功后自动保存到库
                     if (autoSaveToLibrary && context.mounted) {
-                      await _saveEncodedVibesToLibrary(encodedVibes, fileName);
+                      await _saveEncodedVibesToLibrary(
+                        encodedVibes,
+                        fileName,
+                        preservedEncodings: preservedEncodings,
+                      );
                       autoSavedFiles++;
                     }
                   } else {
@@ -189,7 +203,14 @@ class VibeImportHandler {
     var encoded = false;
     try {
       final notifier = ref.read(generationParamsNotifierProvider.notifier);
-      var vibes = await VibeFileParser.parseFile(fileName, bytes);
+      final model = ref.read(generationParamsNotifierProvider).model;
+      final detailed = await VibeFileParser.parseFileDetailed(
+        fileName,
+        bytes,
+        preferredModel: model,
+      );
+      var vibes = [for (final item in detailed) item.vibe];
+      final preservedEncodings = [for (final item in detailed) item.encodings];
       parsedVibes = vibes.length;
 
       final needsEncoding = vibes.any(
@@ -214,7 +235,11 @@ class VibeImportHandler {
             vibes = encodedVibes;
             encoded = true;
             if (autoSaveToLibrary && context.mounted) {
-              await _saveEncodedVibesToLibrary(encodedVibes, fileName);
+              await _saveEncodedVibesToLibrary(
+                encodedVibes,
+                fileName,
+                preservedEncodings: preservedEncodings,
+              );
             }
           } else {
             final continueAnyway = await _showEncodingFailedDialog();
@@ -541,8 +566,9 @@ class VibeImportHandler {
   /// 会检查库中是否已存在相同的 vibe，如果存在则只更新使用记录
   Future<void> _saveEncodedVibesToLibrary(
     List<VibeReference> vibes,
-    String baseName,
-  ) async {
+    String baseName, {
+    List<Map<String, dynamic>?>? preservedEncodings,
+  }) async {
     final span = VibePerformanceDiagnostics.start(
       'importHandler.saveEncodedVibesToLibrary',
       details: {'vibes': vibes.length},
@@ -552,7 +578,12 @@ class VibeImportHandler {
     var reusedCount = 0;
 
     try {
-      for (final vibe in vibes) {
+      for (var i = 0; i < vibes.length; i++) {
+        final vibe = vibes[i];
+        final preserved =
+            preservedEncodings != null && i < preservedEncodings.length
+            ? preservedEncodings[i]
+            : null;
         // 检查是否已存在相同的 vibe
         final existingEntry = await _findExistingEntry(storageService, vibe);
 
@@ -577,7 +608,7 @@ class VibeImportHandler {
                 : '$baseName - ${vibe.displayName}',
             vibeData: vibe,
           );
-          await storageService.saveEntry(entry);
+          await storageService.saveEntry(entry, preservedEncodings: preserved);
           savedCount++;
           AppLogger.i('New Vibe saved: ${entry.id}, name=${entry.name}', _tag);
         }
@@ -675,12 +706,14 @@ class VibeImportHandler {
       if (availableSlots <= 0 || entry.filePath == null) return 0;
 
       final fileStorage = VibeFileStorageService();
+      final model = ref.read(generationParamsNotifierProvider).model;
       final extractLimit = entry.bundledVibeCount
           .clamp(0, availableSlots)
           .toInt();
       final extractedVibes = await fileStorage.extractVibesFromBundle(
         entry.filePath!,
         limit: extractLimit,
+        preferredModel: model,
       );
 
       if (extractedVibes.isNotEmpty) {
@@ -733,137 +766,33 @@ class VibeImportHandler {
     }
 
     // 使用第一个 vibe 的默认值
-    final firstVibe = vibes.first;
-    final nameController = TextEditingController(
-      text: vibes.length == 1 ? firstVibe.displayName : '',
-    );
-
-    final overwriteCandidate = await ref
-        .read(vibeLibraryStorageServiceProvider)
-        .findOverwriteCandidate(vibes);
-    final showInfoExtractedControl = shouldShowInfoExtractedForLibrarySave(
+    final storageService = ref.read(vibeLibraryStorageServiceProvider);
+    final overwriteCandidate = await storageService.findOverwriteCandidate(
       vibes,
     );
-
     if (!context.mounted) {
-      nameController.dispose();
       return;
     }
 
-    final result =
-        await showDialog<
-          (
-            bool confirmed,
-            double strength,
-            double infoExtracted,
-            bool overwriteOriginal,
-          )?
-        >(
-          context: context,
-          builder: (context) {
-            var strengthValue = firstVibe.strength;
-            var infoExtractedValue = firstVibe.infoExtracted;
-            var overwriteOriginal = false;
+    final result = await showVibeLibrarySaveDialog(
+      context,
+      vibes,
+      overwriteCandidate: overwriteCandidate,
+    );
 
-            return StatefulBuilder(
-              builder: (context, setState) {
-                return StudioDialogFrame(
-                  width: 440,
-                  title: l10n.vibe_saveToLibrary_title,
-                  subtitle: l10n.vibe_saveToLibrary_savingCount(vibes.length),
-                  body: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 14,
-                      children: [
-                        StudioField(
-                          label: l10n.vibe_saveToLibrary_nameLabel,
-                          child: StudioTextField(
-                            controller: nameController,
-                            hint: l10n.vibe_saveToLibrary_nameHint,
-                            autofocus: true,
-                          ),
-                        ),
-                        _buildDialogSlider(
-                          context,
-                          label: l10n.vibe_saveToLibrary_strength,
-                          value: strengthValue,
-                          min: VibeReference.minSliderStrength,
-                          max: VibeReference.maxSliderStrength,
-                          unboundedInput: true,
-                          onChanged: (value) =>
-                              setState(() => strengthValue = value),
-                        ),
-                        if (showInfoExtractedControl)
-                          _buildDialogSlider(
-                            context,
-                            label: l10n.vibe_saveToLibrary_infoExtracted,
-                            value: infoExtractedValue,
-                            min: VibeReference.minInfoExtracted,
-                            max: VibeReference.maxInfoExtracted,
-                            onChanged: (value) =>
-                                setState(() => infoExtractedValue = value),
-                          ),
-                        if (overwriteCandidate != null)
-                          StudioCheckRow(
-                            value: overwriteOriginal,
-                            bordered: true,
-                            dense: true,
-                            title: context
-                                .l10n
-                                .vibe_import_overwriteOriginalParams,
-                            subtitle: context.l10n
-                                .vibe_import_overwriteOriginalParamsHint(
-                                  overwriteCandidate.displayName,
-                                ),
-                            onChanged: (value) =>
-                                setState(() => overwriteOriginal = value),
-                          ),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    StudioDialogBtn(
-                      label: l10n.common_cancel,
-                      onPressed: () => Navigator.of(context).pop(null),
-                    ),
-                    StudioDialogBtn(
-                      label: l10n.common_save,
-                      tone: StudioDialogBtnTone.primary,
-                      onPressed: () {
-                        if (nameController.text.trim().isNotEmpty) {
-                          Navigator.of(context).pop((
-                            true,
-                            strengthValue,
-                            infoExtractedValue,
-                            overwriteOriginal,
-                          ));
-                        }
-                      },
-                    ),
-                  ],
-                );
-              },
-            );
-          },
-        );
-
-    if (result != null && result.$1 && context.mounted) {
-      final storageService = ref.read(vibeLibraryStorageServiceProvider);
-      final name = nameController.text.trim();
-      final strength = result.$2;
-      final infoExtracted = result.$3;
-      final overwriteOriginal = result.$4;
+    if (result != null && context.mounted) {
+      final name = result.name;
+      final strength = result.strength;
+      final infoExtracted = result.infoExtracted;
+      final overwriteOriginal = result.overwriteOriginal;
 
       try {
-        var savedCount = 0;
-        var reusedCount = 0;
         final generationParams = ref.read(generationParamsNotifierProvider);
         final paramsNotifier = ref.read(
           generationParamsNotifierProvider.notifier,
         );
 
+        final preparedVibes = <VibeReference>[];
         for (final vibe in vibes) {
           final preparedVibe = await paramsNotifier
               .prepareVibeForLibraryParamSave(
@@ -875,47 +804,19 @@ class VibeImportHandler {
           if (preparedVibe == null) {
             throw StateError(l10n.vibe_import_reencodeFailed(vibe.displayName));
           }
-
-          // 使用用户设置的参数创建新的 vibe
-          final vibeWithParams = preparedVibe.normalizedForLibraryStorage();
-
-          final existingEntry = await storageService.findEntryByName(name);
-
-          if (!overwriteOriginal && existingEntry != null) {
-            // 已存在相同名称：删除旧条目
-            await storageService.deleteEntry(existingEntry.id);
-            reusedCount++;
-          }
-
-          final shouldOverwrite =
-              overwriteOriginal &&
-              overwriteCandidate != null &&
-              vibes.length == 1;
-          final entry = shouldOverwrite
-              ? overwriteCandidate.update(
-                  vibeDisplayName: vibeWithParams.displayName,
-                  vibeEncoding: vibeWithParams.vibeEncoding,
-                  vibeThumbnail: vibeWithParams.thumbnail,
-                  rawImageData: vibeWithParams.rawImageData,
-                  strength: vibeWithParams.strength,
-                  infoExtracted: vibeWithParams.infoExtracted,
-                  sourceType: vibeWithParams.sourceType,
-                  thumbnail:
-                      overwriteCandidate.thumbnail ?? vibeWithParams.thumbnail,
-                )
-              : VibeLibraryEntry.fromVibeReference(
-                  name: vibes.length == 1
-                      ? name
-                      : '$name - ${vibe.displayName}',
-                  vibeData: vibeWithParams,
-                );
-          await storageService.saveEntry(entry);
-          savedCount++;
+          preparedVibes.add(preparedVibe.normalizedForLibraryStorage());
         }
 
+        await storageService.savePreparedVibes(
+          name: name,
+          vibes: preparedVibes,
+          overwrite: overwriteOriginal ? overwriteCandidate : null,
+        );
         if (context.mounted) {
-          final message = _buildSaveMessage(savedCount, reusedCount);
-          AppToast.success(context, message);
+          AppToast.success(
+            context,
+            l10n.vibe_saveToLibrary_saved(preparedVibes.length),
+          );
           // 通知 Vibe 库刷新
           ref.read(vibeLibraryNotifierProvider.notifier).reload();
         }
@@ -926,8 +827,6 @@ class VibeImportHandler {
         }
       }
     }
-
-    nameController.dispose();
   }
 
   /// 构建保存消息
@@ -941,53 +840,215 @@ class VibeImportHandler {
       return l10n.vibe_saveToLibrary_reused(reusedCount);
     }
   }
+}
 
-  /// 构建对话框中的滑条
-  Widget _buildDialogSlider(
-    BuildContext context, {
-    required String label,
-    required double value,
-    required double min,
-    required double max,
-    required ValueChanged<double> onChanged,
-    bool unboundedInput = false,
-  }) {
-    final sliderValue = value.clamp(min, max).toDouble();
+Future<SaveVibeToLibraryResult?> showVibeLibrarySaveDialog(
+  BuildContext context,
+  List<VibeReference> vibes, {
+  VibeLibraryEntry? overwriteCandidate,
+}) {
+  final firstVibe = vibes.first;
+  final showInfoExtractedControl = shouldShowInfoExtractedForLibrarySave(vibes);
+  return showDialog<SaveVibeToLibraryResult?>(
+    context: context,
+    builder: (dialogContext) => _SaveVibeToLibraryDialog(
+      vibeCount: vibes.length,
+      initialName: vibes.length == 1 ? firstVibe.displayName : '',
+      initialStrength: firstVibe.strength,
+      initialInfoExtracted: firstVibe.infoExtracted,
+      showInfoExtractedControl: showInfoExtractedControl,
+      overwriteCandidateName: overwriteCandidate?.displayName,
+    ),
+  );
+}
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+class SaveVibeToLibraryResult {
+  const SaveVibeToLibraryResult({
+    required this.name,
+    required this.strength,
+    required this.infoExtracted,
+    required this.overwriteOriginal,
+  });
+
+  final String name;
+  final double strength;
+  final double infoExtracted;
+  final bool overwriteOriginal;
+}
+
+class _SaveVibeToLibraryDialog extends StatefulWidget {
+  const _SaveVibeToLibraryDialog({
+    required this.vibeCount,
+    required this.initialName,
+    required this.initialStrength,
+    required this.initialInfoExtracted,
+    required this.showInfoExtractedControl,
+    this.overwriteCandidateName,
+  });
+
+  final int vibeCount;
+  final String initialName;
+  final double initialStrength;
+  final double initialInfoExtracted;
+  final bool showInfoExtractedControl;
+  final String? overwriteCandidateName;
+
+  @override
+  State<_SaveVibeToLibraryDialog> createState() =>
+      _SaveVibeToLibraryDialogState();
+}
+
+class _SaveVibeToLibraryDialogState extends State<_SaveVibeToLibraryDialog> {
+  late final TextEditingController _nameController;
+  late double _strengthValue;
+  late double _infoExtractedValue;
+  var _overwriteOriginal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.initialName);
+    _strengthValue = widget.initialStrength;
+    _infoExtractedValue = widget.initialInfoExtracted;
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmedName = _nameController.text.trim();
+    if (trimmedName.isEmpty) {
+      return;
+    }
+    Navigator.of(context).pop(
+      SaveVibeToLibraryResult(
+        name: trimmedName,
+        strength: _strengthValue,
+        infoExtracted: _infoExtractedValue,
+        overwriteOriginal: _overwriteOriginal,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final overwriteCandidateName = widget.overwriteCandidateName;
+    return StudioDialogFrame(
+      width: 440,
+      title: l10n.vibe_saveToLibrary_title,
+      subtitle: l10n.vibe_saveToLibrary_savingCount(widget.vibeCount),
+      body: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
           children: [
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(fontWeight: FontWeight.w500),
+            StudioField(
+              label: l10n.vibe_saveToLibrary_nameLabel,
+              child: StudioTextField(
+                controller: _nameController,
+                hint: l10n.vibe_saveToLibrary_nameHint,
+                autofocus: true,
               ),
             ),
-            EditableDoubleField(
-              value: value,
-              min: unboundedInput ? null : min,
-              max: unboundedInput ? null : max,
-              decimals: 2,
-              width: 64,
-              onChanged: onChanged,
-              textStyle: const TextStyle(
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
+            _buildVibeDialogSlider(
+              context,
+              label: l10n.vibe_saveToLibrary_strength,
+              value: _strengthValue,
+              min: VibeReference.minSliderStrength,
+              max: VibeReference.maxSliderStrength,
+              unboundedInput: true,
+              onChanged: (value) => setState(() => _strengthValue = value),
             ),
+            if (widget.showInfoExtractedControl)
+              _buildVibeDialogSlider(
+                context,
+                label: l10n.vibe_saveToLibrary_infoExtracted,
+                value: _infoExtractedValue,
+                min: VibeReference.minInfoExtracted,
+                max: VibeReference.maxInfoExtracted,
+                onChanged: (value) =>
+                    setState(() => _infoExtractedValue = value),
+              ),
+            if (overwriteCandidateName != null)
+              StudioCheckRow(
+                value: _overwriteOriginal,
+                bordered: true,
+                dense: true,
+                title: l10n.vibe_import_overwriteOriginalParams,
+                subtitle: l10n.vibe_import_overwriteOriginalParamsHint(
+                  overwriteCandidateName,
+                ),
+                onChanged: (value) =>
+                    setState(() => _overwriteOriginal = value),
+              ),
           ],
         ),
-        Slider(
-          value: sliderValue,
-          min: min,
-          max: max,
-          divisions: 99,
-          onChanged: onChanged,
+      ),
+      actions: [
+        StudioDialogBtn(
+          label: l10n.common_cancel,
+          onPressed: () => Navigator.of(context).pop(null),
+        ),
+        StudioDialogBtn(
+          label: l10n.common_save,
+          tone: StudioDialogBtnTone.primary,
+          onPressed: _submit,
         ),
       ],
     );
   }
+}
+
+/// 构建保存对话框中的滑条
+Widget _buildVibeDialogSlider(
+  BuildContext context, {
+  required String label,
+  required double value,
+  required double min,
+  required double max,
+  required ValueChanged<double> onChanged,
+  bool unboundedInput = false,
+}) {
+  final sliderValue = value.clamp(min, max).toDouble();
+
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
+          EditableDoubleField(
+            value: value,
+            min: unboundedInput ? null : min,
+            max: unboundedInput ? null : max,
+            decimals: 2,
+            width: 64,
+            onChanged: onChanged,
+            textStyle: const TextStyle(
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+      Slider(
+        value: sliderValue,
+        min: min,
+        max: max,
+        divisions: 99,
+        onChanged: onChanged,
+      ),
+    ],
+  );
 }
 
 VibeLibraryEntry? findOriginalLibraryEntryForOverwrite(
@@ -999,15 +1060,7 @@ VibeLibraryEntry? findOriginalLibraryEntryForOverwrite(
   }
 
   final vibe = vibes.single;
-  return entries.firstWhereOrNull((entry) {
-    final sameDisplayName = entry.displayName == vibe.displayName;
-    final sameEncoding = entry.vibeEncoding == vibe.vibeEncoding;
-    final sameRawImage = const ListEquality<int>().equals(
-      entry.rawImageData,
-      vibe.rawImageData,
-    );
-    return sameDisplayName && (sameEncoding || sameRawImage);
-  });
+  return entries.firstWhereOrNull((entry) => matchesOriginalVibe(entry, vibe));
 }
 
 bool shouldShowInfoExtractedForLibrarySave(List<VibeReference> vibes) {

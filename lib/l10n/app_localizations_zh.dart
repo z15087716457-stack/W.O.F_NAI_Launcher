@@ -4795,7 +4795,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String set_importInstallationPreview(int accounts, int prefs) {
-    return '找到 $accounts 个账号和 $prefs 项偏好。已有账号会跳过；下列设置将应用到当前版本。素材继续从所列目录读取，请保留这些目录。';
+    return '找到 $accounts 个账号和 $prefs 项偏好。已有账号会跳过；下列设置将应用到当前版本。素材继续从所列目录读取，请保留这些目录。撤销导入时会保留新增账号。';
   }
 
   @override
@@ -6998,7 +6998,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get localGallery_trashEmpty => '删除池是空的';
 
   @override
-  String get localGallery_trashHint => '池内文件仍在磁盘上，下次启动时彻底删除；恢复后立即回到图库。';
+  String get localGallery_trashHint => '下次启动将彻底删除当前图库来源内的待删图片。要保留图片，请先恢复。';
 
   @override
   String get localGallery_trashRestore => '恢复';
@@ -7744,6 +7744,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vibe_import_importFailed => '导入失败';
+
+  @override
+  String get gen_referenceCorrupt => '参考图存档损坏，已保留原文件副本。';
+
+  @override
+  String get gen_referenceOverflow => '参考图数量超出上限，已优先保留本次编辑，并备份完整存档。';
+
+  @override
+  String get gen_referenceStorageError => '参考图存档读写失败。请保留当前窗口，检查存储空间和权限后重试。';
 
   @override
   String get vibe_saveToLibrary_title => '保存到库';
@@ -18153,6 +18162,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tools_hintFocus => '框出要精修的地方，模型只看框内和四周一圈，小脸、手更清楚';
 
   @override
+  String get tools_focusTooSmall => '请扩大或清除聚焦框';
+
+  @override
+  String get tools_paintMaskFirst => '请先绘制蒙版再生成';
+
+  @override
+  String get gen_archiveIncomplete => '返回的图片有缺失或损坏。已保留可用图片，未自动重发请求。';
+
+  @override
+  String get gen_archiveUnreadable => '无法读取返回的图片压缩包，未自动重发请求。';
+
+  @override
   String get tools_clearFocus => '清除聚焦';
 
   @override
@@ -20232,6 +20253,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String set_gnTimes(Object n) {
     return '$n 次';
   }
+
+  @override
+  String get set_gnEstimatedDrops => '余额差值估算';
+
+  @override
+  String set_gnEstimatedDropsDetail(int count, int peak) {
+    return '$count 次，最大差值 $peak';
+  }
+
+  @override
+  String set_gnEstimatedDropsMergedDetail(int count, int merged, int peak) {
+    return '$count 次，含 $merged 次合并，最大差值 $peak';
+  }
+
+  @override
+  String set_gnAnlasEstimatedSub(int count) {
+    return '约 $count 次余额变动';
+  }
+
+  @override
+  String set_importRefsPreview(int count) {
+    return '可恢复 $count 项';
+  }
+
+  @override
+  String set_importRefsLinked(int count) {
+    return '已链接 $count 项';
+  }
+
+  @override
+  String set_importRefsAlreadyLinked(int count) {
+    return '已存在 $count 项';
+  }
+
+  @override
+  String set_importRefsMissing(int count) {
+    return '需重新定位 $count 项';
+  }
+
+  @override
+  String set_importRefsSkipped(int count) {
+    return '跳过 $count 项';
+  }
+
+  @override
+  String get set_importRefsDuplicate => '重复记录';
+
+  @override
+  String get set_importRefsUnmanaged => '非托管文件';
+
+  @override
+  String get set_importRefsOutside => '目录范围外';
+
+  @override
+  String get set_importRefsBroken => '链接失效';
+
+  @override
+  String get set_importRefsAbsent => '文件缺失';
 
   @override
   String get set_gnMaxSingle => '最大单次消耗';
@@ -31971,7 +32050,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String set_importInstallationPreview(int accounts, int prefs) {
-    return '找到 $accounts 個帳號和 $prefs 項偏好。已有帳號會跳過；下列設定將應用到當前版本。素材繼續從所列目錄讀取，請保留這些目錄。';
+    return '找到 $accounts 個帳號和 $prefs 項偏好。已有帳號會跳過；下列設定將應用到當前版本。素材繼續從所列目錄讀取，請保留這些目錄。復原匯入時會保留新增帳號。';
   }
 
   @override
@@ -34174,7 +34253,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get localGallery_trashEmpty => '刪除池是空的';
 
   @override
-  String get localGallery_trashHint => '池內檔案仍在磁碟上，下次啟動時徹底刪除；恢復後立即回到圖庫。';
+  String get localGallery_trashHint => '下次啟動將徹底刪除當前圖庫來源內的待刪圖片。要保留圖片，請先恢復。';
 
   @override
   String get localGallery_trashRestore => '恢復';
@@ -34920,6 +34999,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get vibe_import_importFailed => '匯入失敗';
+
+  @override
+  String get gen_referenceCorrupt => '參考圖存檔損壞，已保留原檔案副本。';
+
+  @override
+  String get gen_referenceOverflow => '參考圖數量超出上限，已優先保留本次編輯，並備份完整存檔。';
+
+  @override
+  String get gen_referenceStorageError => '參考圖存檔讀寫失敗。請保留當前視窗，檢查儲存空間和權限後重試。';
 
   @override
   String get vibe_saveToLibrary_title => '儲存到庫';
@@ -45329,6 +45417,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get tools_hintFocus => '框出要精修的地方，模型只看框內和四周一圈，小臉、手更清楚';
 
   @override
+  String get tools_focusTooSmall => '請擴大或清除聚焦框';
+
+  @override
+  String get tools_paintMaskFirst => '請先繪製遮罩再生成';
+
+  @override
+  String get gen_archiveIncomplete => '返回的圖片有缺失或損壞。已保留可用圖片，未自動重發請求。';
+
+  @override
+  String get gen_archiveUnreadable => '無法讀取返回的圖片壓縮檔，未自動重發請求。';
+
+  @override
   String get tools_clearFocus => '清除聚焦';
 
   @override
@@ -47408,6 +47508,64 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String set_gnTimes(Object n) {
     return '$n 次';
   }
+
+  @override
+  String get set_gnEstimatedDrops => '餘額差值估算';
+
+  @override
+  String set_gnEstimatedDropsDetail(int count, int peak) {
+    return '$count 次，最大差值 $peak';
+  }
+
+  @override
+  String set_gnEstimatedDropsMergedDetail(int count, int merged, int peak) {
+    return '$count 次，含 $merged 次合併，最大差值 $peak';
+  }
+
+  @override
+  String set_gnAnlasEstimatedSub(int count) {
+    return '約 $count 次餘額變動';
+  }
+
+  @override
+  String set_importRefsPreview(int count) {
+    return '可恢復 $count 項';
+  }
+
+  @override
+  String set_importRefsLinked(int count) {
+    return '已連結 $count 項';
+  }
+
+  @override
+  String set_importRefsAlreadyLinked(int count) {
+    return '已存在 $count 項';
+  }
+
+  @override
+  String set_importRefsMissing(int count) {
+    return '需重新定位 $count 項';
+  }
+
+  @override
+  String set_importRefsSkipped(int count) {
+    return '跳過 $count 項';
+  }
+
+  @override
+  String get set_importRefsDuplicate => '重複記錄';
+
+  @override
+  String get set_importRefsUnmanaged => '非託管檔案';
+
+  @override
+  String get set_importRefsOutside => '目錄範圍外';
+
+  @override
+  String get set_importRefsBroken => '連結失效';
+
+  @override
+  String get set_importRefsAbsent => '檔案缺失';
 
   @override
   String get set_gnMaxSingle => '最大單次消耗';

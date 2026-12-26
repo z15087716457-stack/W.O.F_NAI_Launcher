@@ -831,7 +831,7 @@ class UnifiedMetadataParser {
 
       String? value;
       if (tag == 0x9286) {
-        value = _decodeExifUserComment(raw);
+        value = _decodeExifUserComment(raw, byteOrder);
       } else if (type == 2) {
         value = _decodeExifAscii(raw);
       }
@@ -895,16 +895,27 @@ class UnifiedMetadataParser {
     }
   }
 
-  /// 解码 EXIF UserComment（跳过 8 字节字符集前缀）
-  static String? _decodeExifUserComment(Uint8List raw) {
+  /// 解码 EXIF UserComment（按 8 字节字符集前缀和 TIFF 字节序解码）
+  static String? _decodeExifUserComment(Uint8List raw, Endian byteOrder) {
+    if (raw.isEmpty) return null;
     var body = raw;
+    var isUnicode = false;
     if (body.length >= 8) {
       final prefix = latin1.decode(body.sublist(0, 8));
-      if (prefix.startsWith('ASCII') ||
-          prefix.startsWith('UNICODE') ||
-          prefix.startsWith('JIS') ||
-          prefix.codeUnitAt(0) == 0) {
+      if (prefix.startsWith('UNICODE')) {
+        isUnicode = true;
         body = body.sublist(8);
+      } else if (prefix.startsWith('ASCII') ||
+          prefix.startsWith('JIS') ||
+          body.sublist(0, 8).every((byte) => byte == 0)) {
+        body = body.sublist(8);
+      }
+    }
+
+    if (isUnicode) {
+      final utf16 = _tryDecodeUserCommentUtf16(body, byteOrder);
+      if (utf16 != null) {
+        return utf16.isEmpty ? null : utf16;
       }
     }
 
@@ -919,6 +930,72 @@ class UnifiedMetadataParser {
     } catch (_) {
       return latin1.decode(body.sublist(0, end)).trim();
     }
+  }
+
+  static String? _tryDecodeUserCommentUtf16(Uint8List body, Endian byteOrder) {
+    if (body.length < 2) return '';
+    Endian? detectedEndian;
+    var content = body;
+    if (content[0] == 0xFE && content[1] == 0xFF) {
+      detectedEndian = Endian.big;
+      content = content.sublist(2);
+    } else if (content[0] == 0xFF && content[1] == 0xFE) {
+      detectedEndian = Endian.little;
+      content = content.sublist(2);
+    } else if (content.length.isEven) {
+      var evenZeros = 0;
+      var oddZeros = 0;
+      var hasZero = false;
+      for (var i = 0; i < content.length; i += 2) {
+        if (content[i] == 0) {
+          evenZeros++;
+          hasZero = true;
+        }
+        if (content[i + 1] == 0) {
+          oddZeros++;
+          hasZero = true;
+        }
+      }
+      if (evenZeros > 0 && oddZeros == 0) {
+        detectedEndian = Endian.big;
+      } else if (oddZeros > 0 && evenZeros == 0) {
+        detectedEndian = Endian.little;
+      } else if (hasZero) {
+        detectedEndian = byteOrder;
+      }
+    }
+
+    if (detectedEndian == null) {
+      // 无 BOM 且无 NUL 特征字节：兼容部分写入器误用 UTF-8 存放 UNICODE 注释
+      try {
+        var end = content.length;
+        while (end > 0 && content[end - 1] == 0) {
+          end--;
+        }
+        if (end == 0) return '';
+        return utf8.decode(content.sublist(0, end)).trim();
+      } catch (_) {
+        if (!content.length.isEven) return null;
+        detectedEndian = byteOrder;
+      }
+    }
+
+    return _decodeUtf16Bytes(content, detectedEndian);
+  }
+
+  static String _decodeUtf16Bytes(Uint8List bytes, Endian endian) {
+    var end = bytes.length - (bytes.length % 2);
+    while (end >= 2 && bytes[end - 2] == 0 && bytes[end - 1] == 0) {
+      end -= 2;
+    }
+    if (end <= 0) return '';
+    final view = ByteData.sublistView(bytes, 0, end);
+    final codeUnits = List<int>.generate(
+      end ~/ 2,
+      (i) => view.getUint16(i * 2, endian),
+      growable: false,
+    );
+    return String.fromCharCodes(codeUnits).trim();
   }
 
   /// 从 PNG textData Map 中解析元数据
@@ -1211,30 +1288,42 @@ class UnifiedMetadataParser {
       if (keyword == null) continue;
       final data = chunk.data;
       var offset = data.indexOf(0) + 1;
-      switch (chunk.type) {
-        case 'tEXt':
-          result[keyword] = latin1.decode(data.sublist(offset));
-        case 'zTXt':
-          if (offset >= data.length || data[offset++] != 0) {
-            throw const FormatException('Invalid zTXt compression method');
-          }
-          result[keyword] = latin1.decode(zlib.decode(data.sublist(offset)));
-        case 'iTXt':
-          if (offset + 2 > data.length ||
-              data[offset] > 1 ||
-              data[offset + 1] != 0) {
-            throw const FormatException('Invalid iTXt compression header');
-          }
-          final compressed = data[offset] == 1;
-          offset += 2;
-          // language tag 与 translated keyword 均以 NUL 结束。
-          for (var i = 0; i < 2; i++) {
-            final end = data.indexOf(0, offset);
-            if (end < 0) throw const FormatException('Incomplete iTXt header');
-            offset = end + 1;
-          }
-          final text = data.sublist(offset);
-          result[keyword] = utf8.decode(compressed ? zlib.decode(text) : text);
+      try {
+        switch (chunk.type) {
+          case 'tEXt':
+            result[keyword] = latin1.decode(data.sublist(offset));
+          case 'zTXt':
+            if (offset >= data.length || data[offset++] != 0) {
+              throw const FormatException('Invalid zTXt compression method');
+            }
+            result[keyword] = latin1.decode(zlib.decode(data.sublist(offset)));
+          case 'iTXt':
+            if (offset + 2 > data.length ||
+                data[offset] > 1 ||
+                data[offset + 1] != 0) {
+              throw const FormatException('Invalid iTXt compression header');
+            }
+            final compressed = data[offset] == 1;
+            offset += 2;
+            // language tag 与 translated keyword 均以 NUL 结束。
+            for (var i = 0; i < 2; i++) {
+              final end = data.indexOf(0, offset);
+              if (end < 0) {
+                throw const FormatException('Incomplete iTXt header');
+              }
+              offset = end + 1;
+            }
+            final text = data.sublist(offset);
+            result[keyword] = utf8.decode(
+              compressed ? zlib.decode(text) : text,
+            );
+        }
+      } on Object catch (error) {
+        // 按块隔离损坏的辅助文本块，保留其余可读块及隐写回退渠道。
+        PortableLogger.w(
+          'Skipping corrupted PNG ${chunk.type} chunk "$keyword": $error',
+          _tag,
+        );
       }
     }
     return result;

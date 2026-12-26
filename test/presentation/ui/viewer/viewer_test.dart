@@ -98,6 +98,11 @@ void main() {
       );
       expect(find.byKey(const Key('viewer-info-delete')), findsNothing);
       expect(find.byKey(const Key('viewer-info-favorite')), findsNothing);
+      expect(find.text('详情'), findsOneWidget);
+      expect(find.text('生成结果'), findsNothing);
+      expect(find.byKey(const Key('viewer-footer')), findsNothing);
+      await tapKey(t, 'viewer-info-folder');
+      expect(rec.calls.last, 'action:${base.currentKey}:showInFolder');
       await t.tapAt(
         t.getCenter(find.byKey(const Key('viewer-image'))),
         buttons: kSecondaryMouseButton,
@@ -858,6 +863,34 @@ void main() {
     ]);
     await done(t);
   });
+
+  testWidgets(
+    'read-only gallery preserves Vibe details without the save action',
+    (t) async {
+      final data = ViewerFixture.generation(current: '41');
+      await pump(
+        t,
+        ViewerViewData(
+          mode: ViewerMode.gallery,
+          libraryReadOnly: true,
+          currentKey: data.currentKey,
+          items: data.items,
+          detail: data.detail,
+          actions: readOnlyGalleryActions,
+          now: data.now,
+        ),
+      );
+      await t.ensureVisible(find.byKey(const Key('viewer-info-vibes')));
+      await t.pumpAndSettle();
+      expect(find.text(data.detail!.vibes.first.name), findsOneWidget);
+      expect(find.text('存入 Vibe 库'), findsNothing);
+      await key(t, LogicalKeyboardKey.keyR, ctrl: true);
+      await key(t, LogicalKeyboardKey.delete);
+      await key(t, LogicalKeyboardKey.keyF);
+      expect(rec.calls.where((v) => !v.startsWith('caption')), isEmpty);
+      await done(t);
+    },
+  );
 
   testWidgets('Vibe：存入 Vibe 库', (t) async {
     await pump(t, ViewerFixture.generation(current: '41'));
