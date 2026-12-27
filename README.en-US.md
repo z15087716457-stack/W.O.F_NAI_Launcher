@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>Download 3.3</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#330---2026-12-24"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
+<p align="center"><a href="#install"><b>Download 3.4</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#340---2026-12-27"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
 
 **W.O.F NAI Studio** is a third-party NovelAI image generator for Windows and macOS. Write prompts and choose models and references on the left, compare results on the infinite canvas in the middle and revisit your history on the right. Save characters and styles as reusable blocks.
 
@@ -41,9 +41,9 @@ Choose the package for your computer on the [Releases page](https://github.com/z
 
 | File | Who it's for |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.3.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
-| `WOF_NAI_Studio_Windows_3.3.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
-| `WOF_NAI_Studio_macOS_3.3.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
+| `WOF_NAI_Studio_Windows_3.4.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
+| `WOF_NAI_Studio_Windows_3.4.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
+| `WOF_NAI_Studio_macOS_3.4.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
 
 Both Windows editions support in-app updates. On Mac, move the extracted app to Applications. Quit and replace it in Finder to update. [Back up app data, external galleries and manuscripts](docs/guide/en/faq.md) before upgrading.
 
@@ -51,11 +51,13 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 <a id="new"></a>
 
-## What’s new in 3.3
+## What’s new in 3.4
 
-**[RP Stage & Game Workshop](docs/guide/en/games.md)**　Game Workshop now centers on the RP stage with a local rule simulator, a docked RP Game Designer sidebar, and gallery, music and script replay. Text Studio adds line-by-line stage performance alongside classic chat mode.
+**Gallery stacks**　The local gallery groups images that differ only by seed. Click a cover to open the stack below it, drag to merge stacks, choose a cover, or switch back to a flat grid. Your files stay in place.
 
-**Prompts, Size Arcs & Canvas**　Organize positive and negative prompts into collapsible sections with section-only rewrites, read local tag labels by default, and pick dimensions on frosted budget arcs. The Agent menu pins thinking effort levels at the bottom, and three dual-view backdrops bring the canvas to 21 animated scenes.
+**Generation and canvas**　Retry a failed save without generating the image again. Expand individual search results in the Agent sidebar and try four new animated backgrounds, including one with two viewpoints.
+
+> **Save any Style Explorer images you want to keep before upgrading.** On the first launch after upgrading and every launch thereafter, Studio clears images from the previous session that you did not like. Liked images, learned preferences and copies saved to your gallery are kept.
 
 <a id="stories"></a>
 
@@ -82,7 +84,7 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 **Test and share**　Playtesting uses a separate copy, so buying out a shop leaves the inventory in your save untouched. Prewritten branches work offline. Share a game package with players and keep the editable project for yourself. Windows supports importing and exporting [wof-game/1 projects](tool/game_workshop/README.md). Only open projects you trust.
 
-[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#330---2026-12-24)
+[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#340---2026-12-27)
 
 <a id="start"></a>
 

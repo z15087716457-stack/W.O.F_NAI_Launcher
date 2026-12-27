@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>3.3 다운로드</b></a>　·　<a href="#start"><b>첫 이미지</b></a>　·　<a href="#ideas"><b>주요 기능</b></a>　·　<a href="#guide"><b>튜토리얼 목차</b></a>　·　<a href="CHANGELOG.md#330---2026-12-24"><b>변경 기록</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>문제 신고</b></a></p>
+<p align="center"><a href="#install"><b>3.4 다운로드</b></a>　·　<a href="#start"><b>첫 이미지</b></a>　·　<a href="#ideas"><b>주요 기능</b></a>　·　<a href="#guide"><b>튜토리얼 목차</b></a>　·　<a href="CHANGELOG.md#340---2026-12-27"><b>변경 기록</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>문제 신고</b></a></p>
 
 **W.O.F NAI Studio**는 Windows와 macOS용 비공식 NovelAI 이미지 생성 앱입니다. 왼쪽에서 프롬프트와 모델, 참조 이미지를 정하고 가운데 무한 캔버스에서 결과를 비교하며 오른쪽에서 기록을 봅니다. 자주 쓰는 캐릭터와 화풍은 블록으로 저장해 다시 꺼내 쓸 수 있습니다.
 
@@ -41,9 +41,9 @@
 
 | 파일 | 추천 대상 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.3.0_Setup.exe` | **대부분의 Windows 사용자에게 추천.** 관리자 권한 없이 사용자 폴더에 설치되며 시작 메뉴와 바탕 화면 바로가기를 만듭니다. |
-| `WOF_NAI_Studio_Windows_3.3.0_Portable.zip` | 원하는 폴더나 USB에 담아 여러 PC에서 휴대할 때. 압축 해제 후 `nai_launcher.exe`를 실행합니다. |
-| `WOF_NAI_Studio_macOS_3.3.0_Portable.zip` | macOS 13.5 이상 Apple Silicon 및 Intel Mac 공용 유니버설 패키지. |
+| `WOF_NAI_Studio_Windows_3.4.0_Setup.exe` | **대부분의 Windows 사용자에게 추천.** 관리자 권한 없이 사용자 폴더에 설치되며 시작 메뉴와 바탕 화면 바로가기를 만듭니다. |
+| `WOF_NAI_Studio_Windows_3.4.0_Portable.zip` | 원하는 폴더나 USB에 담아 여러 PC에서 휴대할 때. 압축 해제 후 `nai_launcher.exe`를 실행합니다. |
+| `WOF_NAI_Studio_macOS_3.4.0_Portable.zip` | macOS 13.5 이상 Apple Silicon 및 Intel Mac 공용 유니버설 패키지. |
 
 두 Windows 버전 모두 앱에서 업데이트할 수 있습니다. Mac에서는 압축을 풀어 응용 프로그램으로 옮기고 업데이트할 때는 종료 후 Finder에서 교체합니다. 먼저 [앱 데이터, 별도 갤러리와 원고를 백업](docs/guide/ko/faq.md)하세요.
 
@@ -51,11 +51,13 @@
 
 <a id="new"></a>
 
-## 3.3의 새로운 기능
+## 3.4의 새로운 기능
 
-**[게임 공방과 무대 연출](docs/guide/ko/games.md)**　게임 공방이 RP 무대 중심으로 개편되어 로컬 규칙 시뮬레이터, RP 게임 디자이너 패널, 도감·음악·대본 다시보기를 지원합니다. 텍스트 작업실에는 한 줄씩 진행되는 무대 연출과 기존 대화 모드의 전환이 추가되었습니다.
+**갤러리 묶음**　시드만 다른 이미지를 자동으로 묶습니다. 표지를 클릭해 아래로 펼치고, 드래그해서 합치거나 표지를 바꿀 수 있습니다. 원본 파일은 그대로 두고 전체 이미지를 개별로 볼 수도 있습니다.
 
-**프롬프트 구획·예산 아크·새 배경**　프롬프트 접기 구획과 구역별 수정, 기본 로컬 태그 번역, 반투명 해상도 예산 아크를 제공합니다. 사이드바 Agent 메뉴 하단에 사고 강도 선택을 고정했고, 2시점 동적 배경 3종을 새로 추가했습니다.
+**이미지 생성과 캔버스**　자동 저장에 실패한 이미지는 다시 생성하지 않고 저장할 수 있습니다. 사이드바에서 검색 결과를 따로 펼쳐 보고, 두 시점을 지원하는 배경을 포함해 새로 추가된 움직이는 배경 4종을 사용할 수 있습니다.
+
+> **보관할 화풍 탐색 이미지는 업데이트 전에 저장하세요.** 업데이트 후 첫 실행을 포함해 앱을 시작할 때마다 이전 탐색에서 좋아요를 누르지 않은 이미지를 삭제합니다. 좋아요를 누른 이미지, 취향 학습 기록, 갤러리에 별도로 저장한 작품은 유지됩니다.
 
 <a id="stories"></a>
 
@@ -82,7 +84,7 @@
 
 **테스트와 공유**　별도 사본으로 테스트하고 미리 쓴 분기는 오프라인에서도 플레이할 수 있습니다. 게임 패키지는 플레이어에게 보내고 프로젝트는 편집용으로 남깁니다. Windows에서는 [wof-game/1 프로젝트](tool/game_workshop/README.md)를 가져오거나 내보낼 수 있습니다. 신뢰하는 프로젝트만 여세요.
 
-[집필과 독서](docs/guide/ko/writing.md) · [게임 제작과 테스트](docs/guide/ko/games.md) · [전체 변경 기록](CHANGELOG.md#330---2026-12-24)
+[집필과 독서](docs/guide/ko/writing.md) · [게임 제작과 테스트](docs/guide/ko/games.md) · [전체 변경 기록](CHANGELOG.md#340---2026-12-27)
 
 <a id="start"></a>
 

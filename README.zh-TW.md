@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>下載 3.3</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#330---2026-12-24"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
+<p align="center"><a href="#install"><b>下載 3.4</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#340---2026-12-27"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
 
 **W.O.F NAI Studio** 是 Windows 與 macOS 上的第三方 NovelAI 生圖啟動器。左邊寫提示詞、選模型和參考圖，中間在無限畫布上對比新圖，右邊翻看歷史記錄。常用的角色和畫風可以存成積木，下次直接取用。
 
@@ -41,9 +41,9 @@
 
 | 檔案 | 適合誰 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.3.0_Setup.exe` | **大多數 Windows 使用者選這個。** 安裝到目前使用者目錄，不需要系統管理員權限，附開始功能表與桌面捷徑。 |
-| `WOF_NAI_Studio_Windows_3.3.0_Portable.zip` | 想放在指定資料夾、隨身碟或多台電腦間隨身攜帶，解壓縮後執行 `nai_launcher.exe`。 |
-| `WOF_NAI_Studio_macOS_3.3.0_Portable.zip` | macOS 13.5 及以上的 Apple 晶片與 Intel Mac 通用包。 |
+| `WOF_NAI_Studio_Windows_3.4.0_Setup.exe` | **大多數 Windows 使用者選這個。** 安裝到目前使用者目錄，不需要系統管理員權限，附開始功能表與桌面捷徑。 |
+| `WOF_NAI_Studio_Windows_3.4.0_Portable.zip` | 想放在指定資料夾、隨身碟或多台電腦間隨身攜帶，解壓縮後執行 `nai_launcher.exe`。 |
+| `WOF_NAI_Studio_macOS_3.4.0_Portable.zip` | macOS 13.5 及以上的 Apple 晶片與 Intel Mac 通用包。 |
 
 兩種 Windows 版本都支援應用內更新。Mac 版解壓後移入「應用程式」，更新時退出並用 Finder 替換。升級前請備份應用資料、自訂圖庫與外部書稿，詳見[備份與遷移](docs/guide/zh-TW/faq.md)。
 
@@ -51,11 +51,13 @@
 
 <a id="new"></a>
 
-## 3.3 新增了什麼
+## 3.4 新增了什麼
 
-**[遊戲工坊與舞台演出](docs/guide/zh-TW/games.md)**　遊戲工坊升級為自研 RP 舞台，內建本地規則模擬器、RP 遊戲設計師右側欄與圖鑑/音樂/回放。文字工作台新增逐句「舞台演出」，可與「傳統對話」隨時切換。
+**本機圖庫群組**　使用相同參數、僅種子不同的圖片會自動歸組。點選封面即可向下展開，支援拖放合併、指定封面或切回平鋪。原圖保留在原處。
 
-**生圖與提示詞體驗**　正向與負面提示詞支援分區折疊與局部改寫，預設開啟本地 Tag 輕量翻譯，點選寬高即可展開磨砂玻璃尺寸預算圓弧。側欄 Agent 選單底部固定顯示英文思考檔位，畫布新增《沉眠之城》《星期八的午後》《退潮之後》三套雙視角背景。
+**生圖與畫布**　自動儲存失敗時可逐張補存。側欄助手的查詢結果可獨立展開。畫布新增《環海》《北海環城》《深藍工業區》和雙視角《玻璃紀元》。
+
+> **升級前請先儲存想保留的探索圖。** 首次升級和之後每次啟動都會清除上次未按喜歡的畫風探索圖。已喜歡的圖片、偏好學習紀錄和另存至圖庫的作品都會保留。
 
 <a id="stories"></a>
 
@@ -82,7 +84,7 @@
 
 **試玩和分享**　試玩用的是副本，試著把商店買空也不會影響正式存檔。預先寫好的分支可以離線玩。遊戲包交給玩家，專案檔案留著繼續製作。Windows 版可匯入和匯出 [wof-game/1 專案](tool/game_workshop/README.md)，請只打開來源可信的專案。
 
-[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#330---2026-12-24)
+[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#340---2026-12-27)
 
 <a id="start"></a>
 

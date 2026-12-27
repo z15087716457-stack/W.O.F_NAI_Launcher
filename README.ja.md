@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>3.3 をダウンロード</b></a>　·　<a href="#start"><b>初めての生成</b></a>　·　<a href="#ideas"><b>できること</b></a>　·　<a href="#guide"><b>ガイド一覧</b></a>　·　<a href="CHANGELOG.md#330---2026-12-24"><b>更新履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
+<p align="center"><a href="#install"><b>3.4 をダウンロード</b></a>　·　<a href="#start"><b>初めての生成</b></a>　·　<a href="#ideas"><b>できること</b></a>　·　<a href="#guide"><b>ガイド一覧</b></a>　·　<a href="CHANGELOG.md#340---2026-12-27"><b>更新履歴</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>不具合の報告</b></a></p>
 
 **W.O.F NAI Studio** は Windows と macOS で NovelAI の画像生成を使える非公式アプリです。左でプロンプトやモデル、参照画像を設定し、中央の無限キャンバスで結果を比較。右で履歴をたどれます。よく使うキャラや画風はブロックにして次回も使えます。
 
@@ -41,9 +41,9 @@
 
 | ファイル | 向いている方 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.3.0_Setup.exe` | **ほとんどの Windows ユーザーにおすすめ。** 管理者権限不要でユーザーフォルダにインストールされ、スタートメニューとデスクトップのショートカットを作成します。 |
-| `WOF_NAI_Studio_Windows_3.3.0_Portable.zip` | 任意のフォルダや USB メモリで持ち運びたい場合。展開して `nai_launcher.exe` を実行します。 |
-| `WOF_NAI_Studio_macOS_3.3.0_Portable.zip` | macOS 13.5 以降の Apple シリコン / Intel Mac 対応ユニバーサル版。 |
+| `WOF_NAI_Studio_Windows_3.4.0_Setup.exe` | **ほとんどの Windows ユーザーにおすすめ。** 管理者権限不要でユーザーフォルダにインストールされ、スタートメニューとデスクトップのショートカットを作成します。 |
+| `WOF_NAI_Studio_Windows_3.4.0_Portable.zip` | 任意のフォルダや USB メモリで持ち運びたい場合。展開して `nai_launcher.exe` を実行します。 |
+| `WOF_NAI_Studio_macOS_3.4.0_Portable.zip` | macOS 13.5 以降の Apple シリコン / Intel Mac 対応ユニバーサル版。 |
 
 Windows はどちらもアプリ内で更新できます。Mac は解凍後に「アプリケーション」へ移し、更新時は終了して Finder で置き換えます。事前に[アプリのデータ、外部の画像や原稿をバックアップ](docs/guide/ja/faq.md)してください。
 
@@ -51,11 +51,13 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 
 <a id="new"></a>
 
-## 3.3 の新機能
+## 3.4 の新機能
 
-**[ゲーム工房と舞台演出](docs/guide/ja/games.md)**　ゲーム工房が RP 舞台中心の構成へ刷新され、ローカルルールシミュレーター、RP デザイナー欄、図鑑・音楽・台本再生を搭載しました。テキスト作業場では一行ずつ進む「舞台演出」と従来の会話形式を切り替えられます。
+**ギャラリーのスタック**　シードだけが異なる画像を自動でまとめます。表紙をクリックして下に展開し、ドラッグで統合したり、表紙を選んだりできます。一覧表示に戻すこともできます。元のファイルは移動しません。
 
-**プロンプト整理・予算アーク・新背景**　ポジティブ／ネガティブのセクション分割と部分リライト、ローカル辞書の軽量タグ訳、すりガラスの解像度予算アークを追加。サイドバー Agent に思考レベル選択を固定表示し、2 視点の動く背景を 3 種類追加しました。
+**画像生成とキャンバス**　自動保存に失敗した画像は再生成せずに保存し直せます。サイドバーの検索結果を個別に開けるようになり、2 視点を切り替えられる背景を含む 4 種類の動く背景を追加しました。
+
+> **残したい画風探索の画像は更新前に保存してください。** 更新後の初回を含め、起動するたびに前回「いいね」を付けなかった探索画像を削除します。「いいね」した画像、好みの学習記録、ギャラリーに保存した画像は残ります。
 
 <a id="stories"></a>
 
@@ -82,7 +84,7 @@ Windows はどちらもアプリ内で更新できます。Mac は解凍後に�
 
 **テストと共有**　複製で試遊でき、作成済みの分岐はオフラインでも遊べます。配布用パッケージと編集用プロジェクトは別です。Windows では [wof-game/1 形式](tool/game_workshop/README.md)の入出力に対応。信頼できるものだけを開いてください。
 
-[執筆と読書](docs/guide/ja/writing.md) · [ゲーム制作とテスト](docs/guide/ja/games.md) · [更新履歴](CHANGELOG.md#330---2026-12-24)
+[執筆と読書](docs/guide/ja/writing.md) · [ゲーム制作とテスト](docs/guide/ja/games.md) · [更新履歴](CHANGELOG.md#340---2026-12-27)
 
 <a id="start"></a>
 
