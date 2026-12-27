@@ -177,7 +177,7 @@ void main() {
       await _tapCard(t, ChannelTheme.tidalAtrium);
       expect(calls.last, contains('fixed: tidalAtrium'));
       expect(find.byKey(const Key('channel-alt-view')), findsNothing);
-      expect(find.textContaining('深蓝'), findsOneWidget);
+      expect(find.textContaining('浅滩陡然坠入深蓝'), findsOneWidget);
       await _tapCard(t, ChannelTheme.searail);
       expect(calls.last, contains('fixed: searail'));
       expect(find.text('海上铁道'), findsOneWidget);
@@ -214,6 +214,33 @@ void main() {
       await tapKey(t, 'channel-alt-view');
       expect(calls.last, contains('altView: true'));
       expect(find.text('一等舱（切换到消失的海）'), findsOneWidget);
+
+      await _tapCard(t, ChannelTheme.ringSea);
+      expect(calls.last, contains('fixed: ringSea'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('海鸟掠过浅滩'), findsOneWidget);
+      expect(find.byKey(const Key('channel-alt-view')), findsNothing);
+
+      await _tapCard(t, ChannelTheme.northCoast);
+      expect(calls.last, contains('fixed: northCoast'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('列车穿过混凝土平原'), findsOneWidget);
+      expect(find.byKey(const Key('channel-alt-view')), findsNothing);
+
+      await _tapCard(t, ChannelTheme.deepBlue);
+      expect(calls.last, contains('fixed: deepBlue'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('空列车准时驶过'), findsOneWidget);
+      expect(find.byKey(const Key('channel-alt-view')), findsNothing);
+
+      await _tapCard(t, ChannelTheme.glassAge);
+      expect(calls.last, contains('fixed: glassAge'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('玻璃巨幕弯入地平线'), findsOneWidget);
+      expect(find.text('客厅（切换到卧室）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('卧室（切换到客厅）'), findsOneWidget);
 
       await _tapCard(t, ChannelTheme.eighthAfternoon);
       expect(calls.last, contains('fixed: eighthAfternoon'));
@@ -434,7 +461,7 @@ void main() {
       expect(painter.time.value, greaterThan(time));
     });
 
-    testWidgets('全部 21 个主题在各种缩放、明暗、钉板下都能画', (t) async {
+    testWidgets('全部 25 个主题在各种缩放、明暗、钉板下都能画', (t) async {
       for (final dark in [false, true]) {
         for (final th in ChannelTheme.values) {
           await t.pumpWidget(

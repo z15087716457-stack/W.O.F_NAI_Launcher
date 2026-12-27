@@ -23,6 +23,10 @@ abstract final class ChannelFormat {
       ChannelTheme.sleepingHarbor => l.channel_themeSleepingHarbor,
       ChannelTheme.eighthAfternoon => l.channel_themeEighthAfternoon,
       ChannelTheme.afterTheEbb => l.channel_themeAfterTheEbb,
+      ChannelTheme.ringSea => l.channel_themeRingSea,
+      ChannelTheme.northCoast => l.channel_themeNorthCoast,
+      ChannelTheme.deepBlue => l.channel_themeDeepBlue,
+      ChannelTheme.glassAge => l.channel_themeGlassAge,
       ChannelTheme.pelagic => l.channel_themePelagic,
       ChannelTheme.nimbus => l.channel_themeNimbus,
       ChannelTheme.cumulus => l.channel_themeCumulus,
@@ -55,6 +59,10 @@ abstract final class ChannelFormat {
       ChannelTheme.sleepingHarbor => l.channel_descSleepingHarbor,
       ChannelTheme.eighthAfternoon => l.channel_descEighthAfternoon,
       ChannelTheme.afterTheEbb => l.channel_descAfterTheEbb,
+      ChannelTheme.ringSea => l.channel_descRingSea,
+      ChannelTheme.northCoast => l.channel_descNorthCoast,
+      ChannelTheme.deepBlue => l.channel_descDeepBlue,
+      ChannelTheme.glassAge => l.channel_descGlassAge,
       ChannelTheme.pelagic => l.channel_descPelagic,
       ChannelTheme.nimbus => l.channel_descNimbus,
       ChannelTheme.cumulus => l.channel_descCumulus,
@@ -81,6 +89,8 @@ abstract final class ChannelFormat {
         altView ? l.channel_viewRainGallery : l.channel_viewCityLights,
       ChannelTheme.oneillColony =>
         altView ? l.channel_viewZenith : l.channel_viewOverlook,
+      ChannelTheme.glassAge =>
+        altView ? l.channel_viewBedroom : l.channel_viewLivingRoom,
       ChannelTheme.afterTheEbb =>
         altView ? l.channel_viewFirstClass : l.channel_viewVanishedSea,
       ChannelTheme.eighthAfternoon =>

@@ -89,7 +89,7 @@ void main() {
   });
 
   testWidgets(
-    'ChannelThemePreview renders all 16 worlds via static assets with zero shader compile',
+    'ChannelThemePreview renders all 20 worlds via static assets with zero shader compile',
     (t) async {
       await t.pumpWidget(
         MaterialApp(
@@ -129,7 +129,7 @@ void main() {
   );
 
   test(
-    'all 16 pre-baked static thumbnails decode cleanly without loading shaders',
+    'all 20 pre-baked static thumbnails decode cleanly without loading shaders',
     () async {
       for (final theme in ChannelSettings.shaderWorlds) {
         final asset = ChannelShaderWorldSpec.thumbnailAsset(theme);
@@ -166,6 +166,173 @@ void main() {
       isFalse,
     );
   });
+
+  for (final theme in [
+    ChannelTheme.ringSea,
+    ChannelTheme.northCoast,
+    ChannelTheme.deepBlue,
+  ]) {
+    test(
+      '${theme.name} keeps a fixed lens, expands sideways and animates',
+      () async {
+        final spec = ChannelShaderWorldSpec.of(theme)!;
+        expect(theme.hasAltView, isFalse);
+        expect(spec.acceptsPulse, isFalse);
+        expect(spec.followsCanvasScroll, isFalse);
+        Future<List<int>> frame(
+          int width,
+          double time, {
+          bool moved = false,
+        }) async {
+          final image = await _renderWorldOffscreen(
+            theme,
+            Size(width.toDouble(), 360),
+            interaction: ChannelShaderInteractionState()
+              ..mouseX = moved ? 1 : 0
+              ..mouseY = moved ? -1 : 0,
+            canvasViewport: moved
+                ? Rect.fromLTWH(120, 0, width - 185, 360)
+                : null,
+            time: time,
+          );
+          final bytes = (await image.toByteData())!.buffer.asUint8List();
+          image.dispose();
+          return bytes;
+        }
+
+        final normal = await frame(640, 0);
+        final pointer = await frame(640, 0, moved: true);
+        expect(listEquals(normal, pointer), isTrue);
+        for (final width in [860, 1280]) {
+          final wide = await frame(width, 0);
+          var delta = 0;
+          var samples = 0;
+          for (var y = 10; y < 350; y += 3) {
+            for (var x = 20; x < 620; x += 3) {
+              final a = (y * 640 + x) * 4;
+              final b = (y * width + (width - 640) ~/ 2 + x) * 4;
+              delta += (normal[a + 1] - wide[b + 1]).abs();
+              samples++;
+            }
+          }
+          expect(
+            delta / samples,
+            lessThan(3),
+            reason: 'same central view at width $width',
+          );
+        }
+        final later = await frame(640, 3);
+        int changes(int left, int top, int right, int bottom) {
+          var moving = 0;
+          for (var y = top; y < bottom; y++) {
+            for (var x = left; x < right; x++) {
+              final i = 4 * (640 * y + x);
+              if ((normal[i + 1] - later[i + 1]).abs() > 9) moving++;
+            }
+          }
+          return moving;
+        }
+
+        if (theme == ChannelTheme.ringSea) {
+          expect(
+            changes(170, 235, 410, 350),
+            greaterThan(1200),
+            reason: 'moving waves on the beach',
+          );
+        } else if (theme == ChannelTheme.deepBlue) {
+          expect(
+            changes(232, 119, 338, 153),
+            greaterThan(70),
+            reason: 'empty trains crossing the flooded street',
+          );
+          expect(
+            changes(166, 8, 221, 74),
+            greaterThan(30),
+            reason: 'sluice gates',
+          );
+          expect(
+            changes(324, 154, 371, 222),
+            greaterThan(12),
+            reason: 'maintenance launch and its wake',
+          );
+        } else {
+          expect(
+            changes(98, 289, 387, 340),
+            greaterThan(16),
+            reason: 'trains on the foreground viaduct',
+          );
+          expect(
+            changes(0, 0, 120, 85),
+            greaterThan(60),
+            reason: 'cloud drifting over the coast',
+          );
+          expect(
+            changes(409, 145, 562, 269),
+            greaterThan(6),
+            reason: 'canal traffic and water',
+          );
+        }
+      },
+    );
+  }
+
+  test(
+    'Glass Age keeps both cameras fixed and animates each view on the shared clock',
+    () async {
+      const theme = ChannelTheme.glassAge;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isTrue);
+      expect(spec.acceptsPulse, isFalse);
+      expect(spec.followsCanvasScroll, isFalse);
+      final cache = ChannelShaderFrameCache();
+      addTearDown(cache.dispose);
+
+      Future<List<int>> frame(
+        bool bedroom,
+        double time, {
+        bool moved = false,
+      }) async {
+        final image = await _renderWorldOffscreen(
+          theme,
+          const Size(1000, 500),
+          interaction: ChannelShaderInteractionState()
+            ..mouseX = moved ? 1 : 0
+            ..mouseY = moved ? -1 : 0,
+          altView: bedroom,
+          time: time,
+          frameCache: cache,
+        );
+        final bytes = (await image.toByteData())!.buffer.asUint8List();
+        image.dispose();
+        return bytes;
+      }
+
+      final living = await frame(false, 0);
+      final bedroom = await frame(true, 0);
+      expect(listEquals(living, bedroom), isFalse);
+      for (final alt in [false, true]) {
+        final still = alt ? bedroom : living;
+        expect(listEquals(still, await frame(alt, 0, moved: true)), isTrue);
+        final later = await frame(alt, 3);
+        // 只看客厅大风机和卧室玻璃弯折处，避免室内光照变化掩盖窗外静止。
+        final region = alt
+            ? const Rect.fromLTRB(300, 269, 437, 327)
+            : const Rect.fromLTRB(418, 291, 456, 327);
+        var changed = 0;
+        for (var y = region.top.toInt(); y < region.bottom; y++) {
+          for (var x = region.left.toInt(); x < region.right; x++) {
+            final k = (y * 1000 + x) * 4 + 1;
+            if ((later[k] - still[k]).abs() > 9) changed++;
+          }
+        }
+        expect(
+          changed,
+          greaterThan(20),
+          reason: alt ? 'glass' : 'wind turbine',
+        );
+      }
+    },
+  );
 
   test(
     'After the Ebb animates the buoy and chandelier independently of the camera',
@@ -540,7 +707,7 @@ void main() {
   });
 
   test(
-    'all 16 GPU shader worlds load, bind uniforms, and render non-flat frames',
+    'all 20 GPU shader worlds load, bind uniforms, and render non-flat frames',
     () async {
       final captureDir = Platform.environment['CAPTURE_SHADER_VERIFY'];
       if (captureDir != null && captureDir.isNotEmpty) {
@@ -1471,6 +1638,10 @@ void main() {
     ChannelTheme.sleepingHarbor,
     ChannelTheme.eighthAfternoon,
     ChannelTheme.afterTheEbb,
+    ChannelTheme.glassAge,
+    ChannelTheme.ringSea,
+    ChannelTheme.northCoast,
+    ChannelTheme.deepBlue,
   ]) {
     testWidgets(
       '${scene.name} stops offscreen, resumes at 24 Hz and releases its atlas',
@@ -1742,6 +1913,10 @@ void main() {
       ChannelTheme.sleepingHarbor,
       ChannelTheme.eighthAfternoon,
       ChannelTheme.afterTheEbb,
+      ChannelTheme.glassAge,
+      ChannelTheme.ringSea,
+      ChannelTheme.northCoast,
+      ChannelTheme.deepBlue,
     ]) {
       await pumpBackdrop(
         tester,

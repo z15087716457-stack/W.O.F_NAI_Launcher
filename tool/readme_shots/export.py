@@ -37,6 +37,10 @@ SHADER_WORLDS = [
     ('sleepingHarbor', '沉眠之城', 'The Sleeping City'),
     ('eighthAfternoon', '星期八的午后', 'The Eighth Afternoon'),
     ('afterTheEbb', '退潮之后', 'After the Ebb'),
+    ('ringSea', '环海', 'Ring Sea'),
+    ('northCoast', '北海环城', 'North Ring'),
+    ('deepBlue', '深蓝工业区', 'Blue Works'),
+    ('glassAge', '玻璃纪元', 'Glass Age'),
 ]
 AGENT_CARDS = [
     'agent-card-diff', 'agent-card-position', 'agent-card-settings',

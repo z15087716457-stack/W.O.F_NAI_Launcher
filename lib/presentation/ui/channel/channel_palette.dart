@@ -31,7 +31,7 @@ class ChannelPalette {
   Color accentOf(bool dark) => dark ? accent.$2 : accent.$1;
 
   static ChannelPalette of(ChannelTheme t) => switch (t) {
-    // ── 16 景实时世界 ──
+    // ── 20 景实时世界 ──
     ChannelTheme.level0 => const ChannelPalette(
       swatch: Color(0xFFE6C55C),
       bg: (Color(0xFF473A19), Color(0xFF28200D)),
@@ -165,6 +165,42 @@ class ChannelPalette {
       ink: (Color(0xFFFFF2DA), Color(0xFFFFF2DA)),
       accent: (Color(0xFF872718), Color(0xFFFFCF80)),
       code: 'AURELIA',
+    ),
+
+    ChannelTheme.ringSea => const ChannelPalette(
+      swatch: Color(0xFF57BDCC),
+      bg: (Color(0xFF5586C1), Color(0xFF294D80)),
+      bg2: (Color(0xFFA2D5DD), Color(0xFF226875)),
+      ink: (Color(0xFFF4FCFF), Color(0xFFF4FCFF)),
+      accent: (Color(0xFF12596B), Color(0xFF92E7EE)),
+      code: 'RING SEA',
+    ),
+
+    ChannelTheme.northCoast => const ChannelPalette(
+      swatch: Color(0xFF67978D),
+      bg: (Color(0xFF8FB5C3), Color(0xFF344D60)),
+      bg2: (Color(0xFFD3C9B5), Color(0xFF314F4B)),
+      ink: (Color(0xFFF5FBFC), Color(0xFFF5FBFC)),
+      accent: (Color(0xFF184F56), Color(0xFFA0E3D1)),
+      code: 'NORTH COAST',
+    ),
+
+    ChannelTheme.deepBlue => const ChannelPalette(
+      swatch: Color(0xFF306E9F),
+      bg: (Color(0xFF256896), Color(0xFF102946)),
+      bg2: (Color(0xFF213D58), Color(0xFF081F38)),
+      ink: (Color(0xFFF5FCFF), Color(0xFFF5FCFF)),
+      accent: (Color(0xFFFFDDA5), Color(0xFFF4B871)),
+      code: 'DEEP BLUE',
+    ),
+
+    ChannelTheme.glassAge => const ChannelPalette(
+      swatch: Color(0xFF6294B3),
+      bg: (Color(0xFF4D7B9B), Color(0xFF204968)),
+      bg2: (Color(0xFF334D57), Color(0xFF111C21)),
+      ink: (Color(0xFFF2FBFF), Color(0xFFF2FBFF)),
+      accent: (Color(0xFFFFE2B9), Color(0xFFEDC895)),
+      code: 'GLASS AGE',
     ),
 
     // ── 5 景字符艺术 ──

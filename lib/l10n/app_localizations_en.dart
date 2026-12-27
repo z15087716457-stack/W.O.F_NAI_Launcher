@@ -19710,12 +19710,46 @@ class AppLocalizationsEn extends AppLocalizations {
       'The Aurelia lies stranded among the dunes. Red buoys still ride the waves. In the first-class salon, sand has reached the piano keys.';
 
   @override
+  String get channel_themeRingSea => 'Ring Sea';
+
+  @override
+  String get channel_descRingSea =>
+      'Waves curl around the rocks as seabirds glide over the shallows. Beyond the horizon, a continent curves overhead.';
+
+  @override
+  String get channel_themeNorthCoast => 'North Ring';
+
+  @override
+  String get channel_descNorthCoast =>
+      'Trains cross the concrete plain and enter the ring cities. Beyond the canals to the north lies the open sea.';
+
+  @override
+  String get channel_themeDeepBlue => 'Blue Works';
+
+  @override
+  String get channel_descDeepBlue =>
+      'Two centuries after the last people left, the floodgates still spill water. Empty trains run on time above the flooded streets.';
+
+  @override
+  String get channel_themeGlassAge => 'Glass Age';
+
+  @override
+  String get channel_descGlassAge =>
+      'From the living room, watch turbines turn on the plain. From the bedroom, a wall of glass curves into the horizon.';
+
+  @override
   String get channel_viewVanishedSea =>
       'The Vanished Sea (switch to First Class)';
 
   @override
   String get channel_viewFirstClass =>
       'First Class (switch to The Vanished Sea)';
+
+  @override
+  String get channel_viewLivingRoom => 'Living Room (switch to Bedroom)';
+
+  @override
+  String get channel_viewBedroom => 'Bedroom (switch to Living Room)';
 
   @override
   String get channel_themeEighthAfternoon => 'The Eighth Afternoon';

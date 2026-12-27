@@ -18942,10 +18942,40 @@ class AppLocalizationsZh extends AppLocalizations {
       '奥蕾莉亚号搁浅在沙丘间，红色航标依旧随浪起伏。走进一等舱，黄沙已经漫到琴键边。';
 
   @override
+  String get channel_themeRingSea => '环海';
+
+  @override
+  String get channel_descRingSea => '潮水绕过礁石，海鸟掠过浅滩。循着海面望去，远方的大陆一直弯到头顶。';
+
+  @override
+  String get channel_themeNorthCoast => '北海环城';
+
+  @override
+  String get channel_descNorthCoast => '列车穿过混凝土平原，驶入环城。越过层层水道，北面就是大海。';
+
+  @override
+  String get channel_themeDeepBlue => '深蓝工业区';
+
+  @override
+  String get channel_descDeepBlue => '人类离开了两百年。水闸依旧泄洪，空列车准时驶过淹没的街道。';
+
+  @override
+  String get channel_themeGlassAge => '玻璃纪元';
+
+  @override
+  String get channel_descGlassAge => '客厅窗外，风机在平原上缓缓转动。卧室望出去，玻璃巨幕弯入地平线。';
+
+  @override
   String get channel_viewVanishedSea => '消失的海（切换到一等舱）';
 
   @override
   String get channel_viewFirstClass => '一等舱（切换到消失的海）';
+
+  @override
+  String get channel_viewLivingRoom => '客厅（切换到卧室）';
+
+  @override
+  String get channel_viewBedroom => '卧室（切换到客厅）';
 
   @override
   String get channel_themeEighthAfternoon => '星期八的午后';
@@ -46197,10 +46227,40 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
       '奧蕾莉亞號擱淺在沙丘間，紅色航標依舊隨浪起伏。走進一等艙，黃沙已經漫到琴鍵邊。';
 
   @override
+  String get channel_themeRingSea => '環海';
+
+  @override
+  String get channel_descRingSea => '潮水繞過礁石，海鳥掠過淺灘。循著海面望去，遠方的大陸一直彎到頭頂。';
+
+  @override
+  String get channel_themeNorthCoast => '北海環城';
+
+  @override
+  String get channel_descNorthCoast => '列車穿過混凝土平原，駛入環城。越過層層水道，北面就是大海。';
+
+  @override
+  String get channel_themeDeepBlue => '深藍工業區';
+
+  @override
+  String get channel_descDeepBlue => '人類離開了兩百年。水閘依舊洩洪，空列車準時駛過淹沒的街道。';
+
+  @override
+  String get channel_themeGlassAge => '玻璃紀元';
+
+  @override
+  String get channel_descGlassAge => '客廳窗外，風機在平原上緩緩轉動。臥室望出去，玻璃巨幕彎入地平線。';
+
+  @override
   String get channel_viewVanishedSea => '消失的海（切換到一等艙）';
 
   @override
   String get channel_viewFirstClass => '一等艙（切換到消失的海）';
+
+  @override
+  String get channel_viewLivingRoom => '客廳（切換到臥室）';
+
+  @override
+  String get channel_viewBedroom => '臥室（切換到客廳）';
 
   @override
   String get channel_themeEighthAfternoon => '星期八的午後';

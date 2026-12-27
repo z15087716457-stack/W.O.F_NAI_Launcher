@@ -19132,10 +19132,44 @@ class AppLocalizationsJa extends AppLocalizations {
       '砂丘に座礁したアウレリア号のそばで、赤いブイが今も波に揺れる。一等船室では砂がピアノの鍵盤まで迫っている。';
 
   @override
+  String get channel_themeRingSea => '環海';
+
+  @override
+  String get channel_descRingSea =>
+      '岩を洗う波の上を海鳥が滑るように飛ぶ。水平線の向こうでは、大陸が弧を描いて頭上まで続いている。';
+
+  @override
+  String get channel_themeNorthCoast => '北海環状市';
+
+  @override
+  String get channel_descNorthCoast =>
+      '列車がコンクリートの平原を渡り、環状都市に滑り込む。幾重もの水路の北に海が広がる。';
+
+  @override
+  String get channel_themeDeepBlue => '深藍の工業区';
+
+  @override
+  String get channel_descDeepBlue =>
+      '人が去って二百年。水門は今も水を吐き、誰も乗っていない列車が水没した街路の上を定刻どおりに走る。';
+
+  @override
+  String get channel_themeGlassAge => 'ガラスの時代';
+
+  @override
+  String get channel_descGlassAge =>
+      'リビングの窓の向こうでは、平原の風車がゆっくり回る。寝室からは、地平線へと弧を描く巨大なガラスの壁が見える。';
+
+  @override
   String get channel_viewVanishedSea => '消えた海（一等船室に切り替え）';
 
   @override
   String get channel_viewFirstClass => '一等船室（消えた海に切り替え）';
+
+  @override
+  String get channel_viewLivingRoom => 'リビング（寝室に切り替え）';
+
+  @override
+  String get channel_viewBedroom => '寝室（リビングに切り替え）';
 
   @override
   String get channel_themeEighthAfternoon => '八日目の午後';

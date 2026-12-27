@@ -18,7 +18,10 @@ import 'channel_searail.dart';
 
 part 'channel_after_the_ebb.dart';
 part 'channel_eighth_afternoon.dart';
+part 'channel_glass_age.dart';
 part 'channel_lantern.dart';
+part 'channel_north_coast.dart';
+part 'channel_ring_sea.dart';
 part 'channel_sleeping_harbor.dart';
 part 'channel_tide_bells.dart';
 
@@ -41,6 +44,9 @@ enum ChannelUniformLayout {
 
   /// uRes(0..1), uTime(2), uFlow(3), uMouse(4..5), uScroll(6), uW0(7..10), uW1(11..14), uW2(15..18), uEnergy(19)
   multiWave,
+
+  /// uRes(0..1), uTime(2), uLens(3..6). Single fixed camera.
+  fixedLens,
 
   /// uRes(0..1), uTime(2), uLens(3..6), uAlternate(7)
   dualView,
@@ -195,6 +201,54 @@ class ChannelShaderWorldSpec {
       pulseSpeed: 0.0,
       heroTime: 0.0,
       followsCanvasScroll: false,
+    ),
+    ChannelTheme.glassAge: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/glass_age.frag',
+      atlas: 'assets/channel_worlds/glass_age.webp',
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualView,
+      crtAmt: 0,
+      bloomGain: 0.24,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
+    ),
+    ChannelTheme.deepBlue: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/deep_blue.frag',
+      atlas: 'assets/channel_worlds/deep_blue.webp',
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.fixedLens,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
+    ),
+    ChannelTheme.northCoast: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/north_coast.frag',
+      atlas: 'assets/channel_worlds/north_coast.webp',
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.fixedLens,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
+    ),
+    ChannelTheme.ringSea: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/ring_sea.frag',
+      atlas: 'assets/channel_worlds/ring_sea.webp',
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.fixedLens,
+      crtAmt: 0,
+      bloomGain: 0.36,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
     ),
     ChannelTheme.afterTheEbb: ChannelShaderWorldSpec(
       asset: 'shaders/channel/after_the_ebb.frag',
@@ -867,10 +921,10 @@ class ChannelShaderEngine extends ChangeNotifier {
           ChannelHangingCity.paintRain,
         ),
         ChannelTheme.brutalistDam => (ChannelDam.lens, ChannelDam.paintTraffic),
-        ChannelTheme.afterTheEbb => (
-          _AfterTheEbb.lens,
-          _AfterTheEbb.paint,
-        ),
+        ChannelTheme.ringSea => (_RingSea.lens, _RingSea.paint),
+        ChannelTheme.northCoast => (_NorthCoast.lens, _NorthCoast.paint),
+        ChannelTheme.glassAge => (_GlassAge.lens, _GlassAge.paint),
+        ChannelTheme.afterTheEbb => (_AfterTheEbb.lens, _AfterTheEbb.paint),
         ChannelTheme.eighthAfternoon => (
           _EighthAfternoon.lens,
           _EighthAfternoon.paint,
@@ -1086,7 +1140,8 @@ class ChannelShaderEngine extends ChangeNotifier {
           ..setFloat(17, w2.age)
           ..setFloat(18, w2.env())
           ..setFloat(19, st.energy);
-      case ChannelUniformLayout.tideBells ||
+      case ChannelUniformLayout.fixedLens ||
+          ChannelUniformLayout.tideBells ||
           ChannelUniformLayout.dualView ||
           ChannelUniformLayout.dualViewParallax ||
           ChannelUniformLayout.dualViewSurge ||
@@ -1101,6 +1156,7 @@ class ChannelShaderEngine extends ChangeNotifier {
           ..setFloat(4, crop.center.dy)
           ..setFloat(5, crop.width)
           ..setFloat(6, crop.height);
+        if (spec.layout == ChannelUniformLayout.fixedLens) break;
         if (spec.layout == ChannelUniformLayout.lensParallax) {
           s
             ..setFloat(7, st.mouseX)

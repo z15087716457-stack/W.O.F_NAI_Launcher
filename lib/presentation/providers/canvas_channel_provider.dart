@@ -105,13 +105,21 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
                   t == ChannelTheme.sleepingHarbor ||
                   t == ChannelTheme.eighthAfternoon ||
                   t == ChannelTheme.afterTheEbb ||
+                  t == ChannelTheme.ringSea ||
+                  t == ChannelTheme.northCoast ||
+                  t == ChannelTheme.deepBlue ||
+                  t == ChannelTheme.glassAge ||
                   parsedPool.contains(t),
             )) {
           parsedPool.addAll(ChannelSettings.allThemes);
-        } else if (ver < 11 &&
+        } else if (ver < _version &&
             ChannelSettings.allThemes.every(
               (t) =>
-                  t == ChannelTheme.afterTheEbb ||
+                  (ver < 15 && t == ChannelTheme.glassAge) ||
+                  (ver < 14 && t == ChannelTheme.deepBlue) ||
+                  (ver < 13 && t == ChannelTheme.northCoast) ||
+                  (ver < 12 && t == ChannelTheme.ringSea) ||
+                  (ver < 11 && t == ChannelTheme.afterTheEbb) ||
                   (ver < 10 && t == ChannelTheme.eighthAfternoon) ||
                   (ver < 9 && t == ChannelTheme.sleepingHarbor) ||
                   (ver < 8 && t == ChannelTheme.tideBells) ||
@@ -253,7 +261,7 @@ const _retiredThemes = {
 };
 
 const _randomDefaultVersion = 5;
-const _version = 11;
+const _version = 15;
 
 ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'level0' => ChannelTheme.level0,
@@ -268,6 +276,10 @@ ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'tidalAtrium' || 'tidal_atrium' => ChannelTheme.tidalAtrium,
   'hangingCity' || 'hanging_city' => ChannelTheme.hangingCity,
   'districtZero' || 'district_zero' => ChannelTheme.districtZero,
+  'glassAge' || 'glass_age' => ChannelTheme.glassAge,
+  'deepBlue' || 'deep_blue' => ChannelTheme.deepBlue,
+  'northCoast' || 'north_coast' => ChannelTheme.northCoast,
+  'ringSea' || 'ring_sea' => ChannelTheme.ringSea,
   'afterTheEbb' || 'after_the_ebb' => ChannelTheme.afterTheEbb,
   'eighthAfternoon' || 'eighth_afternoon' => ChannelTheme.eighthAfternoon,
   'sleepingHarbor' || 'sleeping_harbor' => ChannelTheme.sleepingHarbor,

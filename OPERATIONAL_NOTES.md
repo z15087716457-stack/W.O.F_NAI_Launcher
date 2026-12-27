@@ -177,7 +177,7 @@
 生图页画布与历史卡片双击打开既有详情，单击继续按原聚焦 / 点击偏好执行；Ctrl 多选与显式多选不因快速点击弹详情。两处图片菜单在「详情」下一行提供主题错误色垃圾桶与「删除」，复用确认后只移除点击图的 current / history / display 记录及 pin 成员，不删除已保存到图库的文件或 pin 字节副本。重复 pin 移除串行且不反向重新固定，失败保留该成员；批次封面 / 数量更新，子图焦点按稳定图片 ID 对齐删后的索引，空画布清理工具条焦点。历史底栏整批删除原有语义保留。
 
 - 生成页浮动工具条跟随页面明暗主题。早期实现见 [F44 核验](docs/float-glass-theme-fix-2026-10-16.md)。
-- [通道背景](lib/presentation/ui/channel/channel_layer.dart)共用全窗口舞台。[通道设置](lib/presentation/ui/channel/channel_settings.dart)支持高清、微动和侧栏通透度。[主题与默认值](lib/presentation/ui/channel/channel_contract.dart)包含 15 个实时场景、5 个字符背景和 9 个双视角场景，默认开启高清，侧栏通透度初值为 45%。旧的固定侧栏透明度只用于历史对照。
+- [通道背景](lib/presentation/ui/channel/channel_layer.dart)共用全窗口舞台。[通道设置](lib/presentation/ui/channel/channel_settings.dart)支持高清、微动和侧栏通透度。[主题与默认值](lib/presentation/ui/channel/channel_contract.dart)包含 20 个实时场景和 5 个字符背景，其中 11 个实时场景支持双视角，默认开启高清，侧栏通透度初值为 45%。旧的固定侧栏透明度只用于历史对照。
 生图页中央预览区是对标 NAI5 官网的自由画布。[逆向参考](../../../04_工具/开发计划/素材/nai5-生图页前端逆向.md)含第八、九节勘误。
 
 **文件分工**（`lib/presentation/screens/generation/widgets/canvas/`）：

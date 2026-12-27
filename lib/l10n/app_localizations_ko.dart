@@ -19181,10 +19181,44 @@ class AppLocalizationsKo extends AppLocalizations {
       '모래 언덕에 좌초된 아우렐리아호 곁에서 붉은 부표가 여전히 파도를 탄다. 일등실에는 모래가 피아노 건반까지 차올랐다.';
 
   @override
+  String get channel_themeRingSea => '고리 바다';
+
+  @override
+  String get channel_descRingSea =>
+      '파도가 바위를 감싸고 바닷새가 얕은 물 위를 스친다. 수평선 너머 대륙이 머리 위까지 휘어 오른다.';
+
+  @override
+  String get channel_themeNorthCoast => '북해의 고리 도시';
+
+  @override
+  String get channel_descNorthCoast =>
+      '열차가 콘크리트 평원을 가로질러 고리 모양의 도시에 들어선다. 겹겹이 이어진 수로 너머 북쪽에는 바다가 펼쳐진다.';
+
+  @override
+  String get channel_themeDeepBlue => '쪽빛 공단';
+
+  @override
+  String get channel_descDeepBlue =>
+      '사람들이 떠난 지 이백 년. 수문은 여전히 물을 쏟아 내고 빈 열차는 물에 잠긴 거리 위를 제시간에 달린다.';
+
+  @override
+  String get channel_themeGlassAge => '유리의 시대';
+
+  @override
+  String get channel_descGlassAge =>
+      '거실 창 너머 평원에서 풍력 터빈이 천천히 돈다. 침실에서는 지평선으로 휘어지는 거대한 유리 장벽이 보인다.';
+
+  @override
   String get channel_viewVanishedSea => '사라진 바다 (일등실로 전환)';
 
   @override
   String get channel_viewFirstClass => '일등실 (사라진 바다로 전환)';
+
+  @override
+  String get channel_viewLivingRoom => '거실 (침실로 전환)';
+
+  @override
+  String get channel_viewBedroom => '침실 (거실로 전환)';
 
   @override
   String get channel_themeEighthAfternoon => '여덟 번째 오후';

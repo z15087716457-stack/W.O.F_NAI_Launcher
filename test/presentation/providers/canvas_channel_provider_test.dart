@@ -102,7 +102,7 @@ void main() {
       final saved =
           jsonDecode(box.get(StorageKeys.canvasChannelPreferences) as String)
               as Map;
-      expect(saved['version'], 11);
+      expect(saved['version'], 15);
       expect(saved['sideTransparency'], 0.25);
       expect(saved['altView'], isTrue);
       expect(saved['highDefinition'], isFalse);
@@ -235,7 +235,11 @@ void main() {
             t != ChannelTheme.tideBells &&
             t != ChannelTheme.sleepingHarbor &&
             t != ChannelTheme.eighthAfternoon &&
-            t != ChannelTheme.afterTheEbb,
+            t != ChannelTheme.afterTheEbb &&
+            t != ChannelTheme.ringSea &&
+            t != ChannelTheme.northCoast &&
+            t != ChannelTheme.deepBlue &&
+            t != ChannelTheme.glassAge,
       );
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -270,7 +274,11 @@ void main() {
       ..remove(ChannelTheme.tideBells)
       ..remove(ChannelTheme.sleepingHarbor)
       ..remove(ChannelTheme.eighthAfternoon)
-      ..remove(ChannelTheme.afterTheEbb);
+      ..remove(ChannelTheme.afterTheEbb)
+      ..remove(ChannelTheme.ringSea)
+      ..remove(ChannelTheme.northCoast)
+      ..remove(ChannelTheme.deepBlue)
+      ..remove(ChannelTheme.glassAge);
     storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
       'version': 5,
       'mode': 'fixed',
@@ -298,10 +306,159 @@ void main() {
   });
 
   test(
-    'v10 select-all gains After the Ebb, v11 saves the view and exclusions',
+    'v14 select-all gains Glass Age, custom pools and bedroom selection persist',
+    () async {
+      final previous = {...ChannelSettings.allThemes}
+        ..remove(ChannelTheme.glassAge);
+      expect(previous.length, 24);
+      for (final all in [true, false]) {
+        final storage = MemoryDraftSettings();
+        final pool = {...previous};
+        if (!all) pool.remove(ChannelTheme.northCoast);
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 14,
+          'mode': 'fixed',
+          'fixed': 'deep_blue',
+          'pool': pool.map((t) => t.name).toList(),
+        });
+        final first = _container(storage, 100);
+        addTearDown(first.dispose);
+        final state = first.read(canvasChannelNotifierProvider);
+        expect(state.fixed, ChannelTheme.deepBlue);
+        expect(state.pool, all ? ChannelSettings.allThemes : pool);
+        await first
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(
+              state.copyWith(
+                fixed: ChannelTheme.glassAge,
+                altView: true,
+                pool: pool,
+              ),
+            );
+        final second = _container(storage, 101);
+        addTearDown(second.dispose);
+        final saved = second.read(canvasChannelNotifierProvider);
+        expect(saved.fixed, ChannelTheme.glassAge);
+        expect(saved.altView, isTrue);
+        expect(saved.pool, pool);
+      }
+    },
+  );
+
+  test(
+    'v13 select-all gains Deep Blue, custom pools and v14 exclusions persist',
+    () async {
+      final previous = {...ChannelSettings.allThemes}
+        ..remove(ChannelTheme.deepBlue)
+        ..remove(ChannelTheme.glassAge);
+      expect(previous.length, 23);
+      for (final all in [true, false]) {
+        final storage = MemoryDraftSettings();
+        final pool = {...previous};
+        if (!all) pool.remove(ChannelTheme.northCoast);
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 13,
+          'mode': 'fixed',
+          'fixed': 'north_coast',
+          'pool': pool.map((t) => t.name).toList(),
+        });
+        final first = _container(storage, 98);
+        addTearDown(first.dispose);
+        final state = first.read(canvasChannelNotifierProvider);
+        expect(state.fixed, ChannelTheme.northCoast);
+        expect(state.pool, all ? ChannelSettings.allThemes : pool);
+        await first
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(state.copyWith(fixed: ChannelTheme.deepBlue, pool: pool));
+        final second = _container(storage, 99);
+        addTearDown(second.dispose);
+        final saved = second.read(canvasChannelNotifierProvider);
+        expect(saved.fixed, ChannelTheme.deepBlue);
+        expect(saved.pool, pool);
+      }
+    },
+  );
+
+  test(
+    'v12 select-all adds North Coast without restoring deselected themes',
+    () async {
+      final previous = {...ChannelSettings.allThemes}
+        ..remove(ChannelTheme.northCoast)
+        ..remove(ChannelTheme.deepBlue)
+        ..remove(ChannelTheme.glassAge);
+      expect(previous.length, 22);
+      for (final all in [true, false]) {
+        final storage = MemoryDraftSettings();
+        final pool = {...previous};
+        if (!all) pool.remove(ChannelTheme.ringSea);
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 12,
+          'mode': 'fixed',
+          'fixed': 'ring_sea',
+          'pool': pool.map((t) => t.name).toList(),
+        });
+        final first = _container(storage, 93);
+        addTearDown(first.dispose);
+        final state = first.read(canvasChannelNotifierProvider);
+        expect(state.fixed, ChannelTheme.ringSea);
+        expect(state.pool, all ? ChannelSettings.allThemes : pool);
+        await first
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(state.copyWith(fixed: ChannelTheme.northCoast, pool: pool));
+        final second = _container(storage, 94);
+        addTearDown(second.dispose);
+        final saved = second.read(canvasChannelNotifierProvider);
+        expect(saved.fixed, ChannelTheme.northCoast);
+        expect(saved.pool, pool);
+      }
+    },
+  );
+
+  test(
+    'v11 select-all gains Ring Sea but custom pools and current exclusions persist',
+    () async {
+      final previous = {...ChannelSettings.allThemes}
+        ..remove(ChannelTheme.ringSea)
+        ..remove(ChannelTheme.northCoast)
+        ..remove(ChannelTheme.deepBlue)
+        ..remove(ChannelTheme.glassAge);
+      expect(previous.length, 21);
+      for (final all in [true, false]) {
+        final storage = MemoryDraftSettings();
+        final pool = {...previous};
+        if (!all) pool.remove(ChannelTheme.afterTheEbb);
+        storage.values[StorageKeys.canvasChannelPreferences] = jsonEncode({
+          'version': 11,
+          'mode': 'fixed',
+          'fixed': 'searail',
+          'pool': pool.map((t) => t.name).toList(),
+        });
+        final first = _container(storage, 91);
+        addTearDown(first.dispose);
+        final state = first.read(canvasChannelNotifierProvider);
+        expect(state.fixed, ChannelTheme.searail);
+        expect(state.pool, all ? ChannelSettings.allThemes : pool);
+        await first
+            .read(canvasChannelNotifierProvider.notifier)
+            .set(state.copyWith(fixed: ChannelTheme.ringSea, pool: pool));
+        final second = _container(storage, 92);
+        addTearDown(second.dispose);
+        final saved = second.read(canvasChannelNotifierProvider);
+        expect(saved.fixed, ChannelTheme.ringSea);
+        expect(saved.pool, pool);
+      }
+    },
+  );
+
+  test(
+    'v10 select-all gains After the Ebb, the current version saves the view and exclusions',
     () async {
       final old = {...ChannelSettings.allThemes}
-        ..remove(ChannelTheme.afterTheEbb);
+        ..remove(ChannelTheme.afterTheEbb)
+        ..remove(ChannelTheme.ringSea)
+        ..remove(ChannelTheme.northCoast)
+        ..remove(ChannelTheme.deepBlue)
+        ..remove(ChannelTheme.glassAge);
       expect(old.length, 20);
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -342,7 +499,11 @@ void main() {
     () async {
       final old = {...ChannelSettings.allThemes}
         ..remove(ChannelTheme.eighthAfternoon)
-        ..remove(ChannelTheme.afterTheEbb);
+        ..remove(ChannelTheme.afterTheEbb)
+        ..remove(ChannelTheme.ringSea)
+        ..remove(ChannelTheme.northCoast)
+        ..remove(ChannelTheme.deepBlue)
+        ..remove(ChannelTheme.glassAge);
       expect(old.length, 19);
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -384,7 +545,11 @@ void main() {
       final old = {...ChannelSettings.allThemes}
         ..remove(ChannelTheme.sleepingHarbor)
         ..remove(ChannelTheme.eighthAfternoon)
-        ..remove(ChannelTheme.afterTheEbb);
+        ..remove(ChannelTheme.afterTheEbb)
+        ..remove(ChannelTheme.ringSea)
+        ..remove(ChannelTheme.northCoast)
+        ..remove(ChannelTheme.deepBlue)
+        ..remove(ChannelTheme.glassAge);
       expect(old.length, 18);
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -427,7 +592,11 @@ void main() {
         ..remove(ChannelTheme.tideBells)
         ..remove(ChannelTheme.sleepingHarbor)
         ..remove(ChannelTheme.eighthAfternoon)
-        ..remove(ChannelTheme.afterTheEbb);
+        ..remove(ChannelTheme.afterTheEbb)
+        ..remove(ChannelTheme.ringSea)
+        ..remove(ChannelTheme.northCoast)
+        ..remove(ChannelTheme.deepBlue)
+        ..remove(ChannelTheme.glassAge);
       expect(v7.length, 17);
       for (final all in [true, false]) {
         final storage = MemoryDraftSettings();
@@ -475,7 +644,11 @@ void main() {
         ..remove(ChannelTheme.tideBells)
         ..remove(ChannelTheme.sleepingHarbor)
         ..remove(ChannelTheme.eighthAfternoon)
-        ..remove(ChannelTheme.afterTheEbb);
+        ..remove(ChannelTheme.afterTheEbb)
+        ..remove(ChannelTheme.ringSea)
+        ..remove(ChannelTheme.northCoast)
+        ..remove(ChannelTheme.deepBlue)
+        ..remove(ChannelTheme.glassAge);
       for (final all in [true, false]) {
         final choice = {...previous};
         if (!all) choice.remove(ChannelTheme.districtZero);

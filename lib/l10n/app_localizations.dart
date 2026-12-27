@@ -35202,6 +35202,54 @@ abstract class AppLocalizations {
   /// **'The Aurelia lies stranded among the dunes. Red buoys still ride the waves. In the first-class salon, sand has reached the piano keys.'**
   String get channel_descAfterTheEbb;
 
+  /// No description provided for @channel_themeRingSea.
+  ///
+  /// In en, this message translates to:
+  /// **'Ring Sea'**
+  String get channel_themeRingSea;
+
+  /// No description provided for @channel_descRingSea.
+  ///
+  /// In en, this message translates to:
+  /// **'Waves curl around the rocks as seabirds glide over the shallows. Beyond the horizon, a continent curves overhead.'**
+  String get channel_descRingSea;
+
+  /// No description provided for @channel_themeNorthCoast.
+  ///
+  /// In en, this message translates to:
+  /// **'North Ring'**
+  String get channel_themeNorthCoast;
+
+  /// No description provided for @channel_descNorthCoast.
+  ///
+  /// In en, this message translates to:
+  /// **'Trains cross the concrete plain and enter the ring cities. Beyond the canals to the north lies the open sea.'**
+  String get channel_descNorthCoast;
+
+  /// No description provided for @channel_themeDeepBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue Works'**
+  String get channel_themeDeepBlue;
+
+  /// No description provided for @channel_descDeepBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Two centuries after the last people left, the floodgates still spill water. Empty trains run on time above the flooded streets.'**
+  String get channel_descDeepBlue;
+
+  /// No description provided for @channel_themeGlassAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass Age'**
+  String get channel_themeGlassAge;
+
+  /// No description provided for @channel_descGlassAge.
+  ///
+  /// In en, this message translates to:
+  /// **'From the living room, watch turbines turn on the plain. From the bedroom, a wall of glass curves into the horizon.'**
+  String get channel_descGlassAge;
+
   /// No description provided for @channel_viewVanishedSea.
   ///
   /// In en, this message translates to:
@@ -35213,6 +35261,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'First Class (switch to The Vanished Sea)'**
   String get channel_viewFirstClass;
+
+  /// No description provided for @channel_viewLivingRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Living Room (switch to Bedroom)'**
+  String get channel_viewLivingRoom;
+
+  /// No description provided for @channel_viewBedroom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bedroom (switch to Living Room)'**
+  String get channel_viewBedroom;
 
   /// No description provided for @channel_themeEighthAfternoon.
   ///
