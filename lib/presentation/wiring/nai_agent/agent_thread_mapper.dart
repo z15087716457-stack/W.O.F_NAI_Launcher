@@ -343,6 +343,8 @@ class AgentThreadMapper {
   AgentThreadMapper(this.resources);
   final AgentResources resources;
   final undone = <String>{};
+  // A single in-memory inverse, valid only for the exact post-write epoch.
+  AgentDiffRestore? promptInverse;
 
   int _turnVersion = 0;
   Set<String> _trackedUndone = const {};
@@ -1052,7 +1054,7 @@ class AgentThreadMapper {
       final result = <AgentBlock>[];
       final adjacent = <AgentStep>[];
       for (final block in output.nonNulls) {
-        if (block is AgentStepsBlock) {
+        if (block is AgentStepsBlock && block.codeMode == null) {
           adjacent.addAll(block.steps);
         } else {
           if (adjacent.isNotEmpty) {
@@ -1064,6 +1066,23 @@ class AgentThreadMapper {
       }
       if (adjacent.isNotEmpty) result.add(AgentStepsBlock(adjacent));
       return result;
+    }
+
+    String? editedFile(
+      String tool,
+      Map<String, dynamic> args,
+      AgentStepStatus status,
+    ) {
+      if (status != AgentStepStatus.done ||
+          !const {'write', 'edit', 'write_file', 'edit_file'}.contains(tool)) {
+        return null;
+      }
+      final path = args['path'] ?? args['file_path'] ?? args['filePath'];
+      if (path is! String || path.trim().isEmpty) return null;
+      final absolute = p.normalize(
+        p.absolute(runtime.workspace.directory.path, path),
+      );
+      return p.style == p.Style.windows ? absolute.toLowerCase() : absolute;
     }
 
     void file(String path, {int? bytes}) {
@@ -1254,14 +1273,24 @@ class AgentThreadMapper {
               );
               continue;
             }
-            final nested = agentMaps(
-              agentMap(
-                    value['nestedCalls'] ??
-                        details['nestedCalls'] ??
-                        event['nestedCalls'],
-                  )['calls'] ??
-                  details['calls'],
+            final isCodemode =
+                tool == 'codemode' ||
+                tool == 'code_mode' ||
+                tool.endsWith('__codemode');
+            if (isCodemode) flushSteps();
+            final nestedRecord = agentMap(
+              value['nestedCalls'] ??
+                  details['nestedCalls'] ??
+                  event['nestedCalls'],
             );
+            // Pi publishes cumulative calls on the parent. Its provisional ids
+            // (parent/?) are not unique, so preserve row order and never append
+            // the separate child events as additional rows.
+            final nested = agentMaps(nestedRecord['calls'] ?? details['calls']);
+            if (isCodemode && nestedRecord['calls'] != null) {
+              _restoreCodeCancellations(nested, agentMaps(details['calls']));
+            }
+
             for (final call in nested) {
               trackTool(call['id']);
             }
@@ -1323,37 +1352,6 @@ class AgentThreadMapper {
                 details['studio_results'],
               ).where((projection) => projection['tool_call_id'] is! String),
             ];
-            for (final projection in [
-              if (tool == 'prompt_set' && args['action'] != 'read') details,
-              ...projections.where(
-                (p) =>
-                    agentToolName(p['tool'] as String? ?? '') == 'prompt_set',
-              ),
-            ]) {
-              if (!done ||
-                  (tool == 'prompt_set' && failed) ||
-                  agentMap(projection['arguments'])['action'] == 'read' ||
-                  projection['items'] is List ||
-                  projection['ok'] == false ||
-                  projection['set_id'] is! String ||
-                  projection['count'] is! int) {
-                continue;
-              }
-              flushSteps();
-              hasPromptSet = true;
-              final setId = projection['set_id'] as String;
-              final revision = agentInt(projection['revision']) ?? 1;
-
-              blocks.add(
-                AgentPromptSetBlock(
-                  setId: setId,
-                  revision: revision,
-                  changedItems: (projection['changed_items'] as List? ?? [])
-                      .whereType<int>()
-                      .toList(),
-                ),
-              );
-            }
             final resultImages = [
               for (final (index, imagePart) in agentMaps(
                 value['content'],
@@ -1367,10 +1365,6 @@ class AgentThreadMapper {
                       case final image?)
                     image,
             ];
-            final isCodemode =
-                tool == 'codemode' ||
-                tool == 'code_mode' ||
-                tool.endsWith('__codemode');
             // CodeMode 脚本里看的图只出现在脚本结果里：按顺序挂到成功的 image_read 子步骤上，
             // 最后一个 image_read 收下剩余的图；没有 image_read 就不挂（和以前一样）。
             final readers = [
@@ -1399,6 +1393,7 @@ class AgentThreadMapper {
                   tool: tool,
                   status: status,
                   failureCode: failed ? _failureCode(details) : null,
+                  editedFileKey: editedFile(tool, args, status),
                   subject: agentLookupSubject(tool, args) ?? _subject(args),
                   lookup: agentLookup(
                     tool,
@@ -1432,7 +1427,7 @@ class AgentThreadMapper {
               final nestedStatus = switch (call['status']) {
                 'ok' when childFailed => AgentStepStatus.failed,
                 'ok' => AgentStepStatus.done,
-                'error' => AgentStepStatus.failed,
+                'error' || 'cancelled' => AgentStepStatus.failed,
                 _ => done ? AgentStepStatus.failed : status,
               };
               if (nestedStatus == AgentStepStatus.running ||
@@ -1451,7 +1446,8 @@ class AgentThreadMapper {
               final rawNestedResult =
                   call['result'] ??
                   call['error'] ??
-                  (cDetails.isNotEmpty && agentLookupTools.contains(name)
+                  (cDetails.isNotEmpty &&
+                          (isCodemode || agentLookupTools.contains(name))
                       ? cDetails
                       : null);
               steps.add(
@@ -1460,9 +1456,12 @@ class AgentThreadMapper {
                   at: at,
                   tool: name,
                   status: nestedStatus,
-                  failureCode: nestedStatus == AgentStepStatus.failed
+                  failureCode: call['status'] == 'cancelled'
+                      ? 'cancelled'
+                      : nestedStatus == AgentStepStatus.failed
                       ? _failureCode(cDetails)
                       : null,
+                  editedFileKey: editedFile(name, cArgs, nestedStatus),
                   subject: agentLookupSubject(name, cArgs) ?? _subject(cArgs),
                   lookup: agentLookup(
                     name,
@@ -1484,6 +1483,92 @@ class AgentThreadMapper {
                   tags: nestedStatus == AgentStepStatus.done
                       ? agentTagHits(name, cDetails)
                       : const [],
+                ),
+              );
+            }
+            if (isCodemode) {
+              final preview = agentMap(
+                event['codePreview'] ?? part['codePreview'],
+              );
+              final source = args['code'] ?? agentMap(event['args'])['code'];
+              final aborted =
+                  !done && (!responding || message['stopReason'] == 'aborted');
+              final failedChild = steps.any(
+                (step) =>
+                    step.status == AgentStepStatus.failed &&
+                    step.failureCode != 'cancelled',
+              );
+              // Pi also cancels outstanding calls on timeout / script error.
+              // The parent failure kind is only present in its error trailer.
+              final errorText = failed ? agentMessageText(value).trim() : '';
+              const trailer = 'Script error:\n';
+              final cause = errorText.lastIndexOf(trailer);
+              final stopped = cause >= 0
+                  ? errorText.startsWith(
+                      'Script aborted:',
+                      cause + trailer.length,
+                    )
+                  : !failedChild &&
+                        nested.any((e) => e['status'] == 'cancelled');
+              final cancelled =
+                  aborted || stopped || _failureCode(details) == 'cancelled';
+              final error = failed || cancelled || (done && failedChild);
+              // Distinct names while writing; a validated sequence only once parsed.
+              final plan = preview['writing'] == true
+                  ? preview['tools']
+                  : preview['planned'];
+              final code = AgentCodeMode(
+                id: id,
+                source: source is String ? source : '',
+                status: error ? AgentStepStatus.failed : status,
+                errorText: cancelled ? '' : errorText,
+                writing:
+                    !error &&
+                    !done &&
+                    event.isEmpty &&
+                    streaming &&
+                    preview['writing'] != false,
+                identified: agentInt(preview['identified']) ?? 0,
+                planned: !done && plan is List
+                    ? plan.whereType<String>().map(agentToolName).toList()
+                    : const [],
+                duration: agentDuration(
+                  value['durationMs'] ?? event['durationMs'],
+                ),
+                incomplete: nestedRecord['complete'] == false,
+                cancelled: cancelled,
+              );
+              blocks.add(AgentStepsBlock(steps, codeMode: code));
+              steps = [];
+            }
+            for (final projection in [
+              if (tool == 'prompt_set' && args['action'] != 'read') details,
+              ...projections.where(
+                (p) =>
+                    agentToolName(p['tool'] as String? ?? '') == 'prompt_set',
+              ),
+            ]) {
+              if (!done ||
+                  (tool == 'prompt_set' && failed) ||
+                  agentMap(projection['arguments'])['action'] == 'read' ||
+                  projection['items'] is List ||
+                  projection['ok'] == false ||
+                  projection['set_id'] is! String ||
+                  projection['count'] is! int) {
+                continue;
+              }
+              flushSteps();
+              hasPromptSet = true;
+              final setId = projection['set_id'] as String;
+              final revision = agentInt(projection['revision']) ?? 1;
+
+              blocks.add(
+                AgentPromptSetBlock(
+                  setId: setId,
+                  revision: revision,
+                  changedItems: (projection['changed_items'] as List? ?? [])
+                      .whereType<int>()
+                      .toList(),
                 ),
               );
             }
@@ -1519,9 +1604,15 @@ class AgentThreadMapper {
                 final restores = <AgentDiffRestore>[];
                 var added = 0, removed = 0;
                 for (final change in _diffs(callId, applied, backup, after)) {
-                  diffs[change.$1.id] = change.$2;
-                  trackUndo(change.$2.id);
-                  restores.add(change.$2);
+                  final inverse = promptInverse;
+                  final reversible =
+                      inverse != null &&
+                      inverse.id == change.$1.id &&
+                      inverse.version == draftVersion;
+                  final restore = reversible ? inverse : change.$2;
+                  diffs[change.$1.id] = restore;
+                  trackUndo(restore.id);
+                  restores.add(restore);
                   for (final seg in change.$1.segments) {
                     final n = seg.text
                         .split(',')
@@ -1538,7 +1629,10 @@ class AgentThreadMapper {
                         label: change.$1.label,
                         characterIndex: change.$1.characterIndex,
                         segments: change.$1.segments,
-                        state: state(change.$2),
+                        state: state(restore),
+                        before: change.$1.before,
+                        after: change.$1.after,
+                        canRedo: reversible && undone.contains(restore.id),
                       ),
                     ),
                   );
@@ -1911,6 +2005,28 @@ List<AgentImage> _turnImages(AgentTurn turn) => [
 ];
 String _short(String value, int length) =>
     value.length <= length ? value : '${value.substring(0, length)}…';
+// Pi 1.12 records a stopped child as "error" in nestedCalls, but keeps the
+// cancellation in the script's details.calls. Only overlay that status, keeping
+// the recorder's real id, full arguments, timing and result for history/undo.
+void _restoreCodeCancellations(
+  List<Map<String, dynamic>> recorded,
+  List<Map<String, dynamic>> script,
+) {
+  for (final (index, row) in script.indexed) {
+    if (row['status'] != 'cancelled') continue;
+    final id = row['id'];
+    // Multiple concurrent calls can share the provisional id "parent/?".
+    final call = id is String && !id.endsWith('/?')
+        ? recorded.where((c) => c['id'] == id).firstOrNull
+        : recorded.elementAtOrNull(index);
+    if (call != null &&
+        call['name'] == row['name'] &&
+        (call['status'] == 'error' || call['status'] == 'unfinished')) {
+      call['status'] = 'cancelled';
+    }
+  }
+}
+
 bool _toolFailed(Map<String, dynamic> details) =>
     details['ok'] == false ||
     const {
@@ -2067,6 +2183,8 @@ Iterable<(AgentPromptDiff, AgentDiffRestore)> _allDiffs(
         label: label,
         characterIndex: displayIndex,
         segments: agentTagDiff(a, b),
+        before: a,
+        after: b,
       ),
       AgentDiffRestore(
         id: id,

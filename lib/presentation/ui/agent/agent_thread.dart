@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'package:nai_launcher/presentation/ui/kit/ui_scale.dart';
 import 'package:nai_launcher/core/utils/primary_activator.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show BoxParentData, RenderFlex, RenderShiftedBox, PipelineOwner;
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -25,7 +29,6 @@ import 'agent_cards.dart';
 import 'agent_contract.dart';
 import 'agent_prompt_set_card.dart';
 import 'agent_position_board.dart';
-import 'agent_tag_window.dart';
 export 'agent_tag_window.dart' show agentDiffWindow;
 import 'agent_glyphs.dart';
 import 'agent_parts.dart';
@@ -34,12 +37,17 @@ import 'agent_stream_reveal.dart';
 import 'agent_thread_navigation.dart';
 
 part 'agent_lookup_card.dart';
+part 'agent_code_mode.dart';
+part 'agent_work_summary.dart';
+part 'agent_process_motion.dart';
+part 'agent_process_groups.dart';
 
-/// 对话页：每轮 = 左侧黑线的用户句 + 一张任务卡；最后是待处理卡片。
+/// 每轮的用户消息靠右，回复与可展开的工具记录靠左。
 /// 内容从上往下排；停在底部时跟随最新内容，往上翻就停止跟随，右下角出现
 /// 向下箭头，点一下回到底部并恢复跟随。
 class AgentThread extends StatefulWidget {
-  const AgentThread({super.key});
+  const AgentThread({super.key, this.bottomInset = 0});
+  final double bottomInset;
 
   /// 离底部多少像素以内算“在底部”。
   static const followSlack = 24.0;
@@ -48,8 +56,40 @@ class AgentThread extends StatefulWidget {
   State<AgentThread> createState() => _AgentThreadState();
 }
 
+/// Correct the offset during viewport layout. A post-frame jump would paint
+/// the new height once at the old offset, then move the message a frame later.
+class _ThreadPhysics extends ScrollPhysics {
+  const _ThreadPhysics(this.follow, {super.parent});
+  final bool Function() follow;
+
+  @override
+  _ThreadPhysics applyTo(ScrollPhysics? ancestor) =>
+      _ThreadPhysics(follow, parent: buildParent(ancestor));
+
+  @override
+  double adjustPositionForNewDimensions({
+    required ScrollMetrics oldPosition,
+    required ScrollMetrics newPosition,
+    required bool isScrolling,
+    required double velocity,
+  }) {
+    if (follow() && !isScrolling && newPosition.maxScrollExtent.isFinite) {
+      return newPosition.maxScrollExtent;
+    }
+    return super.adjustPositionForNewDimensions(
+      oldPosition: oldPosition,
+      newPosition: newPosition,
+      isScrolling: isScrolling,
+      velocity: velocity,
+    );
+  }
+}
+
 class _AgentThreadState extends State<AgentThread> {
   final _scroll = ScrollController();
+  bool _canTrackLayout() =>
+      _follow && !_auto && !_holdingPosition && !_pauseOnGrowth;
+  late final _physics = _ThreadPhysics(_canTrackLayout);
   final _center = GlobalKey();
   String? _centerTurn;
   var _follow = true;
@@ -57,6 +97,8 @@ class _AgentThreadState extends State<AgentThread> {
   var _fresh = false;
   var _auto = false;
   var _jumpQueued = false;
+  var _holdingPosition = false;
+  var _pauseOnGrowth = false;
   var _visibleQueued = false;
   int? _revision;
   String? _chat;
@@ -74,7 +116,13 @@ class _AgentThreadState extends State<AgentThread> {
       if (!mounted || current == null || !current.visible.isObserved) return;
       final viewport = context.findRenderObject() as RenderBox?;
       if (viewport == null || !viewport.hasSize) return;
-      final rect = UiScale.globalRectOf(viewport);
+      final full = UiScale.globalRectOf(viewport);
+      final rect = Rect.fromLTRB(
+        full.left,
+        full.top,
+        full.right,
+        full.bottom - widget.bottomInset * UiScale.factorOf(context),
+      );
       final visible = <String>{};
       for (final e in AgentScope.of(context).data.history) {
         final index = e.blockIndex;
@@ -169,6 +217,7 @@ class _AgentThreadState extends State<AgentThread> {
     if (following == _follow) return;
     final scope = AgentScope.of(context);
     if (following && scope.data.detachedHistory) return;
+    _pauseOnGrowth = false;
     _follow = following;
     if (!following) {
       scope.actions.onHistoryFollowChanged?.call(false);
@@ -195,13 +244,40 @@ class _AgentThreadState extends State<AgentThread> {
     }
   }
 
+  // A manual disclosure changes scroll metrics just like streamed text does.
+  // Let layout finish at the current offset before deciding whether to follow.
+  void _holdForDisclosure({required bool opening}) {
+    if (_holdingPosition || _auto || !_scroll.hasClients) return;
+    // An open detail may fit now and only overflow when the final answer
+    // arrives. Keep it in view without showing a jump button prematurely.
+    _pauseOnGrowth =
+        opening &&
+        _follow &&
+        AgentScope.of(context).data.thread.lastOrNull?.reply?.live == true;
+    _holdingPosition = true;
+    final chat = _chat;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _holdingPosition = false;
+      if (!mounted || _chat != chat || !_scroll.hasClients || _auto) return;
+      _setFollowing(_scroll.position.extentAfter <= .5);
+      _syncAway();
+    });
+  }
+
   void _queueJump() {
-    if (_jumpQueued) return;
+    if (_jumpQueued || _holdingPosition) return;
     _jumpQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _jumpQueued = false;
-      if (!mounted || !_follow || !_scroll.hasClients) return;
+      if (!mounted || !_follow || !_scroll.hasClients || _holdingPosition) {
+        return;
+      }
       final max = _scroll.position.maxScrollExtent;
+      if (_pauseOnGrowth && max - _scroll.offset > .5) {
+        _setFollowing(false);
+        _syncAway();
+        return;
+      }
       if (_scroll.offset != max) {
         _auto = true;
         _scroll.jumpTo(max);
@@ -251,8 +327,9 @@ class _AgentThreadState extends State<AgentThread> {
   bool _onMetrics(ScrollMetricsNotification n) {
     if (n.depth != 0) return false;
     _reportVisible();
-    // 内容变高（新消息、流式文字、卡片展开）：跟随中就贴到底。
-    if (_follow) {
+    // Regular streaming is pinned in layout. Only an initial estimate or
+    // a pending disclosure should still leave room below the viewport.
+    if (_follow && !_auto && n.metrics.extentAfter > .5) {
       _queueJump();
     } else {
       _syncAway();
@@ -261,6 +338,7 @@ class _AgentThreadState extends State<AgentThread> {
   }
 
   Future<void> _jumpToLatest() async {
+    _pauseOnGrowth = false;
     if (_follow || !_scroll.hasClients) return;
     final scope = AgentScope.of(context);
     setState(() {
@@ -308,6 +386,7 @@ class _AgentThreadState extends State<AgentThread> {
       _navigationEpoch++;
       // 换了聊天：从最新处开始看。
       _follow = true;
+      _pauseOnGrowth = false;
       _fresh = false;
       _armed = false;
       _centerTurn = null;
@@ -326,13 +405,7 @@ class _AgentThreadState extends State<AgentThread> {
     if (start == null || !d.thread.any((turn) => turn.id == start)) {
       _centerTurn = d.thread.firstOrNull?.id;
     }
-    if (_revision != null && r != _revision) {
-      if (_follow) {
-        _queueJump();
-      } else {
-        _fresh = true;
-      }
-    }
+    if (_revision != null && r != _revision && !_follow) _fresh = true;
     _revision = r;
   }
 
@@ -405,7 +478,7 @@ class _AgentThreadState extends State<AgentThread> {
       final nav = _navigation;
       return Padding(
         key: ValueKey(turn.id),
-        padding: EdgeInsets.only(top: index == split ? 0 : 14),
+        padding: EdgeInsets.only(top: index == split || index == 0 ? 0 : 32),
         child: nav == null
             ? view
             : KeyedSubtree(
@@ -438,6 +511,7 @@ class _AgentThreadState extends State<AgentThread> {
                     child: CustomScrollView(
                       key: const Key('agent-thread'),
                       controller: _scroll,
+                      physics: _physics,
                       center: _center,
                       slivers: [
                         if (d.hasEarlierHistory)
@@ -456,7 +530,7 @@ class _AgentThreadState extends State<AgentThread> {
                         // coordinate stays fixed when an older page is inserted.
                         if (split > 0)
                           SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                            padding: const EdgeInsets.fromLTRB(17, 0, 17, 10),
                             sliver: SliverList(
                               delegate: SliverChildBuilderDelegate(
                                 (_, i) => turnAt(split - 1 - i),
@@ -472,7 +546,12 @@ class _AgentThreadState extends State<AgentThread> {
                           ),
                         SliverPadding(
                           key: _center,
-                          padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
+                          padding: EdgeInsets.fromLTRB(
+                            17,
+                            22,
+                            17,
+                            12 + widget.bottomInset,
+                          ),
                           sliver: SliverList(
                             delegate: SliverChildBuilderDelegate(
                               (_, i) {
@@ -507,7 +586,7 @@ class _AgentThreadState extends State<AgentThread> {
         ),
         if (_away)
           Positioned(
-            bottom: 12,
+            bottom: 12 + widget.bottomInset,
             left: 0,
             right: 0,
             child: Center(
@@ -544,6 +623,12 @@ class _AgentThreadState extends State<AgentThread> {
       ],
     );
   }
+}
+
+void _preserveReadingPosition(BuildContext context, {required bool opening}) {
+  context.findAncestorStateOfType<_AgentThreadState>()?._holdForDisclosure(
+    opening: opening,
+  );
 }
 
 class _ErrorLine extends StatelessWidget {
@@ -606,6 +691,10 @@ Widget _userAnchor(BuildContext context, AgentTurn turn) {
         );
 }
 
+// Reserve the hover controls inside the reply gap so they never move the text.
+const _replyGap = 36.0;
+const _userActionsHeight = 26.0;
+
 class _Turn extends StatelessWidget {
   const _Turn({
     super.key,
@@ -620,20 +709,24 @@ class _Turn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reply = turn.reply;
-    final card = reply == null
-        ? null
-        : _TaskCard(
+    final liveLine = reply?.live == true
+        ? _LiveLine.forStatus(AgentScope.controlsOf(context).data, context.l10n)
+        : null;
+    final card = reply != null && (reply.blocks.isNotEmpty || liveLine != null)
+        ? _TaskCard(
             turnId: turn.id,
             reply: reply,
             last: last,
             since: turn.user.at,
-          );
+            liveLine: liveLine,
+          )
+        : null;
     return AgentTurnNavigationScope(
       turnId: turn.id,
       blocks: reply?.blocks ?? const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
+        spacing: _replyGap - _userActionsHeight,
         children: [
           if (turn.user.entryId != null ||
               turn.user.text.isNotEmpty ||
@@ -643,13 +736,13 @@ class _Turn extends StatelessWidget {
               enabled: last,
               child: _userAnchor(context, turn),
             ),
-          if (reply != null && (reply.blocks.isNotEmpty || reply.live))
+          if (card != null)
             AgentAppear(
               id: '${turn.id}/card',
               enabled: last,
               child: concealed
-                  ? _ConcealedReply(live: reply.live, child: card!)
-                  : card!,
+                  ? _ConcealedReply(live: card.reply.live, child: card)
+                  : card,
             ),
         ],
       ),
@@ -701,7 +794,7 @@ class _ConcealedReplyState extends State<_ConcealedReply> {
   }
 }
 
-/// 用户这一句：左侧 2px 墨线，眉题「你 · 16:40」，悬停出现复制 / 编辑。
+/// 用户消息靠右，附件在上，悬停操作放进下方的留白。
 /// 编辑在原地进行（双击文字也能进）：改文字、去掉图，「发送」后从这句重新开始，
 /// 它之后的对话被新回答替换；「取消」/ Esc 什么都不动。
 class _UserLine extends StatefulWidget {
@@ -725,6 +818,14 @@ class _UserLineState extends State<_UserLine> {
     _text?.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant _UserLine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message.images.length != widget.message.images.length) {
+      _expandedPhotos = false;
+    }
   }
 
   bool _canEdit(AgentScope s) =>
@@ -785,110 +886,124 @@ class _UserLineState extends State<_UserLine> {
       });
     }
     final studio = s.data.workspace.id.startsWith('writing_archivist_');
-    final request = studio ? _prompt(s, m.text).text : '';
+    final prompt = _prompt(s, m.text);
+    final request = studio ? prompt.text : '';
     final delegated =
         request.startsWith('【主笔委托】') || request.startsWith('【并发只读体检');
-    final writing = studio && !delegated && s.data.chat.externalClient == null;
+    final external = s.data.chat.externalClient;
+    final incoming = delegated || external != null;
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: Container(
+      child: LayoutBuilder(
         key: Key('agent-user-${m.entryId ?? m.at.millisecondsSinceEpoch}'),
-        padding: writing
-            ? EdgeInsets.zero
-            : const EdgeInsets.fromLTRB(14, 2, 4, 0),
-        decoration: writing
-            ? null
-            : BoxDecoration(
-                border: Border(
-                  left: BorderSide(
-                    color: _editing ? c.accent : c.ink,
-                    width: 2,
-                  ),
-                ),
-              ),
-        child: Column(
-          crossAxisAlignment: writing
-              ? CrossAxisAlignment.end
-              : CrossAxisAlignment.start,
-          spacing: 6,
-          children: [
-            SizedBox(
-              height: 18,
-              child: Row(
-                mainAxisSize: writing ? MainAxisSize.min : MainAxisSize.max,
-                spacing: 6,
-                children: [
-                  if (s.data.chat.externalClient == null)
-                    AgentEyebrow(
-                      delegated ? l.wsAuthor : l.ag_you,
-                      color: c.ink,
-                    )
-                  else
-                    Flexible(
-                      child: AgentEyebrow(
-                        '${l.ag_externalRequest} · ${s.data.chat.externalClient}',
-                        color: c.ink,
+        builder: (context, box) {
+          if (_editing) return _editor(s);
+          final limit = box.maxWidth * (box.maxWidth < 320 ? .88 : .82);
+          final color = Color.alphaBlend(
+            c.ink.withValues(alpha: c.dark ? .077 : .055),
+            c.page,
+          );
+          return Stack(
+            alignment: incoming ? Alignment.topLeft : Alignment.topRight,
+            clipBehavior: Clip.none,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: _userActionsHeight),
+                child: Column(
+                  crossAxisAlignment: incoming
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.end,
+                  children: [
+                    if (incoming)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: AgentEyebrow(
+                          delegated
+                              ? l.wsAuthor
+                              : '${l.ag_externalRequest} · $external',
+                          color: c.muted,
+                        ),
                       ),
-                    ),
-                  Text(
-                    agentClock(m.at),
-                    style: UiText.mono(11, color: c.faint, height: 1),
-                  ),
-                  if (!writing) const Spacer(),
-                  if (_hover && !_editing) ...[
-                    AgentIconButton(
-                      small: true,
-                      glyph: AgentGlyphs.copy,
-                      tooltip: l.ag_copy,
-                      onPressed: () async {
-                        await Clipboard.setData(
-                          ClipboardData(text: _prompt(s, m.text).text),
-                        );
-                        s.toast(l.ag_copied);
-                      },
-                    ),
-                    if (editable)
-                      AgentIconButton(
-                        key: Key('agent-edit-${m.entryId}'),
-                        small: true,
-                        glyph: AgentGlyphs.pen,
-                        tooltip: l.ag_edit,
-                        onPressed: _startEdit,
+                    if (prompt.tree case final String tree)
+                      WritingWorkspaceMap(key: ValueKey(tree), tree: tree),
+                    if (m.images.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: limit),
+                        child: _images(c),
+                      ),
+                    if (prompt.text.isNotEmpty)
+                      Align(
+                        alignment: incoming
+                            ? Alignment.centerLeft
+                            : Alignment.centerRight,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: limit),
+                          child: GestureDetector(
+                            onDoubleTap: editable ? _startEdit : null,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: color,
+                                borderRadius: BorderRadius.circular(15),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                child: Text(
+                                  prompt.text,
+                                  textAlign: TextAlign.start,
+                                  style: UiText.sans(
+                                    13.5,
+                                    color: c.ink,
+                                    height: 1.65,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                   ],
-                ],
+                ),
               ),
-            ),
-            if (_editing)
-              _editor(s)
-            else if (writing)
-              LayoutBuilder(
-                builder: (context, box) => Align(
-                  alignment: Alignment.centerRight,
-                  child: Container(
-                    constraints: BoxConstraints(maxWidth: box.maxWidth * .92),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.control,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      spacing: 6,
-                      children: _view(s, editable),
-                    ),
+              if (_hover)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Row(
+                    spacing: 2,
+                    children: [
+                      Text(
+                        agentClock(m.at),
+                        style: UiText.mono(11, color: c.faint),
+                      ),
+                      AgentIconButton(
+                        small: true,
+                        glyph: AgentGlyphs.copy,
+                        tooltip: l.ag_copy,
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: prompt.text),
+                          );
+                          if (mounted) s.toast(l.ag_copied);
+                        },
+                      ),
+                      if (editable)
+                        AgentIconButton(
+                          key: Key('agent-edit-${m.entryId}'),
+                          small: true,
+                          glyph: AgentGlyphs.pen,
+                          tooltip: l.ag_edit,
+                          onPressed: _startEdit,
+                        ),
+                    ],
                   ),
                 ),
-              )
-            else
-              ..._view(s, editable),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -898,36 +1013,119 @@ class _UserLineState extends State<_UserLine> {
       ? splitWritingPrompt(text)
       : (text: text, tree: null);
 
-  List<Widget> _view(AgentScope s, bool editable) {
-    final m = widget.message;
-    final c = context.ui;
-    final prompt = _prompt(s, m.text);
-    return [
-      if (prompt.tree case final String tree)
-        WritingWorkspaceMap(key: ValueKey(tree), tree: tree),
-      if (prompt.text.isNotEmpty)
-        GestureDetector(
-          onDoubleTap: editable ? _startEdit : null,
-          child: Text(
-            prompt.text,
-            style: UiText.sans(
-              13.5,
-              weight: FontWeight.w500,
-              color: c.ink,
-              height: 1.6,
+  bool _expandedPhotos = false;
+
+  void _togglePhotos() {
+    _preserveReadingPosition(context, opening: !_expandedPhotos);
+    setState(() => _expandedPhotos = !_expandedPhotos);
+  }
+
+  Widget _images(UiColors c) {
+    final group = widget.message.images;
+    if (group.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: widget.message.text.trim().isEmpty ? 0 : 9,
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final width = box.maxWidth;
+          const gap = 6.0;
+          final capacity = ((width + gap) / 75).floor().clamp(3, 6);
+          final columns = group.length.clamp(1, capacity);
+          final canExpand = group.length > capacity;
+          final expanded = canExpand && _expandedPhotos;
+          final all = expanded || !canExpand;
+          final shown = all ? group.length : columns - 1;
+          final maxWidth = group.length == 1 ? 136.0 : 76.0;
+          final cell = ((width - gap * (columns - 1)) / columns)
+              .clamp(0.0, maxWidth)
+              .toDouble();
+          final height = group.length == 1 ? cell * 9 / 16 : cell;
+          Widget thumb(int i) => AgentThumb(
+            key: ValueKey(group[i].id),
+            image: group[i],
+            group: group,
+            width: cell,
+            height: height,
+            tooltip: '${i + 1} / ${group.length}',
+          );
+          Widget toggle() => Tooltip(
+            message: context.l10n.ag_readImages(group.length),
+            child: Semantics(
+              button: true,
+              label: context.l10n.ag_readImages(group.length),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: _togglePhotos,
+                  child: SizedBox(
+                    width: cell,
+                    height: height,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        IgnorePointer(
+                          child: ExcludeSemantics(child: thumb(shown)),
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .55),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        Center(
+                          child: Text(
+                            '+${group.length - shown}',
+                            style: UiText.mono(
+                              16,
+                              weight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      if (m.images.isNotEmpty)
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final img in m.images)
-              AgentThumb(image: img, width: 72, height: 72, group: m.images),
-          ],
-        ),
-    ];
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                alignment: WrapAlignment.end,
+                children: [
+                  for (int i = 0; i < shown; i++) thumb(i),
+                  if (!all) toggle(),
+                ],
+              ),
+              if (expanded)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: AgentButton(
+                    label: context.l10n.ag_collapseImages(group.length),
+                    height: 26,
+                    style: AgentButtonStyle.ghost,
+                    trailing: RotatedBox(
+                      quarterTurns: 2,
+                      child: AgentIcon(
+                        AgentGlyphs.chevron,
+                        size: 12,
+                        color: c.muted,
+                      ),
+                    ),
+                    onPressed: _togglePhotos,
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Widget _editor(AgentScope s) {
@@ -1050,28 +1248,53 @@ class _UserLineState extends State<_UserLine> {
   }
 }
 
-/// 任务卡：过程 / 结论 / 提示词改动 / 本次产物，各占一节。每出现一段结果，
-/// 它前面那串过程就收成一行「已处理 …」，点开看全部；正在进行、等你处理、
-/// 出错的那段保持展开；一轮结束后最后一串过程也收起。
-class _TaskCard extends StatelessWidget {
+/// 每段过程保留独立的步骤和统计。整轮正常完成后，连续的中间回复和过程
+/// 收到用时入口下，最终回复、可操作的结果和异常信息留在外面。
+class _TaskCard extends StatefulWidget {
   const _TaskCard({
     required this.turnId,
     required this.reply,
     required this.last,
     this.since,
     this.copyBlocks,
+    this.liveLine,
   });
+  final _LiveLine? liveLine;
   final String turnId;
   final AgentReply reply;
   final bool last;
 
-  /// 这一轮开始的时间（用户这句的时间），工作中提示行的用时从这里算。
+  /// 这一轮开始的时间，供没有摘要时的页脚显示。
   final DateTime? since;
   // 分开显示的回复仍由末尾按钮复制整轮正文，仅在点击时组装文本。
   final List<AgentBlock>? copyBlocks;
 
   @override
+  State<_TaskCard> createState() => _TaskCardState();
+}
+
+class _TaskCardState extends State<_TaskCard> {
+  // A reader may be anywhere in the final answer. Inserting the elapsed
+  // header or moving inline lookups above them shifts text at a fixed offset.
+  // Only defer the layout of a turn that actually finished in this view.
+  bool _deferCompletion = false;
+
+  @override
+  void didUpdateWidget(_TaskCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.turnId != oldWidget.turnId || widget.reply.live) {
+      _deferCompletion = false;
+    } else if (oldWidget.reply.live) {
+      _deferCompletion = true;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _TaskCard(:turnId, :reply, :last, :since, :copyBlocks) = widget;
+    if (_deferCompletion && AgentAppearScope.followsLatest(context)) {
+      _deferCompletion = false;
+    }
     final s = AgentScope.controlsOf(context);
     final l = context.l10n;
     final c = context.ui;
@@ -1089,14 +1312,12 @@ class _TaskCard extends StatelessWidget {
           !reply.live && reply.blocks.lastOrNull is AgentCompactionBlock
           ? reply.blocks.lastIndexWhere((b) => b is! AgentCompactionBlock) + 1
           : null;
-      final liveAfterCompaction =
-          reply.live && reply.blocks.lastOrNull is AgentCompactionBlock;
       void flush({bool tail = false}) {
         if (ordinary.isEmpty && !tail) return;
         if (ordinary.isEmpty &&
             reply.summary == null &&
             !reply.canRegenerate &&
-            !(tail && liveAfterCompaction)) {
+            !(tail && widget.liveLine != null)) {
           return;
         }
         groups.add(
@@ -1104,6 +1325,7 @@ class _TaskCard extends StatelessWidget {
             turnId: '$turnId/part-${groups.length}',
             last: last && tail,
             since: since,
+            liveLine: tail ? widget.liveLine : null,
             copyBlocks: copyBlocks ?? (hasCompaction ? reply.blocks : null),
             reply: AgentReply(
               blocks: List.of(ordinary),
@@ -1151,17 +1373,42 @@ class _TaskCard extends StatelessWidget {
         children: groups,
       );
     }
-    final segs = _segments(reply.blocks);
-    final finalText = !reply.live && segs.lastOrNull is _OutSeg
-        ? (segs.last as _OutSeg).item is AgentTextBlock
-        : false;
-    const proc = EdgeInsets.fromLTRB(8, 9, 8, 9);
-    final sections = <(String, Widget, EdgeInsets)>[];
+    final completed = !reply.live && !_deferCompletion;
+    final segs = _segments(reply.blocks, completed: completed);
+    final tail = segs.lastOrNull;
+    // Pi can finish one tool batch before the next thinking or script chunk.
+    // Only the trailing timeline bridges this gap, never a past reply.
+    final awaitingModel =
+        reply.live &&
+        s.data.status == AgentRunStatus.working &&
+        s.data.retryProgress == null &&
+        tail is _CodeSeg &&
+        tail.canContinue;
+    final summary = reply.live ? null : reply.summary;
+    final elapsed = completed ? summary?.took : null;
+    final end =
+        elapsed != null &&
+            elapsed > Duration.zero &&
+            !(last && s.data.error != null)
+        ? _completedPrefix(segs)
+        : null;
+    final sections = <(String, Widget)>[];
+    int? lastText;
     for (final (i, seg) in segs.indexed) {
       switch (seg) {
+        case _CodeSeg():
+          sections.add((
+            'code-${seg.id}',
+            _CodeTimeline(
+              key: ValueKey(seg.id),
+              segment: seg,
+              awaitingModel: awaitingModel && seg == tail,
+              elapsed: end == 0 ? elapsed : null,
+            ),
+          ));
         case _ProcSeg(:final items):
           final tail = i == segs.length - 1;
-          final next = segs.elementAtOrNull(i + 1);
+          final work = _WorkSummary(_processSteps(items));
           sections.add((
             'seg-$i-proc',
             _Process(
@@ -1171,15 +1418,17 @@ class _TaskCard extends StatelessWidget {
               items: items,
               live: reply.live,
               foldable:
-                  items.length > 2 &&
+                  (end == 0 ||
+                      (items.length > 2 && work.kind != null) ||
+                      work.files.isNotEmpty ||
+                      work.commands > 0) &&
                   items.every(_settled) &&
                   (!tail || !reply.live),
-              took: _took(items, next is _OutSeg ? next.item : null),
+              elapsed: end == 0 ? elapsed : null,
             ),
-            proc,
           ));
         case _OutSeg(:final item):
-          final isLast = i == segs.length - 1;
+          if (item is AgentTextBlock) lastText = i;
           sections.add((
             'seg-$i-${switch (item) {
               AgentTextBlock() => 'text',
@@ -1199,6 +1448,9 @@ class _TaskCard extends StatelessWidget {
                 _ReadGroup() => _ReadGroupView(
                   key: ValueKey('read-$i'),
                   group: item,
+                  preview:
+                      item.mergeable &&
+                      (end != null && i <= end || !completed && seg != tail),
                 ),
                 AgentTextBlock(:final markdown) => AgentMarkdown(markdown),
                 AgentPromptSetBlock() => _promptSetView(context, item),
@@ -1217,97 +1469,99 @@ class _TaskCard extends StatelessWidget {
                 _ => const SizedBox.shrink(),
               },
             ),
-            item is _ReadGroup
-                ? proc
-                : isLast && finalText
-                // 结论多留一点呼吸。
-                ? const EdgeInsets.fromLTRB(14, 15, 14, 14)
-                : const EdgeInsets.fromLTRB(14, 12, 14, 12),
           ));
       }
     }
-    if (reply.live) {
-      final tail = segs.lastOrNull;
-      final current = tail is _ProcSeg
-          ? tail.items.where((x) => !_settled(x)).lastOrNull
-          : null;
-      sections.add((
-        'live',
-        _LiveLine(
-          status: s.data.status,
-          retryProgress: s.data.retryProgress,
-          kind: current == null ? null : _kindOf(current),
-          since: since,
-        ),
-        const EdgeInsets.fromLTRB(14, 9, 14, 9),
-      ));
+    if (widget.liveLine case final line?) {
+      // The active timeline already shows approval state. Retry actions must
+      // remain accessible even while a tool or thought is still visible.
+      if (line.retryProgress != null ||
+          !segs.whereType<_CodeSeg>().any((seg) => seg.active)) {
+        sections.add(('live', line));
+      }
     }
-    final summary = reply.live ? null : reply.summary;
-    final bar = (reply.canRegenerate && last) || summary != null;
-    return AgentCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final canCopy =
+        !reply.live &&
+        (copyBlocks ?? reply.blocks).whereType<AgentTextBlock>().isNotEmpty;
+    final bar =
+        (reply.canRegenerate && last) ||
+        summary != null ||
+        (copyBlocks == null && canCopy);
+    final reserveBar =
+        !bar && reply.live && tail is _OutSeg && tail.item is AgentTextBlock;
+    return AgentCard.flat(
+      child: _TurnBody(
+        key: ValueKey(turnId),
+        summary: summary,
+        live: reply.live || _deferCompletion,
+        afterText: lastText == null
+            ? null
+            : sections.length - 1 - lastText + (bar || reserveBar ? 1 : 0),
+        // A lone timeline renders the elapsed header itself. A result
+        // preview, like a run of interleaved replies, needs a turn header.
+        end: end == 0 && segs.first is! _OutSeg ? null : end,
         children: [
-          for (final (i, (key, w, padding)) in sections.indexed)
+          for (final (i, (key, w)) in sections.indexed)
             AgentAppear(
               key: ValueKey(key),
               id: '$turnId/$key',
               // 只有最后一轮会长出新内容；卡片刚出现时整张一起进场，第一节不再单独动。
               enabled: last && i > 0,
-              child: AgentSection(first: i == 0, padding: padding, child: w),
+              grow: false,
+              child: Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                child: w,
+              ),
             ),
+          // The toolbar occupies the same space before and after completion.
+          if (reserveBar) const SizedBox(height: 7 + 24),
           if (bar)
             AgentAppear(
               id: '$turnId/bar',
               enabled: last,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: c.line)),
-                ),
-                child: SizedBox(
-                  height: 24,
-                  child: Row(
-                    spacing: 6,
-                    children: [
-                      if (reply.canRegenerate && last)
-                        AgentButton(
-                          key: const Key('agent-regenerate'),
-                          label: l.ag_regenerate,
-                          glyph: AgentGlyphs.refresh,
-                          style: AgentButtonStyle.ghost,
-                          height: 24,
-                          onPressed: () => s.run(s.actions.onRegenerate),
-                        ),
-                      Expanded(
-                        child: summary == null
-                            ? const SizedBox.shrink()
-                            : Padding(
-                                padding: EdgeInsets.only(
-                                  left: reply.canRegenerate && last ? 0 : 6,
-                                ),
-                                child: _TurnSummary(
-                                  key: Key('agent-turn-summary-$turnId'),
-                                  summary: summary,
-                                ),
-                              ),
+              // Reserve the footer immediately when a status line leaves.
+              grow: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Row(
+                  children: [
+                    if (canCopy)
+                      AgentIconButton(
+                        small: true,
+                        glyph: AgentGlyphs.copy,
+                        tooltip: l.ag_copy,
+                        onPressed: () async {
+                          final text = (copyBlocks ?? reply.blocks)
+                              .whereType<AgentTextBlock>()
+                              .map((b) => b.markdown)
+                              .join('\n\n');
+                          await Clipboard.setData(ClipboardData(text: text));
+                          if (context.mounted) s.toast(l.ag_copied);
+                        },
                       ),
-                      if (reply.canRegenerate && last)
-                        AgentIconButton(
-                          small: true,
-                          glyph: AgentGlyphs.copy,
-                          tooltip: l.ag_copy,
-                          onPressed: () async {
-                            final text = (copyBlocks ?? reply.blocks)
-                                .whereType<AgentTextBlock>()
-                                .map((b) => b.markdown)
-                                .join('\n\n');
-                            await Clipboard.setData(ClipboardData(text: text));
-                            s.toast(l.ag_copied);
-                          },
+                    if (reply.canRegenerate && last)
+                      AgentIconButton(
+                        key: const Key('agent-regenerate'),
+                        small: true,
+                        glyph: AgentGlyphs.refresh,
+                        tooltip: l.ag_regenerate,
+                        onPressed: () => s.run(s.actions.onRegenerate),
+                      ),
+                    const SizedBox(width: 8),
+                    if (summary != null)
+                      Expanded(
+                        child: _TurnSummary(
+                          key: Key('agent-turn-summary-$turnId'),
+                          elapsedInHeader: end != null,
+                          summary: summary,
                         ),
-                    ],
-                  ),
+                      )
+                    else if (since != null)
+                      Text(
+                        agentClock(since),
+                        style: UiText.mono(11, color: c.faint),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -1341,9 +1595,23 @@ Widget _promptSetView(BuildContext context, AgentPromptSetBlock block) =>
           AgentScope.controlsOf(context).zoom(image, group: group),
     );
 
-/// 一轮小结：淡色一行「用时 1m 12s · 48 Anlas · 改动 5 处」，悬停看明细（含工具次数、token）。
+List<String> _turnUsage(AppLocalizations l, AgentTurnSummary x) => [
+  if (x.toolCalls > 0) l.ag_turnTools(x.toolCalls),
+  if (x.inputTokens != null || x.outputTokens != null)
+    l.ag_turnTokens(
+      agentTokens(x.inputTokens ?? 0),
+      agentTokens(x.outputTokens ?? 0),
+    ),
+];
+
+/// 有独立的用时入口时，页脚只显示费用和改动。
 class _TurnSummary extends StatelessWidget {
-  const _TurnSummary({super.key, required this.summary});
+  const _TurnSummary({
+    super.key,
+    required this.summary,
+    required this.elapsedInHeader,
+  });
+  final bool elapsedInHeader;
   final AgentTurnSummary summary;
 
   @override
@@ -1352,20 +1620,15 @@ class _TurnSummary extends StatelessWidget {
     final l = context.l10n;
     final x = summary;
     final parts = [
-      if (x.took != null) l.ag_turnTook(agentDuration(x.took!)),
+      if (!elapsedInHeader && x.took != null)
+        l.ag_turnTook(agentDuration(x.took!)),
       if ((x.anlas ?? 0) > 0) l.ag_turnAnlas(agentNumber(x.anlas!)),
       if (x.changes > 0) l.ag_turnChanges(x.changes),
     ];
-    final detail = [
-      ...parts,
-      if (x.toolCalls > 0) l.ag_turnTools(x.toolCalls),
-      if (x.inputTokens != null || x.outputTokens != null)
-        l.ag_turnTokens(
-          agentTokens(x.inputTokens ?? 0),
-          agentTokens(x.outputTokens ?? 0),
-        ),
-    ];
-    if (parts.isEmpty && detail.isEmpty) return const SizedBox.shrink();
+    final detail = [...parts, ..._turnUsage(l, x)];
+    if (parts.isEmpty && (detail.isEmpty || elapsedInHeader)) {
+      return const SizedBox.shrink();
+    }
     return Align(
       alignment: Alignment.centerLeft,
       child: Tooltip(
@@ -1384,38 +1647,37 @@ class _TurnSummary extends StatelessWidget {
 
 class _LiveLine extends StatelessWidget {
   const _LiveLine({
-    required this.status,
+    required this.label,
+    required this.waiting,
     required this.retryProgress,
-    this.kind,
-    this.since,
   });
-  final AgentRunStatus status;
+  final String label;
+  final bool waiting;
   final ({int attempt, int limit, int? waitId})? retryProgress;
-  final AgentActivityKind? kind;
-  final DateTime? since;
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final l = context.l10n;
-    // 真实状态（开聊天 / 排队 / 等你）照实说；其余时候是工作中提示行。
-    final waitId = retryProgress?.waitId;
-    final fixed = retryProgress != null
-        ? (waitId != null ? l.ag_reconnecting : l.ag_requestRetrying)
-        : switch (status) {
+  static _LiveLine? forStatus(AgentViewData data, AppLocalizations l) {
+    final retry = data.retryProgress;
+    final label = retry != null
+        ? (retry.waitId != null ? l.ag_reconnecting : l.ag_requestRetrying)
+        : switch (data.status) {
             AgentRunStatus.starting => l.ag_starting,
             AgentRunStatus.waitingSlot => l.ag_waitingSlot,
             AgentRunStatus.waitingUser => l.ag_waitingYou,
             _ => null,
           };
-    if (fixed == null) {
-      return AgentWorkingLine(
-        kind: kind,
-        since: since,
-        role: AgentScope.of(context).slots.workRole,
-      );
-    }
-    final waiting = status == AgentRunStatus.waitingUser;
+    if (label == null) return null;
+    return _LiveLine(
+      label: label,
+      waiting: retry == null && data.status == AgentRunStatus.waitingUser,
+      retryProgress: retry,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final l = context.l10n;
+    final waitId = retryProgress?.waitId;
     final scope = AgentScope.of(context);
     final retryNow = scope.actions.onRetryNow;
     return Row(
@@ -1430,7 +1692,7 @@ class _LiveLine extends StatelessWidget {
         ),
         Flexible(
           child: Text(
-            fixed,
+            label,
             overflow: TextOverflow.ellipsis,
             style: UiText.sans(
               12.5,
@@ -1655,8 +1917,9 @@ final class _ProcSeg extends _Seg {
 }
 
 final class _OutSeg extends _Seg {
-  _OutSeg(this.item);
+  _OutSeg(this.item, {this.intermediate = false});
   final Object item; // AgentBlock | _ReadGroup | _LookupGroup
+  final bool intermediate;
 }
 
 /// 连续几次看图（都已完成、都带图）合成一组；失败 / 进行中的单独一组、不再并入。
@@ -1698,7 +1961,9 @@ final class _ToolGroup {
   }
 }
 
-List<_Seg> _segments(List<AgentBlock> blocks) {
+List<_Seg> _segments(List<AgentBlock> blocks, {required bool completed}) {
+  final direct = completed && _lookupAnswer(blocks);
+  final answers = <(String, String?), _LookupGroup>{};
   final out = <_Seg>[];
   _ProcSeg proc() {
     if (out.lastOrNull case final _ProcSeg p) return p;
@@ -1707,50 +1972,99 @@ List<_Seg> _segments(List<AgentBlock> blocks) {
     return p;
   }
 
-  for (final b in blocks) {
-    switch (b) {
-      case AgentThinkingBlock():
-        proc().items.add(b);
-      case AgentStepsBlock(:final steps):
-        for (final st in steps) {
-          if (st.lookup != null ||
-              (st.status == AgentStepStatus.done && st.tags.isNotEmpty)) {
-            final last = out.lastOrNull;
-            if (last is _OutSeg &&
-                last.item is _LookupGroup &&
-                (last.item as _LookupGroup).accepts(st)) {
-              (last.item as _LookupGroup).steps.add(st);
-            } else {
-              out.add(_OutSeg(_LookupGroup(st)));
-            }
-          } else if (st.tool == 'image_read' && st.images.isNotEmpty) {
-            final last = out.lastOrNull;
-            if (st.status == AgentStepStatus.done &&
-                last is _OutSeg &&
-                last.item is _ReadGroup &&
-                (last.item as _ReadGroup).mergeable) {
-              (last.item as _ReadGroup).steps.add(st);
-            } else {
-              out.add(_OutSeg(_ReadGroup(st)));
-            }
-          } else if (st.tool.startsWith('gallery_') ||
-              st.tool.startsWith('novel_')) {
-            final items = proc().items;
-            final group = items.lastOrNull;
-            if (group is _ToolGroup &&
-                group.writing == st.tool.startsWith('novel_')) {
-              group.steps.add(st);
-            } else {
-              items.add(_ToolGroup([st]));
-            }
-          } else {
-            proc().items.add(st);
-          }
-        }
-      default:
-        out.add(_OutSeg(b));
+  void addStandalone(AgentStep st) {
+    if (st.lookup != null ||
+        (st.status == AgentStepStatus.done && st.tags.isNotEmpty)) {
+      final last = out.lastOrNull;
+      if (last is _OutSeg &&
+          last.item is _LookupGroup &&
+          (last.item as _LookupGroup).accepts(st)) {
+        (last.item as _LookupGroup).steps.add(st);
+      } else {
+        out.add(_OutSeg(_LookupGroup(st), intermediate: !direct));
+      }
+    } else if (st.tool == 'image_read' && st.images.isNotEmpty) {
+      final last = out.lastOrNull;
+      if (st.status == AgentStepStatus.done &&
+          last is _OutSeg &&
+          last.item is _ReadGroup &&
+          (last.item as _ReadGroup).mergeable) {
+        (last.item as _ReadGroup).steps.add(st);
+      } else {
+        out.add(_OutSeg(_ReadGroup(st), intermediate: true));
+      }
+    } else if (st.tool.startsWith('gallery_') || st.tool.startsWith('novel_')) {
+      final items = proc().items;
+      final group = items.lastOrNull;
+      if (group is _ToolGroup &&
+          group.writing == st.tool.startsWith('novel_')) {
+        group.steps.add(st);
+      } else {
+        items.add(_ToolGroup([st]));
+      }
+    } else {
+      proc().items.add(st);
     }
   }
+
+  // Pi can alternate between scripts, direct calls and thinking without
+  // saying anything to the user. Decide how to render the whole run only
+  // when a visible reply or a separate output card ends it.
+  final pending = <AgentBlock>[];
+  void flushProcess() {
+    if (pending.isEmpty) return;
+    final batches = pending.whereType<AgentStepsBlock>();
+    // A single native batch can use its standalone result card. Once
+    // another batch joins, keep both in the same chronological timeline.
+    if (batches.length > 1 ||
+        batches.any((b) => b.codeMode != null || b.steps.every(_command))) {
+      final first = batches.first;
+      final timeline = _CodeSeg(
+        first.codeMode?.id ?? first.steps.first.id,
+        direct,
+      );
+      out.add(timeline);
+      for (final block in pending) {
+        timeline.append(block);
+      }
+      if (direct) {
+        for (final st in timeline.steps) {
+          if (st.lookup == null && st.tags.isEmpty) continue;
+          final key = (st.tool, st.lookup?.source);
+          if (answers[key] case final group?) {
+            group.steps.add(st);
+          } else {
+            answers[key] = _LookupGroup(st);
+          }
+        }
+      }
+    } else {
+      for (final block in pending) {
+        if (block is AgentThinkingBlock) proc().items.add(block);
+        if (block is AgentStepsBlock) {
+          for (final step in block.steps) {
+            addStandalone(step);
+          }
+        }
+      }
+    }
+    pending.clear();
+  }
+
+  for (final block in blocks) {
+    switch (block) {
+      case AgentTextBlock(:final markdown) when markdown.trim().isEmpty:
+      case AgentStepsBlock(codeMode: null, :final steps) when steps.isEmpty:
+        continue;
+      case AgentThinkingBlock() || AgentStepsBlock():
+        pending.add(block);
+      default:
+        flushProcess();
+        out.add(_OutSeg(block));
+    }
+  }
+  flushProcess();
+  out.addAll(answers.values.map(_OutSeg.new));
   return out;
 }
 
@@ -1761,42 +2075,7 @@ bool _settled(Object item) => switch (item) {
   _ => true,
 };
 
-DateTime? _at(Object item) => switch (item) {
-  AgentThinkingBlock(:final at) => at,
-  AgentTextBlock(:final at) => at,
-  AgentStep(:final at) => at,
-  _ReadGroup(:final steps) || _LookupGroup(:final steps) => steps.first.at,
-  _ToolGroup(:final first) => first.at,
-  _ => null,
-};
-
-/// 一段过程的大致用时：第一条的时间 → 下一段开始（或最后一步结束）。
-Duration? _took(List<Object> items, Object? next) {
-  final start = items.map(_at).nonNulls.firstOrNull;
-  if (start == null) return null;
-  var end = next == null ? null : _at(next);
-  if (end == null) {
-    for (final it in items) {
-      final at = _at(it);
-      if (at == null) continue;
-      final e = it is AgentStep && it.duration != null
-          ? at.add(it.duration!)
-          : at;
-      if (end == null || e.isAfter(end)) end = e;
-    }
-  }
-  if (end == null || !end.isAfter(start)) return null;
-  return end.difference(start);
-}
-
-AgentActivityKind _kindOf(Object item) => switch (item) {
-  AgentStep(:final tool) => agentActivityKind(tool),
-  _ToolGroup(:final kind) => kind,
-  _ => AgentActivityKind.think,
-};
-
-/// 一段过程：时间线（图标之间细竖线串起来）；收起时只剩一行
-/// 「已处理 · 思考 13 次 · 运行命令 12 次 · 1m 20s」，点开看全部。
+/// A completed sequence can fold into a single summary between replies.
 class _Process extends StatefulWidget {
   const _Process({
     super.key,
@@ -1805,7 +2084,7 @@ class _Process extends StatefulWidget {
     required this.items,
     required this.foldable,
     required this.live,
-    this.took,
+    this.elapsed,
   });
   final int index;
 
@@ -1813,7 +2092,7 @@ class _Process extends StatefulWidget {
   final String scope;
   final List<Object> items;
   final bool foldable, live;
-  final Duration? took;
+  final Duration? elapsed;
 
   @override
   State<_Process> createState() => _ProcessState();
@@ -1844,12 +2123,19 @@ class _ProcessState extends State<_Process> {
       content = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _FoldRow(
+          _WorkHeader(
             key: Key('agent-fold-${widget.index}'),
-            items: widget.items,
-            took: widget.took,
+            work: _WorkSummary(_processSteps(widget.items)),
+            elapsed: widget.elapsed,
             open: _open,
-            onTap: () => setState(() => _open = !_open),
+            toggle: () {
+              context.findAncestorStateOfType<_TurnBodyState>()?.inspect(
+                widget.index,
+                !_open,
+              );
+              _preserveReadingPosition(context, opening: !_open);
+              setState(() => _open = !_open);
+            },
           ),
           if (still)
             ?_body()
@@ -1924,10 +2210,7 @@ class _ProcessState extends State<_Process> {
             // 高度交给外层的 AnimatedSize 平滑，这里只淡入上浮。
             grow: false,
             child: switch (item) {
-              AgentThinkingBlock() => AgentThinking(
-                block: item,
-                rail: i < shown.length - 1,
-              ),
+              AgentThinkingBlock() => AgentThinking.timeline(block: item),
               AgentStep() => _step(context, item, rail: i < shown.length - 1),
               _ToolGroup() => _groupedSteps(
                 context,
@@ -2041,115 +2324,13 @@ class _ProcessState extends State<_Process> {
   }
 }
 
-/// 收起的过程：类型小图标簇 + 「已处理」+ 汇总 + 用时 + 箭头。
-class _FoldRow extends StatefulWidget {
-  const _FoldRow({
-    super.key,
-    required this.items,
-    required this.took,
-    required this.open,
-    required this.onTap,
-  });
-  final List<Object> items;
-  final Duration? took;
-  final bool open;
-  final VoidCallback onTap;
-
-  @override
-  State<_FoldRow> createState() => _FoldRowState();
-}
-
-class _FoldRowState extends State<_FoldRow> {
-  var _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final l = context.l10n;
-    final counts = <AgentActivityKind, int>{};
-    for (final it in widget.items) {
-      counts.update(_kindOf(it), (n) => n + 1, ifAbsent: () => 1);
-    }
-    final summary = [
-      for (final e in counts.entries)
-        l.ag_foldTimes(agentActivityLabel(l, e.key), e.value),
-    ].join(' · ');
-    final still = MediaQuery.disableAnimationsOf(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Container(
-          height: 26,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: _hover ? c.hover : null,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Row(
-            spacing: 8,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 3,
-                children: [
-                  for (final k in counts.keys.take(4))
-                    AgentActivityGlyph(k, size: 12, color: c.muted),
-                ],
-              ),
-              Expanded(
-                child: AgentOverflowText.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: l.ag_foldDone,
-                        style: TextStyle(color: c.ink.withValues(alpha: .72)),
-                      ),
-                      TextSpan(text: '   $summary'),
-                    ],
-                  ),
-                  tooltip: [
-                    for (final e in counts.entries)
-                      l.ag_foldTimes(agentActivityLabel(l, e.key), e.value),
-                    if (widget.took != null) agentDuration(widget.took!),
-                  ].join('\n'),
-                  style: UiText.sans(12, color: c.muted, height: 1.2),
-                ),
-              ),
-              if (widget.took != null)
-                Text(
-                  agentDuration(widget.took!),
-                  style: UiText.mono(11, color: c.faint, height: 1),
-                ),
-              AnimatedRotation(
-                turns: widget.open ? .25 : 0,
-                duration: still
-                    ? Duration.zero
-                    : const Duration(milliseconds: 160),
-                child: AgentIcon(
-                  AgentGlyphs.chevronRight,
-                  size: 12,
-                  color: _hover || widget.open ? c.muted : c.faint,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 思考内容：默认一行「已思考 · N 字」，点开看原文；流式中「思考中 · N 字」带流光。
 class AgentThinking extends StatefulWidget {
-  const AgentThinking({super.key, required this.block, this.rail = false});
+  const AgentThinking({super.key, required this.block}) : _timeline = false;
+  const AgentThinking.timeline({super.key, required this.block})
+    : _timeline = true;
   final AgentThinkingBlock block;
-
-  /// 下面还有一步：图标下画一段细竖线连到下一行。
-  final bool rail;
+  final bool _timeline;
 
   @override
   State<AgentThinking> createState() => _AgentThinkingState();
@@ -2162,7 +2343,10 @@ class _AgentThinkingState extends State<AgentThinking>
   var _followBottom = true;
   var _programmaticScroll = false;
   var _followScheduled = false;
-  final _scroll = ScrollController();
+  (String, int)? _slot;
+  AgentThreadNavigation? _navigation;
+  double _initialOffset = 0;
+  late final _scroll = ScrollController(initialScrollOffset: _initialOffset);
   late final _progress = AgentStreamProgress(this, widget.block.text);
 
   @override
@@ -2174,8 +2358,36 @@ class _AgentThinkingState extends State<AgentThinking>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (widget._timeline && _slot == null) {
+      final turn = context
+          .getInheritedWidgetOfExactType<AgentTurnNavigationScope>();
+      final index = turn?.blocks.indexOf(widget.block) ?? -1;
+      if (turn != null && index >= 0) {
+        _navigation = AgentNavigationScope.of(context);
+        _slot = (turn.turnId, index);
+        final reading = _navigation?.openThoughts[_slot];
+        if (reading != null) {
+          _open = true;
+          _followBottom = reading.follow;
+          _initialOffset = reading.offset;
+        }
+      }
+    }
     _still = MediaQuery.disableAnimationsOf(context);
     if (_still) _progress.finish();
+  }
+
+  void _rememberReading() {
+    final slot = _slot;
+    if (slot == null) return;
+    if (!_open) {
+      _navigation?.openThoughts.remove(slot);
+      return;
+    }
+    _navigation?.openThoughts[slot] = (
+      offset: _scroll.hasClients ? _scroll.offset : 0.0,
+      follow: _followBottom,
+    );
   }
 
   @override
@@ -2218,7 +2430,10 @@ class _AgentThinkingState extends State<AgentThinking>
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
-    if (_programmaticScroll) return false;
+    if (_programmaticScroll) {
+      _rememberReading();
+      return false;
+    }
     if (notification is ScrollMetricsNotification) {
       if (_open &&
           widget.block.live &&
@@ -2237,6 +2452,7 @@ class _AgentThinkingState extends State<AgentThinking>
       } else if (notification.dragDetails != null) {
         _followBottom = false;
       }
+      _rememberReading();
     }
     return false;
   }
@@ -2259,41 +2475,58 @@ class _AgentThinkingState extends State<AgentThinking>
       children: [
         ListenableBuilder(
           listenable: _progress,
-          builder: (context, _) => _StepRow(
-            key: const Key('agent-thinking'),
-            dot: AgentActivityIcon(
-              kind: AgentActivityKind.think,
-              state: b.live
-                  ? AgentActivityState.running
-                  : AgentActivityState.done,
-            ),
-            label: b.live ? l.ag_thinkingLive : l.ag_thought,
-            subject: _progress.visibleCharacters == 0
-                ? null
-                : l.ag_thoughtChars(_progress.visibleCharacters),
-            muted: true,
-            shimmer: b.live,
-            rail: widget.rail && !_open,
-            open: _open,
-            onTap: b.text.isEmpty
+          builder: (context, _) {
+            final label = b.live ? l.ag_thinkingLive : l.ag_thought;
+            final chars = _progress.visibleCharacters > 0
+                ? l.ag_thoughtChars(_progress.visibleCharacters)
+                : null;
+            final toggle = b.text.isEmpty
                 ? null
                 : () {
                     setState(() {
                       _progress.finish();
                       _open = !_open;
-                      if (_open) {
-                        _followBottom = b.live;
-                      }
+                      if (_open) _followBottom = b.live;
+                      _rememberReading();
                     });
-                    if (_open && b.live) {
-                      _scheduleFollowBottom();
-                    }
-                  },
-          ),
+                    if (_open && b.live) _scheduleFollowBottom();
+                  };
+            // Translation adjustment embeds the original compact activity row.
+            if (!widget._timeline) {
+              return _StepRow(
+                key: const Key('agent-thinking'),
+                dot: AgentActivityIcon(
+                  kind: AgentActivityKind.think,
+                  state: b.live
+                      ? AgentActivityState.running
+                      : AgentActivityState.done,
+                ),
+                label: label,
+                subject: chars,
+                muted: true,
+                shimmer: b.live,
+                open: _open,
+                onTap: toggle,
+              );
+            }
+            return Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _Disclosure(
+                  key: const Key('agent-thinking'),
+                  text: [label, ?chars].join(' · '),
+                  live: b.live,
+                  open: _open,
+                  onTap: toggle,
+                ),
+              ],
+            );
+          },
         ),
         if (_open)
           Padding(
-            padding: const EdgeInsets.fromLTRB(13, 2, 6, 8),
+            padding: EdgeInsets.fromLTRB(widget._timeline ? 1 : 13, 2, 6, 8),
             child: Container(
               key: const Key('agent-thinking-text'),
               constraints: const BoxConstraints(maxHeight: 260),
@@ -2343,16 +2576,19 @@ class AgentStepRow extends StatelessWidget {
     required this.step,
     this.rail = false,
     this.open = false,
+    this.shortLabel = false,
+    this.compact = false,
     this.onTap,
   });
   final AgentStep step;
-  final bool rail, open;
+  final bool rail, open, shortLabel, compact;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final d = step.duration;
+    final stopped = step.failureCode == 'cancelled';
     final reason = switch (step.failureCode) {
       'version_conflict' ||
       'missing_expected_version' => l.networkError_conflict,
@@ -2368,32 +2604,36 @@ class AgentStepRow extends StatelessWidget {
     };
     return _StepRow(
       key: Key('agent-step-${step.id}'),
-      dot: AgentActivityIcon(
-        kind: agentActivityKind(step.tool),
-        state: switch (step.status) {
-          AgentStepStatus.done => AgentActivityState.done,
-          AgentStepStatus.running => AgentActivityState.running,
-          AgentStepStatus.failed => AgentActivityState.failed,
-          AgentStepStatus.waitingUser => AgentActivityState.waiting,
-        },
-      ),
-      label: agentToolLabel(l, step.tool),
+      dot: stopped
+          ? AgentIcon(AgentGlyphs.stop, size: 16, color: context.ui.muted)
+          : AgentActivityIcon(
+              kind: _motionKind(step.tool),
+              state: switch (step.status) {
+                AgentStepStatus.done => AgentActivityState.done,
+                AgentStepStatus.running => AgentActivityState.running,
+                AgentStepStatus.failed => AgentActivityState.failed,
+                AgentStepStatus.waitingUser => AgentActivityState.waiting,
+              },
+            ),
+      label: compact ? _callLabel(l, step.tool) : agentToolLabel(l, step.tool),
       subject: reason == null
           ? step.subject
           : [reason, ?step.subject].join(' · '),
-      tool: reason != null || step.tool.startsWith('novel_') ? null : step.tool,
-      trailing: switch (step.status) {
-        AgentStepStatus.running => null,
-        AgentStepStatus.failed =>
-          step.failureCode == 'cancelled'
-              ? l.modelRequest_statusCancelled
-              : l.ag_stepFailed,
-        _ => d == null ? null : agentDuration(d),
-      },
+      tool: shortLabel || reason != null || step.tool.startsWith('novel_')
+          ? null
+          : step.tool,
+      trailing: compact
+          ? null
+          : switch (step.status) {
+              AgentStepStatus.running => null,
+              AgentStepStatus.failed =>
+                stopped ? l.modelRequest_statusCancelled : l.ag_stepFailed,
+              _ => d == null ? null : agentDuration(d),
+            },
       quiet: d != null && d.inMilliseconds < 1000,
       shimmer: step.status == AgentStepStatus.running,
       strong: step.status == AgentStepStatus.waitingUser,
-      error: step.status == AgentStepStatus.failed,
+      error: !stopped && step.status == AgentStepStatus.failed,
       rail: rail,
       open: open,
       onTap: onTap,
@@ -2401,10 +2641,15 @@ class AgentStepRow extends StatelessWidget {
   }
 }
 
-/// 看图：连续几次合成一组，一行「查看图片 · 4 张」+ 总用时，下面缩略图排开（多了换行加高）。
-/// 点缩略图放大、组内左右切换；点标题行展开每次的参数。只有一次时和普通步骤行一样。
+/// 中间步骤默认预览一行图片，点标题收起。独立结果始终保留图片，标题切换参数。
 class _ReadGroupView extends StatefulWidget {
-  const _ReadGroupView({super.key, required this.group});
+  const _ReadGroupView({
+    super.key,
+    required this.group,
+    this.inline = false,
+    this.preview = false,
+  });
+  final bool inline, preview;
   final _ReadGroup group;
 
   @override
@@ -2412,83 +2657,114 @@ class _ReadGroupView extends StatefulWidget {
 }
 
 class _ReadGroupViewState extends State<_ReadGroupView> {
-  var _open = false;
-
+  bool _all = false, _details = false, _collapsed = false;
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
-    final c = context.ui;
-    final steps = widget.group.steps;
-    final first = steps.first;
-    final single = steps.length == 1;
-    final images = widget.group.images;
-    final expandable = steps.any((s) => s.hasArguments || s.hasResult);
-    var total = Duration.zero;
-    var known = true;
-    for (final s in steps) {
-      if (s.duration == null) {
-        known = false;
-      } else {
-        total += s.duration!;
-      }
-    }
-    final toggle = expandable ? () => setState(() => _open = !_open) : null;
+    final imgs = widget.group.images;
+    final c = context.ui, l = context.l10n;
+    final group = widget.group, first = group.steps.first;
+    final single = group.steps.length == 1;
+    final columns = imgs.length == 4 ? 4 : 3;
+    final shown = _all ? imgs.length : columns;
+    final details = group.steps.any((s) => s.hasArguments || s.hasResult);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (single)
-          AgentStepRow(step: first, open: _open, onTap: toggle)
-        else
-          _StepRow(
+        if (widget.preview)
+          _WorkHeader(
             key: Key('agent-read-group-${first.id}'),
-            dot: const AgentActivityIcon(
-              kind: AgentActivityKind.image,
-              state: AgentActivityState.done,
+            work: _WorkSummary(group.steps),
+            open: !_collapsed,
+            toggle: () {
+              _preserveReadingPosition(context, opening: _collapsed);
+              setState(() => _collapsed = !_collapsed);
+            },
+          )
+        else if (!widget.inline)
+          if (single)
+            AgentStepRow(
+              step: first,
+              compact: true,
+              open: _details,
+              onTap: details
+                  ? () => setState(() => _details = !_details)
+                  : null,
+            )
+          else
+            _StepRow(
+              key: Key('agent-read-group-${first.id}'),
+              dot: const AgentActivityGlyph(AgentActivityKind.image, size: 16),
+              label: l.ag_readImages(imgs.length),
+              open: _details,
+              onTap: details
+                  ? () => setState(() => _details = !_details)
+                  : null,
             ),
-            label: l.ag_readImages(steps.length),
-            tool: 'image_read',
-            trailing: known ? agentDuration(total) : null,
-            quiet: known && total.inMilliseconds < 1000,
-            open: _open,
-            onTap: toggle,
+        if (!widget.preview || !_collapsed) ...[
+          LayoutBuilder(
+            key: Key('agent-step-images-${first.id}'),
+            builder: (context, box) {
+              final width = (box.maxWidth - 7 * (columns - 1)) / columns - .01;
+              final h = width * .69;
+              return Wrap(
+                spacing: 7,
+                runSpacing: 6,
+                children: [
+                  for (final img in imgs.take(shown))
+                    SizedBox(
+                      width: width,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 5,
+                        children: [
+                          AgentThumb(
+                            image: img,
+                            group: imgs,
+                            width: width,
+                            height: h,
+                            tooltip: img.label ?? img.id,
+                          ),
+                          if (img.label != null)
+                            Text(
+                              img.label!,
+                              style: UiText.sans(11.5, color: c.muted),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
-        Padding(
-          key: Key('agent-step-images-${first.id}'),
-          padding: const EdgeInsets.fromLTRB(31, 4, 6, 4),
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          const SizedBox(height: 4),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 10,
             children: [
-              for (final s in steps)
-                for (final img in s.images)
-                  AgentThumb(
-                    image: img,
-                    width: 64,
-                    height: 64,
-                    group: images,
-                    tooltip: [
-                      ?s.subject,
-                      if (s.duration != null) agentDuration(s.duration!),
-                    ].join(' · '),
-                  ),
+              if (imgs.length > columns)
+                _MiniAction(
+                  _all ? AgentGlyphs.chevron : AgentGlyphs.chevronRight,
+                  _all
+                      ? l.ag_collapseImages(imgs.length)
+                      : l.ag_galleryMore(imgs.length - columns),
+                  () {
+                    _preserveReadingPosition(context, opening: !_all);
+                    setState(() => _all = !_all);
+                  },
+                ),
+              if ((widget.inline || widget.preview) && details)
+                _Disclosure(
+                  icon: AgentGlyphs.terminal,
+                  text: l.ag_toolDetails,
+                  open: _details,
+                  onTap: () => setState(() => _details = !_details),
+                ),
             ],
           ),
-        ),
-        if (_open)
-          for (final s in steps) ...[
-            if (!single)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(31, 4, 6, 0),
-                child: AgentOverflowText(
-                  [
-                    ?s.subject,
-                    if (s.duration != null) agentDuration(s.duration!),
-                  ].join(' · '),
-                  style: UiText.mono(11, color: c.faint, height: 1.4),
-                ),
-              ),
-            _StepDetail(step: s),
-          ],
+          if (_details) _RawSteps(group.steps, plain: true),
+        ],
       ],
     );
   }
@@ -2648,7 +2924,8 @@ class _StepRowState extends State<_StepRow> {
 }
 
 class _StepDetail extends StatelessWidget {
-  const _StepDetail({required this.step});
+  const _StepDetail({required this.step, this.showTool = false});
+  final bool showTool;
   final AgentStep step;
 
   @override
@@ -2683,6 +2960,7 @@ class _StepDetail extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
+          if (showTool) Text(step.tool, style: UiText.mono(11, color: c.muted)),
           if (step.arguments != null)
             block(l.ag_stepArguments, step.arguments!),
           if (step.result != null) block(l.ag_stepResult, step.result!),
@@ -2736,54 +3014,61 @@ String agentToolLabel(AppLocalizations l, String tool) => switch (tool) {
   'read' => l.ag_tool_read,
   'write' => l.ag_tool_write,
   'edit' => l.ag_tool_edit,
-  'bash' => l.ag_tool_bash,
+  'bash' || 'powershell' => l.ag_tool_bash,
   _ when tool.startsWith('novel_') => writingToolLabel(l, tool),
   _ => tool,
 };
 
 // ─────────────────────────────── 提示词改动 ───────────────────────────────
 
-/// 提示词改动卡的正文窗口：按逗号切成 tag，只留改动附近（前后各 [context] 个），
-/// 两处改动中间隔太远、开头结尾没改的长段都换成「…」。
-
 class AgentDiffView extends StatefulWidget {
   const AgentDiffView({super.key, required this.diff});
   final AgentPromptDiff diff;
 
-  /// 收起时正文最多几行。
+  /// 收起时增删行合计最多几行。
   static const maxLines = 14;
 
   @override
   State<AgentDiffView> createState() => _AgentDiffViewState();
 }
 
-class _AgentDiffViewState extends State<AgentDiffView> {
-  var _all = false;
-  final _taps = <TapGestureRecognizer>[];
+mixin _CopyFeedback<T extends StatefulWidget> on State<T> {
+  String? copied;
+  Timer? _clear;
+  int _revision = 0;
+  Future<void> _copy(String text) async {
+    final revision = ++_revision;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (!mounted || revision != _revision) return;
+      _clear?.cancel();
+      setState(() => copied = text);
+      _clear = Timer(
+        const Duration(milliseconds: 1400),
+        () => setState(() => copied = null),
+      );
+    } catch (_) {
+      if (mounted) {
+        AgentScope.controlsOf(context).toast(context.l10n.ag_clipboardError);
+      }
+    }
+  }
 
   @override
   void dispose() {
-    for (final t in _taps) {
-      t.dispose();
-    }
+    _clear?.cancel();
     super.dispose();
   }
+}
 
-  void _expand() => setState(() => _all = true);
-
+class _AgentDiffViewState extends State<AgentDiffView> with _CopyFeedback {
+  bool whole = false;
   @override
   Widget build(BuildContext context) {
-    final s = AgentScope.controlsOf(context);
-    final c = context.ui;
-    final l = context.l10n;
+    final c = context.ui, l = context.l10n;
+    final scope = AgentScope.controlsOf(context);
     final diff = widget.diff;
-    int count(AgentDiffKind k) => diff.segments
-        .where((x) => x.kind == k)
-        .fold(
-          0,
-          (n, x) =>
-              n + x.text.split(',').where((t) => t.trim().isNotEmpty).length,
-        );
+    final undone = diff.state == AgentDiffState.undone;
     // 角色没起名时用「角色 N」，免得标题空着或只剩「· 角色负面」。
     final who = (diff.label?.trim().isNotEmpty ?? false)
         ? diff.label!.trim()
@@ -2799,145 +3084,140 @@ class _AgentDiffViewState extends State<AgentDiffView> {
             ? l.ag_field_characterNegative
             : '$who · ${l.ag_field_characterNegative}',
     };
-    final base = UiText.mono(12, color: c.muted, height: 1.75);
-    final style = diff.state == AgentDiffState.undone
-        ? base.copyWith(color: c.faint)
-        : base;
-    final window = agentDiffWindow(diff.segments);
-    final trimmed = window.contains(null);
-    for (final t in _taps) {
-      t.dispose();
-    }
-    _taps.clear();
-    TextStyle? kindStyle(AgentDiffKind k) => switch (k) {
-      AgentDiffKind.same => null,
-      AgentDiffKind.added => TextStyle(
-        color: c.ok,
-        backgroundColor: c.ok.withValues(alpha: .13),
-      ),
-      AgentDiffKind.removed => TextStyle(
-        color: c.error,
-        backgroundColor: c.error.withValues(alpha: .09),
-        decoration: TextDecoration.lineThrough,
-        decorationColor: c.error,
-      ),
-    };
-    TapGestureRecognizer tap() {
-      final t = TapGestureRecognizer()..onTap = _expand;
-      _taps.add(t);
-      return t;
+    String normalize(String value) => value
+        .split(',')
+        .map((v) => v.trim())
+        .where((v) => v.isNotEmpty)
+        .join(', ');
+    String tokens(AgentDiffKind kind) => normalize(
+      diff.segments.where((s) => s.kind == kind).map((s) => s.text).join(', '),
+    );
+    final del = tokens(undone ? AgentDiffKind.added : AgentDiffKind.removed);
+    final ins = tokens(undone ? AgentDiffKind.removed : AgentDiffKind.added);
+    final text =
+        (undone ? diff.before : diff.after) ??
+        normalize(
+          diff.segments
+              .where(
+                (s) =>
+                    s.kind !=
+                    (undone ? AgentDiffKind.added : AgentDiffKind.removed),
+              )
+              .map((s) => s.text)
+              .join(', '),
+        );
+    Widget row(String label, String value, Color color) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 23,
+              child: Center(
+                child: Text(
+                  label,
+                  style: UiText.mono(13, color: color, weight: FontWeight.w600),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                value,
+                key: Key('agent-diff-$label-${diff.id}'),
+                maxLines: AgentDiffView.maxLines ~/ 2,
+                overflow: TextOverflow.ellipsis,
+                style: UiText.mono(12, color: color, height: 1.6),
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
-    final shown = _all ? diff.segments : window;
-    final span = TextSpan(
-      children: [
-        for (final seg in shown)
-          if (seg == null)
-            TextSpan(
-              text: ' … ',
-              style: TextStyle(color: c.faint, fontWeight: FontWeight.w600),
-              mouseCursor: SystemMouseCursors.click,
-              recognizer: tap(),
-            )
-          else
-            TextSpan(text: seg.text, style: kindStyle(seg.kind)),
-      ],
-    );
-    return Column(
-      key: Key('agent-diff-${diff.id}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        SizedBox(
-          height: 24,
-          child: Row(
-            spacing: 6,
+    final plus = c.dark ? const Color(0xff6ed8a8) : const Color(0xff10764a);
+    final minus = c.dark ? const Color(0xfff29189) : const Color(0xffbb4944);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 4),
+      child: Column(
+        key: Key('agent-diff-${diff.id}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              // 标题和计数一起占满剩余宽度，状态和撤销贴右边。
-              // （Flexible + Spacer 会平分空白，右侧留出一截。）
+              AgentIcon(AgentGlyphs.pen, size: 15, color: c.muted),
+              const SizedBox(width: 8),
               Expanded(
-                child: Row(
-                  spacing: 6,
-                  children: [
-                    Flexible(
-                      child: AgentOverflowText(
-                        field,
-                        style: UiText.sans(
-                          12,
-                          weight: FontWeight.w600,
-                          color: c.ink,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      l.ag_diffCounts(
-                        count(AgentDiffKind.added),
-                        count(AgentDiffKind.removed),
-                      ),
-                      style: UiText.mono(11.5, color: c.faint),
-                    ),
-                  ],
+                child: AgentOverflowText(
+                  field,
+                  style: UiText.sans(13, color: c.ink, weight: FontWeight.w600),
                 ),
               ),
               _DiffStatus(
                 id: diff.id,
                 state: diff.state,
-                onUndo: () => s.actions.onUndoDiff(diff.id),
+                onUndo: () => scope.actions.onUndoDiff(diff.id),
               ),
+              if (undone &&
+                  diff.canRedo &&
+                  scope.actions.onRedoDiff != null) ...[
+                const SizedBox(width: 10),
+                _MiniAction(
+                  AgentGlyphs.refresh,
+                  l.common_redo,
+                  () => scope.run(() => scope.actions.onRedoDiff!(diff.id)),
+                  key: Key('agent-diff-redo-${diff.id}'),
+                ),
+              ],
             ],
           ),
-        ),
-        Container(
-          padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-          decoration: BoxDecoration(
-            color: agentSunk(c),
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: c.line),
-          ),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              var over = false;
-              if (!_all) {
-                final tp = TextPainter(
-                  text: TextSpan(style: style, children: [span]),
-                  maxLines: AgentDiffView.maxLines,
-                  textDirection: Directionality.of(context),
-                  textScaler: MediaQuery.textScalerOf(context),
-                )..layout(maxWidth: box.maxWidth);
-                over = tp.didExceedMaxLines;
-                tp.dispose();
-              }
-              final more = _all || trimmed || over;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text.rich(
-                    span,
-                    key: Key('agent-diff-text-${diff.id}'),
-                    maxLines: _all ? null : AgentDiffView.maxLines,
-                    overflow: _all ? null : TextOverflow.ellipsis,
-                    style: style,
+          const SizedBox(height: 7),
+          if (whole)
+            Padding(
+              padding: const EdgeInsets.only(left: 5, top: 2, bottom: 2),
+              child: Text(
+                text,
+                key: Key('agent-diff-full-${diff.id}'),
+                style: UiText.mono(12, color: c.ink, height: 1.7),
+              ),
+            )
+          else
+            Column(
+              key: Key('agent-diff-text-${diff.id}'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (del.isNotEmpty) row('−', del, minus),
+                if (ins.isNotEmpty) row('+', ins, plus),
+              ],
+            ),
+          const SizedBox(height: 3),
+          Padding(
+            padding: const EdgeInsets.only(right: 6, left: 3),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              children: [
+                _MiniAction(
+                  whole ? AgentGlyphs.chevron : AgentGlyphs.chevronRight,
+                  whole ? l.ag_showDiff : l.ag_showPrompt,
+                  () {
+                    _preserveReadingPosition(context, opening: !whole);
+                    setState(() => whole = !whole);
+                  },
+                  key: Key('agent-diff-more-${diff.id}'),
+                ),
+                if (text.isNotEmpty)
+                  _MiniAction(
+                    copied == text ? AgentGlyphs.check : AgentGlyphs.copy,
+                    copied == text ? l.common_copied : l.ag_copyPrompt,
+                    () => _copy(text),
+                    key: Key('agent-diff-copy-${diff.id}'),
                   ),
-                  if (more)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: AgentButton(
-                          key: Key('agent-diff-more-${diff.id}'),
-                          label: _all ? l.ag_diffCollapse : l.ag_diffExpand,
-                          style: AgentButtonStyle.ghost,
-                          height: 22,
-                          onPressed: () => setState(() => _all = !_all),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -3637,127 +3917,173 @@ class AgentParamView extends StatelessWidget {
 /// 角色位置改动卡：左边按画面比例的迷你板（V4 起为无极定位，不画格子；虚线圈 = 原位置，
 /// 箭头指向新位置），右边只列动过的角色，其余合成一行。AI 选择时坐标不生效，不画板。
 /// 只提示，不撤销。
-class AgentPositionView extends StatelessWidget {
+class AgentPositionView extends StatefulWidget {
   const AgentPositionView({super.key, required this.block});
   final AgentPositionBlock block;
-
-  /// 与生成页定位板 `GenPositionBoard.palette` 一致：同一角色在两处颜色相同。
-  /// 人多时颜色循环，靠圆点里的编号区分。
   static const palette = AgentPositionBoard.palette;
+  static Color colorOf(int i) => AgentPositionBoard.colorOf(i);
+  @override
+  State<AgentPositionView> createState() => _AgentPositionViewState();
+}
 
-  static Color colorOf(int index) => AgentPositionBoard.colorOf(index);
-
+class _AgentPositionViewState extends State<AgentPositionView> {
+  bool before = false;
+  void compare() => setState(() => before = !before);
   @override
   Widget build(BuildContext context) {
-    final c = context.ui;
-    final l = context.l10n;
+    final c = context.ui, l = context.l10n;
+    final block = widget.block;
+    final marks = block.marks;
+    final moved = block.moved.toList();
+    final rest = marks.length - moved.length;
+    final ai = block.customAfter == false;
+    final canCompare = !ai && moved.any((e) => e.before != null);
     String mode(bool custom) =>
         custom ? l.characterCanvas_custom : l.characterCanvas_aiChoice;
-    final ai = block.customAfter == false;
-    final moved = block.moved.toList();
-    final rest = block.marks.length - moved.length;
-    return Column(
-      key: Key('agent-position-${block.id}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
-      children: [
-        SizedBox(
-          height: 24,
-          child: Row(
-            spacing: 6,
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 4),
+      child: Column(
+        key: Key('agent-position-${block.id}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            spacing: 8,
             children: [
-              AgentIcon(AgentGlyphs.hand, size: 14, color: c.muted),
+              AgentIcon(
+                'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8',
+                size: 15,
+                color: c.muted,
+              ),
               Expanded(
                 child: Row(
                   spacing: 6,
                   children: [
                     Flexible(
-                      child: Text(
+                      child: AgentOverflowText(
                         l.ag_positionTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: UiText.sans(
-                          12,
-                          weight: FontWeight.w600,
+                          13,
                           color: c.ink,
+                          weight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    if (block.customAfter != null)
-                      _ModePill(
-                        key: Key('agent-position-mode-${block.id}'),
-                        text: block.modeChanged
-                            ? '${mode(block.customBefore!)} → ${mode(block.customAfter!)}'
-                            : mode(block.customAfter!),
-                        highlight: block.modeChanged,
+                    if (!ai && MediaQuery.sizeOf(context).width >= 380)
+                      Text(
+                        l.ag_positionNumber(marks.length),
+                        style: UiText.sans(11.5, color: c.muted),
                       ),
                   ],
                 ),
               ),
-              AgentIcon(AgentGlyphs.check, size: 14, color: c.ok),
-              Text(l.ag_positionApplied, style: UiText.sans(12, color: c.ok)),
+              if (canCompare)
+                _MiniAction(
+                  'M3 8h17l-4-4m5 12H4l4 4',
+                  before ? l.ag_compareAfter : l.ag_compareBefore,
+                  compare,
+                  key: Key('agent-compare-${block.id}'),
+                ),
             ],
           ),
-        ),
-        if (ai)
-          Text(
-            l.ag_positionAiHint,
-            style: UiText.sans(11.5, color: c.faint, height: 1.45),
-          )
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 14,
-            children: [
-              AgentPositionBoard(block: block),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 7,
-                    children: [
-                      for (final m in moved) _Legend(mark: m),
-                      if (rest > 0)
-                        Text(
-                          moved.isEmpty
-                              ? l.ag_positionAllSame(rest)
-                              : l.ag_positionRestSame(rest),
-                          key: Key('agent-position-rest-${block.id}'),
-                          style: UiText.sans(11.5, color: c.faint, height: 1.3),
+          if (block.modeChanged)
+            Row(
+              children: [
+                Expanded(
+                  child: AgentOverflowText(
+                    '${mode(block.customBefore!)} → ${mode(block.customAfter!)}',
+                    key: Key('agent-position-mode-${block.id}'),
+                    style: UiText.sans(11.5, color: c.muted),
+                  ),
+                ),
+                Text(l.ag_positionApplied, style: UiText.sans(12, color: c.ok)),
+              ],
+            ),
+          const SizedBox(height: 8),
+          if (ai)
+            Text(
+              l.ag_positionAiHint,
+              style: UiText.sans(11.5, color: c.muted, height: 1.45),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, box) {
+                final aspect = (block.aspect ?? 2 / 3).clamp(.5, 2.0);
+                final width = math.min(box.maxWidth * .456, 184.0);
+                final double? height = aspect >= 1 && marks.length <= 6
+                    ? width / aspect
+                    : null;
+                Widget board(double v) => AgentPositionBoard(
+                  height: height,
+                  block: AgentPositionBlock(
+                    id: block.id,
+                    aspect: aspect,
+                    marks: [
+                      for (final m in marks)
+                        AgentPositionMark(
+                          index: m.index,
+                          name: m.name,
+                          added: m.added,
+                          before: v == 0 ? null : m.before,
+                          after: v == 0
+                              ? m.before
+                              : v == 1
+                              ? m.after
+                              : m.before != null && m.after != null
+                              ? Offset.lerp(m.before, m.after, v)
+                              : v < .5
+                              ? m.before
+                              : m.after,
                         ),
                     ],
                   ),
-                ),
-              ),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
-class _ModePill extends StatelessWidget {
-  const _ModePill({super.key, required this.text, required this.highlight});
-  final String text;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    final tone = highlight ? c.accent : c.muted;
-    return Container(
-      height: 20,
-      padding: const EdgeInsets.symmetric(horizontal: 7),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: tone.withValues(alpha: highlight ? .11 : .08),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        text,
-        maxLines: 1,
-        style: UiText.sans(11, weight: FontWeight.w500, color: tone, height: 1),
+                );
+                final preview = canCompare
+                    ? _FlatAction(
+                        onTap: compare,
+                        label: before ? l.ag_compareAfter : l.ag_compareBefore,
+                        builder: (hot) => TweenAnimationBuilder<double>(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 420),
+                          curve: Curves.easeInOutCubic,
+                          tween: Tween<double>(end: before ? 0 : 1),
+                          builder: (context, v, _) => board(v),
+                        ),
+                      )
+                    : board(1);
+                final legend = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 10,
+                  children: [
+                    for (final m in moved) _Legend(mark: m, before: before),
+                    if (rest > 0)
+                      Text(
+                        moved.isEmpty
+                            ? l.ag_positionAllSame(rest)
+                            : l.ag_positionRestSame(rest),
+                        key: Key('agent-position-rest-${block.id}'),
+                        style: UiText.sans(11.5, color: c.muted),
+                      ),
+                  ],
+                );
+                if (marks.length > 6 && box.maxWidth < 310) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 12,
+                    children: [preview, legend],
+                  );
+                }
+                return Row(
+                  spacing: box.maxWidth < 325 ? 13 : 20,
+                  children: [
+                    preview,
+                    Expanded(child: legend),
+                  ],
+                );
+              },
+            ),
+        ],
       ),
     );
   }
@@ -3766,15 +4092,16 @@ class _ModePill extends StatelessWidget {
 /// 图例一行：彩色编号点 + 名字 + 方位变化（「左上 → 中下」）；同一方位里微调时
 /// 写「正中 · 微调」。悬停看精确坐标。
 class _Legend extends StatelessWidget {
-  const _Legend({required this.mark});
+  const _Legend({required this.mark, required this.before});
   final AgentPositionMark mark;
+  final bool before;
 
   @override
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
     final m = mark;
-    final mono = UiText.sans(11.5, color: c.faint, height: 1.2);
+    final mono = UiText.sans(11.5, color: c.muted, height: 1.2);
     String coords(Offset p) =>
         '${p.dx.toStringAsFixed(2)}, ${p.dy.toStringAsFixed(2)}';
     String place(Offset? p) => p == null
@@ -3789,12 +4116,6 @@ class _Legend extends StatelessWidget {
       if (m.before != null) coords(m.before!),
       if (m.after != null) coords(m.after!),
     ].join(' → ');
-    final now = UiText.sans(
-      11.5,
-      weight: FontWeight.w600,
-      color: c.ok,
-      height: 1.2,
-    );
     return Tooltip(
       message: tip,
       child: Row(
@@ -3803,32 +4124,40 @@ class _Legend extends StatelessWidget {
         children: [
           AgentPositionDot(index: m.index, size: 16),
           Expanded(
-            child: Text(
-              (m.name?.trim().isNotEmpty ?? false)
-                  ? m.name!.trim()
-                  : l.gen_characterN(m.index + 1),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: UiText.sans(12, color: c.ink, height: 1.2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 3,
+              children: [
+                AgentOverflowText(
+                  (m.name?.trim().isNotEmpty ?? false)
+                      ? m.name!.trim()
+                      : l.gen_characterN(m.index + 1),
+                  style: UiText.sans(
+                    12.5,
+                    color: c.ink,
+                    weight: FontWeight.w500,
+                  ),
+                ),
+                if (before)
+                  Text(place(m.before), style: mono)
+                else if (nudge)
+                  Text('${place(m.after)} · ${l.ag_positionNudge}', style: mono)
+                else
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      if (m.added)
+                        Text(l.ag_positionNew, style: mono)
+                      else ...[
+                        Text(place(m.before), style: mono),
+                        Text('→', style: mono),
+                      ],
+                      Text(place(m.after), style: mono),
+                    ],
+                  ),
+              ],
             ),
           ),
-          if (nudge)
-            Text('${place(m.after)} · ${l.ag_positionNudge}', style: now)
-          else ...[
-            if (m.added)
-              Text(l.ag_positionNew, style: mono)
-            else ...[
-              Text(
-                place(m.before),
-                style: mono.copyWith(
-                  decoration: TextDecoration.lineThrough,
-                  decorationColor: c.faint,
-                ),
-              ),
-              Text('→', style: mono),
-            ],
-            Text(place(m.after), style: now),
-          ],
         ],
       ),
     );

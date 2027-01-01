@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/api_constants.dart';
+import '../../../core/krita/bridge_draft_guard.dart';
 import '../../../data/models/prompt_block/pill_document.dart';
 import '../../../data/models/character/character_prompt.dart';
 import '../../providers/character_prompt_provider.dart';
@@ -77,13 +78,47 @@ class AgentDiffUndo {
   Future<bool> restore(AgentDiffRestore diff, Directory directory) =>
       restoreAll([diff], directory);
 
+  /// Capture the inverse from the same snapshot we back up for this write.
+  /// Only the changed lane is retained, never a UI reconstruction of the diff.
+  Future<AgentDiffRestore?> swapPrompt(
+    AgentDiffRestore diff,
+    Directory directory,
+  ) async {
+    if (diff.field != 'prompt' &&
+        diff.field != 'negative_prompt' &&
+        diff.characterId == null) {
+      return null;
+    }
+    AgentDiffRestore? inverse;
+    final ok = await restoreAll(
+      [diff],
+      directory,
+      onApplied: (before, version) {
+        final key = diff.characterId == null ? diff.field : 'characters';
+        inverse = AgentDiffRestore(
+          id: diff.id,
+          field: diff.field,
+          characterId: diff.characterId,
+          characterIndex: diff.characterIndex,
+          version: version,
+          backup: {
+            'fields': {key: before.fields[key]},
+            'documents': {key: before.documents[key]},
+          },
+        );
+      },
+    );
+    return ok ? inverse : null;
+  }
+
   /// Restores several cards of the same change in a single guarded write.
   /// Every card must still match the current draft version; otherwise nothing
   /// is written.
   Future<bool> restoreAll(
     List<AgentDiffRestore> diffs,
-    Directory directory,
-  ) async {
+    Directory directory, {
+    void Function(BridgeDraftSnapshot before, String version)? onApplied,
+  }) async {
     if (diffs.isEmpty) return false;
     final version = diffs.first.version;
     if (version.isEmpty ||
@@ -244,11 +279,13 @@ class AgentDiffUndo {
       }
       plan.patch['characters'] = current;
     }
+    late final BridgeDraftSnapshot before;
     return guardedAgentUndo(
       expected: version,
       version: () => ref.read(bridgeDraftVersionProvider),
       backup: () async {
-        await backupBridgeDraft(directory, readBridgeDraft(ref));
+        before = readBridgeDraft(ref);
+        await backupBridgeDraft(directory, before);
       },
       apply: () {
         ref.read(bridgeDraftWriterProvider)(plan.patch);
@@ -286,6 +323,8 @@ class AgentDiffUndo {
         for (final MapEntry(:key, :value) in plan.documents.entries) {
           ref.read(pillWorkspaceProvider(key).notifier).restoreDocument(value);
         }
+        // Capture the post-write version in the same synchronous section.
+        onApplied?.call(before, ref.read(bridgeDraftVersionProvider));
       },
     );
   }

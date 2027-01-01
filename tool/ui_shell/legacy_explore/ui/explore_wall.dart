@@ -13,6 +13,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
+import '../legacy_l10n.dart';
 import 'explore_contract.dart';
 import 'explore_format.dart';
 import 'explore_page.dart';
@@ -60,11 +61,14 @@ class _ExploreWallState extends State<ExploreWall> {
           spacing: 12,
           children: [
             UiGlyph(UiGlyphs.inbox, size: 30, color: c.faint),
-            Text(l.explore_filterEmpty, style: UiText.sans(13, color: c.muted)),
+            Text(
+              l.legacy.explore_filterEmpty,
+              style: UiText.sans(13, color: c.muted),
+            ),
             UiBtn(
               key: const Key('explore-filter-reset'),
               onTap: () => ctrl.setFilter(ExploreFilter.all),
-              children: [Text(l.explore_showAll)],
+              children: [Text(l.legacy.explore_showAll)],
             ),
           ],
         ),
@@ -113,13 +117,13 @@ List<UiMenuItem> exploreFailedCandidateMenu(
   return [
     UiMenuItem(
       key: const Key('explore-menu-retry'),
-      label: l.explore_retryFailed,
+      label: l.legacy.explore_retryFailed,
       glyph: UiGlyphs.retry,
       onTap: scope.actions.onRetryFailed,
     ),
     UiMenuItem(
       key: const Key('explore-menu-delete'),
-      label: l.explore_delete,
+      label: l.legacy.explore_delete,
       glyph: UiGlyphs.trash,
       danger: true,
       divider: true,
@@ -146,36 +150,38 @@ List<UiMenuItem> exploreCandidateMenu(
   return [
     if (detail && single)
       UiMenuItem(
-        label: l.explore_openLarge,
+        label: l.legacy.explore_openLarge,
         glyph: UiGlyphs.expand,
         trailing: 'Enter',
         onTap: () => ctrl.openDetail(x.key),
       ),
     UiMenuItem(
-      label: x.favorite ? l.explore_unfavorite : l.explore_favorite,
+      label: x.favorite
+          ? l.legacy.explore_unfavorite
+          : l.legacy.explore_favorite,
       glyph: UiGlyphs.heartLib,
       trailing: 'F',
       onTap: () => a.onSetFavorite(keys, !x.favorite),
     ),
     UiMenuItem(
-      label: l.explore_addToEvolution,
+      label: l.legacy.explore_addToEvolution,
       glyph: UiGlyphs.evo,
       trailing: 'E',
       onTap: () => ctrl.startEvolution(keys),
     ),
     UiMenuItem(
-      label: l.explore_saveBlock,
+      label: l.legacy.explore_saveBlock,
       glyph: UiGlyphs.archive,
       onTap: () => ctrl.saveBlock(keys),
     ),
     if (single)
       UiMenuItem(
-        label: l.explore_applyToEditor,
+        label: l.legacy.explore_applyToEditor,
         glyph: UiGlyphs.enter,
         onTap: () => a.onApplyToEditor(x.key),
       ),
     UiMenuItem(
-      label: l.explore_copyArtists,
+      label: l.legacy.explore_copyArtists,
       glyph: UiGlyphs.copy,
       trailing: 'Ctrl C',
       onTap: () => a.onCopyArtists(keys),
@@ -199,14 +205,16 @@ List<UiMenuItem> exploreCandidateMenu(
     ),
     if (x.groupId != null)
       UiMenuItem(
-        label: l.explore_ungroup,
+        label: l.legacy.explore_ungroup,
         glyph: UiGlyphs.inbox,
         trailing: '0',
         onTap: () => a.onAssignGroup(keys, null),
       ),
     UiMenuItem(
       key: const Key('explore-menu-delete'),
-      label: single ? l.explore_delete : l.explore_deleteN(keys.length),
+      label: single
+          ? l.legacy.explore_delete
+          : l.legacy.explore_deleteN(keys.length),
       glyph: UiGlyphs.trash,
       danger: true,
       divider: true,
@@ -262,18 +270,18 @@ class _ExploreCardState extends State<ExploreCard> with ExploreQuickOpen {
       ExploreCandidateState.pending => _StateFace(
         glyph: UiGlyphs.dice,
         color: c.faint,
-        text: l.explore_queued(x.number),
+        text: l.legacy.explore_queued(x.number),
       ),
       ExploreCandidateState.running => RepaintBoundary(
         child: _Running(number: x.number),
       ),
       ExploreCandidateState.failed => Tooltip(
-        message: x.error ?? l.explore_failed,
+        message: x.error ?? l.legacy.explore_failed,
         child: _StateFace(
           glyph: UiGlyphs.alert,
           color: c.error,
-          text: l.explore_failed,
-          sub: l.explore_failedHover,
+          text: l.legacy.explore_failed,
+          sub: l.legacy.explore_failedHover,
           background: Color.alphaBlend(
             c.error.withValues(alpha: .08),
             c.control,
@@ -323,7 +331,7 @@ class _ExploreCardState extends State<ExploreCard> with ExploreQuickOpen {
                             left: 6,
                             bottom: 6,
                             child: Tooltip(
-                              message: l.explore_parentTip,
+                              message: l.legacy.explore_parentTip,
                               child: Container(
                                 width: 20,
                                 height: 20,
@@ -387,7 +395,7 @@ class _ExploreCardState extends State<ExploreCard> with ExploreQuickOpen {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
             child: x.done
-                ? ExploreArtistsText(x.atoms, empty: l.explore_noArtists)
+                ? ExploreArtistsText(x.atoms, empty: l.legacy.explore_noArtists)
                 : const SizedBox.shrink(),
           ),
         ),
@@ -513,7 +521,7 @@ class _RunningState extends State<_Running>
           children: [
             const UiSpinner(size: 22),
             Text(
-              l.explore_generatingN(widget.number),
+              l.legacy.explore_generatingN(widget.number),
               style: UiText.sans(12, weight: FontWeight.w500, color: c.accent),
             ),
           ],
@@ -535,8 +543,8 @@ class _Heart extends StatelessWidget {
     final on = candidate.favorite;
     return Tooltip(
       message: on
-          ? context.l10n.explore_unfavorite
-          : context.l10n.explore_favorite,
+          ? context.l10n.legacy.explore_unfavorite
+          : context.l10n.legacy.explore_favorite,
       child: UiPressable(
         key: Key('explore-heart-${candidate.key}'),
         onTap: () => scope.actions.onSetFavorite([candidate.key], !on),
@@ -695,7 +703,9 @@ class _HoverBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               b(
-                x.favorite ? l.explore_unfavorite : l.explore_favorite,
+                x.favorite
+                    ? l.legacy.explore_unfavorite
+                    : l.legacy.explore_favorite,
                 Icon(
                   x.favorite
                       ? StudioIcons.galleryHeartFilled
@@ -707,26 +717,26 @@ class _HoverBar extends StatelessWidget {
                 'fav',
               ),
               b(
-                l.explore_addToEvolution,
+                l.legacy.explore_addToEvolution,
                 UiGlyph(UiGlyphs.evo, size: iconSize, color: Colors.white),
                 () => ctrl.startEvolution([x.key]),
                 'evo',
               ),
               b(
-                l.explore_saveBlock,
+                l.legacy.explore_saveBlock,
                 UiGlyph(UiGlyphs.archive, size: iconSize, color: Colors.white),
                 () => ctrl.saveBlock([x.key]),
                 'block',
               ),
               b(
-                l.explore_openLarge,
+                l.legacy.explore_openLarge,
                 UiGlyph(UiGlyphs.expand, size: iconSize, color: Colors.white),
                 () => ctrl.openDetail(x.key),
                 'open',
               ),
               Builder(
                 builder: (bctx) => b(
-                  l.explore_more,
+                  l.legacy.explore_more,
                   UiGlyph(UiGlyphs.more, size: iconSize, color: Colors.white),
                   () {
                     final box = bctx.findRenderObject()! as RenderBox;
@@ -842,7 +852,9 @@ class ExploreSelectionBar extends StatelessWidget {
             spacing: 4,
             children: [
               Text(
-                any ? l.explore_selectedN(keys.length) : l.explore_selectHint,
+                any
+                    ? l.legacy.explore_selectedN(keys.length)
+                    : l.legacy.explore_selectHint,
                 style: UiText.sans(12.5, weight: FontWeight.w600, color: fg),
               ),
               const SizedBox(width: 4),
@@ -855,7 +867,11 @@ class ExploreSelectionBar extends StatelessWidget {
                   size: 15,
                   color: any ? fg : fg.withValues(alpha: .45),
                 ),
-                Text(allFav ? l.explore_unfavorite : l.explore_favorite),
+                Text(
+                  allFav
+                      ? l.legacy.explore_unfavorite
+                      : l.legacy.explore_favorite,
+                ),
               ], () => scope.actions.onSetFavorite(keys, !allFav)),
               Builder(
                 builder: (bctx) => b(
@@ -866,7 +882,7 @@ class ExploreSelectionBar extends StatelessWidget {
                       size: 15,
                       color: any ? fg : fg.withValues(alpha: .45),
                     ),
-                    Text(l.explore_group),
+                    Text(l.legacy.explore_group),
                     UiGlyph(
                       UiGlyphs.chevronDown,
                       size: 12,
@@ -897,7 +913,7 @@ class ExploreSelectionBar extends StatelessWidget {
                           onTap: () => ctrl.beginAddGroup(keys),
                         ),
                         UiMenuItem(
-                          label: l.explore_ungroup,
+                          label: l.legacy.explore_ungroup,
                           glyph: UiGlyphs.inbox,
                           trailing: '0',
                           onTap: () => scope.actions.onAssignGroup(keys, null),
@@ -913,7 +929,7 @@ class ExploreSelectionBar extends StatelessWidget {
                   size: 15,
                   color: any ? fg : fg.withValues(alpha: .45),
                 ),
-                Text(l.explore_saveBlock),
+                Text(l.legacy.explore_saveBlock),
               ], () => ctrl.saveBlock(keys)),
               b(
                 'evo',
@@ -923,7 +939,7 @@ class ExploreSelectionBar extends StatelessWidget {
                     size: 15,
                     color: any ? c.onEvo : c.onEvo.withValues(alpha: .45),
                   ),
-                  Text(l.explore_startEvolution),
+                  Text(l.legacy.explore_startEvolution),
                 ],
                 () => ctrl.startEvolution(keys),
                 bg: c.evo,
@@ -940,13 +956,13 @@ class ExploreSelectionBar extends StatelessWidget {
                   ),
                 ],
                 () => ctrl.delete(keys),
-                tip: l.explore_deleteN(keys.length),
+                tip: l.legacy.explore_deleteN(keys.length),
               ),
               UiPressable(
                 key: const Key('explore-sel-close'),
                 onTap: () => ctrl.setSelecting(false),
                 builder: (context, hover) => Tooltip(
-                  message: l.explore_selectExit,
+                  message: l.legacy.explore_selectExit,
                   child: Container(
                     width: 32,
                     height: 32,

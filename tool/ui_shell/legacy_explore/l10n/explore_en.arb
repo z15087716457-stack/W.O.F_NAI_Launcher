@@ -1,0 +1,551 @@
+{
+  "@@locale": "en",
+  "styleExplore_discardChangesConfirm": "Continue and discard",
+  "styleExplore_runBusy": "Generation busy, try again later",
+  "styleExplore_adoptBlockSaved": "Saved as block “{name}”",
+  "@styleExplore_adoptBlockSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "styleExplore_adoptBlockEmpty": "The selected candidates have no artist strings or positive prompts to save",
+  "styleExplore_appliedToEditor": "Applied to editor",
+  "@styleExplore_appliedToEditor": {
+    "description": "Candidate prompt applied to editor."
+  },
+  "explore_back": "Style explore",
+  "explore_close": "Close",
+  "explore_cancel": "Cancel",
+  "explore_done": "Done",
+  "explore_more": "More",
+  "explore_rename": "Rename",
+  "explore_remove": "Remove",
+  "explore_copy": "Copy",
+  "explore_undo": "Undo",
+  "explore_expand": "Expand",
+  "explore_expandAll": "Show all",
+  "explore_collapse": "Collapse",
+  "explore_previous": "Previous",
+  "explore_next": "Next",
+  "explore_today": "Today {time}",
+  "@explore_today": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "explore_yesterday": "Yesterday {time}",
+  "@explore_yesterday": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "explore_monthDay": "{month}/{day} {time}",
+  "@explore_monthDay": {
+    "placeholders": {
+      "month": {},
+      "day": {},
+      "time": {}
+    }
+  },
+  "explore_fullDate": "{year}/{month}/{day}",
+  "@explore_fullDate": {
+    "placeholders": {
+      "year": {},
+      "month": {},
+      "day": {}
+    }
+  },
+  "explore_sectionToday": "Today",
+  "explore_thisWeek": "This week",
+  "explore_earlier": "Earlier",
+  "explore_variables": "Random variables",
+  "explore_variablesHint": "Re-roll per image",
+  "explore_variablesInfo": "Enabled sequential and random blocks follow their own draw rules. Results from blocks marked as genetic targets are combined into a parent prompt for breeding.",
+  "explore_variablesEmpty": "No random blocks in the prompt yet. Insert one from the block library (e.g. an artist pool) and every image draws again.",
+  "explore_openBlockLibrary": "Open block library",
+  "explore_variableMissing": "Block deleted",
+  "explore_poolSize": "{count} in pool",
+  "@explore_poolSize": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_evolutionTarget": "Genetic target",
+  "explore_draw": "Draw 1 candidate",
+  "explore_stopGenerating": "Stop",
+  "explore_busy": "Generating",
+  "explore_insufficient": "Not enough Anlas",
+  "explore_count": "{count} images",
+  "@explore_count": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_favoritesCount": "{count} favorites",
+  "@explore_favoritesCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_linesCount": "{count} lines",
+  "@explore_linesCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_progressChildren": "{line} G{gen} · {done} / {total}",
+  "@explore_progressChildren": {
+    "placeholders": {
+      "line": {},
+      "gen": {},
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_paused": "Paused · {where}",
+  "@explore_paused": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "explore_sizeSmall": "Small cards",
+  "explore_sizeLarge": "Large cards",
+  "explore_inspector": "Inspector",
+  "explore_hideInspector": "Hide",
+  "explore_tabCandidates": "Candidates",
+  "explore_tabEvolution": "Evolution",
+  "explore_filterAll": "All",
+  "explore_filterFavorites": "Favorites",
+  "explore_filterUngrouped": "Ungrouped",
+  "explore_addGroup": "Group",
+  "explore_deleteGroup": "Delete group (members become ungrouped)",
+  "explore_newLine": "New line",
+  "explore_deleteLine": "Delete line",
+  "explore_evoHelp": "How it works",
+  "explore_evoHelpBody": "1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children or elite parents to breed the next generation; expand any earlier generation anytime to supplement more children or pull picks forward.",
+  "explore_select": "Select",
+  "explore_selectAll": "Select all",
+  "explore_selectDone": "Done",
+  "explore_selectExit": "Exit selection  Esc",
+  "explore_selectHint": "Click cards to select",
+  "explore_selectedN": "{count} selected",
+  "@explore_selectedN": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_sortNewest": "Newest first. Click for oldest first.",
+  "explore_sortOldest": "Oldest first. Click for newest first.",
+  "explore_generatingShort": "Generating {done} / {total}",
+  "@explore_generatingShort": {
+    "placeholders": {
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_filterEmpty": "No candidates match this filter",
+  "explore_showAll": "Show all",
+  "explore_queued": "Queued #{number}",
+  "@explore_queued": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_generatingN": "Generating #{number}",
+  "@explore_generatingN": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_failed": "Failed",
+  "explore_failedHover": "Hover for the reason",
+  "explore_noArtists": "No artists drawn",
+  "explore_parentTip": "Already a parent in an evolution line",
+  "explore_favorite": "Favorite",
+  "explore_favorited": "Favorited",
+  "explore_unfavorite": "Unfavorite",
+  "explore_addToEvolution": "Add to evolution",
+  "explore_startEvolution": "Start evolution",
+  "explore_saveBlock": "Save as block",
+  "explore_applyToEditor": "Apply to editor",
+  "explore_copyArtists": "Copy artists",
+  "explore_openLarge": "Open large",
+  "explore_group": "Group",
+  "explore_groups": "Groups",
+  "explore_groupsHint": "Press 1–9 to group",
+  "explore_ungroup": "Ungroup",
+  "explore_delete": "Delete",
+  "explore_deleteN": "Delete {count}",
+  "@explore_deleteN": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_deleteThis": "Delete this image",
+  "explore_deleted": "Deleted {count}",
+  "@explore_deleted": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_inspectorEmpty": "Click a candidate to see which artists it drew",
+  "explore_childN": "Offspring #{number}",
+  "@explore_childN": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_genOp": "G{gen} · {op}",
+  "@explore_genOp": {
+    "placeholders": {
+      "gen": {},
+      "op": {}
+    }
+  },
+  "explore_drawn": "Drawn for this image",
+  "explore_drawEmpty": "Nothing drawn this time (the pool has empty entries)",
+  "explore_origin": "How it was made",
+  "explore_seed": "Seed",
+  "explore_elapsed": "Time",
+  "explore_params": "Params",
+  "explore_sampler": "Sampler",
+  "explore_model": "Model",
+  "explore_steps": "{count} steps",
+  "@explore_steps": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_fullPrompt": "Full prompt",
+  "explore_negative": "Negative",
+  "explore_failReason": "Reason",
+  "explore_retryFailed": "Retry failed candidates",
+  "explore_waitHint": "Artists show up here once it is generated",
+  "explore_mergedArtists": "Combined artists · {count}",
+  "@explore_mergedArtists": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_multiHint": "Save as block merges these artists into one block; in evolution each image becomes a parent.",
+  "explore_evoEmptyTitle": "No evolution lines yet",
+  "explore_evoEmptyBody": "Pick a few candidates you like and press \"Start evolution\" to breed new artist mixes from the good ones.",
+  "explore_evoGoPick": "Pick from candidates",
+  "explore_gen": "G{number}",
+  "@explore_gen": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_current": "Current",
+  "explore_genFirst": "Started from {picked} candidates · {children} offspring",
+  "@explore_genFirst": {
+    "placeholders": {
+      "picked": {},
+      "children": {}
+    }
+  },
+  "explore_genFrom": "{parents} parents → {children} offspring · {picked} picked from G{from}",
+  "@explore_genFrom": {
+    "placeholders": {
+      "parents": {},
+      "children": {},
+      "from": {},
+      "picked": {}
+    }
+  },
+  "explore_generateChildren": "Generate {count} offspring",
+  "@explore_generateChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_children": "Offspring · {count}",
+  "@explore_children": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_pickedN": "{count} picked",
+  "@explore_pickedN": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_breedHint": "Check children (or left parents) to keep; the rest are eliminated",
+  "explore_breed": "Breed G{next} from {count}",
+  "@explore_breed": {
+    "placeholders": {
+      "count": {},
+      "next": {}
+    }
+  },
+  "explore_noChildren": "No children yet · Choose a mode and click Generate",
+  "explore_opMutation": "Mutation",
+  "explore_opCrossover": "Crossover",
+  "explore_opInjection": "Injection",
+  "explore_searchRuns": "Search explorations",
+  "explore_newRun": "New exploration",
+  "explore_newRunHint": "Starts with the current prompt and settings; rename any time",
+  "explore_runRunning": "Generating {done}/{total}",
+  "@explore_runRunning": {
+    "placeholders": {
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_runPaused": "Paused {done}/{total}",
+  "@explore_runPaused": {
+    "placeholders": {
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_runFailed": "{count} failed",
+  "@explore_runFailed": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_noRunMatch": "No matching explorations",
+  "explore_runMenuHint": "Auto-named from random blocks + date · hover a row and use ⋯ to rename or delete",
+  "explore_deleteRun": "Delete exploration",
+  "explore_deleteRunTitle": "Delete \"{name}\"?",
+  "@explore_deleteRunTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_deleteRunBody": "Its {count} candidates and all evolution lines will be deleted. This cannot be undone. Gallery images are not affected.",
+  "@explore_deleteRunBody": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_deleteLineTitle": "Delete line \"{name}\"?",
+  "@explore_deleteLineTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_deleteLineBody": "Its {count} offspring will be deleted. This cannot be undone. Candidates are not affected.",
+  "@explore_deleteLineBody": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_onboardingTitle": "Explore styles with random blocks",
+  "explore_onboardingBody": "Every image draws again from your artist pool — keep the mixes you like and let them evolve.",
+  "explore_step1": "Add a random block",
+  "explore_step1Body": "Insert a random block from the library into the prompt, e.g. an artist pool.",
+  "explore_step2": "Draw a candidate",
+  "explore_step2Body": "Click “Draw 1 candidate” to add a new image at the top.",
+  "explore_step3": "Keep, evolve, save",
+  "explore_step3Body": "Favorite what you like, evolve it, and save the mixes you love as blocks.",
+  "explore_detected": "{count} detected",
+  "@explore_detected": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_noVariables": "No random blocks yet",
+  "explore_openPrevious": "Open a previous exploration",
+  "explore_evoTitle": "Start evolution with {count} candidates",
+  "@explore_evoTitle": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_evoJoinTitle": "Add {count} to \"{line}\" G{gen}",
+  "@explore_evoJoinTitle": {
+    "placeholders": {
+      "count": {},
+      "line": {},
+      "gen": {}
+    }
+  },
+  "explore_evoStep1": "Parents",
+  "explore_evoStep1Body": "Each candidate's artist string is a parent",
+  "explore_evoStep2": "Offspring",
+  "explore_evoStep2Body": "Crossover, mutation, new artists",
+  "explore_evoStep3": "Pick",
+  "explore_evoStep3Body": "Tick favorites to breed the next one",
+  "explore_evoNewLine": "New line",
+  "explore_evoJoin": "Join \"{line}\" G{gen}",
+  "@explore_evoJoin": {
+    "placeholders": {
+      "line": {},
+      "gen": {}
+    }
+  },
+  "explore_lineName": "Line name",
+  "explore_lineDefault": "Line {number}",
+  "@explore_lineDefault": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_evoParents": "Generation 1 parents · {count}",
+  "@explore_evoParents": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_evoAddParents": "Parents to add · {count}",
+  "@explore_evoAddParents": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_addCustom": "Add a custom artist string",
+  "explore_customHint": "e.g. 0.8::artist:ciloranko::, artist:rella (Enter to add)",
+  "explore_targetBefore": "Genetic targets:",
+  "explore_targetAfter": "combine their draws into the parent prompt",
+  "explore_noTarget": "No genetic targets yet. Enable genetics on a sequential or random block.",
+  "explore_createOnly": "Create only",
+  "explore_joinOnly": "Add only",
+  "explore_createGenerate": "Create & generate {count}",
+  "@explore_createGenerate": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_saveBlockTitle": "Save as prompt block",
+  "explore_untitled": "Untitled",
+  "explore_blockFromOne": "From candidate #{number}",
+  "@explore_blockFromOne": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_blockFromMany": "From {count} candidates, merged and deduplicated",
+  "@explore_blockFromMany": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_blockNameMany": "{run} · Picks {count}",
+  "@explore_blockNameMany": {
+    "placeholders": {
+      "run": {},
+      "count": {}
+    }
+  },
+  "explore_blockContent": "Content",
+  "explore_blockArtists": "Drawn artists only",
+  "explore_blockFull": "Full positive prompt",
+  "explore_blockFullSingle": "Full prompt is available for a single candidate",
+  "explore_blockRemoveHint": "Click × to drop artists",
+  "explore_blockKept": "Keeping {kept} / {total}",
+  "@explore_blockKept": {
+    "placeholders": {
+      "kept": {},
+      "total": {}
+    }
+  },
+  "explore_blockName": "Name",
+  "explore_blockColor": "Color",
+  "explore_blockFolder": "Folder",
+  "explore_blockRoot": "Block library (root)",
+  "explore_blockFooter": "Drag it into the prompt from the block library afterwards",
+  "explore_keySpace": "Space",
+  "explore_parentsCount": "Parents · {count}",
+  "@explore_parentsCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_genRetained": "kept {count} parent(s)",
+  "@explore_genRetained": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_generateFirstChildren": "Generate {count} children",
+  "@explore_generateFirstChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_modeExplore": "Explore",
+  "explore_modeExploreTip": "High crossover & pool swap-in with wider weight shifts — best for early discovery",
+  "explore_modeBalanced": "Balanced",
+  "explore_modeBalancedTip": "Keeps artist count steady while balancing crossover, tuning, and light swap-ins",
+  "explore_modeRefine": "Refine",
+  "explore_modeRefineTip": "No new artists or deletions — fine-tunes weights only to lock in your style",
+  "explore_undoGeneration": "Undo gen",
+  "explore_undoGenerationTip": "Remove this empty generation and return to the previous one",
+  "explore_retainParentTip": "Check to carry this parent along into the next generation",
+  "explore_addParentInline": "Add custom parent",
+  "explore_genesTitle": "Genes",
+  "explore_genesHint": "Click to pin / exclude",
+  "explore_geneNormalTip": "In {count}/{total} parents · Click to pin (always keep)",
+  "@explore_geneNormalTip": {
+    "placeholders": {
+      "count": {},
+      "total": {}
+    }
+  },
+  "explore_genePinnedTip": "Pinned: always kept in next children · Click to exclude instead",
+  "explore_geneExcludedTip": "Excluded: dropped from children and pool · Click to restore",
+  "explore_pickNextGen": "Pick for next gen",
+  "explore_pickedNextGen": "Picked for next gen",
+  "explore_enableTarget": "Enable genetic target",
+  "explore_disableTarget": "Disable genetic target",
+  "explore_enableTargetQuick": "Enable {name}",
+  "@explore_enableTargetQuick": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_removedAtoms": "Removed",
+  "promptBlockLibrary_title": "Prompt Blocks",
+  "explore_supplementChildren": "Generate {count} more",
+  "@explore_supplementChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_promoteToCurrent": "Add to G{gen} parents",
+  "@explore_promoteToCurrent": {
+    "placeholders": {
+      "gen": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_pickedWithHistory": "{total} picked ({history} earlier)",
+  "@explore_pickedWithHistory": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genCrossAdded": "{count} from earlier gens",
+  "@explore_genCrossAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genParentsKids": "{parents} parents → {children} offspring",
+  "@explore_genParentsKids": {
+    "placeholders": {
+      "parents": {
+        "type": "int"
+      },
+      "children": {
+        "type": "int"
+      }
+    }
+  }
+}

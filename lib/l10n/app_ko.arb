@@ -25,7 +25,6 @@
   "rpwSimIssue": "확인 필요",
   "rpwSimWarn": "경고",
   "rpwSimTip": "제안",
-  "rpwSimLock": "일시 정지 및 생성 중에는 쓰기가 차단됩니다",
   "rpwSim": "규칙 시뮬레이터",
   "rpwQuick": "이야기 시작하기",
   "rpwQuickIntro": "플레이할 수 있는 한 줄로 시작하고 인물, 세계, GM 지침을 보충하세요. 목표, 시간, 수치와 결말은 선택 사항입니다.",
@@ -55,9 +54,7 @@
   "rpwSecret": "비밀",
   "rpwBadge": "칭호",
   "rpwEmbedded": "내장 리소스",
-  "rpwDependencies": "구성 요소 참조",
   "rpwMissing": "참조 누락 또는 손상",
-  "rpwReview": "확인 필요",
   "rpwUnused": "대본에 직접 참조 없음",
   "rpwDuplicate": "중복 참조",
   "rpwLocal": "로컬 미리보기로 진행 기록은 변경되지 않습니다.",
@@ -77,14 +74,9 @@
   "rpwMax": "최댓값",
   "rpwHotspot": "무대에 표시",
   "rpwCheck": "로컬 검사 오류 없음",
-  "rpwCueAnchor": "지정한 텍스트가 없습니다",
-  "rpwPlay": "이야기 시작",
-  "rpwRestoreSection": "부분 복원",
   "rpwNoPreview": "작품 설정만 사용하며 모델을 호출하지 않습니다.",
   "rpwCount": "필요한 결말 수",
-  "rpwCondition": "발동 조건",
   "rpwMark": "다시 시작할 때 요약 표시",
-  "rpwClaim": "잠금 해제",
   "rpwStage": "무대 화면",
   "rpwPreviewTest": "구성 요소 테스트",
   "rpwTestStep": "클릭할 요소(CSS 선택자)",
@@ -101,7 +93,6 @@
   "rpwRoles": "캐릭터 선택",
   "rpwCarry": "계승할 저장 선택",
   "rpwInherit": "작품 설정 사용",
-  "rpwStory": "이야기 방향",
   "rpwGoal": "목표",
   "rpwEnding": "결말",
   "rpwCustom": "GM의 새 결말 허용",
@@ -115,7 +106,6 @@
   "rpwAction": "로컬 행동",
   "rpwConditions": "필요 조건",
   "rpwState": "게임 상태",
-  "rpwData": "공유 데이터",
   "rpwBindings": "구성 요소 연결",
   "rpwValue": "초깃값",
   "rpwType": "유형",
@@ -151,7 +141,6 @@
   "rpwScenario": "테스트 상황",
   "rpwPlayer": "플레이어 시점",
   "rpwNpc": "캐릭터 시점",
-  "rpwScene": "현재 장면",
   "rpwInput": "플레이어 행동 시뮬레이션",
   "rpwSource": "출처",
   "rpwCriteria": "조건 충족 시 자동",
@@ -181,9 +170,6 @@
   "stageRpTurn": "돌아서기",
   "stageRpAlert": "경계",
   "stageRpMotion": "몸짓",
-  "stageRpAdopt": "초안에 적용",
-  "stageRpAssist": "패널 도우미에게 요청",
-  "stageRpReview": "선택한 카드만 초안에 추가됩니다. 리허설 진행 상황은 제외됩니다.",
   "stageRpPreviewFull": "오프닝 전체 미리보기",
   "stageRpNew": "RP 만들기",
   "stageRpName": "제목 없는 이야기",
@@ -263,8 +249,32 @@
   "styleLabArtistBlocks": "작가 블록",
   "styleLabWordBlocks": "기타 태그",
   "styleLabArtistCount": "{count}명",
+  "@styleLabArtistCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabWordCount": "{count}개",
+  "@styleLabWordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabStats": "블록 {blocks}개 · 좋아요 {likes}개",
+  "@styleLabStats": {
+    "placeholders": {
+      "blocks": {
+        "type": "int"
+      },
+      "likes": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabPending": "추가 필요",
   "styleLabOptional": "선택",
   "styleLabDropArtist": "작가 추가 또는 드롭",
@@ -277,8 +287,6 @@
   "styleLabMore": "자주",
   "styleLabOften": "매우 자주",
   "styleLabFirstBlock": "좋아하는 작가를 먼저 추가하세요",
-  "styleLabReady": "첫 이미지로 시작하세요",
-  "styleLabLikeHint": "마음에 드는 화풍을 찾으면 하트를 누르세요.",
   "styleLabDraw": "한 장 생성",
   "styleLabNext": "다음 생성",
   "styleLabLike": "좋아요",
@@ -295,14 +303,26 @@
   "styleLabNoHistory": "기록 없음",
   "styleLabNoLikes": "좋아요 없음",
   "styleLabZoom": "확대",
-  "styleLabZen": "집중 보기",
   "styleLabHelp": "도움말",
   "styleLabFold": "설정 펼치기 또는 접기",
-  "styleLabShortcuts": "Enter 생성 · L 좋아요 · S 이미지 저장 · Space 길게 비교 · R 조합 · Z 확대 · Esc 뒤로",
   "styleLabFreqTitle": "{name} · 사용 빈도",
+  "@styleLabFreqTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "styleLabFreqHint": "등장 확률만 바뀌며 기존 좋아요는 유지됩니다.",
   "styleLabFreqLabel": "사용 빈도",
   "styleLabOverlapHint": "다른 블록과 {count}개 겹치며 더 높은 빈도를 따릅니다.",
+  "@styleLabOverlapHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabRemoveHint": "이 블록에만 있는 항목은 더 이상 뽑히지 않으며 기존 레시피는 유지됩니다.",
   "styleLabRemoveFromLib": "라이브러리에서 제외",
   "styleLabDone": "완료",
@@ -316,9 +336,23 @@
   "styleLabCoverCustomHint": "사용자 지정 배경은 현재 보관함에만 적용됩니다.",
   "styleLabCoverNoneHint": "라이브러리 이름만 표시합니다.",
   "styleLabCoverFirstNamed": "첫 번째 블록 '{name}'의 미리보기를 사용합니다.",
+  "@styleLabCoverFirstNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "styleLabThisFrame": "현재",
   "styleLabRemembered": "기억됨",
   "styleLabFrameNum": "{index}번째",
+  "@styleLabFrameNum": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabRailPrevHint": "이전 이미지가 여기에 남습니다",
   "styleLabRailLikeHint": "좋아요를 누르면 여기에 남습니다",
   "styleLabRefPreciseHint": "캐릭터, 화풍 또는 의상을 참조합니다.",
@@ -346,6 +380,13 @@
   "styleLabManual": "수동 배치",
   "styleLabRoleName": "캐릭터 이름",
   "styleLabEnabled": "캐릭터 {count}명 활성",
+  "@styleLabEnabled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabNegative": "제외할 내용…",
   "styleLabHuman": "인물 중심",
   "styleLabFurry": "퍼리 중심",
@@ -384,7 +425,6 @@
   "gwFieldKey": "필드 이름",
   "gwFieldValue": "내용",
   "gwFileImport": "파일 가져오기",
-  "gwSplitTip": "드래그로 조절, 두 번 클릭해 초기화",
   "gwConflictName": "잘못되었거나 중복된 이름",
   "gwRules": "게임 규칙",
   "gwStats": "능력치",
@@ -463,10 +503,8 @@
   "gwCheck": "게임 검사",
   "gwUnreachable": "미연결",
   "gwIncomplete": "미완성",
-  "gwManagePages": "페이지 정리",
   "gwPageName": "페이지 이름",
   "gwHidePage": "사이드바에서 숨기기",
-  "gwShowPage": "사이드바에 표시",
   "gwBlank": "빈 프로젝트",
   "gwNewConcept": "어떤 세계를 만들까요?",
   "gwNewPrompt": "게임을 설명하거나 소설, 세계관, 캐릭터 이미지를 추가하세요…",
@@ -940,21 +978,16 @@
   "gwSoundBase": "기본 음원",
   "gwSoundCustom": "로컬 가져오기",
   "gwSoundScope": "기본 음원은 모든 모험에서 사용할 수 있습니다. 로컬 음원은 이야기별로 설정합니다.",
-  "gwSoundUsed": "장면에 추가",
   "gwSoundUse": "사용",
   "gwSoundOff": "음소거",
   "gwSoundOn": "음소거 해제",
   "gwSoundPreview": "미리 듣기",
   "gwSoundStop": "미리 듣기 중지",
   "gwSoundEmpty": "아직 소리가 없습니다",
-  "gwSoundLess": "접기",
-  "gwSoundAll": "모두 보기",
   "gwSoundAdd": "게임과 장면 선택",
   "gwSoundNoGame": "공방에서 먼저 장면을 만들어 주세요.",
   "gwSoundFailed": "오디오를 추가하지 못했습니다. 원본 파일을 확인하세요.",
   "gwSoundAttached": "장면에 추가됨",
-  "gwSoundReady": "장면에 들어갈 때 한 번 재생",
-  "gwSoundReplace": "기존 트랙 교체",
   "gwSoundTitle": "오디오 이름",
   "gwSoundKind": "재생 방식",
   "gwSoundNote": "메모 (선택)",
@@ -1050,8 +1083,6 @@
   "rpSaveCopy": "프리셋으로 저장",
   "rpEditOpeningHint": "변경 사항은 새 게임에만 적용됩니다.",
   "rpAddGreeting": "첫 메시지 추가",
-  "rpDefaultGreeting": "기본 첫 메시지",
-  "rpAlternateGreeting": "대체 첫 메시지",
   "rpUpdatePreset": "프리셋 업데이트",
   "rpUseCurrent": "이 세션의 현재 설정을 저장합니다.",
   "rpStCard": "태번 카드 가져오기",
@@ -1416,8 +1447,6 @@
   "gwNext": "목적지",
   "gwChoice": "선택지 추가",
   "gwAction": "플레이어 선택",
-  "gwNotes": "개인 자료",
-  "gwPrivate": "제작자 전용",
   "gwPreview": "테스트 플레이",
   "gwPublishNew": "라이브러리에 추가",
   "gwPublish": "라이브러리 업데이트",
@@ -3342,12 +3371,6 @@
       "count": {}
     }
   },
-  "toast_extractMetadataFailed": "메타데이터를 추출하지 못했습니다: {error}",
-  "@toast_extractMetadataFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "toast_processImageFailed": "이미지를 처리하지 못했습니다: {error}",
   "@toast_processImageFailed": {
     "placeholders": {
@@ -3789,7 +3812,6 @@
   "styleExplore_operationFailed": "작업에 실패했습니다",
   "styleExplore_discardChangesTitle": "저장하지 않은 변경 사항을 버리시겠습니까?",
   "styleExplore_discardChangesMessage": "작업 공간에 저장하지 않은 변경 사항이 있습니다. 계속하면 버려집니다.",
-  "styleExplore_discardChangesConfirm": "계속하고 버리기",
   "styleExplore_manualRunName": "수동 수집 {time}",
   "@styleExplore_manualRunName": {
     "placeholders": {
@@ -3798,16 +3820,6 @@
       }
     }
   },
-  "styleExplore_runBusy": "생성 중입니다. 잠시 후 다시 시도하세요",
-  "styleExplore_adoptBlockSaved": "“{name}” 블록으로 저장됨",
-  "@styleExplore_adoptBlockSaved": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "styleExplore_adoptBlockEmpty": "선택한 후보에 저장할 작가 조합이나 긍정 프롬프트가 없습니다",
   "promptBlockLibrary_saveToLibrary": "블록 라이브러리에 저장",
   "subscriptionExpiresOn": "{date} 만료",
   "@subscriptionExpiresOn": {
@@ -6195,10 +6207,6 @@
       }
     }
   },
-  "styleExplore_appliedToEditor": "편집기에 적용됨",
-  "@styleExplore_appliedToEditor": {
-    "description": "Candidate prompt applied to editor."
-  },
   "styleExplore_onboardingDraw": "후보 {count}장 추출",
   "@styleExplore_onboardingDraw": {
     "placeholders": {
@@ -8310,497 +8318,11 @@
     }
   },
   "imageViewer_yesterday": "어제",
-  "explore_back": "화풍 탐색",
-  "explore_close": "닫기",
-  "explore_cancel": "취소",
-  "explore_done": "완료",
-  "explore_more": "더 보기",
-  "explore_rename": "이름 바꾸기",
-  "explore_remove": "빼기",
-  "explore_copy": "복사",
-  "explore_undo": "실행 취소",
-  "explore_expand": "펼치기",
-  "explore_expandAll": "모두 보기",
-  "explore_collapse": "접기",
-  "explore_previous": "이전",
-  "explore_next": "다음",
-  "explore_today": "오늘 {time}",
-  "@explore_today": {
-    "placeholders": {
-      "time": {}
-    }
-  },
-  "explore_yesterday": "어제 {time}",
-  "@explore_yesterday": {
-    "placeholders": {
-      "time": {}
-    }
-  },
-  "explore_monthDay": "{month}월 {day}일 {time}",
-  "@explore_monthDay": {
-    "placeholders": {
-      "month": {},
-      "day": {},
-      "time": {}
-    }
-  },
-  "explore_fullDate": "{year}년 {month}월 {day}일",
-  "@explore_fullDate": {
-    "placeholders": {
-      "year": {},
-      "month": {},
-      "day": {}
-    }
-  },
-  "explore_sectionToday": "오늘",
-  "explore_thisWeek": "이번 주",
-  "explore_earlier": "이전",
-  "explore_variables": "랜덤 변수",
-  "explore_variablesHint": "이미지마다 다시 뽑기",
-  "explore_variablesInfo": "활성화된 순차·랜덤 블록은 각자의 추출 규칙을 따릅니다. 유전 대상으로 표시된 블록의 추출 결과를 합쳐 부모 프롬프트로 사용합니다.",
-  "explore_variablesEmpty": "프롬프트에 랜덤 블록이 없습니다. 블록 라이브러리에서 (예: 작가 풀) 넣으면 이미지마다 다시 뽑습니다.",
-  "explore_openBlockLibrary": "블록 라이브러리 열기",
-  "explore_variableMissing": "블록 삭제됨",
-  "explore_poolSize": "풀 {count}개",
-  "@explore_poolSize": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_evolutionTarget": "유전 대상",
-  "explore_draw": "후보 1장 뽑기",
-  "explore_stopGenerating": "생성 중지",
-  "explore_busy": "생성 중",
-  "explore_insufficient": "Anlas 부족",
-  "explore_count": "{count}장",
-  "@explore_count": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_favoritesCount": "즐겨찾기 {count}",
-  "@explore_favoritesCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_linesCount": "진화 라인 {count}개",
-  "@explore_linesCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_progressChildren": "{line} {gen}세대 · {done} / {total}",
-  "@explore_progressChildren": {
-    "placeholders": {
-      "line": {},
-      "gen": {},
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_paused": "일시 정지 · {where}",
-  "@explore_paused": {
-    "placeholders": {
-      "where": {}
-    }
-  },
   "explore_pause": "일시 정지",
   "explore_resume": "계속",
   "explore_stop": "중지",
-  "explore_sizeSmall": "작은 카드",
-  "explore_sizeLarge": "큰 카드",
-  "explore_inspector": "인스펙터",
-  "explore_hideInspector": "숨기기",
-  "explore_tabCandidates": "후보",
-  "explore_tabEvolution": "진화",
-  "explore_filterAll": "전체",
-  "explore_filterFavorites": "즐겨찾기",
-  "explore_filterUngrouped": "그룹 없음",
-  "explore_addGroup": "그룹",
   "explore_groupName": "그룹 이름",
-  "explore_deleteGroup": "그룹 삭제 (구성원은 그룹 없음으로)",
-  "explore_newLine": "새 진화 라인",
-  "explore_deleteLine": "진화 라인 삭제",
-  "explore_evoHelp": "사용법",
-  "explore_evoHelpBody": "1. 마음에 드는 후보로 진화 라인을 시작하면 1세대 부모가 됩니다.\n2. '발산 / 균형 / 수렴'으로 탐색·수렴을 조절하고 왼쪽 유전자를 클릭해 고정하거나 제외하세요.\n3. 마음에 드는 자식이나 부모를 체크해 다음 세대를 육성하세요. 이전 세대도 언제든 펼쳐 추가 생성하거나 현재/다음 세대로 끌어올릴 수 있습니다.",
-  "explore_select": "여러 개 선택",
-  "explore_selectAll": "모두 선택",
-  "explore_selectDone": "완료",
-  "explore_selectExit": "선택 종료  Esc",
-  "explore_selectHint": "카드를 눌러 선택",
-  "explore_selectedN": "{count}장 선택됨",
-  "@explore_selectedN": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_sortNewest": "최신순 (누르면 오래된 순으로 변경)",
-  "explore_sortOldest": "오래된 순 (누르면 최신순으로 변경)",
-  "explore_generatingShort": "생성 중 {done} / {total}",
-  "@explore_generatingShort": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_filterEmpty": "이 필터에 맞는 후보가 없습니다",
-  "explore_showAll": "모두 보기",
-  "explore_queued": "대기 #{number}",
-  "@explore_queued": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_generatingN": "생성 중 #{number}",
-  "@explore_generatingN": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_failed": "생성 실패",
-  "explore_failedHover": "마우스를 올려 이유 보기",
-  "explore_noArtists": "뽑힌 작가 없음",
-  "explore_parentTip": "진화 라인의 부모입니다",
-  "explore_favorite": "즐겨찾기",
-  "explore_favorited": "즐겨찾기됨",
-  "explore_unfavorite": "즐겨찾기 해제",
-  "explore_addToEvolution": "진화에 추가",
-  "explore_startEvolution": "진화 시작",
-  "explore_saveBlock": "블록으로 저장",
-  "explore_applyToEditor": "편집기에 적용",
-  "explore_copyArtists": "작가 문자열 복사",
-  "explore_openLarge": "크게 보기",
-  "explore_group": "그룹",
-  "explore_groups": "그룹",
-  "explore_groupsHint": "1–9로 빠르게 분류",
   "explore_newGroup": "새 그룹",
-  "explore_ungroup": "그룹에서 빼기",
-  "explore_delete": "삭제",
-  "explore_deleteN": "{count}장 삭제",
-  "@explore_deleteN": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_deleteThis": "이 이미지 삭제",
-  "explore_deleted": "{count}장 삭제함",
-  "@explore_deleted": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_inspectorEmpty": "후보를 누르면 뽑힌 작가가 여기에 표시됩니다",
-  "explore_childN": "자손 #{number}",
-  "@explore_childN": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_genOp": "{gen}세대 · {op}",
-  "@explore_genOp": {
-    "placeholders": {
-      "gen": {},
-      "op": {}
-    }
-  },
-  "explore_drawn": "이 이미지에서 뽑힌 것",
-  "explore_drawEmpty": "이번에는 빈 항목이 뽑혔습니다",
-  "explore_origin": "만들어진 방식",
-  "explore_seed": "시드",
-  "explore_elapsed": "소요 시간",
-  "explore_params": "설정",
-  "explore_sampler": "샘플러",
-  "explore_model": "모델",
-  "explore_steps": "{count}스텝",
-  "@explore_steps": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_fullPrompt": "전체 프롬프트",
-  "explore_negative": "네거티브",
-  "explore_failReason": "실패 이유",
-  "explore_retryFailed": "실패한 후보 다시 시도",
-  "explore_waitHint": "생성되면 뽑힌 작가가 여기에 표시됩니다",
-  "explore_mergedArtists": "합친 작가 · {count}",
-  "@explore_mergedArtists": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_multiHint": "블록으로 저장하면 이 작가들을 하나로 합칩니다. 진화에서는 이미지마다 부모가 됩니다.",
-  "explore_evoEmptyTitle": "아직 진화 라인이 없습니다",
-  "explore_evoEmptyBody": "마음에 드는 후보를 골라 \"진화 시작\"을 누르면 좋은 작가 조합에서 새 조합을 키웁니다.",
-  "explore_evoGoPick": "후보에서 고르기",
-  "explore_gen": "{number}세대",
-  "@explore_gen": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_current": "현재",
-  "explore_genFirst": "후보 {picked}장에서 시작 · 자손 {children}장",
-  "@explore_genFirst": {
-    "placeholders": {
-      "picked": {},
-      "children": {}
-    }
-  },
-  "explore_genFrom": "부모 {parents} → 자손 {children} · {from}세대에서 {picked}장",
-  "@explore_genFrom": {
-    "placeholders": {
-      "parents": {},
-      "children": {},
-      "from": {},
-      "picked": {}
-    }
-  },
-  "explore_generateChildren": "자손 {count}장 생성",
-  "@explore_generateChildren": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_children": "자손 · {count}",
-  "@explore_children": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_pickedN": "{count}장 선택",
-  "@explore_pickedN": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_breedHint": "남길 자손(또는 왼쪽 부모)을 체크하세요. 나머지는 도태됩니다",
-  "explore_breed": "선택한 {count}장으로 {next}세대 키우기",
-  "@explore_breed": {
-    "placeholders": {
-      "count": {},
-      "next": {}
-    }
-  },
-  "explore_noChildren": "아직 자손이 없습니다 · 모드를 선택한 뒤 생성을 누르세요",
-  "explore_opMutation": "변이",
-  "explore_opCrossover": "교차",
-  "explore_opInjection": "주입",
-  "explore_searchRuns": "탐색 검색",
-  "explore_newRun": "새 탐색",
-  "explore_newRunHint": "현재 프롬프트와 설정으로 시작합니다. 이름은 나중에 바꿀 수 있습니다",
-  "explore_runRunning": "생성 중 {done}/{total}",
-  "@explore_runRunning": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_runPaused": "일시 정지 {done}/{total}",
-  "@explore_runPaused": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_runFailed": "{count}장 실패",
-  "@explore_runFailed": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_noRunMatch": "일치하는 탐색이 없습니다",
-  "explore_runMenuHint": "자동 이름: 랜덤 블록 이름 + 날짜 · 행의 ⋯로 이름 변경·삭제",
-  "explore_deleteRun": "탐색 삭제",
-  "explore_deleteRunTitle": "\"{name}\"을(를) 삭제할까요?",
-  "@explore_deleteRunTitle": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "explore_deleteRunBody": "후보 {count}장과 모든 진화 라인이 삭제되며 되돌릴 수 없습니다. 갤러리 이미지는 영향을 받지 않습니다.",
-  "@explore_deleteRunBody": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_deleteLineTitle": "진화 라인 \"{name}\"을(를) 삭제할까요?",
-  "@explore_deleteLineTitle": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "explore_deleteLineBody": "이 라인의 자손 {count}장도 삭제되며 되돌릴 수 없습니다. 후보는 영향을 받지 않습니다.",
-  "@explore_deleteLineBody": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_onboardingTitle": "랜덤 블록으로 화풍 시험하기",
-  "explore_onboardingBody": "이미지마다 작가 풀에서 다시 뽑습니다. 마음에 드는 조합을 남겨 진화시키세요.",
-  "explore_step1": "랜덤 블록 넣기",
-  "explore_step1Body": "라이브러리의 랜덤 블록(예: 작가 풀)을 프롬프트에 넣습니다.",
-  "explore_step2": "후보 뽑기",
-  "explore_step2Body": "“후보 1장 뽑기”를 누르면 새 이미지가 맨 앞에 추가됩니다.",
-  "explore_step3": "즐겨찾기, 진화, 저장",
-  "explore_step3Body": "마음에 드는 것을 즐겨찾기하고 진화시킨 뒤, 만족한 조합을 블록으로 저장합니다.",
-  "explore_detected": "{count}개 감지됨",
-  "@explore_detected": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_noVariables": "랜덤 블록 없음",
-  "explore_openPrevious": "이전 탐색 열기",
-  "explore_evoTitle": "후보 {count}장으로 진화 시작",
-  "@explore_evoTitle": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_evoJoinTitle": "{count}장을 \"{line}\" {gen}세대에 추가",
-  "@explore_evoJoinTitle": {
-    "placeholders": {
-      "count": {},
-      "line": {},
-      "gen": {}
-    }
-  },
-  "explore_evoStep1": "부모",
-  "explore_evoStep1Body": "후보마다 작가 문자열이 부모가 됩니다",
-  "explore_evoStep2": "자손",
-  "explore_evoStep2Body": "교차, 변이, 새 작가 주입",
-  "explore_evoStep3": "고르기",
-  "explore_evoStep3Body": "마음에 드는 자손으로 다음 세대",
-  "explore_evoNewLine": "새 진화 라인",
-  "explore_evoJoin": "\"{line}\" {gen}세대에 추가",
-  "@explore_evoJoin": {
-    "placeholders": {
-      "line": {},
-      "gen": {}
-    }
-  },
-  "explore_lineName": "진화 라인 이름",
-  "explore_lineDefault": "진화 라인 {number}",
-  "@explore_lineDefault": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_evoParents": "1세대 부모 · {count}",
-  "@explore_evoParents": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_evoAddParents": "추가할 부모 · {count}",
-  "@explore_evoAddParents": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_addCustom": "사용자 작가 문자열 추가",
-  "explore_customHint": "예: 0.8::artist:ciloranko::, artist:rella (Enter로 추가)",
-  "explore_targetBefore": "유전 대상:",
-  "explore_targetAfter": "추출 결과를 합쳐 부모 프롬프트를 만듭니다",
-  "explore_noTarget": "유전 대상이 없습니다. 순차 또는 랜덤 블록에서 유전을 켜 주세요.",
-  "explore_createOnly": "만들기만",
-  "explore_joinOnly": "추가만",
-  "explore_createGenerate": "만들고 {count}장 생성",
-  "@explore_createGenerate": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_saveBlockTitle": "프롬프트 블록으로 저장",
-  "explore_untitled": "제목 없음",
-  "explore_blockFromOne": "후보 #{number}에서",
-  "@explore_blockFromOne": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_blockFromMany": "후보 {count}장에서 합치고 중복 제거",
-  "@explore_blockFromMany": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_blockNameMany": "{run} · 엄선 {count}",
-  "@explore_blockNameMany": {
-    "placeholders": {
-      "run": {},
-      "count": {}
-    }
-  },
-  "explore_blockContent": "내용",
-  "explore_blockArtists": "뽑힌 작가만",
-  "explore_blockFull": "전체 포지티브",
-  "explore_blockFullSingle": "후보가 1장일 때만 사용할 수 있습니다",
-  "explore_blockRemoveHint": "×로 필요 없는 작가 빼기",
-  "explore_blockKept": "{kept} / {total} 유지",
-  "@explore_blockKept": {
-    "placeholders": {
-      "kept": {},
-      "total": {}
-    }
-  },
-  "explore_blockName": "이름",
-  "explore_blockColor": "색",
-  "explore_blockFolder": "저장 위치",
-  "explore_blockRoot": "블록 라이브러리 (루트)",
-  "explore_blockFooter": "저장 후 블록 라이브러리에서 프롬프트로 끌어올 수 있습니다",
-  "explore_keySpace": "Space",
-  "explore_parentsCount": "현재 세대 부모 · {count}",
-  "@explore_parentsCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_genRetained": "이전 부모 {count}개 유지",
-  "@explore_genRetained": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_generateFirstChildren": "자손 {count}장 생성",
-  "@explore_generateFirstChildren": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_modeExplore": "발산",
-  "explore_modeExploreTip": "높은 교차와 교체 주입, 넓은 가중치 변화로 초반 방향을 넓게 탐색합니다",
-  "explore_modeBalanced": "균형",
-  "explore_modeBalancedTip": "작가 수를 안정적으로 유지하며 교차·미세조정·소량 교체를 균형 있게 진행합니다",
-  "explore_modeRefine": "수렴",
-  "explore_modeRefineTip": "신규 주입·삭제 없이 현재 조합의 가중치만 세밀하게 다듬습니다",
-  "explore_undoGeneration": "세대 취소",
-  "explore_undoGenerationTip": "아직 생성하지 않은 빈 세대를 지우고 이전 세대로 돌아갑니다",
-  "explore_retainParentTip": "체크하면 선택한 자손과 함께 다음 세대로 유지합니다",
-  "explore_addParentInline": "사용자 지정 부모 추가",
-  "explore_genesTitle": "세대 유전자",
-  "explore_genesHint": "클릭해 고정 / 제외",
-  "explore_geneNormalTip": "부모 {count}/{total}개에 포함 · 클릭해 필수 고정",
-  "@explore_geneNormalTip": {
-    "placeholders": {
-      "count": {},
-      "total": {}
-    }
-  },
-  "explore_genePinnedTip": "고정됨: 다음 자손에서 항상 유지 · 클릭해 제외로 전환",
-  "explore_geneExcludedTip": "제외됨: 자손과 풀에서 제외 · 클릭해 복원",
-  "explore_pickNextGen": "다음 세대로 선택",
-  "explore_pickedNextGen": "다음 세대에 선택됨",
-  "explore_enableTarget": "유전 대상 켜기",
-  "explore_disableTarget": "유전 대상 끄기",
-  "explore_enableTargetQuick": "'{name}' 유전 켜기",
-  "@explore_enableTargetQuick": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "explore_removedAtoms": "제거됨",
   "gen_cancel": "취소",
   "gen_close": "닫기",
   "gen_done": "완료",
@@ -9051,7 +8573,6 @@
   "gen_sizeBudget": "예산 한도",
   "gen_sizeSnap": "스냅",
   "gen_sizeArcTip": "호를 따라 드래그하면 비율이 바뀌고 바깥쪽으로 드래그하면 예산이 늘어납니다. Alt 키를 누르면 스냅이 잠시 꺼집니다.",
-  "gen_sizeEstimate": "예상",
   "gen_countTip": "요청당 최대 이미지 수는 픽셀 수에 따라 달라집니다.",
   "gen_steps": "스텝",
   "gen_guidance": "가이던스",
@@ -9673,7 +9194,6 @@
   "naiAgent_mcpLogin": "로그인",
   "naiAgent_mcpLogout": "로그아웃",
   "naiAgent_mcpHint": "기본적으로 CodeMode가 필요할 때 도구를 검색합니다. codemode: 샌드박스 호출; deferred: 검색 후 직접 호출; direct: 항상 공개; hidden: 숨김. 변경은 다음 유휴 호출에 적용됩니다. 연결 확인은 채팅 모델을 호출하지 않습니다.",
-  "promptBlockLibrary_title": "프롬프트 블록",
   "gen_oldImageLabel": "OLD",
   "gen_compareOriginal": "누르고 있는 동안 원본 이미지와 인페인트 영역 비교",
   "naiAgent_imageTooLarge": "이미지가 64 MiB 또는 6,400만 픽셀을 초과합니다.",
@@ -9737,10 +9257,18 @@
   "channel_descDeepBlue": "사람들이 떠난 지 이백 년. 수문은 여전히 물을 쏟아 내고 빈 열차는 물에 잠긴 거리 위를 제시간에 달린다.",
   "channel_themeGlassAge": "유리의 시대",
   "channel_descGlassAge": "거실 창 너머 평원에서 풍력 터빈이 천천히 돈다. 침실에서는 지평선으로 휘어지는 거대한 유리 장벽이 보인다.",
+  "channel_themeSeaWall": "해수면 아래",
+  "channel_descSeaWall": "방조제 위 항구에서 화물선이 출항한다. 680미터 아래 구시가지 옥상에는 빨래가 바람에 나부낀다.",
+  "channel_themeWarmBed": "온상",
+  "channel_descWarmBed": "어둠 속에서 멀리 보이는 꽃부리가 천천히 펼쳐진다. 몇 초 뒤, 발밑의 지방 바다에도 같은 맥동이 전해진다.",
   "channel_viewVanishedSea": "사라진 바다 (일등실로 전환)",
   "channel_viewFirstClass": "일등실 (사라진 바다로 전환)",
   "channel_viewLivingRoom": "거실 (침실로 전환)",
   "channel_viewBedroom": "침실 (거실로 전환)",
+  "channel_viewSeaWall": "방조제 전경(구시가지 옥상으로 전환)",
+  "channel_viewOldTownRoof": "구시가지 옥상(방조제 전경으로 전환)",
+  "channel_viewWarmBed": "지방 바다 전경(꽃부리 아래로 전환)",
+  "channel_viewUnderCrown": "꽃부리 아래(지방 바다 전경으로 전환)",
   "channel_themeEighthAfternoon": "여덟 번째 오후",
   "channel_descEighthAfternoon": "들꽃이 가득한 거실, 거울 속은 달밤이에요. 긴 복도 끝에는 빨간 의자가 하나 놓여 있어요.",
   "channel_viewNobodyHome": "아무도 없는 집 (끝없는 여름으로 전환)",
@@ -11684,18 +11212,6 @@
   "ag_sloganWrite": "작성 중…\n내용을 정리하는 중…\n생각을 적는 중…\n단어를 고르는 중…",
   "ag_sloganGen": "채색하는 중…\nGPU 밥 주는 중…\n물감이 아직 안 말랐어요…\n캔버스를 말리는 중…",
   "ag_sloganExternal": "외부 도구와 암호를 주고받는 중…\n답을 기다리는 중…",
-  "ag_foldDone": "처리함",
-  "ag_foldTimes": "{label} {count}회",
-  "@ag_foldTimes": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "ag_kindThink": "생각",
   "ag_kindRead": "읽기",
   "ag_kindRun": "명령",
@@ -11759,14 +11275,6 @@
   },
   "ag_settingsTitle": "앱 설정",
   "ag_settingsGo": "설정 열기",
-  "ag_tagCopied": "{tag} 복사함",
-  "@ag_tagCopied": {
-    "placeholders": {
-      "tag": {
-        "type": "String"
-      }
-    }
-  },
   "ag_tagCount": "작품 {count}개",
   "@ag_tagCount": {
     "placeholders": {
@@ -12357,9 +11865,6 @@
   "ag_modelPicker": "모델 선택",
   "ag_modelSettings": "모델 및 인터페이스 관리…",
   "ag_modelNone": "모델 미선택",
-  "ag_thinkingTitle": "사고 강도 · 다음 작업부터 적용",
-  "ag_thinkingFollow": "모델 설정 사용",
-  "ag_thinkingUnsupported": "이 모델에는 조절할 수 있는 사고 수준이 없습니다",
   "contextUsageTitle": "컨텍스트 사용량",
   "contextUsageEstimate": "추정",
   "contextUsageParts": "사용량 구성",
@@ -12446,6 +11951,127 @@
   "ag_keyClose": "닫기",
   "ag_dismiss": "확인",
   "ag_retry": "다시 시도",
+  "ag_collapseImages": "이미지 {count}장 접기",
+  "@ag_collapseImages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_hideProcess": "과정 접기",
+  "ag_toolDetails": "호출 세부 정보",
+  "ag_readRefs": "참고 이미지 보기",
+  "ag_findTags": "태그 검색",
+  "ag_findWiki": "위키 조회",
+  "ag_editDraft": "초안 업데이트",
+  "ag_checkDraft": "초안 읽기",
+  "ag_tagPairings": "추천 조합",
+  "ag_tableTag": "태그",
+  "ag_tableCount": "게시물",
+  "ag_tagList": "태그 목록",
+  "ag_showHits": "{count}개 모두 보기",
+  "@ag_showHits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_showPrompt": "전체 프롬프트",
+  "ag_showDiff": "변경 내용",
+  "ag_copyPrompt": "전체 복사",
+  "ag_compareBefore": "이전 위치",
+  "ag_compareAfter": "변경된 위치",
+  "ag_positionNumber": "{count}명",
+  "@ag_positionNumber": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_processFailed": "호출 실패",
+  "ag_clipboardError": "복사 실패",
+  "ag_filesEdited": "파일 {count}개 편집",
+  "@ag_filesEdited": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_picturesViewed": "이미지 {count}장 확인",
+  "@ag_picturesViewed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_tagsSearched": "태그 검색 {count}회",
+  "@ag_tagsSearched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_wikiSearched": "위키 조회 {count}회",
+  "@ag_wikiSearched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_draftUpdated": "초안 업데이트 완료",
+  "ag_elapsedMinutes": "{count}분",
+  "@ag_elapsedMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_underSecond": "1초 미만",
+  "ag_commandsLive": "명령 {count}개 실행 중",
+  "@ag_commandsLive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_commandsDone": "명령 {count}개 실행 완료",
+  "@ag_commandsDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_codeWriting": "도구 구성 중",
+  "ag_codeIdentified": "도구 {count}개 구성됨",
+  "@ag_codeIdentified": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_codeRunning": "실행 중",
+  "ag_codeActive": "{tool} 실행 중",
+  "@ag_codeActive": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "ag_codeScript": "스크립트 보기",
+  "ag_codeIncomplete": "일부 내역만 표시",
+  "ag_codeStopped": "중지됨",
   "ag_stepsCollapse": "이전 단계 접기",
   "ag_reconnecting": "다시 연결 중…",
   "ag_retryNow": "지금 재시도",
@@ -13555,52 +13181,6 @@
       }
     }
   },
-  "explore_supplementChildren": "{count}장 추가 생성",
-  "@explore_supplementChildren": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_promoteToCurrent": "{gen}세대 부모에 추가",
-  "@explore_promoteToCurrent": {
-    "placeholders": {
-      "gen": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_pickedWithHistory": "{total}개 선택(이전 세대 {history})",
-  "@explore_pickedWithHistory": {
-    "placeholders": {
-      "total": {
-        "type": "int"
-      },
-      "history": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_genCrossAdded": "이전 세대 {count}개",
-  "@explore_genCrossAdded": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_genParentsKids": "부모 {parents} → 자식 {children}",
-  "@explore_genParentsKids": {
-    "placeholders": {
-      "parents": {
-        "type": "int"
-      },
-      "children": {
-        "type": "int"
-      }
-    }
-  },
   "navShell_workspace_image": "이미지",
   "navShell_workspace_text": "텍스트",
   "navShell_workspace_switchTip": "작업 공간 전환",
@@ -13658,7 +13238,6 @@
   "textStudio_tabMemory": "기억",
   "textStudio_tabLorebook": "로어북",
   "textStudio_tabParams": "매개변수",
-  "textStudio_location": "현재 위치",
   "textStudio_inventory": "소지품",
   "textStudio_addTag": "추가",
   "textStudio_memoryTitle": "장기 기억 (Memory)",
@@ -13680,8 +13259,6 @@
   "wsAutoOn": "한도에 가까워지면 자동 요약하고 원래 대화를 보관합니다.",
   "wsAutoOff": "꺼짐. 언제든 수동으로 압축할 수 있습니다.",
   "wsNoData": "대화를 시작하면 사용량이 표시됩니다",
-  "wsUsed": "사용량",
-  "wsAvailable": "남음",
   "wsPick": "선택됨",
   "wsDone": "완료",
   "wsHereHint": "현재 원고에서 찾기",
@@ -13953,8 +13530,6 @@
   "textStudio_presetDescLabel": "설명",
   "textStudio_presetDescHint": "어울리는 문체나 용도 메모 (선택)",
   "textStudio_customBadge": "사용자 지정",
-  "textStudio_editScenarioTitle": "시작 시나리오 편집",
-  "textStudio_fillFromCurrentStory": "현재 이야기에서 가져오기",
   "textStudio_scenarioDescHint": "세계관, 시작 상황, 플레이 분위기를 간단히 소개",
   "textStudio_thinkingStatus": "생각 중…",
   "textStudio_reasoningEffortTitle": "추론 강도",
@@ -14070,7 +13645,6 @@
   "textStudio_scenarioLaunchPi": "Pi로 시작",
   "textStudio_scenarioLaunchNai": "NAI로 시작",
   "textStudio_scenarioEngineBoth": "양쪽 엔진 공용",
-  "textStudio_scenarioBoardBlueprintLabel": "초기 동적 보드 청사진 (선택)",
   "textStudio_scenarioBoardBlueprintHint": "시작 시 Pi GM이 자동 생성할 보드 카드를 설명하세요 (예: 인물 시트, 상태 바, 단서 목록)…",
   "textStudio_presetPiBalancedTitle": "표준 몰입 GM",
   "textStudio_presetPiDeepRpTitle": "심화 추론 GM",

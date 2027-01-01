@@ -24,6 +24,9 @@ class AgentThreadNavigation {
   final turns = <String, GlobalKey>{};
   final users = <String, GlobalKey>{};
   final blocks = <(String, int), GlobalKey>{};
+  // Reasoning moves from a standalone row into CodeMode as the reply streams.
+  // Keep only the blocks the reader opened, keyed like the history anchors.
+  final openThoughts = <(String, int), ({double offset, bool follow})>{};
   void dispose() {
     visible.onObserved = null;
     visible.dispose();

@@ -26,7 +26,6 @@
   "rpwSimIssue": "需要檢查",
   "rpwSimWarn": "警告",
   "rpwSimTip": "建議",
-  "rpwSimLock": "暫停或生成期間禁止寫入",
   "rpwSim": "規則模擬器",
   "rpwQuick": "寫故事從這裡開始",
   "rpwQuickIntro": "先寫一句能接著玩的開場。需要時再補人物、世界和 GM 指引。目標、時間、數值和結局都可以留空。",
@@ -56,9 +55,7 @@
   "rpwSecret": "秘密",
   "rpwBadge": "稱號",
   "rpwEmbedded": "元件內嵌素材",
-  "rpwDependencies": "元件引用",
   "rpwMissing": "引用缺失或資料損壞",
-  "rpwReview": "待核對",
   "rpwUnused": "未在劇本中直接使用",
   "rpwDuplicate": "重複引用",
   "rpwLocal": "僅本地預覽，不寫入遊玩記錄",
@@ -78,14 +75,9 @@
   "rpwMax": "上限",
   "rpwHotspot": "顯示在舞臺上",
   "rpwCheck": "本地檢查未發現錯誤",
-  "rpwCueAnchor": "臺詞中找不到指定文字",
-  "rpwPlay": "進入故事",
-  "rpwRestoreSection": "恢復部分內容",
   "rpwNoPreview": "本地預覽只使用作品配置，不傳送模型請求。",
   "rpwCount": "需要的結局數量",
-  "rpwCondition": "觸發條件",
   "rpwMark": "顯示續玩回顧",
-  "rpwClaim": "解鎖",
   "rpwStage": "實際舞臺截圖",
   "rpwPreviewTest": "測試元件",
   "rpwTestStep": "點選控制元件（CSS 選擇器）",
@@ -102,7 +94,6 @@
   "rpwRoles": "選擇預設角色",
   "rpwCarry": "選擇繼承來源",
   "rpwInherit": "沿用作品",
-  "rpwStory": "故事走向",
   "rpwGoal": "目標",
   "rpwEnding": "結局",
   "rpwCustom": "允許 GM 自創結局",
@@ -116,7 +107,6 @@
   "rpwAction": "本地行動",
   "rpwConditions": "必要條件",
   "rpwState": "遊戲狀態",
-  "rpwData": "共享資料",
   "rpwBindings": "元件關聯",
   "rpwValue": "初始值",
   "rpwType": "類型",
@@ -152,7 +142,6 @@
   "rpwScenario": "測試情境",
   "rpwPlayer": "玩家視角",
   "rpwNpc": "人物視角",
-  "rpwScene": "當前場景",
   "rpwInput": "模擬玩家行動",
   "rpwSource": "來源",
   "rpwCriteria": "按條件達成",
@@ -182,9 +171,6 @@
   "stageRpTurn": "轉身",
   "stageRpAlert": "警覺",
   "stageRpMotion": "肢體動作",
-  "stageRpAdopt": "採納到草稿",
-  "stageRpAssist": "請元件維護協助",
-  "stageRpReview": "只會將確認的卡片新增到當前草稿，試演進度不會帶入。",
   "stageRpPreviewFull": "全屏預覽開場",
   "stageRpNew": "新增 RP",
   "stageRpName": "未命名的故事",
@@ -264,8 +250,32 @@
   "styleLabArtistBlocks": "畫師積木",
   "styleLabWordBlocks": "其他詞積木",
   "styleLabArtistCount": "{count} 位",
+  "@styleLabArtistCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabWordCount": "{count} 個詞",
+  "@styleLabWordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabStats": "{blocks} 積木 · {likes} 張喜歡",
+  "@styleLabStats": {
+    "placeholders": {
+      "blocks": {
+        "type": "int"
+      },
+      "likes": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabPending": "待新增",
   "styleLabOptional": "可選",
   "styleLabDropArtist": "加入或拖入畫師",
@@ -278,8 +288,6 @@
   "styleLabMore": "多用",
   "styleLabOften": "常用",
   "styleLabFirstBlock": "先放一塊喜歡的畫師",
-  "styleLabReady": "從第一張開始",
-  "styleLabLikeHint": "遇到喜歡的畫風，點一下心。",
   "styleLabDraw": "生成一張",
   "styleLabNext": "生成下一張",
   "styleLabLike": "喜歡",
@@ -296,14 +304,26 @@
   "styleLabNoHistory": "暫無歷史",
   "styleLabNoLikes": "暫無喜歡",
   "styleLabZoom": "放大檢視",
-  "styleLabZen": "專注模式",
   "styleLabHelp": "使用幫助",
   "styleLabFold": "展開或收起設定",
-  "styleLabShortcuts": "Enter 生成一張　L 喜歡　S 儲存圖片　空格 按住對比　R 配方　Z 放大　Esc 返回",
   "styleLabFreqTitle": "{name} · 使用頻次",
+  "@styleLabFreqTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "styleLabFreqHint": "只改變抽中機會，保留已有喜歡。",
   "styleLabFreqLabel": "使用頻次",
   "styleLabOverlapHint": "與其他積木共有 {count} 項，抽取時合併一次，沿用較高頻次。",
+  "@styleLabOverlapHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabRemoveHint": "移出後不再抽取僅屬於這塊的成員。本張和以往喜歡的配方都會保留。",
   "styleLabRemoveFromLib": "移出此庫",
   "styleLabDone": "完成",
@@ -317,9 +337,23 @@
   "styleLabCoverCustomHint": "自訂背景僅用於當前偏好庫。",
   "styleLabCoverNoneHint": "只顯示庫名。",
   "styleLabCoverFirstNamed": "使用第一塊積木「{name}」的預覽圖。",
+  "@styleLabCoverFirstNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "styleLabThisFrame": "本張",
   "styleLabRemembered": "已記住",
   "styleLabFrameNum": "第 {index} 張",
+  "@styleLabFrameNum": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabRailPrevHint": "上一張會留在這裡",
   "styleLabRailLikeHint": "點心後留在這裡",
   "styleLabRefPreciseHint": "指定角色、風格或服裝作為參考。",
@@ -347,6 +381,13 @@
   "styleLabManual": "手動定位",
   "styleLabRoleName": "角色名稱",
   "styleLabEnabled": "已啟用 {count} 個角色",
+  "@styleLabEnabled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabNegative": "不希望出現的內容…",
   "styleLabHuman": "人物聚焦",
   "styleLabFurry": "Furry 聚焦",
@@ -385,7 +426,6 @@
   "gwFieldKey": "欄位名",
   "gwFieldValue": "內容",
   "gwFileImport": "匯入檔案",
-  "gwSplitTip": "拖動調整高度，雙擊復位",
   "gwConflictName": "名稱無效或已存在",
   "gwRules": "玩法與規則",
   "gwStats": "數值",
@@ -464,10 +504,8 @@
   "gwCheck": "遊戲檢查",
   "gwUnreachable": "未連線",
   "gwIncomplete": "待補全",
-  "gwManagePages": "整理頁面",
   "gwPageName": "頁面名稱",
   "gwHidePage": "從側欄隱藏",
-  "gwShowPage": "顯示到側欄",
   "gwBlank": "空白專案",
   "gwNewConcept": "想創造怎樣的世界？",
   "gwNewPrompt": "一句話描述遊戲，或放入小說、世界書和角色圖…",
@@ -941,21 +979,16 @@
   "gwSoundBase": "基礎聲庫",
   "gwSoundCustom": "本地匯入",
   "gwSoundScope": "基礎聲庫供所有冒險使用。本地匯入的聲音可按故事掛載。",
-  "gwSoundUsed": "新增到場景",
   "gwSoundUse": "使用",
   "gwSoundOff": "靜音",
   "gwSoundOn": "恢復聲音",
   "gwSoundPreview": "試聽",
   "gwSoundStop": "停止試聽",
   "gwSoundEmpty": "還沒有聲音",
-  "gwSoundLess": "收起",
-  "gwSoundAll": "檢視全部",
   "gwSoundAdd": "選擇遊戲和場景",
   "gwSoundNoGame": "請先在工坊建立一個場景。",
   "gwSoundFailed": "無法新增這段聲音，請檢查來源檔案。",
   "gwSoundAttached": "已新增到場景",
-  "gwSoundReady": "進入場景時播放一次",
-  "gwSoundReplace": "替換場景原有音軌",
   "gwSoundTitle": "聲音名稱",
   "gwSoundKind": "播放方式",
   "gwSoundNote": "備註（可選）",
@@ -1051,8 +1084,6 @@
   "rpSaveCopy": "另存為預設",
   "rpEditOpeningHint": "隻影響之後的新開局，已有存檔保持不變。",
   "rpAddGreeting": "新增開場白",
-  "rpDefaultGreeting": "預設開場白",
-  "rpAlternateGreeting": "備選開場白",
   "rpUpdatePreset": "更新預設",
   "rpUseCurrent": "儲存本局當前參數。",
   "rpStCard": "匯入酒館卡",
@@ -1417,8 +1448,6 @@
   "gwNext": "去往",
   "gwChoice": "新增選擇",
   "gwAction": "玩家的選擇",
-  "gwNotes": "自由資料區",
-  "gwPrivate": "僅製作時可見",
   "gwPreview": "試玩",
   "gwPublishNew": "推送至遊戲庫",
   "gwPublish": "更新遊戲庫",
@@ -3317,12 +3346,6 @@
       "count": {}
     }
   },
-  "toast_extractMetadataFailed": "提取後設資料失敗: {error}",
-  "@toast_extractMetadataFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "toast_processImageFailed": "處理圖片失敗: {error}",
   "@toast_processImageFailed": {
     "placeholders": {
@@ -3789,7 +3812,6 @@
   "styleExplore_operationFailed": "操作失敗",
   "styleExplore_discardChangesTitle": "放棄未儲存的修改？",
   "styleExplore_discardChangesMessage": "當前工作區有未儲存的修改，繼續將丟棄這些修改。",
-  "styleExplore_discardChangesConfirm": "繼續並丟棄",
   "styleExplore_manualRunName": "手動候選 {time}",
   "@styleExplore_manualRunName": {
     "placeholders": {
@@ -3798,16 +3820,6 @@
       }
     }
   },
-  "styleExplore_runBusy": "生成進行中，稍後再試",
-  "styleExplore_adoptBlockSaved": "已存為塊「{name}」",
-  "@styleExplore_adoptBlockSaved": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "styleExplore_adoptBlockEmpty": "所選候選沒有可儲存的畫師串或正向提示詞",
   "promptBlockLibrary_saveToLibrary": "儲存到塊庫",
   "subscriptionExpiresOn": "到期 {date}",
   "@subscriptionExpiresOn": {
@@ -6195,10 +6207,6 @@
       }
     }
   },
-  "styleExplore_appliedToEditor": "已套用到編輯區",
-  "@styleExplore_appliedToEditor": {
-    "description": "Candidate prompt applied to editor."
-  },
   "styleExplore_onboardingDraw": "抽 {count} 張候選",
   "@styleExplore_onboardingDraw": {
     "placeholders": {
@@ -8310,497 +8318,11 @@
     }
   },
   "imageViewer_yesterday": "昨天",
-  "explore_back": "畫風探索",
-  "explore_close": "關閉",
-  "explore_cancel": "取消",
-  "explore_done": "完成",
-  "explore_more": "更多",
-  "explore_rename": "改名",
-  "explore_remove": "去掉",
-  "explore_copy": "複製",
-  "explore_undo": "復原",
-  "explore_expand": "展開",
-  "explore_expandAll": "展開全部",
-  "explore_collapse": "收起",
-  "explore_previous": "上一張",
-  "explore_next": "下一張",
-  "explore_today": "今天 {time}",
-  "@explore_today": {
-    "placeholders": {
-      "time": {}
-    }
-  },
-  "explore_yesterday": "昨天 {time}",
-  "@explore_yesterday": {
-    "placeholders": {
-      "time": {}
-    }
-  },
-  "explore_monthDay": "{month}月{day}日 {time}",
-  "@explore_monthDay": {
-    "placeholders": {
-      "month": {},
-      "day": {},
-      "time": {}
-    }
-  },
-  "explore_fullDate": "{year}年{month}月{day}日",
-  "@explore_fullDate": {
-    "placeholders": {
-      "year": {},
-      "month": {},
-      "day": {}
-    }
-  },
-  "explore_sectionToday": "今天",
-  "explore_thisWeek": "本週",
-  "explore_earlier": "更早",
-  "explore_variables": "隨機變數",
-  "explore_variablesHint": "每張重新抽取",
-  "explore_variablesInfo": "提示詞中啟用的順序或隨機塊，按各自的抽取規則取值。標“遺傳目標”的塊會合並抽取結果，組成父本串參與遺傳。",
-  "explore_variablesEmpty": "提示詞裡還沒有隨機塊。插入塊庫裡的隨機塊（比如畫師池），每張圖都會重新抽。",
-  "explore_openBlockLibrary": "開啟塊庫",
-  "explore_variableMissing": "塊已刪除",
-  "explore_poolSize": "池 {count} 項",
-  "@explore_poolSize": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_evolutionTarget": "遺傳目標",
-  "explore_draw": "抽 1 張候選",
-  "explore_stopGenerating": "停止生成",
-  "explore_busy": "生成中",
-  "explore_insufficient": "Anlas 不夠",
-  "explore_count": "{count} 張",
-  "@explore_count": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_favoritesCount": "收藏 {count}",
-  "@explore_favoritesCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_linesCount": "{count} 條進化線",
-  "@explore_linesCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_progressChildren": "{line} 第 {gen} 代 · {done} / {total}",
-  "@explore_progressChildren": {
-    "placeholders": {
-      "line": {},
-      "gen": {},
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_paused": "已暫停 · {where}",
-  "@explore_paused": {
-    "placeholders": {
-      "where": {}
-    }
-  },
   "explore_pause": "暫停",
   "explore_resume": "繼續",
   "explore_stop": "停止",
-  "explore_sizeSmall": "小卡片",
-  "explore_sizeLarge": "大卡片",
-  "explore_inspector": "檢查器",
-  "explore_hideInspector": "收起",
-  "explore_tabCandidates": "候選",
-  "explore_tabEvolution": "進化",
-  "explore_filterAll": "全部",
-  "explore_filterFavorites": "收藏",
-  "explore_filterUngrouped": "未分組",
-  "explore_addGroup": "分組",
   "explore_groupName": "分組名稱",
-  "explore_deleteGroup": "刪除分組（成員回到未分組）",
-  "explore_newLine": "新進化線",
-  "explore_deleteLine": "刪除進化線",
-  "explore_evoHelp": "怎麼用",
-  "explore_evoHelpBody": "1. 挑幾張喜歡的候選開一條進化線，它們就是第 1 代父本。\n2. 選「發散 / 均衡 / 收口」控制探索或定型；左欄點基因可鎖定必保或排除搭便車畫師。\n3. 勾選喜歡的子代或老父本培育下一代，未選的自然淘汰；隨時可展開任意歷史代補抽子代，或跨代選回當前代／下一代。",
-  "explore_select": "多選",
-  "explore_selectAll": "全選",
-  "explore_selectDone": "完成",
-  "explore_selectExit": "退出多選  Esc",
-  "explore_selectHint": "點卡片勾選",
-  "explore_selectedN": "已選 {count} 張",
-  "@explore_selectedN": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_sortNewest": "最新候選在前，點選改為最早在前",
-  "explore_sortOldest": "最早候選在前，點選改為最新在前",
-  "explore_generatingShort": "生成中 {done} / {total}",
-  "@explore_generatingShort": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_filterEmpty": "這個篩選下還沒有候選",
-  "explore_showAll": "顯示全部",
-  "explore_queued": "排隊 #{number}",
-  "@explore_queued": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_generatingN": "生成中 #{number}",
-  "@explore_generatingN": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_failed": "生成失敗",
-  "explore_failedHover": "懸停檢視原因",
-  "explore_noArtists": "沒有抽到畫師",
-  "explore_parentTip": "已經是進化線的父本",
-  "explore_favorite": "收藏",
-  "explore_favorited": "已收藏",
-  "explore_unfavorite": "取消收藏",
-  "explore_addToEvolution": "加入進化",
-  "explore_startEvolution": "開始進化",
-  "explore_saveBlock": "存為塊",
-  "explore_applyToEditor": "套用到編輯區",
-  "explore_copyArtists": "複製畫師串",
-  "explore_openLarge": "看大圖",
-  "explore_group": "分組",
-  "explore_groups": "分組",
-  "explore_groupsHint": "按 1–9 快速歸組",
   "explore_newGroup": "新分組",
-  "explore_ungroup": "移出分組",
-  "explore_delete": "刪除",
-  "explore_deleteN": "刪除 {count} 張",
-  "@explore_deleteN": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_deleteThis": "刪除這張",
-  "explore_deleted": "已刪除 {count} 張",
-  "@explore_deleted": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_inspectorEmpty": "點一張候選，這裡會寫出它抽到了哪些畫師",
-  "explore_childN": "子代 #{number}",
-  "@explore_childN": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_genOp": "第 {gen} 代 · {op}",
-  "@explore_genOp": {
-    "placeholders": {
-      "gen": {},
-      "op": {}
-    }
-  },
-  "explore_drawn": "本張抽到",
-  "explore_drawEmpty": "這次沒有抽中（池裡有空項）",
-  "explore_origin": "怎麼來的",
-  "explore_seed": "種子",
-  "explore_elapsed": "耗時",
-  "explore_params": "參數",
-  "explore_sampler": "取樣器",
-  "explore_model": "模型",
-  "explore_steps": "{count} 步",
-  "@explore_steps": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_fullPrompt": "完整提示詞",
-  "explore_negative": "負面",
-  "explore_failReason": "失敗原因",
-  "explore_retryFailed": "重試失敗的候選",
-  "explore_waitHint": "生成好以後這裡會顯示它抽到的畫師",
-  "explore_mergedArtists": "合在一起的畫師 · {count}",
-  "@explore_mergedArtists": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_multiHint": "存為塊會把這些畫師合成一個塊；開始進化時每張都是一個父本。",
-  "explore_evoEmptyTitle": "還沒有進化線",
-  "explore_evoEmptyBody": "在候選裡挑幾張喜歡的，點“開始進化”，讓好的畫師組合繼續雜交出新組合。",
-  "explore_evoGoPick": "去候選裡挑",
-  "explore_gen": "第 {number} 代",
-  "@explore_gen": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_current": "當前",
-  "explore_genFirst": "從候選裡選了 {picked} 張作為起點 · {children} 張子代",
-  "@explore_genFirst": {
-    "placeholders": {
-      "picked": {},
-      "children": {}
-    }
-  },
-  "explore_genFrom": "{parents} 個父本 → {children} 張子代 · 由第 {from} 代挑 {picked} 張",
-  "@explore_genFrom": {
-    "placeholders": {
-      "parents": {},
-      "children": {},
-      "from": {},
-      "picked": {}
-    }
-  },
-  "explore_generateChildren": "再生成 {count} 張子代",
-  "@explore_generateChildren": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_children": "子代 · {count}",
-  "@explore_children": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_pickedN": "已選 {count}",
-  "@explore_pickedN": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_breedHint": "勾選留下的子代（或左側老父本），其餘自然淘汰",
-  "explore_breed": "用選中的 {count} 張培育第 {next} 代",
-  "@explore_breed": {
-    "placeholders": {
-      "count": {},
-      "next": {}
-    }
-  },
-  "explore_noChildren": "還沒有子代 · 選好進化節奏後點“生成”",
-  "explore_opMutation": "變異",
-  "explore_opCrossover": "交叉",
-  "explore_opInjection": "注入",
-  "explore_searchRuns": "搜尋探索",
-  "explore_newRun": "新增探索",
-  "explore_newRunHint": "用當前提示詞和參數開一個新的，名字可以之後改",
-  "explore_runRunning": "生成中 {done}/{total}",
-  "@explore_runRunning": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_runPaused": "已暫停 {done}/{total}",
-  "@explore_runPaused": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_runFailed": "{count} 張失敗",
-  "@explore_runFailed": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_noRunMatch": "沒有匹配的探索",
-  "explore_runMenuHint": "自動命名：隨機塊名 + 日期 · 懸停一行點“⋯”改名或刪除",
-  "explore_deleteRun": "刪除探索",
-  "explore_deleteRunTitle": "刪除“{name}”？",
-  "@explore_deleteRunTitle": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "explore_deleteRunBody": "{count} 張候選和所有進化線會一起刪掉，不能復原。圖庫裡的圖不受影響。",
-  "@explore_deleteRunBody": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_deleteLineTitle": "刪除進化線“{name}”？",
-  "@explore_deleteLineTitle": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "explore_deleteLineBody": "它生成的 {count} 張子代會一起刪掉，不能復原。候選不受影響。",
-  "@explore_deleteLineBody": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_onboardingTitle": "用隨機塊試畫風",
-  "explore_onboardingBody": "每張圖從畫師池裡重新抽，挑出喜歡的組合，再讓它們進化。",
-  "explore_step1": "放一個隨機塊",
-  "explore_step1Body": "在提示詞裡插入塊庫裡的隨機塊，比如畫師池。",
-  "explore_step2": "抽取候選圖",
-  "explore_step2Body": "點選“抽 1 張候選”，新圖會排在候選列表最前面。",
-  "explore_step3": "收藏、進化、存為塊",
-  "explore_step3Body": "喜歡的收藏起來，拿去進化，滿意的組合存成塊。",
-  "explore_detected": "已檢測到 {count} 個",
-  "@explore_detected": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_noVariables": "還沒有隨機塊",
-  "explore_openPrevious": "開啟以前的探索",
-  "explore_evoTitle": "用 {count} 張候選開始進化",
-  "@explore_evoTitle": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_evoJoinTitle": "把 {count} 張加入“{line}”第 {gen} 代",
-  "@explore_evoJoinTitle": {
-    "placeholders": {
-      "count": {},
-      "line": {},
-      "gen": {}
-    }
-  },
-  "explore_evoStep1": "父本",
-  "explore_evoStep1Body": "每張候選的畫師串是一個父本",
-  "explore_evoStep2": "子代",
-  "explore_evoStep2Body": "交叉、變異、注入新畫師",
-  "explore_evoStep3": "挑選",
-  "explore_evoStep3Body": "勾選喜歡的，培育下一代",
-  "explore_evoNewLine": "新增進化線",
-  "explore_evoJoin": "加入“{line}”第 {gen} 代",
-  "@explore_evoJoin": {
-    "placeholders": {
-      "line": {},
-      "gen": {}
-    }
-  },
-  "explore_lineName": "進化線名稱",
-  "explore_lineDefault": "進化線 {number}",
-  "@explore_lineDefault": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_evoParents": "第 1 代父本 · {count}",
-  "@explore_evoParents": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_evoAddParents": "加入的父本 · {count}",
-  "@explore_evoAddParents": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_addCustom": "再加一段自訂畫師串",
-  "explore_customHint": "比如 0.8::artist:ciloranko::, artist:rella（回車新增）",
-  "explore_targetBefore": "遺傳目標：",
-  "explore_targetAfter": "合併抽取結果，組成父本串",
-  "explore_noTarget": "還沒有遺傳目標。請在順序或隨機塊上開啟遺傳。",
-  "explore_createOnly": "只建立",
-  "explore_joinOnly": "只加入",
-  "explore_createGenerate": "建立並生成 {count} 張",
-  "@explore_createGenerate": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_saveBlockTitle": "存為提示詞塊",
-  "explore_untitled": "未命名",
-  "explore_blockFromOne": "來自候選 #{number}",
-  "@explore_blockFromOne": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_blockFromMany": "來自 {count} 張候選，已合併去重",
-  "@explore_blockFromMany": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_blockNameMany": "{run} · 精選 {count}",
-  "@explore_blockNameMany": {
-    "placeholders": {
-      "run": {},
-      "count": {}
-    }
-  },
-  "explore_blockContent": "內容",
-  "explore_blockArtists": "只要抽到的畫師",
-  "explore_blockFull": "完整正向提示詞",
-  "explore_blockFullSingle": "只有一張候選時可以存完整提示詞",
-  "explore_blockRemoveHint": "點 × 去掉不要的畫師",
-  "explore_blockKept": "保留 {kept} / {total}",
-  "@explore_blockKept": {
-    "placeholders": {
-      "kept": {},
-      "total": {}
-    }
-  },
-  "explore_blockName": "名稱",
-  "explore_blockColor": "顏色",
-  "explore_blockFolder": "放到塊庫",
-  "explore_blockRoot": "塊庫（根目錄）",
-  "explore_blockFooter": "存好後可以在塊庫裡拖進提示詞",
-  "explore_keySpace": "空格",
-  "explore_parentsCount": "本代父本 · {count}",
-  "@explore_parentsCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_genRetained": "保留 {count} 個上代父本",
-  "@explore_genRetained": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_generateFirstChildren": "生成 {count} 張子代",
-  "@explore_generateFirstChildren": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_modeExplore": "發散",
-  "explore_modeExploreTip": "高交叉與較多換血注入、較大幅度權重擾動，適合前期尋找方向",
-  "explore_modeBalanced": "均衡",
-  "explore_modeBalancedTip": "畫師數量保持穩定，交叉、權重微調與少量換血均衡推進",
-  "explore_modeRefine": "收口",
-  "explore_modeRefineTip": "0 注入、0 刪畫師，鎖定現有畫師組合，僅做精細權重微調",
-  "explore_undoGeneration": "復原本代",
-  "explore_undoGenerationTip": "刪除這個尚未生圖的空世代，退回上一代重新挑選",
-  "explore_retainParentTip": "勾選可隨選中子代一起保留到下一代",
-  "explore_addParentInline": "加自訂父本",
-  "explore_genesTitle": "本代基因",
-  "explore_genesHint": "點選鎖定 / 排除",
-  "explore_geneNormalTip": "本代出現 {count}/{total} 次 · 點選鎖定為必保基因",
-  "@explore_geneNormalTip": {
-    "placeholders": {
-      "count": {},
-      "total": {}
-    }
-  },
-  "explore_genePinnedTip": "已鎖定：下批子代必保留，不被刪除或換血 · 點選改為排除",
-  "explore_geneExcludedTip": "已排除：下批子代剝離且不再注入 · 點選恢復",
-  "explore_pickNextGen": "選入下一代",
-  "explore_pickedNextGen": "已選入下一代",
-  "explore_enableTarget": "開啟遺傳目標",
-  "explore_disableTarget": "關閉遺傳目標",
-  "explore_enableTargetQuick": "開啟「{name}」遺傳",
-  "@explore_enableTargetQuick": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "explore_removedAtoms": "已移除",
   "gen_cancel": "取消",
   "gen_close": "關閉",
   "gen_done": "完成",
@@ -9051,7 +8573,6 @@
   "gen_sizeBudget": "預算上限",
   "gen_sizeSnap": "吸附",
   "gen_sizeArcTip": "沿圓弧拖動調整畫幅，向外拖增加預算。按住 Alt 暫停吸附。",
-  "gen_sizeEstimate": "預估",
   "gen_countTip": "一次請求的張數上限隨總像素數變化。",
   "gen_steps": "步數",
   "gen_guidance": "引導",
@@ -9673,7 +9194,6 @@
   "naiAgent_mcpLogin": "登入",
   "naiAgent_mcpLogout": "登出",
   "naiAgent_mcpHint": "預設使用 CodeMode 按需發現。codemode：沙盒呼叫；deferred：搜尋後直接呼叫；direct：常駐；hidden：隱藏。配置變更在下一次空閒呼叫時生效。連線檢查不會呼叫聊天模型。",
-  "promptBlockLibrary_title": "提示詞塊",
   "gen_oldImageLabel": "OLD",
   "gen_compareOriginal": "按住檢視原圖與局部重繪範圍",
   "naiAgent_imageTooLarge": "圖片超過 64 MiB 或 6400 萬像素。",
@@ -9737,10 +9257,18 @@
   "channel_descDeepBlue": "人類離開了兩百年。水閘依舊洩洪，空列車準時駛過淹沒的街道。",
   "channel_themeGlassAge": "玻璃紀元",
   "channel_descGlassAge": "客廳窗外，風機在平原上緩緩轉動。臥室望出去，玻璃巨幕彎入地平線。",
+  "channel_themeSeaWall": "海平面以下",
+  "channel_descSeaWall": "海堤上方，貨輪駛出港口。六百八十米下的舊城裡，天台的衣物還在隨風擺動。",
+  "channel_themeWarmBed": "溫床",
+  "channel_descWarmBed": "黑暗中，遠處的花冠緩緩舒展。幾秒後，同一次脈動從腳下的脂海傳來。",
   "channel_viewVanishedSea": "消失的海（切換到一等艙）",
   "channel_viewFirstClass": "一等艙（切換到消失的海）",
   "channel_viewLivingRoom": "客廳（切換到臥室）",
   "channel_viewBedroom": "臥室（切換到客廳）",
+  "channel_viewSeaWall": "海堤遠眺（切換到舊城天台）",
+  "channel_viewOldTownRoof": "舊城天台（切換到海堤遠眺）",
+  "channel_viewWarmBed": "脂海遠眺（切換到冠下仰望）",
+  "channel_viewUnderCrown": "冠下仰望（切換到脂海遠眺）",
   "channel_themeEighthAfternoon": "星期八的午後",
   "channel_descEighthAfternoon": "野花開滿客廳，鏡子裡卻是月夜。穿過門，長廊盡頭有一把紅椅子。",
   "channel_viewNobodyHome": "沒有人在家（切換到夏天沒有盡頭）",
@@ -11684,18 +11212,6 @@
   "ag_sloganWrite": "落筆中…\n整理內容…\n把想法寫下來…\n斟酌用詞…",
   "ag_sloganGen": "上色中…\n等顯示卡吃飯…\n顏料還沒幹…\n烘乾畫布中…",
   "ag_sloganExternal": "和外部工具對暗號…\n等外面回話…",
-  "ag_foldDone": "已處理",
-  "ag_foldTimes": "{label} {count} 次",
-  "@ag_foldTimes": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "ag_kindThink": "思考",
   "ag_kindRead": "讀取",
   "ag_kindRun": "執行命令",
@@ -11759,14 +11275,6 @@
   },
   "ag_settingsTitle": "應用設定",
   "ag_settingsGo": "去設定",
-  "ag_tagCopied": "已複製 {tag}",
-  "@ag_tagCopied": {
-    "placeholders": {
-      "tag": {
-        "type": "String"
-      }
-    }
-  },
   "ag_tagCount": "{count} 張作品",
   "@ag_tagCount": {
     "placeholders": {
@@ -12357,9 +11865,6 @@
   "ag_modelPicker": "選擇模型",
   "ag_modelSettings": "管理模型與介面…",
   "ag_modelNone": "未選擇模型",
-  "ag_thinkingTitle": "思考強度 · 下次任務生效",
-  "ag_thinkingFollow": "使用模型設定",
-  "ag_thinkingUnsupported": "這個模型沒有可調的思考檔位",
   "contextUsageTitle": "上下文用量",
   "contextUsageEstimate": "估算",
   "contextUsageParts": "上下文構成",
@@ -12446,6 +11951,127 @@
   "ag_keyClose": "關閉",
   "ag_dismiss": "知道了",
   "ag_retry": "重試",
+  "ag_collapseImages": "收起 {count} 張圖片",
+  "@ag_collapseImages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_hideProcess": "收起過程",
+  "ag_toolDetails": "呼叫詳情",
+  "ag_readRefs": "檢視參考圖",
+  "ag_findTags": "查詢標籤",
+  "ag_findWiki": "查閱百科",
+  "ag_editDraft": "更新草稿",
+  "ag_checkDraft": "讀取草稿",
+  "ag_tagPairings": "搭配建議",
+  "ag_tableTag": "標籤",
+  "ag_tableCount": "收錄量",
+  "ag_tagList": "標籤清單",
+  "ag_showHits": "檢視全部 {count} 項",
+  "@ag_showHits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_showPrompt": "檢視完整提示詞",
+  "ag_showDiff": "檢視差異",
+  "ag_copyPrompt": "複製全文",
+  "ag_compareBefore": "對比原位",
+  "ag_compareAfter": "檢視調整後",
+  "ag_positionNumber": "{count} 人",
+  "@ag_positionNumber": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_processFailed": "呼叫失敗",
+  "ag_clipboardError": "複製失敗",
+  "ag_filesEdited": "已編輯 {count} 個檔案",
+  "@ag_filesEdited": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_picturesViewed": "已檢視 {count} 張圖片",
+  "@ag_picturesViewed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_tagsSearched": "已查標籤 {count} 次",
+  "@ag_tagsSearched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_wikiSearched": "已查百科 {count} 次",
+  "@ag_wikiSearched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_draftUpdated": "已更新草稿",
+  "ag_elapsedMinutes": "{count} 分鐘",
+  "@ag_elapsedMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_underSecond": "不到 1 秒",
+  "ag_commandsLive": "正在執行 {count} 條命令",
+  "@ag_commandsLive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_commandsDone": "已執行 {count} 條命令",
+  "@ag_commandsDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_codeWriting": "正在編排工具",
+  "ag_codeIdentified": "已編排 {count} 個工具",
+  "@ag_codeIdentified": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_codeRunning": "正在執行",
+  "ag_codeActive": "正在{tool}",
+  "@ag_codeActive": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "ag_codeScript": "檢視指令碼",
+  "ag_codeIncomplete": "記錄不完整",
+  "ag_codeStopped": "已停止",
   "ag_stepsCollapse": "收起早先步驟",
   "ag_reconnecting": "正在重新連線…",
   "ag_retryNow": "立即重試",
@@ -13555,52 +13181,6 @@
       }
     }
   },
-  "explore_supplementChildren": "補抽 {count} 張",
-  "@explore_supplementChildren": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_promoteToCurrent": "加入第 {gen} 代父本",
-  "@explore_promoteToCurrent": {
-    "placeholders": {
-      "gen": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_pickedWithHistory": "已選 {total}（含歷史代 {history}）",
-  "@explore_pickedWithHistory": {
-    "placeholders": {
-      "total": {
-        "type": "int"
-      },
-      "history": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_genCrossAdded": "跨代引入 {count} 個",
-  "@explore_genCrossAdded": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_genParentsKids": "{parents} 個父本 → {children} 張子代",
-  "@explore_genParentsKids": {
-    "placeholders": {
-      "parents": {
-        "type": "int"
-      },
-      "children": {
-        "type": "int"
-      }
-    }
-  },
   "navShell_workspace_image": "影像",
   "navShell_workspace_text": "文本",
   "navShell_workspace_switchTip": "切換工作區",
@@ -13658,7 +13238,6 @@
   "textStudio_tabMemory": "記憶",
   "textStudio_tabLorebook": "世界書",
   "textStudio_tabParams": "參數",
-  "textStudio_location": "當前位置",
   "textStudio_inventory": "隨身物品",
   "textStudio_addTag": "新增",
   "textStudio_memoryTitle": "長期記憶 (Memory)",
@@ -13680,8 +13259,6 @@
   "wsAutoOn": "接近上限時自動整理，保留原始對話。",
   "wsAutoOff": "已關閉，隨時可以手動壓縮。",
   "wsNoData": "開始對話後顯示上下文用量",
-  "wsUsed": "已用",
-  "wsAvailable": "剩餘",
   "wsPick": "已選",
   "wsDone": "完成",
   "wsHereHint": "在當前稿件中查詢",
@@ -13953,8 +13530,6 @@
   "textStudio_presetDescLabel": "簡介說明",
   "textStudio_presetDescHint": "記錄這套參數適合的文風或場景（可選）",
   "textStudio_customBadge": "自訂",
-  "textStudio_editScenarioTitle": "編輯開局劇本",
-  "textStudio_fillFromCurrentStory": "從當前故事填入",
   "textStudio_scenarioDescHint": "簡要介紹世界觀、開局衝突與玩法定位",
   "textStudio_thinkingStatus": "正在思考…",
   "textStudio_reasoningEffortTitle": "思考強度",
@@ -14070,7 +13645,6 @@
   "textStudio_scenarioLaunchPi": "以 Pi 開局",
   "textStudio_scenarioLaunchNai": "以 NAI 開局",
   "textStudio_scenarioEngineBoth": "雙引擎通用",
-  "textStudio_scenarioBoardBlueprintLabel": "初始動態面板藍圖（可選）",
   "textStudio_scenarioBoardBlueprintHint": "說明開局希望自動建立的面板卡片，例如：人物檔案、當前狀態條、線索清單…",
   "textStudio_presetPiBalancedTitle": "標準沉浸 GM",
   "textStudio_presetPiDeepRpTitle": "高階推演",

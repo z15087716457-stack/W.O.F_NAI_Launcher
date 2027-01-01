@@ -1,3 +1,4 @@
+import '../../../tool/ui_shell/legacy_explore/legacy_l10n.dart';
 import '../../helpers/empty_tag_expansion.dart';
 import 'dart:async';
 import 'dart:io';
@@ -859,7 +860,7 @@ void main() {
         find.text(
           AppLocalizations.of(
             tester.element(find.byType(StyleExploreWiring)),
-          )!.styleExplore_discardChangesConfirm,
+          )!.legacy.styleExplore_discardChangesConfirm,
         ),
       );
       await tester.pumpAndSettle();

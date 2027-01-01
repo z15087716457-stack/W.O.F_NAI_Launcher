@@ -10,6 +10,7 @@ import '../../widgets/common/continuous_text_selection.dart';
 import '../../widgets/prompt/blocks/prompt_block_drag_data.dart';
 import '../blocks/blocks_page.dart' show BlocksCardDrag;
 import '../kit/ui_colors.dart';
+import '../kit/ui_composer_glass.dart';
 import '../kit/ui_controls.dart' show UiPressable, UiSpinner;
 import '../kit/ui_lib_controls.dart';
 import '../kit/ui_popover.dart';
@@ -25,10 +26,11 @@ import 'agent_thread_navigation.dart';
 
 /// 输入区：快捷任务 / 排队行 / 输入框（附件、`@` 引用、`/` 技能）/ 控制条。
 class AgentComposer extends StatefulWidget {
-  const AgentComposer({super.key, required this.chatId});
+  const AgentComposer({super.key, required this.chatId, this.dropping = false});
 
   /// 换聊天时整体重建输入框文字。
   final String chatId;
+  final bool dropping;
 
   @override
   State<AgentComposer> createState() => AgentComposerState();
@@ -551,14 +553,10 @@ class AgentComposerState extends State<AgentComposer> {
     final comp = d.composer;
     final c = context.ui;
     final l = context.l10n;
-    final focused = _focus.hasFocus;
     return Container(
       key: const Key('agent-composer'),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      decoration: BoxDecoration(
-        color: c.bg,
-        border: Border(top: BorderSide(color: c.border)),
-      ),
+
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -585,21 +583,8 @@ class AgentComposerState extends State<AgentComposer> {
           for (final q in comp.queue) _QueueLine(item: q),
           _blockDropZone(
             s.slots.readBlock,
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              decoration: BoxDecoration(
-                color: c.card,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: focused ? c.accent : c.strong),
-                boxShadow: focused
-                    ? [
-                        BoxShadow(
-                          color: c.accent.withValues(alpha: .12),
-                          spreadRadius: 3,
-                        ),
-                      ]
-                    : null,
-              ),
+            _ComposerSurface(
+              dropping: widget.dropping,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -660,7 +645,6 @@ class AgentComposerState extends State<AgentComposer> {
                           },
                           child: Focus(
                             onKeyEvent: _key,
-                            onFocusChange: (_) => setState(() {}),
                             child: ContinuousTextSelection(
                               key: _inputAreaKey,
                               child: TextField(
@@ -710,31 +694,19 @@ class AgentComposerState extends State<AgentComposer> {
                                       constraints: const BoxConstraints(
                                         minHeight: 44,
                                       ),
-                                      hint: suggestion ?? l.ag_placeholder,
-                                      hintMaxLines: suggestion == null ? 1 : 8,
+                                      hint: suggestion == null
+                                          ? l.ag_placeholder
+                                          : null,
+                                      hintMaxLines: 1,
                                       hintStyle: UiText.sans(
                                         13.5,
                                         color: c.faint,
                                         height: 1.6,
                                       ),
                                     ).copyWith(
-                                      suffixIcon: suggestion == null
+                                      hint: suggestion == null
                                           ? null
-                                          : const Padding(
-                                              padding: EdgeInsets.only(
-                                                left: 8,
-                                                right: 12,
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [AgentKey('Tab')],
-                                              ),
-                                            ),
-                                      suffixIconConstraints:
-                                          const BoxConstraints(
-                                            minWidth: 0,
-                                            minHeight: 0,
-                                          ),
+                                          : _SuggestionHint(suggestion),
                                     ),
                               ),
                             ),
@@ -816,7 +788,6 @@ class AgentComposerState extends State<AgentComposer> {
                   builder: (context) => _ComposerPicker(
                     key: const Key('agent-permission'),
                     open: _permission != null,
-                    showChevron: false,
                     compact: narrow,
                     label: agentPermissionLabel(context, d.permission),
                     color: d.permission == AgentPermissionMode.bypass
@@ -995,6 +966,155 @@ class AgentComposerState extends State<AgentComposer> {
   }
 }
 
+class _SuggestionHint extends StatelessWidget {
+  const _SuggestionHint(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    // Reserve space for the keycap on the right, but anchor it at the inline
+    // caret. A normal-width WidgetSpan can wrap onto a line all by itself.
+    return Padding(
+      padding: const EdgeInsets.only(right: 38),
+      child: Text.rich(
+        TextSpan(
+          text: text,
+          children: const [
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: SizedBox(
+                width: 0,
+                height: 18,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [Positioned(left: 6, child: AgentKey('Tab'))],
+                ),
+              ),
+            ),
+          ],
+        ),
+        key: const Key('agent-inline-hint'),
+        style: UiText.sans(13.5, color: context.ui.faint, height: 1.6),
+        maxLines: 8,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
+/// The input alone samples the scrolling content. Keep the editable subtree
+/// mounted during a drop and fully remove the filter for reduced motion.
+class _ComposerSurface extends StatelessWidget {
+  const _ComposerSurface({required this.dropping, required this.child});
+  final bool dropping;
+  final Widget child;
+  static final _filter = buildTextStudioGlassFilter(
+    sigma: 20,
+    saturation: 1.52,
+  );
+  static const _corners = BorderRadius.all(Radius.circular(18));
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    final frosted =
+        !MediaQuery.disableAnimationsOf(context) &&
+        !MediaQuery.highContrastOf(context) &&
+        TickerMode.valuesOf(context).enabled;
+    final content = DecoratedBox(
+      decoration: BoxDecoration(
+        color: frosted
+            ? TextStudioGlassStyle.composerFill(c, frosted: true)
+            : c.card,
+      ),
+      child: Stack(
+        children: [
+          Padding(padding: const EdgeInsets.all(1), child: child),
+          Positioned(
+            left: 14,
+            top: 0,
+            right: 14,
+            height: 1,
+            child: IgnorePointer(
+              child: ColoredBox(color: TextStudioGlassStyle.topHighlight(c)),
+            ),
+          ),
+          if (dropping) const Positioned.fill(child: _DropOverlay()),
+        ],
+      ),
+    );
+    return AnimatedContainer(
+      key: const Key('agent-composer-surface'),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 120),
+      decoration: BoxDecoration(
+        borderRadius: _corners,
+        boxShadow: [
+          ...TextStudioGlassStyle.composerShadows(c),
+          if (dropping)
+            BoxShadow(color: c.accent.withValues(alpha: .11), spreadRadius: 3),
+        ],
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: _corners,
+        border: Border.all(
+          color: dropping
+              ? c.accent
+              : MediaQuery.highContrastOf(context)
+              ? c.strong
+              : TextStudioGlassStyle.rim(c),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: frosted
+          ? BackdropFilter(
+              key: const Key('agent-composer-backdrop'),
+              filter: _filter,
+              child: content,
+            )
+          : content,
+    );
+  }
+}
+
+/// Use the surface's own clip and border so the hint never overlaps the draft.
+class _DropOverlay extends StatelessWidget {
+  const _DropOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return IgnorePointer(
+      child: ColoredBox(
+        key: const Key('agent-drop'),
+        color: Color.alphaBlend(c.accent.withValues(alpha: .06), c.card),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 8,
+            children: [
+              AgentIcon(AgentGlyphs.image, size: 18, color: c.accent),
+              Flexible(
+                child: Text(
+                  context.l10n.ag_dropHint,
+                  textAlign: TextAlign.center,
+                  style: UiText.sans(
+                    13,
+                    weight: FontWeight.w500,
+                    color: c.accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 底栏文字选择器。模型名占用剩余宽度，思考档位按实际字宽排在右侧。
 class _ComposerPicker extends StatelessWidget {
   const _ComposerPicker({
@@ -1004,7 +1124,6 @@ class _ComposerPicker extends StatelessWidget {
     required this.onTap,
     required this.open,
     required this.compact,
-    this.showChevron = true,
     this.color,
     this.detail,
   });
@@ -1014,7 +1133,6 @@ class _ComposerPicker extends StatelessWidget {
   final VoidCallback? onTap;
   final bool open;
   final bool compact;
-  final bool showChevron;
   final Color? color;
   final String? detail;
 
@@ -1060,12 +1178,6 @@ class _ComposerPicker extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: UiText.sans(11.5, color: c.faint, height: 1.2),
                       ),
-                    ),
-                  if (showChevron)
-                    AgentIcon(
-                      AgentGlyphs.chevron,
-                      size: compact ? 10 : 12,
-                      color: active ? color ?? c.accent : c.faint,
                     ),
                 ],
               ),

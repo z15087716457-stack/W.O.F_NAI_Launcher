@@ -622,6 +622,281 @@ void main() {
   );
 
   test(
+    'file identities use full paths for direct and nested successful edits',
+    () {
+      final path = 'lib/${'x' * 100}/a.dart';
+      runtime.messages = [
+        assistant([
+          call('edit-one', 'edit', {'path': path}),
+        ]),
+        result('edit-one', {}),
+        assistant([
+          call('cm', 'codemode', {'code': 'example'}),
+        ]),
+        {
+          ...result('cm', {}),
+          'nestedCalls': {
+            'complete': true,
+            'calls': [
+              {
+                'id': '1',
+                'name': 'write',
+                'status': 'ok',
+                'arguments': {'path': './$path'},
+              },
+              {
+                'id': '2',
+                'name': 'edit_file',
+                'status': 'ok',
+                'args': jsonEncode({'file_path': 'lib/${'x' * 100}/b.dart'}),
+              },
+              {
+                'id': '3',
+                'name': 'read',
+                'status': 'ok',
+                'args': {'path': 'read.dart'},
+              },
+              {
+                'id': '4',
+                'name': 'write',
+                'status': 'error',
+                'args': {'path': 'failed.dart'},
+              },
+            ],
+          },
+        },
+      ];
+      final steps = mapper
+          .map(runtime)
+          .turns
+          .single
+          .reply!
+          .blocks
+          .whereType<AgentStepsBlock>()
+          .expand((b) => b.steps)
+          .toList();
+      expect(steps, hasLength(5));
+      expect(steps[0].editedFileKey, isNotNull);
+      expect(steps[0].editedFileKey, steps[1].editedFileKey);
+      expect(steps[2].editedFileKey, isNotNull);
+      expect(steps[2].editedFileKey, isNot(steps[0].editedFileKey));
+      expect(steps[3].editedFileKey, isNull);
+      expect(steps[4].editedFileKey, isNull);
+    },
+  );
+  test(
+    'CodeMode stream, plan and Pi rows stay distinct through completion',
+    () {
+      runtime.running = true;
+      const script = 'await tools.read({});await tools.read({});';
+      runtime.messages = [
+        assistant([
+          {
+            ...call('cm', 'codemode', {'code': script}),
+            'codePreview': {
+              'writing': true,
+              'identified': 1,
+              'tools': ['read'],
+            },
+          },
+        ]),
+      ];
+      AgentStepsBlock current() => mapper
+          .map(runtime)
+          .turns
+          .single
+          .reply!
+          .blocks
+          .whereType<AgentStepsBlock>()
+          .single;
+      expect(current().codeMode!.writing, isTrue);
+      expect(current().codeMode!.identified, 1);
+      expect(current().codeMode!.planned, ['read']);
+      expect(current().steps, isEmpty);
+      runtime.tools['cm'] = {
+        'type': 'tool_execution_start',
+        'codePreview': {
+          'writing': false,
+          'planned': ['read', 'read'],
+        },
+      };
+      expect(current().codeMode!.planned, ['read', 'read']);
+      expect(current().steps, isEmpty);
+      runtime.tools['cm'] = {
+        ...runtime.tools['cm']!,
+        'type': 'tool_execution_update',
+        'partialResult': {
+          'details': {
+            'calls': [
+              for (int i = 0; i < 2; i++)
+                {
+                  'id': 'cm/?',
+                  'name': 'read',
+                  'status': 'running',
+                  'args': '{"path":"$i"}',
+                },
+            ],
+          },
+        },
+      };
+      expect(current().steps.map((step) => step.id), [
+        'cm/nested/0',
+        'cm/nested/1',
+      ]);
+      runtime.tools['cm/1'] = {
+        'type': 'tool_execution_end',
+        'parentToolCallId': 'cm',
+        'isError': false,
+      };
+      runtime.messages = [
+        ...runtime.messages,
+        {
+          ...result('cm', {}),
+          'durationMs': 72,
+          'nestedCalls': {
+            'complete': true,
+            'calls': [
+              {'id': 'cm/1', 'name': 'read', 'status': 'ok'},
+              {'id': 'cm/2', 'name': 'read', 'status': 'ok'},
+            ],
+          },
+        },
+      ];
+      expect(current().steps.length, 2);
+      expect(current().codeMode!.duration, const Duration(milliseconds: 72));
+      expect(current().codeMode!.status, AgentStepStatus.done);
+      expect(current().codeMode!.planned, isEmpty);
+      runtime.tools.clear();
+      runtime.running = false;
+      expect(current().codeMode!.source, script);
+      expect(
+        current().steps.every((s) => s.status == AgentStepStatus.done),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'CodeMode keeps empty, failed and interrupted scripts separate from direct calls',
+    () {
+      runtime.messages = [
+        assistant([
+          call('plain', 'read'),
+          call('cm', 'code_mode', {'code': 'text(1);'}),
+          call('err', 'codemode'),
+          call('aborted', 'codemode'),
+        ]),
+        result('plain', {}),
+        result('cm', {}),
+        {...result('err', {}), 'isError': true, 'content': 'SyntaxError'},
+      ];
+      final groups = mapper
+          .map(runtime)
+          .turns
+          .single
+          .reply!
+          .blocks
+          .whereType<AgentStepsBlock>()
+          .toList();
+      expect(groups.length, 4);
+      expect(groups.first.codeMode, isNull);
+      expect(groups[1].steps, isEmpty);
+      expect(groups[1].codeMode!.status, AgentStepStatus.done);
+      expect(groups[2].codeMode!.status, AgentStepStatus.failed);
+      expect(groups[2].codeMode!.errorText, 'SyntaxError');
+      expect(groups[3].codeMode!.cancelled, isTrue);
+    },
+  );
+
+  test('Pi cancellation survives the final record and history reload', () {
+    final request = assistant([call('cm', 'codemode')]);
+    final details = {
+      'calls': [
+        {'id': 'cm/1', 'name': 'studio_context', 'status': 'ok'},
+        {'id': 'cm/?', 'name': 'studio_context', 'status': 'cancelled'},
+      ],
+    };
+    final stopped = {...result('cm', details), 'isError': true};
+    final record = {
+      'complete': true,
+      'calls': [
+        {'id': 'cm/1', 'name': 'studio_context', 'status': 'ok'},
+        {
+          'id': 'cm/2',
+          'name': 'studio_context',
+          'status': 'error',
+          'arguments': {'scope': 'draft'},
+          'durationMs': 147,
+          'error': 'Studio tool cancelled',
+        },
+      ],
+    };
+    AgentStepsBlock current() => mapper
+        .map(runtime)
+        .turns
+        .single
+        .reply!
+        .blocks
+        .whereType<AgentStepsBlock>()
+        .single;
+    void expectStopped() {
+      final block = current();
+      expect(block.codeMode!.cancelled, isTrue);
+      expect(block.codeMode!.errorText, isEmpty);
+      expect(block.steps.first.status, AgentStepStatus.done);
+      expect(block.steps.last.failureCode, 'cancelled');
+    }
+
+    runtime.running = true;
+    runtime.messages = [request];
+    runtime.tools['cm'] = {
+      'type': 'tool_execution_end',
+      'result': stopped,
+      'isError': true,
+    };
+    expectStopped();
+    runtime.running = false;
+    runtime.messages = [
+      request,
+      {...stopped, 'nestedCalls': record},
+    ];
+    expectStopped();
+    runtime.tools.clear();
+    mapper = AgentThreadMapper(resources);
+    expectStopped();
+    expect(current().steps.last.arguments, contains('draft'));
+    expect(current().steps.last.duration, const Duration(milliseconds: 147));
+    expect((record['calls'] as List).last['status'], 'error');
+
+    for (final (reason, cancelled) in [
+      ('Script aborted: stopped', true),
+      ('Script timed out: deadline', false),
+      ('TypeError: invalid data', false),
+    ]) {
+      runtime.messages = [
+        request,
+        {
+          ...stopped,
+          'nestedCalls': record,
+          'content': 'Script failed\nOutput:\nScript error:\n$reason',
+        },
+      ];
+      expect(current().codeMode!.cancelled, cancelled);
+      expect(current().codeMode!.errorText.isEmpty, cancelled);
+    }
+    // An abort before the script makes its first child call.
+    runtime.messages = [
+      request,
+      {
+        ...result('cm', {}),
+        'isError': true,
+        'content': 'Script error:\nScript aborted: stopped',
+      },
+    ];
+    expect(current().codeMode!.cancelled, isTrue);
+  });
+
+  test(
     'nested CodeMode calls flatten, partial failures and details are safe and bounded',
     () {
       runtime.messages = [
@@ -846,12 +1121,32 @@ void main() {
         AgentDiffKind.removed,
         AgentDiffKind.added,
       ]);
-      mapper.undone.add(diffs.first.diff.id);
+      final id = diffs.first.diff.id;
+      expect(diffs.first.diff.after, 'a, c');
+      mapper.undone.add(id);
+      mapper.promptInverse = AgentDiffRestore(
+        id: id,
+        version: 'v2',
+        backup: const {},
+        field: 'prompt',
+      );
       mapped = mapper.map(runtime, draftVersion: 'v2');
       diffs = mapped.turns.single.reply!.blocks
           .whereType<AgentDiffBlock>()
           .toList();
       expect(diffs.first.diff.state, AgentDiffState.undone);
+      expect(diffs.first.diff.canRedo, isTrue);
+      expect(mapped.diffs[id], same(mapper.promptInverse));
+      final edited = mapper.map(runtime, draftVersion: 'v3');
+      expect(
+        edited.turns.single.reply!.blocks
+            .whereType<AgentDiffBlock>()
+            .first
+            .diff
+            .canRedo,
+        isFalse,
+      );
+      expect(edited.diffs[id], isNot(same(mapper.promptInverse)));
       expect(
         diffs.skip(1).every((d) => d.diff.state == AgentDiffState.locked),
         true,

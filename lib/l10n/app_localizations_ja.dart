@@ -87,9 +87,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rpwSimTip => '提案';
 
   @override
-  String get rpwSimLock => '停止中または生成中の変更は無効です';
-
-  @override
   String get rpwSim => 'ルールシミュレーター';
 
   @override
@@ -180,13 +177,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rpwEmbedded => '埋め込み素材';
 
   @override
-  String get rpwDependencies => 'コンポーネント参照';
-
-  @override
   String get rpwMissing => '参照先不明または破損';
-
-  @override
-  String get rpwReview => '要確認';
 
   @override
   String get rpwUnused => '台本に直接参照なし';
@@ -246,28 +237,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rpwCheck => 'ローカル検証でエラーなし';
 
   @override
-  String get rpwCueAnchor => '対象の文字が見つかりません';
-
-  @override
-  String get rpwPlay => '物語に入る';
-
-  @override
-  String get rpwRestoreSection => '一部を復元';
-
-  @override
   String get rpwNoPreview => '作品設定のみを使用し、モデルを呼び出しません。';
 
   @override
   String get rpwCount => '必要な結末の数';
 
   @override
-  String get rpwCondition => '発動条件';
-
-  @override
   String get rpwMark => '再開時にあらすじを表示';
-
-  @override
-  String get rpwClaim => '解放';
 
   @override
   String get rpwStage => '舞台の画像';
@@ -318,9 +294,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rpwInherit => '作品の設定を使う';
 
   @override
-  String get rpwStory => '物語の方向';
-
-  @override
   String get rpwGoal => '目標';
 
   @override
@@ -358,9 +331,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get rpwState => 'ゲーム状態';
-
-  @override
-  String get rpwData => '共有データ';
 
   @override
   String get rpwBindings => 'コンポーネントの関連付け';
@@ -468,9 +438,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rpwNpc => 'キャラクター視点';
 
   @override
-  String get rpwScene => '現在の場面';
-
-  @override
   String get rpwInput => 'プレイヤー入力のテスト';
 
   @override
@@ -556,15 +523,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get stageRpMotion => '身振り';
-
-  @override
-  String get stageRpAdopt => '下書きに採用';
-
-  @override
-  String get stageRpAssist => 'パネル作成を依頼';
-
-  @override
-  String get stageRpReview => '選んだカードだけを下書きに追加します。リハーサルの進行は引き継ぎません。';
 
   @override
   String get stageRpPreviewFull => 'オープニングを全画面で確認';
@@ -852,12 +810,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get styleLabFirstBlock => '好きな絵師を追加してみましょう';
 
   @override
-  String get styleLabReady => '最初の1枚から';
-
-  @override
-  String get styleLabLikeHint => '好きな画風に出会ったらハートを押しましょう。';
-
-  @override
   String get styleLabDraw => '1枚生成';
 
   @override
@@ -906,17 +858,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get styleLabZoom => '拡大';
 
   @override
-  String get styleLabZen => '集中表示';
-
-  @override
   String get styleLabHelp => 'ヘルプ';
 
   @override
   String get styleLabFold => '設定を開閉';
-
-  @override
-  String get styleLabShortcuts =>
-      'Enter 生成　L 好き　S 画像を保存　スペース長押しで比較　R 構成　Z 拡大　Esc 戻る';
 
   @override
   String styleLabFreqTitle(String name) {
@@ -1186,9 +1131,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gwFileImport => 'ファイルを読み込む';
 
   @override
-  String get gwSplitTip => 'ドラッグで高さを調整、ダブルクリックでリセット';
-
-  @override
   String get gwConflictName => '無効または重複した名前';
 
   @override
@@ -1424,16 +1366,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gwIncomplete => '未完成';
 
   @override
-  String get gwManagePages => 'ページを整理';
-
-  @override
   String get gwPageName => 'ページ名';
 
   @override
   String get gwHidePage => 'サイドバーから非表示';
-
-  @override
-  String get gwShowPage => 'サイドバーに表示';
 
   @override
   String get gwBlank => '空のプロジェクト';
@@ -2862,9 +2798,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gwSoundScope => '共通音源はすべての冒険で使えます。ローカルの音源は物語ごとに設定できます。';
 
   @override
-  String get gwSoundUsed => 'シーンに追加';
-
-  @override
   String get gwSoundUse => '使用';
 
   @override
@@ -2883,12 +2816,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gwSoundEmpty => '音声はまだありません';
 
   @override
-  String get gwSoundLess => '折りたたむ';
-
-  @override
-  String get gwSoundAll => 'すべて表示';
-
-  @override
   String get gwSoundAdd => 'ゲームとシーンを選択';
 
   @override
@@ -2899,12 +2826,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gwSoundAttached => 'シーンに追加しました';
-
-  @override
-  String get gwSoundReady => '入場時に一度だけ再生';
-
-  @override
-  String get gwSoundReplace => '現在の音声を置き換える';
 
   @override
   String get gwSoundTitle => '音源名';
@@ -3190,12 +3111,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get rpAddGreeting => '挨拶を追加';
-
-  @override
-  String get rpDefaultGreeting => '最初の挨拶';
-
-  @override
-  String get rpAlternateGreeting => '別の挨拶';
 
   @override
   String get rpUpdatePreset => 'プリセットを更新';
@@ -4206,12 +4121,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gwAction => 'プレイヤーの選択';
-
-  @override
-  String get gwNotes => '制作メモ';
-
-  @override
-  String get gwPrivate => '制作者のみ閲覧可';
 
   @override
   String get gwPreview => 'テストプレイ';
@@ -8045,11 +7954,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String toast_extractMetadataFailed(Object error) {
-    return 'メタデータの抽出に失敗しました: $error';
-  }
-
-  @override
   String toast_processImageFailed(Object error) {
     return '画像の処理に失敗しました: $error';
   }
@@ -8670,23 +8574,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'ワークスペースに未保存の変更があります。続行すると破棄されます。';
 
   @override
-  String get styleExplore_discardChangesConfirm => '続行して破棄';
-
-  @override
   String styleExplore_manualRunName(String time) {
     return '手動キャプチャ $time';
   }
-
-  @override
-  String get styleExplore_runBusy => '生成中です。しばらくしてからお試しください';
-
-  @override
-  String styleExplore_adoptBlockSaved(String name) {
-    return 'ブロック「$name」として保存しました';
-  }
-
-  @override
-  String get styleExplore_adoptBlockEmpty => '保存できる絵師の組み合わせや正のプロンプトがありません';
 
   @override
   String get promptBlockLibrary_saveToLibrary => 'ブロックライブラリに保存';
@@ -12684,9 +12574,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get styleExplore_appliedToEditor => '編集欄に適用しました';
-
-  @override
   String styleExplore_onboardingDraw(int count) {
     return '候補を $count 枚生成';
   }
@@ -16295,147 +16182,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get imageViewer_yesterday => '昨日';
 
   @override
-  String get explore_back => '画風探索';
-
-  @override
-  String get explore_close => '閉じる';
-
-  @override
-  String get explore_cancel => 'キャンセル';
-
-  @override
-  String get explore_done => '完了';
-
-  @override
-  String get explore_more => 'その他';
-
-  @override
-  String get explore_rename => '名前を変更';
-
-  @override
-  String get explore_remove => '外す';
-
-  @override
-  String get explore_copy => 'コピー';
-
-  @override
-  String get explore_undo => '元に戻す';
-
-  @override
-  String get explore_expand => '展開';
-
-  @override
-  String get explore_expandAll => 'すべて表示';
-
-  @override
-  String get explore_collapse => '折りたたむ';
-
-  @override
-  String get explore_previous => '前へ';
-
-  @override
-  String get explore_next => '次へ';
-
-  @override
-  String explore_today(Object time) {
-    return '今日 $time';
-  }
-
-  @override
-  String explore_yesterday(Object time) {
-    return '昨日 $time';
-  }
-
-  @override
-  String explore_monthDay(Object month, Object day, Object time) {
-    return '$month月$day日 $time';
-  }
-
-  @override
-  String explore_fullDate(Object year, Object month, Object day) {
-    return '$year年$month月$day日';
-  }
-
-  @override
-  String get explore_sectionToday => '今日';
-
-  @override
-  String get explore_thisWeek => '今週';
-
-  @override
-  String get explore_earlier => 'それ以前';
-
-  @override
-  String get explore_variables => 'ランダム変数';
-
-  @override
-  String get explore_variablesHint => '1 枚ごとに抽選';
-
-  @override
-  String get explore_variablesInfo =>
-      '有効な順番・ランダムブロックを、それぞれの抽選ルールで使います。「遺伝対象」の抽選結果を結合し、親のプロンプトとして遺伝に使います。';
-
-  @override
-  String get explore_variablesEmpty =>
-      'プロンプトにランダムブロックがありません。ブロックライブラリから（絵師プールなど）を挿入すると、毎回抽選されます。';
-
-  @override
-  String get explore_openBlockLibrary => 'ブロックライブラリを開く';
-
-  @override
-  String get explore_variableMissing => 'ブロック削除済み';
-
-  @override
-  String explore_poolSize(Object count) {
-    return 'プール $count 件';
-  }
-
-  @override
-  String get explore_evolutionTarget => '遺伝対象';
-
-  @override
-  String get explore_draw => '候補を 1 枚引く';
-
-  @override
-  String get explore_stopGenerating => '生成を停止';
-
-  @override
-  String get explore_busy => '生成中';
-
-  @override
-  String get explore_insufficient => 'Anlas が足りません';
-
-  @override
-  String explore_count(Object count) {
-    return '$count 枚';
-  }
-
-  @override
-  String explore_favoritesCount(Object count) {
-    return 'お気に入り $count';
-  }
-
-  @override
-  String explore_linesCount(Object count) {
-    return '進化ライン $count';
-  }
-
-  @override
-  String explore_progressChildren(
-    Object line,
-    Object gen,
-    Object done,
-    Object total,
-  ) {
-    return '$line 第 $gen 世代 · $done / $total';
-  }
-
-  @override
-  String explore_paused(Object where) {
-    return '一時停止 · $where';
-  }
-
-  @override
   String get explore_pause => '一時停止';
 
   @override
@@ -16445,614 +16191,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get explore_stop => '停止';
 
   @override
-  String get explore_sizeSmall => '小さいカード';
-
-  @override
-  String get explore_sizeLarge => '大きいカード';
-
-  @override
-  String get explore_inspector => 'インスペクター';
-
-  @override
-  String get explore_hideInspector => '閉じる';
-
-  @override
-  String get explore_tabCandidates => '候補';
-
-  @override
-  String get explore_tabEvolution => '進化';
-
-  @override
-  String get explore_filterAll => 'すべて';
-
-  @override
-  String get explore_filterFavorites => 'お気に入り';
-
-  @override
-  String get explore_filterUngrouped => '未分類';
-
-  @override
-  String get explore_addGroup => 'グループ';
-
-  @override
   String get explore_groupName => 'グループ名';
 
   @override
-  String get explore_deleteGroup => 'グループを削除（メンバーは未分類へ）';
-
-  @override
-  String get explore_newLine => '新しい進化ライン';
-
-  @override
-  String get explore_deleteLine => '進化ラインを削除';
-
-  @override
-  String get explore_evoHelp => '使い方';
-
-  @override
-  String get explore_evoHelpBody =>
-      '1. お気に入りの候補を選んで進化ラインを開始すると、第 1 世代の親になります。\n2. 「発散 / バランス / 収束」で探索と絞り込みを切り替え、左欄の遺伝子クリックで固定・除外できます。\n3. 良い子や親にチェックして次世代を育成（未選択は淘汰）。過去世代もいつでも展開して追加生成や現在／次世代への引き上げができます。';
-
-  @override
-  String get explore_select => '複数選択';
-
-  @override
-  String get explore_selectAll => 'すべて選択';
-
-  @override
-  String get explore_selectDone => '完了';
-
-  @override
-  String get explore_selectExit => '選択を終了  Esc';
-
-  @override
-  String get explore_selectHint => 'カードをクリックで選択';
-
-  @override
-  String explore_selectedN(Object count) {
-    return '$count 枚選択中';
-  }
-
-  @override
-  String get explore_sortNewest => '新しい順（クリックで古い順に変更）';
-
-  @override
-  String get explore_sortOldest => '古い順（クリックで新しい順に変更）';
-
-  @override
-  String explore_generatingShort(Object done, Object total) {
-    return '生成中 $done / $total';
-  }
-
-  @override
-  String get explore_filterEmpty => 'このフィルターに一致する候補はありません';
-
-  @override
-  String get explore_showAll => 'すべて表示';
-
-  @override
-  String explore_queued(Object number) {
-    return '待機 #$number';
-  }
-
-  @override
-  String explore_generatingN(Object number) {
-    return '生成中 #$number';
-  }
-
-  @override
-  String get explore_failed => '生成失敗';
-
-  @override
-  String get explore_failedHover => 'ホバーで理由を表示';
-
-  @override
-  String get explore_noArtists => '絵師なし';
-
-  @override
-  String get explore_parentTip => '進化ラインの親です';
-
-  @override
-  String get explore_favorite => 'お気に入り';
-
-  @override
-  String get explore_favorited => 'お気に入り済み';
-
-  @override
-  String get explore_unfavorite => 'お気に入り解除';
-
-  @override
-  String get explore_addToEvolution => '進化に追加';
-
-  @override
-  String get explore_startEvolution => '進化を開始';
-
-  @override
-  String get explore_saveBlock => 'ブロックとして保存';
-
-  @override
-  String get explore_applyToEditor => 'エディターに適用';
-
-  @override
-  String get explore_copyArtists => '絵師列をコピー';
-
-  @override
-  String get explore_openLarge => '大きく表示';
-
-  @override
-  String get explore_group => 'グループ';
-
-  @override
-  String get explore_groups => 'グループ';
-
-  @override
-  String get explore_groupsHint => '1–9 キーで分類';
-
-  @override
   String get explore_newGroup => '新しいグループ';
-
-  @override
-  String get explore_ungroup => 'グループから外す';
-
-  @override
-  String get explore_delete => '削除';
-
-  @override
-  String explore_deleteN(Object count) {
-    return '$count 枚を削除';
-  }
-
-  @override
-  String get explore_deleteThis => 'この画像を削除';
-
-  @override
-  String explore_deleted(Object count) {
-    return '$count 枚を削除しました';
-  }
-
-  @override
-  String get explore_inspectorEmpty => '候補をクリックすると、抽選された絵師がここに表示されます';
-
-  @override
-  String explore_childN(Object number) {
-    return '子 #$number';
-  }
-
-  @override
-  String explore_genOp(Object gen, Object op) {
-    return '第 $gen 世代 · $op';
-  }
-
-  @override
-  String get explore_drawn => 'この画像の抽選結果';
-
-  @override
-  String get explore_drawEmpty => '今回は空き枠が出ました';
-
-  @override
-  String get explore_origin => '生まれ方';
-
-  @override
-  String get explore_seed => 'シード';
-
-  @override
-  String get explore_elapsed => '所要時間';
-
-  @override
-  String get explore_params => 'パラメーター';
-
-  @override
-  String get explore_sampler => 'サンプラー';
-
-  @override
-  String get explore_model => 'モデル';
-
-  @override
-  String explore_steps(Object count) {
-    return '$count ステップ';
-  }
-
-  @override
-  String get explore_fullPrompt => '完全なプロンプト';
-
-  @override
-  String get explore_negative => 'ネガティブ';
-
-  @override
-  String get explore_failReason => '失敗の理由';
-
-  @override
-  String get explore_retryFailed => '失敗した候補を再試行';
-
-  @override
-  String get explore_waitHint => '生成されると抽選された絵師がここに表示されます';
-
-  @override
-  String explore_mergedArtists(Object count) {
-    return 'まとめた絵師 · $count';
-  }
-
-  @override
-  String get explore_multiHint =>
-      'ブロック保存ではこれらの絵師を 1 つにまとめます。進化では 1 枚ずつが親になります。';
-
-  @override
-  String get explore_evoEmptyTitle => '進化ラインはまだありません';
-
-  @override
-  String get explore_evoEmptyBody =>
-      '気に入った候補を選んで「進化を開始」を押すと、良い絵師の組み合わせから新しい組み合わせを育てます。';
-
-  @override
-  String get explore_evoGoPick => '候補から選ぶ';
-
-  @override
-  String explore_gen(Object number) {
-    return '第 $number 世代';
-  }
-
-  @override
-  String get explore_current => '現在';
-
-  @override
-  String explore_genFirst(Object picked, Object children) {
-    return '候補から $picked 枚を起点に · 子 $children 枚';
-  }
-
-  @override
-  String explore_genFrom(
-    Object parents,
-    Object children,
-    Object from,
-    Object picked,
-  ) {
-    return '親 $parents → 子 $children · 第 $from 世代から $picked 枚';
-  }
-
-  @override
-  String explore_generateChildren(Object count) {
-    return '子を $count 枚生成';
-  }
-
-  @override
-  String explore_children(Object count) {
-    return '子 · $count';
-  }
-
-  @override
-  String explore_pickedN(Object count) {
-    return '$count 枚選択';
-  }
-
-  @override
-  String get explore_breedHint => '残す子（または左の親）をチェック。それ以外は淘汰されます';
-
-  @override
-  String explore_breed(Object count, Object next) {
-    return '選んだ $count 枚で第 $next 世代を育てる';
-  }
-
-  @override
-  String get explore_noChildren => 'まだ子がありません · モードを選んで「生成」をクリック';
-
-  @override
-  String get explore_opMutation => '変異';
-
-  @override
-  String get explore_opCrossover => '交叉';
-
-  @override
-  String get explore_opInjection => '注入';
-
-  @override
-  String get explore_searchRuns => '探索を検索';
-
-  @override
-  String get explore_newRun => '新しい探索';
-
-  @override
-  String get explore_newRunHint => '現在のプロンプトと設定で開始。名前は後で変更できます';
-
-  @override
-  String explore_runRunning(Object done, Object total) {
-    return '生成中 $done/$total';
-  }
-
-  @override
-  String explore_runPaused(Object done, Object total) {
-    return '一時停止 $done/$total';
-  }
-
-  @override
-  String explore_runFailed(Object count) {
-    return '$count 枚失敗';
-  }
-
-  @override
-  String get explore_noRunMatch => '一致する探索はありません';
-
-  @override
-  String get explore_runMenuHint => '自動命名：ランダムブロック名 + 日付 · 行の「⋯」で名前変更・削除';
-
-  @override
-  String get explore_deleteRun => '探索を削除';
-
-  @override
-  String explore_deleteRunTitle(Object name) {
-    return '「$name」を削除しますか？';
-  }
-
-  @override
-  String explore_deleteRunBody(Object count) {
-    return '候補 $count 枚とすべての進化ラインが削除され、元に戻せません。ギャラリーの画像には影響しません。';
-  }
-
-  @override
-  String explore_deleteLineTitle(Object name) {
-    return '進化ライン「$name」を削除しますか？';
-  }
-
-  @override
-  String explore_deleteLineBody(Object count) {
-    return 'このラインの子 $count 枚も削除され、元に戻せません。候補には影響しません。';
-  }
-
-  @override
-  String get explore_onboardingTitle => 'ランダムブロックで画風を試す';
-
-  @override
-  String get explore_onboardingBody => '1 枚ごとに絵師プールから抽選。気に入った組み合わせを残して進化させます。';
-
-  @override
-  String get explore_step1 => 'ランダムブロックを入れる';
-
-  @override
-  String get explore_step1Body => 'ライブラリのランダムブロック（絵師プールなど）をプロンプトに挿入します。';
-
-  @override
-  String get explore_step2 => '候補を引く';
-
-  @override
-  String get explore_step2Body => '「候補を 1 枚引く」を押すと、新しい画像が先頭に追加されます。';
-
-  @override
-  String get explore_step3 => 'お気に入り・進化・保存';
-
-  @override
-  String get explore_step3Body => '気に入ったものを保存して進化させ、満足した組み合わせをブロックにします。';
-
-  @override
-  String explore_detected(Object count) {
-    return '$count 個検出';
-  }
-
-  @override
-  String get explore_noVariables => 'ランダムブロックがありません';
-
-  @override
-  String get explore_openPrevious => '以前の探索を開く';
-
-  @override
-  String explore_evoTitle(Object count) {
-    return '$count 枚の候補で進化を開始';
-  }
-
-  @override
-  String explore_evoJoinTitle(Object count, Object line, Object gen) {
-    return '$count 枚を「$line」第 $gen 世代に追加';
-  }
-
-  @override
-  String get explore_evoStep1 => '親';
-
-  @override
-  String get explore_evoStep1Body => '各候補の絵師列が 1 つの親になります';
-
-  @override
-  String get explore_evoStep2 => '子';
-
-  @override
-  String get explore_evoStep2Body => '交叉・変異・新しい絵師の注入';
-
-  @override
-  String get explore_evoStep3 => '選ぶ';
-
-  @override
-  String get explore_evoStep3Body => '気に入った子で次の世代へ';
-
-  @override
-  String get explore_evoNewLine => '新しい進化ライン';
-
-  @override
-  String explore_evoJoin(Object line, Object gen) {
-    return '「$line」第 $gen 世代に追加';
-  }
-
-  @override
-  String get explore_lineName => '進化ライン名';
-
-  @override
-  String explore_lineDefault(Object number) {
-    return '進化ライン $number';
-  }
-
-  @override
-  String explore_evoParents(Object count) {
-    return '第 1 世代の親 · $count';
-  }
-
-  @override
-  String explore_evoAddParents(Object count) {
-    return '追加する親 · $count';
-  }
-
-  @override
-  String get explore_addCustom => 'カスタム絵師列を追加';
-
-  @override
-  String get explore_customHint =>
-      '例：0.8::artist:ciloranko::, artist:rella（Enter で追加）';
-
-  @override
-  String get explore_targetBefore => '遺伝対象：';
-
-  @override
-  String get explore_targetAfter => 'の抽選結果を結合して親のプロンプトにします';
-
-  @override
-  String get explore_noTarget => '遺伝対象がありません。順番またはランダムブロックで遺伝を有効にしてください。';
-
-  @override
-  String get explore_createOnly => '作成のみ';
-
-  @override
-  String get explore_joinOnly => '追加のみ';
-
-  @override
-  String explore_createGenerate(Object count) {
-    return '作成して $count 枚生成';
-  }
-
-  @override
-  String get explore_saveBlockTitle => 'プロンプトブロックとして保存';
-
-  @override
-  String get explore_untitled => '無題';
-
-  @override
-  String explore_blockFromOne(Object number) {
-    return '候補 #$number から';
-  }
-
-  @override
-  String explore_blockFromMany(Object count) {
-    return '$count 枚の候補から（重複なし）';
-  }
-
-  @override
-  String explore_blockNameMany(Object run, Object count) {
-    return '$run · 厳選 $count';
-  }
-
-  @override
-  String get explore_blockContent => '内容';
-
-  @override
-  String get explore_blockArtists => '抽選された絵師のみ';
-
-  @override
-  String get explore_blockFull => 'ポジティブ全体';
-
-  @override
-  String get explore_blockFullSingle => '候補が 1 枚のときだけ使えます';
-
-  @override
-  String get explore_blockRemoveHint => '× で不要な絵師を外す';
-
-  @override
-  String explore_blockKept(Object kept, Object total) {
-    return '$kept / $total を保持';
-  }
-
-  @override
-  String get explore_blockName => '名前';
-
-  @override
-  String get explore_blockColor => '色';
-
-  @override
-  String get explore_blockFolder => '保存先';
-
-  @override
-  String get explore_blockRoot => 'ブロックライブラリ（ルート）';
-
-  @override
-  String get explore_blockFooter => '保存後、ブロックライブラリからプロンプトにドラッグできます';
-
-  @override
-  String get explore_keySpace => 'Space';
-
-  @override
-  String explore_parentsCount(Object count) {
-    return 'この世代の親 · $count';
-  }
-
-  @override
-  String explore_genRetained(Object count) {
-    return '前世代の親 $count 件を保持';
-  }
-
-  @override
-  String explore_generateFirstChildren(Object count) {
-    return '$count 枚の子を生成';
-  }
-
-  @override
-  String get explore_modeExplore => '発散';
-
-  @override
-  String get explore_modeExploreTip => '高い交叉・入れ替え注入と大きめの重み変化で方向性を広く探ります';
-
-  @override
-  String get explore_modeBalanced => '均衡';
-
-  @override
-  String get explore_modeBalancedTip => '作家数を安定させたまま交叉・重み調整・少量の入れ替えを行います';
-
-  @override
-  String get explore_modeRefine => '収束';
-
-  @override
-  String get explore_modeRefineTip => '新規注入・削除を行わず、現在の構成のまま重みだけを細かく詰めます';
-
-  @override
-  String get explore_undoGeneration => 'この世代を取消';
-
-  @override
-  String get explore_undoGenerationTip => '未生成の空世代を削除して前の世代に戻ります';
-
-  @override
-  String get explore_retainParentTip => 'チェックすると選択した子と一緒に次世代へ残します';
-
-  @override
-  String get explore_addParentInline => 'カスタム親を追加';
-
-  @override
-  String get explore_genesTitle => 'この世代の遺伝子';
-
-  @override
-  String get explore_genesHint => 'クリックで固定 / 除外';
-
-  @override
-  String explore_geneNormalTip(Object count, Object total) {
-    return '親 $count/$total 件に出現 · クリックで必須固定';
-  }
-
-  @override
-  String get explore_genePinnedTip => '固定中：次の子で必ず保持（削除・置換されません）· クリックで除外へ';
-
-  @override
-  String get explore_geneExcludedTip => '除外中：子から外しプールからも引きません · クリックで解除';
-
-  @override
-  String get explore_pickNextGen => '次世代に選ぶ';
-
-  @override
-  String get explore_pickedNextGen => '次世代に選択済み';
-
-  @override
-  String get explore_enableTarget => '遺伝ターゲットを有効化';
-
-  @override
-  String get explore_disableTarget => '遺伝ターゲットを無効化';
-
-  @override
-  String explore_enableTargetQuick(Object name) {
-    return '「$name」の遺伝を有効化';
-  }
-
-  @override
-  String get explore_removedAtoms => '除外';
 
   @override
   String get gen_cancel => 'キャンセル';
@@ -17606,9 +16748,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get gen_sizeArcTip =>
       '円弧に沿ってドラッグすると縦横比が変わり、外側へドラッグすると予算が上がります。Alt を押している間は吸着を解除します。';
-
-  @override
-  String get gen_sizeEstimate => '見積もり';
 
   @override
   String get gen_countTip => '1 回のリクエストで生成できる枚数は画素数によって変わります。';
@@ -18980,9 +18119,6 @@ class AppLocalizationsJa extends AppLocalizations {
       '既定では CodeMode で必要時に検索します。codemode：サンドボックスから呼び出す。deferred：検索後に直接呼び出す。direct：常時公開。hidden：非公開。変更は次の待機中の呼び出しに反映されます。接続確認はチャットモデルを呼び出しません。';
 
   @override
-  String get promptBlockLibrary_title => 'プロンプトブロック';
-
-  @override
   String get gen_oldImageLabel => 'OLD';
 
   @override
@@ -19160,6 +18296,19 @@ class AppLocalizationsJa extends AppLocalizations {
       'リビングの窓の向こうでは、平原の風車がゆっくり回る。寝室からは、地平線へと弧を描く巨大なガラスの壁が見える。';
 
   @override
+  String get channel_themeSeaWall => '海面の下';
+
+  @override
+  String get channel_descSeaWall =>
+      '防潮堤の上を貨物船が出港する。680メートル下の旧市街では、屋上の洗濯物が風に揺れる。';
+
+  @override
+  String get channel_themeWarmBed => '温床';
+
+  @override
+  String get channel_descWarmBed => '暗闇の中、遠くで花冠がゆっくりと開く。数秒後、同じ脈動が足元の脂の海に伝わる。';
+
+  @override
   String get channel_viewVanishedSea => '消えた海（一等船室に切り替え）';
 
   @override
@@ -19170,6 +18319,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get channel_viewBedroom => '寝室（リビングに切り替え）';
+
+  @override
+  String get channel_viewSeaWall => '防潮堤の遠景（旧市街の屋上に切り替え）';
+
+  @override
+  String get channel_viewOldTownRoof => '旧市街の屋上（防潮堤の遠景に切り替え）';
+
+  @override
+  String get channel_viewWarmBed => '脂の海を望む（花冠の下に切り替え）';
+
+  @override
+  String get channel_viewUnderCrown => '花冠を見上げる（脂の海に切り替え）';
 
   @override
   String get channel_themeEighthAfternoon => '八日目の午後';
@@ -22792,14 +21953,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ag_sloganExternal => '外部ツールと合言葉を交換中…\n返事待ち…';
 
   @override
-  String get ag_foldDone => '処理済み';
-
-  @override
-  String ag_foldTimes(String label, int count) {
-    return '$label $count 回';
-  }
-
-  @override
   String get ag_kindThink => '思考';
 
   @override
@@ -22864,11 +22017,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ag_settingsGo => '設定を開く';
-
-  @override
-  String ag_tagCopied(String tag) {
-    return '$tag をコピーしました';
-  }
 
   @override
   String ag_tagCount(String count) {
@@ -23632,15 +22780,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ag_modelNone => 'モデル未選択';
 
   @override
-  String get ag_thinkingTitle => '思考の強度 · 次の処理から適用';
-
-  @override
-  String get ag_thinkingFollow => 'モデル設定を使用';
-
-  @override
-  String get ag_thinkingUnsupported => 'このモデルには調整できる思考レベルがありません';
-
-  @override
   String get contextUsageTitle => 'コンテキスト使用量';
 
   @override
@@ -23802,6 +22941,141 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ag_retry => '再試行';
+
+  @override
+  String ag_collapseImages(int count) {
+    return '画像 $count 枚を折りたたむ';
+  }
+
+  @override
+  String get ag_hideProcess => '処理を閉じる';
+
+  @override
+  String get ag_toolDetails => '呼び出しの詳細';
+
+  @override
+  String get ag_readRefs => '参考画像を確認';
+
+  @override
+  String get ag_findTags => 'タグを検索';
+
+  @override
+  String get ag_findWiki => 'Wiki を確認';
+
+  @override
+  String get ag_editDraft => '下書きを更新';
+
+  @override
+  String get ag_checkDraft => '下書きを確認';
+
+  @override
+  String get ag_tagPairings => '組み合わせ候補';
+
+  @override
+  String get ag_tableTag => 'タグ';
+
+  @override
+  String get ag_tableCount => '投稿数';
+
+  @override
+  String get ag_tagList => 'タグ一覧';
+
+  @override
+  String ag_showHits(int count) {
+    return '全 $count 件を表示';
+  }
+
+  @override
+  String get ag_showPrompt => '全文を表示';
+
+  @override
+  String get ag_showDiff => '差分を表示';
+
+  @override
+  String get ag_copyPrompt => '全文をコピー';
+
+  @override
+  String get ag_compareBefore => '変更前を表示';
+
+  @override
+  String get ag_compareAfter => '変更後を表示';
+
+  @override
+  String ag_positionNumber(int count) {
+    return '$count 人';
+  }
+
+  @override
+  String get ag_processFailed => '呼び出し失敗';
+
+  @override
+  String get ag_clipboardError => 'コピーできませんでした';
+
+  @override
+  String ag_filesEdited(int count) {
+    return '$count ファイルを編集';
+  }
+
+  @override
+  String ag_picturesViewed(int count) {
+    return '画像 $count 枚を確認';
+  }
+
+  @override
+  String ag_tagsSearched(int count) {
+    return 'タグを $count 回検索';
+  }
+
+  @override
+  String ag_wikiSearched(int count) {
+    return 'Wiki を $count 回確認';
+  }
+
+  @override
+  String get ag_draftUpdated => '下書きを更新済み';
+
+  @override
+  String ag_elapsedMinutes(int count) {
+    return '$count 分';
+  }
+
+  @override
+  String get ag_underSecond => '1 秒未満';
+
+  @override
+  String ag_commandsLive(int count) {
+    return 'コマンド $count 件を実行中';
+  }
+
+  @override
+  String ag_commandsDone(int count) {
+    return 'コマンド $count 件を実行済み';
+  }
+
+  @override
+  String get ag_codeWriting => 'ツールを準備中';
+
+  @override
+  String ag_codeIdentified(int count) {
+    return '$count 個のツールを準備済み';
+  }
+
+  @override
+  String get ag_codeRunning => '実行中';
+
+  @override
+  String ag_codeActive(String tool) {
+    return '$tool を実行中';
+  }
+
+  @override
+  String get ag_codeScript => 'スクリプトを表示';
+
+  @override
+  String get ag_codeIncomplete => '一部の記録のみ';
+
+  @override
+  String get ag_codeStopped => '停止しました';
 
   @override
   String get ag_stepsCollapse => '手順を折りたたむ';
@@ -25751,31 +25025,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String explore_supplementChildren(int count) {
-    return 'あと $count 枚追加';
-  }
-
-  @override
-  String explore_promoteToCurrent(int gen) {
-    return '第 $gen 世代の親に追加';
-  }
-
-  @override
-  String explore_pickedWithHistory(int total, int history) {
-    return '$total 件選択（過去世代 $history）';
-  }
-
-  @override
-  String explore_genCrossAdded(int count) {
-    return '過去世代から $count 件';
-  }
-
-  @override
-  String explore_genParentsKids(int parents, int children) {
-    return '親 $parents → 子 $children';
-  }
-
-  @override
   String get navShell_workspace_image => '画像';
 
   @override
@@ -25947,9 +25196,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_tabParams => 'パラメータ';
 
   @override
-  String get textStudio_location => '現在地';
-
-  @override
   String get textStudio_inventory => '所持品';
 
   @override
@@ -26012,12 +25258,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get wsNoData => '会話を始めると使用量が表示されます';
-
-  @override
-  String get wsUsed => '使用済み';
-
-  @override
-  String get wsAvailable => '残り';
 
   @override
   String get wsPick => '選択中';
@@ -26607,12 +25847,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textStudio_customBadge => 'カスタム';
 
   @override
-  String get textStudio_editScenarioTitle => '開始シナリオを編集';
-
-  @override
-  String get textStudio_fillFromCurrentStory => '現在の物語から取り込む';
-
-  @override
   String get textStudio_scenarioDescHint => '世界観・導入のフック・プレイスタイルを簡潔に記入';
 
   @override
@@ -26917,9 +26151,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get textStudio_scenarioEngineBoth => '両エンジン対応';
-
-  @override
-  String get textStudio_scenarioBoardBlueprintLabel => '初期ダイナミックボード設計（任意）';
 
   @override
   String get textStudio_scenarioBoardBlueprintHint =>

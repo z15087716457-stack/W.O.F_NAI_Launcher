@@ -301,13 +301,21 @@ class AgentCard extends StatelessWidget {
     required this.child,
     this.borderColor,
     this.borderWidth = 1,
-  });
+  }) : _flat = false;
+
+  /// Keeps a whole response together without nesting its results inside another surface.
+  const AgentCard.flat({super.key, required this.child})
+    : _flat = true,
+      borderColor = null,
+      borderWidth = 0;
+  final bool _flat;
   final Widget child;
   final Color? borderColor;
   final double borderWidth;
 
   @override
   Widget build(BuildContext context) {
+    if (_flat) return child;
     final c = context.ui;
     return Container(
       clipBehavior: Clip.antiAlias,

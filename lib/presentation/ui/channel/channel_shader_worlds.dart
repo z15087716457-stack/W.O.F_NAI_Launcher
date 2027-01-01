@@ -22,6 +22,7 @@ part 'channel_glass_age.dart';
 part 'channel_lantern.dart';
 part 'channel_north_coast.dart';
 part 'channel_ring_sea.dart';
+part 'channel_sea_wall.dart';
 part 'channel_sleeping_harbor.dart';
 part 'channel_tide_bells.dart';
 
@@ -209,6 +210,30 @@ class ChannelShaderWorldSpec {
       layout: ChannelUniformLayout.dualView,
       crtAmt: 0,
       bloomGain: 0.24,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
+    ),
+    ChannelTheme.seaWall: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/sea_wall.frag',
+      atlas: 'assets/channel_worlds/sea_wall.webp',
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualView,
+      crtAmt: 0,
+      bloomGain: 0.24,
+      pulseSpeed: 0,
+      heroTime: 0,
+      followsCanvasScroll: false,
+      brightenOnPulse: false,
+    ),
+    ChannelTheme.warmBed: ChannelShaderWorldSpec(
+      asset: 'shaders/channel/warm_bed.frag',
+      atlas: 'assets/channel_worlds/warm_bed.webp',
+      pipeline: ChannelShaderPipeline.anime,
+      layout: ChannelUniformLayout.dualView,
+      crtAmt: 0,
+      bloomGain: 0,
       pulseSpeed: 0,
       heroTime: 0,
       followsCanvasScroll: false,
@@ -924,6 +949,7 @@ class ChannelShaderEngine extends ChangeNotifier {
         ChannelTheme.ringSea => (_RingSea.lens, _RingSea.paint),
         ChannelTheme.northCoast => (_NorthCoast.lens, _NorthCoast.paint),
         ChannelTheme.glassAge => (_GlassAge.lens, _GlassAge.paint),
+        ChannelTheme.seaWall => (_SeaWall.lens, _SeaWall.paint),
         ChannelTheme.afterTheEbb => (_AfterTheEbb.lens, _AfterTheEbb.paint),
         ChannelTheme.eighthAfternoon => (
           _EighthAfternoon.lens,
@@ -943,9 +969,16 @@ class ChannelShaderEngine extends ChangeNotifier {
         ),
         _ => null,
       };
-      final lens = theme == ChannelTheme.nuclearWinter
-          ? _winterLens(fboW / fboH, stage, altView, state)
-          : camera?.$1(aspect, stage, altView, state.mouseX, state.mouseY);
+      final lens = switch (theme) {
+        ChannelTheme.nuclearWinter => _winterLens(
+          fboW / fboH,
+          stage,
+          altView,
+          state,
+        ),
+        ChannelTheme.warmBed => _warmBedLens(aspect, altView),
+        _ => camera?.$1(aspect, stage, altView, state.mouseX, state.mouseY),
+      };
       _bindSceneUniforms(
         sceneShader,
         spec,
@@ -1041,6 +1074,17 @@ class ChannelShaderEngine extends ChangeNotifier {
         Paint()..color = base.withValues(alpha: veil),
       );
     }
+  }
+
+  // The middle 1830 × 1000 is the original frame. Only narrow windows
+  // need a shift towards the stalk. Motion stays in the fragment pass.
+  static Rect _warmBedLens(double aspect, bool underCrown) {
+    final narrow = (1.5 - aspect).clamp(0.0, 1.0);
+    return Rect.fromCenter(
+      center: Offset(.5 + (underCrown ? -.087 : .073) * narrow, .5),
+      width: math.min(1.0, aspect / 3.6),
+      height: math.min(1.0, 3.6 / aspect),
+    );
   }
 
   // The snowline and the room share a 2:1 composition with overscan.

@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 /// 画布视觉通道：全窗口动态实时世界与字符艺术舞台。
 ///
 /// 界面只吃这份契约：
-/// - [ChannelBackdrop]（`channel_layer.dart`）画在图块**下面**：支持 20 景 GPU 实时世界与
+/// - [ChannelBackdrop]（`channel_layer.dart`）画在图块**下面**：支持 22 景 GPU 实时世界与
 ///   5 景字符艺术主题，固定恒定开销、支持柔和鼠标视差与画布点击互动；
 /// - [ChannelSettingsSection]（`channel_settings.dart`）是显示设置弹层里的一节（生图页已接好，见
 ///   `GenCanvasData.channel` / `GenActions.onChannelChanged`）。
@@ -11,9 +11,9 @@ import 'package:flutter/widgets.dart';
 /// 坐标：世界坐标与现有画布引擎一致（`canvas_feed_layout.dart`：组水平居中于 x = 0、组间距 340、
 /// 新组插在最上面），屏幕 = 世界 × scale + offset（同 `CanvasCamera`）。
 
-/// 画布视觉通道主题（20 景实时世界 + 5 景字符艺术）；顺序 = 设置里卡片的顺序。
+/// 画布视觉通道主题（22 景实时世界 + 5 景字符艺术）；顺序 = 设置里卡片的顺序。
 enum ChannelTheme {
-  // ── 实时世界 · 20 景（GPU Fragment Shader）──
+  // ── 实时世界 · 22 景（GPU Fragment Shader）──
 
   /// 01 · 后室黄廊 · 无人值守（零号层与无底中庭，断电时红椅换位）
   level0,
@@ -75,21 +75,27 @@ enum ChannelTheme {
   /// 20 · 玻璃纪元（客厅与卧室，平原上的玻璃巨构）
   glassAge,
 
+  /// 21 · 海平面以下（海堤远眺与旧城天台）
+  seaWall,
+
+  /// 22 · 温床（脂海远眺与冠下仰望）
+  warmBed,
+
   // ── 字符艺术 · 5 景（ASCII Glyph Atlas）──
 
-  /// 21 · 深海浮游（生物荧光水母 + 3D 振翅蝠鲼 + 盲文微雾）
+  /// 23 · 深海浮游（生物荧光水母 + 3D 振翅蝠鲼 + 盲文微雾）
   pelagic,
 
-  /// 22 · 暮光云海（体积积雨云 + 暮光紫金前向散射银边）
+  /// 24 · 暮光云海（体积积雨云 + 暮光紫金前向散射银边）
   nimbus,
 
-  /// 23 · 晴空云海（湛蓝晴空 + 雕塑雪白积雨云）
+  /// 25 · 晴空云海（湛蓝晴空 + 雕塑雪白积雨云）
   cumulus,
 
-  /// 24 · 极光雪原（双幕丝带极光 + 雕塑雪山谷 + 侧翼松林 + 视差斜雪）
+  /// 26 · 极光雪原（双幕丝带极光 + 雕塑雪山谷 + 侧翼松林 + 视差斜雪）
   aurora,
 
-  /// 25 · 声纹潮汐（真隐藏面消除 3D 声纹山脊 + 等高线切面）
+  /// 27 · 声纹潮汐（真隐藏面消除 3D 声纹山脊 + 等高线切面）
   strata;
 
   /// 是否属于 GPU 实时着色器世界（其余 5 个为字符艺术主题）。
@@ -107,7 +113,9 @@ enum ChannelTheme {
       this == ChannelTheme.sleepingHarbor ||
       this == ChannelTheme.eighthAfternoon ||
       this == ChannelTheme.afterTheEbb ||
-      this == ChannelTheme.glassAge;
+      this == ChannelTheme.glassAge ||
+      this == ChannelTheme.seaWall ||
+      this == ChannelTheme.warmBed;
 }
 
 /// 关闭（保留现有底纹，本层什么都不画）／固定一个主题／每次启动随机抽取一个。
@@ -142,7 +150,7 @@ class ChannelSettings {
   /// 默认侧栏透光度（0.0 = 完全不透明实底，1.0 = 最大玻璃通透）。
   static const double defaultSideTransparency = 0.45;
 
-  /// 20 景实时着色器世界。
+  /// 22 景实时着色器世界。
   static const Set<ChannelTheme> shaderWorlds = {
     ChannelTheme.level0,
     ChannelTheme.leviathanWall,
@@ -164,6 +172,8 @@ class ChannelSettings {
     ChannelTheme.northCoast,
     ChannelTheme.deepBlue,
     ChannelTheme.glassAge,
+    ChannelTheme.seaWall,
+    ChannelTheme.warmBed,
   };
 
   /// 5 景字符艺术主题。
@@ -175,7 +185,7 @@ class ChannelSettings {
     ChannelTheme.strata,
   };
 
-  /// 全部 25 景主题。
+  /// 全部 27 景主题。
   static const Set<ChannelTheme> allThemes = {...shaderWorlds, ...asciiThemes};
 
   final ChannelMode mode;

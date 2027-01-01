@@ -109,12 +109,16 @@ class CanvasChannelNotifier extends Notifier<ChannelSettings> {
                   t == ChannelTheme.northCoast ||
                   t == ChannelTheme.deepBlue ||
                   t == ChannelTheme.glassAge ||
+                  t == ChannelTheme.seaWall ||
+                  t == ChannelTheme.warmBed ||
                   parsedPool.contains(t),
             )) {
           parsedPool.addAll(ChannelSettings.allThemes);
         } else if (ver < _version &&
             ChannelSettings.allThemes.every(
               (t) =>
+                  (ver < 17 && t == ChannelTheme.warmBed) ||
+                  (ver < 16 && t == ChannelTheme.seaWall) ||
                   (ver < 15 && t == ChannelTheme.glassAge) ||
                   (ver < 14 && t == ChannelTheme.deepBlue) ||
                   (ver < 13 && t == ChannelTheme.northCoast) ||
@@ -261,7 +265,7 @@ const _retiredThemes = {
 };
 
 const _randomDefaultVersion = 5;
-const _version = 15;
+const _version = 17;
 
 ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'level0' => ChannelTheme.level0,
@@ -276,6 +280,8 @@ ChannelTheme? _parseTheme(Object? raw) => switch (raw) {
   'tidalAtrium' || 'tidal_atrium' => ChannelTheme.tidalAtrium,
   'hangingCity' || 'hanging_city' => ChannelTheme.hangingCity,
   'districtZero' || 'district_zero' => ChannelTheme.districtZero,
+  'warmBed' || 'warm_bed' => ChannelTheme.warmBed,
+  'seaWall' || 'sea_wall' => ChannelTheme.seaWall,
   'glassAge' || 'glass_age' => ChannelTheme.glassAge,
   'deepBlue' || 'deep_blue' => ChannelTheme.deepBlue,
   'northCoast' || 'north_coast' => ChannelTheme.northCoast,

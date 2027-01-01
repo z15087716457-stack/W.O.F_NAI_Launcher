@@ -89,7 +89,7 @@ void main() {
   });
 
   testWidgets(
-    'ChannelThemePreview renders all 20 worlds via static assets with zero shader compile',
+    'ChannelThemePreview renders all 22 worlds via static assets with zero shader compile',
     (t) async {
       await t.pumpWidget(
         MaterialApp(
@@ -129,7 +129,7 @@ void main() {
   );
 
   test(
-    'all 20 pre-baked static thumbnails decode cleanly without loading shaders',
+    'all 22 pre-baked static thumbnails decode cleanly without loading shaders',
     () async {
       for (final theme in ChannelSettings.shaderWorlds) {
         final asset = ChannelShaderWorldSpec.thumbnailAsset(theme);
@@ -275,6 +275,149 @@ void main() {
       },
     );
   }
+
+  test(
+    'Warm Bed keeps both cameras on one 18-second pulse, with a delayed surface wave',
+    () async {
+      const theme = ChannelTheme.warmBed;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isTrue);
+      expect(spec.acceptsPulse, isFalse);
+      expect(spec.followsCanvasScroll, isFalse);
+      final cache = ChannelShaderFrameCache();
+      addTearDown(cache.dispose);
+      Future<List<int>> frame(
+        double time, {
+        bool close = false,
+        bool moved = false,
+      }) async {
+        final image = await _renderWorldOffscreen(
+          theme,
+          const Size(1000, 500),
+          interaction: ChannelShaderInteractionState()
+            ..mouseX = moved ? 1 : 0
+            ..mouseY = moved ? -1 : 0,
+          altView: close,
+          time: time,
+          frameCache: cache,
+        );
+        final bytes = (await image.toByteData())!.buffer.asUint8List();
+        image.dispose();
+        return bytes;
+      }
+
+      int changed(List<int> a, List<int> b, Rect area) {
+        var count = 0;
+        for (var y = area.top.toInt(); y < area.bottom; y++) {
+          for (var x = area.left.toInt(); x < area.right; x++) {
+            final k = (y * 1000 + x) * 4;
+            if ((a[k] - b[k]).abs() > 12 || (a[k + 1] - b[k + 1]).abs() > 12) {
+              count++;
+            }
+          }
+        }
+        return count;
+      }
+
+      final start = await frame(0);
+      final bloom = await frame(5.1);
+      final near = await frame(5.1, close: true);
+      expect(listEquals(bloom, near), isFalse);
+      expect(listEquals(bloom, await frame(5.1, moved: true)), isTrue);
+      expect(
+        changed(start, bloom, const Rect.fromLTRB(440, 85, 847, 170)),
+        greaterThan(900),
+      );
+      expect(
+        changed(
+          near,
+          await frame(0, close: true),
+          const Rect.fromLTRB(160, 10, 610, 184),
+        ),
+        greaterThan(950),
+      );
+      // The wave reaches the foreground of the distant view after the crown opens.
+      const plain = Rect.fromLTRB(160, 409, 800, 480);
+      final wave = await frame(14.1);
+      expect(
+        changed(start, wave, plain),
+        greaterThan(changed(start, bloom, plain)),
+      );
+      expect(
+        changed(start, await frame(18), const Rect.fromLTWH(0, 0, 1000, 500)),
+        lessThan(10),
+      );
+    },
+  );
+
+  test(
+    'Below Sea Level keeps the street grid fixed and shares the harbour clock between views',
+    () async {
+      const theme = ChannelTheme.seaWall;
+      final spec = ChannelShaderWorldSpec.of(theme)!;
+      expect(theme.hasAltView, isTrue);
+      expect(spec.acceptsPulse, isFalse);
+      expect(spec.followsCanvasScroll, isFalse);
+      final cache = ChannelShaderFrameCache();
+      addTearDown(cache.dispose);
+      Future<List<int>> frame(
+        bool roof,
+        double time, {
+        bool moved = false,
+      }) async {
+        final image = await _renderWorldOffscreen(
+          theme,
+          const Size(1000, 500),
+          interaction: ChannelShaderInteractionState()
+            ..mouseX = moved ? 1 : 0
+            ..mouseY = moved ? -1 : 0,
+          altView: roof,
+          time: time,
+          frameCache: cache,
+        );
+        final bytes = (await image.toByteData())!.buffer.asUint8List();
+        image.dispose();
+        return bytes;
+      }
+
+      int delta(List<int> a, List<int> b, Rect region) {
+        var n = 0;
+        for (var y = region.top.toInt(); y < region.bottom; y++) {
+          for (var x = region.left.toInt(); x < region.right; x++) {
+            final k = (y * 1000 + x) * 4 + 1;
+            if ((a[k] - b[k]).abs() > 9) n++;
+          }
+        }
+        return n;
+      }
+
+      final coast = await frame(false, 0);
+      final roof = await frame(true, 0);
+      expect(listEquals(coast, roof), isFalse);
+      expect(listEquals(coast, await frame(false, 0, moved: true)), isTrue);
+      final later = await frame(false, 5);
+      expect(
+        delta(coast, later, const Rect.fromLTRB(340, 52, 590, 120)),
+        greaterThan(70),
+      );
+      expect(
+        delta(coast, later, const Rect.fromLTRB(296, 264, 602, 288)),
+        greaterThan(50),
+      );
+      // The two roads below the elevated highway are part of the stationary plate.
+      expect(delta(coast, later, const Rect.fromLTRB(290, 466, 373, 498)), 0);
+      expect(delta(coast, later, const Rect.fromLTRB(621, 436, 760, 498)), 0);
+      final evening = await frame(true, 5);
+      expect(
+        delta(roof, evening, const Rect.fromLTRB(422, 67, 630, 135)),
+        greaterThan(35),
+      );
+      expect(
+        delta(roof, evening, const Rect.fromLTRB(637, 320, 755, 422)),
+        greaterThan(80),
+      );
+    },
+  );
 
   test(
     'Glass Age keeps both cameras fixed and animates each view on the shared clock',
@@ -707,7 +850,7 @@ void main() {
   });
 
   test(
-    'all 20 GPU shader worlds load, bind uniforms, and render non-flat frames',
+    'all 22 GPU shader worlds load, bind uniforms, and render non-flat frames',
     () async {
       final captureDir = Platform.environment['CAPTURE_SHADER_VERIFY'];
       if (captureDir != null && captureDir.isNotEmpty) {
@@ -1639,6 +1782,8 @@ void main() {
     ChannelTheme.eighthAfternoon,
     ChannelTheme.afterTheEbb,
     ChannelTheme.glassAge,
+    ChannelTheme.seaWall,
+    ChannelTheme.warmBed,
     ChannelTheme.ringSea,
     ChannelTheme.northCoast,
     ChannelTheme.deepBlue,
@@ -1914,6 +2059,8 @@ void main() {
       ChannelTheme.eighthAfternoon,
       ChannelTheme.afterTheEbb,
       ChannelTheme.glassAge,
+      ChannelTheme.seaWall,
+      ChannelTheme.warmBed,
       ChannelTheme.ringSea,
       ChannelTheme.northCoast,
       ChannelTheme.deepBlue,

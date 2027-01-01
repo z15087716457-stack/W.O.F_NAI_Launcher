@@ -87,9 +87,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rpwSimTip => 'Suggestion';
 
   @override
-  String get rpwSimLock => 'Writes are disabled during pause and generation';
-
-  @override
   String get rpwSim => 'Rule simulator';
 
   @override
@@ -182,13 +179,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rpwEmbedded => 'Embedded media';
 
   @override
-  String get rpwDependencies => 'Component references';
-
-  @override
   String get rpwMissing => 'Missing reference or invalid media';
-
-  @override
-  String get rpwReview => 'Review';
 
   @override
   String get rpwUnused => 'No direct script reference';
@@ -248,28 +239,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rpwCheck => 'No local errors detected';
 
   @override
-  String get rpwCueAnchor => 'Text anchor not found';
-
-  @override
-  String get rpwPlay => 'Enter story';
-
-  @override
-  String get rpwRestoreSection => 'Restore selected fields';
-
-  @override
   String get rpwNoPreview => 'Project settings only. No model request.';
 
   @override
   String get rpwCount => 'Required endings';
 
   @override
-  String get rpwCondition => 'Trigger conditions';
-
-  @override
   String get rpwMark => 'Show recap on return';
-
-  @override
-  String get rpwClaim => 'Unlock';
 
   @override
   String get rpwStage => 'Rendered stage';
@@ -320,9 +296,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rpwInherit => 'Use project settings';
 
   @override
-  String get rpwStory => 'Story direction';
-
-  @override
   String get rpwGoal => 'Goal';
 
   @override
@@ -360,9 +333,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rpwState => 'Game state';
-
-  @override
-  String get rpwData => 'Shared data';
 
   @override
   String get rpwBindings => 'Component bindings';
@@ -471,9 +441,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rpwNpc => 'Character view';
 
   @override
-  String get rpwScene => 'Current scene';
-
-  @override
   String get rpwInput => 'Simulate player input';
 
   @override
@@ -560,16 +527,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stageRpMotion => 'Body language';
-
-  @override
-  String get stageRpAdopt => 'Use in draft';
-
-  @override
-  String get stageRpAssist => 'Ask the panel assistant';
-
-  @override
-  String get stageRpReview =>
-      'Only approved cards are copied to this draft. Rehearsal progress stays separate.';
 
   @override
   String get stageRpPreviewFull => 'Preview opening in full';
@@ -868,13 +825,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get styleLabFirstBlock => 'Start with artists you like';
 
   @override
-  String get styleLabReady => 'Start with the first image';
-
-  @override
-  String get styleLabLikeHint =>
-      'Tap the heart when you find a style you like.';
-
-  @override
   String get styleLabDraw => 'Generate';
 
   @override
@@ -923,17 +873,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get styleLabZoom => 'Zoom';
 
   @override
-  String get styleLabZen => 'Focus view';
-
-  @override
   String get styleLabHelp => 'Help';
 
   @override
   String get styleLabFold => 'Toggle settings';
-
-  @override
-  String get styleLabShortcuts =>
-      'Enter generate · L like · S save image · Hold Space to compare · R recipe · Z zoom · Esc back';
 
   @override
   String styleLabFreqTitle(String name) {
@@ -1218,9 +1161,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gwFileImport => 'Import files';
 
   @override
-  String get gwSplitTip => 'Drag to resize, double-click to reset';
-
-  @override
   String get gwConflictName => 'Invalid or duplicate name';
 
   @override
@@ -1462,16 +1402,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gwIncomplete => 'Incomplete';
 
   @override
-  String get gwManagePages => 'Organize pages';
-
-  @override
   String get gwPageName => 'Page name';
 
   @override
   String get gwHidePage => 'Hide from sidebar';
-
-  @override
-  String get gwShowPage => 'Show in sidebar';
 
   @override
   String get gwBlank => 'Blank project';
@@ -2950,9 +2884,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Every adventure can use global audio. Local imports are enabled per story.';
 
   @override
-  String get gwSoundUsed => 'Add to scene';
-
-  @override
   String get gwSoundUse => 'Use';
 
   @override
@@ -2971,12 +2902,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gwSoundEmpty => 'No sounds yet';
 
   @override
-  String get gwSoundLess => 'Show less';
-
-  @override
-  String get gwSoundAll => 'View all';
-
-  @override
   String get gwSoundAdd => 'Choose a game and scene';
 
   @override
@@ -2988,12 +2913,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gwSoundAttached => 'Added to scene';
-
-  @override
-  String get gwSoundReady => 'Plays once on entry';
-
-  @override
-  String get gwSoundReplace => 'Replace the current track';
 
   @override
   String get gwSoundTitle => 'Clip name';
@@ -3285,12 +3204,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rpAddGreeting => 'Add greeting';
-
-  @override
-  String get rpDefaultGreeting => 'Default greeting';
-
-  @override
-  String get rpAlternateGreeting => 'Alternate greeting';
 
   @override
   String get rpUpdatePreset => 'Update preset';
@@ -4325,12 +4238,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gwAction => 'Player action';
-
-  @override
-  String get gwNotes => 'Private notes';
-
-  @override
-  String get gwPrivate => 'For the creator only';
 
   @override
   String get gwPreview => 'Test play';
@@ -8266,11 +8173,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String toast_extractMetadataFailed(Object error) {
-    return 'Failed to extract metadata: $error';
-  }
-
-  @override
   String toast_processImageFailed(Object error) {
     return 'Failed to process image: $error';
   }
@@ -8917,24 +8819,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The workspace has unsaved changes. Continuing will discard them.';
 
   @override
-  String get styleExplore_discardChangesConfirm => 'Continue and discard';
-
-  @override
   String styleExplore_manualRunName(String time) {
     return 'Manual capture $time';
   }
-
-  @override
-  String get styleExplore_runBusy => 'Generation busy, try again later';
-
-  @override
-  String styleExplore_adoptBlockSaved(String name) {
-    return 'Saved as block “$name”';
-  }
-
-  @override
-  String get styleExplore_adoptBlockEmpty =>
-      'The selected candidates have no artist strings or positive prompts to save';
 
   @override
   String get promptBlockLibrary_saveToLibrary => 'Save to Block Library';
@@ -13100,9 +12987,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get styleExplore_appliedToEditor => 'Applied to editor';
-
-  @override
   String styleExplore_onboardingDraw(int count) {
     return 'Draw $count candidates';
   }
@@ -16776,147 +16660,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get imageViewer_yesterday => 'yesterday';
 
   @override
-  String get explore_back => 'Style explore';
-
-  @override
-  String get explore_close => 'Close';
-
-  @override
-  String get explore_cancel => 'Cancel';
-
-  @override
-  String get explore_done => 'Done';
-
-  @override
-  String get explore_more => 'More';
-
-  @override
-  String get explore_rename => 'Rename';
-
-  @override
-  String get explore_remove => 'Remove';
-
-  @override
-  String get explore_copy => 'Copy';
-
-  @override
-  String get explore_undo => 'Undo';
-
-  @override
-  String get explore_expand => 'Expand';
-
-  @override
-  String get explore_expandAll => 'Show all';
-
-  @override
-  String get explore_collapse => 'Collapse';
-
-  @override
-  String get explore_previous => 'Previous';
-
-  @override
-  String get explore_next => 'Next';
-
-  @override
-  String explore_today(Object time) {
-    return 'Today $time';
-  }
-
-  @override
-  String explore_yesterday(Object time) {
-    return 'Yesterday $time';
-  }
-
-  @override
-  String explore_monthDay(Object month, Object day, Object time) {
-    return '$month/$day $time';
-  }
-
-  @override
-  String explore_fullDate(Object year, Object month, Object day) {
-    return '$year/$month/$day';
-  }
-
-  @override
-  String get explore_sectionToday => 'Today';
-
-  @override
-  String get explore_thisWeek => 'This week';
-
-  @override
-  String get explore_earlier => 'Earlier';
-
-  @override
-  String get explore_variables => 'Random variables';
-
-  @override
-  String get explore_variablesHint => 'Re-roll per image';
-
-  @override
-  String get explore_variablesInfo =>
-      'Enabled sequential and random blocks follow their own draw rules. Results from blocks marked as genetic targets are combined into a parent prompt for breeding.';
-
-  @override
-  String get explore_variablesEmpty =>
-      'No random blocks in the prompt yet. Insert one from the block library (e.g. an artist pool) and every image draws again.';
-
-  @override
-  String get explore_openBlockLibrary => 'Open block library';
-
-  @override
-  String get explore_variableMissing => 'Block deleted';
-
-  @override
-  String explore_poolSize(Object count) {
-    return '$count in pool';
-  }
-
-  @override
-  String get explore_evolutionTarget => 'Genetic target';
-
-  @override
-  String get explore_draw => 'Draw 1 candidate';
-
-  @override
-  String get explore_stopGenerating => 'Stop';
-
-  @override
-  String get explore_busy => 'Generating';
-
-  @override
-  String get explore_insufficient => 'Not enough Anlas';
-
-  @override
-  String explore_count(Object count) {
-    return '$count images';
-  }
-
-  @override
-  String explore_favoritesCount(Object count) {
-    return '$count favorites';
-  }
-
-  @override
-  String explore_linesCount(Object count) {
-    return '$count lines';
-  }
-
-  @override
-  String explore_progressChildren(
-    Object line,
-    Object gen,
-    Object done,
-    Object total,
-  ) {
-    return '$line G$gen · $done / $total';
-  }
-
-  @override
-  String explore_paused(Object where) {
-    return 'Paused · $where';
-  }
-
-  @override
   String get explore_pause => 'Pause';
 
   @override
@@ -16926,636 +16669,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explore_stop => 'Stop';
 
   @override
-  String get explore_sizeSmall => 'Small cards';
-
-  @override
-  String get explore_sizeLarge => 'Large cards';
-
-  @override
-  String get explore_inspector => 'Inspector';
-
-  @override
-  String get explore_hideInspector => 'Hide';
-
-  @override
-  String get explore_tabCandidates => 'Candidates';
-
-  @override
-  String get explore_tabEvolution => 'Evolution';
-
-  @override
-  String get explore_filterAll => 'All';
-
-  @override
-  String get explore_filterFavorites => 'Favorites';
-
-  @override
-  String get explore_filterUngrouped => 'Ungrouped';
-
-  @override
-  String get explore_addGroup => 'Group';
-
-  @override
   String get explore_groupName => 'Group name';
 
   @override
-  String get explore_deleteGroup => 'Delete group (members become ungrouped)';
-
-  @override
-  String get explore_newLine => 'New line';
-
-  @override
-  String get explore_deleteLine => 'Delete line';
-
-  @override
-  String get explore_evoHelp => 'How it works';
-
-  @override
-  String get explore_evoHelpBody =>
-      '1. Pick favorite candidates to start an evolution line as Gen 1 parents.\n2. Switch Explore / Balanced / Refine to diverge or converge; click genes on the left to pin or exclude them.\n3. Check winning children or elite parents to breed the next generation; expand any earlier generation anytime to supplement more children or pull picks forward.';
-
-  @override
-  String get explore_select => 'Select';
-
-  @override
-  String get explore_selectAll => 'Select all';
-
-  @override
-  String get explore_selectDone => 'Done';
-
-  @override
-  String get explore_selectExit => 'Exit selection  Esc';
-
-  @override
-  String get explore_selectHint => 'Click cards to select';
-
-  @override
-  String explore_selectedN(Object count) {
-    return '$count selected';
-  }
-
-  @override
-  String get explore_sortNewest => 'Newest first. Click for oldest first.';
-
-  @override
-  String get explore_sortOldest => 'Oldest first. Click for newest first.';
-
-  @override
-  String explore_generatingShort(Object done, Object total) {
-    return 'Generating $done / $total';
-  }
-
-  @override
-  String get explore_filterEmpty => 'No candidates match this filter';
-
-  @override
-  String get explore_showAll => 'Show all';
-
-  @override
-  String explore_queued(Object number) {
-    return 'Queued #$number';
-  }
-
-  @override
-  String explore_generatingN(Object number) {
-    return 'Generating #$number';
-  }
-
-  @override
-  String get explore_failed => 'Failed';
-
-  @override
-  String get explore_failedHover => 'Hover for the reason';
-
-  @override
-  String get explore_noArtists => 'No artists drawn';
-
-  @override
-  String get explore_parentTip => 'Already a parent in an evolution line';
-
-  @override
-  String get explore_favorite => 'Favorite';
-
-  @override
-  String get explore_favorited => 'Favorited';
-
-  @override
-  String get explore_unfavorite => 'Unfavorite';
-
-  @override
-  String get explore_addToEvolution => 'Add to evolution';
-
-  @override
-  String get explore_startEvolution => 'Start evolution';
-
-  @override
-  String get explore_saveBlock => 'Save as block';
-
-  @override
-  String get explore_applyToEditor => 'Apply to editor';
-
-  @override
-  String get explore_copyArtists => 'Copy artists';
-
-  @override
-  String get explore_openLarge => 'Open large';
-
-  @override
-  String get explore_group => 'Group';
-
-  @override
-  String get explore_groups => 'Groups';
-
-  @override
-  String get explore_groupsHint => 'Press 1–9 to group';
-
-  @override
   String get explore_newGroup => 'New group';
-
-  @override
-  String get explore_ungroup => 'Ungroup';
-
-  @override
-  String get explore_delete => 'Delete';
-
-  @override
-  String explore_deleteN(Object count) {
-    return 'Delete $count';
-  }
-
-  @override
-  String get explore_deleteThis => 'Delete this image';
-
-  @override
-  String explore_deleted(Object count) {
-    return 'Deleted $count';
-  }
-
-  @override
-  String get explore_inspectorEmpty =>
-      'Click a candidate to see which artists it drew';
-
-  @override
-  String explore_childN(Object number) {
-    return 'Offspring #$number';
-  }
-
-  @override
-  String explore_genOp(Object gen, Object op) {
-    return 'G$gen · $op';
-  }
-
-  @override
-  String get explore_drawn => 'Drawn for this image';
-
-  @override
-  String get explore_drawEmpty =>
-      'Nothing drawn this time (the pool has empty entries)';
-
-  @override
-  String get explore_origin => 'How it was made';
-
-  @override
-  String get explore_seed => 'Seed';
-
-  @override
-  String get explore_elapsed => 'Time';
-
-  @override
-  String get explore_params => 'Params';
-
-  @override
-  String get explore_sampler => 'Sampler';
-
-  @override
-  String get explore_model => 'Model';
-
-  @override
-  String explore_steps(Object count) {
-    return '$count steps';
-  }
-
-  @override
-  String get explore_fullPrompt => 'Full prompt';
-
-  @override
-  String get explore_negative => 'Negative';
-
-  @override
-  String get explore_failReason => 'Reason';
-
-  @override
-  String get explore_retryFailed => 'Retry failed candidates';
-
-  @override
-  String get explore_waitHint => 'Artists show up here once it is generated';
-
-  @override
-  String explore_mergedArtists(Object count) {
-    return 'Combined artists · $count';
-  }
-
-  @override
-  String get explore_multiHint =>
-      'Save as block merges these artists into one block; in evolution each image becomes a parent.';
-
-  @override
-  String get explore_evoEmptyTitle => 'No evolution lines yet';
-
-  @override
-  String get explore_evoEmptyBody =>
-      'Pick a few candidates you like and press \"Start evolution\" to breed new artist mixes from the good ones.';
-
-  @override
-  String get explore_evoGoPick => 'Pick from candidates';
-
-  @override
-  String explore_gen(Object number) {
-    return 'G$number';
-  }
-
-  @override
-  String get explore_current => 'Current';
-
-  @override
-  String explore_genFirst(Object picked, Object children) {
-    return 'Started from $picked candidates · $children offspring';
-  }
-
-  @override
-  String explore_genFrom(
-    Object parents,
-    Object children,
-    Object from,
-    Object picked,
-  ) {
-    return '$parents parents → $children offspring · $picked picked from G$from';
-  }
-
-  @override
-  String explore_generateChildren(Object count) {
-    return 'Generate $count offspring';
-  }
-
-  @override
-  String explore_children(Object count) {
-    return 'Offspring · $count';
-  }
-
-  @override
-  String explore_pickedN(Object count) {
-    return '$count picked';
-  }
-
-  @override
-  String get explore_breedHint =>
-      'Check children (or left parents) to keep; the rest are eliminated';
-
-  @override
-  String explore_breed(Object count, Object next) {
-    return 'Breed G$next from $count';
-  }
-
-  @override
-  String get explore_noChildren =>
-      'No children yet · Choose a mode and click Generate';
-
-  @override
-  String get explore_opMutation => 'Mutation';
-
-  @override
-  String get explore_opCrossover => 'Crossover';
-
-  @override
-  String get explore_opInjection => 'Injection';
-
-  @override
-  String get explore_searchRuns => 'Search explorations';
-
-  @override
-  String get explore_newRun => 'New exploration';
-
-  @override
-  String get explore_newRunHint =>
-      'Starts with the current prompt and settings; rename any time';
-
-  @override
-  String explore_runRunning(Object done, Object total) {
-    return 'Generating $done/$total';
-  }
-
-  @override
-  String explore_runPaused(Object done, Object total) {
-    return 'Paused $done/$total';
-  }
-
-  @override
-  String explore_runFailed(Object count) {
-    return '$count failed';
-  }
-
-  @override
-  String get explore_noRunMatch => 'No matching explorations';
-
-  @override
-  String get explore_runMenuHint =>
-      'Auto-named from random blocks + date · hover a row and use ⋯ to rename or delete';
-
-  @override
-  String get explore_deleteRun => 'Delete exploration';
-
-  @override
-  String explore_deleteRunTitle(Object name) {
-    return 'Delete \"$name\"?';
-  }
-
-  @override
-  String explore_deleteRunBody(Object count) {
-    return 'Its $count candidates and all evolution lines will be deleted. This cannot be undone. Gallery images are not affected.';
-  }
-
-  @override
-  String explore_deleteLineTitle(Object name) {
-    return 'Delete line \"$name\"?';
-  }
-
-  @override
-  String explore_deleteLineBody(Object count) {
-    return 'Its $count offspring will be deleted. This cannot be undone. Candidates are not affected.';
-  }
-
-  @override
-  String get explore_onboardingTitle => 'Explore styles with random blocks';
-
-  @override
-  String get explore_onboardingBody =>
-      'Every image draws again from your artist pool — keep the mixes you like and let them evolve.';
-
-  @override
-  String get explore_step1 => 'Add a random block';
-
-  @override
-  String get explore_step1Body =>
-      'Insert a random block from the library into the prompt, e.g. an artist pool.';
-
-  @override
-  String get explore_step2 => 'Draw a candidate';
-
-  @override
-  String get explore_step2Body =>
-      'Click “Draw 1 candidate” to add a new image at the top.';
-
-  @override
-  String get explore_step3 => 'Keep, evolve, save';
-
-  @override
-  String get explore_step3Body =>
-      'Favorite what you like, evolve it, and save the mixes you love as blocks.';
-
-  @override
-  String explore_detected(Object count) {
-    return '$count detected';
-  }
-
-  @override
-  String get explore_noVariables => 'No random blocks yet';
-
-  @override
-  String get explore_openPrevious => 'Open a previous exploration';
-
-  @override
-  String explore_evoTitle(Object count) {
-    return 'Start evolution with $count candidates';
-  }
-
-  @override
-  String explore_evoJoinTitle(Object count, Object line, Object gen) {
-    return 'Add $count to \"$line\" G$gen';
-  }
-
-  @override
-  String get explore_evoStep1 => 'Parents';
-
-  @override
-  String get explore_evoStep1Body =>
-      'Each candidate\'s artist string is a parent';
-
-  @override
-  String get explore_evoStep2 => 'Offspring';
-
-  @override
-  String get explore_evoStep2Body => 'Crossover, mutation, new artists';
-
-  @override
-  String get explore_evoStep3 => 'Pick';
-
-  @override
-  String get explore_evoStep3Body => 'Tick favorites to breed the next one';
-
-  @override
-  String get explore_evoNewLine => 'New line';
-
-  @override
-  String explore_evoJoin(Object line, Object gen) {
-    return 'Join \"$line\" G$gen';
-  }
-
-  @override
-  String get explore_lineName => 'Line name';
-
-  @override
-  String explore_lineDefault(Object number) {
-    return 'Line $number';
-  }
-
-  @override
-  String explore_evoParents(Object count) {
-    return 'Generation 1 parents · $count';
-  }
-
-  @override
-  String explore_evoAddParents(Object count) {
-    return 'Parents to add · $count';
-  }
-
-  @override
-  String get explore_addCustom => 'Add a custom artist string';
-
-  @override
-  String get explore_customHint =>
-      'e.g. 0.8::artist:ciloranko::, artist:rella (Enter to add)';
-
-  @override
-  String get explore_targetBefore => 'Genetic targets:';
-
-  @override
-  String get explore_targetAfter =>
-      'combine their draws into the parent prompt';
-
-  @override
-  String get explore_noTarget =>
-      'No genetic targets yet. Enable genetics on a sequential or random block.';
-
-  @override
-  String get explore_createOnly => 'Create only';
-
-  @override
-  String get explore_joinOnly => 'Add only';
-
-  @override
-  String explore_createGenerate(Object count) {
-    return 'Create & generate $count';
-  }
-
-  @override
-  String get explore_saveBlockTitle => 'Save as prompt block';
-
-  @override
-  String get explore_untitled => 'Untitled';
-
-  @override
-  String explore_blockFromOne(Object number) {
-    return 'From candidate #$number';
-  }
-
-  @override
-  String explore_blockFromMany(Object count) {
-    return 'From $count candidates, merged and deduplicated';
-  }
-
-  @override
-  String explore_blockNameMany(Object run, Object count) {
-    return '$run · Picks $count';
-  }
-
-  @override
-  String get explore_blockContent => 'Content';
-
-  @override
-  String get explore_blockArtists => 'Drawn artists only';
-
-  @override
-  String get explore_blockFull => 'Full positive prompt';
-
-  @override
-  String get explore_blockFullSingle =>
-      'Full prompt is available for a single candidate';
-
-  @override
-  String get explore_blockRemoveHint => 'Click × to drop artists';
-
-  @override
-  String explore_blockKept(Object kept, Object total) {
-    return 'Keeping $kept / $total';
-  }
-
-  @override
-  String get explore_blockName => 'Name';
-
-  @override
-  String get explore_blockColor => 'Color';
-
-  @override
-  String get explore_blockFolder => 'Folder';
-
-  @override
-  String get explore_blockRoot => 'Block library (root)';
-
-  @override
-  String get explore_blockFooter =>
-      'Drag it into the prompt from the block library afterwards';
-
-  @override
-  String get explore_keySpace => 'Space';
-
-  @override
-  String explore_parentsCount(Object count) {
-    return 'Parents · $count';
-  }
-
-  @override
-  String explore_genRetained(Object count) {
-    return 'kept $count parent(s)';
-  }
-
-  @override
-  String explore_generateFirstChildren(Object count) {
-    return 'Generate $count children';
-  }
-
-  @override
-  String get explore_modeExplore => 'Explore';
-
-  @override
-  String get explore_modeExploreTip =>
-      'High crossover & pool swap-in with wider weight shifts — best for early discovery';
-
-  @override
-  String get explore_modeBalanced => 'Balanced';
-
-  @override
-  String get explore_modeBalancedTip =>
-      'Keeps artist count steady while balancing crossover, tuning, and light swap-ins';
-
-  @override
-  String get explore_modeRefine => 'Refine';
-
-  @override
-  String get explore_modeRefineTip =>
-      'No new artists or deletions — fine-tunes weights only to lock in your style';
-
-  @override
-  String get explore_undoGeneration => 'Undo gen';
-
-  @override
-  String get explore_undoGenerationTip =>
-      'Remove this empty generation and return to the previous one';
-
-  @override
-  String get explore_retainParentTip =>
-      'Check to carry this parent along into the next generation';
-
-  @override
-  String get explore_addParentInline => 'Add custom parent';
-
-  @override
-  String get explore_genesTitle => 'Genes';
-
-  @override
-  String get explore_genesHint => 'Click to pin / exclude';
-
-  @override
-  String explore_geneNormalTip(Object count, Object total) {
-    return 'In $count/$total parents · Click to pin (always keep)';
-  }
-
-  @override
-  String get explore_genePinnedTip =>
-      'Pinned: always kept in next children · Click to exclude instead';
-
-  @override
-  String get explore_geneExcludedTip =>
-      'Excluded: dropped from children and pool · Click to restore';
-
-  @override
-  String get explore_pickNextGen => 'Pick for next gen';
-
-  @override
-  String get explore_pickedNextGen => 'Picked for next gen';
-
-  @override
-  String get explore_enableTarget => 'Enable genetic target';
-
-  @override
-  String get explore_disableTarget => 'Disable genetic target';
-
-  @override
-  String explore_enableTargetQuick(Object name) {
-    return 'Enable $name';
-  }
-
-  @override
-  String get explore_removedAtoms => 'Removed';
 
   @override
   String get gen_cancel => 'Cancel';
@@ -18122,9 +17239,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get gen_sizeArcTip =>
       'Drag along an arc to change the aspect ratio, or outward to raise the budget. Hold Alt to pause snapping.';
-
-  @override
-  String get gen_sizeEstimate => 'Estimate';
 
   @override
   String get gen_countTip =>
@@ -19552,9 +18666,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'CodeMode discovers tools on demand by default. codemode: sandbox calls; deferred: search then call directly; direct: always declared; hidden: unavailable. Changes apply on the next idle call. Checking connections makes no chat model request.';
 
   @override
-  String get promptBlockLibrary_title => 'Prompt Blocks';
-
-  @override
   String get gen_oldImageLabel => 'OLD';
 
   @override
@@ -19738,6 +18849,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'From the living room, watch turbines turn on the plain. From the bedroom, a wall of glass curves into the horizon.';
 
   @override
+  String get channel_themeSeaWall => 'Below Sea Level';
+
+  @override
+  String get channel_descSeaWall =>
+      'A freighter leaves the port above the seawall. In the old town 680 metres below, laundry flutters on a rooftop.';
+
+  @override
+  String get channel_themeWarmBed => 'Warm Bed';
+
+  @override
+  String get channel_descWarmBed =>
+      'A distant crown unfurls in the dark. Seconds later, the same pulse rolls through the sea of fat underfoot.';
+
+  @override
   String get channel_viewVanishedSea =>
       'The Vanished Sea (switch to First Class)';
 
@@ -19750,6 +18875,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channel_viewBedroom => 'Bedroom (switch to Living Room)';
+
+  @override
+  String get channel_viewSeaWall => 'Seawall (switch to Rooftop)';
+
+  @override
+  String get channel_viewOldTownRoof => 'Rooftop (switch to Seawall)';
+
+  @override
+  String get channel_viewWarmBed =>
+      'Across the Sea (switch to Under the Crown)';
+
+  @override
+  String get channel_viewUnderCrown =>
+      'Under the Crown (switch to Across the Sea)';
 
   @override
   String get channel_themeEighthAfternoon => 'The Eighth Afternoon';
@@ -23521,14 +22660,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Trading passwords with an outside tool…\nWaiting to hear back…';
 
   @override
-  String get ag_foldDone => 'Worked';
-
-  @override
-  String ag_foldTimes(String label, int count) {
-    return '$label ×$count';
-  }
-
-  @override
   String get ag_kindThink => 'Thought';
 
   @override
@@ -23605,11 +22736,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ag_settingsGo => 'Open settings';
-
-  @override
-  String ag_tagCopied(String tag) {
-    return 'Copied $tag';
-  }
 
   @override
   String ag_tagCount(String count) {
@@ -24490,15 +23616,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ag_modelNone => 'No model';
 
   @override
-  String get ag_thinkingTitle => 'Thinking · applies next task';
-
-  @override
-  String get ag_thinkingFollow => 'Use model setting';
-
-  @override
-  String get ag_thinkingUnsupported => 'This model has no adjustable thinking';
-
-  @override
   String get contextUsageTitle => 'Context usage';
 
   @override
@@ -24663,6 +23780,177 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ag_retry => 'Retry';
+
+  @override
+  String ag_collapseImages(int count) {
+    return 'Collapse $count images';
+  }
+
+  @override
+  String get ag_hideProcess => 'Hide steps';
+
+  @override
+  String get ag_toolDetails => 'Call details';
+
+  @override
+  String get ag_readRefs => 'View references';
+
+  @override
+  String get ag_findTags => 'Look up tags';
+
+  @override
+  String get ag_findWiki => 'Check wiki';
+
+  @override
+  String get ag_editDraft => 'Update draft';
+
+  @override
+  String get ag_checkDraft => 'Read draft';
+
+  @override
+  String get ag_tagPairings => 'Suggested pairings';
+
+  @override
+  String get ag_tableTag => 'Tag';
+
+  @override
+  String get ag_tableCount => 'Posts';
+
+  @override
+  String get ag_tagList => 'Tag list';
+
+  @override
+  String ag_showHits(int count) {
+    return 'Show all $count';
+  }
+
+  @override
+  String get ag_showPrompt => 'Full prompt';
+
+  @override
+  String get ag_showDiff => 'View changes';
+
+  @override
+  String get ag_copyPrompt => 'Copy text';
+
+  @override
+  String get ag_compareBefore => 'Original positions';
+
+  @override
+  String get ag_compareAfter => 'New positions';
+
+  @override
+  String ag_positionNumber(int count) {
+    return '$count characters';
+  }
+
+  @override
+  String get ag_processFailed => 'Call failed';
+
+  @override
+  String get ag_clipboardError => 'Copy failed';
+
+  @override
+  String ag_filesEdited(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return 'Edited $_temp0';
+  }
+
+  @override
+  String ag_picturesViewed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images',
+      one: '1 image',
+    );
+    return 'Viewed $_temp0';
+  }
+
+  @override
+  String ag_tagsSearched(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tag searches',
+      one: '1 tag search',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ag_wikiSearched(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wiki lookups',
+      one: '1 wiki lookup',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ag_draftUpdated => 'Updated draft';
+
+  @override
+  String ag_elapsedMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
+  String get ag_underSecond => 'under 1 s';
+
+  @override
+  String ag_commandsLive(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commands',
+      one: '1 command',
+    );
+    return 'Running $_temp0';
+  }
+
+  @override
+  String ag_commandsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commands',
+      one: '1 command',
+    );
+    return 'Ran $_temp0';
+  }
+
+  @override
+  String get ag_codeWriting => 'Planning tools';
+
+  @override
+  String ag_codeIdentified(int count) {
+    return 'Tools planned: $count';
+  }
+
+  @override
+  String get ag_codeRunning => 'Running';
+
+  @override
+  String ag_codeActive(String tool) {
+    return 'Running $tool';
+  }
+
+  @override
+  String get ag_codeScript => 'View script';
+
+  @override
+  String get ag_codeIncomplete => 'Partial log';
+
+  @override
+  String get ag_codeStopped => 'Stopped';
 
   @override
   String get ag_stepsCollapse => 'Show fewer steps';
@@ -26663,31 +25951,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String explore_supplementChildren(int count) {
-    return 'Generate $count more';
-  }
-
-  @override
-  String explore_promoteToCurrent(int gen) {
-    return 'Add to G$gen parents';
-  }
-
-  @override
-  String explore_pickedWithHistory(int total, int history) {
-    return '$total picked ($history earlier)';
-  }
-
-  @override
-  String explore_genCrossAdded(int count) {
-    return '$count from earlier gens';
-  }
-
-  @override
-  String explore_genParentsKids(int parents, int children) {
-    return '$parents parents → $children offspring';
-  }
-
-  @override
   String get navShell_workspace_image => 'Image';
 
   @override
@@ -26868,9 +26131,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_tabParams => 'Params';
 
   @override
-  String get textStudio_location => 'Current location';
-
-  @override
   String get textStudio_inventory => 'Inventory';
 
   @override
@@ -26933,12 +26193,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wsNoData => 'Usage appears once you start a chat';
-
-  @override
-  String get wsUsed => 'Used';
-
-  @override
-  String get wsAvailable => 'Available';
 
   @override
   String get wsPick => 'Selected';
@@ -27549,12 +26803,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textStudio_customBadge => 'Custom';
 
   @override
-  String get textStudio_editScenarioTitle => 'Edit Scenario Template';
-
-  @override
-  String get textStudio_fillFromCurrentStory => 'Fill from Current Story';
-
-  @override
   String get textStudio_scenarioDescHint =>
       'Brief overview of the setting, hook, and style';
 
@@ -27875,10 +27123,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get textStudio_scenarioEngineBoth => 'Both Engines';
-
-  @override
-  String get textStudio_scenarioBoardBlueprintLabel =>
-      'Initial Story Board Blueprint (Optional)';
 
   @override
   String get textStudio_scenarioBoardBlueprintHint =>

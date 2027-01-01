@@ -1,0 +1,551 @@
+{
+  "@@locale": "ko",
+  "styleExplore_discardChangesConfirm": "계속하고 버리기",
+  "styleExplore_runBusy": "생성 중입니다. 잠시 후 다시 시도하세요",
+  "styleExplore_adoptBlockSaved": "“{name}” 블록으로 저장됨",
+  "@styleExplore_adoptBlockSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "styleExplore_adoptBlockEmpty": "선택한 후보에 저장할 작가 조합이나 긍정 프롬프트가 없습니다",
+  "styleExplore_appliedToEditor": "편집기에 적용됨",
+  "@styleExplore_appliedToEditor": {
+    "description": "Candidate prompt applied to editor."
+  },
+  "explore_back": "화풍 탐색",
+  "explore_close": "닫기",
+  "explore_cancel": "취소",
+  "explore_done": "완료",
+  "explore_more": "더 보기",
+  "explore_rename": "이름 바꾸기",
+  "explore_remove": "빼기",
+  "explore_copy": "복사",
+  "explore_undo": "실행 취소",
+  "explore_expand": "펼치기",
+  "explore_expandAll": "모두 보기",
+  "explore_collapse": "접기",
+  "explore_previous": "이전",
+  "explore_next": "다음",
+  "explore_today": "오늘 {time}",
+  "@explore_today": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "explore_yesterday": "어제 {time}",
+  "@explore_yesterday": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "explore_monthDay": "{month}월 {day}일 {time}",
+  "@explore_monthDay": {
+    "placeholders": {
+      "month": {},
+      "day": {},
+      "time": {}
+    }
+  },
+  "explore_fullDate": "{year}년 {month}월 {day}일",
+  "@explore_fullDate": {
+    "placeholders": {
+      "year": {},
+      "month": {},
+      "day": {}
+    }
+  },
+  "explore_sectionToday": "오늘",
+  "explore_thisWeek": "이번 주",
+  "explore_earlier": "이전",
+  "explore_variables": "랜덤 변수",
+  "explore_variablesHint": "이미지마다 다시 뽑기",
+  "explore_variablesInfo": "활성화된 순차·랜덤 블록은 각자의 추출 규칙을 따릅니다. 유전 대상으로 표시된 블록의 추출 결과를 합쳐 부모 프롬프트로 사용합니다.",
+  "explore_variablesEmpty": "프롬프트에 랜덤 블록이 없습니다. 블록 라이브러리에서 (예: 작가 풀) 넣으면 이미지마다 다시 뽑습니다.",
+  "explore_openBlockLibrary": "블록 라이브러리 열기",
+  "explore_variableMissing": "블록 삭제됨",
+  "explore_poolSize": "풀 {count}개",
+  "@explore_poolSize": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_evolutionTarget": "유전 대상",
+  "explore_draw": "후보 1장 뽑기",
+  "explore_stopGenerating": "생성 중지",
+  "explore_busy": "생성 중",
+  "explore_insufficient": "Anlas 부족",
+  "explore_count": "{count}장",
+  "@explore_count": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_favoritesCount": "즐겨찾기 {count}",
+  "@explore_favoritesCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_linesCount": "진화 라인 {count}개",
+  "@explore_linesCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_progressChildren": "{line} {gen}세대 · {done} / {total}",
+  "@explore_progressChildren": {
+    "placeholders": {
+      "line": {},
+      "gen": {},
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_paused": "일시 정지 · {where}",
+  "@explore_paused": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "explore_sizeSmall": "작은 카드",
+  "explore_sizeLarge": "큰 카드",
+  "explore_inspector": "인스펙터",
+  "explore_hideInspector": "숨기기",
+  "explore_tabCandidates": "후보",
+  "explore_tabEvolution": "진화",
+  "explore_filterAll": "전체",
+  "explore_filterFavorites": "즐겨찾기",
+  "explore_filterUngrouped": "그룹 없음",
+  "explore_addGroup": "그룹",
+  "explore_deleteGroup": "그룹 삭제 (구성원은 그룹 없음으로)",
+  "explore_newLine": "새 진화 라인",
+  "explore_deleteLine": "진화 라인 삭제",
+  "explore_evoHelp": "사용법",
+  "explore_evoHelpBody": "1. 마음에 드는 후보로 진화 라인을 시작하면 1세대 부모가 됩니다.\n2. '발산 / 균형 / 수렴'으로 탐색·수렴을 조절하고 왼쪽 유전자를 클릭해 고정하거나 제외하세요.\n3. 마음에 드는 자식이나 부모를 체크해 다음 세대를 육성하세요. 이전 세대도 언제든 펼쳐 추가 생성하거나 현재/다음 세대로 끌어올릴 수 있습니다.",
+  "explore_select": "여러 개 선택",
+  "explore_selectAll": "모두 선택",
+  "explore_selectDone": "완료",
+  "explore_selectExit": "선택 종료  Esc",
+  "explore_selectHint": "카드를 눌러 선택",
+  "explore_selectedN": "{count}장 선택됨",
+  "@explore_selectedN": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_sortNewest": "최신순 (누르면 오래된 순으로 변경)",
+  "explore_sortOldest": "오래된 순 (누르면 최신순으로 변경)",
+  "explore_generatingShort": "생성 중 {done} / {total}",
+  "@explore_generatingShort": {
+    "placeholders": {
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_filterEmpty": "이 필터에 맞는 후보가 없습니다",
+  "explore_showAll": "모두 보기",
+  "explore_queued": "대기 #{number}",
+  "@explore_queued": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_generatingN": "생성 중 #{number}",
+  "@explore_generatingN": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_failed": "생성 실패",
+  "explore_failedHover": "마우스를 올려 이유 보기",
+  "explore_noArtists": "뽑힌 작가 없음",
+  "explore_parentTip": "진화 라인의 부모입니다",
+  "explore_favorite": "즐겨찾기",
+  "explore_favorited": "즐겨찾기됨",
+  "explore_unfavorite": "즐겨찾기 해제",
+  "explore_addToEvolution": "진화에 추가",
+  "explore_startEvolution": "진화 시작",
+  "explore_saveBlock": "블록으로 저장",
+  "explore_applyToEditor": "편집기에 적용",
+  "explore_copyArtists": "작가 문자열 복사",
+  "explore_openLarge": "크게 보기",
+  "explore_group": "그룹",
+  "explore_groups": "그룹",
+  "explore_groupsHint": "1–9로 빠르게 분류",
+  "explore_ungroup": "그룹에서 빼기",
+  "explore_delete": "삭제",
+  "explore_deleteN": "{count}장 삭제",
+  "@explore_deleteN": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_deleteThis": "이 이미지 삭제",
+  "explore_deleted": "{count}장 삭제함",
+  "@explore_deleted": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_inspectorEmpty": "후보를 누르면 뽑힌 작가가 여기에 표시됩니다",
+  "explore_childN": "자손 #{number}",
+  "@explore_childN": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_genOp": "{gen}세대 · {op}",
+  "@explore_genOp": {
+    "placeholders": {
+      "gen": {},
+      "op": {}
+    }
+  },
+  "explore_drawn": "이 이미지에서 뽑힌 것",
+  "explore_drawEmpty": "이번에는 빈 항목이 뽑혔습니다",
+  "explore_origin": "만들어진 방식",
+  "explore_seed": "시드",
+  "explore_elapsed": "소요 시간",
+  "explore_params": "설정",
+  "explore_sampler": "샘플러",
+  "explore_model": "모델",
+  "explore_steps": "{count}스텝",
+  "@explore_steps": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_fullPrompt": "전체 프롬프트",
+  "explore_negative": "네거티브",
+  "explore_failReason": "실패 이유",
+  "explore_retryFailed": "실패한 후보 다시 시도",
+  "explore_waitHint": "생성되면 뽑힌 작가가 여기에 표시됩니다",
+  "explore_mergedArtists": "합친 작가 · {count}",
+  "@explore_mergedArtists": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_multiHint": "블록으로 저장하면 이 작가들을 하나로 합칩니다. 진화에서는 이미지마다 부모가 됩니다.",
+  "explore_evoEmptyTitle": "아직 진화 라인이 없습니다",
+  "explore_evoEmptyBody": "마음에 드는 후보를 골라 \"진화 시작\"을 누르면 좋은 작가 조합에서 새 조합을 키웁니다.",
+  "explore_evoGoPick": "후보에서 고르기",
+  "explore_gen": "{number}세대",
+  "@explore_gen": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_current": "현재",
+  "explore_genFirst": "후보 {picked}장에서 시작 · 자손 {children}장",
+  "@explore_genFirst": {
+    "placeholders": {
+      "picked": {},
+      "children": {}
+    }
+  },
+  "explore_genFrom": "부모 {parents} → 자손 {children} · {from}세대에서 {picked}장",
+  "@explore_genFrom": {
+    "placeholders": {
+      "parents": {},
+      "children": {},
+      "from": {},
+      "picked": {}
+    }
+  },
+  "explore_generateChildren": "자손 {count}장 생성",
+  "@explore_generateChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_children": "자손 · {count}",
+  "@explore_children": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_pickedN": "{count}장 선택",
+  "@explore_pickedN": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_breedHint": "남길 자손(또는 왼쪽 부모)을 체크하세요. 나머지는 도태됩니다",
+  "explore_breed": "선택한 {count}장으로 {next}세대 키우기",
+  "@explore_breed": {
+    "placeholders": {
+      "count": {},
+      "next": {}
+    }
+  },
+  "explore_noChildren": "아직 자손이 없습니다 · 모드를 선택한 뒤 생성을 누르세요",
+  "explore_opMutation": "변이",
+  "explore_opCrossover": "교차",
+  "explore_opInjection": "주입",
+  "explore_searchRuns": "탐색 검색",
+  "explore_newRun": "새 탐색",
+  "explore_newRunHint": "현재 프롬프트와 설정으로 시작합니다. 이름은 나중에 바꿀 수 있습니다",
+  "explore_runRunning": "생성 중 {done}/{total}",
+  "@explore_runRunning": {
+    "placeholders": {
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_runPaused": "일시 정지 {done}/{total}",
+  "@explore_runPaused": {
+    "placeholders": {
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_runFailed": "{count}장 실패",
+  "@explore_runFailed": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_noRunMatch": "일치하는 탐색이 없습니다",
+  "explore_runMenuHint": "자동 이름: 랜덤 블록 이름 + 날짜 · 행의 ⋯로 이름 변경·삭제",
+  "explore_deleteRun": "탐색 삭제",
+  "explore_deleteRunTitle": "\"{name}\"을(를) 삭제할까요?",
+  "@explore_deleteRunTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_deleteRunBody": "후보 {count}장과 모든 진화 라인이 삭제되며 되돌릴 수 없습니다. 갤러리 이미지는 영향을 받지 않습니다.",
+  "@explore_deleteRunBody": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_deleteLineTitle": "진화 라인 \"{name}\"을(를) 삭제할까요?",
+  "@explore_deleteLineTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_deleteLineBody": "이 라인의 자손 {count}장도 삭제되며 되돌릴 수 없습니다. 후보는 영향을 받지 않습니다.",
+  "@explore_deleteLineBody": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_onboardingTitle": "랜덤 블록으로 화풍 시험하기",
+  "explore_onboardingBody": "이미지마다 작가 풀에서 다시 뽑습니다. 마음에 드는 조합을 남겨 진화시키세요.",
+  "explore_step1": "랜덤 블록 넣기",
+  "explore_step1Body": "라이브러리의 랜덤 블록(예: 작가 풀)을 프롬프트에 넣습니다.",
+  "explore_step2": "후보 뽑기",
+  "explore_step2Body": "“후보 1장 뽑기”를 누르면 새 이미지가 맨 앞에 추가됩니다.",
+  "explore_step3": "즐겨찾기, 진화, 저장",
+  "explore_step3Body": "마음에 드는 것을 즐겨찾기하고 진화시킨 뒤, 만족한 조합을 블록으로 저장합니다.",
+  "explore_detected": "{count}개 감지됨",
+  "@explore_detected": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_noVariables": "랜덤 블록 없음",
+  "explore_openPrevious": "이전 탐색 열기",
+  "explore_evoTitle": "후보 {count}장으로 진화 시작",
+  "@explore_evoTitle": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_evoJoinTitle": "{count}장을 \"{line}\" {gen}세대에 추가",
+  "@explore_evoJoinTitle": {
+    "placeholders": {
+      "count": {},
+      "line": {},
+      "gen": {}
+    }
+  },
+  "explore_evoStep1": "부모",
+  "explore_evoStep1Body": "후보마다 작가 문자열이 부모가 됩니다",
+  "explore_evoStep2": "자손",
+  "explore_evoStep2Body": "교차, 변이, 새 작가 주입",
+  "explore_evoStep3": "고르기",
+  "explore_evoStep3Body": "마음에 드는 자손으로 다음 세대",
+  "explore_evoNewLine": "새 진화 라인",
+  "explore_evoJoin": "\"{line}\" {gen}세대에 추가",
+  "@explore_evoJoin": {
+    "placeholders": {
+      "line": {},
+      "gen": {}
+    }
+  },
+  "explore_lineName": "진화 라인 이름",
+  "explore_lineDefault": "진화 라인 {number}",
+  "@explore_lineDefault": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_evoParents": "1세대 부모 · {count}",
+  "@explore_evoParents": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_evoAddParents": "추가할 부모 · {count}",
+  "@explore_evoAddParents": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_addCustom": "사용자 작가 문자열 추가",
+  "explore_customHint": "예: 0.8::artist:ciloranko::, artist:rella (Enter로 추가)",
+  "explore_targetBefore": "유전 대상:",
+  "explore_targetAfter": "추출 결과를 합쳐 부모 프롬프트를 만듭니다",
+  "explore_noTarget": "유전 대상이 없습니다. 순차 또는 랜덤 블록에서 유전을 켜 주세요.",
+  "explore_createOnly": "만들기만",
+  "explore_joinOnly": "추가만",
+  "explore_createGenerate": "만들고 {count}장 생성",
+  "@explore_createGenerate": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_saveBlockTitle": "프롬프트 블록으로 저장",
+  "explore_untitled": "제목 없음",
+  "explore_blockFromOne": "후보 #{number}에서",
+  "@explore_blockFromOne": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_blockFromMany": "후보 {count}장에서 합치고 중복 제거",
+  "@explore_blockFromMany": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_blockNameMany": "{run} · 엄선 {count}",
+  "@explore_blockNameMany": {
+    "placeholders": {
+      "run": {},
+      "count": {}
+    }
+  },
+  "explore_blockContent": "내용",
+  "explore_blockArtists": "뽑힌 작가만",
+  "explore_blockFull": "전체 포지티브",
+  "explore_blockFullSingle": "후보가 1장일 때만 사용할 수 있습니다",
+  "explore_blockRemoveHint": "×로 필요 없는 작가 빼기",
+  "explore_blockKept": "{kept} / {total} 유지",
+  "@explore_blockKept": {
+    "placeholders": {
+      "kept": {},
+      "total": {}
+    }
+  },
+  "explore_blockName": "이름",
+  "explore_blockColor": "색",
+  "explore_blockFolder": "저장 위치",
+  "explore_blockRoot": "블록 라이브러리 (루트)",
+  "explore_blockFooter": "저장 후 블록 라이브러리에서 프롬프트로 끌어올 수 있습니다",
+  "explore_keySpace": "Space",
+  "explore_parentsCount": "현재 세대 부모 · {count}",
+  "@explore_parentsCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_genRetained": "이전 부모 {count}개 유지",
+  "@explore_genRetained": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_generateFirstChildren": "자손 {count}장 생성",
+  "@explore_generateFirstChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_modeExplore": "발산",
+  "explore_modeExploreTip": "높은 교차와 교체 주입, 넓은 가중치 변화로 초반 방향을 넓게 탐색합니다",
+  "explore_modeBalanced": "균형",
+  "explore_modeBalancedTip": "작가 수를 안정적으로 유지하며 교차·미세조정·소량 교체를 균형 있게 진행합니다",
+  "explore_modeRefine": "수렴",
+  "explore_modeRefineTip": "신규 주입·삭제 없이 현재 조합의 가중치만 세밀하게 다듬습니다",
+  "explore_undoGeneration": "세대 취소",
+  "explore_undoGenerationTip": "아직 생성하지 않은 빈 세대를 지우고 이전 세대로 돌아갑니다",
+  "explore_retainParentTip": "체크하면 선택한 자손과 함께 다음 세대로 유지합니다",
+  "explore_addParentInline": "사용자 지정 부모 추가",
+  "explore_genesTitle": "세대 유전자",
+  "explore_genesHint": "클릭해 고정 / 제외",
+  "explore_geneNormalTip": "부모 {count}/{total}개에 포함 · 클릭해 필수 고정",
+  "@explore_geneNormalTip": {
+    "placeholders": {
+      "count": {},
+      "total": {}
+    }
+  },
+  "explore_genePinnedTip": "고정됨: 다음 자손에서 항상 유지 · 클릭해 제외로 전환",
+  "explore_geneExcludedTip": "제외됨: 자손과 풀에서 제외 · 클릭해 복원",
+  "explore_pickNextGen": "다음 세대로 선택",
+  "explore_pickedNextGen": "다음 세대에 선택됨",
+  "explore_enableTarget": "유전 대상 켜기",
+  "explore_disableTarget": "유전 대상 끄기",
+  "explore_enableTargetQuick": "'{name}' 유전 켜기",
+  "@explore_enableTargetQuick": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_removedAtoms": "제거됨",
+  "promptBlockLibrary_title": "프롬프트 블록",
+  "explore_supplementChildren": "{count}장 추가 생성",
+  "@explore_supplementChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_promoteToCurrent": "{gen}세대 부모에 추가",
+  "@explore_promoteToCurrent": {
+    "placeholders": {
+      "gen": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_pickedWithHistory": "{total}개 선택(이전 세대 {history})",
+  "@explore_pickedWithHistory": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genCrossAdded": "이전 세대 {count}개",
+  "@explore_genCrossAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genParentsKids": "부모 {parents} → 자식 {children}",
+  "@explore_genParentsKids": {
+    "placeholders": {
+      "parents": {
+        "type": "int"
+      },
+      "children": {
+        "type": "int"
+      }
+    }
+  }
+}

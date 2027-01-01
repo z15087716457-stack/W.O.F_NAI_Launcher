@@ -1258,7 +1258,6 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
-          workRole: designing ? AgentWorkRole.designer : AgentWorkRole.general,
           showHeaderMark: !designing,
           headerMark: designing ? null : AgentStatusMark(badge: badge),
           draftCard: designing ? null : const _TextAgentStoryCard(),
@@ -1611,7 +1610,6 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
-          workRole: AgentWorkRole.designer,
           headerMark: SizedBox(
             key: const Key('text-agent-forge-mark'),
             width: 24,
@@ -2128,7 +2126,6 @@ class _TextAgentWiringState extends ConsumerState<TextAgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
-          workRole: AgentWorkRole.archivist,
           headerMark: SizedBox(
             key: const Key('writing-archivist-header-mark'),
             width: 24,

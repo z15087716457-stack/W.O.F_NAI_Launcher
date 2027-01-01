@@ -10,6 +10,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
 import 'package:nai_launcher/presentation/ui/viewer/viewer_contract.dart';
 import 'package:nai_launcher/presentation/ui/viewer/viewer_page.dart';
+import '../legacy_l10n.dart';
 import 'explore_format.dart';
 import 'explore_page.dart';
 import 'explore_parts.dart';
@@ -73,7 +74,7 @@ class _ExploreDetailState extends State<ExploreDetail> {
       position: index < 0 ? 0 : index,
       total: keys.length,
       scope: ViewerScope(name: run.name),
-      backLabel: l.explore_back,
+      backLabel: l.legacy.explore_back,
       items: [
         for (final k in keys)
           if (scope.controller.candidateByKey(k) case final x?)
@@ -169,19 +170,19 @@ class _DetailInfoState extends State<_DetailInfo> {
     final chrome = WindowChromeScope.activeOf(context);
 
     final kv = <(String, String)>[
-      if (x.model != null) (l.explore_model, x.model!),
+      if (x.model != null) (l.legacy.explore_model, x.model!),
       (
-        l.explore_params,
+        l.legacy.explore_params,
         [
           '${x.width}×${x.height}',
-          if (x.steps != null) l.explore_steps(x.steps!),
+          if (x.steps != null) l.legacy.explore_steps(x.steps!),
           if (x.scale != null) 'CFG ${ExploreFormat.scale(x.scale!)}',
           ?x.sampler,
         ].join(' · '),
       ),
-      if (x.seed != null) (l.explore_seed, '${x.seed}'),
+      if (x.seed != null) (l.legacy.explore_seed, '${x.seed}'),
       if (x.elapsed != null)
-        (l.explore_elapsed, ExploreFormat.seconds(x.elapsed!)),
+        (l.legacy.explore_elapsed, ExploreFormat.seconds(x.elapsed!)),
     ];
 
     return Container(
@@ -210,7 +211,7 @@ class _DetailInfoState extends State<_DetailInfo> {
                 spacing: 8,
                 children: [
                   Text(
-                    child ? l.explore_childN(x.number) : '#${x.number}',
+                    child ? l.legacy.explore_childN(x.number) : '#${x.number}',
                     style: UiText.sans(
                       14,
                       weight: FontWeight.w700,
@@ -219,7 +220,7 @@ class _DetailInfoState extends State<_DetailInfo> {
                   ),
                   if (child)
                     ExplorePill(
-                      l.explore_genOp(
+                      l.legacy.explore_genOp(
                         x.generation ?? 1,
                         ExploreFormat.opLabel(l, x.op!),
                       ),
@@ -235,7 +236,7 @@ class _DetailInfoState extends State<_DetailInfo> {
                     UiIconBox(
                       glyph: UiGlyphs.close,
                       size: 28,
-                      tooltip: l.explore_hideInspector,
+                      tooltip: l.legacy.explore_hideInspector,
                       onTap: () => _closeDrawer(context),
                     ),
                 ],
@@ -256,9 +257,9 @@ class _DetailInfoState extends State<_DetailInfo> {
                       color: c.evo,
                       on: pickedNext,
                       label: pickedNext
-                          ? l.explore_pickedNextGen
-                          : l.explore_pickNextGen,
-                      keyLabel: l.explore_keySpace,
+                          ? l.legacy.explore_pickedNextGen
+                          : l.legacy.explore_pickNextGen,
+                      keyLabel: l.legacy.explore_keySpace,
                       onTap: () => ctrl.toggleSelect(x.key),
                     ),
                     const SizedBox(height: 6),
@@ -271,8 +272,8 @@ class _DetailInfoState extends State<_DetailInfo> {
                         filled: x.favorite,
                         on: x.favorite,
                         label: x.favorite
-                            ? l.explore_favorited
-                            : l.explore_favorite,
+                            ? l.legacy.explore_favorited
+                            : l.legacy.explore_favorite,
                         keyLabel: 'F',
                         onTap: () => a.onSetFavorite([x.key], !x.favorite),
                       ),
@@ -280,29 +281,29 @@ class _DetailInfoState extends State<_DetailInfo> {
                         key: const Key('explore-detail-evolution'),
                         glyph: UiGlyphs.evo,
                         color: c.evo,
-                        label: l.explore_addToEvolution,
+                        label: l.legacy.explore_addToEvolution,
                         keyLabel: 'E',
                         onTap: () => ctrl.startEvolution([x.key]),
                       ),
                       ExploreActTile(
                         key: const Key('explore-detail-block'),
                         glyph: UiGlyphs.archive,
-                        label: l.explore_saveBlock,
+                        label: l.legacy.explore_saveBlock,
                         onTap: () => ctrl.saveBlock([x.key]),
                       ),
                       ExploreActTile(
                         key: const Key('explore-detail-apply'),
                         glyph: UiGlyphs.enter,
-                        label: l.explore_applyToEditor,
+                        label: l.legacy.explore_applyToEditor,
                         onTap: () => a.onApplyToEditor(x.key),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   ExploreSect(
-                    l.explore_drawn,
+                    l.legacy.explore_drawn,
                     trailing: ExploreLink(
-                      label: l.explore_copyArtists,
+                      label: l.legacy.explore_copyArtists,
                       glyph: UiGlyphs.copy,
                       onTap: () => a.onCopyArtists([x.key]),
                     ),
@@ -314,9 +315,9 @@ class _DetailInfoState extends State<_DetailInfo> {
                   ],
                   const SizedBox(height: 10),
                   ExploreSect(
-                    l.explore_fullPrompt,
+                    l.legacy.explore_fullPrompt,
                     trailing: ExploreCopyLink(
-                      label: l.explore_copy,
+                      label: l.legacy.explore_copy,
                       text: x.prompt,
                     ),
                   ),
@@ -334,7 +335,7 @@ class _DetailInfoState extends State<_DetailInfo> {
                       key: const Key('explore-detail-negative-toggle'),
                       onTap: () => setState(() => _neg = !_neg),
                       builder: (context, hover) => ExploreSect(
-                        l.explore_negative,
+                        l.legacy.explore_negative,
                         color: hover ? c.ink : null,
                         trailing: UiGlyph(
                           _neg ? UiGlyphs.chevronUp : UiGlyphs.chevronDown,
@@ -352,7 +353,7 @@ class _DetailInfoState extends State<_DetailInfo> {
                     ],
                   ],
                   const SizedBox(height: 16),
-                  ExploreSect(l.explore_groups),
+                  ExploreSect(l.legacy.explore_groups),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -369,7 +370,7 @@ class _DetailInfoState extends State<_DetailInfo> {
                           ], x.groupId == g.id ? null : g.id),
                         ),
                       _GroupKey(
-                        label: l.explore_ungroup,
+                        label: l.legacy.explore_ungroup,
                         keyLabel: '0',
                         on: x.groupId == null,
                         onTap: () => a.onAssignGroup([x.key], null),
@@ -392,7 +393,7 @@ class _DetailInfoState extends State<_DetailInfo> {
               onTap: () => ctrl.delete([x.key]),
               children: [
                 UiGlyph(UiGlyphs.trash, size: 14, color: c.error),
-                Text(l.explore_deleteThis),
+                Text(l.legacy.explore_deleteThis),
                 const UiKeycap('Del'),
               ],
             ),
@@ -472,7 +473,9 @@ class _Fold extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: ExploreLink(
                   key: const Key('explore-detail-prompt-toggle'),
-                  label: open ? l.explore_collapse : l.explore_expandAll,
+                  label: open
+                      ? l.legacy.explore_collapse
+                      : l.legacy.explore_expandAll,
                   onTap: onToggle,
                 ),
               ),

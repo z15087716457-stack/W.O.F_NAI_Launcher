@@ -1,4 +1,5 @@
 // Private JSONL stdin/stdout transport. Credentials never enter argv or Pi files.
+import { previewEvent } from './lib/codemode-preview.mjs';
 import { createInterface } from 'node:readline';
 import * as http from 'node:http';
 import { createStudioSession } from './lib/session.mjs';
@@ -41,7 +42,7 @@ function flushMessageUpdate() {
   updateTimer = undefined;
   const event = pendingUpdate;
   pendingUpdate = undefined;
-  write({ type: 'event', event });
+  write({ type: 'event', event: previewEvent(event) });
 }
 function send(value) {
   flushMessageUpdate();
@@ -54,13 +55,13 @@ function publishSessionEvent(event) {
     event = { ...event, ...created.connectionRecovery.wait };
   }
   if (event.type !== 'message_update') {
-    send({ type: 'event', event });
+    send({ type: 'event', event: previewEvent(event) });
     return;
   }
   // Pi embeds the full message twice. Send one snapshot and the delta metadata.
   const { partial, ...delta } = event.assistantMessageEvent;
   if (!streamDeltas.has(delta.type)) {
-    send({ type: 'event', event: { ...event, assistantMessageEvent: delta } });
+    send({ type: 'event', event: previewEvent({ ...event, assistantMessageEvent: delta }) });
     return;
   }
   if (pendingUpdate) {

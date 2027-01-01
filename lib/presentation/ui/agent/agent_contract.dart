@@ -14,7 +14,7 @@
 /// - 时间：一律本地时间 [DateTime]；界面自己格式化。
 /// - 图片：一律 [ImageProvider]，转接层负责解码来源（base64、工作区文件、历史库）。
 /// - 「工具名」一律是**去掉前缀的业务名**（`prompt_update`，不是 `mcp__nai_studio__prompt_update`）；
-///   CodeMode 调用由转接层按 `nestedCalls` 展开成多个步骤，界面不显示 `codemode` 本身。
+///   CodeMode 每次脚本调用保留一组子步骤，预计调用与真实结果分开。
 library;
 
 import 'package:flutter/widgets.dart';
@@ -332,7 +332,7 @@ class AgentReply {
   /// 一轮结束后的小结（淡色一行：用时 · Anlas · 改动 · token）；进行中或没有数据时 null。
   final AgentTurnSummary? summary;
 
-  /// 还在进行（最后显示「正在思考…」状态行）。
+  /// 本轮仍在进行，实际进度由思考和工具记录展示。
   final bool live;
 
   /// 最后一轮且没在运行时为 true，显示「重新回答」。
@@ -470,9 +470,37 @@ final class AgentThinkingBlock extends AgentBlock {
   final DateTime? at;
 }
 
+/// A single Pi script. Only [AgentStepsBlock.steps] are observed calls.
+/// No estimate is persisted or added to undo / billing totals.
+@immutable
+class AgentCodeMode {
+  const AgentCodeMode({
+    required this.id,
+    required this.source,
+    required this.status,
+    this.writing = false,
+    this.errorText = '',
+    this.identified = 0,
+    this.planned = const [],
+    this.duration,
+    this.incomplete = false,
+    this.cancelled = false,
+  });
+  final String id, source, errorText;
+  final AgentStepStatus status;
+  final int identified;
+  final List<String> planned;
+  final Duration? duration;
+  final bool writing, incomplete, cancelled;
+  bool get active =>
+      status == AgentStepStatus.running ||
+      status == AgentStepStatus.waitingUser;
+}
+
 /// 一组连续的步骤（工具调用）。
 final class AgentStepsBlock extends AgentBlock {
-  const AgentStepsBlock(this.steps);
+  const AgentStepsBlock(this.steps, {this.codeMode});
+  final AgentCodeMode? codeMode;
   final List<AgentStep> steps;
 }
 
@@ -857,6 +885,7 @@ class AgentStep {
     required this.status,
     this.failureCode,
     this.subject,
+    this.editedFileKey,
     this.duration,
     String? arguments,
     String? result,
@@ -888,6 +917,10 @@ class AgentStep {
 
   /// 动作对象的一小段说明（「watercolor」「g07.jpg」「80 Anlas」）；null = 不显示。
   final String? subject;
+
+  /// Full normalised path identity for edit counts. The display subject can
+  /// be truncated and must never be used as an identifier.
+  final String? editedFileKey;
   final Duration? duration;
 
   final String? _arguments;
@@ -944,11 +977,18 @@ class AgentPromptDiff {
     required this.id,
     required this.field,
     required this.segments,
+    this.before,
+    this.after,
+    this.canRedo = false,
     this.label,
     this.characterIndex,
     this.state = AgentDiffState.applied,
   });
   final String id;
+
+  /// Preserve exact whitespace, duplicate tags and trailing delimiters on copy.
+  final String? before, after;
+  final bool canRedo;
   final AgentPromptField field;
 
   /// 角色栏的角色名；没起名时 null，界面按 [characterIndex] 显示「角色 N」。
@@ -1577,6 +1617,7 @@ class AgentActions {
     required this.onCancelApproval,
     required this.onDecideGate,
     required this.onUndoDiff,
+    this.onRedoDiff,
     required this.onUndoDiffs,
     required this.onRevealImage,
     required this.onOpenFile,
@@ -1703,6 +1744,7 @@ class AgentActions {
 
   /// 撤销一栏提示词改动或一张参数卡（草稿已变时转接层返回 false）。
   final Future<bool> Function(String diffId) onUndoDiff;
+  final Future<bool> Function(String diffId)? onRedoDiff;
 
   /// 一次撤销同一次改动里的几张卡（一次写入草稿；任一张过期就整体不写）。
   final Future<bool> Function(List<String> diffIds) onUndoDiffs;
@@ -1760,7 +1802,6 @@ enum AgentWorkRole { general, image, author, archivist, designer, gm }
 @immutable
 class AgentSlots {
   const AgentSlots({
-    this.workRole = AgentWorkRole.general,
     this.headerMark,
     this.showHeaderMark = true,
     this.scopedBanner,
@@ -1771,8 +1812,6 @@ class AgentSlots {
     this.dropTarget,
     this.imageDrag,
   });
-
-  final AgentWorkRole workRole;
 
   /// The status mark subscribes independently of the conversation panel.
   final Widget? headerMark;

@@ -242,6 +242,24 @@ void main() {
       expect(calls.last, contains('altView: true'));
       expect(find.text('卧室（切换到客厅）'), findsOneWidget);
 
+      await _tapCard(t, ChannelTheme.seaWall);
+      expect(calls.last, contains('fixed: seaWall'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('货轮驶出港口'), findsOneWidget);
+      expect(find.text('海堤远眺（切换到旧城天台）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('旧城天台（切换到海堤远眺）'), findsOneWidget);
+
+      await _tapCard(t, ChannelTheme.warmBed);
+      expect(calls.last, contains('fixed: warmBed'));
+      expect(calls.last, contains('altView: false'));
+      expect(find.textContaining('远处的花冠缓缓舒展'), findsOneWidget);
+      expect(find.text('脂海远眺（切换到冠下仰望）'), findsOneWidget);
+      await tapKey(t, 'channel-alt-view');
+      expect(calls.last, contains('altView: true'));
+      expect(find.text('冠下仰望（切换到脂海远眺）'), findsOneWidget);
+
       await _tapCard(t, ChannelTheme.eighthAfternoon);
       expect(calls.last, contains('fixed: eighthAfternoon'));
       expect(calls.last, contains('altView: false'));
@@ -461,7 +479,7 @@ void main() {
       expect(painter.time.value, greaterThan(time));
     });
 
-    testWidgets('全部 25 个主题在各种缩放、明暗、钉板下都能画', (t) async {
+    testWidgets('全部 27 个主题在各种缩放、明暗、钉板下都能画', (t) async {
       for (final dark in [false, true]) {
         for (final th in ChannelTheme.values) {
           await t.pumpWidget(

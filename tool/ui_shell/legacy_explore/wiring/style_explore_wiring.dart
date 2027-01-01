@@ -29,6 +29,7 @@ import 'package:nai_launcher/presentation/screens/generation/widgets/generation_
 import 'package:nai_launcher/presentation/utils/explore_auto_run_name.dart';
 import 'package:nai_launcher/presentation/utils/explore_display_data.dart';
 import 'package:nai_launcher/presentation/ui/blocks/blocks_contract.dart';
+import '../legacy_l10n.dart';
 import '../ui/explore_contract.dart';
 import '../ui/explore_page.dart';
 import 'package:nai_launcher/presentation/utils/asset_protection_guard.dart';
@@ -165,7 +166,9 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
   }) async {
     if (_generating) return;
     final backend = ref.read(styleExploreBackendProvider);
-    if (backend.busy) throw StateError(context.l10n.styleExplore_runBusy);
+    if (backend.busy) {
+      throw StateError(context.l10n.legacy.styleExplore_runBusy);
+    }
     _generating = true;
     final l10n = context.l10n;
     try {
@@ -256,7 +259,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
           ? runner.start(id)
           : runner.retryFailed(id));
       if (!started && mounted) {
-        AppToast.info(context, context.l10n.styleExplore_runBusy);
+        AppToast.info(context, context.l10n.legacy.styleExplore_runBusy);
       }
     } finally {
       _generating = false;
@@ -283,14 +286,17 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
         context: context,
         title: context.l10n.styleExplore_discardChangesTitle,
         content: context.l10n.styleExplore_discardChangesMessage,
-        confirmText: context.l10n.styleExplore_discardChangesConfirm,
+        confirmText: context.l10n.legacy.styleExplore_discardChangesConfirm,
         cancelText: context.l10n.common_cancel,
       );
       if (!confirmed || !mounted) return;
     }
     await backend.applyCandidate(id, key, write);
     if (mounted) {
-      AppToast.success(context, context.l10n.styleExplore_appliedToEditor);
+      AppToast.success(
+        context,
+        context.l10n.legacy.styleExplore_appliedToEditor,
+      );
     }
   }
 
@@ -420,7 +426,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
       editorWidth: layoutSnap.editorWidth,
       blockFolders: styleExploreBlockFolders(
         library,
-        context.l10n.promptBlockLibrary_title,
+        context.l10n.legacy.promptBlockLibrary_title,
       ),
       undo: undo == null
           ? null
@@ -515,7 +521,7 @@ class _StyleExploreWiringState extends ConsumerState<StyleExploreWiring> {
           if (context.mounted) {
             AppToast.success(
               context,
-              context.l10n.styleExplore_adoptBlockSaved(draft.title),
+              context.l10n.legacy.styleExplore_adoptBlockSaved(draft.title),
             );
           }
         }),

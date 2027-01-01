@@ -209,10 +209,7 @@ void main() {
       await pumpAgent(
         tester,
         data: data,
-        slots: const AgentSlots(
-          workRole: AgentWorkRole.designer,
-          showHeaderMark: false,
-        ),
+        slots: const AgentSlots(showHeaderMark: false),
       );
       expect(find.byKey(const Key('agent-header-status')), findsNothing);
       final titleLeft = tester
@@ -474,7 +471,7 @@ void main() {
       expect(find.byKey(const Key('agent-mention')), findsOneWidget);
     });
 
-    testWidgets('权限仅留文字，模型保留下拉箭头且不挤掉思考档位', (tester) async {
+    testWidgets('权限和模型仅留文字，保留思考档位', (tester) async {
       const label = 'DeepSeek V3.2';
       final data = _copy(
         AgentFixture.view(AgentScene.welcome),
@@ -502,10 +499,10 @@ void main() {
           find.descendant(of: permission, matching: find.byType(AgentIcon)),
           findsNothing,
         );
-        final icon = tester.widget<AgentIcon>(
+        expect(
           find.descendant(of: model, matching: find.byType(AgentIcon)),
+          findsNothing,
         );
-        expect(icon.path, AgentGlyphs.chevron);
         for (final text in [label, 'Max']) {
           final paragraph = tester.renderObject<RenderParagraph>(
             find.descendant(of: model, matching: find.text(text)),
@@ -1685,7 +1682,7 @@ void main() {
         );
       }
 
-      testWidgets('出现结果后前面的过程收成一行，点开再收回；用时按消息时间', (tester) async {
+      testWidgets('出现结果后前面的过程收成一行，点开再收回；只统计实际命令', (tester) async {
         await pumpAgent(
           tester,
           data: withReply([
@@ -1698,19 +1695,19 @@ void main() {
             AgentTextBlock('结论', at: at(16)),
           ]),
         );
-        final fold = find.byKey(const Key('agent-fold-0'));
+        final fold = find.byKey(const ValueKey('agent-code-a'));
         expect(fold, findsOneWidget);
         expect(find.byKey(const Key('agent-step-a')), findsNothing);
         expect(
           find.descendant(
             of: fold,
-            matching: find.textContaining('运行命令 2 次', findRichText: true),
+            matching: find.textContaining('已运行 2 条命令', findRichText: true),
           ),
           findsOneWidget,
         );
         expect(
           find.descendant(of: fold, matching: find.text('11.0s')),
-          findsOneWidget,
+          findsNothing,
         );
         // 两条以内不折叠。
         expect(find.byKey(const Key('agent-fold-2')), findsNothing);
@@ -1721,6 +1718,26 @@ void main() {
         await tester.tap(fold);
         await tester.pump();
         expect(find.byKey(const Key('agent-step-a')), findsNothing);
+      });
+
+      testWidgets('侧栏只显示真实的启动、排队和确认状态', (tester) async {
+        for (final (status, label) in [
+          (AgentRunStatus.starting, '正在打开聊天'),
+          (AgentRunStatus.waitingSlot, '等服务商额度'),
+          (AgentRunStatus.waitingUser, '等你处理'),
+        ]) {
+          await pumpAgent(
+            tester,
+            data: withReply(const [], live: true, status: status),
+          );
+          expect(find.text(label), findsOneWidget);
+          expect(find.byKey(const Key('agent-live-slogan')), findsNothing);
+        }
+        await pumpAgent(
+          tester,
+          data: withReply(const [], live: true, status: AgentRunStatus.working),
+        );
+        expect(find.byKey(const Key('agent-live')), findsNothing);
       });
 
       testWidgets('运行中最后一段展开；等你处理、出错的段不收', (tester) async {
@@ -1763,8 +1780,10 @@ void main() {
           find.byKey(const ValueKey('agent-activity-external-failed')),
           findsOneWidget,
         );
-        // 工作中提示行：标语 + 用时，不再写“正在思考”。
-        expect(find.byKey(const Key('agent-live-slogan')), findsOneWidget);
+        // 工具进度已经可见，无需附加轮播提示。
+        expect(find.byKey(const Key('agent-live-slogan')), findsNothing);
+        expect(find.byKey(const Key('agent-live')), findsNothing);
+        expect(find.byKey(const Key('agent-live-elapsed')), findsNothing);
         expect(find.text('正在思考'), findsNothing);
       });
 
@@ -1802,17 +1821,17 @@ void main() {
             ]),
           ]),
         );
-        final fold = find.byKey(const Key('agent-fold-1'));
+        final fold = find.byKey(const ValueKey('agent-code-y1'));
         expect(fold, findsOneWidget);
         await tester.tap(fold);
         await tester.pump();
         expect(
           find.byKey(const ValueKey('agent-activity-run-done')),
-          findsNWidgets(2),
+          findsNWidgets(3),
         );
         expect(
           find.byKey(const ValueKey('agent-activity-think-done')),
-          findsOneWidget,
+          findsNothing,
         );
       });
 

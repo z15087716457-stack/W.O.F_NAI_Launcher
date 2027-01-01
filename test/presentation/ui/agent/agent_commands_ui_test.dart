@@ -102,13 +102,20 @@ void main() {
     final rec = await pumpAgent(t, scene: AgentScene.shelf);
     final input = find.byKey(const Key('agent-input'));
     expect(find.byKey(const Key('agent-suggestion')), findsNothing);
-    expect(t.widget<TextField>(input).decoration!.hintText, '再出 4 张，把背景换成黄昏');
-    await t.tapAt(t.getCenter(find.text('再出 4 张，把背景换成黄昏')));
+    final hint = find.byKey(const Key('agent-inline-hint'));
+    expect(
+      t.widget<Text>(hint).textSpan!.toPlainText(includePlaceholders: false),
+      '再出 4 张，把背景换成黄昏',
+    );
+    await t.tapAt(t.getCenter(hint));
     await t.pump();
     expect(t.widget<TextField>(input).focusNode!.hasFocus, isTrue);
     expect(t.widget<TextField>(input).controller!.text, isEmpty);
     expect(rec.names, isNot(contains('acceptSuggestion')));
-    await t.tap(find.descendant(of: input, matching: find.text('Tab')));
+    // The badge is painted inside an IgnorePointer. Its coordinates hit the editor.
+    await t.tapAt(
+      t.getCenter(find.descendant(of: input, matching: find.text('Tab'))),
+    );
     await t.pump();
     expect(rec.names, isNot(contains('acceptSuggestion')));
     await t.sendKeyEvent(LogicalKeyboardKey.enter);

@@ -14,6 +14,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
+import '../legacy_l10n.dart';
 import 'explore_contract.dart';
 import 'explore_editor.dart';
 import 'explore_format.dart';
@@ -38,10 +39,10 @@ class ExploreStageHeader extends StatelessWidget {
     final p = run.progress;
 
     final meta = [
-      l.explore_count(ctrl.basicCandidateCount),
-      l.explore_favoritesCount(ctrl.basicFavoriteCount),
+      l.legacy.explore_count(ctrl.basicCandidateCount),
+      l.legacy.explore_favoritesCount(ctrl.basicFavoriteCount),
       if (p == null && run.lines.isNotEmpty)
-        l.explore_linesCount(run.lines.length),
+        l.legacy.explore_linesCount(run.lines.length),
     ];
 
     return WindowHeader(
@@ -109,7 +110,7 @@ class ExploreStageHeader extends StatelessWidget {
                   tone: ctrl.inspectorVisible
                       ? UiIconBoxTone.on
                       : UiIconBoxTone.plain,
-                  tooltip: l.explore_inspector,
+                  tooltip: l.legacy.explore_inspector,
                   onTap: ctrl.toggleInspector,
                 ),
               ],
@@ -157,12 +158,12 @@ class _RunButton extends StatelessWidget {
             ctrl.openMenu(UiPopoverAnchor(d.globalPosition), [
               UiMenuItem(
                 key: const Key('explore-run-menu-rename-item'),
-                label: context.l10n.explore_rename,
+                label: context.l10n.legacy.explore_rename,
                 glyph: UiGlyphs.pencil,
                 onTap: () => ctrl.setRenamingRun(true),
               ),
               UiMenuItem(
-                label: context.l10n.explore_deleteRun,
+                label: context.l10n.legacy.explore_deleteRun,
                 glyph: UiGlyphs.trash,
                 danger: true,
                 divider: true,
@@ -251,14 +252,17 @@ class _Progress extends StatelessWidget {
     final actions = ExploreScope.of(context).actions;
     final ink = p.paused ? c.warn : c.accent;
     final where = switch (p.generation) {
-      final gen? => l.explore_progressChildren(
+      final gen? => l.legacy.explore_progressChildren(
         p.lineName ?? '',
         gen,
         p.done,
         p.total,
       ),
-      null when p.total > 1 => l.explore_generatingShort(p.done, p.total),
-      null => l.explore_busy,
+      null when p.total > 1 => l.legacy.explore_generatingShort(
+        p.done,
+        p.total,
+      ),
+      null => l.legacy.explore_busy,
     };
     Widget btn(
       String glyph,
@@ -295,7 +299,7 @@ class _Progress extends StatelessWidget {
             const UiSpinner(size: 14),
           Flexible(
             child: Text(
-              p.paused ? l.explore_paused(where) : where,
+              p.paused ? l.legacy.explore_paused(where) : where,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: UiText.sans(12.5, weight: FontWeight.w600, color: ink),
@@ -398,12 +402,12 @@ class _SizeSeg extends StatelessWidget {
           item(
             ExploreCardSize.small,
             StudioIcons.gallerySizeSmall,
-            l.explore_sizeSmall,
+            l.legacy.explore_sizeSmall,
           ),
           item(
             ExploreCardSize.large,
             StudioIcons.gallerySizeLarge,
-            l.explore_sizeLarge,
+            l.legacy.explore_sizeLarge,
           ),
         ],
       ),
@@ -436,7 +440,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
 
   UiMenuItem _renameItem(String id) => UiMenuItem(
     key: const Key('explore-chip-rename'),
-    label: context.l10n.explore_rename,
+    label: context.l10n.legacy.explore_rename,
     glyph: UiGlyphs.pencil,
     onTap: () => setState(() => _renaming = id),
   );
@@ -471,7 +475,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
               onSecondaryTap: (p) => ctrl.openMenu(UiPopoverAnchor(p), [
                 _renameItem(line.id),
                 UiMenuItem(
-                  label: l.explore_deleteLine,
+                  label: l.legacy.explore_deleteLine,
                   glyph: UiGlyphs.trash,
                   danger: true,
                   divider: true,
@@ -492,7 +496,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
           ),
         ExploreChip(
           key: const Key('explore-new-line'),
-          label: l.explore_newLine,
+          label: l.legacy.explore_newLine,
           dashed: true,
           leading: UiGlyph(UiGlyphs.plus, size: 13, color: c.faint),
           onTap: () {
@@ -506,14 +510,14 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
       chips = [
         ExploreChip(
           key: const Key('explore-filter-all'),
-          label: l.explore_filterAll,
+          label: l.legacy.explore_filterAll,
           count: ctrl.basicCandidateCount,
           selected: ctrl.filter == ExploreFilter.all,
           onTap: () => ctrl.setFilter(ExploreFilter.all),
         ),
         ExploreChip(
           key: const Key('explore-filter-favorites'),
-          label: l.explore_filterFavorites,
+          label: l.legacy.explore_filterFavorites,
           count: ctrl.basicFavoriteCount,
           selected: ctrl.filter == ExploreFilter.favorites,
           leading: Icon(
@@ -525,7 +529,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
         ),
         ExploreChip(
           key: const Key('explore-filter-ungrouped'),
-          label: l.explore_filterUngrouped,
+          label: l.legacy.explore_filterUngrouped,
           count: ctrl.basicUngroupedCount,
           selected: ctrl.filter == ExploreFilter.ungrouped,
           leading: UiGlyph(
@@ -558,7 +562,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
               onSecondaryTap: (p) => ctrl.openMenu(UiPopoverAnchor(p), [
                 _renameItem(g.id),
                 UiMenuItem(
-                  label: l.explore_deleteGroup,
+                  label: l.legacy.explore_deleteGroup,
                   glyph: UiGlyphs.trash,
                   danger: true,
                   onTap: () => scope.actions.onDeleteGroup(g.id),
@@ -579,7 +583,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
         else
           ExploreChip(
             key: const Key('explore-add-group'),
-            label: l.explore_addGroup,
+            label: l.legacy.explore_addGroup,
             dashed: true,
             leading: UiGlyph(UiGlyphs.plus, size: 13, color: c.faint),
             onTap: () => ctrl.beginAddGroup(const []),
@@ -602,7 +606,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
               size: 16,
               color: evo ? c.muted : c.ink,
             ),
-            label: l.explore_tabCandidates,
+            label: l.legacy.explore_tabCandidates,
             count: ctrl.basicCandidateCount,
             on: !evo,
             onTap: () => ctrl.setTab(ExploreTab.candidates),
@@ -610,7 +614,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
           _BigTab(
             key: const Key('explore-tab-evolution'),
             icon: UiGlyph(UiGlyphs.evo, size: 16, color: evo ? c.evo : c.muted),
-            label: l.explore_tabEvolution,
+            label: l.legacy.explore_tabEvolution,
             count: run.lines.length,
             on: evo,
             color: c.evo,
@@ -633,7 +637,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
           if (evo)
             Tooltip(
               key: const Key('explore-evo-help'),
-              message: l.explore_evoHelpBody,
+              message: l.legacy.explore_evoHelpBody,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Row(
@@ -642,7 +646,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
                   children: [
                     UiGlyph(UiGlyphs.infoCircle, size: 14, color: c.muted),
                     Text(
-                      l.explore_evoHelp,
+                      l.legacy.explore_evoHelp,
                       style: UiText.sans(12.5, color: c.muted),
                     ),
                   ],
@@ -658,14 +662,14 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
                   (k) => ctrl.candidateByKey(k)?.done ?? false,
                 ),
               ),
-              children: [Text(l.explore_selectAll)],
+              children: [Text(l.legacy.explore_selectAll)],
             ),
             const SizedBox(width: 4),
             UiBtn(
               key: const Key('explore-select-done'),
               tone: UiBtnTone.accent,
               onTap: () => ctrl.setSelecting(false),
-              children: [Text(l.explore_selectDone)],
+              children: [Text(l.legacy.explore_selectDone)],
             ),
           ] else ...[
             UiIconBox(
@@ -673,8 +677,8 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
               glyph: UiGlyphs.sort,
               size: 28,
               tooltip: ctrl.newestFirst
-                  ? l.explore_sortNewest
-                  : l.explore_sortOldest,
+                  ? l.legacy.explore_sortNewest
+                  : l.legacy.explore_sortOldest,
               onTap: ctrl.toggleOrder,
             ),
             const SizedBox(width: 6),
@@ -683,7 +687,7 @@ class _ExploreTabsRowState extends State<ExploreTabsRow> {
               onTap: () => ctrl.setSelecting(true),
               children: [
                 const UiGlyph(UiGlyphs.select, size: 14),
-                Text(l.explore_select),
+                Text(l.legacy.explore_select),
               ],
             ),
           ],
@@ -958,7 +962,7 @@ class ExploreOnboarding extends StatelessWidget {
                 children: [
                   UiGlyph(UiGlyphs.alert, size: 13, color: c.warn),
                   Text(
-                    l.explore_noVariables,
+                    l.legacy.explore_noVariables,
                     style: UiText.sans(12, color: c.warn),
                   ),
                 ],
@@ -969,7 +973,7 @@ class ExploreOnboarding extends StatelessWidget {
                 onTap: scope.actions.onOpenBlockLibrary,
                 children: [
                   const UiGlyph(UiGlyphs.archive, size: 13),
-                  Text(l.explore_openBlockLibrary),
+                  Text(l.legacy.explore_openBlockLibrary),
                 ],
               ),
             ],
@@ -999,7 +1003,7 @@ class ExploreOnboarding extends StatelessWidget {
                     color: c.ok,
                   ),
                   Text(
-                    l.explore_detected(vars.length),
+                    l.legacy.explore_detected(vars.length),
                     style: UiText.sans(12, color: c.ok),
                   ),
                 ],
@@ -1031,13 +1035,13 @@ class ExploreOnboarding extends StatelessWidget {
         Column(
           children: [
             Text(
-              l.explore_onboardingTitle,
+              l.legacy.explore_onboardingTitle,
               textAlign: TextAlign.center,
               style: UiText.sans(22, weight: FontWeight.w700, color: c.ink),
             ),
             const SizedBox(height: 6),
             Text(
-              l.explore_onboardingBody,
+              l.legacy.explore_onboardingBody,
               textAlign: TextAlign.center,
               style: UiText.sans(14, color: c.muted),
             ),
@@ -1055,14 +1059,14 @@ class ExploreOnboarding extends StatelessWidget {
                 for (final card in [
                   step(
                     1,
-                    l.explore_step1,
-                    l.explore_step1Body,
+                    l.legacy.explore_step1,
+                    l.legacy.explore_step1Body,
                     _ScaleDown(child: detected),
                   ),
                   step(
                     2,
-                    l.explore_step2,
-                    l.explore_step2Body,
+                    l.legacy.explore_step2,
+                    l.legacy.explore_step2Body,
                     _ScaleDown(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1073,8 +1077,8 @@ class ExploreOnboarding extends StatelessWidget {
                   ),
                   step(
                     3,
-                    l.explore_step3,
-                    l.explore_step3Body,
+                    l.legacy.explore_step3,
+                    l.legacy.explore_step3Body,
                     _ScaleDown(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1126,7 +1130,7 @@ class ExploreOnboarding extends StatelessWidget {
                     );
                   },
                   children: [
-                    Text(l.explore_openPrevious),
+                    Text(l.legacy.explore_openPrevious),
                     const UiGlyph(UiGlyphs.chevronDown, size: 14),
                   ],
                 ),
@@ -1261,7 +1265,7 @@ class ExploreUndoToast extends StatelessWidget {
         spacing: 6,
         children: [
           Text(
-            l.explore_deleted(undo.count),
+            l.legacy.explore_deleted(undo.count),
             style: UiText.sans(12.5, color: c.tipInk),
           ),
           const SizedBox(width: 6),
@@ -1277,7 +1281,7 @@ class ExploreUndoToast extends StatelessWidget {
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
-                l.explore_undo,
+                l.legacy.explore_undo,
                 style: UiText.sans(
                   12.5,
                   weight: FontWeight.w600,

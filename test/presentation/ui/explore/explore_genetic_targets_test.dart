@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/core/utils/localization_extension.dart';
+import '../../../../tool/ui_shell/legacy_explore/legacy_l10n.dart';
 import '../../../../tool/ui_shell/legacy_explore/ui/explore_contract.dart';
 import '../../../../tool/ui_shell/legacy_explore/ui/explore_fixture.dart';
 import '../../../../tool/ui_shell/legacy_explore/ui/explore_page.dart';
@@ -65,7 +66,7 @@ void main() {
           final l = tester
               .element(find.byKey(const Key('explore-variables')))
               .l10n;
-          expect(find.text(l.explore_evolutionTarget), findsNWidgets(2));
+          expect(find.text(l.legacy.explore_evolutionTarget), findsNWidgets(2));
           expect(
             find.byKey(const Key('explore-variable-genetic-0')),
             findsNothing,
@@ -78,7 +79,9 @@ void main() {
             find.byKey(const Key('explore-variable-genetic-2')),
             findsOneWidget,
           );
-          if (language == 'zh') expect(l.explore_evolutionTarget, '遗传目标');
+          if (language == 'zh') {
+            expect(l.legacy.explore_evolutionTarget, '遗传目标');
+          }
           await captureTargets(tester, 'variables-$language-$dark');
           open(tester);
           await tester.pumpAndSettle();

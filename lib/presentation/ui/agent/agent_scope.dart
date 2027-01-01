@@ -213,6 +213,7 @@ class AgentScope extends InheritedModel<String> {
   bool updateShouldNotifyDependent(AgentScope old, Set<String> dependencies) {
     if (dependencies.contains('controls') &&
         (data.status != old.data.status ||
+            data.retryProgress != old.data.retryProgress ||
             data.chat.id != old.data.chat.id ||
             data.workspace.id != old.data.workspace.id)) {
       return true;

@@ -8,6 +8,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_inputs.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
+import '../legacy_l10n.dart';
 import 'explore_contract.dart';
 import 'explore_format.dart';
 import 'explore_page.dart';
@@ -62,31 +63,31 @@ class _ExploreRunMenuState extends State<ExploreRunMenu> {
           .add(r);
     }
     final labels = [
-      l.explore_sectionToday,
-      l.explore_thisWeek,
-      l.explore_earlier,
+      l.legacy.explore_sectionToday,
+      l.legacy.explore_thisWeek,
+      l.legacy.explore_earlier,
     ];
 
     Widget item(ExploreRunSummary r) {
       final current = r.id == data.run?.id;
       final meta = [
-        l.explore_count(r.total),
-        if (r.favorites > 0) l.explore_favoritesCount(r.favorites),
-        if (r.lines > 0) l.explore_linesCount(r.lines),
+        l.legacy.explore_count(r.total),
+        if (r.favorites > 0) l.legacy.explore_favoritesCount(r.favorites),
+        if (r.lines > 0) l.legacy.explore_linesCount(r.lines),
       ].join(' · ');
       final pill = switch (r.state) {
         ExploreRunState.running => ExplorePill(
           r.target > 1
-              ? l.explore_runRunning(r.done, r.target)
-              : l.explore_busy,
+              ? l.legacy.explore_runRunning(r.done, r.target)
+              : l.legacy.explore_busy,
           tone: ExplorePillTone.run,
         ),
         ExploreRunState.paused => ExplorePill(
-          l.explore_runPaused(r.done, r.target),
+          l.legacy.explore_runPaused(r.done, r.target),
           tone: ExplorePillTone.pause,
         ),
         ExploreRunState.failed => ExplorePill(
-          l.explore_runFailed(r.failed),
+          l.legacy.explore_runFailed(r.failed),
           tone: ExplorePillTone.error,
         ),
         ExploreRunState.idle => null,
@@ -209,7 +210,7 @@ class _ExploreRunMenuState extends State<ExploreRunMenu> {
               child: UiSearchField(
                 key: const Key('explore-run-search'),
                 value: _query,
-                hint: l.explore_searchRuns,
+                hint: l.legacy.explore_searchRuns,
                 focusNode: _search,
                 height: 34,
                 onChanged: (v) => setState(() => _query = v),
@@ -262,7 +263,7 @@ class _ExploreRunMenuState extends State<ExploreRunMenu> {
                                 spacing: 3,
                                 children: [
                                   Text(
-                                    l.explore_newRun,
+                                    l.legacy.explore_newRun,
                                     style: UiText.sans(
                                       13,
                                       weight: FontWeight.w600,
@@ -270,7 +271,7 @@ class _ExploreRunMenuState extends State<ExploreRunMenu> {
                                     ),
                                   ),
                                   Text(
-                                    l.explore_newRunHint,
+                                    l.legacy.explore_newRunHint,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: UiText.sans(12, color: c.muted),
@@ -301,7 +302,7 @@ class _ExploreRunMenuState extends State<ExploreRunMenu> {
                       Padding(
                         padding: const EdgeInsets.all(18),
                         child: Text(
-                          l.explore_noRunMatch,
+                          l.legacy.explore_noRunMatch,
                           textAlign: TextAlign.center,
                           style: UiText.sans(12.5, color: c.muted),
                         ),
@@ -321,7 +322,7 @@ class _ExploreRunMenuState extends State<ExploreRunMenu> {
                   UiGlyph(UiGlyphs.infoCircle, size: 13, color: c.faint),
                   Expanded(
                     child: Text(
-                      l.explore_runMenuHint,
+                      l.legacy.explore_runMenuHint,
                       style: UiText.sans(12, color: c.muted),
                     ),
                   ),
@@ -392,7 +393,7 @@ class _RunMore extends StatelessWidget {
         key: Key('explore-run-more-${run.id}'),
         glyph: UiGlyphs.more,
         size: 26,
-        tooltip: l.explore_more,
+        tooltip: l.legacy.explore_more,
         onTap: () => onOpen(true),
       );
     }
@@ -405,7 +406,7 @@ class _RunMore extends StatelessWidget {
           glyph: UiGlyphs.pencil,
           size: 26,
           glyphSize: 14,
-          tooltip: l.explore_rename,
+          tooltip: l.legacy.explore_rename,
           onTap: onRename,
         ),
         UiIconBox(
@@ -414,7 +415,7 @@ class _RunMore extends StatelessWidget {
           size: 26,
           glyphSize: 14,
           color: c.error,
-          tooltip: l.explore_deleteRun,
+          tooltip: l.legacy.explore_deleteRun,
           onTap: onDelete,
         ),
         UiIconBox(
@@ -422,7 +423,7 @@ class _RunMore extends StatelessWidget {
           glyph: UiGlyphs.close,
           size: 24,
           glyphSize: 12,
-          tooltip: l.explore_cancel,
+          tooltip: l.legacy.explore_cancel,
           onTap: () => onOpen(false),
         ),
       ],

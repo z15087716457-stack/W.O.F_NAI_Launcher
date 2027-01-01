@@ -9,6 +9,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_svg_icon.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
+import '../legacy_l10n.dart';
 import 'explore_contract.dart';
 import 'explore_format.dart';
 import 'explore_page.dart';
@@ -73,17 +74,17 @@ class ExploreRandomVariables extends StatelessWidget {
           ExploreModuleHeader(
             children: [
               UiGlyph(UiGlyphs.dice, size: 15, color: tint),
-              Text(l.explore_variables),
+              Text(l.legacy.explore_variables),
               ExploreCount(vars.length),
               const Spacer(),
               Text(
-                l.explore_variablesHint,
+                l.legacy.explore_variablesHint,
                 style: UiText.sans(12, color: c.faint),
               ),
               UiIconBox(
                 glyph: UiGlyphs.infoCircle,
                 size: 28,
-                tooltip: l.explore_variablesInfo,
+                tooltip: l.legacy.explore_variablesInfo,
               ),
             ],
           ),
@@ -98,7 +99,7 @@ class ExploreRandomVariables extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      l.explore_variablesEmpty,
+                      l.legacy.explore_variablesEmpty,
                       style: UiText.sans(12, color: c.muted),
                     ),
                   ),
@@ -108,7 +109,7 @@ class ExploreRandomVariables extends StatelessWidget {
                     onTap: scope.actions.onOpenBlockLibrary,
                     children: [
                       const UiGlyph(UiGlyphs.archive, size: 13),
-                      Text(l.explore_openBlockLibrary),
+                      Text(l.legacy.explore_openBlockLibrary),
                     ],
                   ),
                 ],
@@ -147,12 +148,12 @@ class ExploreRandomVariables extends StatelessWidget {
                       ),
                       if (v.missing)
                         Text(
-                          l.explore_variableMissing,
+                          l.legacy.explore_variableMissing,
                           style: UiText.sans(12, color: c.error),
                         )
                       else if (v.poolSize != null)
                         Text(
-                          l.explore_poolSize(v.poolSize!),
+                          l.legacy.explore_poolSize(v.poolSize!),
                           style: UiText.sans(12, color: c.muted),
                         ),
                       if (!v.missing &&
@@ -190,7 +191,9 @@ class _GeneticToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ui;
     final l = context.l10n;
-    final tip = enabled ? l.explore_disableTarget : l.explore_enableTarget;
+    final tip = enabled
+        ? l.legacy.explore_disableTarget
+        : l.legacy.explore_enableTarget;
     if (enabled) {
       return Tooltip(
         message: tip,
@@ -211,7 +214,7 @@ class _GeneticToggle extends StatelessWidget {
               children: [
                 UiGlyph(UiGlyphs.evo, size: 12, color: c.evo),
                 Text(
-                  l.explore_evolutionTarget,
+                  l.legacy.explore_evolutionTarget,
                   style: UiText.sans(
                     11,
                     weight: FontWeight.w600,
@@ -270,9 +273,9 @@ class ExploreGenerateButton extends StatelessWidget {
     final running = g.phase == ExploreGeneratePhase.running;
     final enabled = g.phase == ExploreGeneratePhase.ready || running;
     final label = switch (g.phase) {
-      ExploreGeneratePhase.ready => l.explore_draw,
-      ExploreGeneratePhase.running => l.explore_stopGenerating,
-      ExploreGeneratePhase.busy => l.explore_busy,
+      ExploreGeneratePhase.ready => l.legacy.explore_draw,
+      ExploreGeneratePhase.running => l.legacy.explore_stopGenerating,
+      ExploreGeneratePhase.busy => l.legacy.explore_busy,
     };
     final fg = running || !enabled ? c.ink : c.onBrand;
     final button = UiPressable(
@@ -341,7 +344,7 @@ class _Cost extends StatelessWidget {
       message: cost == AnlasCalculator.invalidCost
           ? context.l10n.generation_requestCostInvalid
           : insufficient
-          ? context.l10n.explore_insufficient
+          ? context.l10n.legacy.explore_insufficient
           : '',
       child: Container(
         height: 22,

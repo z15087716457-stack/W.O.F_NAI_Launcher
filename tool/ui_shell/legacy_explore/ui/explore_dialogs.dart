@@ -14,6 +14,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_menu.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
+import '../legacy_l10n.dart';
 import 'explore_contract.dart';
 import 'explore_format.dart';
 import 'explore_page.dart';
@@ -80,7 +81,7 @@ class _Header extends StatelessWidget {
             key: const Key('explore-dialog-close'),
             glyph: UiGlyphs.close,
             glyphSize: 16,
-            tooltip: context.l10n.explore_close,
+            tooltip: context.l10n.legacy.explore_close,
             onTap: onClose,
           ),
         ],
@@ -244,7 +245,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
         run.lines.where((e) => e.id == _joinLineId).firstOrNull ??
         run.lines.lastOrNull;
     final join = _modeSel == _EvoMode.join && line != null;
-    final name = _name ?? l.explore_lineDefault(run.lines.length + 1);
+    final name = _name ?? l.legacy.explore_lineDefault(run.lines.length + 1);
     final vars = scope.data.variables;
     final targets = vars.where((v) => v.evolution).toList();
     final toggleableVars = [
@@ -327,7 +328,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                 glyph: UiGlyphs.close,
                 size: 26,
                 glyphSize: 13,
-                tooltip: l.explore_remove,
+                tooltip: l.legacy.explore_remove,
                 onTap: onRemove,
               ),
             ],
@@ -345,12 +346,12 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
             glyph: UiGlyphs.evo,
             color: c.evo,
             title: join
-                ? l.explore_evoJoinTitle(
+                ? l.legacy.explore_evoJoinTitle(
                     parents,
                     line.name,
                     line.current.number,
                   )
-                : l.explore_evoTitle(parents),
+                : l.legacy.explore_evoTitle(parents),
             onClose: widget.onClose,
           ),
           Flexible(
@@ -365,9 +366,21 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 8,
                       children: [
-                        step(1, l.explore_evoStep1, l.explore_evoStep1Body),
-                        step(2, l.explore_evoStep2, l.explore_evoStep2Body),
-                        step(3, l.explore_evoStep3, l.explore_evoStep3Body),
+                        step(
+                          1,
+                          l.legacy.explore_evoStep1,
+                          l.legacy.explore_evoStep1Body,
+                        ),
+                        step(
+                          2,
+                          l.legacy.explore_evoStep2,
+                          l.legacy.explore_evoStep2Body,
+                        ),
+                        step(
+                          3,
+                          l.legacy.explore_evoStep3,
+                          l.legacy.explore_evoStep3Body,
+                        ),
                       ],
                     ),
                   ),
@@ -380,8 +393,8 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                           values: _EvoMode.values,
                           value: _modeSel,
                           labelOf: (m) => m == _EvoMode.create
-                              ? l.explore_evoNewLine
-                              : l.explore_evoJoin(
+                              ? l.legacy.explore_evoNewLine
+                              : l.legacy.explore_evoJoin(
                                   line.name,
                                   line.current.number,
                                 ),
@@ -414,7 +427,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _Label(l.explore_lineName),
+                        _Label(l.legacy.explore_lineName),
                         UiTextInput(
                           key: const Key('explore-evo-name'),
                           value: name,
@@ -428,8 +441,8 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                     children: [
                       _Label(
                         join
-                            ? l.explore_evoAddParents(parents)
-                            : l.explore_evoParents(parents),
+                            ? l.legacy.explore_evoAddParents(parents)
+                            : l.legacy.explore_evoParents(parents),
                       ),
                       for (final x in cands)
                         row(
@@ -488,7 +501,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                                 value: _customDraft,
                                 autofocus: true,
                                 height: 46,
-                                hint: l.explore_customHint,
+                                hint: l.legacy.explore_customHint,
                                 style: UiText.mono(12, color: c.ink),
                                 onChanged: (v) =>
                                     setState(() => _customDraft = v),
@@ -505,7 +518,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                               color: _customDraft.trim().isNotEmpty
                                   ? c.evo
                                   : c.faint,
-                              tooltip: l.explore_done,
+                              tooltip: l.legacy.explore_done,
                               onTap: _customDraft.trim().isNotEmpty
                                   ? () => _commitCustom()
                                   : null,
@@ -514,7 +527,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                               key: const Key('explore-evo-custom-cancel'),
                               glyph: UiGlyphs.close,
                               size: 32,
-                              tooltip: l.explore_cancel,
+                              tooltip: l.legacy.explore_cancel,
                               onTap: () => setState(() {
                                 _adding = false;
                                 _customDraft = '';
@@ -550,7 +563,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                                     color: c.muted,
                                   ),
                                   Text(
-                                    l.explore_addCustom,
+                                    l.legacy.explore_addCustom,
                                     style: UiText.sans(12.5, color: c.muted),
                                   ),
                                 ],
@@ -604,7 +617,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                                   ),
                                   Expanded(
                                     child: Text(
-                                      l.explore_noTarget,
+                                      l.legacy.explore_noTarget,
                                       style: UiText.sans(12, color: c.warn),
                                     ),
                                   ),
@@ -632,7 +645,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                                             color: c.evo,
                                           ),
                                           Text(
-                                            l.explore_enableTargetQuick(
+                                            l.legacy.explore_enableTargetQuick(
                                               v.title,
                                             ),
                                           ),
@@ -653,7 +666,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                                 color: targets.first.color,
                               ),
                               Text(
-                                l.explore_targetBefore,
+                                l.legacy.explore_targetBefore,
                                 style: UiText.sans(12, color: c.muted),
                               ),
                               for (final target in targets)
@@ -664,7 +677,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                                   badge: UiBlockBadge.evolution,
                                 ),
                               Text(
-                                l.explore_targetAfter,
+                                l.legacy.explore_targetAfter,
                                 style: UiText.sans(12, color: c.muted),
                               ),
                             ],
@@ -684,7 +697,11 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                     ? () => _confirm(join ? line.id : null, name, null)
                     : null,
                 children: [
-                  Text(join ? l.explore_joinOnly : l.explore_createOnly),
+                  Text(
+                    join
+                        ? l.legacy.explore_joinOnly
+                        : l.legacy.explore_createOnly,
+                  ),
                 ],
               ),
               UiBtn(
@@ -701,7 +718,7 @@ class _ExploreEvolutionDialogState extends State<ExploreEvolutionDialog> {
                     filled: true,
                     color: c.onEvo,
                   ),
-                  Text(l.explore_createGenerate(1)),
+                  Text(l.legacy.explore_createGenerate(1)),
                 ],
               ),
             ],
@@ -779,7 +796,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
         _name ??
         (single
             ? '${run.name} #${cands.first.number}'
-            : l.explore_blockNameMany(run.name, cands.length));
+            : l.legacy.explore_blockNameMany(run.name, cands.length));
     final folders = scope.data.blockFolders;
     if (!_folderSet) _folder = folders.firstOrNull?.id;
     final folder =
@@ -800,7 +817,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
           for (final f in folders)
             UiMenuItem(
               key: Key('explore-block-folder-${f.id}'),
-              label: f.name.isEmpty ? l.explore_blockRoot : f.name,
+              label: f.name.isEmpty ? l.legacy.explore_blockRoot : f.name,
               glyph: f.id == null ? UiGlyphs.archive : UiGlyphs.folder,
               indent: f.depth * 14.0,
               checked: f.id == folder?.id,
@@ -820,13 +837,13 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
           children: [
             _Header(
               glyph: UiGlyphs.archive,
-              title: l.explore_saveBlockTitle,
+              title: l.legacy.explore_saveBlockTitle,
               onClose: widget.onClose,
               trailing: [
                 Flexible(
                   child: UiBlockPill(
                     label: name.trim().isEmpty
-                        ? l.explore_untitled
+                        ? l.legacy.explore_untitled
                         : name.trim(),
                     color: _color,
                     icon: 'palette',
@@ -859,8 +876,10 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                         Expanded(
                           child: Text(
                             single
-                                ? l.explore_blockFromOne(cands.first.number)
-                                : l.explore_blockFromMany(cands.length),
+                                ? l.legacy.explore_blockFromOne(
+                                    cands.first.number,
+                                  )
+                                : l.legacy.explore_blockFromMany(cands.length),
                             style: UiText.sans(12, color: c.muted),
                           ),
                         ),
@@ -870,7 +889,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                       spacing: 10,
                       children: [
                         Text(
-                          l.explore_blockContent,
+                          l.legacy.explore_blockContent,
                           style: UiText.sans(
                             12,
                             weight: FontWeight.w600,
@@ -881,11 +900,11 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                           values: _BlockMode.values,
                           value: full ? _BlockMode.full : _BlockMode.artists,
                           labelOf: (m) => m == _BlockMode.artists
-                              ? l.explore_blockArtists
-                              : l.explore_blockFull,
+                              ? l.legacy.explore_blockArtists
+                              : l.legacy.explore_blockFull,
                           enabledOf: (m) => m == _BlockMode.artists || single,
                           tooltipOf: (m) => m == _BlockMode.full && !single
-                              ? l.explore_blockFullSingle
+                              ? l.legacy.explore_blockFullSingle
                               : null,
                           onChanged: (m) => setState(() => _mode = m),
                         ),
@@ -913,9 +932,12 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _Label(
-                            l.explore_blockRemoveHint,
+                            l.legacy.explore_blockRemoveHint,
                             trailing: Text(
-                              l.explore_blockKept(kept.length, atoms.length),
+                              l.legacy.explore_blockKept(
+                                kept.length,
+                                atoms.length,
+                              ),
                               style: UiText.sans(11.5, color: c.faint),
                             ),
                           ),
@@ -967,7 +989,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _Label(l.explore_blockName),
+                        _Label(l.legacy.explore_blockName),
                         UiTextInput(
                           key: const Key('explore-block-name'),
                           value: name,
@@ -982,7 +1004,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _Label(l.explore_blockColor),
+                            _Label(l.legacy.explore_blockColor),
                             SizedBox(
                               height: 34,
                               child: Center(
@@ -1000,7 +1022,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _Label(l.explore_blockFolder),
+                              _Label(l.legacy.explore_blockFolder),
                               Builder(
                                 builder: (bctx) => UiPressable(
                                   key: const Key('explore-block-folder'),
@@ -1043,7 +1065,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                                           child: Text(
                                             folder == null ||
                                                     folder.name.isEmpty
-                                                ? l.explore_blockRoot
+                                                ? l.legacy.explore_blockRoot
                                                 : folder.name,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
@@ -1077,7 +1099,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                 UiGlyph(UiGlyphs.infoCircle, size: 13, color: c.faint),
                 Expanded(
                   child: Text(
-                    l.explore_blockFooter,
+                    l.legacy.explore_blockFooter,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: UiText.sans(12, color: c.muted),
@@ -1087,7 +1109,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                   key: const Key('explore-block-cancel'),
                   size: UiBtnSize.large,
                   onTap: widget.onClose,
-                  children: [Text(l.explore_cancel)],
+                  children: [Text(l.legacy.explore_cancel)],
                 ),
                 UiBtn(
                   key: const Key('explore-block-save'),
@@ -1106,7 +1128,7 @@ class _ExploreBlockDialogState extends State<ExploreBlockDialog> {
                           ),
                         )
                       : null,
-                  children: [Text(l.explore_saveBlock)],
+                  children: [Text(l.legacy.explore_saveBlock)],
                 ),
               ],
             ),
@@ -1136,11 +1158,11 @@ class ExploreConfirmDialog extends StatelessWidget {
   }) => ExploreConfirmDialog._(
     title: (l, s) {
       final r = s.data.runs.where((e) => e.id == runId).firstOrNull;
-      return l.explore_deleteRunTitle(r?.name ?? s.data.run?.name ?? '');
+      return l.legacy.explore_deleteRunTitle(r?.name ?? s.data.run?.name ?? '');
     },
     body: (l, s) {
       final r = s.data.runs.where((e) => e.id == runId).firstOrNull;
-      return l.explore_deleteRunBody(r?.total ?? 0);
+      return l.legacy.explore_deleteRunBody(r?.total ?? 0);
     },
     onCancel: onCancel,
     onConfirm: onConfirm,
@@ -1154,13 +1176,13 @@ class ExploreConfirmDialog extends StatelessWidget {
   }) => ExploreConfirmDialog._(
     title: (l, s) {
       final line = s.data.run?.lines.where((e) => e.id == lineId).firstOrNull;
-      return l.explore_deleteLineTitle(line?.name ?? '');
+      return l.legacy.explore_deleteLineTitle(line?.name ?? '');
     },
     body: (l, s) {
       final line = s.data.run?.lines.where((e) => e.id == lineId).firstOrNull;
       final kids =
           line?.generations.fold(0, (n, g) => n + g.childKeys.length) ?? 0;
-      return l.explore_deleteLineBody(kids);
+      return l.legacy.explore_deleteLineBody(kids);
     },
     onCancel: onCancel,
     onConfirm: onConfirm,
@@ -1230,14 +1252,14 @@ class ExploreConfirmDialog extends StatelessWidget {
               UiBtn(
                 key: const Key('explore-confirm-cancel'),
                 onTap: onCancel,
-                children: [Text(l.explore_cancel)],
+                children: [Text(l.legacy.explore_cancel)],
               ),
               UiBtn(
                 key: const Key('explore-confirm-delete'),
                 tone: UiBtnTone.primary,
                 color: c.error,
                 onTap: onConfirm,
-                children: [Text(l.explore_delete)],
+                children: [Text(l.legacy.explore_delete)],
               ),
             ],
           ),

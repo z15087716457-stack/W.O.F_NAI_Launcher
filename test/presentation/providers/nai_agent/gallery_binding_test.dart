@@ -415,21 +415,30 @@ void main() {
   });
 
   test(
-    'missing files consume their page slot without repeating the cursor',
+    'missing files are replaced on the same page without repeating images',
     () async {
+      final before = (await binding.query({
+        'scope': 'library',
+        'limit': 1,
+      }, token()))['details'];
+      expect(before['total'], 3);
+      expect(before['images'].single['image_id'], 'gallery:${ids[2]}');
       await files[2].delete();
       final result = (await binding.query({
         'scope': 'library',
         'limit': 1,
       }, token()))['details'];
-      expect(result['images'], isEmpty);
+      expect(result['total'], 2);
+      expect(result['images'].single['image_id'], 'gallery:${ids[1]}');
       expect(result['next_offset'], 1);
       final next = (await binding.query({
         'scope': 'library',
         'limit': 1,
-        'offset': 1,
+        'offset': result['next_offset'],
       }, token()))['details'];
-      expect(next['images'].single['image_id'], 'gallery:${ids[1]}');
+      expect(next['total'], 2);
+      expect(next['images'].single['image_id'], 'gallery:${ids[0]}');
+      expect(next['next_offset'], isNull);
     },
   );
 

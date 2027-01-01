@@ -178,6 +178,12 @@ class _PositionBoardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final dots = Paint()..color = line.withValues(alpha: .55);
+    for (double x = 7; x < size.width - 4; x += 9) {
+      for (double y = 7; y < size.height - 4; y += 9) {
+        canvas.drawCircle(Offset(x, y), .68, dots);
+      }
+    }
     final guide = Paint()
       ..color = line.withValues(alpha: .7)
       ..strokeWidth = 1;

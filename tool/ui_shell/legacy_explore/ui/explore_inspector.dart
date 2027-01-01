@@ -8,6 +8,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
+import '../legacy_l10n.dart';
 import 'explore_contract.dart';
 import 'explore_format.dart';
 import 'explore_page.dart';
@@ -38,20 +39,22 @@ class ExploreInspector extends StatelessWidget {
     final Widget title;
     final Widget body;
     if (multi) {
-      title = Text(l.explore_selectedN(ctrl.selected.length));
+      title = Text(l.legacy.explore_selectedN(ctrl.selected.length));
       body = _Multi(keys: [...ctrl.selected]);
     } else if (x == null) {
-      title = Text(l.explore_inspector);
+      title = Text(l.legacy.explore_inspector);
       body = const _Empty();
     } else {
       title = Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          Text(x.op != null ? l.explore_childN(x.number) : '#${x.number}'),
+          Text(
+            x.op != null ? l.legacy.explore_childN(x.number) : '#${x.number}',
+          ),
           if (x.op != null)
             ExplorePill(
-              l.explore_genOp(
+              l.legacy.explore_genOp(
                 x.generation ?? 1,
                 ExploreFormat.opLabel(l, x.op!),
               ),
@@ -118,7 +121,7 @@ class ExploreInspector extends StatelessWidget {
                         key: const Key('explore-drawer-close'),
                         glyph: UiGlyphs.close,
                         size: 28,
-                        tooltip: l.explore_hideInspector,
+                        tooltip: l.legacy.explore_hideInspector,
                         onTap: ctrl.closeDrawer,
                       ),
                   ],
@@ -148,7 +151,7 @@ class _Empty extends StatelessWidget {
           children: [
             Icon(StudioIcons.galleryImage, size: 30, color: c.faint),
             Text(
-              context.l10n.explore_inspectorEmpty,
+              context.l10n.legacy.explore_inspectorEmpty,
               textAlign: TextAlign.center,
               style: UiText.sans(12.5, color: c.muted),
             ),
@@ -232,7 +235,7 @@ class _Image extends StatelessWidget {
               right: 8,
               child: btn(
                 UiGlyphs.expand,
-                l.explore_openLarge,
+                l.legacy.explore_openLarge,
                 () => ctrl.openDetail(x.key),
                 'explore-inspector-open',
               ),
@@ -246,14 +249,14 @@ class _Image extends StatelessWidget {
                   children: [
                     btn(
                       UiGlyphs.chevronLeft,
-                      l.explore_previous,
+                      l.legacy.explore_previous,
                       i > 0 ? () => ctrl.focus(list[i - 1]) : null,
                       'explore-inspector-prev',
                     ),
                     const Spacer(),
                     btn(
                       UiGlyphs.chevronRight,
-                      l.explore_next,
+                      l.legacy.explore_next,
                       i >= 0 && i < list.length - 1
                           ? () => ctrl.focus(list[i + 1])
                           : null,
@@ -299,7 +302,7 @@ class _SingleState extends State<_Single> {
       ];
       final color = ExploreFormat.opColor(x.op!);
       origin = [
-        ExploreSect(l.explore_origin),
+        ExploreSect(l.legacy.explore_origin),
         ExploreBox(
           gap: 8,
           children: [
@@ -361,7 +364,7 @@ class _SingleState extends State<_Single> {
                 spacing: 5,
                 children: [
                   Text(
-                    l.explore_removedAtoms,
+                    l.legacy.explore_removedAtoms,
                     style: UiText.sans(11, color: c.faint),
                   ),
                 ],
@@ -382,10 +385,10 @@ class _SingleState extends State<_Single> {
     } else {
       origin = [
         ExploreSect(
-          l.explore_drawn,
+          l.legacy.explore_drawn,
           trailing: ExploreLink(
             key: const Key('explore-copy-artists'),
-            label: l.explore_copyArtists,
+            label: l.legacy.explore_copyArtists,
             glyph: UiGlyphs.copy,
             onTap: () => a.onCopyArtists([x.key]),
           ),
@@ -409,7 +412,9 @@ class _SingleState extends State<_Single> {
         glyph: UiGlyphs.heartLib,
         filled: x.favorite,
         on: x.favorite,
-        label: x.favorite ? l.explore_favorited : l.explore_favorite,
+        label: x.favorite
+            ? l.legacy.explore_favorited
+            : l.legacy.explore_favorite,
         keyLabel: 'F',
         onTap: () => a.onSetFavorite([x.key], !x.favorite),
       ),
@@ -419,53 +424,55 @@ class _SingleState extends State<_Single> {
           glyph: UiGlyphs.check,
           color: c.evo,
           on: pickedNext,
-          label: pickedNext ? l.explore_pickedNextGen : l.explore_pickNextGen,
-          keyLabel: l.explore_keySpace,
+          label: pickedNext
+              ? l.legacy.explore_pickedNextGen
+              : l.legacy.explore_pickNextGen,
+          keyLabel: l.legacy.explore_keySpace,
           onTap: () => ctrl.toggleSelect(x.key),
         ),
       ExploreActTile(
         key: const Key('explore-act-evolution'),
         glyph: UiGlyphs.evo,
         color: c.evo,
-        label: l.explore_addToEvolution,
+        label: l.legacy.explore_addToEvolution,
         keyLabel: 'E',
         onTap: () => ctrl.startEvolution([x.key]),
       ),
       ExploreActTile(
         key: const Key('explore-act-block'),
         glyph: UiGlyphs.archive,
-        label: l.explore_saveBlock,
+        label: l.legacy.explore_saveBlock,
         onTap: () => ctrl.saveBlock([x.key]),
       ),
       ExploreActTile(
         key: const Key('explore-act-apply'),
         glyph: UiGlyphs.enter,
-        label: l.explore_applyToEditor,
+        label: l.legacy.explore_applyToEditor,
         onTap: () => a.onApplyToEditor(x.key),
       ),
       if (child)
         ExploreActTile(
           key: const Key('explore-act-open'),
           glyph: UiGlyphs.expand,
-          label: l.explore_openLarge,
+          label: l.legacy.explore_openLarge,
           onTap: () => ctrl.openDetail(x.key),
         ),
     ];
 
     final kv = <(String, String)>[
-      if (x.model != null) (l.explore_model, x.model!),
-      if (x.seed != null) (l.explore_seed, '${x.seed}'),
+      if (x.model != null) (l.legacy.explore_model, x.model!),
+      if (x.seed != null) (l.legacy.explore_seed, '${x.seed}'),
       if (x.elapsed != null)
-        (l.explore_elapsed, ExploreFormat.seconds(x.elapsed!)),
+        (l.legacy.explore_elapsed, ExploreFormat.seconds(x.elapsed!)),
       (
-        l.explore_params,
+        l.legacy.explore_params,
         [
           '${x.width}×${x.height}',
-          if (x.steps != null) l.explore_steps(x.steps!),
+          if (x.steps != null) l.legacy.explore_steps(x.steps!),
           if (x.scale != null) 'CFG ${ExploreFormat.scale(x.scale!)}',
         ].join(' · '),
       ),
-      if (x.sampler != null) (l.explore_sampler, x.sampler!),
+      if (x.sampler != null) (l.legacy.explore_sampler, x.sampler!),
     ];
 
     return Column(
@@ -486,8 +493,9 @@ class _SingleState extends State<_Single> {
                 const SizedBox(height: 14),
                 UiDisclosure(
                   key: const Key('explore-inspector-details'),
-                  label: '${l.explore_groups} · ${l.explore_params}',
-                  summary: l.explore_groupsHint,
+                  label:
+                      '${l.legacy.explore_groups} · ${l.legacy.explore_params}',
+                  summary: l.legacy.explore_groupsHint,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -500,9 +508,9 @@ class _SingleState extends State<_Single> {
                 if (_prompt) ...[
                   const SizedBox(height: 14),
                   ExploreSect(
-                    l.explore_fullPrompt,
+                    l.legacy.explore_fullPrompt,
                     trailing: ExploreCopyLink(
-                      label: l.explore_copy,
+                      label: l.legacy.explore_copy,
                       text: x.prompt,
                     ),
                   ),
@@ -519,7 +527,7 @@ class _SingleState extends State<_Single> {
                   ),
                   if (x.negative.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    ExploreSect(l.explore_negative),
+                    ExploreSect(l.legacy.explore_negative),
                     const SizedBox(height: 6),
                     Text(
                       x.negative,
@@ -540,7 +548,7 @@ class _SingleState extends State<_Single> {
                 tone: UiBtnTone.ghost,
                 onTap: () => setState(() => _prompt = !_prompt),
                 children: [
-                  Text(l.explore_fullPrompt),
+                  Text(l.legacy.explore_fullPrompt),
                   UiGlyph(
                     _prompt ? UiGlyphs.chevronUp : UiGlyphs.chevronDown,
                     size: 13,
@@ -555,7 +563,7 @@ class _SingleState extends State<_Single> {
                 onTap: () => ctrl.delete([x.key]),
                 children: [
                   UiGlyph(UiGlyphs.trash, size: 14, color: c.error),
-                  Text(l.explore_delete),
+                  Text(l.legacy.explore_delete),
                 ],
               ),
             ],
@@ -685,14 +693,14 @@ class _State extends StatelessWidget {
       ExploreCandidateState.failed => (
         UiGlyphs.alert,
         c.error,
-        l.explore_failed,
+        l.legacy.explore_failed,
       ),
       ExploreCandidateState.running => (
         UiGlyphs.dice,
         c.accent,
-        l.explore_generatingN(x.number),
+        l.legacy.explore_generatingN(x.number),
       ),
-      _ => (UiGlyphs.dice, c.faint, l.explore_queued(x.number)),
+      _ => (UiGlyphs.dice, c.faint, l.legacy.explore_queued(x.number)),
     };
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -732,9 +740,9 @@ class _State extends StatelessWidget {
           if (failed) ...[
             ExploreBox(
               children: [
-                ExploreSect(l.explore_failReason, color: c.error),
+                ExploreSect(l.legacy.explore_failReason, color: c.error),
                 Text(
-                  x.error ?? l.explore_failed,
+                  x.error ?? l.legacy.explore_failed,
                   style: UiText.sans(12.5, color: c.ink),
                 ),
               ],
@@ -745,7 +753,7 @@ class _State extends StatelessWidget {
               onTap: ExploreScope.of(context).actions.onRetryFailed,
               children: [
                 const UiGlyph(UiGlyphs.retry, size: 14),
-                Text(l.explore_retryFailed),
+                Text(l.legacy.explore_retryFailed),
               ],
             ),
             UiBtn(
@@ -756,12 +764,12 @@ class _State extends StatelessWidget {
               onTap: () => ExploreScope.of(context).controller.delete([x.key]),
               children: [
                 UiGlyph(UiGlyphs.trash, size: 14, color: c.error),
-                Text(l.explore_delete),
+                Text(l.legacy.explore_delete),
               ],
             ),
           ] else
             Text(
-              l.explore_waitHint,
+              l.legacy.explore_waitHint,
               textAlign: TextAlign.center,
               style: UiText.sans(12, color: c.muted),
             ),
@@ -826,9 +834,9 @@ class _Multi extends StatelessWidget {
         children: [
           ExploreActGrid(children: cells),
           ExploreSect(
-            l.explore_mergedArtists(atoms.length),
+            l.legacy.explore_mergedArtists(atoms.length),
             trailing: ExploreLink(
-              label: l.explore_copyArtists,
+              label: l.legacy.explore_copyArtists,
               glyph: UiGlyphs.copy,
               onTap: () => scope.actions.onCopyArtists(keys),
             ),
@@ -842,9 +850,12 @@ class _Multi extends StatelessWidget {
               ),
             ],
           ),
-          Text(l.explore_multiHint, style: UiText.sans(11, color: c.faint)),
+          Text(
+            l.legacy.explore_multiHint,
+            style: UiText.sans(11, color: c.faint),
+          ),
           const SizedBox(height: 4),
-          ExploreSect(l.explore_groups),
+          ExploreSect(l.legacy.explore_groups),
           _GroupChips(
             keys: keys,
             current: cands.every((x) => x.groupId == cands.first.groupId)

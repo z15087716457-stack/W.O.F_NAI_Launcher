@@ -25,7 +25,6 @@
   "rpwSimIssue": "要確認",
   "rpwSimWarn": "警告",
   "rpwSimTip": "提案",
-  "rpwSimLock": "停止中または生成中の変更は無効です",
   "rpwSim": "ルールシミュレーター",
   "rpwQuick": "物語の始め方",
   "rpwQuickIntro": "まず遊べる一文を書き、必要に応じて人物、世界、GM 指示を加えます。目標、時間、数値、結末は任意です。",
@@ -55,9 +54,7 @@
   "rpwSecret": "秘密",
   "rpwBadge": "称号",
   "rpwEmbedded": "埋め込み素材",
-  "rpwDependencies": "コンポーネント参照",
   "rpwMissing": "参照先不明または破損",
-  "rpwReview": "要確認",
   "rpwUnused": "台本に直接参照なし",
   "rpwDuplicate": "重複参照",
   "rpwLocal": "ローカルプレビュー。進行状況は変わりません。",
@@ -77,14 +74,9 @@
   "rpwMax": "上限",
   "rpwHotspot": "舞台に表示",
   "rpwCheck": "ローカル検証でエラーなし",
-  "rpwCueAnchor": "対象の文字が見つかりません",
-  "rpwPlay": "物語に入る",
-  "rpwRestoreSection": "一部を復元",
   "rpwNoPreview": "作品設定のみを使用し、モデルを呼び出しません。",
   "rpwCount": "必要な結末の数",
-  "rpwCondition": "発動条件",
   "rpwMark": "再開時にあらすじを表示",
-  "rpwClaim": "解放",
   "rpwStage": "舞台の画像",
   "rpwPreviewTest": "部品をテスト",
   "rpwTestStep": "要素をクリック（CSS セレクター）",
@@ -101,7 +93,6 @@
   "rpwRoles": "役を選ぶ",
   "rpwCarry": "引き継ぐセーブを選択",
   "rpwInherit": "作品の設定を使う",
-  "rpwStory": "物語の方向",
   "rpwGoal": "目標",
   "rpwEnding": "エンディング",
   "rpwCustom": "GM による独自の結末を許可",
@@ -115,7 +106,6 @@
   "rpwAction": "ローカル操作",
   "rpwConditions": "必要条件",
   "rpwState": "ゲーム状態",
-  "rpwData": "共有データ",
   "rpwBindings": "コンポーネントの関連付け",
   "rpwValue": "初期値",
   "rpwType": "種類",
@@ -151,7 +141,6 @@
   "rpwScenario": "テスト条件",
   "rpwPlayer": "プレイヤー視点",
   "rpwNpc": "キャラクター視点",
-  "rpwScene": "現在の場面",
   "rpwInput": "プレイヤー入力のテスト",
   "rpwSource": "出典",
   "rpwCriteria": "条件達成時に自動実行",
@@ -181,9 +170,6 @@
   "stageRpTurn": "振り向く",
   "stageRpAlert": "警戒",
   "stageRpMotion": "身振り",
-  "stageRpAdopt": "下書きに採用",
-  "stageRpAssist": "パネル作成を依頼",
-  "stageRpReview": "選んだカードだけを下書きに追加します。リハーサルの進行は引き継ぎません。",
   "stageRpPreviewFull": "オープニングを全画面で確認",
   "stageRpNew": "RP を作成",
   "stageRpName": "無題の物語",
@@ -263,8 +249,32 @@
   "styleLabArtistBlocks": "絵師ブロック",
   "styleLabWordBlocks": "その他のタグ",
   "styleLabArtistCount": "{count} 人",
+  "@styleLabArtistCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabWordCount": "{count} 語",
+  "@styleLabWordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabStats": "{blocks} ブロック · {likes} 件の好み",
+  "@styleLabStats": {
+    "placeholders": {
+      "blocks": {
+        "type": "int"
+      },
+      "likes": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabPending": "未追加",
   "styleLabOptional": "任意",
   "styleLabDropArtist": "絵師を追加・ドロップ",
@@ -277,8 +287,6 @@
   "styleLabMore": "多め",
   "styleLabOften": "頻繁に",
   "styleLabFirstBlock": "好きな絵師を追加してみましょう",
-  "styleLabReady": "最初の1枚から",
-  "styleLabLikeHint": "好きな画風に出会ったらハートを押しましょう。",
   "styleLabDraw": "1枚生成",
   "styleLabNext": "次の1枚を生成",
   "styleLabLike": "好き",
@@ -295,14 +303,26 @@
   "styleLabNoHistory": "履歴なし",
   "styleLabNoLikes": "お気に入りなし",
   "styleLabZoom": "拡大",
-  "styleLabZen": "集中表示",
   "styleLabHelp": "ヘルプ",
   "styleLabFold": "設定を開閉",
-  "styleLabShortcuts": "Enter 生成　L 好き　S 画像を保存　スペース長押しで比較　R 構成　Z 拡大　Esc 戻る",
   "styleLabFreqTitle": "{name}・出現頻度",
+  "@styleLabFreqTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "styleLabFreqHint": "選ばれる確率だけを変え、いいねは保持します。",
   "styleLabFreqLabel": "出現頻度",
   "styleLabOverlapHint": "他のブロックと {count} 件重複しています。高い頻度が優先されます。",
+  "@styleLabOverlapHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabRemoveHint": "このブロック固有の項目は選ばれなくなります。これまでのレシピは残ります。",
   "styleLabRemoveFromLib": "このライブラリから外す",
   "styleLabDone": "完了",
@@ -316,9 +336,23 @@
   "styleLabCoverCustomHint": "カスタム背景はこのライブラリのみに適用されます。",
   "styleLabCoverNoneHint": "ライブラリ名のみ表示します。",
   "styleLabCoverFirstNamed": "最初のブロック「{name}」のプレビューを使用します。",
+  "@styleLabCoverFirstNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "styleLabThisFrame": "今回",
   "styleLabRemembered": "記憶済み",
   "styleLabFrameNum": "{index}枚目",
+  "@styleLabFrameNum": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabRailPrevHint": "前の画像がここに残ります",
   "styleLabRailLikeHint": "いいねするとここに残ります",
   "styleLabRefPreciseHint": "キャラクター・画風・衣装を参照します。",
@@ -346,6 +380,13 @@
   "styleLabManual": "手動配置",
   "styleLabRoleName": "キャラクター名",
   "styleLabEnabled": "{count} 人有効",
+  "@styleLabEnabled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "styleLabNegative": "避けたい要素…",
   "styleLabHuman": "人物重視",
   "styleLabFurry": "ケモノ重視",
@@ -384,7 +425,6 @@
   "gwFieldKey": "項目名",
   "gwFieldValue": "内容",
   "gwFileImport": "ファイルを読み込む",
-  "gwSplitTip": "ドラッグで高さを調整、ダブルクリックでリセット",
   "gwConflictName": "無効または重複した名前",
   "gwRules": "ゲームルール",
   "gwStats": "パラメータ",
@@ -463,10 +503,8 @@
   "gwCheck": "ゲームチェック",
   "gwUnreachable": "未接続",
   "gwIncomplete": "未完成",
-  "gwManagePages": "ページを整理",
   "gwPageName": "ページ名",
   "gwHidePage": "サイドバーから非表示",
-  "gwShowPage": "サイドバーに表示",
   "gwBlank": "空のプロジェクト",
   "gwNewConcept": "どんな世界を作りますか？",
   "gwNewPrompt": "ゲームの説明を入力、または小説や世界設定、キャラクター画像を追加…",
@@ -940,21 +978,16 @@
   "gwSoundBase": "共通音源",
   "gwSoundCustom": "ローカルの音源",
   "gwSoundScope": "共通音源はすべての冒険で使えます。ローカルの音源は物語ごとに設定できます。",
-  "gwSoundUsed": "シーンに追加",
   "gwSoundUse": "使用",
   "gwSoundOff": "消音",
   "gwSoundOn": "消音を解除",
   "gwSoundPreview": "試聴",
   "gwSoundStop": "試聴を停止",
   "gwSoundEmpty": "音声はまだありません",
-  "gwSoundLess": "折りたたむ",
-  "gwSoundAll": "すべて表示",
   "gwSoundAdd": "ゲームとシーンを選択",
   "gwSoundNoGame": "先に工房でシーンを作成してください。",
   "gwSoundFailed": "音声を追加できませんでした。元のファイルを確認してください。",
   "gwSoundAttached": "シーンに追加しました",
-  "gwSoundReady": "入場時に一度だけ再生",
-  "gwSoundReplace": "現在の音声を置き換える",
   "gwSoundTitle": "音源名",
   "gwSoundKind": "再生方法",
   "gwSoundNote": "メモ（任意）",
@@ -1050,8 +1083,6 @@
   "rpSaveCopy": "プリセットとして保存",
   "rpEditOpeningHint": "変更は新しく開始したゲームにのみ適用されます。",
   "rpAddGreeting": "挨拶を追加",
-  "rpDefaultGreeting": "最初の挨拶",
-  "rpAlternateGreeting": "別の挨拶",
   "rpUpdatePreset": "プリセットを更新",
   "rpUseCurrent": "今回の設定を保存します。",
   "rpStCard": "酒場カードを読み込む",
@@ -1416,8 +1447,6 @@
   "gwNext": "移動先",
   "gwChoice": "選択肢を追加",
   "gwAction": "プレイヤーの選択",
-  "gwNotes": "制作メモ",
-  "gwPrivate": "制作者のみ閲覧可",
   "gwPreview": "テストプレイ",
   "gwPublishNew": "ライブラリに追加",
   "gwPublish": "ライブラリを更新",
@@ -3342,12 +3371,6 @@
       "count": {}
     }
   },
-  "toast_extractMetadataFailed": "メタデータの抽出に失敗しました: {error}",
-  "@toast_extractMetadataFailed": {
-    "placeholders": {
-      "error": {}
-    }
-  },
   "toast_processImageFailed": "画像の処理に失敗しました: {error}",
   "@toast_processImageFailed": {
     "placeholders": {
@@ -3789,7 +3812,6 @@
   "styleExplore_operationFailed": "操作に失敗しました",
   "styleExplore_discardChangesTitle": "未保存の変更を破棄しますか？",
   "styleExplore_discardChangesMessage": "ワークスペースに未保存の変更があります。続行すると破棄されます。",
-  "styleExplore_discardChangesConfirm": "続行して破棄",
   "styleExplore_manualRunName": "手動キャプチャ {time}",
   "@styleExplore_manualRunName": {
     "placeholders": {
@@ -3798,16 +3820,6 @@
       }
     }
   },
-  "styleExplore_runBusy": "生成中です。しばらくしてからお試しください",
-  "styleExplore_adoptBlockSaved": "ブロック「{name}」として保存しました",
-  "@styleExplore_adoptBlockSaved": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "styleExplore_adoptBlockEmpty": "保存できる絵師の組み合わせや正のプロンプトがありません",
   "promptBlockLibrary_saveToLibrary": "ブロックライブラリに保存",
   "subscriptionExpiresOn": "期限 {date}",
   "@subscriptionExpiresOn": {
@@ -6195,10 +6207,6 @@
       }
     }
   },
-  "styleExplore_appliedToEditor": "編集欄に適用しました",
-  "@styleExplore_appliedToEditor": {
-    "description": "Candidate prompt applied to editor."
-  },
   "styleExplore_onboardingDraw": "候補を {count} 枚生成",
   "@styleExplore_onboardingDraw": {
     "placeholders": {
@@ -8310,497 +8318,11 @@
     }
   },
   "imageViewer_yesterday": "昨日",
-  "explore_back": "画風探索",
-  "explore_close": "閉じる",
-  "explore_cancel": "キャンセル",
-  "explore_done": "完了",
-  "explore_more": "その他",
-  "explore_rename": "名前を変更",
-  "explore_remove": "外す",
-  "explore_copy": "コピー",
-  "explore_undo": "元に戻す",
-  "explore_expand": "展開",
-  "explore_expandAll": "すべて表示",
-  "explore_collapse": "折りたたむ",
-  "explore_previous": "前へ",
-  "explore_next": "次へ",
-  "explore_today": "今日 {time}",
-  "@explore_today": {
-    "placeholders": {
-      "time": {}
-    }
-  },
-  "explore_yesterday": "昨日 {time}",
-  "@explore_yesterday": {
-    "placeholders": {
-      "time": {}
-    }
-  },
-  "explore_monthDay": "{month}月{day}日 {time}",
-  "@explore_monthDay": {
-    "placeholders": {
-      "month": {},
-      "day": {},
-      "time": {}
-    }
-  },
-  "explore_fullDate": "{year}年{month}月{day}日",
-  "@explore_fullDate": {
-    "placeholders": {
-      "year": {},
-      "month": {},
-      "day": {}
-    }
-  },
-  "explore_sectionToday": "今日",
-  "explore_thisWeek": "今週",
-  "explore_earlier": "それ以前",
-  "explore_variables": "ランダム変数",
-  "explore_variablesHint": "1 枚ごとに抽選",
-  "explore_variablesInfo": "有効な順番・ランダムブロックを、それぞれの抽選ルールで使います。「遺伝対象」の抽選結果を結合し、親のプロンプトとして遺伝に使います。",
-  "explore_variablesEmpty": "プロンプトにランダムブロックがありません。ブロックライブラリから（絵師プールなど）を挿入すると、毎回抽選されます。",
-  "explore_openBlockLibrary": "ブロックライブラリを開く",
-  "explore_variableMissing": "ブロック削除済み",
-  "explore_poolSize": "プール {count} 件",
-  "@explore_poolSize": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_evolutionTarget": "遺伝対象",
-  "explore_draw": "候補を 1 枚引く",
-  "explore_stopGenerating": "生成を停止",
-  "explore_busy": "生成中",
-  "explore_insufficient": "Anlas が足りません",
-  "explore_count": "{count} 枚",
-  "@explore_count": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_favoritesCount": "お気に入り {count}",
-  "@explore_favoritesCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_linesCount": "進化ライン {count}",
-  "@explore_linesCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_progressChildren": "{line} 第 {gen} 世代 · {done} / {total}",
-  "@explore_progressChildren": {
-    "placeholders": {
-      "line": {},
-      "gen": {},
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_paused": "一時停止 · {where}",
-  "@explore_paused": {
-    "placeholders": {
-      "where": {}
-    }
-  },
   "explore_pause": "一時停止",
   "explore_resume": "再開",
   "explore_stop": "停止",
-  "explore_sizeSmall": "小さいカード",
-  "explore_sizeLarge": "大きいカード",
-  "explore_inspector": "インスペクター",
-  "explore_hideInspector": "閉じる",
-  "explore_tabCandidates": "候補",
-  "explore_tabEvolution": "進化",
-  "explore_filterAll": "すべて",
-  "explore_filterFavorites": "お気に入り",
-  "explore_filterUngrouped": "未分類",
-  "explore_addGroup": "グループ",
   "explore_groupName": "グループ名",
-  "explore_deleteGroup": "グループを削除（メンバーは未分類へ）",
-  "explore_newLine": "新しい進化ライン",
-  "explore_deleteLine": "進化ラインを削除",
-  "explore_evoHelp": "使い方",
-  "explore_evoHelpBody": "1. お気に入りの候補を選んで進化ラインを開始すると、第 1 世代の親になります。\n2. 「発散 / バランス / 収束」で探索と絞り込みを切り替え、左欄の遺伝子クリックで固定・除外できます。\n3. 良い子や親にチェックして次世代を育成（未選択は淘汰）。過去世代もいつでも展開して追加生成や現在／次世代への引き上げができます。",
-  "explore_select": "複数選択",
-  "explore_selectAll": "すべて選択",
-  "explore_selectDone": "完了",
-  "explore_selectExit": "選択を終了  Esc",
-  "explore_selectHint": "カードをクリックで選択",
-  "explore_selectedN": "{count} 枚選択中",
-  "@explore_selectedN": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_sortNewest": "新しい順（クリックで古い順に変更）",
-  "explore_sortOldest": "古い順（クリックで新しい順に変更）",
-  "explore_generatingShort": "生成中 {done} / {total}",
-  "@explore_generatingShort": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_filterEmpty": "このフィルターに一致する候補はありません",
-  "explore_showAll": "すべて表示",
-  "explore_queued": "待機 #{number}",
-  "@explore_queued": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_generatingN": "生成中 #{number}",
-  "@explore_generatingN": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_failed": "生成失敗",
-  "explore_failedHover": "ホバーで理由を表示",
-  "explore_noArtists": "絵師なし",
-  "explore_parentTip": "進化ラインの親です",
-  "explore_favorite": "お気に入り",
-  "explore_favorited": "お気に入り済み",
-  "explore_unfavorite": "お気に入り解除",
-  "explore_addToEvolution": "進化に追加",
-  "explore_startEvolution": "進化を開始",
-  "explore_saveBlock": "ブロックとして保存",
-  "explore_applyToEditor": "エディターに適用",
-  "explore_copyArtists": "絵師列をコピー",
-  "explore_openLarge": "大きく表示",
-  "explore_group": "グループ",
-  "explore_groups": "グループ",
-  "explore_groupsHint": "1–9 キーで分類",
   "explore_newGroup": "新しいグループ",
-  "explore_ungroup": "グループから外す",
-  "explore_delete": "削除",
-  "explore_deleteN": "{count} 枚を削除",
-  "@explore_deleteN": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_deleteThis": "この画像を削除",
-  "explore_deleted": "{count} 枚を削除しました",
-  "@explore_deleted": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_inspectorEmpty": "候補をクリックすると、抽選された絵師がここに表示されます",
-  "explore_childN": "子 #{number}",
-  "@explore_childN": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_genOp": "第 {gen} 世代 · {op}",
-  "@explore_genOp": {
-    "placeholders": {
-      "gen": {},
-      "op": {}
-    }
-  },
-  "explore_drawn": "この画像の抽選結果",
-  "explore_drawEmpty": "今回は空き枠が出ました",
-  "explore_origin": "生まれ方",
-  "explore_seed": "シード",
-  "explore_elapsed": "所要時間",
-  "explore_params": "パラメーター",
-  "explore_sampler": "サンプラー",
-  "explore_model": "モデル",
-  "explore_steps": "{count} ステップ",
-  "@explore_steps": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_fullPrompt": "完全なプロンプト",
-  "explore_negative": "ネガティブ",
-  "explore_failReason": "失敗の理由",
-  "explore_retryFailed": "失敗した候補を再試行",
-  "explore_waitHint": "生成されると抽選された絵師がここに表示されます",
-  "explore_mergedArtists": "まとめた絵師 · {count}",
-  "@explore_mergedArtists": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_multiHint": "ブロック保存ではこれらの絵師を 1 つにまとめます。進化では 1 枚ずつが親になります。",
-  "explore_evoEmptyTitle": "進化ラインはまだありません",
-  "explore_evoEmptyBody": "気に入った候補を選んで「進化を開始」を押すと、良い絵師の組み合わせから新しい組み合わせを育てます。",
-  "explore_evoGoPick": "候補から選ぶ",
-  "explore_gen": "第 {number} 世代",
-  "@explore_gen": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_current": "現在",
-  "explore_genFirst": "候補から {picked} 枚を起点に · 子 {children} 枚",
-  "@explore_genFirst": {
-    "placeholders": {
-      "picked": {},
-      "children": {}
-    }
-  },
-  "explore_genFrom": "親 {parents} → 子 {children} · 第 {from} 世代から {picked} 枚",
-  "@explore_genFrom": {
-    "placeholders": {
-      "parents": {},
-      "children": {},
-      "from": {},
-      "picked": {}
-    }
-  },
-  "explore_generateChildren": "子を {count} 枚生成",
-  "@explore_generateChildren": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_children": "子 · {count}",
-  "@explore_children": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_pickedN": "{count} 枚選択",
-  "@explore_pickedN": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_breedHint": "残す子（または左の親）をチェック。それ以外は淘汰されます",
-  "explore_breed": "選んだ {count} 枚で第 {next} 世代を育てる",
-  "@explore_breed": {
-    "placeholders": {
-      "count": {},
-      "next": {}
-    }
-  },
-  "explore_noChildren": "まだ子がありません · モードを選んで「生成」をクリック",
-  "explore_opMutation": "変異",
-  "explore_opCrossover": "交叉",
-  "explore_opInjection": "注入",
-  "explore_searchRuns": "探索を検索",
-  "explore_newRun": "新しい探索",
-  "explore_newRunHint": "現在のプロンプトと設定で開始。名前は後で変更できます",
-  "explore_runRunning": "生成中 {done}/{total}",
-  "@explore_runRunning": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_runPaused": "一時停止 {done}/{total}",
-  "@explore_runPaused": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
-  "explore_runFailed": "{count} 枚失敗",
-  "@explore_runFailed": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_noRunMatch": "一致する探索はありません",
-  "explore_runMenuHint": "自動命名：ランダムブロック名 + 日付 · 行の「⋯」で名前変更・削除",
-  "explore_deleteRun": "探索を削除",
-  "explore_deleteRunTitle": "「{name}」を削除しますか？",
-  "@explore_deleteRunTitle": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "explore_deleteRunBody": "候補 {count} 枚とすべての進化ラインが削除され、元に戻せません。ギャラリーの画像には影響しません。",
-  "@explore_deleteRunBody": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_deleteLineTitle": "進化ライン「{name}」を削除しますか？",
-  "@explore_deleteLineTitle": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "explore_deleteLineBody": "このラインの子 {count} 枚も削除され、元に戻せません。候補には影響しません。",
-  "@explore_deleteLineBody": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_onboardingTitle": "ランダムブロックで画風を試す",
-  "explore_onboardingBody": "1 枚ごとに絵師プールから抽選。気に入った組み合わせを残して進化させます。",
-  "explore_step1": "ランダムブロックを入れる",
-  "explore_step1Body": "ライブラリのランダムブロック（絵師プールなど）をプロンプトに挿入します。",
-  "explore_step2": "候補を引く",
-  "explore_step2Body": "「候補を 1 枚引く」を押すと、新しい画像が先頭に追加されます。",
-  "explore_step3": "お気に入り・進化・保存",
-  "explore_step3Body": "気に入ったものを保存して進化させ、満足した組み合わせをブロックにします。",
-  "explore_detected": "{count} 個検出",
-  "@explore_detected": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_noVariables": "ランダムブロックがありません",
-  "explore_openPrevious": "以前の探索を開く",
-  "explore_evoTitle": "{count} 枚の候補で進化を開始",
-  "@explore_evoTitle": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_evoJoinTitle": "{count} 枚を「{line}」第 {gen} 世代に追加",
-  "@explore_evoJoinTitle": {
-    "placeholders": {
-      "count": {},
-      "line": {},
-      "gen": {}
-    }
-  },
-  "explore_evoStep1": "親",
-  "explore_evoStep1Body": "各候補の絵師列が 1 つの親になります",
-  "explore_evoStep2": "子",
-  "explore_evoStep2Body": "交叉・変異・新しい絵師の注入",
-  "explore_evoStep3": "選ぶ",
-  "explore_evoStep3Body": "気に入った子で次の世代へ",
-  "explore_evoNewLine": "新しい進化ライン",
-  "explore_evoJoin": "「{line}」第 {gen} 世代に追加",
-  "@explore_evoJoin": {
-    "placeholders": {
-      "line": {},
-      "gen": {}
-    }
-  },
-  "explore_lineName": "進化ライン名",
-  "explore_lineDefault": "進化ライン {number}",
-  "@explore_lineDefault": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_evoParents": "第 1 世代の親 · {count}",
-  "@explore_evoParents": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_evoAddParents": "追加する親 · {count}",
-  "@explore_evoAddParents": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_addCustom": "カスタム絵師列を追加",
-  "explore_customHint": "例：0.8::artist:ciloranko::, artist:rella（Enter で追加）",
-  "explore_targetBefore": "遺伝対象：",
-  "explore_targetAfter": "の抽選結果を結合して親のプロンプトにします",
-  "explore_noTarget": "遺伝対象がありません。順番またはランダムブロックで遺伝を有効にしてください。",
-  "explore_createOnly": "作成のみ",
-  "explore_joinOnly": "追加のみ",
-  "explore_createGenerate": "作成して {count} 枚生成",
-  "@explore_createGenerate": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_saveBlockTitle": "プロンプトブロックとして保存",
-  "explore_untitled": "無題",
-  "explore_blockFromOne": "候補 #{number} から",
-  "@explore_blockFromOne": {
-    "placeholders": {
-      "number": {}
-    }
-  },
-  "explore_blockFromMany": "{count} 枚の候補から（重複なし）",
-  "@explore_blockFromMany": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_blockNameMany": "{run} · 厳選 {count}",
-  "@explore_blockNameMany": {
-    "placeholders": {
-      "run": {},
-      "count": {}
-    }
-  },
-  "explore_blockContent": "内容",
-  "explore_blockArtists": "抽選された絵師のみ",
-  "explore_blockFull": "ポジティブ全体",
-  "explore_blockFullSingle": "候補が 1 枚のときだけ使えます",
-  "explore_blockRemoveHint": "× で不要な絵師を外す",
-  "explore_blockKept": "{kept} / {total} を保持",
-  "@explore_blockKept": {
-    "placeholders": {
-      "kept": {},
-      "total": {}
-    }
-  },
-  "explore_blockName": "名前",
-  "explore_blockColor": "色",
-  "explore_blockFolder": "保存先",
-  "explore_blockRoot": "ブロックライブラリ（ルート）",
-  "explore_blockFooter": "保存後、ブロックライブラリからプロンプトにドラッグできます",
-  "explore_keySpace": "Space",
-  "explore_parentsCount": "この世代の親 · {count}",
-  "@explore_parentsCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_genRetained": "前世代の親 {count} 件を保持",
-  "@explore_genRetained": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_generateFirstChildren": "{count} 枚の子を生成",
-  "@explore_generateFirstChildren": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "explore_modeExplore": "発散",
-  "explore_modeExploreTip": "高い交叉・入れ替え注入と大きめの重み変化で方向性を広く探ります",
-  "explore_modeBalanced": "均衡",
-  "explore_modeBalancedTip": "作家数を安定させたまま交叉・重み調整・少量の入れ替えを行います",
-  "explore_modeRefine": "収束",
-  "explore_modeRefineTip": "新規注入・削除を行わず、現在の構成のまま重みだけを細かく詰めます",
-  "explore_undoGeneration": "この世代を取消",
-  "explore_undoGenerationTip": "未生成の空世代を削除して前の世代に戻ります",
-  "explore_retainParentTip": "チェックすると選択した子と一緒に次世代へ残します",
-  "explore_addParentInline": "カスタム親を追加",
-  "explore_genesTitle": "この世代の遺伝子",
-  "explore_genesHint": "クリックで固定 / 除外",
-  "explore_geneNormalTip": "親 {count}/{total} 件に出現 · クリックで必須固定",
-  "@explore_geneNormalTip": {
-    "placeholders": {
-      "count": {},
-      "total": {}
-    }
-  },
-  "explore_genePinnedTip": "固定中：次の子で必ず保持（削除・置換されません）· クリックで除外へ",
-  "explore_geneExcludedTip": "除外中：子から外しプールからも引きません · クリックで解除",
-  "explore_pickNextGen": "次世代に選ぶ",
-  "explore_pickedNextGen": "次世代に選択済み",
-  "explore_enableTarget": "遺伝ターゲットを有効化",
-  "explore_disableTarget": "遺伝ターゲットを無効化",
-  "explore_enableTargetQuick": "「{name}」の遺伝を有効化",
-  "@explore_enableTargetQuick": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "explore_removedAtoms": "除外",
   "gen_cancel": "キャンセル",
   "gen_close": "閉じる",
   "gen_done": "完了",
@@ -9051,7 +8573,6 @@
   "gen_sizeBudget": "予算上限",
   "gen_sizeSnap": "吸着",
   "gen_sizeArcTip": "円弧に沿ってドラッグすると縦横比が変わり、外側へドラッグすると予算が上がります。Alt を押している間は吸着を解除します。",
-  "gen_sizeEstimate": "見積もり",
   "gen_countTip": "1 回のリクエストで生成できる枚数は画素数によって変わります。",
   "gen_steps": "ステップ",
   "gen_guidance": "ガイダンス",
@@ -9673,7 +9194,6 @@
   "naiAgent_mcpLogin": "ログイン",
   "naiAgent_mcpLogout": "ログアウト",
   "naiAgent_mcpHint": "既定では CodeMode で必要時に検索します。codemode：サンドボックスから呼び出す。deferred：検索後に直接呼び出す。direct：常時公開。hidden：非公開。変更は次の待機中の呼び出しに反映されます。接続確認はチャットモデルを呼び出しません。",
-  "promptBlockLibrary_title": "プロンプトブロック",
   "gen_oldImageLabel": "OLD",
   "gen_compareOriginal": "押している間、元画像とインペイント範囲を比較",
   "naiAgent_imageTooLarge": "画像が64 MiBまたは6400万画素を超えています。",
@@ -9737,10 +9257,18 @@
   "channel_descDeepBlue": "人が去って二百年。水門は今も水を吐き、誰も乗っていない列車が水没した街路の上を定刻どおりに走る。",
   "channel_themeGlassAge": "ガラスの時代",
   "channel_descGlassAge": "リビングの窓の向こうでは、平原の風車がゆっくり回る。寝室からは、地平線へと弧を描く巨大なガラスの壁が見える。",
+  "channel_themeSeaWall": "海面の下",
+  "channel_descSeaWall": "防潮堤の上を貨物船が出港する。680メートル下の旧市街では、屋上の洗濯物が風に揺れる。",
+  "channel_themeWarmBed": "温床",
+  "channel_descWarmBed": "暗闇の中、遠くで花冠がゆっくりと開く。数秒後、同じ脈動が足元の脂の海に伝わる。",
   "channel_viewVanishedSea": "消えた海（一等船室に切り替え）",
   "channel_viewFirstClass": "一等船室（消えた海に切り替え）",
   "channel_viewLivingRoom": "リビング（寝室に切り替え）",
   "channel_viewBedroom": "寝室（リビングに切り替え）",
+  "channel_viewSeaWall": "防潮堤の遠景（旧市街の屋上に切り替え）",
+  "channel_viewOldTownRoof": "旧市街の屋上（防潮堤の遠景に切り替え）",
+  "channel_viewWarmBed": "脂の海を望む（花冠の下に切り替え）",
+  "channel_viewUnderCrown": "花冠を見上げる（脂の海に切り替え）",
   "channel_themeEighthAfternoon": "八日目の午後",
   "channel_descEighthAfternoon": "野の花が咲く居間。鏡の中だけは月夜。廊下の奥に赤い椅子がひとつ。",
   "channel_viewNobodyHome": "誰もいない家（終わらない夏に切り替え）",
@@ -11684,18 +11212,6 @@
   "ag_sloganWrite": "書き込み中…\n内容を整理しています…\n思いつきを書き留めています…\n言葉を選んでいます…",
   "ag_sloganGen": "色を塗っています…\nGPU に食事中…\n絵の具がまだ乾いていません…\nキャンバスを乾かしています…",
   "ag_sloganExternal": "外部ツールと合言葉を交換中…\n返事待ち…",
-  "ag_foldDone": "処理済み",
-  "ag_foldTimes": "{label} {count} 回",
-  "@ag_foldTimes": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "ag_kindThink": "思考",
   "ag_kindRead": "読み取り",
   "ag_kindRun": "コマンド",
@@ -11759,14 +11275,6 @@
   },
   "ag_settingsTitle": "アプリ設定",
   "ag_settingsGo": "設定を開く",
-  "ag_tagCopied": "{tag} をコピーしました",
-  "@ag_tagCopied": {
-    "placeholders": {
-      "tag": {
-        "type": "String"
-      }
-    }
-  },
   "ag_tagCount": "{count} 件",
   "@ag_tagCount": {
     "placeholders": {
@@ -12357,9 +11865,6 @@
   "ag_modelPicker": "モデルを選択",
   "ag_modelSettings": "モデルと接続を管理…",
   "ag_modelNone": "モデル未選択",
-  "ag_thinkingTitle": "思考の強度 · 次の処理から適用",
-  "ag_thinkingFollow": "モデル設定を使用",
-  "ag_thinkingUnsupported": "このモデルには調整できる思考レベルがありません",
   "contextUsageTitle": "コンテキスト使用量",
   "contextUsageEstimate": "推定",
   "contextUsageParts": "内訳",
@@ -12446,6 +11951,127 @@
   "ag_keyClose": "閉じる",
   "ag_dismiss": "了解",
   "ag_retry": "再試行",
+  "ag_collapseImages": "画像 {count} 枚を折りたたむ",
+  "@ag_collapseImages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_hideProcess": "処理を閉じる",
+  "ag_toolDetails": "呼び出しの詳細",
+  "ag_readRefs": "参考画像を確認",
+  "ag_findTags": "タグを検索",
+  "ag_findWiki": "Wiki を確認",
+  "ag_editDraft": "下書きを更新",
+  "ag_checkDraft": "下書きを確認",
+  "ag_tagPairings": "組み合わせ候補",
+  "ag_tableTag": "タグ",
+  "ag_tableCount": "投稿数",
+  "ag_tagList": "タグ一覧",
+  "ag_showHits": "全 {count} 件を表示",
+  "@ag_showHits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_showPrompt": "全文を表示",
+  "ag_showDiff": "差分を表示",
+  "ag_copyPrompt": "全文をコピー",
+  "ag_compareBefore": "変更前を表示",
+  "ag_compareAfter": "変更後を表示",
+  "ag_positionNumber": "{count} 人",
+  "@ag_positionNumber": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_processFailed": "呼び出し失敗",
+  "ag_clipboardError": "コピーできませんでした",
+  "ag_filesEdited": "{count} ファイルを編集",
+  "@ag_filesEdited": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_picturesViewed": "画像 {count} 枚を確認",
+  "@ag_picturesViewed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_tagsSearched": "タグを {count} 回検索",
+  "@ag_tagsSearched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_wikiSearched": "Wiki を {count} 回確認",
+  "@ag_wikiSearched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_draftUpdated": "下書きを更新済み",
+  "ag_elapsedMinutes": "{count} 分",
+  "@ag_elapsedMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_underSecond": "1 秒未満",
+  "ag_commandsLive": "コマンド {count} 件を実行中",
+  "@ag_commandsLive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_commandsDone": "コマンド {count} 件を実行済み",
+  "@ag_commandsDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_codeWriting": "ツールを準備中",
+  "ag_codeIdentified": "{count} 個のツールを準備済み",
+  "@ag_codeIdentified": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ag_codeRunning": "実行中",
+  "ag_codeActive": "{tool} を実行中",
+  "@ag_codeActive": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "ag_codeScript": "スクリプトを表示",
+  "ag_codeIncomplete": "一部の記録のみ",
+  "ag_codeStopped": "停止しました",
   "ag_stepsCollapse": "手順を折りたたむ",
   "ag_reconnecting": "再接続中…",
   "ag_retryNow": "今すぐ再試行",
@@ -13555,52 +13181,6 @@
       }
     }
   },
-  "explore_supplementChildren": "あと {count} 枚追加",
-  "@explore_supplementChildren": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_promoteToCurrent": "第 {gen} 世代の親に追加",
-  "@explore_promoteToCurrent": {
-    "placeholders": {
-      "gen": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_pickedWithHistory": "{total} 件選択（過去世代 {history}）",
-  "@explore_pickedWithHistory": {
-    "placeholders": {
-      "total": {
-        "type": "int"
-      },
-      "history": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_genCrossAdded": "過去世代から {count} 件",
-  "@explore_genCrossAdded": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "explore_genParentsKids": "親 {parents} → 子 {children}",
-  "@explore_genParentsKids": {
-    "placeholders": {
-      "parents": {
-        "type": "int"
-      },
-      "children": {
-        "type": "int"
-      }
-    }
-  },
   "navShell_workspace_image": "画像",
   "navShell_workspace_text": "テキスト",
   "navShell_workspace_switchTip": "ワークスペース切替",
@@ -13658,7 +13238,6 @@
   "textStudio_tabMemory": "記憶",
   "textStudio_tabLorebook": "ロアブック",
   "textStudio_tabParams": "パラメータ",
-  "textStudio_location": "現在地",
   "textStudio_inventory": "所持品",
   "textStudio_addTag": "追加",
   "textStudio_memoryTitle": "長期記憶 (Memory)",
@@ -13680,8 +13259,6 @@
   "wsAutoOn": "上限に近づくと自動で要約し、元の会話も残します。",
   "wsAutoOff": "オフです。手動圧縮はいつでもできます。",
   "wsNoData": "会話を始めると使用量が表示されます",
-  "wsUsed": "使用済み",
-  "wsAvailable": "残り",
   "wsPick": "選択中",
   "wsDone": "完了",
   "wsHereHint": "現在の原稿内を検索",
@@ -13953,8 +13530,6 @@
   "textStudio_presetDescLabel": "説明",
   "textStudio_presetDescHint": "向いている文体や用途のメモ（任意）",
   "textStudio_customBadge": "カスタム",
-  "textStudio_editScenarioTitle": "開始シナリオを編集",
-  "textStudio_fillFromCurrentStory": "現在の物語から取り込む",
   "textStudio_scenarioDescHint": "世界観・導入のフック・プレイスタイルを簡潔に記入",
   "textStudio_thinkingStatus": "思考中…",
   "textStudio_reasoningEffortTitle": "推論強度",
@@ -14070,7 +13645,6 @@
   "textStudio_scenarioLaunchPi": "Pi で開始",
   "textStudio_scenarioLaunchNai": "NAI で開始",
   "textStudio_scenarioEngineBoth": "両エンジン対応",
-  "textStudio_scenarioBoardBlueprintLabel": "初期ダイナミックボード設計（任意）",
   "textStudio_scenarioBoardBlueprintHint": "開始時に自動作成したいカード（例：ステータスバー、手がかり一覧）…",
   "textStudio_presetPiBalancedTitle": "標準イマーシブ GM",
   "textStudio_presetPiDeepRpTitle": "高度推論 GM",

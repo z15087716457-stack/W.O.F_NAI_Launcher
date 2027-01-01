@@ -106,8 +106,7 @@ class _ExternalFooter extends StatelessWidget {
 class _AgentPanelState extends State<AgentPanel> {
   late var _tab = widget.initialTab;
   var _composer = GlobalKey<AgentComposerState>();
-  String? _composerChat;
-  Widget? _composerView;
+  AgentComposer? _composerView;
   (AgentTab, bool)? _headerKey;
   Widget? _headerView;
   WidgetBuilder? _dialog;
@@ -254,6 +253,7 @@ class _AgentPanelState extends State<AgentPanel> {
       _navigation.turns.clear();
       _navigation.users.clear();
       _navigation.blocks.clear();
+      _navigation.openThoughts.clear();
     }
     final oldThread = oldWidget.data.thread;
     final newThread = widget.data.thread;
@@ -276,6 +276,7 @@ class _AgentPanelState extends State<AgentPanel> {
             (t.id, i),
       };
       _navigation.blocks.removeWhere((key, _) => !blocks.contains(key));
+      _navigation.openThoughts.removeWhere((key, _) => !blocks.contains(key));
       final turns = newThread.map((t) => t.id).toSet();
       _navigation.turns.removeWhere((key, _) => !turns.contains(key));
       _navigation.users.removeWhere((key, _) => !turns.contains(key));
@@ -438,24 +439,30 @@ class _AgentPanelState extends State<AgentPanel> {
   Widget build(BuildContext context) {
     final d = widget.data;
     final c = context.ui;
-    if (_composerChat != d.chat.id) {
-      _composerChat = d.chat.id;
-      _composer = GlobalKey<AgentComposerState>();
-      _composerView = AgentComposer(key: _composer, chatId: d.chat.id);
+    final drop = d.chat.externalClient == null ? widget.slots.dropTarget : null;
+    final changedChat = _composerView?.chatId != d.chat.id;
+    if (changedChat) _composer = GlobalKey<AgentComposerState>();
+    if (changedChat || drop == null) _dropping = false;
+    if (changedChat || _composerView?.dropping != _dropping) {
+      _composerView = AgentComposer(
+        key: _composer,
+        chatId: d.chat.id,
+        dropping: _dropping,
+      );
     }
-    Widget composer = Stack(
-      children: [
-        _composerView!,
-        if (_dropping) const Positioned.fill(child: _DropOverlay()),
-      ],
-    );
-    if (d.chat.externalClient != null) {
-      composer = _ExternalFooter(data: d, actions: widget.actions);
-    }
-    final drop = widget.slots.dropTarget;
-    if (drop != null && d.chat.externalClient == null) {
+    Widget composer = d.chat.externalClient == null
+        ? Semantics(
+            container: true,
+            explicitChildNodes: true,
+            child: _composerView!,
+          )
+        : _ExternalFooter(data: d, actions: widget.actions);
+    if (drop != null) {
+      final key = _composer;
       composer = drop(context, (v) {
-        if (v != _dropping && mounted) setState(() => _dropping = v);
+        if (mounted && key == _composer && v != _dropping) {
+          setState(() => _dropping = v);
+        }
       }, composer);
     }
     final nextHeaderKey = (_tab, _history.isShowing);
@@ -469,6 +476,10 @@ class _AgentPanelState extends State<AgentPanel> {
         onClose: _closePanel,
       );
     }
+    final conversation =
+        d.thread.isNotEmpty || d.composer.pending.isNotEmpty || d.error != null;
+    final dock =
+        _tab == AgentTab.chat && conversation && d.chat.externalClient == null;
     Widget body;
     if (d.initError != null) {
       body = _InitError(
@@ -503,28 +514,11 @@ class _AgentPanelState extends State<AgentPanel> {
                 ],
               ),
             ),
-          if (d.status == AgentRunStatus.starting ||
-              d.status == AgentRunStatus.working ||
-              d.status == AgentRunStatus.compacting ||
-              d.status == AgentRunStatus.waitingSlot)
-            RepaintBoundary(
-              child: LinearProgressIndicator(
-                key: const Key('agent-progress'),
-                minHeight: 2,
-                backgroundColor: Colors.transparent,
-                color: d.status == AgentRunStatus.waitingSlot
-                    ? c.warn
-                    : c.accent,
-              ),
-            )
-          else
-            const SizedBox(height: 2),
+          const SizedBox(height: 2),
           Expanded(
             child: switch (_tab) {
               AgentTab.chat =>
-                d.thread.isEmpty &&
-                        d.composer.pending.isEmpty &&
-                        d.error == null
+                !conversation
                     ? d.chat.externalClient == null
                           ? const AgentWelcome()
                           : Center(
@@ -536,6 +530,8 @@ class _AgentPanelState extends State<AgentPanel> {
                                 ),
                               ),
                             )
+                    : dock
+                    ? _ConversationDock(composer: composer)
                     : const AgentThread(),
               AgentTab.shelf => const AgentShelf(),
               AgentTab.memory =>
@@ -544,7 +540,7 @@ class _AgentPanelState extends State<AgentPanel> {
                     : const AgentMemory(),
             },
           ),
-          composer,
+          if (!dock) composer,
         ],
       );
     }
@@ -645,38 +641,6 @@ class _InitError extends StatelessWidget {
               label: l.ag_retry,
               glyph: AgentGlyphs.refresh,
               onPressed: onRetry,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DropOverlay extends StatelessWidget {
-  const _DropOverlay();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return IgnorePointer(
-      child: Container(
-        key: const Key('agent-drop'),
-        margin: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: c.accent.withValues(alpha: .06),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: c.accent, width: 1.5),
-        ),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            AgentIcon(AgentGlyphs.image, size: 22, color: c.accent),
-            Text(
-              context.l10n.ag_dropHint,
-              style: UiText.sans(13, weight: FontWeight.w500, color: c.accent),
             ),
           ],
         ),
@@ -1126,6 +1090,78 @@ class _UndoToast extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The editor keeps its natural height, including suggestions, queued text and
+/// attachments. Only a size change updates the scroll inset.
+class _ConversationDock extends StatefulWidget {
+  const _ConversationDock({required this.composer});
+  final Widget composer;
+  @override
+  State<_ConversationDock> createState() => _ConversationDockState();
+}
+
+class _ConversationDockState extends State<_ConversationDock> {
+  final _dock = GlobalKey();
+  double _height = 108;
+  bool _scheduled = false;
+
+  void _measure() {
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!mounted) return;
+      final size = _dock.currentContext?.size;
+      if (size != null && (size.height - _height).abs() > .1) {
+        setState(() => _height = size.height);
+      }
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _measure();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.ui;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        AgentThread(bottomInset: _height),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              _measure();
+              return false;
+            },
+            child: SizeChangedLayoutNotifier(
+              key: _dock,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [
+                      c.page,
+                      c.page.withValues(alpha: .38),
+                      c.page.withValues(alpha: 0),
+                    ],
+                    stops: const [0, .28, 1],
+                  ),
+                ),
+                child: widget.composer,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

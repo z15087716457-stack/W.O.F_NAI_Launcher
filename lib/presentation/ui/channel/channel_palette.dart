@@ -31,7 +31,7 @@ class ChannelPalette {
   Color accentOf(bool dark) => dark ? accent.$2 : accent.$1;
 
   static ChannelPalette of(ChannelTheme t) => switch (t) {
-    // ── 20 景实时世界 ──
+    // ── 22 景实时世界 ──
     ChannelTheme.level0 => const ChannelPalette(
       swatch: Color(0xFFE6C55C),
       bg: (Color(0xFF473A19), Color(0xFF28200D)),
@@ -201,6 +201,24 @@ class ChannelPalette {
       ink: (Color(0xFFF2FBFF), Color(0xFFF2FBFF)),
       accent: (Color(0xFFFFE2B9), Color(0xFFEDC895)),
       code: 'GLASS AGE',
+    ),
+
+    ChannelTheme.seaWall => const ChannelPalette(
+      swatch: Color(0xFF547689),
+      bg: (Color(0xFF36576C), Color(0xFF1E3748)),
+      bg2: (Color(0xFF625D55), Color(0xFF132332)),
+      ink: (Color(0xFFF6F8FA), Color(0xFFF6F8FA)),
+      accent: (Color(0xFFF6C68A), Color(0xFFF0B577)),
+      code: 'BELOW SEA LEVEL',
+    ),
+
+    ChannelTheme.warmBed => const ChannelPalette(
+      swatch: Color(0xFFCD4C4A),
+      bg: (Color(0xFF241728), Color(0xFF0E0C1A)),
+      bg2: (Color(0xFF923A41), Color(0xFF331326)),
+      ink: (Color(0xFFFFF3E8), Color(0xFFFFF3E8)),
+      accent: (Color(0xFFFFB289), Color(0xFFFF9672)),
+      code: 'WARM BED',
     ),
 
     // ── 5 景字符艺术 ──

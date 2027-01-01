@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nai_launcher/l10n/app_localizations.dart';
 import 'package:nai_launcher/presentation/themes/presets/geist_theme.dart';
+import 'package:nai_launcher/presentation/ui/agent/agent_activity.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_contract.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_fixture.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_panel.dart';
 import 'package:nai_launcher/presentation/ui/agent/agent_parts.dart';
 import 'package:nai_launcher/presentation/widgets/navigation/window_chrome_layout.dart';
+import 'agent_test_harness.dart' show pumpAgent;
 
 AgentTurn _turn(int i, {int lines = 1}) => AgentTurn(
   id: 't$i',
@@ -241,6 +243,324 @@ void main() {
       expect(find.byKey(const Key('agent-fold-0')), findsOneWidget);
     },
   );
+
+  for (final variant in ['multi-stage', 'open lookup', 'near bottom']) {
+    testWidgets('completion keeps the same paragraph on screen ($variant)', (
+      tester,
+    ) async {
+      AgentAppear.reset();
+      final lines = [for (var i = 0; i < 35; i++) 'Reading paragraph $i'];
+      final lookup = variant == 'open lookup';
+      final multi = variant == 'multi-stage';
+      final table = find.byKey(const Key('agent-step-tags-q'));
+      final latest = find.byKey(const Key('agent-jump-latest'));
+
+      Future<void> render(int revision, {bool live = true}) async {
+        final turn = AgentTurn(
+          id: 'current',
+          renderKey: revision,
+          user: AgentUserMessage(text: 'Question', at: DateTime(2026)),
+          reply: AgentReply(
+            live: live,
+            canRegenerate: !live,
+            summary: live
+                ? null
+                : const AgentTurnSummary(took: Duration(seconds: 42)),
+            blocks: [
+              if (multi) ...[
+                const AgentTextBlock('First I will check the files.'),
+                const AgentStepsBlock([
+                  AgentStep(
+                    id: 'cmd',
+                    tool: 'bash',
+                    status: AgentStepStatus.done,
+                  ),
+                ]),
+              ],
+              if (lookup)
+                const AgentStepsBlock(
+                  [
+                    AgentStep(
+                      id: 'q',
+                      tool: 'tag_query',
+                      status: AgentStepStatus.done,
+                      tags: [AgentTagHit(tag: 'cloud')],
+                    ),
+                  ],
+                  codeMode: AgentCodeMode(
+                    id: 'lookup',
+                    source: 'lookup()',
+                    status: AgentStepStatus.done,
+                  ),
+                ),
+              if (revision > 0) AgentTextBlock(lines.join('\n\n')),
+            ],
+          ),
+        );
+        await _pump(
+          tester,
+          _view(
+            [turn],
+            revision,
+            status: live ? AgentRunStatus.working : AgentRunStatus.idle,
+          ),
+        );
+      }
+
+      if (lookup) {
+        await render(0);
+        await tester.tap(find.byKey(const ValueKey('agent-code-lookup')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(table, findsOneWidget);
+      }
+      await render(1);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      final position = _position(tester);
+      final gap = variant == 'near bottom' ? 12.0 : 320.0;
+      if (position.extentAfter > gap) {
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pump();
+      }
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(find.byKey(const Key('agent-thread'))),
+          scrollDelta: Offset(0, -gap),
+        ),
+      );
+      await tester.pump();
+      expect(latest, findsOneWidget);
+      final paragraph = find.text(lines[21], findRichText: true);
+      final before = tester.getTopLeft(paragraph);
+      final viewport = tester.getRect(find.byKey(const Key('agent-thread')));
+      expect(viewport.contains(before), isTrue);
+      expect(before.dy, lessThan(tester.getTopLeft(latest).dy));
+      final held = position.pixels;
+      final tableTop = lookup ? tester.getTopLeft(table) : null;
+
+      await render(2, live: false);
+      for (final ms in [0, 16, 60, 120, 300]) {
+        await tester.pump(Duration(milliseconds: ms));
+        expect(tester.getTopLeft(paragraph), before);
+        expect(position.pixels, held);
+        if (lookup) expect(tester.getTopLeft(table), tableTop);
+      }
+      expect(latest, findsOneWidget);
+      if (multi) {
+        expect(find.byKey(const Key('agent-turn-elapsed')), findsNothing);
+      }
+      await tester.tap(latest);
+      await tester.pumpAndSettle();
+      expect(position.extentAfter, closeTo(0, .5));
+      expect(latest, findsNothing);
+      if (multi) {
+        expect(find.byKey(const Key('agent-turn-elapsed')), findsOneWidget);
+      }
+      if (lookup) {
+        expect(table, findsOneWidget);
+        expect(
+          tester.getTopLeft(table).dy,
+          greaterThan(tester.getTopLeft(paragraph).dy),
+        );
+      }
+    });
+  }
+
+  testWidgets(
+    'a newly streamed tool keeps its details after the entrance fade',
+    (t) async {
+      AgentAppear.reset();
+      Future<void> draw(int rev) => pumpAgent(
+        t,
+        animate: true,
+        data: _view(
+          [
+            AgentTurn(
+              id: 'stream',
+              user: AgentUserMessage(text: 'Q', at: DateTime(2026)),
+              reply: AgentReply(
+                live: true,
+                blocks: [
+                  const AgentTextBlock('Start'),
+                  if (rev > 0)
+                    const AgentStepsBlock(
+                      [
+                        AgentStep(
+                          id: 'file',
+                          tool: 'read',
+                          status: AgentStepStatus.running,
+                          arguments: 'input.txt',
+                        ),
+                      ],
+                      codeMode: AgentCodeMode(
+                        id: 'batch',
+                        source: 'read()',
+                        status: AgentStepStatus.running,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          rev,
+          status: AgentRunStatus.working,
+        ),
+      );
+      await draw(0);
+      await t.pump();
+      await draw(1);
+      await t.pump(const Duration(milliseconds: 180));
+      final head = find.byKey(const Key('agent-code-batch'));
+      final row = find.byKey(const Key('agent-step-file'));
+      await t.tap(row);
+      await t.pump();
+      final original = t.element(head);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(t.element(head), same(original));
+      expect(find.text('input.txt'), findsOneWidget);
+    },
+  );
+
+  for (final mode in ['following', 'reading', 'short', 'last chunk']) {
+    testWidgets('stable painted position across tools and completion ($mode)', (
+      t,
+    ) async {
+      AgentAppear.reset();
+      const frame = Duration(milliseconds: 16);
+      const done = AgentStepStatus.done;
+      final tool = AgentStepsBlock(
+        [
+          for (var i = 0; i < 5; i++)
+            AgentStep(id: 'call-$i', tool: 'studio_context', status: done),
+        ],
+        codeMode: const AgentCodeMode(
+          id: 'batch',
+          source: 'run()',
+          status: done,
+        ),
+      );
+      final marker = find.text('before tools', findRichText: true);
+      final line = find.text('answer line 1', findRichText: true);
+      final completed = find.byKey(const Key('agent-turn-elapsed'));
+      double top(Finder f) => t.getTopLeft(f).dy;
+      var revision = 0;
+      Future<void> update(int lines, {bool live = true}) async {
+        final turn = AgentTurn(
+          id: 'stream',
+          renderKey: ++revision,
+          user: AgentUserMessage(text: 'check', at: DateTime(2026)),
+          reply: AgentReply(
+            live: live,
+            canRegenerate: !live,
+            summary: live
+                ? null
+                : const AgentTurnSummary(took: Duration(seconds: 10)),
+            blocks: [
+              AgentTextBlock(List.filled(28, 'earlier reply').join('\n\n')),
+              const AgentTextBlock('before tools'),
+              tool,
+              if (lines > 0)
+                AgentTextBlock(
+                  [
+                    for (var i = 1; i <= lines; i++) 'answer line $i',
+                  ].join('\n\n'),
+                ),
+            ],
+          ),
+        );
+        await pumpAgent(
+          t,
+          animate: true,
+          height: 660,
+          data: _view(
+            [turn],
+            revision,
+            status: live ? AgentRunStatus.working : AgentRunStatus.idle,
+          ),
+        );
+      }
+
+      await update(0);
+      for (var i = 0; i < 5; i++) {
+        await t.pump(frame);
+      }
+      final pos = _position(t);
+      if (mode == 'reading') {
+        await t.sendEventToBinding(
+          PointerScrollEvent(
+            position: t.getCenter(find.byKey(const Key('agent-thread'))),
+            scrollDelta: const Offset(0, -8),
+          ),
+        );
+        await t.pump();
+        expect(pos.extentAfter, closeTo(8, .5));
+      }
+      final y = top(marker);
+      await update(1);
+      for (var i = 0; i < 15; i++) {
+        expect(
+          top(marker),
+          closeTo(y, .5),
+          reason: 'preview to first line, frame $i',
+        );
+        await t.pump(frame);
+      }
+      if (mode == 'reading') {
+        await update(1, live: false);
+        await t.pumpAndSettle();
+        expect(top(marker), closeTo(y, .5));
+        expect(pos.extentAfter, closeTo(8, .5));
+        expect(completed, findsNothing);
+        return;
+      }
+      if (mode != 'short') {
+        await update(20);
+        for (var i = 0; i < 14; i++) {
+          await t.pump(frame);
+        }
+        final before = top(line);
+        await update(21);
+        expect(top(line), closeTo(before, .5));
+        await t.pump(frame);
+        expect(top(line), lessThan(before));
+        expect(top(line), greaterThan(before - 14));
+        if (mode == 'following') {
+          for (var i = 0; i < 14; i++) {
+            await t.pump(frame);
+          }
+        }
+      }
+      final held = top(line);
+      await update(
+        mode == 'short'
+            ? 1
+            : mode == 'last chunk'
+            ? 22
+            : 21,
+        live: false,
+      );
+      expect(completed, findsOneWidget);
+      expect(top(line), closeTo(held, .5), reason: 'first completed frame');
+      var previous = held;
+      for (var i = 0; i < 18; i++) {
+        await t.pump(frame);
+        final current = top(line);
+        expect(
+          current,
+          lessThanOrEqualTo(previous + .5),
+          reason: 'no reversal at frame $i',
+        );
+        if (mode == 'following') expect(current, closeTo(held, .5));
+        previous = current;
+        expect(pos.extentAfter, closeTo(0, .5));
+      }
+      expect(
+        find.byKey(const Key('agent-regenerate')).hitTestable(),
+        findsOneWidget,
+      );
+    });
+  }
 
   testWidgets('first message sits at the top, not the bottom', (tester) async {
     await _pump(tester, _view([_turn(1)], 1));

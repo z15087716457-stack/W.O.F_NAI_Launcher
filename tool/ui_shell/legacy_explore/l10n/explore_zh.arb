@@ -1,0 +1,551 @@
+{
+  "@@locale": "zh",
+  "styleExplore_discardChangesConfirm": "继续并丢弃",
+  "styleExplore_runBusy": "生成进行中，稍后再试",
+  "styleExplore_adoptBlockSaved": "已存为块「{name}」",
+  "@styleExplore_adoptBlockSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "styleExplore_adoptBlockEmpty": "所选候选没有可保存的画师串或正向提示词",
+  "styleExplore_appliedToEditor": "已套用到编辑区",
+  "@styleExplore_appliedToEditor": {
+    "description": "Candidate prompt applied to editor."
+  },
+  "explore_back": "画风探索",
+  "explore_close": "关闭",
+  "explore_cancel": "取消",
+  "explore_done": "完成",
+  "explore_more": "更多",
+  "explore_rename": "改名",
+  "explore_remove": "去掉",
+  "explore_copy": "复制",
+  "explore_undo": "撤销",
+  "explore_expand": "展开",
+  "explore_expandAll": "展开全部",
+  "explore_collapse": "收起",
+  "explore_previous": "上一张",
+  "explore_next": "下一张",
+  "explore_today": "今天 {time}",
+  "@explore_today": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "explore_yesterday": "昨天 {time}",
+  "@explore_yesterday": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "explore_monthDay": "{month}月{day}日 {time}",
+  "@explore_monthDay": {
+    "placeholders": {
+      "month": {},
+      "day": {},
+      "time": {}
+    }
+  },
+  "explore_fullDate": "{year}年{month}月{day}日",
+  "@explore_fullDate": {
+    "placeholders": {
+      "year": {},
+      "month": {},
+      "day": {}
+    }
+  },
+  "explore_sectionToday": "今天",
+  "explore_thisWeek": "本周",
+  "explore_earlier": "更早",
+  "explore_variables": "随机变量",
+  "explore_variablesHint": "每张重新抽取",
+  "explore_variablesInfo": "提示词中启用的顺序或随机块，按各自的抽取规则取值。标“遗传目标”的块会合并抽取结果，组成父本串参与遗传。",
+  "explore_variablesEmpty": "提示词里还没有随机块。插入块库里的随机块（比如画师池），每张图都会重新抽。",
+  "explore_openBlockLibrary": "打开块库",
+  "explore_variableMissing": "块已删除",
+  "explore_poolSize": "池 {count} 项",
+  "@explore_poolSize": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_evolutionTarget": "遗传目标",
+  "explore_draw": "抽 1 张候选",
+  "explore_stopGenerating": "停止生成",
+  "explore_busy": "生成中",
+  "explore_insufficient": "Anlas 不够",
+  "explore_count": "{count} 张",
+  "@explore_count": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_favoritesCount": "收藏 {count}",
+  "@explore_favoritesCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_linesCount": "{count} 条进化线",
+  "@explore_linesCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_progressChildren": "{line} 第 {gen} 代 · {done} / {total}",
+  "@explore_progressChildren": {
+    "placeholders": {
+      "line": {},
+      "gen": {},
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_paused": "已暂停 · {where}",
+  "@explore_paused": {
+    "placeholders": {
+      "where": {}
+    }
+  },
+  "explore_sizeSmall": "小卡片",
+  "explore_sizeLarge": "大卡片",
+  "explore_inspector": "检查器",
+  "explore_hideInspector": "收起",
+  "explore_tabCandidates": "候选",
+  "explore_tabEvolution": "进化",
+  "explore_filterAll": "全部",
+  "explore_filterFavorites": "收藏",
+  "explore_filterUngrouped": "未分组",
+  "explore_addGroup": "分组",
+  "explore_deleteGroup": "删除分组（成员回到未分组）",
+  "explore_newLine": "新进化线",
+  "explore_deleteLine": "删除进化线",
+  "explore_evoHelp": "怎么用",
+  "explore_evoHelpBody": "1. 挑几张喜欢的候选开一条进化线，它们就是第 1 代父本。\n2. 选「发散 / 均衡 / 收口」控制探索或定型；左栏点基因可锁定必保或排除搭便车画师。\n3. 勾选喜欢的子代或老父本培育下一代，未选的自然淘汰；随时可展开任意历史代补抽子代，或跨代选回当前代／下一代。",
+  "explore_select": "多选",
+  "explore_selectAll": "全选",
+  "explore_selectDone": "完成",
+  "explore_selectExit": "退出多选  Esc",
+  "explore_selectHint": "点卡片勾选",
+  "explore_selectedN": "已选 {count} 张",
+  "@explore_selectedN": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_sortNewest": "最新候选在前，点击改为最早在前",
+  "explore_sortOldest": "最早候选在前，点击改为最新在前",
+  "explore_generatingShort": "生成中 {done} / {total}",
+  "@explore_generatingShort": {
+    "placeholders": {
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_filterEmpty": "这个筛选下还没有候选",
+  "explore_showAll": "显示全部",
+  "explore_queued": "排队 #{number}",
+  "@explore_queued": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_generatingN": "生成中 #{number}",
+  "@explore_generatingN": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_failed": "生成失败",
+  "explore_failedHover": "悬停查看原因",
+  "explore_noArtists": "没有抽到画师",
+  "explore_parentTip": "已经是进化线的父本",
+  "explore_favorite": "收藏",
+  "explore_favorited": "已收藏",
+  "explore_unfavorite": "取消收藏",
+  "explore_addToEvolution": "加入进化",
+  "explore_startEvolution": "开始进化",
+  "explore_saveBlock": "存为块",
+  "explore_applyToEditor": "套用到编辑区",
+  "explore_copyArtists": "复制画师串",
+  "explore_openLarge": "看大图",
+  "explore_group": "分组",
+  "explore_groups": "分组",
+  "explore_groupsHint": "按 1–9 快速归组",
+  "explore_ungroup": "移出分组",
+  "explore_delete": "删除",
+  "explore_deleteN": "删除 {count} 张",
+  "@explore_deleteN": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_deleteThis": "删除这张",
+  "explore_deleted": "已删除 {count} 张",
+  "@explore_deleted": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_inspectorEmpty": "点一张候选，这里会写出它抽到了哪些画师",
+  "explore_childN": "子代 #{number}",
+  "@explore_childN": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_genOp": "第 {gen} 代 · {op}",
+  "@explore_genOp": {
+    "placeholders": {
+      "gen": {},
+      "op": {}
+    }
+  },
+  "explore_drawn": "本张抽到",
+  "explore_drawEmpty": "这次没有抽中（池里有空项）",
+  "explore_origin": "怎么来的",
+  "explore_seed": "种子",
+  "explore_elapsed": "耗时",
+  "explore_params": "参数",
+  "explore_sampler": "采样器",
+  "explore_model": "模型",
+  "explore_steps": "{count} 步",
+  "@explore_steps": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_fullPrompt": "完整提示词",
+  "explore_negative": "负面",
+  "explore_failReason": "失败原因",
+  "explore_retryFailed": "重试失败的候选",
+  "explore_waitHint": "生成好以后这里会显示它抽到的画师",
+  "explore_mergedArtists": "合在一起的画师 · {count}",
+  "@explore_mergedArtists": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_multiHint": "存为块会把这些画师合成一个块；开始进化时每张都是一个父本。",
+  "explore_evoEmptyTitle": "还没有进化线",
+  "explore_evoEmptyBody": "在候选里挑几张喜欢的，点“开始进化”，让好的画师组合继续杂交出新组合。",
+  "explore_evoGoPick": "去候选里挑",
+  "explore_gen": "第 {number} 代",
+  "@explore_gen": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_current": "当前",
+  "explore_genFirst": "从候选里选了 {picked} 张作为起点 · {children} 张子代",
+  "@explore_genFirst": {
+    "placeholders": {
+      "picked": {},
+      "children": {}
+    }
+  },
+  "explore_genFrom": "{parents} 个父本 → {children} 张子代 · 由第 {from} 代挑 {picked} 张",
+  "@explore_genFrom": {
+    "placeholders": {
+      "parents": {},
+      "children": {},
+      "from": {},
+      "picked": {}
+    }
+  },
+  "explore_generateChildren": "再生成 {count} 张子代",
+  "@explore_generateChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_children": "子代 · {count}",
+  "@explore_children": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_pickedN": "已选 {count}",
+  "@explore_pickedN": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_breedHint": "勾选留下的子代（或左侧老父本），其余自然淘汰",
+  "explore_breed": "用选中的 {count} 张培育第 {next} 代",
+  "@explore_breed": {
+    "placeholders": {
+      "count": {},
+      "next": {}
+    }
+  },
+  "explore_noChildren": "还没有子代 · 选好进化节奏后点“生成”",
+  "explore_opMutation": "变异",
+  "explore_opCrossover": "交叉",
+  "explore_opInjection": "注入",
+  "explore_searchRuns": "搜索探索",
+  "explore_newRun": "新建探索",
+  "explore_newRunHint": "用当前提示词和参数开一个新的，名字可以之后改",
+  "explore_runRunning": "生成中 {done}/{total}",
+  "@explore_runRunning": {
+    "placeholders": {
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_runPaused": "已暂停 {done}/{total}",
+  "@explore_runPaused": {
+    "placeholders": {
+      "done": {},
+      "total": {}
+    }
+  },
+  "explore_runFailed": "{count} 张失败",
+  "@explore_runFailed": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_noRunMatch": "没有匹配的探索",
+  "explore_runMenuHint": "自动命名：随机块名 + 日期 · 悬停一行点“⋯”改名或删除",
+  "explore_deleteRun": "删除探索",
+  "explore_deleteRunTitle": "删除“{name}”？",
+  "@explore_deleteRunTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_deleteRunBody": "{count} 张候选和所有进化线会一起删掉，不能撤销。图库里的图不受影响。",
+  "@explore_deleteRunBody": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_deleteLineTitle": "删除进化线“{name}”？",
+  "@explore_deleteLineTitle": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_deleteLineBody": "它生成的 {count} 张子代会一起删掉，不能撤销。候选不受影响。",
+  "@explore_deleteLineBody": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_onboardingTitle": "用随机块试画风",
+  "explore_onboardingBody": "每张图从画师池里重新抽，挑出喜欢的组合，再让它们进化。",
+  "explore_step1": "放一个随机块",
+  "explore_step1Body": "在提示词里插入块库里的随机块，比如画师池。",
+  "explore_step2": "抽取候选图",
+  "explore_step2Body": "点击“抽 1 张候选”，新图会排在候选列表最前面。",
+  "explore_step3": "收藏、进化、存为块",
+  "explore_step3Body": "喜欢的收藏起来，拿去进化，满意的组合存成块。",
+  "explore_detected": "已检测到 {count} 个",
+  "@explore_detected": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_noVariables": "还没有随机块",
+  "explore_openPrevious": "打开以前的探索",
+  "explore_evoTitle": "用 {count} 张候选开始进化",
+  "@explore_evoTitle": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_evoJoinTitle": "把 {count} 张加入“{line}”第 {gen} 代",
+  "@explore_evoJoinTitle": {
+    "placeholders": {
+      "count": {},
+      "line": {},
+      "gen": {}
+    }
+  },
+  "explore_evoStep1": "父本",
+  "explore_evoStep1Body": "每张候选的画师串是一个父本",
+  "explore_evoStep2": "子代",
+  "explore_evoStep2Body": "交叉、变异、注入新画师",
+  "explore_evoStep3": "挑选",
+  "explore_evoStep3Body": "勾选喜欢的，培育下一代",
+  "explore_evoNewLine": "新建进化线",
+  "explore_evoJoin": "加入“{line}”第 {gen} 代",
+  "@explore_evoJoin": {
+    "placeholders": {
+      "line": {},
+      "gen": {}
+    }
+  },
+  "explore_lineName": "进化线名称",
+  "explore_lineDefault": "进化线 {number}",
+  "@explore_lineDefault": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_evoParents": "第 1 代父本 · {count}",
+  "@explore_evoParents": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_evoAddParents": "加入的父本 · {count}",
+  "@explore_evoAddParents": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_addCustom": "再加一段自定义画师串",
+  "explore_customHint": "比如 0.8::artist:ciloranko::, artist:rella（回车添加）",
+  "explore_targetBefore": "遗传目标：",
+  "explore_targetAfter": "合并抽取结果，组成父本串",
+  "explore_noTarget": "还没有遗传目标。请在顺序或随机块上开启遗传。",
+  "explore_createOnly": "只创建",
+  "explore_joinOnly": "只加入",
+  "explore_createGenerate": "创建并生成 {count} 张",
+  "@explore_createGenerate": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_saveBlockTitle": "存为提示词块",
+  "explore_untitled": "未命名",
+  "explore_blockFromOne": "来自候选 #{number}",
+  "@explore_blockFromOne": {
+    "placeholders": {
+      "number": {}
+    }
+  },
+  "explore_blockFromMany": "来自 {count} 张候选，已合并去重",
+  "@explore_blockFromMany": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_blockNameMany": "{run} · 精选 {count}",
+  "@explore_blockNameMany": {
+    "placeholders": {
+      "run": {},
+      "count": {}
+    }
+  },
+  "explore_blockContent": "内容",
+  "explore_blockArtists": "只要抽到的画师",
+  "explore_blockFull": "完整正向提示词",
+  "explore_blockFullSingle": "只有一张候选时可以存完整提示词",
+  "explore_blockRemoveHint": "点 × 去掉不要的画师",
+  "explore_blockKept": "保留 {kept} / {total}",
+  "@explore_blockKept": {
+    "placeholders": {
+      "kept": {},
+      "total": {}
+    }
+  },
+  "explore_blockName": "名称",
+  "explore_blockColor": "颜色",
+  "explore_blockFolder": "放到块库",
+  "explore_blockRoot": "块库（根目录）",
+  "explore_blockFooter": "存好后可以在块库里拖进提示词",
+  "explore_keySpace": "空格",
+  "explore_parentsCount": "本代父本 · {count}",
+  "@explore_parentsCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_genRetained": "保留 {count} 个上代父本",
+  "@explore_genRetained": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_generateFirstChildren": "生成 {count} 张子代",
+  "@explore_generateFirstChildren": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "explore_modeExplore": "发散",
+  "explore_modeExploreTip": "高交叉与较多换血注入、较大幅度权重扰动，适合前期寻找方向",
+  "explore_modeBalanced": "均衡",
+  "explore_modeBalancedTip": "画师数量保持稳定，交叉、权重微调与少量换血均衡推进",
+  "explore_modeRefine": "收口",
+  "explore_modeRefineTip": "0 注入、0 删画师，锁定现有画师组合，仅做精细权重微调",
+  "explore_undoGeneration": "撤销本代",
+  "explore_undoGenerationTip": "删除这个尚未生图的空世代，退回上一代重新挑选",
+  "explore_retainParentTip": "勾选可随选中子代一起保留到下一代",
+  "explore_addParentInline": "加自定义父本",
+  "explore_genesTitle": "本代基因",
+  "explore_genesHint": "点击锁定 / 排除",
+  "explore_geneNormalTip": "本代出现 {count}/{total} 次 · 点击锁定为必保基因",
+  "@explore_geneNormalTip": {
+    "placeholders": {
+      "count": {},
+      "total": {}
+    }
+  },
+  "explore_genePinnedTip": "已锁定：下批子代必保留，不被删除或换血 · 点击改为排除",
+  "explore_geneExcludedTip": "已排除：下批子代剥离且不再注入 · 点击恢复",
+  "explore_pickNextGen": "选入下一代",
+  "explore_pickedNextGen": "已选入下一代",
+  "explore_enableTarget": "开启遗传目标",
+  "explore_disableTarget": "关闭遗传目标",
+  "explore_enableTargetQuick": "开启「{name}」遗传",
+  "@explore_enableTargetQuick": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "explore_removedAtoms": "已移除",
+  "promptBlockLibrary_title": "提示词块",
+  "explore_supplementChildren": "补抽 {count} 张",
+  "@explore_supplementChildren": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_promoteToCurrent": "加入第 {gen} 代父本",
+  "@explore_promoteToCurrent": {
+    "placeholders": {
+      "gen": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_pickedWithHistory": "已选 {total}（含历史代 {history}）",
+  "@explore_pickedWithHistory": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "history": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genCrossAdded": "跨代引入 {count} 个",
+  "@explore_genCrossAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explore_genParentsKids": "{parents} 个父本 → {children} 张子代",
+  "@explore_genParentsKids": {
+    "placeholders": {
+      "parents": {
+        "type": "int"
+      },
+      "children": {
+        "type": "int"
+      }
+    }
+  }
+}

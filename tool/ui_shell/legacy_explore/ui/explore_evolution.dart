@@ -13,6 +13,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_inputs.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_lib_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_popover.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
+import '../legacy_l10n.dart';
 import 'explore_contract.dart';
 import 'explore_format.dart';
 import 'explore_page.dart';
@@ -67,11 +68,11 @@ class _ExploreEvolutionBodyState extends State<ExploreEvolutionBody> {
                 child: UiGlyph(UiGlyphs.evo, size: 26, color: c.evo),
               ),
               Text(
-                l.explore_evoEmptyTitle,
+                l.legacy.explore_evoEmptyTitle,
                 style: UiText.sans(15, weight: FontWeight.w700, color: c.ink),
               ),
               Text(
-                l.explore_evoEmptyBody,
+                l.legacy.explore_evoEmptyBody,
                 textAlign: TextAlign.center,
                 style: UiText.sans(12.5, color: c.muted, height: 1.6),
               ),
@@ -82,7 +83,7 @@ class _ExploreEvolutionBodyState extends State<ExploreEvolutionBody> {
                   ctrl.setTab(ExploreTab.candidates);
                   ctrl.setSelecting(true);
                 },
-                children: [Text(l.explore_evoGoPick)],
+                children: [Text(l.legacy.explore_evoGoPick)],
               ),
             ],
           ),
@@ -135,15 +136,23 @@ String _summary(BuildContext context, ExploreGeneration g) {
   final l = context.l10n;
   final kids = g.childKeys.length;
   if (g.fromGeneration == null) {
-    return l.explore_genFirst(g.picked > 0 ? g.picked : g.parents.length, kids);
+    return l.legacy.explore_genFirst(
+      g.picked > 0 ? g.picked : g.parents.length,
+      kids,
+    );
   }
   return [
     if (g.picked > 0)
-      l.explore_genFrom(g.parents.length, kids, g.fromGeneration!, g.picked)
+      l.legacy.explore_genFrom(
+        g.parents.length,
+        kids,
+        g.fromGeneration!,
+        g.picked,
+      )
     else
-      l.explore_genParentsKids(g.parents.length, kids),
-    if (g.retainedCount > 0) l.explore_genRetained(g.retainedCount),
-    if (g.crossGenCount > 0) l.explore_genCrossAdded(g.crossGenCount),
+      l.legacy.explore_genParentsKids(g.parents.length, kids),
+    if (g.retainedCount > 0) l.legacy.explore_genRetained(g.retainedCount),
+    if (g.crossGenCount > 0) l.legacy.explore_genCrossAdded(g.crossGenCount),
   ].join(' · ');
 }
 
@@ -309,19 +318,19 @@ class _CurrentGenState extends State<_CurrentGen> {
     final headerStacked = width < (canUndoGen ? 860 : 760);
 
     final genLabel = g.childKeys.isEmpty
-        ? l.explore_generateFirstChildren(count)
-        : l.explore_generateChildren(count);
+        ? l.legacy.explore_generateFirstChildren(count)
+        : l.legacy.explore_generateChildren(count);
 
     final actionWidgets = <Widget>[
       if (canUndoGen)
         UiBtn(
           key: const Key('explore-undo-gen'),
           tone: UiBtnTone.ghost,
-          tooltip: l.explore_undoGenerationTip,
+          tooltip: l.legacy.explore_undoGenerationTip,
           onTap: () => a.onUndoGeneration!(line.id),
           children: [
             const UiGlyph(UiGlyphs.undo, size: 13),
-            Text(l.explore_undoGeneration),
+            Text(l.legacy.explore_undoGeneration),
           ],
         ),
       _ModeSeg(
@@ -352,9 +361,9 @@ class _CurrentGenState extends State<_CurrentGen> {
                 Row(
                   spacing: 10,
                   children: [
-                    ExploreGenTag(l.explore_gen(g.number)),
+                    ExploreGenTag(l.legacy.explore_gen(g.number)),
                     Text(
-                      l.explore_current,
+                      l.legacy.explore_current,
                       style: UiText.sans(
                         14,
                         weight: FontWeight.w700,
@@ -383,14 +392,10 @@ class _CurrentGenState extends State<_CurrentGen> {
           : Row(
               spacing: 8,
               children: [
-                ExploreGenTag(l.explore_gen(g.number)),
+                ExploreGenTag(l.legacy.explore_gen(g.number)),
                 Text(
-                  l.explore_current,
-                  style: UiText.sans(
-                    14,
-                    weight: FontWeight.w700,
-                    color: c.ink,
-                  ),
+                  l.legacy.explore_current,
+                  style: UiText.sans(14, weight: FontWeight.w700, color: c.ink),
                 ),
                 Expanded(
                   child: Text(
@@ -440,7 +445,7 @@ class _CurrentGenState extends State<_CurrentGen> {
                   },
             children: [
               const UiGlyph(UiGlyphs.plus, size: 12),
-              Text(l.explore_promoteToCurrent(g.number)),
+              Text(l.legacy.explore_promoteToCurrent(g.number)),
             ],
           )
         : null;
@@ -457,12 +462,12 @@ class _CurrentGenState extends State<_CurrentGen> {
             },
       children: [
         UiGlyph(UiGlyphs.branch, size: 13, color: c.onEvo),
-        Text(l.explore_breed(totalBreed, g.number + 1)),
+        Text(l.legacy.explore_breed(totalBreed, g.number + 1)),
       ],
     );
     final pickedLabel = historyTotal > 0
-        ? l.explore_pickedWithHistory(totalBreed, historyTotal)
-        : l.explore_pickedN(totalBreed);
+        ? l.legacy.explore_pickedWithHistory(totalBreed, historyTotal)
+        : l.legacy.explore_pickedN(totalBreed);
     final breedBarStacked = canPromote && width < 980;
 
     final kidsSection = Padding(
@@ -479,7 +484,7 @@ class _CurrentGenState extends State<_CurrentGen> {
                 Row(
                   spacing: 8,
                   children: [
-                    ExploreSect(l.explore_children(g.childKeys.length)),
+                    ExploreSect(l.legacy.explore_children(g.childKeys.length)),
                     const Spacer(),
                     Text(
                       pickedLabel,
@@ -490,7 +495,7 @@ class _CurrentGenState extends State<_CurrentGen> {
                       glyph: UiGlyphs.close,
                       size: 22,
                       glyphSize: 12,
-                      tooltip: l.explore_selectExit,
+                      tooltip: l.legacy.explore_selectExit,
                       onTap: () {
                         ctrl.setSelecting(false);
                         ctrl.clearRetainedParents();
@@ -510,7 +515,7 @@ class _CurrentGenState extends State<_CurrentGen> {
             Row(
               spacing: 8,
               children: [
-                ExploreSect(l.explore_children(g.childKeys.length)),
+                ExploreSect(l.legacy.explore_children(g.childKeys.length)),
                 if (totalBreed > 0) ...[
                   const Spacer(),
                   Text(pickedLabel, style: UiText.sans(12, color: c.muted)),
@@ -519,7 +524,7 @@ class _CurrentGenState extends State<_CurrentGen> {
                     glyph: UiGlyphs.close,
                     size: 22,
                     glyphSize: 12,
-                    tooltip: l.explore_selectExit,
+                    tooltip: l.legacy.explore_selectExit,
                     onTap: () {
                       ctrl.setSelecting(false);
                       ctrl.clearRetainedParents();
@@ -528,7 +533,7 @@ class _CurrentGenState extends State<_CurrentGen> {
                 ] else if (g.childKeys.isNotEmpty)
                   Expanded(
                     child: Text(
-                      l.explore_breedHint,
+                      l.legacy.explore_breedHint,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,
@@ -555,7 +560,7 @@ class _CurrentGenState extends State<_CurrentGen> {
                 spacing: 10,
                 children: [
                   Text(
-                    l.explore_noChildren,
+                    l.legacy.explore_noChildren,
                     textAlign: TextAlign.center,
                     style: UiText.sans(12.5, color: c.muted),
                   ),
@@ -687,7 +692,7 @@ class _ParentsState extends State<_Parents> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
-          child: ExploreSect(l.explore_parentsCount(parents.length)),
+          child: ExploreSect(l.legacy.explore_parentsCount(parents.length)),
         ),
         for (final p in parents)
           _ParentRow(
@@ -720,7 +725,7 @@ class _ParentsState extends State<_Parents> {
                           value: _draft,
                           autofocus: true,
                           height: 30,
-                          hint: l.explore_customHint,
+                          hint: l.legacy.explore_customHint,
                           style: UiText.mono(11.5, color: c.ink),
                           onChanged: (v) => setState(() => _draft = v),
                           onSubmitted: (v) {
@@ -735,7 +740,7 @@ class _ParentsState extends State<_Parents> {
                         size: 26,
                         glyphSize: 13,
                         color: _draft.trim().isNotEmpty ? c.evo : c.faint,
-                        tooltip: l.explore_done,
+                        tooltip: l.legacy.explore_done,
                         onTap: _draft.trim().isNotEmpty
                             ? () => _commit(a)
                             : null,
@@ -745,7 +750,7 @@ class _ParentsState extends State<_Parents> {
                         glyph: UiGlyphs.close,
                         size: 26,
                         glyphSize: 13,
-                        tooltip: l.explore_cancel,
+                        tooltip: l.legacy.explore_cancel,
                         onTap: () => setState(() {
                           _adding = false;
                           _draft = '';
@@ -768,7 +773,7 @@ class _ParentsState extends State<_Parents> {
                         children: [
                           UiGlyph(UiGlyphs.plus, size: 12, color: c.muted),
                           Text(
-                            l.explore_addParentInline,
+                            l.legacy.explore_addParentInline,
                             style: UiText.sans(11.5, color: c.muted),
                           ),
                         ],
@@ -838,7 +843,7 @@ class _ParentRowState extends State<_ParentRow> {
             children: [
               if (widget.selectable)
                 Tooltip(
-                  message: l.explore_retainParentTip,
+                  message: l.legacy.explore_retainParentTip,
                   child: _KidCheck(
                     key: Key('explore-parent-retain-${p.id}'),
                     on: widget.retained,
@@ -878,7 +883,7 @@ class _ParentRowState extends State<_ParentRow> {
                   glyph: UiGlyphs.close,
                   size: 22,
                   glyphSize: 12,
-                  tooltip: l.explore_remove,
+                  tooltip: l.legacy.explore_remove,
                   onTap: widget.onRemove,
                 ),
             ],
@@ -975,9 +980,9 @@ class _GenePool extends StatelessWidget {
         spacing: 6,
         children: [
           ExploreSect(
-            l.explore_genesTitle,
+            l.legacy.explore_genesTitle,
             trailing: Text(
-              l.explore_genesHint,
+              l.legacy.explore_genesHint,
               style: UiText.sans(10.5, color: c.faint),
             ),
           ),
@@ -994,10 +999,13 @@ class _GenePool extends StatelessWidget {
                       total >= 2 &&
                       count == total;
                   final tip = switch (st) {
-                    ExploreGeneState.pinned => l.explore_genePinnedTip,
-                    ExploreGeneState.excluded => l.explore_geneExcludedTip,
-                    ExploreGeneState.normal =>
-                      l.explore_geneNormalTip(count, total),
+                    ExploreGeneState.pinned => l.legacy.explore_genePinnedTip,
+                    ExploreGeneState.excluded =>
+                      l.legacy.explore_geneExcludedTip,
+                    ExploreGeneState.normal => l.legacy.explore_geneNormalTip(
+                      count,
+                      total,
+                    ),
                   };
                   final bg = switch (st) {
                     ExploreGeneState.pinned => c.evoBg,
@@ -1161,7 +1169,7 @@ class _KidState extends State<_Kid> with ExploreQuickOpen {
       ExploreCandidateState.done => ExploreImage(x.thumb ?? x.image),
       ExploreCandidateState.running => const Center(child: UiSpinner(size: 18)),
       ExploreCandidateState.failed => Tooltip(
-        message: x.error ?? l.explore_failed,
+        message: x.error ?? l.legacy.explore_failed,
         child: Center(child: UiGlyph(UiGlyphs.alert, size: 18, color: c.error)),
       ),
       ExploreCandidateState.pending => Center(
@@ -1280,7 +1288,7 @@ class _KidState extends State<_Kid> with ExploreQuickOpen {
               x.atoms,
               maxLines: 1,
               size: 11,
-              empty: x.done ? l.explore_noArtists : '',
+              empty: x.done ? l.legacy.explore_noArtists : '',
             ),
           ],
         ),
@@ -1407,7 +1415,7 @@ class _OldGenState extends State<_OldGen> {
               ),
         children: [
           UiGlyph(UiGlyphs.play, size: 11, filled: true, color: c.onEvo),
-          Text(l.explore_supplementChildren(count)),
+          Text(l.legacy.explore_supplementChildren(count)),
         ],
       ),
     ];
@@ -1443,7 +1451,7 @@ class _OldGenState extends State<_OldGen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                ExploreSect(l.explore_children(g.childKeys.length)),
+                ExploreSect(l.legacy.explore_children(g.childKeys.length)),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -1457,7 +1465,7 @@ class _OldGenState extends State<_OldGen> {
             Row(
               spacing: 8,
               children: [
-                ExploreSect(l.explore_children(g.childKeys.length)),
+                ExploreSect(l.legacy.explore_children(g.childKeys.length)),
                 const Spacer(),
                 ...supplementControls,
               ],
@@ -1473,7 +1481,7 @@ class _OldGenState extends State<_OldGen> {
                 spacing: 8,
                 children: [
                   Text(
-                    l.explore_pickedN(genPickedTotal),
+                    l.legacy.explore_pickedN(genPickedTotal),
                     style: UiText.sans(
                       12,
                       weight: FontWeight.w600,
@@ -1486,7 +1494,7 @@ class _OldGenState extends State<_OldGen> {
                     glyph: UiGlyphs.close,
                     size: 22,
                     glyphSize: 12,
-                    tooltip: l.explore_selectExit,
+                    tooltip: l.legacy.explore_selectExit,
                     onTap: () {
                       ctrl.removeSelected(genPickedKids);
                       ctrl.removeRetainedParents(genRetainedParents);
@@ -1509,7 +1517,9 @@ class _OldGenState extends State<_OldGen> {
                           },
                     children: [
                       UiGlyph(UiGlyphs.plus, size: 12, color: c.onEvo),
-                      Text(l.explore_promoteToCurrent(line.current.number)),
+                      Text(
+                        l.legacy.explore_promoteToCurrent(line.current.number),
+                      ),
                     ],
                   ),
                 ],
@@ -1517,7 +1527,7 @@ class _OldGenState extends State<_OldGen> {
             ),
           if (g.childKeys.isEmpty)
             Text(
-              l.explore_noChildren,
+              l.legacy.explore_noChildren,
               style: UiText.sans(12, color: c.faint),
             )
           else
@@ -1541,7 +1551,7 @@ class _OldGenState extends State<_OldGen> {
             child: Row(
               spacing: 10,
               children: [
-                ExploreGenTag(l.explore_gen(g.number), current: false),
+                ExploreGenTag(l.legacy.explore_gen(g.number), current: false),
                 Expanded(
                   child: Row(
                     spacing: 10,
@@ -1578,7 +1588,7 @@ class _OldGenState extends State<_OldGen> {
                 if (!_open && genPickedTotal > 0)
                   ExplorePill(
                     key: Key('explore-gen-${g.number}-picked'),
-                    l.explore_pickedN(genPickedTotal),
+                    l.legacy.explore_pickedN(genPickedTotal),
                     tone: ExplorePillTone.evo,
                   ),
                 Row(
@@ -1586,7 +1596,9 @@ class _OldGenState extends State<_OldGen> {
                   spacing: 4,
                   children: [
                     Text(
-                      _open ? l.explore_collapse : l.explore_expand,
+                      _open
+                          ? l.legacy.explore_collapse
+                          : l.legacy.explore_expand,
                       style: UiText.sans(
                         12.5,
                         weight: FontWeight.w500,

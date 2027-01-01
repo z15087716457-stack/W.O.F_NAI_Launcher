@@ -40,6 +40,8 @@ void main() {
         final editor = t.state(find.byType(EditableText));
         final placeholder = t.widget<TextField>(input).decoration!.hintText;
         for (final sample in [
+          (420.0, true, '出图看看效果'),
+          (320.0, true, '请保留第一张的构图和配色再生成一张图'),
           (420.0, true, '现在把 V5 那份也精简到和别的模型一样短'),
           (
             340.0,
@@ -58,10 +60,9 @@ void main() {
           await t.tap(input);
           await t.pumpAndSettle();
           final field = t.widget<TextField>(input);
-          final text = t.widget<Text>(find.text(sample.$3));
-          final paragraph = t.renderObject<RenderParagraph>(
-            find.text(sample.$3),
-          );
+          final hint = find.byKey(const Key('agent-inline-hint'));
+          final text = t.widget<Text>(hint);
+          final paragraph = t.renderObject<RenderParagraph>(hint);
           final editable = t
               .state<EditableTextState>(find.byType(EditableText))
               .renderEditable;
@@ -80,7 +81,24 @@ void main() {
                     .topLeft,
               ) -
               t.getTopLeft(input);
-          expect(field.decoration!.hintText, sample.$3);
+          expect(
+            text.textSpan!.toPlainText(includePlaceholders: false),
+            sample.$3,
+          );
+          final tail = paragraph
+              .getBoxesForSelection(
+                TextSelection(
+                  baseOffset: sample.$3.length - 1,
+                  extentOffset: sample.$3.length,
+                ),
+              )
+              .last;
+          final tab = t.getRect(find.text('Tab'));
+          final edge = paragraph.localToGlobal(
+            Offset(tail.right, (tail.top + tail.bottom) / 2),
+          );
+          expect(tab.left - edge.dx, inInclusiveRange(5, 15));
+          expect(tab.center.dy, closeTo(edge.dy, 3));
           expect(field.controller!.text, isEmpty);
           expect(t.state(find.byType(EditableText)), same(editor));
           expect(find.byKey(const Key('agent-suggestion')), findsNothing);
@@ -91,16 +109,13 @@ void main() {
           expect(text.style!.fontSize, field.style!.fontSize);
           expect(text.style!.height, field.style!.height);
           expect(
-            t.getRect(find.text(sample.$3)).left,
+            t.getRect(hint).left,
             closeTo(editable.localToGlobal(Offset.zero).dx, 0.1),
           );
           if (sample.$1 == 420) {
             expect(t.getSize(find.byType(AgentComposer)), emptySize);
           } else {
-            expect(
-              t.getSize(find.text(sample.$3)).height,
-              greaterThan(2 * 13.5 * 1.6),
-            );
+            expect(t.getSize(hint).height, greaterThan(2 * 13.5 * 1.6));
           }
           await captureUiuxRegion(
             t,
@@ -217,15 +232,46 @@ void main() {
     final rect = t.getRect(find.byKey(const Key('drop-boundary')));
     expect(rect, t.getRect(find.byType(AgentComposer)));
     expect(rect.height, lessThan(300));
+    final input = find.byKey(const Key('agent-input'));
+    final surface = find.byKey(const Key('agent-composer-surface'));
+    final hint = find.byKey(const Key('agent-drop'));
+    AnimatedContainer frame() => t.widget<AnimatedContainer>(surface);
+    final idle = frame();
+    final field = t.widget<TextField>(input);
+    void expectNeutral() {
+      expect(hint, findsNothing);
+      expect(frame().decoration, idle.decoration);
+      expect(frame().foregroundDecoration, idle.foregroundDecoration);
+    }
+
+    await t.tap(input);
+    await t.pump();
+    expect(field.focusNode!.hasFocus, isTrue);
+    expectNeutral();
+    await t.enterText(input, '保留当前草稿');
+    await t.pump();
+    expectNeutral();
+    final draft = field.controller!.value;
+    final bounds = t.getRect(surface);
     hover!(true);
     await t.pump();
     expect(t.getRect(find.byKey(const Key('drop-boundary'))), rect);
+    expect(t.getRect(hint), bounds);
+    expect(frame().decoration, isNot(idle.decoration));
+    expect(frame().foregroundDecoration, isNot(idle.foregroundDecoration));
     await captureUiuxRegion(
       t,
       find.byKey(const Key('agent-capture')),
       'composer-drop',
       const Rect.fromLTWH(0, 0, 420, 900),
     );
+    hover!(false);
+    await t.pump();
+    expectNeutral();
+    expect(t.getRect(surface), bounds);
+    expect(t.widget<TextField>(input).controller, same(field.controller));
+    expect(field.controller!.value, draft);
+    expect(field.focusNode!.hasFocus, isTrue);
     expect(t.takeException(), isNull);
   });
 }

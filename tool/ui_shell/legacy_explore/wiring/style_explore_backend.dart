@@ -21,6 +21,7 @@ import 'package:nai_launcher/presentation/providers/style_explore/explore_manual
 import 'package:nai_launcher/presentation/providers/style_explore/explore_roll_capture.dart';
 import 'package:nai_launcher/presentation/providers/style_explore/explore_run_provider.dart';
 import 'package:nai_launcher/presentation/providers/style_explore/explore_run_runner.dart';
+import '../legacy_l10n.dart';
 import '../ui/explore_contract.dart' as ui;
 import 'package:nai_launcher/presentation/wiring/style_explore_platform.dart';
 
@@ -81,7 +82,7 @@ class StyleExploreBackend {
   Future<void> saveBlock(ui.ExploreBlockDraft draft) async {
     if (draft.title.trim().isEmpty ||
         (draft.fullText ?? draft.atoms.join(', ')).trim().isEmpty) {
-      throw StateError(currentL10n.styleExplore_adoptBlockEmpty);
+      throw StateError(currentL10n.legacy.styleExplore_adoptBlockEmpty);
     }
     await ref
         .read(promptBlockLibraryNotifierProvider.notifier)
@@ -159,7 +160,7 @@ class StyleExploreBackend {
       count: 1,
       mode: engine.ExploreEvolutionMode.values.byName(mode.name),
     );
-    if (!started) throw StateError(currentL10n.styleExplore_runBusy);
+    if (!started) throw StateError(currentL10n.legacy.styleExplore_runBusy);
   }
 
   Future<domain.ExploreParentSet> breed(
@@ -367,7 +368,7 @@ class StyleExploreBackend {
           !identical(workflow, ref.read(imageWorkflowControllerProvider))) {
         throw StateError(currentL10n.bridge_conflict);
       }
-      if (busy) throw StateError(currentL10n.styleExplore_runBusy);
+      if (busy) throw StateError(currentL10n.legacy.styleExplore_runBusy);
     }
 
     check();

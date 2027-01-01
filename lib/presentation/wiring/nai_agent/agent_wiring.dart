@@ -918,6 +918,9 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         for (final diff in mapping!.diffs.values)
           if (diff.version.isNotEmpty && !_mapper.undone.contains(diff.id))
             diff.version,
+        if (_mapper.promptInverse case final inverse?
+            when mapping.diffs.containsKey(inverse.id))
+          inverse.version,
         ...promptImports.activeVersionsForPrefix(prefix),
       };
       // Only an actual change in undo availability affects existing cards.
@@ -1506,6 +1509,19 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         final settings = mapping?.settings[id];
         final gallery = mapping?.gallery[id];
         final diff = mapping?.diffs[id];
+        if (diff != null &&
+            (diff.field == 'prompt' ||
+                diff.field == 'negative_prompt' ||
+                diff.characterId != null)) {
+          final inverse = await ref
+              .read(agentDiffUndoProvider)
+              .swapPrompt(diff, r.workspace.agentDirectory);
+          if (inverse == null) return false;
+          _mapper.promptInverse = inverse;
+          _mapper.undone.add(id);
+          if (mounted) setState(() => _revision++);
+          return true;
+        }
         final ok = settings != null
             ? await ref
                   .read(agentSettingsUndoProvider(r.workspace.directory.path))
@@ -1529,6 +1545,24 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
           if (mounted) setState(() => _revision++);
         }
         return ok;
+      },
+      onRedoDiff: (id) async {
+        final diff = _mapper.promptInverse;
+        if (r == null ||
+            diff == null ||
+            diff.id != id ||
+            !_mapper.undone.contains(id) ||
+            !identical(mapping?.diffs[id], diff)) {
+          return false;
+        }
+        final inverse = await ref
+            .read(agentDiffUndoProvider)
+            .swapPrompt(diff, r.workspace.agentDirectory);
+        if (inverse == null) return false;
+        _mapper.promptInverse = inverse;
+        _mapper.undone.remove(id);
+        if (mounted) setState(() => _revision++);
+        return true;
       },
       onUndoDiffs: (ids) async {
         // Group undo is atomic only within one draft version. Settings/gallery
@@ -1655,7 +1689,6 @@ class _AgentWiringState extends ConsumerState<AgentWiring>
         data: data,
         actions: actions,
         slots: AgentSlots(
-          workRole: AgentWorkRole.image,
           headerMark: const AgentStatusMarkWiring(),
           readBlock: (id) {
             final block = ref

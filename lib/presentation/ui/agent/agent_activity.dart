@@ -48,6 +48,7 @@ AgentActivityKind agentActivityKind(String tool) => switch (tool) {
   'novel_check' ||
   'read' => AgentActivityKind.read,
   'bash' ||
+  'powershell' ||
   'codemode' ||
   'code_mode' ||
   'agent_manage' => AgentActivityKind.run,
@@ -104,7 +105,8 @@ abstract final class _P {
   static const think =
       'M12 3l1.9 7.1L21 12l-7.1 1.9L12 21l-1.9-7.1L3 12l7.1-1.9z';
   static const runFrame =
-      'M5.5 4h13A2.5 2.5 0 0121 6.5v11a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 17.5v-11A2.5 2.5 0 015.5 4zM7.5 9.5l3 2.5-3 2.5';
+      'M5.5 4h13A2.5 2.5 0 0121 6.5v11a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 17.5v-11A2.5 2.5 0 015.5 4z';
+  static const runPrompt = 'M7.5 9.5l3 2.5-3 2.5';
   static const cover =
       'M4.5 18.5V5.2Q4.5 3.2 6.5 3.2H18.2Q19.6 3.2 19.6 4.6V16.8H6.8Q4.5 16.8 4.5 18.8Q4.5 20.8 6.8 20.8H19.2M7.8 3.5V16.5';
   static const star =
@@ -153,6 +155,8 @@ class AgentActivityGlyph extends StatelessWidget {
           AgentIcon(_glyph(kind), size: size, color: c),
           if (kind == AgentActivityKind.prepare)
             AgentIcon(_P.star, size: size, color: c),
+          if (kind == AgentActivityKind.run)
+            AgentIcon(_P.runPrompt, size: size, color: c),
           if (kind == AgentActivityKind.run)
             AgentIcon(_P.runCursor, size: size, color: c),
           if (kind == AgentActivityKind.gen)
@@ -395,8 +399,14 @@ class _AgentActivityIconState extends State<AgentActivityIcon>
         return Stack(
           children: [
             base,
-            if ((t * 2).floor().isEven)
-              AgentIcon(_P.runCursor, size: 16, color: color),
+            Transform.translate(
+              offset: Offset(.86 * e, 0),
+              child: AgentIcon(_P.runPrompt, size: 16, color: color),
+            ),
+            Opacity(
+              opacity: .18 + .82 * (1 - e),
+              child: AgentIcon(_P.runCursor, size: 16, color: color),
+            ),
           ],
         );
       case AgentActivityKind.image:
@@ -571,7 +581,7 @@ class AgentAppear extends StatefulWidget {
   final Widget child;
   final bool enabled;
 
-  /// 高度一起展开；行内小件（步骤行）只淡入上浮。
+  /// 高度一起展开。由整轮回复统一控制高度时，这里只淡入。
   final bool grow;
 
   static const duration = Duration(milliseconds: 260);
@@ -632,15 +642,17 @@ class _AgentAppearState extends State<AgentAppear>
     Widget child = AnimatedBuilder(
       animation: curve,
       child: widget.child,
-      builder: (_, child) => c.value == 1
-          ? child!
-          : Opacity(
-              opacity: curve.value,
-              child: Transform.translate(
+      // Keep the subtree mounted when the reveal ends. In particular a
+      // timeline may already have a running preview or an open disclosure.
+      builder: (_, child) => Opacity(
+        opacity: curve.value,
+        child: widget.grow
+            ? Transform.translate(
                 offset: Offset(0, 6 * (1 - curve.value)),
                 child: child,
-              ),
-            ),
+              )
+            : child,
+      ),
     );
     if (widget.grow) {
       // SizeTransition 会放松宽度约束：按外面给的宽度撑满，免得窄内容缩到中间。
@@ -660,7 +672,7 @@ class _AgentAppearState extends State<AgentAppear>
 }
 
 /// 工作中提示行：呼吸的四角星 + 轮换小标语（按正在做的事换一组，偶尔冒彩蛋）
-/// + 已用时间。开始 / 排队 / 等你处理这些真实状态由调用方直接显示，不走这里。
+/// 写作工坊可另传 [since] 显示用时。开始、排队等状态由调用方直接显示。
 class AgentWorkingLine extends StatefulWidget {
   const AgentWorkingLine({
     super.key,
@@ -713,22 +725,31 @@ class _AgentWorkingLineState extends State<AgentWorkingLine>
     if (_still) {
       _breath.stop();
       _rotate?.cancel();
-      _tick?.cancel();
-      _rotate = _tick = null;
+      _rotate = null;
     } else {
       if (!_breath.isAnimating) _breath.repeat();
       _rotate ??= Timer.periodic(AgentWorkingLine.interval, (_) {
         if (mounted) setState(() => _text = _next());
       });
-      _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted && widget.since != null) setState(() {});
-      });
     }
+    _syncElapsedTimer();
+  }
+
+  void _syncElapsedTimer() {
+    if (_still || widget.since == null) {
+      _tick?.cancel();
+      _tick = null;
+      return;
+    }
+    _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
   void didUpdateWidget(covariant AgentWorkingLine old) {
     super.didUpdateWidget(old);
+    if (old.since != widget.since) _syncElapsedTimer();
     // 换了一件事：马上换一句这件事的标语。
     if (old.kind != widget.kind || old.role != widget.role) _text = _next();
   }

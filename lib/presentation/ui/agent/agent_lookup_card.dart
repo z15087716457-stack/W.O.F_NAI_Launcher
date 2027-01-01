@@ -26,24 +26,17 @@ final class _LookupGroup {
 }
 
 class _LookupCard extends StatefulWidget {
-  const _LookupCard({super.key, required this.group});
+  const _LookupCard({super.key, required this.group, this.inline = false});
   final _LookupGroup group;
+  final bool inline;
   @override
   State<_LookupCard> createState() => _LookupCardState();
 }
 
-class _LookupCardState extends State<_LookupCard> {
-  static const _tagCollapsedCount = 6;
-  static const _tagInitialCount = 30;
-  static const _tagExpandStep = 24;
-  static const _docPreviewCount = 2;
-
-  bool _details = false;
-  bool _collapsed = false;
-  int _tagLimit = _tagInitialCount;
+class _LookupCardState extends State<_LookupCard> with _CopyFeedback {
   int _extra = 0;
+  bool _collapsed = false, _details = false;
   final _expanded = <String>{};
-
   String _notice(AppLocalizations l, AgentLookupIssue issue) => switch (issue) {
     AgentLookupIssue.invalid => l.ag_lookupInvalid,
     AgentLookupIssue.relatedLimit => l.ag_relatedLimit,
@@ -75,7 +68,9 @@ class _LookupCardState extends State<_LookupCard> {
       'tags' => l.set_rgShortTags,
       _ => null,
     };
-    final title = agentToolLabel(l, first.tool);
+    final title = first.tool == 'tag_query'
+        ? l.ag_tagList
+        : _callLabel(l, first.tool);
     final hits = group.hits;
     final subjects = steps.map((s) => s.subject).whereType<String>().toSet();
     if (wiki && !_collapsed && hits.length == 1) {
@@ -125,51 +120,63 @@ class _LookupCardState extends State<_LookupCard> {
           [l.ag_lookupNoMatch, ...empty.where((s) => s.isNotEmpty)].join(' · '),
       if (truncated) size == 0 ? l.ag_lookupOmitted : l.ag_lookupTruncated,
     ];
-    final tagLimit = _tagLimit;
-    final docLimit = _docPreviewCount + _extra;
+
+    final limit = (widget.inline ? 5 : 8) + _extra;
+    final docLimit = 2 + _extra;
     final hasDetails = steps.any(
       (s) => s.hasArguments || s.hasResult || s.images.isNotEmpty,
     );
     final accent = failed ? (size > 0 ? c.amber : c.error) : c.muted;
-    final glyph = wiki
-        ? AgentGlyphs.book
-        : related
-        ? AgentGlyphs.layers
-        : first.tool == 'studio_search'
-        ? AgentGlyphs.wand
-        : AgentGlyphs.search;
     final mutedStyle = UiText.sans(11.5, color: c.muted);
+    final table = !wiki && hits.isNotEmpty;
+    final available = table
+        ? hits.length
+        : wiki
+        ? hits.length
+        : docs.length;
+    final shown = table ? limit : docLimit;
+    final batch = hits.map((e) => e.tag).join(', ');
+    final copy = _MiniAction(
+      copied == batch ? AgentGlyphs.check : AgentGlyphs.copy,
+      copied == batch ? l.common_copied : l.ag_psCopyAll,
+      () => _copy(batch),
+      key: Key('agent-copy-tags-$id'),
+    );
     return Column(
       key: Key('agent-lookup-$id'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          spacing: 6,
-          children: [
-            Expanded(
-              child: GestureDetector(
-                key: Key('agent-lookup-toggle-$id'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _collapsed = !_collapsed),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: Row(
+        if (!widget.inline) ...[
+          Row(
+            spacing: 6,
+            children: [
+              Expanded(
+                child: _FlatAction(
+                  key: Key('agent-lookup-toggle-$id'),
+                  onTap: () {
+                    _preserveReadingPosition(context, opening: _collapsed);
+                    setState(() => _collapsed = !_collapsed);
+                  },
+                  builder: (hot) => Row(
                     spacing: 6,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: AgentIcon(glyph, size: 16, color: accent),
+                      AgentActivityGlyph(
+                        _motionKind(first.tool),
+                        size: 15,
+                        color: hot ? c.ink : accent,
                       ),
                       Flexible(
                         child: AgentOverflowText(
                           title,
                           style: UiText.sans(
-                            12.5,
+                            13,
                             color: c.ink,
                             weight: FontWeight.w600,
                           ),
                         ),
                       ),
+                      if (count > 0 || notes.isEmpty)
+                        Text(l.ag_lookupCount(count), style: mutedStyle),
                       AgentIcon(
                         _collapsed
                             ? AgentGlyphs.chevronRight
@@ -181,80 +188,111 @@ class _LookupCardState extends State<_LookupCard> {
                   ),
                 ),
               ),
-            ),
-            if (count > 0 || notes.isEmpty)
-              Text(l.ag_lookupCount(count), style: mutedStyle)
-            else if (_collapsed)
-              Flexible(
-                child: AgentOverflowText(notes.first, style: mutedStyle),
-              ),
-            if (hasDetails)
-              AgentIconButton(
-                key: Key('agent-lookup-details-$id'),
-                glyph: AgentGlyphs.terminal,
-                tooltip: l.ag_galleryDetails,
-                small: true,
-                active: _details,
-                onPressed: () => setState(() => _details = !_details),
-              ),
-          ],
-        ),
-        if (source != null || subjects.isNotEmpty || steps.length > 1)
+              if (table && !_collapsed) copy,
+              if (hasDetails)
+                AgentIconButton(
+                  key: Key('agent-lookup-details-$id'),
+                  glyph: AgentGlyphs.terminal,
+                  tooltip: l.ag_toolDetails,
+                  small: true,
+                  active: _details,
+                  onPressed: () {
+                    _preserveReadingPosition(context, opening: !_details);
+                    setState(() => _details = !_details);
+                  },
+                ),
+            ],
+          ),
+          if (_collapsed && notes.isNotEmpty)
+            AgentOverflowText(notes.first, style: mutedStyle),
+        ],
+        if (source != null ||
+            (!widget.inline &&
+                (related || first.tool == 'studio_search') &&
+                subjects.isNotEmpty))
           Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
             child: AgentOverflowText(
               [
                 ?source,
-                if (steps.length > 1) l.ag_lookupCalls(steps.length),
-                ...subjects.take(12),
-                if (subjects.length > 12) '…',
+                ...subjects.take(5),
+                if (subjects.length > 5) '…',
               ].join(' · '),
               style: mutedStyle,
             ),
           ),
         if (!_collapsed) ...[
-          if (hits.isNotEmpty && !wiki)
-            Padding(
+          if (table)
+            Column(
               key: Key('agent-step-tags-$id'),
-              padding: const EdgeInsets.only(top: 8),
-              child: Wrap(
-                spacing: 4,
-                runSpacing: 5,
-                children: [
-                  for (final hit in hits.take(tagLimit)) _tag(context, hit),
-                  ..._tagControls(context, hits.length),
-                ],
-              ),
-            ),
-          if (wiki || docs.isNotEmpty) ...[
-            for (final (i, item)
-                in (wiki
-                        ? hits.map(
-                            (hit) => (title: hit.tag, summary: hit.summary),
-                          )
-                        : docs)
-                    .take(docLimit)
-                    .indexed)
-              _entry(
-                context,
-                i,
-                item.title,
-                item.summary,
-                wiki ? hits[i] : null,
-              ),
-            if ((wiki ? hits.length : docs.length) > _docPreviewCount)
-              Padding(
-                padding: const EdgeInsets.only(top: 7),
-                child: Wrap(
-                  spacing: 5,
-                  children: _controls(
-                    context,
-                    wiki ? hits.length : docs.length,
-                    docLimit,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: 2,
+                    top: 1,
+                    bottom: 3,
+                    right: 3,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 6,
+                        child: Text(
+                          l.ag_tableTag,
+                          style: UiText.sans(11, color: c.muted),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 4,
+                        child: Text(
+                          l.blockAppearance_translation,
+                          style: UiText.sans(11, color: c.muted),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 48,
+                        child: Text(
+                          l.ag_tableCount,
+                          textAlign: TextAlign.right,
+                          style: UiText.sans(11, color: c.muted),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-          ],
+                for (final hit in hits.take(limit)) _tag(context, hit),
+              ],
+            ),
+          if (wiki)
+            for (final (i, hit) in hits.take(docLimit).indexed)
+              _entry(context, i, hit.tag, hit.summary, hit),
+          for (final (i, item) in docs.take(docLimit).indexed)
+            _entry(context, hits.length + i, item.title, item.summary, null),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 10,
+            children: [
+              if (available > shown)
+                _MiniAction(
+                  AgentGlyphs.chevronRight,
+                  available - shown <= 24
+                      ? l.ag_showHits(available)
+                      : l.ag_galleryMore(available - shown),
+                  () {
+                    _preserveReadingPosition(context, opening: true);
+                    setState(() => _extra += 24);
+                  },
+                  key: Key('agent-tags-more-$id'),
+                ),
+              if (_extra > 0)
+                _MiniAction(AgentGlyphs.chevron, l.ag_diffCollapse, () {
+                  _preserveReadingPosition(context, opening: false);
+                  setState(() => _extra = 0);
+                }, key: Key('agent-tags-less-$id')),
+              if (widget.inline && table) copy,
+            ],
+          ),
           for (final text in notes)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -265,9 +303,11 @@ class _LookupCardState extends State<_LookupCard> {
               ),
             ),
         ],
-        if (_details)
+        if (widget.inline)
+          _RawSteps(steps)
+        else if (_details)
           if (steps.length == 1)
-            _StepDetail(step: first)
+            _StepDetail(step: first, showTool: true)
           else
             _Process(
               index: 0,
@@ -280,45 +320,105 @@ class _LookupCardState extends State<_LookupCard> {
     );
   }
 
-  List<Widget> _tagControls(BuildContext context, int total) {
-    if (total <= _tagCollapsedCount) return const [];
-    final l = context.l10n;
-    final style = UiText.sans(11.5, color: context.ui.muted);
-    final id = widget.group.first.id;
-    return [
-      if (total > _tagLimit)
-        _Chip(
-          key: Key('agent-tags-more-$id'),
-          onTap: () => setState(() => _tagLimit += _tagExpandStep),
-          child: Text(l.ag_galleryMore(total - _tagLimit), style: style),
+  Widget _tag(BuildContext context, AgentTagHit hit) {
+    final c = context.ui;
+    final ok = copied == hit.tag;
+    final t = hit, step = widget.group.first, l = context.l10n;
+    final tip = [
+      [
+        t.tag,
+        if (t.translation != null && t.translation!.isNotEmpty) t.translation!,
+      ].join(' · '),
+      [
+        category(l, t.category),
+        if (t.count != null) l.ag_tagCount(agentNumber(t.count!)),
+      ].where((x) => x.isNotEmpty).join(' · '),
+      if (step.tool == 'tag_related') ...[
+        if (t.score case final score? when score.isFinite)
+          l.ag_relatedScore(score.toStringAsPrecision(3)),
+        if (t.support case final count?)
+          [l.ag_relatedSupport(count), ...t.sources].join(' · '),
+      ],
+      if (t.summary != null && t.summary!.isNotEmpty) t.summary!,
+    ].where((x) => x.isNotEmpty).join('\n');
+    return Tooltip(
+      message: tip,
+      constraints: const BoxConstraints(maxWidth: 320),
+      waitDuration: const Duration(milliseconds: 550),
+      child: _FlatAction(
+        key: Key('agent-tag-${step.id}-${hit.tag}'),
+        label: '${l.ag_copy} ${hit.tag}',
+        onTap: () => _copy(hit.tag),
+        builder: (hover) => Container(
+          constraints: const BoxConstraints(minHeight: 28),
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          decoration: BoxDecoration(
+            color: hover ? c.hover : null,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 6,
+                child: Row(
+                  spacing: 7,
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: color(c, hit.category),
+                      ),
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(0, 4, 6, 4),
+                        child: Text(
+                          hit.tag,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: UiText.mono(
+                            11.8,
+                            height: 1.4,
+                            color: hover ? c.accent : c.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                flex: 4,
+                child: Text(
+                  hit.translation ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: UiText.sans(12, color: c.muted),
+                ),
+              ),
+              SizedBox(
+                width: 48,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: ok || hover
+                      ? AgentIcon(
+                          ok ? AgentGlyphs.check : AgentGlyphs.copy,
+                          size: 14,
+                          color: ok ? c.ok : c.muted,
+                        )
+                      : Text(
+                          hit.count == null ? '' : agentTokens(hit.count!),
+                          style: UiText.mono(11, color: c.muted),
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
-      if (_tagLimit > _tagCollapsedCount)
-        _Chip(
-          key: Key('agent-tags-less-$id'),
-          onTap: () => setState(() => _tagLimit = _tagCollapsedCount),
-          child: Text(l.ag_diffCollapse, style: style),
-        ),
-    ];
-  }
-
-  List<Widget> _controls(BuildContext context, int size, int limit) {
-    final l = context.l10n;
-    final style = UiText.sans(11.5, color: context.ui.muted);
-    final id = widget.group.first.id;
-    return [
-      if (size > limit)
-        _Chip(
-          key: Key('agent-tags-more-$id'),
-          onTap: () => setState(() => _extra += 24),
-          child: Text(l.ag_galleryMore(size - limit), style: style),
-        ),
-      if (_extra > 0)
-        _Chip(
-          key: Key('agent-tags-less-$id'),
-          onTap: () => setState(() => _extra = 0),
-          child: Text(l.ag_diffCollapse, style: style),
-        ),
-    ];
+      ),
+    );
   }
 
   Widget _entry(
@@ -337,7 +437,41 @@ class _LookupCardState extends State<_LookupCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (hit != null)
-            Align(alignment: Alignment.centerLeft, child: _tag(context, hit))
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: title,
+                          style: UiText.mono(
+                            12.5,
+                            color: c.ink,
+                            weight: FontWeight.w600,
+                          ),
+                        ),
+                        if (hit.translation case final name?)
+                          TextSpan(
+                            text: '   $name',
+                            style: UiText.sans(11.5, color: c.muted),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                AgentIconButton(
+                  key: Key('agent-tag-${widget.group.first.id}-$title'),
+                  glyph: copied == title ? AgentGlyphs.check : AgentGlyphs.copy,
+                  tooltip: copied == title
+                      ? context.l10n.common_copied
+                      : context.l10n.ag_copy,
+                  small: true,
+                  onPressed: () => _copy(title),
+                ),
+              ],
+            )
           else
             AgentOverflowText(
               title,
@@ -348,7 +482,7 @@ class _LookupCardState extends State<_LookupCard> {
               padding: const EdgeInsets.only(top: 4),
               child: LayoutBuilder(
                 builder: (context, box) {
-                  final style = UiText.sans(12, color: c.muted);
+                  final style = UiText.sans(12.2, color: c.muted, height: 1.65);
                   final painter = TextPainter(
                     text: TextSpan(
                       text: summary,
@@ -392,8 +526,58 @@ class _LookupCardState extends State<_LookupCard> {
                 },
               ),
             ),
+          if (hit != null) _pairings(context, hit),
         ],
       ),
+    );
+  }
+
+  // Only surface pairings backed by a co-occurrence result in this turn.
+  // A wiki page alone doesn't provide recommendations.
+  Widget _pairings(BuildContext context, AgentTagHit wiki) {
+    final turn = context
+        .dependOnInheritedWidgetOfExactType<AgentTurnNavigationScope>();
+    if (turn == null) return const SizedBox.shrink();
+    String canonical(String tag) =>
+        tag.trim().toLowerCase().replaceAll(' ', '_');
+    final source = canonical(wiki.tag);
+    final choices = <String, AgentTagHit>{};
+    for (final block in turn.blocks.whereType<AgentStepsBlock>()) {
+      for (final step in block.steps) {
+        if (step.tool != 'tag_related' || step.status != AgentStepStatus.done) {
+          continue;
+        }
+        for (final tag in step.tags) {
+          if (choices.length == 6) break;
+          final name = canonical(tag.tag);
+          if (name != source &&
+              tag.sources.any((s) => canonical(s) == source)) {
+            choices.putIfAbsent(name, () => tag);
+          }
+        }
+      }
+    }
+    if (choices.isEmpty) return const SizedBox.shrink();
+    final key = 'pairings-$source';
+    final open = _expanded.contains(key);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _Disclosure(
+            key: Key('agent-$key'),
+            text: context.l10n.ag_tagPairings,
+            open: open,
+            highlight: true,
+            onTap: () => setState(() {
+              if (!_expanded.add(key)) _expanded.remove(key);
+            }),
+          ),
+        ),
+        if (open)
+          for (final tag in choices.values) _tag(context, tag),
+      ],
     );
   }
 
@@ -419,106 +603,4 @@ class _LookupCardState extends State<_LookupCard> {
     AgentTagCategory.meta => l.autocomplete_categoryMeta,
     AgentTagCategory.other => '',
   };
-
-  Widget _tag(BuildContext context, AgentTagHit t) {
-    final s = AgentScope.controlsOf(context);
-    final c = context.ui;
-    final l = context.l10n;
-    final step = widget.group.first;
-    final tint = color(c, t.category);
-    final tip = [
-      [
-        t.tag,
-        if (t.translation != null && t.translation!.isNotEmpty) t.translation!,
-      ].join(' · '),
-      [
-        category(l, t.category),
-        if (t.count != null) l.ag_tagCount(agentNumber(t.count!)),
-      ].where((x) => x.isNotEmpty).join(' · '),
-      if (step.tool == 'tag_related') ...[
-        if (t.score case final score? when score.isFinite)
-          l.ag_relatedScore(score.toStringAsPrecision(3)),
-        if (t.support case final count?)
-          [l.ag_relatedSupport(count), ...t.sources].join(' · '),
-      ],
-      if (t.summary != null && t.summary!.isNotEmpty) t.summary!,
-    ].where((x) => x.isNotEmpty).join('\n');
-    return Tooltip(
-      message: tip,
-      waitDuration: const Duration(milliseconds: 450),
-      constraints: const BoxConstraints(maxWidth: 320),
-      child: _Chip(
-        key: Key('agent-tag-${step.id}-${t.tag}'),
-        onTap: () async {
-          await Clipboard.setData(ClipboardData(text: t.tag));
-          s.toast(l.ag_tagCopied(t.tag));
-        },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 5,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-            ),
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 180),
-                child: Text(
-                  t.tag,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: UiText.mono(11, color: c.ink, height: 1.2),
-                ),
-              ),
-            ),
-            if (t.count != null)
-              Text(
-                agentTokens(t.count!),
-                style: UiText.mono(10, color: c.faint, height: 1.2),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Chip extends StatefulWidget {
-  const _Chip({super.key, required this.child, required this.onTap});
-  final Widget child;
-  final VoidCallback onTap;
-
-  @override
-  State<_Chip> createState() => _ChipState();
-}
-
-class _ChipState extends State<_Chip> {
-  var _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.ui;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          height: 22,
-          padding: const EdgeInsets.symmetric(horizontal: 7),
-          decoration: BoxDecoration(
-            color: _hover ? c.hover : agentSunk(c),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: _hover ? c.border : c.line),
-          ),
-          child: widget.child,
-        ),
-      ),
-    );
-  }
 }

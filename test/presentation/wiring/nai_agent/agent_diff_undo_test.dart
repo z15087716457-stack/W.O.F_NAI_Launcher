@@ -94,6 +94,41 @@ void main() {
       );
     },
   );
+  test(
+    'single prompt redo restores the lane and cannot overwrite a later edit',
+    () async {
+      final params = container.read(generationParamsNotifierProvider.notifier);
+      final service = container.read(agentDiffUndoProvider);
+      params.updatePromptImmediately('old tag');
+      final before = snapshot();
+      params.updatePromptImmediately('new tag');
+      final lane = container.read(
+        pillWorkspaceProvider(PillScopes.main).notifier,
+      );
+      lane.insertTranslationAt(offset: 0, source: 'train', zh: '列车');
+      final after = snapshot();
+      final diff = AgentDiffRestore(
+        id: 'd',
+        version: version(),
+        backup: before,
+        field: 'prompt',
+      );
+      final redo = await service.swapPrompt(diff, directory);
+      expect(redo?.version, version());
+      expect(snapshot()['fields']['prompt'], before['fields']['prompt']);
+      final undo = await service.swapPrompt(redo!, directory);
+      expect(snapshot()['documents']['prompt'], after['documents']['prompt']);
+      expect(snapshot()['fields']['prompt'], after['fields']['prompt']);
+      final stale = await service.swapPrompt(undo!, directory);
+      params.updatePromptImmediately('newer user draft');
+      expect(await service.swapPrompt(stale!, directory), isNull);
+      expect(snapshot()['fields']['prompt'], 'newer user draft');
+      expect(
+        Directory('${directory.path}/draft-backups').listSync(),
+        hasLength(3),
+      );
+    },
+  );
   test('stale version does not write or create a backup', () async {
     final before = snapshot();
     final current = version();

@@ -21,6 +21,8 @@ AgentViewData _view(
   List<AgentBlock> blocks, {
   AgentTurnSummary? summary,
   bool live = false,
+  int attachments = 2,
+  String userText = 'Q',
   ({int attempt, int limit, int? waitId})? retryProgress,
   bool regenerate = true,
 }) {
@@ -36,12 +38,15 @@ AgentViewData _view(
       AgentTurn(
         id: 't1',
         user: AgentUserMessage(
-          text: 'Q',
+          text: userText,
           at: _at,
           entryId: 'e1',
           images: [
-            AgentFixture.img('t1/user/1', source: AgentImageSource.attachment),
-            AgentFixture.img('t1/user/2', source: AgentImageSource.attachment),
+            for (var i = 1; i <= attachments; i++)
+              AgentFixture.img(
+                't1/user/$i',
+                source: AgentImageSource.attachment,
+              ),
           ],
         ),
         reply: AgentReply(
@@ -82,6 +87,1634 @@ String _plain(List<AgentDiffSegment?> w) => w.map((s) => s?.text ?? '…').join(
 void main() {
   setUpAll(loadStudioCaptureFonts);
   setUp(AgentAppear.reset);
+  testWidgets(
+    'elapsed and stage summaries align to the reply margin, with no empty icon slot',
+    (t) async {
+      final stage = AgentStepsBlock(
+        [
+          for (var i = 0; i < 9; i++)
+            AgentStep(
+              id: 'edit$i',
+              tool: 'edit',
+              editedFileKey: 'src/file${i % 7}.dart',
+              status: AgentStepStatus.done,
+            ),
+          for (var i = 0; i < 22; i++)
+            AgentStep(
+              id: 'cmd$i',
+              tool: 'bash',
+              status: AgentStepStatus.done,
+              arguments: 'shell $i',
+            ),
+          const AgentStep(
+            id: 'edit-unknown',
+            tool: 'write',
+            status: AgentStepStatus.done,
+            subject: 'a shortened label',
+          ),
+        ],
+        codeMode: const AgentCodeMode(
+          id: 'pass',
+          status: AgentStepStatus.done,
+          source: 'sample',
+        ),
+      );
+      final blocks = <AgentBlock>[
+        const AgentTextBlock('先检查改动。'),
+        stage,
+        const AgentTextBlock('正在复核结果。'),
+        const AgentStepsBlock([
+          AgentStep(
+            id: 'last',
+            tool: 'powershell',
+            status: AgentStepStatus.done,
+          ),
+        ]),
+        const AgentTextBlock('最终回复。'),
+        const AgentDiffBlock(
+          AgentPromptDiff(
+            id: 'result',
+            field: AgentPromptField.prompt,
+            segments: [AgentDiffSegment('a', AgentDiffKind.added)],
+          ),
+        ),
+      ];
+      final text = find.text('已编辑 7 个文件  ·  已运行 22 条命令');
+      final elapsed = find.text('用时 9 分钟 37 秒');
+      final chip = find.byKey(const ValueKey('agent-code-pass'));
+      Future<void> draw(bool live) async {
+        await pumpAgent(
+          t,
+          width: 320,
+          height: 1080,
+          data: _view(
+            blocks,
+            live: live,
+            attachments: 0,
+            summary: const AgentTurnSummary(
+              took: Duration(minutes: 9, seconds: 37),
+              changes: 1,
+              toolCalls: 33,
+            ),
+          ),
+        );
+        await t.pump(const Duration(milliseconds: 300));
+        expect(t.takeException(), isNull);
+      }
+
+      await draw(true);
+      expect(text, findsOneWidget);
+      final margin = t.getTopLeft(find.text('先检查改动。', findRichText: true)).dx;
+      final icon = find.descendant(
+        of: chip,
+        matching: find.byType(AgentActivityIcon),
+      );
+      expect(t.getTopLeft(icon).dx, closeTo(margin, 1));
+      expect(t.getTopLeft(text).dx - t.getTopRight(icon).dx, closeTo(6, 1));
+      expect(t.getCenter(text).dy, closeTo(t.getCenter(icon).dy, 1));
+      final line = t.renderObject<RenderParagraph>(
+        find.descendant(of: text, matching: find.byType(RichText)),
+      );
+      Rect glyph(int start, int end) => line
+          .getBoxesForSelection(
+            TextSelection(baseOffset: start, extentOffset: end),
+          )
+          .single
+          .toRect();
+      for (final number in RegExp(
+        r'[0-9]+',
+      ).allMatches(line.text.toPlainText())) {
+        final left = glyph(number.start - 2, number.start - 1);
+        final count = glyph(number.start, number.end);
+        final right = glyph(number.end + 1, number.end + 2);
+        expect(count.left - left.right, greaterThan(0));
+        expect(count.left - left.right, closeTo(right.left - count.right, .1));
+      }
+      expect(elapsed, findsNothing);
+      await draw(false);
+      expect(elapsed, findsOneWidget);
+      expect(t.getTopLeft(elapsed).dx, closeTo(margin, 1));
+      expect(
+        t.getTopLeft(elapsed).dx,
+        closeTo(t.getTopLeft(find.text('最终回复。', findRichText: true)).dx, 1),
+      );
+      expect(text, findsNothing);
+      expect(find.text('先检查改动。'), findsNothing);
+      expect(find.text('最终回复。', findRichText: true), findsOneWidget);
+      expect(find.byKey(const Key('agent-diff-result')), findsOneWidget);
+      expect(find.textContaining('用时'), findsOneWidget);
+      expect(find.text('改动 1 处'), findsOneWidget);
+      await t.tap(elapsed);
+      await t.pump();
+      expect(text, findsOneWidget);
+      expect(find.text('已运行 1 条命令'), findsOneWidget);
+      expect(
+        t.getTopLeft(find.text('已运行 1 条命令')).dx,
+        closeTo(t.getTopLeft(text).dx, 1),
+      );
+      expect(t.getTopLeft(elapsed).dx, closeTo(margin, 1));
+      await t.tap(chip);
+      await t.pump();
+      expect(find.byKey(const ValueKey('commands-cmd0')), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('commands-cmd0')));
+      await t.pump();
+      expect(find.text('shell 21'), findsOneWidget);
+      await t.tap(elapsed);
+      await t.pump();
+      expect(text, findsNothing);
+      expect(find.byKey(const Key('agent-diff-result')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a single stage opens its details directly and preserves a manual inspection',
+    (t) async {
+      const steps = AgentStepsBlock([
+        AgentStep(
+          id: 'one',
+          tool: 'bash',
+          status: AgentStepStatus.done,
+          arguments: 'sample',
+        ),
+      ]);
+      await pumpAgent(
+        t,
+        data: _view(
+          [steps, const AgentTextBlock('完成。')],
+          attachments: 0,
+          summary: const AgentTurnSummary(took: Duration(seconds: 43)),
+        ),
+      );
+      expect(find.text('用时 43 秒'), findsOneWidget);
+      expect(find.textContaining('用时'), findsOneWidget);
+      await t.tap(find.text('用时 43 秒'));
+      await t.pump();
+      expect(find.byKey(const Key('agent-step-one')), findsOneWidget);
+      await t.tap(find.byKey(const Key('agent-step-one')));
+      await t.pump();
+      expect(find.text('sample'), findsOneWidget);
+      final sampleTop = t.getTopLeft(find.text('sample'));
+      await pumpAgent(
+        t,
+        data: _view(
+          [
+            steps,
+            const AgentTextBlock('过渡。'),
+            const AgentStepsBlock([
+              AgentStep(
+                id: 'two',
+                tool: 'powershell',
+                status: AgentStepStatus.done,
+              ),
+            ]),
+            const AgentTextBlock('完成。'),
+          ],
+          attachments: 0,
+          summary: const AgentTurnSummary(took: Duration(seconds: 58)),
+        ),
+      );
+      expect(find.text('sample'), findsOneWidget);
+      expect(find.text('用时 58 秒'), findsOneWidget);
+      expect(t.getTopLeft(find.text('sample')), sampleTop);
+    },
+  );
+
+  testWidgets(
+    'one elapsed row restores replies, commands and tool previews in order',
+    (t) async {
+      const summary = AgentTurnSummary(took: Duration(minutes: 6, seconds: 6));
+      final blocks = <AgentBlock>[
+        const AgentTextBlock('先检查设置。'),
+        const AgentStepsBlock([
+          AgentStep(id: 'cmd', tool: 'bash', status: AgentStepStatus.done),
+        ]),
+        const AgentTextBlock('核对标签。'),
+        const AgentStepsBlock([
+          AgentStep(
+            id: 'tag',
+            tool: 'tag_query',
+            status: AgentStepStatus.done,
+            tags: [AgentTagHit(tag: 'ocean')],
+          ),
+        ]),
+        const AgentTextBlock('再对照参考图。'),
+        AgentStepsBlock([_read('a'), _read('b')]),
+        const AgentTextBlock('检查完成。'),
+      ];
+      final elapsed = find.text('用时 6 分钟 6 秒');
+      final finalText = find.text('检查完成。', findRichText: true);
+      final stages = [
+        find.text('先检查设置。', findRichText: true),
+        find.text('已运行 1 条命令'),
+        find.text('核对标签。', findRichText: true),
+        find.byKey(const Key('agent-tag-tag-ocean')),
+        find.text('再对照参考图。', findRichText: true),
+        find.byKey(const Key('agent-step-images-a')),
+      ];
+      Future<void> draw(bool live) => pumpAgent(
+        t,
+        width: 320,
+        height: 1130,
+        data: _view(blocks, attachments: 0, live: live, summary: summary),
+      );
+      void checkOrder() {
+        expect(find.text('查看过程'), findsNothing);
+        var top = 0.0;
+        for (final item in [...stages, finalText]) {
+          expect(item, findsOneWidget);
+          final y = t.getTopLeft(item).dy;
+          expect(y, greaterThan(top));
+          top = y;
+        }
+      }
+
+      await draw(true);
+      expect(elapsed, findsNothing);
+      checkOrder();
+      await draw(false);
+      for (var i = 0; i < 2; i++) {
+        expect(elapsed, findsOneWidget);
+        expect(finalText, findsOneWidget);
+        for (final item in stages) {
+          expect(item, findsNothing);
+        }
+        await t.tap(elapsed);
+        await t.pumpAndSettle();
+        checkOrder();
+        expect(
+          t.getTopLeft(elapsed).dy,
+          lessThan(t.getTopLeft(stages.first).dy),
+        );
+        final photos = find.text('已查看 2 张图片');
+        await t.tap(photos);
+        await t.pumpAndSettle();
+        expect(stages.last, findsNothing);
+        expect(finalText, findsOneWidget);
+        await t.tap(photos);
+        await t.pumpAndSettle();
+        checkOrder();
+        await t.tap(elapsed);
+        await t.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'unmeasured batches name their actual calls and expose source-only scripts',
+    (t) async {
+      await pumpAgent(
+        t,
+        width: 320,
+        data: _view([
+          AgentStepsBlock([
+            for (var i = 0; i < 3; i++)
+              AgentStep(
+                id: 'd$i',
+                tool: 'studio_context',
+                status: AgentStepStatus.done,
+              ),
+          ]),
+          const AgentTextBlock('接着读文件。'),
+          AgentStepsBlock(
+            [
+              for (var i = 0; i < 2; i++)
+                AgentStep(
+                  id: 'f$i',
+                  tool: 'read',
+                  status: AgentStepStatus.done,
+                ),
+            ],
+            codeMode: const AgentCodeMode(
+              id: 'files',
+              source: '',
+              status: AgentStepStatus.done,
+            ),
+          ),
+          const AgentTextBlock('最后核对脚本。'),
+          const AgentStepsBlock(
+            [],
+            codeMode: AgentCodeMode(
+              id: 'source',
+              source: 'return 1',
+              status: AgentStepStatus.done,
+            ),
+          ),
+          const AgentTextBlock('核对完毕。'),
+        ], attachments: 0),
+      );
+      expect(find.text('查看过程'), findsNothing);
+      expect(find.text('查看脚本'), findsOneWidget);
+      for (final (label, id) in [
+        ('读取草稿 · 3 次调用', 'd2'),
+        ('读文件 · 2 次调用', 'f1'),
+      ]) {
+        final head = find.text(label);
+        await t.tap(head);
+        await t.pumpAndSettle();
+        expect(head, findsOneWidget);
+        expect(find.byKey(Key('agent-step-$id')), findsOneWidget);
+        await t.tap(head);
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.text('查看脚本'));
+      await t.pumpAndSettle();
+      expect(find.byType(AgentCodeBlock), findsOneWidget);
+    },
+  );
+
+  testWidgets('keep standalone answers and failed image reads visible', (
+    t,
+  ) async {
+    for (final failed in [true, false]) {
+      await pumpAgent(
+        t,
+        data: _view(
+          [
+            const AgentTextBlock('检查一下。'),
+            if (failed) ...[
+              const AgentStepsBlock([
+                AgentStep(
+                  id: 'cmd',
+                  tool: 'bash',
+                  status: AgentStepStatus.done,
+                ),
+              ]),
+              AgentStepsBlock([
+                _read('failed', status: AgentStepStatus.failed),
+              ]),
+            ] else
+              const AgentStepsBlock([
+                AgentStep(
+                  id: 'answer',
+                  tool: 'tag_query',
+                  status: AgentStepStatus.done,
+                  tags: [AgentTagHit(tag: 'ocean')],
+                ),
+              ]),
+            const AgentTextBlock('结果。'),
+          ],
+          attachments: 0,
+          summary: const AgentTurnSummary(took: Duration(seconds: 8)),
+        ),
+      );
+      expect(find.byKey(const Key('agent-turn-elapsed')), findsNothing);
+      expect(
+        find.byKey(
+          Key(failed ? 'agent-step-failed' : 'agent-tag-answer-ocean'),
+        ),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets(
+    'a direct draft read between scripts stays in the same failed timeline',
+    (t) async {
+      const done = AgentStepStatus.done;
+      const blocks = <AgentBlock>[
+        AgentThinkingBlock('读草稿'),
+        AgentStepsBlock(
+          [],
+          codeMode: AgentCodeMode(id: 'a', source: 'first()', status: done),
+        ),
+        AgentThinkingBlock('看提示词'),
+        AgentStepsBlock(
+          [],
+          codeMode: AgentCodeMode(id: 'b', source: 'second()', status: done),
+        ),
+        AgentThinkingBlock('核对提示词组'),
+        AgentStepsBlock([
+          AgentStep(
+            id: 'draft',
+            tool: 'studio_context',
+            subject: 'summary',
+            status: done,
+            result: 'draft result',
+          ),
+        ]),
+        AgentStepsBlock(
+          [
+            AgentStep(id: 'one', tool: 'prompt_set', status: done),
+            AgentStep(id: 'two', tool: 'studio_context', status: done),
+            AgentStep(id: 'three', tool: 'prompt_set', status: done),
+          ],
+          codeMode: AgentCodeMode(
+            id: 'last',
+            source: 'last()',
+            status: AgentStepStatus.failed,
+            errorText: 'script error',
+          ),
+        ),
+      ];
+      for (final live in [true, false]) {
+        await pumpAgent(
+          t,
+          width: 320,
+          height: 1080,
+          data: _view(
+            blocks,
+            live: live,
+            attachments: 0,
+            summary: const AgentTurnSummary(took: Duration(seconds: 32)),
+          ),
+        );
+        final head = find.text('调用失败');
+        expect(head, findsOneWidget);
+        expect(find.byKey(const Key('agent-code-a')), findsOneWidget);
+        expect(find.byKey(const Key('agent-code-last')), findsNothing);
+        expect(find.text('查看脚本'), findsNothing);
+        expect(find.byType(AgentThinking), findsNothing);
+        expect(find.byType(AgentStepRow), findsNothing);
+        expect(
+          find.textContaining('summary', findRichText: true),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('agent-step-three')).hitTestable(),
+          findsOneWidget,
+        );
+        await t.tap(head);
+        await t.pump();
+        expect(find.text('查看脚本'), findsNWidgets(3));
+        expect(find.byType(AgentThinking), findsNWidgets(3));
+        expect(find.text('script error'), findsOneWidget);
+        final rows = [
+          for (final key in [
+            'code-source-a',
+            'code-source-b',
+            'step-draft',
+            'step-one',
+            'step-two',
+            'step-three',
+            'code-source-last',
+          ])
+            t.getTopLeft(find.byKey(Key('agent-$key'))).dy,
+        ];
+        expect(rows, orderedEquals(rows.toList()..sort()));
+        // The expanded detail survives closing the parent and switching
+        // from the live reply to its completed history.
+        if (live) {
+          await t.tap(find.byKey(const Key('agent-step-draft')));
+          await t.pump();
+        }
+        expect(find.text('draft result'), findsOneWidget);
+        await t.tap(head);
+        await t.pump();
+        expect(find.text('draft result'), findsNothing);
+      }
+    },
+  );
+
+  testWidgets(
+    'real replies split runs and whitespace keeps both tool orders together',
+    (t) async {
+      const done = AgentStepStatus.done;
+      AgentStepsBlock draft(String id) => AgentStepsBlock([
+        AgentStep(id: id, tool: 'studio_context', status: done),
+      ]);
+      AgentStepsBlock script(String id) => AgentStepsBlock([
+        AgentStep(id: '$id/read', tool: 'read', status: done),
+      ], codeMode: AgentCodeMode(id: id, source: 'read()', status: done));
+      final blocks = [
+        draft('first'),
+        const AgentTextBlock('  \n '),
+        const AgentThinkingBlock('先核对'),
+        script('one'),
+        const AgentTextBlock('核对完毕。'),
+        script('two'),
+        draft('middle'),
+        const AgentTextBlock('再看一遍。'),
+        draft('third'),
+        script('three'),
+        const AgentTextBlock('最终回复。'),
+      ];
+      final head = find.text('读取草稿  ·  读文件');
+      final middle = find.text('读文件  ·  读取草稿');
+      final answer = find.text('最终回复。', findRichText: true);
+      Future<void> draw(bool live) => pumpAgent(
+        t,
+        width: 320,
+        height: 970,
+        data: _view(
+          blocks,
+          live: live,
+          attachments: 0,
+          summary: const AgentTurnSummary(took: Duration(seconds: 44)),
+        ),
+      );
+      void checkStages() {
+        expect(head, findsNWidgets(2));
+        expect(middle, findsOneWidget);
+        final order = [
+          head.at(0),
+          find.text('核对完毕。', findRichText: true),
+          middle,
+          find.text('再看一遍。', findRichText: true),
+          head.at(1),
+          answer,
+        ].map((f) => t.getTopLeft(f).dy).toList();
+        expect(order, orderedEquals(order.toList()..sort()));
+      }
+
+      await draw(true);
+      checkStages();
+      await draw(false);
+      expect(head, findsNothing);
+      expect(middle, findsNothing);
+      expect(answer, findsOneWidget);
+      await t.tap(find.text('用时 44 秒'));
+      await t.pumpAndSettle();
+      checkStages();
+      await t.tap(middle);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('agent-step-two/read')), findsOneWidget);
+      expect(find.byKey(const Key('agent-step-middle')), findsOneWidget);
+      expect(find.text('查看脚本'), findsOneWidget);
+    },
+  );
+
+  testWidgets('multiple native batches group on either side of a result card', (
+    t,
+  ) async {
+    const done = AgentStepStatus.done;
+    await pumpAgent(
+      t,
+      data: _view(
+        const [
+          AgentStepsBlock([
+            AgentStep(id: 'before', tool: 'studio_context', status: done),
+          ]),
+          AgentThinkingBlock('先核对'),
+          AgentStepsBlock([
+            AgentStep(id: 'edit', tool: 'prompt_update', status: done),
+          ]),
+          AgentDiffBlock(
+            AgentPromptDiff(
+              id: 'keep',
+              field: AgentPromptField.prompt,
+              segments: [AgentDiffSegment('sea', AgentDiffKind.added)],
+            ),
+          ),
+          AgentStepsBlock([AgentStep(id: 'after', tool: 'read', status: done)]),
+          AgentStepsBlock(
+            [],
+            codeMode: AgentCodeMode(
+              id: 'script',
+              status: done,
+              source: 'verify()',
+            ),
+          ),
+          AgentTextBlock('已核对。'),
+        ],
+        attachments: 0,
+        summary: const AgentTurnSummary(took: Duration(seconds: 8)),
+      ),
+    );
+    final before = find.byKey(const Key('agent-code-before'));
+    final card = find.byKey(const Key('agent-diff-keep'));
+    final after = find.byKey(const Key('agent-code-after'));
+    expect(t.getTopLeft(before).dy, lessThan(t.getTopLeft(card).dy));
+    expect(t.getTopLeft(card).dy, lessThan(t.getTopLeft(after).dy));
+    expect(find.byType(AgentThinking), findsNothing);
+    expect(find.text('查看脚本'), findsNothing);
+    await t.tap(before);
+    await t.pump();
+    expect(find.byType(AgentThinking), findsOneWidget);
+    expect(card, findsOneWidget);
+    expect(find.text('查看脚本'), findsNothing);
+  });
+
+  testWidgets('no success rollup for errors or incomplete history', (t) async {
+    for (final failure in [true, false]) {
+      await pumpAgent(
+        t,
+        data: _view(
+          [
+            AgentStepsBlock(
+              const [],
+              codeMode: AgentCodeMode(
+                id: 'partial',
+                status: failure ? AgentStepStatus.failed : AgentStepStatus.done,
+                source: '',
+                incomplete: !failure,
+              ),
+            ),
+            const AgentTextBlock('还有一项没有完成。'),
+          ],
+          attachments: 0,
+          summary: const AgentTurnSummary(took: Duration(minutes: 2)),
+        ),
+      );
+      expect(find.byKey(const Key('agent-turn-elapsed')), findsNothing);
+      expect(find.text('用时 2 分钟'), findsNothing);
+      if (failure) expect(find.text('调用失败'), findsOneWidget);
+    }
+  });
+
+  testWidgets(
+    'Wiki pairings follow only matching co-occurrence evidence in this turn',
+    (t) async {
+      await pumpAgent(
+        t,
+        width: 320,
+        height: 1150,
+        data: _view([
+          const AgentStepsBlock([
+            AgentStep(
+              id: 'w',
+              tool: 'wiki_query',
+              status: AgentStepStatus.done,
+              lookup: AgentLookup(total: 2),
+              tags: [
+                AgentTagHit(tag: 'sun glitter', summary: '水面波光'),
+                AgentTagHit(tag: 'train', summary: '列车'),
+              ],
+            ),
+            AgentStep(
+              id: 'links',
+              tool: 'tag_related',
+              status: AgentStepStatus.done,
+              lookup: AgentLookup(total: 2),
+              tags: [
+                AgentTagHit(tag: 'ripples', sources: ['sun_glitter']),
+                AgentTagHit(tag: 'clouds', sources: ['sky']),
+              ],
+            ),
+          ]),
+        ], attachments: 0),
+      );
+      expect(find.text('搭配建议'), findsOneWidget);
+      await t.tap(find.text('搭配建议'));
+      await t.pump();
+      expect(find.byKey(const Key('agent-tag-w-ripples')), findsOneWidget);
+      expect(find.byKey(const Key('agent-tag-w-clouds')), findsNothing);
+      await t.tap(find.text('搭配建议'));
+      await t.pump();
+      expect(find.byKey(const Key('agent-tag-w-ripples')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'mixed scripts nest only their adjacent shell calls and preserve details',
+    (t) async {
+      await pumpAgent(
+        t,
+        width: 320,
+        height: 1100,
+        data: _view([
+          const AgentStepsBlock(
+            [
+              AgentStep(
+                id: 'ctx',
+                tool: 'studio_context',
+                status: AgentStepStatus.done,
+              ),
+              AgentStep(
+                id: 'c1',
+                tool: 'bash',
+                status: AgentStepStatus.done,
+                arguments: 'cmd1',
+              ),
+              AgentStep(
+                id: 'c2',
+                tool: 'powershell',
+                status: AgentStepStatus.done,
+                arguments: 'cmd2',
+              ),
+              AgentStep(
+                id: 'after',
+                tool: 'read',
+                status: AgentStepStatus.done,
+              ),
+            ],
+            codeMode: AgentCodeMode(
+              id: 'mixed',
+              source: '',
+              status: AgentStepStatus.done,
+            ),
+          ),
+        ], attachments: 0),
+      );
+      expect(find.text('已运行 4 条命令'), findsNothing);
+      await t.tap(find.byKey(const ValueKey('agent-code-mixed')));
+      await t.pump();
+      expect(find.text('已运行 2 条命令'), findsOneWidget);
+      await t.tap(find.text('已运行 2 条命令'));
+      await t.pump();
+      expect(find.text('cmd1'), findsOneWidget);
+      expect(find.text('cmd2'), findsOneWidget);
+      expect(find.byKey(const Key('agent-step-after')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'position comparison switches coordinates without editing the draft',
+    (t) async {
+      await pumpAgent(
+        t,
+        width: 320,
+        data: _view([
+          const AgentPositionBlock(
+            id: 'p',
+            aspect: 1.5,
+            marks: [
+              AgentPositionMark(
+                index: 0,
+                name: 'Alice',
+                before: Offset(.25, .5),
+                after: Offset(.75, .5),
+              ),
+            ],
+          ),
+        ], attachments: 0),
+      );
+      final mark = find.byKey(const Key('agent-position-dot-0'));
+      final button = find.byKey(const Key('agent-compare-p'));
+      final end = t.getCenter(mark);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(t.getCenter(mark).dx, lessThan(end.dx));
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(t.getCenter(mark), end);
+    },
+  );
+
+  testWidgets(
+    'read-only search is shown once, edits keep it inside the process',
+    (t) async {
+      int built = 0;
+      final search = AgentStepsBlock(
+        [
+          for (final id in ['q1', 'q2'])
+            AgentStep(
+              id: id,
+              tool: 'tag_query',
+              status: AgentStepStatus.done,
+              lookup: const AgentLookup(total: 1),
+              tags: const [
+                AgentTagHit(
+                  tag: 'clear water',
+                  translation: '清澈水面',
+                  count: 320,
+                ),
+              ],
+              resultBuilder: () {
+                built++;
+                return 'result $id';
+              },
+            ),
+        ],
+        codeMode: const AgentCodeMode(
+          id: 'lookup',
+          source: 'lookup()',
+          status: AgentStepStatus.done,
+        ),
+      );
+      final tag = find.byKey(const Key('agent-tag-q1-clear water'));
+      final head = find.byKey(const ValueKey('agent-code-lookup'));
+      await pumpAgent(
+        t,
+        data: _view([search, const AgentTextBlock('完成')], attachments: 0),
+      );
+      expect(tag, findsOneWidget);
+      await t.tap(head);
+      await t.pump();
+      expect(built, 0, reason: 'standalone answers keep raw calls closed');
+      await t.tap(find.text('查询标签'));
+      await t.pump();
+      expect(tag, findsOneWidget);
+      expect(find.text('result q2'), findsOneWidget);
+      await t.tap(find.text('查询标签'));
+      await t.pump();
+      await t.tap(head);
+      await t.pump();
+      built = 0;
+      await pumpAgent(
+        t,
+        width: 320,
+        data: _view([
+          search,
+          const AgentThinkingBlock('核对构图'),
+          AgentStepsBlock(
+            [_read('photo')],
+            codeMode: const AgentCodeMode(
+              id: 'photo',
+              source: 'read()',
+              status: AgentStepStatus.done,
+            ),
+          ),
+          const AgentDiffBlock(
+            AgentPromptDiff(
+              id: 'd',
+              field: AgentPromptField.prompt,
+              segments: [AgentDiffSegment('clear water', AgentDiffKind.added)],
+            ),
+          ),
+        ], attachments: 0),
+      );
+      expect(tag, findsNothing);
+      expect(find.text('已查看 1 张图片  ·  已查标签 2 次'), findsOneWidget);
+      expect(find.byKey(const Key('agent-diff-d')), findsOneWidget);
+      await t.tap(head);
+      await t.pump();
+      expect(find.text('查看脚本'), findsNWidgets(2));
+      expect(tag, findsOneWidget);
+      expect(find.byKey(const Key('agent-step-images-photo')), findsOneWidget);
+      expect(built, 0);
+      await t.tap(
+        find.descendant(
+          of: find.byKey(const Key('agent-lookup-q1')),
+          matching: find.text('调用详情'),
+        ),
+      );
+      await t.pump();
+      expect(find.text('result q1'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'process previews the first five hits and keeps a manually closed batch closed',
+    (t) async {
+      final head = find.byKey(const ValueKey('agent-code-tags'));
+      final table = find.byKey(const Key('agent-step-tags-q0'));
+      Future<void> draw(int queries, {bool done = false}) async {
+        await pumpAgent(
+          t,
+          width: 320,
+          height: 930,
+          data: _view(
+            [
+              AgentStepsBlock(
+                [
+                  for (var i = 0; i < queries; i++)
+                    AgentStep(
+                      id: 'q$i',
+                      tool: 'tag_query',
+                      status: AgentStepStatus.done,
+                      tags: [
+                        for (var j = 0; j < (i == 0 ? 5 : 6); j++)
+                          AgentTagHit(tag: 'cloud_${i}_$j'),
+                      ],
+                    ),
+                  if (done)
+                    const AgentStep(
+                      id: 'edit',
+                      tool: 'prompt_update',
+                      status: AgentStepStatus.done,
+                    ),
+                ],
+                codeMode: AgentCodeMode(
+                  id: 'tags',
+                  status: done ? AgentStepStatus.done : AgentStepStatus.running,
+                  source: 'lookup()',
+                ),
+              ),
+            ],
+            live: !done,
+            attachments: 0,
+          ),
+        );
+      }
+
+      await draw(30);
+      expect(table, findsNothing);
+      await t.tap(head);
+      await t.pump();
+      expect(table, findsOneWidget);
+      expect(find.text('+174'), findsOneWidget);
+      expect(find.byKey(const Key('agent-tag-q0-cloud_4_0')), findsOneWidget);
+      expect(find.byKey(const Key('agent-tag-q0-cloud_5_0')), findsNothing);
+      await t.tap(find.text('查询标签'));
+      await t.pump();
+      await draw(31);
+      expect(table, findsNothing);
+      await draw(31, done: true);
+      expect(table, findsNothing);
+      await t.tap(head);
+      await t.pump();
+      await t.tap(head);
+      await t.pump();
+      expect(table, findsNothing);
+      await t.tap(find.text('查询标签'));
+      await t.pump();
+      expect(find.text('+180'), findsOneWidget);
+      await t.tap(find.text('+180'));
+      await t.pump();
+      expect(find.text('+156'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'default previews do not pin old steps outside the process window',
+    (t) async {
+      Future<void> draw(int count) async {
+        await pumpAgent(
+          t,
+          height: 1100,
+          data: _view(
+            [
+              AgentStepsBlock(
+                [
+                  const AgentStep(
+                    id: 'wiki',
+                    tool: 'wiki_query',
+                    status: AgentStepStatus.done,
+                    tags: [
+                      AgentTagHit(tag: 'cloud'),
+                      AgentTagHit(tag: 'sky'),
+                      AgentTagHit(tag: 'sun'),
+                    ],
+                  ),
+                  for (var i = 0; i < count; i++)
+                    AgentStep(
+                      id: 'r$i',
+                      tool: 'read',
+                      status: AgentStepStatus.done,
+                    ),
+                ],
+                codeMode: const AgentCodeMode(
+                  id: 'long',
+                  source: 'read()',
+                  status: AgentStepStatus.running,
+                ),
+              ),
+            ],
+            live: true,
+            attachments: 0,
+          ),
+        );
+      }
+
+      await draw(1);
+      await t.tap(find.byKey(const ValueKey('agent-code-long')));
+      await t.pump();
+      expect(find.byKey(const Key('agent-tag-wiki-sky')), findsOneWidget);
+      expect(find.byKey(const Key('agent-tag-wiki-sun')), findsNothing);
+      await draw(17);
+      expect(find.byKey(const Key('agent-lookup-wiki')), findsNothing);
+      await t.tap(find.text('还有 3 步'));
+      await t.pump();
+      expect(find.byKey(const Key('agent-tag-wiki-sky')), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'commands use the terminal and actual calls, with stable details',
+    (t) async {
+      Future<void> draw(AgentStepStatus state) async {
+        final live = state == AgentStepStatus.running;
+        await pumpAgent(
+          t,
+          width: 320,
+          dark: true,
+          animate: live,
+          data: _view(
+            [
+              AgentStepsBlock(
+                [
+                  for (final (i, tool) in [
+                    'bash',
+                    'powershell',
+                    'bash',
+                  ].indexed)
+                    AgentStep(
+                      id: 'cmd$i',
+                      tool: tool,
+                      status: i == 2 ? state : AgentStepStatus.done,
+                      arguments: 'command $i',
+                      duration: const Duration(milliseconds: 12),
+                    ),
+                ],
+                codeMode: AgentCodeMode(
+                  id: 'cmd',
+                  status: state,
+                  source: 'run()',
+                  planned: const ['bash', 'bash', 'bash', 'bash'],
+                ),
+              ),
+            ],
+            live: live,
+            attachments: 0,
+          ),
+        );
+        await t.pump(const Duration(milliseconds: 380));
+      }
+
+      await draw(AgentStepStatus.running);
+      expect(find.text('正在执行 3 条命令'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('agent-activity-run-running')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('12ms'), findsNothing);
+      expect(find.byKey(const Key('agent-step-cmd1')), findsNothing);
+      await t.tap(find.byKey(const ValueKey('agent-code-cmd')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 230));
+      await t.tap(find.byKey(const Key('agent-step-cmd1')));
+      await t.pump();
+      await draw(AgentStepStatus.done);
+      expect(find.text('已运行 3 条命令'), findsOneWidget);
+      expect(find.text('command 1'), findsOneWidget);
+      await draw(AgentStepStatus.failed);
+      expect(find.text('调用失败'), findsOneWidget);
+      expect(find.textContaining('已运行'), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'CodeMode previews the stream, follows real calls, folds and reopens history',
+    (t) async {
+      Future<void> render({
+        bool writing = false,
+        bool done = false,
+        bool failed = false,
+        List<AgentStep> steps = const [],
+        List<String> plan = const ['read', 'read'],
+      }) async {
+        final code = AgentCodeMode(
+          id: 'x',
+          source: 'await tools.read({});',
+          writing: writing,
+          identified: 1,
+          status: failed
+              ? AgentStepStatus.failed
+              : done
+              ? AgentStepStatus.done
+              : AgentStepStatus.running,
+          planned: done || failed ? const [] : plan,
+        );
+        await pumpAgent(
+          t,
+          width: 320,
+          data: _view([
+            const AgentThinkingBlock('先检查文件'),
+            AgentStepsBlock(steps, codeMode: code),
+          ], live: !failed && !done),
+        );
+        await t.pump();
+        expect(t.takeException(), isNull);
+      }
+
+      final key = find.byKey(const ValueKey('agent-code-x'));
+      const read = AgentStep(
+        id: 'r',
+        tool: 'read',
+        status: AgentStepStatus.done,
+        arguments: 'arg',
+      );
+      await render(writing: true);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(key, findsOneWidget);
+      expect(t.widget<Semantics>(key).properties.label, '已编排 1 个工具');
+      expect(find.textContaining('CodeMode'), findsNothing);
+      expect(find.byType(AgentCodeBlock), findsNothing);
+      await render();
+      expect(find.text('正在执行'), findsOneWidget);
+      expect(find.byType(AgentStepRow), findsNothing);
+      await render(
+        steps: const [
+          read,
+          AgentStep(id: 'other', tool: 'bash', status: AgentStepStatus.running),
+        ],
+      );
+      expect(find.textContaining('待执行'), findsNothing);
+      expect(find.byKey(const Key('agent-step-r')), findsOneWidget);
+      expect(find.text('正在执行 1 条命令'), findsOneWidget);
+      await render(done: true, steps: const [read]);
+      expect(find.text('查看过程'), findsNothing);
+      expect(find.byType(AgentStepRow), findsNothing);
+      expect(find.text('读文件'), findsOneWidget);
+      expect(find.text('arg'), findsNothing);
+      await t.tap(key);
+      await t.pump();
+      expect(find.text('读文件'), findsOneWidget);
+      expect(find.text('arg'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('agent-code-source-x')));
+      await t.pump();
+      expect(find.byType(AgentCodeBlock), findsOneWidget);
+      await render(
+        failed: true,
+        steps: const [
+          AgentStep(id: 'bad', tool: 'read', status: AgentStepStatus.failed),
+        ],
+      );
+      expect(find.byKey(const Key('agent-step-bad')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'recent calls stay mounted between execution, thought and the next script',
+    (t) async {
+      final head = find.byKey(const ValueKey('agent-code-first'));
+      final first = find.byKey(const Key('agent-step-r0'));
+      final last = find.byKey(const Key('agent-step-r5'));
+      const next = AgentStepsBlock(
+        [],
+        codeMode: AgentCodeMode(
+          id: 'next',
+          source: 'next()',
+          status: AgentStepStatus.running,
+          writing: true,
+          identified: 1,
+          planned: ['tag_query'],
+        ),
+      );
+      Future<void> render({
+        bool running = false,
+        List<AgentBlock> rest = const [],
+        bool live = true,
+      }) async {
+        final state = running ? AgentStepStatus.running : AgentStepStatus.done;
+        await pumpAgent(
+          t,
+          width: 320,
+          animate: true,
+          data: _view(
+            [
+              AgentStepsBlock(
+                [
+                  for (var i = 0; i < 6; i++)
+                    AgentStep(
+                      id: 'r$i',
+                      tool: 'read',
+                      status: i == 5 ? state : AgentStepStatus.done,
+                      arguments: 'input $i',
+                    ),
+                ],
+                codeMode: AgentCodeMode(
+                  id: 'first',
+                  source: 'read()',
+                  status: state,
+                ),
+              ),
+              ...rest,
+            ],
+            live: live,
+            attachments: 0,
+          ),
+        );
+        await t.pump(const Duration(milliseconds: 40));
+      }
+
+      await render(running: true);
+      await t.pump(const Duration(milliseconds: 600));
+      final row = t.element(last);
+      final before = t.getRect(last);
+      void expectPreview() {
+        expect(t.element(last), same(row));
+        expect(t.getRect(last), before);
+        expect(first, findsNothing);
+        expect(find.text('查看脚本'), findsNothing);
+        expect(find.text('input 5'), findsNothing);
+        expect(find.byKey(const Key('agent-live-slogan')), findsNothing);
+      }
+
+      await render();
+      expectPreview();
+      await render(rest: const [AgentThinkingBlock('核对文件', live: true)]);
+      expectPreview();
+      expect(find.text('思考中 · 4 字'), findsOneWidget);
+      await render(rest: const [AgentThinkingBlock('核对文件'), next]);
+      expectPreview();
+      expect(t.widget<Semantics>(head).properties.label, '已编排 1 个工具');
+      await t.tap(head);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 250));
+      expect(first, findsOneWidget);
+      expect(find.text('查看脚本'), findsNWidgets(2));
+      await t.tap(head);
+      await t.pump();
+      expect(first, findsNothing);
+      await t.tap(last);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 250));
+      expect(find.text('input 5'), findsOneWidget);
+      await t.tap(head);
+      await t.pump();
+      await render(rest: const [AgentTextBlock('完成。')]);
+      expect(last, findsNothing);
+      await render(rest: const [AgentTextBlock('完成。')], live: false);
+      await t.pumpAndSettle();
+      expect(last, findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'opening +N keeps the first image in place and jump-to-latest resumes following',
+    (t) async {
+      await pumpAgent(
+        t,
+        width: 320,
+        height: 650,
+        data: _view([
+          AgentTextBlock(List.filled(7, '这是调整后的建议。').join('\n')),
+        ], attachments: 16),
+      );
+      await t.pumpAndSettle();
+      final first = find.byKey(const ValueKey('t1/user/1'));
+      final before = t.getTopLeft(first);
+      final jump = find.byKey(const Key('agent-jump-latest'));
+      expect(jump, findsNothing);
+      await t.tap(find.text('+14'));
+      await t.pumpAndSettle();
+      expect(first.hitTestable(), findsOneWidget);
+      expect(t.getTopLeft(first), before);
+      await t.tap(jump);
+      await t.pumpAndSettle();
+      expect(jump, findsNothing);
+      expect(
+        find.byKey(const Key('agent-regenerate')).hitTestable(),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'opening and closing a long CodeMode timeline preserves its header',
+    (t) async {
+      final steps = [
+        for (var i = 0; i < 12; i++)
+          AgentStep(id: 'read$i', tool: 'read', status: AgentStepStatus.done),
+      ];
+      final code = AgentStepsBlock(
+        steps,
+        codeMode: const AgentCodeMode(
+          id: 'cm',
+          status: AgentStepStatus.done,
+          source: 'for (...) {...}',
+        ),
+      );
+      await pumpAgent(
+        t,
+        width: 320,
+        height: 650,
+        animate: true,
+        data: _view([
+          code,
+          AgentTextBlock(List.filled(9, '这是调整后的建议。').join('\n')),
+        ], attachments: 0),
+      );
+      await t.pumpAndSettle();
+      final head = find.byKey(const ValueKey('agent-code-cm'));
+      final top = t.getTopLeft(head);
+      await t.tap(head);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(head), top);
+      expect(head.hitTestable(), findsOneWidget);
+      expect(find.byKey(const Key('agent-jump-latest')), findsOneWidget);
+      await t.tap(head);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('agent-jump-latest')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a later long answer cannot scroll a manually opened detail away',
+    (t) async {
+      Future<void> render(bool live) async {
+        await pumpAgent(
+          t,
+          width: 320,
+          height: 650,
+          data: _view(
+            [
+              AgentStepsBlock(
+                const [
+                  AgentStep(
+                    id: 'r',
+                    tool: 'read',
+                    status: AgentStepStatus.done,
+                    arguments: 'args',
+                  ),
+                ],
+                codeMode: AgentCodeMode(
+                  id: 'cm',
+                  source: 'await tools.read({});',
+                  status: live ? AgentStepStatus.running : AgentStepStatus.done,
+                ),
+              ),
+              if (!live) AgentTextBlock(List.filled(30, '一段长回复').join('\n')),
+            ],
+            attachments: 0,
+            live: live,
+          ),
+        );
+      }
+
+      await render(true);
+      final row = find.byKey(const Key('agent-step-r'));
+      final jump = find.byKey(const Key('agent-jump-latest'));
+      await t.tap(row);
+      await t.pump();
+      final top = t.getTopLeft(row);
+      expect(jump, findsNothing);
+      await render(false);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(row), top);
+      expect(find.text('args').hitTestable(), findsOneWidget);
+      await t.tap(jump);
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('agent-regenerate')).hitTestable(),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'no filler row before or during a reply, with thought and retry actions intact',
+    (t) async {
+      Future<void> draw(List<AgentBlock> blocks, {bool retry = false}) async {
+        await pumpAgent(
+          t,
+          width: 320,
+          data: _view(
+            blocks,
+            live: true,
+            attachments: 0,
+            retryProgress: retry ? (attempt: 2, limit: 5, waitId: 17) : null,
+          ),
+        );
+      }
+
+      await draw(const []);
+      expect(find.byType(AgentWorkingLine), findsNothing);
+      expect(find.byType(AgentCard), findsNothing);
+      await draw(const [AgentTextBlock('正在输出的正文')]);
+      await t.pump(const Duration(seconds: 4));
+      expect(find.text('正在输出的正文', findRichText: true), findsOneWidget);
+      expect(find.byType(AgentWorkingLine), findsNothing);
+      expect(find.byKey(const Key('agent-live')), findsNothing);
+      const thinking = [AgentThinkingBlock('核对🌊', live: true)];
+      await draw(thinking);
+      expect(find.text('思考中 · 3 字'), findsOneWidget);
+      expect(find.byKey(const Key('agent-live')), findsNothing);
+      await draw(thinking, retry: true);
+      expect(find.byKey(const Key('agent-retry-now')), findsOneWidget);
+      expect(find.text('2/5'), findsOneWidget);
+      expect(find.byKey(const Key('agent-live-elapsed')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'collapsed timeline counts only the current thought without crossfading digits',
+    (t) async {
+      Future<void> draw(String text) async {
+        await pumpAgent(
+          t,
+          width: 320,
+          animate: true,
+          data: _view(
+            [
+              const AgentThinkingBlock('之前这段不累计'),
+              const AgentStepsBlock(
+                [
+                  AgentStep(
+                    id: 'cmd',
+                    tool: 'bash',
+                    status: AgentStepStatus.done,
+                  ),
+                ],
+                codeMode: AgentCodeMode(
+                  id: 'cm',
+                  status: AgentStepStatus.done,
+                  source: '',
+                ),
+              ),
+              AgentThinkingBlock(text, live: true),
+            ],
+            live: true,
+            attachments: 0,
+          ),
+        );
+        await t.pump(const Duration(milliseconds: 30));
+      }
+
+      await draw('');
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('思考中'), findsOneWidget);
+      final star = find.byKey(const ValueKey('agent-activity-think-running'));
+      final element = t.element(star);
+      await draw('先看🌊');
+      expect(find.text('思考中 · 3 字'), findsOneWidget);
+      await draw('先看🌊再检查');
+      expect(find.text('思考中 · 3 字'), findsNothing);
+      expect(find.text('思考中 · 6 字'), findsOneWidget);
+      expect(t.element(star), same(element));
+      expect(find.byKey(const Key('agent-step-cmd')), findsOneWidget);
+      expect(find.byKey(const Key('agent-live')), findsNothing);
+      await t.tap(find.byKey(const ValueKey('agent-code-cm')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 240));
+      expect(find.text('已思考 · 7 字'), findsOneWidget);
+      expect(find.text('收起过程'), findsOneWidget);
+      expect(find.text('思考中 · 6 字'), findsOneWidget);
+      await draw('先看🌊再检查光线');
+      expect(find.text('思考中 · 8 字'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('agent-code-cm')));
+      await t.pump();
+      expect(find.text('思考中 · 8 字'), findsOneWidget);
+      expect(find.text('收起过程'), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('reading position survives reasoning moving under a script', (
+    t,
+  ) async {
+    final text = List.filled(60, '核对草稿').join('\n');
+    Future<void> render(bool script) async {
+      await pumpAgent(
+        t,
+        data: _view(
+          [
+            AgentThinkingBlock(text, live: !script),
+            if (script)
+              const AgentStepsBlock(
+                [],
+                codeMode: AgentCodeMode(
+                  id: 'cm',
+                  status: AgentStepStatus.running,
+                  writing: true,
+                  source: 'await tools.read({});',
+                ),
+              ),
+          ],
+          live: true,
+          attachments: 0,
+        ),
+      );
+      await t.pump();
+    }
+
+    await render(false);
+    final header = find.byKey(const Key('agent-thinking'));
+    await t.tap(header);
+    await t.pump();
+    final scroll = find.byKey(const Key('agent-thinking-scroll'));
+    ScrollController controller() =>
+        t.widget<SingleChildScrollView>(scroll).controller!;
+    controller().jumpTo(112);
+    await t.pump();
+    await render(true);
+    expect(scroll, findsOneWidget);
+    expect(controller().offset, closeTo(112, .1));
+    await t.tap(header);
+    await t.pump();
+    await render(false);
+    expect(scroll, findsNothing);
+  });
+
+  testWidgets('opened tool details survive a moving window and completion', (
+    t,
+  ) async {
+    Future<void> render(int count, {bool done = false}) async {
+      final rows = [
+        for (var i = 0; i < count; i++)
+          AgentStep(
+            id: 'r$i',
+            tool: 'read',
+            status: AgentStepStatus.done,
+            arguments: 'args$i',
+          ),
+      ];
+      await pumpAgent(
+        t,
+        data: _view(
+          [
+            AgentStepsBlock(
+              rows,
+              codeMode: AgentCodeMode(
+                id: 'cm',
+                source: 'await tools.read({});',
+                status: done ? AgentStepStatus.done : AgentStepStatus.running,
+              ),
+            ),
+          ],
+          live: !done,
+          attachments: 0,
+        ),
+      );
+    }
+
+    await render(1);
+    await t.tap(find.byKey(const Key('agent-step-r0')));
+    await t.pump();
+    expect(find.text('args0'), findsOneWidget);
+    await render(16);
+    expect(find.text('args0'), findsOneWidget);
+    await render(16, done: true);
+    expect(find.text('args0'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('agent-code-cm')));
+    await t.pump();
+    expect(find.text('args0'), findsNothing);
+  });
+
+  testWidgets(
+    'a stopped script and its cancelled child have distinct labels from failure',
+    (t) async {
+      await pumpAgent(
+        t,
+        data: _view([
+          const AgentStepsBlock(
+            [
+              AgentStep(
+                id: 'stopped',
+                tool: 'read',
+                status: AgentStepStatus.failed,
+                failureCode: 'cancelled',
+              ),
+            ],
+            codeMode: AgentCodeMode(
+              id: 'cm',
+              source: 'await tools.read({});',
+              status: AgentStepStatus.failed,
+              cancelled: true,
+            ),
+          ),
+        ]),
+      );
+      expect(find.textContaining('已停止'), findsOneWidget);
+      expect(find.textContaining('失败'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'image-only messages align right and keep the full gallery behind +N',
+    (t) async {
+      await pumpAgent(
+        t,
+        width: 320,
+        height: 1020,
+        data: _view(
+          [const AgentTextBlock('收到')],
+          attachments: 16,
+          userText: '',
+        ),
+      );
+      final user = find.byKey(const Key('agent-user-e1'));
+      final thumbs = find.descendant(
+        of: user,
+        matching: find.byType(AgentThumb),
+      );
+      expect(thumbs, findsNWidgets(3));
+      expect(t.getRect(thumbs.last).right, closeTo(t.getRect(user).right, 1));
+      expect(t.widget<AgentThumb>(thumbs.first).group, hasLength(16));
+      await t.tap(find.text('+14'));
+      await t.pumpAndSettle();
+      expect(thumbs, findsNWidgets(16));
+      await t.tap(
+        find.descendant(of: user, matching: find.byType(AgentButton)),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('+14'), findsOneWidget);
+      await t.tap(thumbs.first);
+      await t.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'right user bubble has a 36px gap and the last action clears the floating input',
+    (t) async {
+      await pumpAgent(t, width: 380, data: _view([const AgentTextBlock('回复')]));
+      final bubble = find
+          .ancestor(of: find.text('Q'), matching: find.byType(DecoratedBox))
+          .first;
+      final reply = find.byType(AgentMarkdown);
+      expect(t.getRect(bubble).right, closeTo(380 - 17, 1));
+      expect(t.getRect(reply).top - t.getRect(bubble).bottom, closeTo(36, 1));
+      expect(find.text('你'), findsNothing);
+      expect(find.byKey(const Key('agent-composer-backdrop')), findsNothing);
+      await pumpAgent(
+        t,
+        width: 380,
+        height: 600,
+        animate: true,
+        data: _view([AgentTextBlock(List.filled(24, '一段长文').join('\n'))]),
+      );
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key('agent-composer-backdrop')), findsOneWidget);
+      final field = find.byKey(const Key('agent-input'));
+      await t.enterText(field, '第一行\n第二行\n第三行');
+      await t.pumpAndSettle();
+      expect(
+        t.getRect(find.byKey(const Key('agent-regenerate'))).bottom,
+        lessThan(
+          t.getRect(find.byKey(const Key('agent-composer-surface'))).top,
+        ),
+      );
+    },
+  );
 
   testWidgets('重连次数只在当前重试期间展示', (t) async {
     // Retry progress refreshes the thread independently of the composer.
@@ -190,7 +1823,7 @@ void main() {
     });
   });
 
-  testWidgets('改动卡默认只显示改动附近，点「展开全部」看全文', (t) async {
+  testWidgets('改动卡分行显示增删，展开全文仅显示写入内容', (t) async {
     final segs = [
       for (var i = 0; i < 40; i++)
         AgentDiffSegment(
@@ -210,21 +1843,12 @@ void main() {
         ),
       ]),
     );
-    String text() => t
-        .widget<RichText>(
-          find.descendant(
-            of: find.byKey(const Key('agent-diff-text-d')),
-            matching: find.byType(RichText),
-          ),
-        )
-        .text
-        .toPlainText();
-    expect(text(), contains('tag30'));
-    expect(text(), isNot(contains('tag5,')));
+    expect(find.text('tag30'), findsOneWidget);
+    expect(find.textContaining('tag5,'), findsNothing);
     await t.tap(find.byKey(const Key('agent-diff-more-d')));
     await t.pump();
-    expect(text(), contains('tag5,'));
-    expect(text(), contains('tag30'));
+    expect(find.textContaining('tag5,'), findsOneWidget);
+    expect(find.textContaining('tag30'), findsNothing);
   });
 
   testWidgets('连续看图合成一组，缩略图排一起，点开组内左右切换', (t) async {
@@ -237,7 +1861,7 @@ void main() {
     );
     expect(find.byKey(const Key('agent-read-group-a')), findsOneWidget);
     expect(find.text('查看图片 · 4 张'), findsOneWidget);
-    expect(find.text('200ms'), findsOneWidget);
+    expect(find.text('200ms'), findsNothing);
     final strip = find.byKey(const Key('agent-step-images-a'));
     expect(
       find.descendant(of: strip, matching: find.byType(AgentThumb)),
@@ -281,7 +1905,7 @@ void main() {
     expect(find.textContaining('查看图片 ·'), findsNothing);
   });
 
-  testWidgets('标签结果卡：点一下复制，默认全展开且末尾可缩回 6 项', (t) async {
+  testWidgets('标签结果卡：点一下复制，默认 8 项，展开后可缩回', (t) async {
     final copied = <String>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -322,12 +1946,20 @@ void main() {
       ]),
     );
     expect(find.byKey(const Key('agent-step-tags-q')), findsOneWidget);
-    expect(find.byKey(const Key('agent-tag-q-tag19')), findsOneWidget);
-    expect(find.byKey(const Key('agent-tags-less-q')), findsOneWidget);
-    expect(find.byKey(const Key('agent-tags-more-q')), findsNothing);
+    expect(find.byKey(const Key('agent-tag-q-tag19')), findsNothing);
+    expect(find.byKey(const Key('agent-tag-q-tag6')), findsOneWidget);
+    expect(find.byKey(const Key('agent-tags-more-q')), findsOneWidget);
     await t.tap(find.byKey(const Key('agent-tag-q-yd_(orange_maru)')));
     await t.pump();
     expect(copied, ['yd_(orange_maru)']);
+    await t.tap(find.byKey(const Key('agent-copy-tags-q')));
+    await t.pump();
+    expect(copied.last.split(', '), hasLength(21));
+    await t.tap(find.byKey(const Key('agent-tags-more-q')));
+    await t.pump();
+    expect(find.byKey(const Key('agent-tag-q-tag19')), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('agent-tags-less-q')));
+    await t.pump();
     await t.tap(find.byKey(const Key('agent-tags-less-q')));
     await t.pump();
     expect(find.byKey(const Key('agent-tag-q-tag19')), findsNothing);
@@ -444,7 +2076,7 @@ void main() {
     expect(find.text('technical details'), findsOneWidget);
   });
 
-  testWidgets('批量查词合并去重、默认展示 30 项且可展开更多或缩回 6 项，保留失败明细', (t) async {
+  testWidgets('批量查词合并去重、默认展示 8 项且可分批展开或缩回，保留失败明细', (t) async {
     await t.runAsync(loadStudioCaptureFonts);
     await pumpAgent(
       t,
@@ -479,22 +2111,29 @@ void main() {
     expect(find.byKey(const Key('agent-lookup-bulk0')), findsOneWidget);
     expect(find.byKey(const Key('agent-lookup-bulk1')), findsNothing);
     expect(find.text('35 项'), findsOneWidget);
-    expect(find.text('term29'), findsOneWidget);
-    expect(find.text('term30'), findsNothing);
+    expect(find.text('term7'), findsOneWidget);
+    expect(find.text('term8'), findsNothing);
     expect(find.byKey(const Key('agent-tags-more-bulk0')), findsOneWidget);
-    expect(find.byKey(const Key('agent-tags-less-bulk0')), findsOneWidget);
+    expect(find.byKey(const Key('agent-tags-less-bulk0')), findsNothing);
     expect(
       find.textContaining('查询参数有误 · bad', findRichText: true),
       findsOneWidget,
     );
     await t.tap(find.byKey(const Key('agent-tags-more-bulk0')));
     await t.pump();
+    expect(find.text('term31'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('agent-tags-more-bulk0')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('agent-tags-more-bulk0')));
+    await t.pump();
     expect(find.text('term33'), findsOneWidget);
     expect(find.text('shared'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('agent-tags-less-bulk0')));
+    await t.pump();
     await t.tap(find.byKey(const Key('agent-tags-less-bulk0')));
     await t.pump();
     expect(find.text('term5'), findsOneWidget);
-    expect(find.text('term6'), findsNothing);
+    expect(find.text('term8'), findsNothing);
     expect(find.text('term33'), findsNothing);
     expect(find.byKey(const Key('agent-tags-more-bulk0')), findsOneWidget);
     await t.tap(find.byKey(const Key('agent-lookup-details-bulk0')));
@@ -871,7 +2510,7 @@ void main() {
     expect(rec.names, contains('regenerate'));
   });
 
-  testWidgets('分开的回复复制仍包含压缩前后正文，运行中保留工作提示', (t) async {
+  testWidgets('复制包含压缩前后正文，压缩行末尾不追加空卡或轮播提示', (t) async {
     final copied = <String>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -912,10 +2551,11 @@ void main() {
         regenerate: false,
       ),
     );
-    expect(find.byKey(const Key('agent-live-slogan')), findsOneWidget);
+    expect(find.byType(AgentWorkingLine), findsNothing);
+    expect(find.byType(AgentCard), findsOneWidget);
     expect(
-      t.getRect(find.byType(AgentCard).last).top,
-      greaterThan(t.getRect(find.byType(AgentCompactionView)).bottom),
+      t.getRect(find.byType(AgentCard)).bottom,
+      lessThan(t.getRect(find.byType(AgentCompactionView)).top),
     );
     expect(t.takeException(), isNull);
   });

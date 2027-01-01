@@ -10,6 +10,7 @@ import 'package:nai_launcher/presentation/ui/kit/ui_controls.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_glyph.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_keycap.dart';
 import 'package:nai_launcher/presentation/ui/kit/ui_text.dart';
+import '../legacy_l10n.dart';
 import 'explore_contract.dart';
 import 'explore_format.dart';
 
@@ -417,7 +418,10 @@ class ExploreDrawBox extends StatelessWidget {
           badge: draw.evolution ? UiBlockBadge.evolution : UiBlockBadge.random,
         ),
         if (draw.atoms.isEmpty)
-          Text(l.explore_drawEmpty, style: UiText.sans(12, color: c.faint))
+          Text(
+            l.legacy.explore_drawEmpty,
+            style: UiText.sans(12, color: c.faint),
+          )
         else
           Wrap(
             spacing: 5,
