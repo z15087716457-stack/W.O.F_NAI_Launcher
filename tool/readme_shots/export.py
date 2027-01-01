@@ -41,6 +41,8 @@ SHADER_WORLDS = [
     ('northCoast', '北海环城', 'North Ring'),
     ('deepBlue', '深蓝工业区', 'Blue Works'),
     ('glassAge', '玻璃纪元', 'Glass Age'),
+    ('seaWall', '海平面以下', 'Below Sea Level'),
+    ('warmBed', '温床', 'Warm Bed'),
 ]
 AGENT_CARDS = [
     'agent-card-diff', 'agent-card-position', 'agent-card-settings',
@@ -163,13 +165,13 @@ def theme_detail(image: Image.Image) -> Image.Image:
 
 
 def channel_themes_collage(locale: str, folder: Path) -> Image.Image:
-    """Show all GPU worlds in two balanced rows, then the ASCII themes."""
+    """Show all GPU worlds in three balanced rows, then the ASCII themes."""
     zh = locale == 'zh'
     cols = 5
     gap = 18
     pad = 28
     cell_w = 440
-    cell_h = 264  # 5:3 landscape card
+    cell_h = 192  # Leave room for the longest localized label.
     label_h = 38
     header_h = 46
     sec_gap = 20
@@ -177,7 +179,7 @@ def channel_themes_collage(locale: str, folder: Path) -> Image.Image:
     row_h = cell_h + label_h
     total_h = (
         pad
-        + header_h + 2 * row_h + gap
+        + header_h + 3 * row_h + 2 * gap
         + sec_gap
         + header_h + 1 * row_h
         + pad
@@ -227,8 +229,10 @@ def channel_themes_collage(locale: str, folder: Path) -> Image.Image:
     y += header_h
 
     thumb_dir = ROOT / 'assets/channel_thumbs'
-    split = len(SHADER_WORLDS) // 2
-    for row, worlds in enumerate((SHADER_WORLDS[:split], SHADER_WORLDS[split:])):
+    for row in range(3):
+        start = row * len(SHADER_WORLDS) // 3
+        end = (row + 1) * len(SHADER_WORLDS) // 3
+        worlds = SHADER_WORLDS[start:end]
         stride = (total_w - 2 * pad + gap) / len(worlds)
         for col, (stem, zh_name, en_name) in enumerate(worlds):
             with Image.open(thumb_dir / f'{stem}.webp') as src:
@@ -238,7 +242,7 @@ def channel_themes_collage(locale: str, folder: Path) -> Image.Image:
             width = round((col + 1) * stride) - round(col * stride) - gap
             paste_card(cx, cy, pic, zh_name if zh else en_name, width)
 
-    y += 2 * row_h + gap + sec_gap
+    y += 3 * row_h + 2 * gap + sec_gap
     draw.text(
         (pad, y + 6),
         '字符艺术动态主题（5 景）' if zh else 'ASCII & Glyph Art Themes (5)',

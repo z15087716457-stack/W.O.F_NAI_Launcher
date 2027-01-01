@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>下载 3.4</b></a>　·　<a href="#start"><b>生图三步上手</b></a>　·　<a href="#ideas"><b>能做什么</b></a>　·　<a href="#guide"><b>教程目录</b></a>　·　<a href="CHANGELOG.md#340---2026-12-27"><b>更新日志</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反馈问题</b></a></p>
+<p align="center"><a href="#install"><b>下载 3.5</b></a>　·　<a href="#start"><b>生图三步上手</b></a>　·　<a href="#ideas"><b>能做什么</b></a>　·　<a href="#guide"><b>教程目录</b></a>　·　<a href="CHANGELOG.md#350---2027-01-01"><b>更新日志</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反馈问题</b></a></p>
 
 **W.O.F NAI Studio** 是 Windows 与 macOS 上的第三方 NovelAI 生图启动器。左边写提示词、选模型和参考图，中间在无限画布上对比新图，右边翻看历史记录。常用的角色和画风可以存成积木，下次直接取用。
 
@@ -41,9 +41,9 @@
 
 | 文件 | 适合谁 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.4.0_Setup.exe` | **大多数 Windows 用户选这个。** 装到当前用户目录，不需要管理员权限，带开始菜单和桌面快捷方式。 |
-| `WOF_NAI_Studio_Windows_3.4.0_Portable.zip` | 想放在指定文件夹、U 盘或多台电脑之间随身携带，解压后运行 `nai_launcher.exe`。 |
-| `WOF_NAI_Studio_macOS_3.4.0_Portable.zip` | macOS 13.5 及以上的 Apple 芯片和 Intel Mac 通用包。 |
+| `WOF_NAI_Studio_Windows_3.5.0_Setup.exe` | **大多数 Windows 用户选这个。** 装到当前用户目录，不需要管理员权限，带开始菜单和桌面快捷方式。 |
+| `WOF_NAI_Studio_Windows_3.5.0_Portable.zip` | 想放在指定文件夹、U 盘或多台电脑之间随身携带，解压后运行 `nai_launcher.exe`。 |
+| `WOF_NAI_Studio_macOS_3.5.0_Portable.zip` | macOS 13.5 及以上的 Apple 芯片和 Intel Mac 通用包。 |
 
 两种 Windows 版本都支持应用内更新。Mac 版解压后移入「应用程序」，更新时退出并用 Finder 替换。升级前请备份应用数据、自定义图库与外部书稿，详见[备份与迁移](docs/guide/zh-CN/faq.md)。
 
@@ -51,11 +51,13 @@
 
 <a id="new"></a>
 
-## 3.4 新增了什么
+## 3.5 新增了什么
 
-**本地画廊图组**　同一套参数只换种子生成的图片会自动归组。点击封面向下展开，拖放合并或指定封面，也可切回平铺。原图留在原处。
+**侧栏助手**　让助手先查标签，再修改提示词。工作时可以看到最近几步，完成后点击回复上方的用时，就能回看它查过的词、参考图和中间回复。上翻阅读时，新消息不会把你拉回底部。
 
-**生图与画布**　自动保存失败时可以逐张补存。侧栏助手的查询结果可独立展开。画布新增《环海》《北海环城》《深蓝工业区》和双视角《玻璃纪元》。
+**提示词与角色**　分行看清删了哪些词、加了哪些词，也可以直接复制修改后的全文。只想比较最近一次单项修改？撤销后，只要草稿没有再变，就能重做。角色位置也能切换到原位对照。
+
+**四个新视角**　在《海平面以下》从海堤切到旧城天台，抬头看六百八十米高处的海。在《温床》看花冠舒展，再等几秒，脚下的脂海也会随之起伏。现在有 13 景支持双视角。
 
 > **升级前请先保存想保留的探索图。** 首次升级和此后每次启动都会清理上次未点喜欢的画风探索图。已喜欢的图片、偏好学习记录和另存到画廊的作品会保留。
 
@@ -84,7 +86,7 @@
 
 **试玩和分享**　试玩用的是副本，试着把商店买空也不会影响正式存档。预先写好的分支可以离线玩。游戏包交给玩家，项目文件留着继续制作。Windows 版可导入和导出 [wof-game/1 项目](tool/game_workshop/README.md)，请只打开来源可信的项目。
 
-[写作与阅读](docs/guide/zh-CN/writing.md) · [游戏制作与试玩](docs/guide/zh-CN/games.md) · [完整更新日志](CHANGELOG.md#340---2026-12-27)
+[写作与阅读](docs/guide/zh-CN/writing.md) · [游戏制作与试玩](docs/guide/zh-CN/games.md) · [完整更新日志](CHANGELOG.md#350---2027-01-01)
 
 <a id="start"></a>
 
@@ -110,9 +112,9 @@
 
 **费用估算**　尺寸、张数或步数变了，预计消耗也会更新。V5 电池电量快用完时会提醒你，切换到 Anlas 前可以先确认。实际扣费以服务端为准。
 
-### 无限画布、折叠侧栏和 25 种动态背景
+### 无限画布、折叠侧栏和 27 种动态背景
 
-<img src="docs/images/readme/zh/channel-themes.webp" alt="25 景画布背景主题全景" width="100%">
+<img src="docs/images/readme/zh/channel-themes.webp" alt="27 景画布背景主题全景" width="100%">
 
 <table>
   <tr>
@@ -124,7 +126,7 @@
       <b>折叠侧栏</b><br>把左右栏拖到屏幕边缘，给画布腾出空间。左边的小工具栏能换模型、锁种子和生成，右边能看最近 4 张图。
     </td>
     <td>
-      <b>25 种动态背景</b><br>有 20 种实时渲染的场景和 5 种字符画。可以每次打开都随机换一景，也能单独调侧栏的透明度。
+      <b>27 种动态背景</b><br>有 22 种实时渲染的场景和 5 种字符画。可以每次打开都随机换一景，也能单独调侧栏的透明度。
     </td>
   </tr>
 </table>
@@ -230,13 +232,16 @@
 
 <table>
   <tr>
-    <td width="62%"><img src="docs/images/readme/zh/gen-agent.webp" alt="生图页里的 NAI Agent"></td>
-    <td width="38%"><img src="docs/images/readme/zh/agent-approval.webp" alt="Agent 操作确认"></td>
+    <td width="50%"><img src="docs/images/studio/agent-zh-tools.png" alt="查询标签时的侧栏" width="100%"></td>
+    <td width="50%"><img src="docs/images/studio/agent-zh-reply.png" alt="点击用时可回看过程" width="100%"></td>
   </tr>
 </table>
 
-在生图页和画风探索页都能打开 **NAI Agent**。内置 Pi 1.9.0，连接自己配置的模型后，可以请它改写提示词、查标签、拆分积木、整理图库或准备参考图。
+<sub>3.5 侧栏实绘，使用同一段示例对话。左图正在查询标签，右图显示最终建议。</sub>
 
+在生图页和画风探索页都能打开 **NAI Agent**。内置 Pi 1.12.0，连接自己配置的模型后，可以请它改写提示词、查标签、拆分积木、整理图库或准备参考图。
+
+- **查阅过程**　CodeMode 会区分脚本中预计的调用与实际执行结果。点击用时展开整轮记录，再点击工具行即可检查详情。
 - **核对改动**　差异卡标出改了哪些词，位置卡展示角色站位，批量整理图库前可以先看涉及哪些图。
 - **权限与费用**　支持只读、询问、自动和完全权限。助手发起生图或云端图像处理时，每次都要你确认价格卡，估算为零也一样。
 - **提示词组卡**　试装、表情或分镜可以一次列出多个方案。每一幕都能单独改提示词、角色位置和参数。「导入」带回提示词，点某一幕的「生成」会发起该图的单张生成。

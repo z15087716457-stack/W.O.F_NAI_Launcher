@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>下載 3.4</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#340---2026-12-27"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
+<p align="center"><a href="#install"><b>下載 3.5</b></a>　·　<a href="#start"><b>生圖三步上手</b></a>　·　<a href="#ideas"><b>能做什麼</b></a>　·　<a href="#guide"><b>教程目錄</b></a>　·　<a href="CHANGELOG.md#350---2027-01-01"><b>更新日誌</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>反饋問題</b></a></p>
 
 **W.O.F NAI Studio** 是 Windows 與 macOS 上的第三方 NovelAI 生圖啟動器。左邊寫提示詞、選模型和參考圖，中間在無限畫布上對比新圖，右邊翻看歷史記錄。常用的角色和畫風可以存成積木，下次直接取用。
 
@@ -41,9 +41,9 @@
 
 | 檔案 | 適合誰 |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.4.0_Setup.exe` | **大多數 Windows 使用者選這個。** 安裝到目前使用者目錄，不需要系統管理員權限，附開始功能表與桌面捷徑。 |
-| `WOF_NAI_Studio_Windows_3.4.0_Portable.zip` | 想放在指定資料夾、隨身碟或多台電腦間隨身攜帶，解壓縮後執行 `nai_launcher.exe`。 |
-| `WOF_NAI_Studio_macOS_3.4.0_Portable.zip` | macOS 13.5 及以上的 Apple 晶片與 Intel Mac 通用包。 |
+| `WOF_NAI_Studio_Windows_3.5.0_Setup.exe` | **大多數 Windows 使用者選這個。** 安裝到目前使用者目錄，不需要系統管理員權限，附開始功能表與桌面捷徑。 |
+| `WOF_NAI_Studio_Windows_3.5.0_Portable.zip` | 想放在指定資料夾、隨身碟或多台電腦間隨身攜帶，解壓縮後執行 `nai_launcher.exe`。 |
+| `WOF_NAI_Studio_macOS_3.5.0_Portable.zip` | macOS 13.5 及以上的 Apple 晶片與 Intel Mac 通用包。 |
 
 兩種 Windows 版本都支援應用內更新。Mac 版解壓後移入「應用程式」，更新時退出並用 Finder 替換。升級前請備份應用資料、自訂圖庫與外部書稿，詳見[備份與遷移](docs/guide/zh-TW/faq.md)。
 
@@ -51,11 +51,13 @@
 
 <a id="new"></a>
 
-## 3.4 新增了什麼
+## 3.5 新增了什麼
 
-**本機圖庫群組**　使用相同參數、僅種子不同的圖片會自動歸組。點選封面即可向下展開，支援拖放合併、指定封面或切回平鋪。原圖保留在原處。
+**側欄助手**　請助手先查標籤，再修改提示詞。執行時可以看到最近幾個步驟，完成後點選回覆上方的耗時，就能回顧查過的標籤、參考圖和中途回覆。往上翻閱時，新訊息不會把你拉回底部。
 
-**生圖與畫布**　自動儲存失敗時可逐張補存。側欄助手的查詢結果可獨立展開。畫布新增《環海》《北海環城》《深藍工業區》和雙視角《玻璃紀元》。
+**提示詞與角色**　新增和刪除的文字分行顯示，也可以直接複製修改後的全文。想比較最近一次單項修改？復原後，只要草稿沒有再變動，就能重做。角色位置也能切回原位對照。
+
+**四個新視角**　在《海平面以下》從海堤切換到舊城天台，抬頭看六百八十公尺高處的海。在《溫床》看花冠舒展，等幾秒，腳下的脂海也會隨之起伏。現在有 13 景支援雙視角。
 
 > **升級前請先儲存想保留的探索圖。** 首次升級和之後每次啟動都會清除上次未按喜歡的畫風探索圖。已喜歡的圖片、偏好學習紀錄和另存至圖庫的作品都會保留。
 
@@ -84,7 +86,7 @@
 
 **試玩和分享**　試玩用的是副本，試著把商店買空也不會影響正式存檔。預先寫好的分支可以離線玩。遊戲包交給玩家，專案檔案留著繼續製作。Windows 版可匯入和匯出 [wof-game/1 專案](tool/game_workshop/README.md)，請只打開來源可信的專案。
 
-[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#340---2026-12-27)
+[寫作與閱讀](docs/guide/zh-TW/writing.md) · [遊戲製作與試玩](docs/guide/zh-TW/games.md) · [完整更新日誌](CHANGELOG.md#350---2027-01-01)
 
 <a id="start"></a>
 
@@ -110,9 +112,9 @@
 
 **費用估算**　尺寸、張數或步數變了，預計消耗也會更新。V5 電池快用完時會提醒你，切換到 Anlas 前可以先確認。實際扣費以服務端為準。
 
-### 無限畫布、摺疊側欄和 25 種動態背景
+### 無限畫布、摺疊側欄和 27 種動態背景
 
-<img src="docs/images/readme/zh/channel-themes.webp" alt="25 景畫布背景主題全景" width="100%">
+<img src="docs/images/readme/zh/channel-themes.webp" alt="27 景畫布背景主題全景" width="100%">
 
 <table>
   <tr>
@@ -124,7 +126,7 @@
       <b>摺疊側欄</b><br>把左右欄拖到螢幕邊緣，給畫布騰出空間。左邊的小工具欄能換模型、鎖種子和生成，右邊能看最近 4 張圖。
     </td>
     <td>
-      <b>25 種動態背景</b><br>有 20 種即時渲染的場景和 5 種字元畫。可以每次開啟都隨機換一景，也能單獨調側欄的透明度。
+      <b>27 種動態背景</b><br>有 22 種即時渲染的場景和 5 種字元畫。可以每次開啟都隨機換一景，也能單獨調側欄的透明度。
     </td>
   </tr>
 </table>
@@ -230,13 +232,16 @@
 
 <table>
   <tr>
-    <td width="62%"><img src="docs/images/readme/zh/gen-agent.webp" alt="生圖頁裡的 NAI Agent"></td>
-    <td width="38%"><img src="docs/images/readme/zh/agent-approval.webp" alt="Agent 操作確認"></td>
+    <td width="50%"><img src="docs/images/studio/agent-zh_TW-tools.png" alt="查詢標籤時的側欄" width="100%"></td>
+    <td width="50%"><img src="docs/images/studio/agent-zh_TW-reply.png" alt="點選耗時可回顧過程" width="100%"></td>
   </tr>
 </table>
 
-在生圖頁和畫風探索頁都能開啟 **NAI Agent**。內建 Pi 1.9.0，連線自己配置的模型後，可以請它改寫提示詞、查標籤、拆分積木、整理圖庫或準備參考圖。
+<sub>3.5 側欄以同一段範例對話呈現。左圖正在查詢標籤，右圖顯示最後的建議。</sub>
 
+在生圖頁和畫風探索頁都能開啟 **NAI Agent**。內建 Pi 1.12.0，連線自己配置的模型後，可以請它改寫提示詞、查標籤、拆分積木、整理圖庫或準備參考圖。
+
+- **查閱過程**　CodeMode 會區分腳本中預計的呼叫與實際執行結果。點選耗時展開整輪紀錄，再點選工具列中的項目即可查看詳細資料。
 - **核對改動**　差異卡標出改了哪些詞，位置卡展示角色站位，批次整理圖庫前可以先看涉及哪些圖。
 - **權限與費用**　支援只讀、詢問、自動和完全權限。助手發起生圖或雲端影像處理時，每次都要你確認價格卡，估算為零也一樣。
 - **提示片語卡**　試裝、表情或分鏡可以一次列出多個方案。每一幕都能單獨改提示詞、角色位置和參數。「匯入」帶回提示詞，點某一幕的「生成」會發起該圖的單張生成。

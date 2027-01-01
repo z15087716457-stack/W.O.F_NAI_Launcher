@@ -22,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT"></a>
 </p>
 
-<p align="center"><a href="#install"><b>Download 3.4</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#340---2026-12-27"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
+<p align="center"><a href="#install"><b>Download 3.5</b></a>　·　<a href="#start"><b>First image</b></a>　·　<a href="#ideas"><b>Features</b></a>　·　<a href="#guide"><b>Guides</b></a>　·　<a href="CHANGELOG.md#350---2027-01-01"><b>Changelog</b></a>　·　<a href="https://github.com/z15087716457-stack/W.O.F_NAI_Launcher/issues"><b>Report an issue</b></a></p>
 
 **W.O.F NAI Studio** is a third-party NovelAI image generator for Windows and macOS. Write prompts and choose models and references on the left, compare results on the infinite canvas in the middle and revisit your history on the right. Save characters and styles as reusable blocks.
 
@@ -41,9 +41,9 @@ Choose the package for your computer on the [Releases page](https://github.com/z
 
 | File | Who it's for |
 | --- | --- |
-| `WOF_NAI_Studio_Windows_3.4.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
-| `WOF_NAI_Studio_Windows_3.4.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
-| `WOF_NAI_Studio_macOS_3.4.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
+| `WOF_NAI_Studio_Windows_3.5.0_Setup.exe` | **Best choice for most Windows users.** Installs to your user directory without administrator rights, with Start menu and desktop shortcuts. |
+| `WOF_NAI_Studio_Windows_3.5.0_Portable.zip` | Keep the app in any folder, on a USB drive, or move it between PCs. Extract and run `nai_launcher.exe`. |
+| `WOF_NAI_Studio_macOS_3.5.0_Portable.zip` | Universal package for Apple silicon and Intel Macs on macOS 13.5 or later. |
 
 Both Windows editions support in-app updates. On Mac, move the extracted app to Applications. Quit and replace it in Finder to update. [Back up app data, external galleries and manuscripts](docs/guide/en/faq.md) before upgrading.
 
@@ -51,11 +51,13 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 <a id="new"></a>
 
-## What’s new in 3.4
+## What’s new in 3.5
 
-**Gallery stacks**　The local gallery groups images that differ only by seed. Click a cover to open the stack below it, drag to merge stacks, choose a cover, or switch back to a flat grid. Your files stay in place.
+**Agent sidebar**　Ask the Agent to look up tags before editing your prompt. Follow recent steps as it works, then click the elapsed time above the reply to revisit searches, reference images and intermediate messages. Scroll up to read without losing your place.
 
-**Generation and canvas**　Retry a failed save without generating the image again. Expand individual search results in the Agent sidebar and try four new animated backgrounds, including one with two viewpoints.
+**Prompt edits and positions**　See additions and removals on separate lines or copy the revised prompt in full. Undo the latest individual prompt edit and redo it while the draft is unchanged. Toggle between the old and new character positions to compare them.
+
+**Four new views**　In *Below Sea Level*, switch from the seawall to a rooftop 680 metres below the sea. In *Warm Bed*, watch the crown unfurl, then wait for the same pulse to reach your feet. Thirteen scenes now have two viewpoints.
 
 > **Save any Style Explorer images you want to keep before upgrading.** On the first launch after upgrading and every launch thereafter, Studio clears images from the previous session that you did not like. Liked images, learned preferences and copies saved to your gallery are kept.
 
@@ -84,7 +86,7 @@ Both Windows editions support in-app updates. On Mac, move the extracted app to 
 
 **Test and share**　Playtesting uses a separate copy, so buying out a shop leaves the inventory in your save untouched. Prewritten branches work offline. Share a game package with players and keep the editable project for yourself. Windows supports importing and exporting [wof-game/1 projects](tool/game_workshop/README.md). Only open projects you trust.
 
-[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#340---2026-12-27)
+[Writing and reading](docs/guide/en/writing.md) · [Making and testing games](docs/guide/en/games.md) · [Full release notes](CHANGELOG.md#350---2027-01-01)
 
 <a id="start"></a>
 
@@ -110,9 +112,9 @@ See [Quick start](docs/guide/en/quick-start.md) for a walkthrough.
 
 **Models and cost.** Choose V5, V4.5 or another available model. Estimates reflect dimensions, image count and steps. Studio warns when the V5 battery runs low and asks before switching to Anlas. Final charges come from the service.
 
-### Infinite canvas, collapsible panels and 25 animated backgrounds
+### Infinite canvas, collapsible panels and 27 animated backgrounds
 
-<img src="docs/images/readme/en/channel-themes.webp" alt="25 Canvas Backdrop Themes" width="100%">
+<img src="docs/images/readme/en/channel-themes.webp" alt="27 Canvas Backdrop Themes" width="100%">
 
 <table>
   <tr>
@@ -124,7 +126,7 @@ See [Quick start](docs/guide/en/quick-start.md) for a walkthrough.
       <b>Collapsible panels</b><br>Drag the panels to the edges to make room for your art. Switch models, lock the seed and generate on the left. Preview your last four images on the right.
     </td>
     <td>
-      <b>25 animated backgrounds</b><br>Choose from 20 real-time scenes and five text-art themes, or get a random one at launch. You can adjust panel opacity too.
+      <b>27 animated backgrounds</b><br>Choose from 22 real-time scenes and five text-art themes, or get a random one at launch. You can adjust panel opacity too.
     </td>
   </tr>
 </table>
@@ -230,13 +232,16 @@ The optional EmbeddingGemma 2 component builds local indexes for tags, wiki entr
 
 <table>
   <tr>
-    <td width="62%"><img src="docs/images/readme/en/gen-agent.webp" alt="NAI Agent inside the generation page"></td>
-    <td width="38%"><img src="docs/images/readme/en/agent-approval.webp" alt="Agent approval card"></td>
+    <td width="50%"><img src="docs/images/studio/agent-en-tools.png" alt="Tag search in progress" width="100%"></td>
+    <td width="50%"><img src="docs/images/studio/agent-en-reply.png" alt="Final reply with a clickable elapsed time" width="100%"></td>
   </tr>
 </table>
 
-Open **NAI Agent** in the image editor or Style Exploration. With the built-in Pi 1.9.0 and a model you configure, it can revise prompts, look up tags, split blocks, organize images and prepare references.
+<sub>The 3.5 sidebar shows the same sample conversation during a tag search and after the reply.</sub>
 
+Open **NAI Agent** in the image editor or Style Exploration. With the built-in Pi 1.12.0 and a model you configure, it can revise prompts, look up tags, split blocks, organize images and prepare references.
+
+- **Review a turn.** CodeMode distinguishes planned calls from recorded results. Click the elapsed time to expand the turn, then click a tool to inspect its details.
 - **Review edits.** View prompt changes in a diff, check character positions on a map and preview the images affected by a gallery operation.
 - **Permissions and cost.** Choose Read-only, Ask, Auto or Full. Each generation or cloud image operation initiated by the assistant requires approval on a price card, even at zero estimated cost.
 - **Prompt sets.** Compare outfits, expressions or storyboard shots. Each item has its own prompt, positions and settings. Import brings back the prompt. Generate on an item starts a single image.

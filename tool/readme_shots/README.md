@@ -31,7 +31,7 @@ Python 导出需要 Pillow；工具不自动安装依赖。测试不需要 `pub 
 - `docs/images/readme/{zh,en}/*.webp`：每语言 45 张，共 90 张（含各 10 张 Agent 卡片特写）。
 - `docs/images/readme/manifest.json`：名称、语言、尺寸和字节数。
 - 默认总览 `.dart_tool/readme-shots/contact-{zh,en}.jpg`，另有中文十卡拼图 `contact-agent-cards.jpg`，总宽均精确为 **2000px**；`--contact-dir` 仅改变总览目录。
-- 只覆盖本轮产出，不删除旧文件。主题拼图由 `assets/channel_thumbs/` 的 10 张精选 GPU 实时世界缩略图与 5 张实绘 ASCII 字符艺术主题合成。
+- 只覆盖本轮产出，不删除旧文件。主题拼图由 `assets/channel_thumbs/` 的 22 张 GPU 实时世界缩略图与 5 张实绘 ASCII 字符艺术主题合成。
 
 导出使用有中文字符覆盖的工作区字体；最终图移除 EXIF／ICC／XMP／comment。hero／hero-dark 保持宽 2400px，主题拼图宽 2400px，普通整窗宽 1920px，积木实例和原有独立 Agent 面板宽 1600px；有体积压力时先把原有三张 Agent 面板降到 1200px，普通图最低宽 1600px。Agent 卡片特写固定 460 逻辑像素、2 倍采集，输出宽 **920px**，约 18px 逻辑边距，按真实卡片和 Tooltip 边界裁切；不含页头、输入区或用户消息。其他小面板会重采样到各自输出宽度，**不代表原生控件有更多细节**。
 
@@ -64,7 +64,7 @@ WebP 初始 quality 82（method 6），必要时逐级降低质量；硬检查 h
 | `blocks-rules` | 同一实例组件打开规则页及高级分布；按 `block-rules` 实绘边界裁切，不压小英文；只保留规则面板，含标题中的实例药丸 |
 | `explore-main`、`explore-evolution` | `StyleExplorePage`，自建安全编辑器槽与直接选育示范数据（含基因锁定/排除与自定义文本父本）；点击进化线入口 |
 | `channel`、`channel-dark` | 生成页的真实画布显示弹层，四作品混合画布 |
-| `channel-themes` | 10 张精选 GPU 实时世界预览（`assets/channel_thumbs/`）与 5 套实绘字符艺术主题（深海浮游、暮光云海、晴空云海、极光雪原、声纹潮汐）合成的全景展示图，附中英双语主题名 |
+| `channel-themes` | 22 张 GPU 实时世界预览（`assets/channel_thumbs/`）与 5 套实绘字符艺术主题（深海浮游、暮光云海、晴空云海、极光雪原、声纹潮汐）合成的全景展示图，附中英双语主题名 |
 | `gallery` | 真实三栏 `LocalGalleryScreen` + FakeGalleryServiceNotifier，点击图片展示详情；临时样例路径映射到本地素材与 v2 缩略图缓存 |
 | `viewer` | `ImageViewerPage` + 自建 ViewData，复用 `RecordingViewerActions` |
 | `online`、`online-codex` | `OnlineGalleryPage` 常规图站与原生「法典图鉴」（虚构书目、`sample_*` 单画师检视器与 Tag 中转站），不联网 |

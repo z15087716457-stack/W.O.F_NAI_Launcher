@@ -150,8 +150,8 @@
     "name": "channel-themes",
     "locale": "en",
     "w": 2400,
-    "h": 1126,
-    "bytes": 205810
+    "h": 1159,
+    "bytes": 201054
   },
   {
     "name": "explore-evolution",
@@ -465,8 +465,8 @@
     "name": "channel-themes",
     "locale": "zh",
     "w": 2400,
-    "h": 1126,
-    "bytes": 202268
+    "h": 1159,
+    "bytes": 197340
   },
   {
     "name": "explore-evolution",
