@@ -21,6 +21,8 @@ flutter build windows --release --no-tree-shake-icons
 pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/validate_windows_data_identity.ps1
 ```
 
+Windows 构建时，[插件适配](windows/studio_plugins.cmake)在构建目录内修正 WebView 和 media_kit 的构建命令及 WebView 响应状态码转换，[退出处理](windows/inappwebview_shutdown.cmake)继续使用同一份 WebView 副本。更新 Flutter 或这两个插件时，若配置提示 `Recheck`，先对照新版本移除已由上游修正的适配，再用空构建目录验证两个视频依赖的解压和 WebView 编译。不要直接修改 Pub 缓存及 Flutter 生成文件。
+
 依赖改变后 `pub get`；Riverpod、Freezed、JSON、Hive 或路由生成输入改变后运行 `dart run tool/generate.dart`；该入口读取 `.devin/codegen.json`，定向生成并备份 / 恢复原有未提交生成文件，不能用宽范围 `build_runner --delete-conflicting-outputs` 覆盖它们。界面文案进入各语言 ARB，再运行本节下方的繁体生成与 `gen-l10n`。纯文档或纯注释维护不运行 Flutter 测试 / 构建，也不调用桥接写参、模型或生图接口。
 
 只有需要并获准建立独立开发会话时，才使用 `scripts/dev_hot_reload_window.ps1` / `scripts/dev_hot_reload.ps1`；已有同一开发会话时用 `scripts/trigger_hot_reload.ps1`，状态重置用 `-Restart`，不另开第二个 attach。`capture_dev_window.ps1` 捕获该 Debug 开发窗口，不能把它当当前安装包。用户自行实机核验时只交付，不自动热重载、重启或操作其运行实例。
